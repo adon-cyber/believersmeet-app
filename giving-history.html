@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Review your BelieversMeet giving history and check pending Pesapal payments.">
+    <title>My Giving History | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <style>
+        body { font-family: Inter, sans-serif; background: #f8fafc; }
+        .history-card { box-shadow: 0 8px 24px rgba(15, 23, 42, .055); }
+        .history-status { white-space: nowrap; }
+        .history-action:disabled { opacity: .6; cursor: wait; }
+    
+        .giving-receipt-paper { background: #fff; color: #0f172a; }
+        @media print {
+            @page { margin: 14mm; }
+            html, body { min-height: 0 !important; background: #fff !important; color: #111827 !important; }
+            body * { visibility: hidden !important; }
+            #giving-receipt-modal, #giving-receipt-modal * { visibility: visible !important; }
+            #giving-receipt-modal {
+                display: block !important; position: absolute !important; inset: 0 !important;
+                z-index: 999999 !important; width: 100% !important; height: auto !important;
+                overflow: visible !important; padding: 0 !important; margin: 0 !important;
+                background: transparent !important;
+            }
+            #giving-receipt-modal .giving-receipt-paper {
+                display: block !important; position: static !important; width: 100% !important;
+                max-width: none !important; margin: 0 !important; padding: 0 !important;
+                border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+                background: #fff !important; color: #111827 !important;
+            }
+            #giving-receipt-modal .giving-receipt-paper * { color: #111827 !important; }
+            #giving-receipt-modal .no-print { display: none !important; visibility: hidden !important; }
+        }
+
+    </style>
+<link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+<script src="js/church-branding.js?v=20261128-v2"></script>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 antialiased">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261128-v2"></script>
+
+    <main class="flex-1 w-full">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+            <div class="rounded-3xl bg-gradient-to-br from-indigo-900 via-indigo-800 to-blue-700 text-white p-6 sm:p-9 shadow-lg mb-7">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+                    <div>
+                        <span class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">Your generosity</span>
+                        <h1 class="text-3xl sm:text-4xl font-extrabold mt-3">My Giving History</h1>
+                        <p class="text-blue-100 mt-2 max-w-2xl">Review donations made while signed in and check the latest status of a pending Pesapal payment.</p>
+                    </div>
+                    <a href="giving.html" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-900 hover:bg-blue-50 transition">
+                        <i class="fas fa-hand-holding-heart"></i> Return to Giving
+                    </a>
+                </div>
+            </div>
+
+            <div id="history-notice" class="hidden mb-5 rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+            <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-7" aria-label="Giving summary">
+                <div class="history-card rounded-2xl bg-white border border-slate-200 p-5">
+                    <p class="text-sm text-slate-500 font-semibold">Recorded donations</p>
+                    <p id="summary-count" class="text-3xl font-extrabold text-slate-900 mt-2">—</p>
+                </div>
+                <div class="history-card rounded-2xl bg-white border border-slate-200 p-5">
+                    <p class="text-sm text-slate-500 font-semibold">Completed donations</p>
+                    <p id="summary-completed" class="text-3xl font-extrabold text-emerald-700 mt-2">—</p>
+                </div>
+                <div class="history-card rounded-2xl bg-white border border-slate-200 p-5">
+                    <p class="text-sm text-slate-500 font-semibold">Payments awaiting confirmation</p>
+                    <p id="summary-pending" class="text-3xl font-extrabold text-amber-600 mt-2">—</p>
+                </div>
+            </section>
+
+            <section class="history-card rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 mb-7" aria-label="Filter giving history by date">
+                <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-extrabold text-slate-900">Find donations by date</h2>
+                        <p class="mt-1 text-sm text-slate-500">Choose an inclusive date range to narrow your giving history.</p>
+                    </div>
+                    <p id="history-range-description" class="text-xs font-semibold text-slate-500 sm:text-right">Showing all available dates</p>
+                </div>
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] gap-3 items-end">
+                    <div>
+                        <label for="history-date-from" class="block mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">From</label>
+                        <input id="history-date-from" type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                    </div>
+                    <div>
+                        <label for="history-date-to" class="block mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">To</label>
+                        <input id="history-date-to" type="date" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                    </div>
+                    <button id="apply-history-range" type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 transition">
+                        <i class="fas fa-filter"></i> Apply range
+                    </button>
+                    <button id="clear-history-range" type="button" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+                        Clear dates
+                    </button>
+                </div>
+                <p class="mt-3 text-xs text-slate-400">The selected start and end dates are both included. The list displays the latest 100 matching transactions.</p>
+            </section>
+
+            <section class="rounded-2xl bg-white border border-slate-200 history-card overflow-hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 sm:px-6 py-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900">Your donations</h2>
+                        <p class="text-sm text-slate-500 mt-1">Latest 100 donations associated with your signed-in account.</p>
+                    </div>
+                    <button id="refresh-history" type="button" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+                        <i class="fas fa-rotate"></i> Refresh history
+                    </button>
+                </div>
+                <div id="history-loading" class="px-6 py-12 text-center text-slate-500">
+                    <i class="fas fa-circle-notch fa-spin text-2xl text-indigo-600"></i>
+                    <p class="mt-3 text-sm">Loading your giving history…</p>
+                </div>
+                <div id="history-error" class="hidden px-6 py-10 text-center">
+                    <i class="fas fa-triangle-exclamation text-2xl text-amber-500"></i>
+                    <p id="history-error-message" class="mt-3 text-sm text-slate-600">We could not load your giving history.</p>
+                    <button id="retry-history" type="button" class="mt-4 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-800">Try again</button>
+                </div>
+                <div id="history-empty" class="hidden px-6 py-14 text-center">
+                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50 text-indigo-700 text-2xl"><i class="fas fa-heart"></i></div>
+                    <h3 class="mt-4 font-bold text-slate-900">No donations recorded yet</h3>
+                    <p class="mt-2 text-sm text-slate-500">Donations you make while signed in will appear here.</p>
+                    <a href="giving.html" class="inline-flex mt-5 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-800">Go to Giving</a>
+                </div>
+                <div id="history-list" class="hidden divide-y divide-slate-100"></div>
+            </section>
+
+            <p class="mt-5 text-xs leading-relaxed text-slate-500">
+                This page shows donations linked to the account you are signed in with. Guest donations are not included here yet. A payment marked Pending has not been confirmed; use Check payment status and do not submit another payment for the same donation while it is processing.
+            </p>
+        </div>
+    </main>
+
+    <div id="giving-receipt-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="giving-receipt-title">
+        <section class="giving-receipt-paper w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-full bg-blue-900 text-white flex items-center justify-center font-black text-lg">BM</div>
+                    <div>
+                        <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
+                        <h2 id="giving-receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
+                    </div>
+                </div>
+                <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">Completed</span>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-5">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Amount received</p>
+                <p id="giving-receipt-amount" class="mt-1 text-3xl font-extrabold text-slate-900">—</p>
+            </div>
+            <dl class="space-y-0 text-sm">
+                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Donor</dt><dd id="giving-receipt-donor" class="text-right font-semibold text-slate-900">—</dd></div>
+                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Email</dt><dd id="giving-receipt-email" class="text-right font-semibold text-slate-900 break-all">—</dd></div>
+                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Giving category</dt><dd id="giving-receipt-type" class="text-right font-semibold text-slate-900">—</dd></div>
+                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Payment method</dt><dd id="giving-receipt-method" class="text-right font-semibold text-slate-900">—</dd></div>
+                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction reference</dt><dd id="giving-receipt-ref" class="max-w-[65%] break-all text-right font-mono text-xs font-semibold text-slate-900">—</dd></div>
+                <div class="flex justify-between gap-5 py-3"><dt class="text-slate-500">Transaction date</dt><dd id="giving-receipt-date" class="text-right font-semibold text-slate-900">—</dd></div>
+            </dl>
+            <div class="mt-6 border-t border-slate-200 pt-4 text-center">
+                <p class="text-sm font-semibold text-slate-700">Thank you for your generosity.</p>
+                <p class="mt-1 text-[11px] leading-5 text-slate-500">This receipt is issued for a donation recorded as completed in BelieversMeet.</p>
+            </div>
+            <div class="no-print mt-7 flex justify-end gap-3 border-t border-slate-200 pt-4">
+                <button id="giving-receipt-print" type="button" class="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-800"><i class="fas fa-print mr-1"></i> Print / Save PDF</button>
+                <button id="giving-receipt-close" type="button" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Close</button>
+            </div>
+        </section>
+    </div>
+
+    <footer class="bm-site-footer" data-bm-footer-version="2" role="contentinfo">
+        <div class="bm-site-footer__inner">
+            <div class="bm-site-footer__top">
+                <div class="bm-site-footer__brand">
+                    <a class="bm-site-footer__brand-link" href="index.html" aria-label="BelieversMeet home">
+                        <img class="bm-site-footer__logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" loading="lazy">
+                        <span class="bm-site-footer__brand-name">BelieversMeet</span>
+                    </a>
+                    <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
+                </div>
+                <nav class="bm-site-footer__nav" aria-label="Footer navigation">
+                    <a href="about-developer.html">About the Developer</a>
+                    <a href="mailto:adoniakasango@gmail.com">Support</a>
+                    <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
+                    <a href="tel:+256751522766">Call us</a>
+                </nav>
+            </div>
+            <div class="bm-site-footer__bottom">
+                <p>&copy; 2026 BelieversMeet. All rights reserved.</p>
+                <p>Building and strengthening faith communities together.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (() => {
+            'use strict';
+
+            const state = { user: null, transactions: [], busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
+            const byId = (id) => document.getElementById(id);
+
+            function escapeHtml(value) {
+                return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[character]));
+            }
+
+            function formatAmount(amountValue, currencyValue) {
+                const amount = Number(amountValue);
+                const currency = String(currencyValue || 'UGX').toUpperCase();
+                if (!Number.isFinite(amount)) return `${escapeHtml(currency)} —`;
+                try {
+                    return new Intl.NumberFormat(undefined, {
+                        style: 'currency',
+                        currency,
+                    }).format(amount);
+                } catch {
+                    return `${currency} ${amount.toLocaleString()}`;
+                }
+            }
+
+            function formatDate(value) {
+                if (!value) return 'Date unavailable';
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) return 'Date unavailable';
+                return new Intl.DateTimeFormat(undefined, {
+                    year: 'numeric', month: 'short', day: 'numeric',
+                    hour: 'numeric', minute: '2-digit'
+                }).format(date);
+            }
+
+            function normalizedStatus(value) {
+                const status = String(value || 'PENDING').trim().toUpperCase();
+                return status === 'PROCESSING' ? 'PENDING' : status;
+            }
+
+            function statusPresentation(value) {
+                const status = normalizedStatus(value);
+                const styles = {
+                    PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+                    COMPLETED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                    FAILED: 'bg-rose-50 text-rose-800 border-rose-200',
+                    REVERSED: 'bg-orange-50 text-orange-800 border-orange-200'
+                };
+                return {
+                    label: status === 'COMPLETED' ? 'Completed' :
+                        status === 'FAILED' ? 'Failed' :
+                        status === 'REVERSED' ? 'Reversed' :
+                        status === 'PENDING' ? 'Pending' : 'Under review',
+                    className: styles[status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                };
+            }
+
+            function showNotice(message, tone = 'info') {
+                const node = byId('history-notice');
+                const tones = {
+                    success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                    warning: 'border-amber-200 bg-amber-50 text-amber-900',
+                    error: 'border-rose-200 bg-rose-50 text-rose-800',
+                    info: 'border-blue-200 bg-blue-50 text-blue-800'
+                };
+                node.className = `mb-5 rounded-xl border px-4 py-3 text-sm ${tones[tone] || tones.info}`;
+                node.textContent = message;
+                node.classList.remove('hidden');
+            }
+
+            function updateSummary(rows) {
+                byId('summary-count').textContent = String(rows.length);
+                byId('summary-completed').textContent = String(
+                    rows.filter((row) => normalizedStatus(row.status) === 'COMPLETED').length
+                );
+                byId('summary-pending').textContent = String(
+                    rows.filter((row) => normalizedStatus(row.status) === 'PENDING').length
+                );
+            }
+
+            function renderHistory(rows) {
+                const list = byId('history-list');
+                const empty = byId('history-empty');
+                list.replaceChildren();
+                updateSummary(rows);
+
+                if (!rows.length) {
+                    list.classList.add('hidden');
+                    empty.classList.remove('hidden');
+                    return;
+                }
+
+                empty.classList.add('hidden');
+                list.classList.remove('hidden');
+
+                list.innerHTML = rows.map((row) => {
+                    const status = normalizedStatus(row.status);
+                    const badge = statusPresentation(status);
+                    const referenceSuffix = String(row.merchant_reference || '').slice(-8);
+                    const category = row.payment_type || 'Donation';
+                    const method = row.payment_method || 'Not specified';
+                    const hasCheckablePayment = status === 'PENDING' &&
+                        typeof row.pesapal_tracking_id === 'string' &&
+                        row.pesapal_tracking_id.trim().length > 0;
+                    const isChecking = state.busyTransactionIds.has(row.id);
+                    const checkAction = hasCheckablePayment
+                        ? `<button type="button" class="history-action inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 transition" data-check-transaction="${escapeHtml(row.id)}" ${isChecking ? 'disabled' : ''}>
+                               <i class="fas ${isChecking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}"></i>${isChecking ? 'Checking…' : 'Check payment status'}
+                           </button>`
+                        : (status === 'PENDING'
+                            ? '<p class="text-xs text-amber-800">Waiting for the payment tracking reference. Please check again later.</p>'
+                            : '');
+                    const receiptAction = status === 'COMPLETED'
+                        ? `<button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition" data-print-receipt="${escapeHtml(row.id)}"><i class="fas fa-receipt"></i> Print receipt</button>`
+                        : '';
+                    const actions = [checkAction, receiptAction].filter(Boolean).join('');
+
+                    return `<article class="px-5 sm:px-6 py-5" data-history-row="${escapeHtml(row.id)}">
+                        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="font-extrabold text-slate-900">${escapeHtml(category)}</h3>
+                                    <span class="history-status inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${badge.className}">${badge.label}</span>
+                                </div>
+                                <p class="mt-1 text-sm text-slate-500">${escapeHtml(formatDate(row.created_at))}</p>
+                                <p class="mt-2 text-xs text-slate-400 font-mono">Reference ending ${escapeHtml(referenceSuffix || 'unavailable')}</p>
+                            </div>
+                            <div class="sm:text-right">
+                                <p class="text-xl font-extrabold text-slate-900">${escapeHtml(formatAmount(row.amount, row.currency))}</p>
+                                <p class="mt-1 text-xs text-slate-500">${escapeHtml(method)}</p>
+                            </div>
+                        </div>
+                        ${actions ? `<div class="mt-4 flex flex-wrap items-center gap-2">${actions}</div>` : ''}
+                    </article>`;
+                }).join('');
+            }
+
+            function openGivingReceipt(transactionId) {
+                const row = state.transactions.find((item) => item.id === transactionId);
+                if (!row || normalizedStatus(row.status) !== 'COMPLETED') {
+                    showNotice('A receipt is available only after the donation is confirmed as completed.', 'warning');
+                    return;
+                }
+
+                byId('giving-receipt-amount').textContent = formatAmount(row.amount, row.currency);
+                byId('giving-receipt-donor').textContent = row.payer_name || state.user?.user_metadata?.full_name || state.user?.user_metadata?.name || 'Account holder';
+                byId('giving-receipt-email').textContent = row.payer_email || state.user?.email || 'Not provided';
+                byId('giving-receipt-type').textContent = row.payment_type || 'Donation';
+                byId('giving-receipt-method').textContent = row.payment_method || 'Not specified';
+                byId('giving-receipt-ref').textContent = row.merchant_reference || row.id;
+                byId('giving-receipt-date').textContent = formatDate(row.created_at);
+                byId('giving-receipt-modal').classList.remove('hidden');
+            }
+
+            function closeGivingReceipt() {
+                byId('giving-receipt-modal').classList.add('hidden');
+            }
+
+            function printGivingReceipt() {
+                const modal = byId('giving-receipt-modal');
+                if (!modal || modal.classList.contains('hidden')) return;
+                window.print();
+            }
+
+            function dateStartIso(dateValue, addDays = 0) {
+                const parts = String(dateValue || '').split('-').map(Number);
+                if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part))) return null;
+                const [year, month, day] = parts;
+                const localDate = new Date(year, month - 1, day + addDays, 0, 0, 0, 0);
+                if (Number.isNaN(localDate.getTime())) return null;
+                return localDate.toISOString();
+            }
+
+            function describeActiveRange() {
+                const { from, to } = state.activeRange;
+                const formatter = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+                const display = (value) => {
+                    if (!value) return '';
+                    const boundary = dateStartIso(value);
+                    return boundary ? formatter.format(new Date(boundary)) : value;
+                };
+                if (!from && !to) return 'Showing all available dates';
+                if (from && to) return `Showing ${display(from)} through ${display(to)}`;
+                if (from) return `Showing from ${display(from)} onward`;
+                return `Showing up to ${display(to)}`;
+            }
+
+            function applyHistoryRange() {
+                const from = byId('history-date-from').value;
+                const to = byId('history-date-to').value;
+
+                if (from && !dateStartIso(from)) {
+                    showNotice('The start date is invalid. Please choose a valid date.', 'error');
+                    return;
+                }
+                if (to && !dateStartIso(to)) {
+                    showNotice('The end date is invalid. Please choose a valid date.', 'error');
+                    return;
+                }
+                if (from && to && from > to) {
+                    showNotice('The start date must be on or before the end date.', 'error');
+                    return;
+                }
+
+                state.activeRange = { from, to };
+                byId('history-range-description').textContent = describeActiveRange();
+                loadHistory();
+            }
+
+            function clearHistoryRange() {
+                byId('history-date-from').value = '';
+                byId('history-date-to').value = '';
+                state.activeRange = { from: '', to: '' };
+                byId('history-range-description').textContent = describeActiveRange();
+                loadHistory();
+            }
+
+            async function loadHistory() {
+                if (!state.user) return;
+
+                byId('history-loading').classList.remove('hidden');
+                byId('history-error').classList.add('hidden');
+                byId('history-empty').classList.add('hidden');
+                byId('history-list').classList.add('hidden');
+
+                let query = window.sbClient
+                    .from('transactions')
+                    .select('id, amount, currency, payment_type, payment_method, status, created_at, merchant_reference, pesapal_tracking_id, payer_name, payer_email')
+                    .eq('user_id', state.user.id);
+
+                if (state.activeRange.from) {
+                    const fromIso = dateStartIso(state.activeRange.from);
+                    query = query.gte('created_at', fromIso);
+                }
+                if (state.activeRange.to) {
+                    // Use the next local midnight as an exclusive bound so the selected end date is fully included.
+                    const toExclusiveIso = dateStartIso(state.activeRange.to, 1);
+                    query = query.lt('created_at', toExclusiveIso);
+                }
+
+                const { data, error } = await query
+                    .order('created_at', { ascending: false })
+                    .limit(100);
+
+                byId('history-loading').classList.add('hidden');
+
+                if (error) {
+                    console.error('Giving history query failed:', error.message);
+                    byId('history-error-message').textContent =
+                        'We could not load your giving history. Please refresh and try again.';
+                    byId('history-error').classList.remove('hidden');
+                    return;
+                }
+
+                state.transactions = Array.isArray(data) ? data : [];
+                renderHistory(state.transactions);
+            }
+
+            async function checkPaymentStatus(transactionId, button) {
+                const row = state.transactions.find((item) => item.id === transactionId);
+                if (!row || normalizedStatus(row.status) !== 'PENDING' || !row.pesapal_tracking_id) return;
+                if (state.busyTransactionIds.has(transactionId)) return;
+
+                state.busyTransactionIds.add(transactionId);
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Checking…';
+
+                try {
+                    const response = await fetch('/api/pesapal-verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            merchant_reference: row.merchant_reference,
+                            order_tracking_id: row.pesapal_tracking_id
+                        })
+                    });
+
+                    const result = await response.json().catch(() => null);
+                    if (!result || typeof result !== 'object') {
+                        throw new Error('The payment verification service returned an unreadable response.');
+                    }
+
+                    const accountingPending = response.status === 503 &&
+                        result.verified === true &&
+                        result.payment_status_saved === true;
+
+                    if (accountingPending) {
+                        showNotice(
+                            'The payment status is saved as ' + String(result.status || 'verified') + ', but its accounting update is still pending. Do not submit another payment.',
+                            'warning'
+                        );
+                        await loadHistory();
+                        return;
+                    }
+
+                    if (!response.ok || result.success !== true || result.verified !== true) {
+                        throw new Error(result.error || 'We could not confirm this payment yet. Please try again later.');
+                    }
+
+                    if (
+                        result.merchant_reference !== row.merchant_reference ||
+                        result.order_tracking_id !== row.pesapal_tracking_id
+                    ) {
+                        throw new Error('The verification response did not match this donation. Please contact your church finance team.');
+                    }
+
+                    const verifiedStatus = normalizedStatus(result.status);
+                    if (!['PENDING', 'COMPLETED', 'FAILED', 'REVERSED'].includes(verifiedStatus)) {
+                        throw new Error('The payment service returned an unfamiliar status. Please contact your church finance team.');
+                    }
+
+                    await loadHistory();
+
+                    if (verifiedStatus === 'PENDING') {
+                        showNotice('This payment is still pending with Pesapal. Please do not submit another payment for this donation. You can check again later.', 'warning');
+                    } else if (verifiedStatus === 'COMPLETED') {
+                        showNotice('Pesapal has confirmed this donation. Your giving history has been refreshed.', 'success');
+                    } else if (verifiedStatus === 'REVERSED') {
+                        showNotice('Pesapal reports that this payment was reversed. Please contact your church finance team if you need assistance.', 'warning');
+                    } else {
+                        showNotice('Pesapal reports that this payment attempt failed. No successful donation was confirmed for this attempt.', 'error');
+                    }
+                } catch (error) {
+                    console.error('Giving history payment check failed:', error.message);
+                    showNotice(error.message || 'Unable to check this payment right now. Please try again later.', 'error');
+                } finally {
+                    state.busyTransactionIds.delete(transactionId);
+                    const currentButton = document.querySelector(`[data-check-transaction="${CSS.escape(transactionId)}"]`);
+                    if (currentButton) {
+                        currentButton.disabled = false;
+                        currentButton.innerHTML = '<i class="fas fa-rotate"></i> Check payment status';
+                    }
+                }
+            }
+
+            async function initializePage() {
+                let attempts = 0;
+                while (!window.sbClient && attempts < 30) {
+                    await new Promise((resolve) => setTimeout(resolve, 150));
+                    attempts += 1;
+                }
+
+                if (!window.sbClient) {
+                    byId('history-loading').classList.add('hidden');
+                    showNotice('The secure giving service could not be initialized. Please reload this page.', 'error');
+                    return;
+                }
+
+                const { data: { user }, error } = await window.sbClient.auth.getUser();
+                if (error || !user) {
+                    // auth-guard.js normally redirects signed-out visitors.
+                    byId('history-loading').classList.add('hidden');
+                    showNotice('Please sign in to view donations linked to your account.', 'warning');
+                    return;
+                }
+
+                state.user = user;
+                await loadHistory();
+            }
+
+            byId('history-list').addEventListener('click', (event) => {
+                const checkButton = event.target.closest('[data-check-transaction]');
+                if (checkButton) {
+                    checkPaymentStatus(checkButton.dataset.checkTransaction, checkButton);
+                    return;
+                }
+                const receiptButton = event.target.closest('[data-print-receipt]');
+                if (receiptButton) openGivingReceipt(receiptButton.dataset.printReceipt);
+            });
+            byId('giving-receipt-print').addEventListener('click', printGivingReceipt);
+            byId('giving-receipt-close').addEventListener('click', closeGivingReceipt);
+            byId('giving-receipt-modal').addEventListener('click', (event) => {
+                if (event.target === byId('giving-receipt-modal')) closeGivingReceipt();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') closeGivingReceipt();
+            });
+
+            byId('refresh-history').addEventListener('click', loadHistory);
+            byId('retry-history').addEventListener('click', loadHistory);
+            byId('apply-history-range').addEventListener('click', applyHistoryRange);
+            byId('clear-history-range').addEventListener('click', clearHistoryRange);
+            initializePage().catch((error) => {
+                console.error('Giving history initialization failed:', error);
+                byId('history-loading').classList.add('hidden');
+                showNotice('Unable to initialize your giving history. Please reload the page.', 'error');
+            });
+        })();
+    </script>
+<script src="js/notifications.js?v=20261128-v2"></script>
+</body>
+</html>

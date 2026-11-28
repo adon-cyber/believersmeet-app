@@ -13,9 +13,184 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261127-v2">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style id="bm-church-dashboard-ui">
+        /* Church dashboard: retain its dark finance/admin workspace within the shared light workspace shell. */
+        .bm-church-dashboard {
+            color: #e5e7eb;
+        }
+
+        .bm-church-dashboard .bm-dashboard-card {
+            min-width: 0;
+            padding: 1.4rem;
+            border: 1px solid #26364f;
+            border-radius: 1rem;
+            background: linear-gradient(150deg, #111e33 0%, #0f172a 72%);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+            transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            .bm-church-dashboard .bm-dashboard-card:hover {
+                border-color: #3b5275;
+                box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+                transform: translateY(-1px);
+            }
+        }
+
+        .bm-church-dashboard .bm-dashboard-card-title {
+            gap: 0.65rem;
+            margin-bottom: 1.15rem;
+            color: #f8fafc;
+            font-size: 1.08rem;
+            font-weight: 750;
+            line-height: 1.35;
+            letter-spacing: -0.015em;
+        }
+
+        .bm-church-dashboard .bm-dashboard-label {
+            display: block;
+            margin-bottom: 0.45rem;
+            color: #dbe5f3;
+            font-size: 0.84rem;
+            font-weight: 650;
+            line-height: 1.4;
+        }
+
+        .bm-church-dashboard .bm-dashboard-field {
+            box-sizing: border-box;
+            display: block;
+            width: 100%;
+            min-width: 0;
+            min-height: 2.85rem;
+            padding: 0.72rem 0.9rem;
+            color: #f8fafc;
+            background: #1e293b;
+            border: 1px solid #40516a;
+            border-radius: 0.75rem;
+            font: inherit;
+            font-size: 0.92rem;
+            line-height: 1.45;
+            box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.12);
+            transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+        }
+
+        .bm-church-dashboard .bm-dashboard-field::placeholder {
+            color: #a8b6ca;
+            opacity: 1;
+        }
+
+        .bm-church-dashboard .bm-dashboard-field:focus {
+            color: #ffffff;
+            background: #17263d;
+            border-color: #60a5fa;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+        }
+
+        .bm-church-dashboard .bm-dashboard-field:disabled {
+            color: #94a3b8;
+            background: #172033;
+            border-color: #334155;
+            cursor: not-allowed;
+        }
+
+        .bm-church-dashboard textarea.bm-dashboard-field {
+            min-height: 7.5rem;
+            resize: vertical;
+            line-height: 1.55;
+        }
+
+        .bm-church-dashboard select.bm-dashboard-field {
+            cursor: pointer;
+        }
+
+        .bm-church-dashboard .bm-dashboard-action {
+            box-sizing: border-box;
+            min-height: 2.75rem;
+            border-radius: 0.75rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            line-height: 1.3;
+            transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        }
+
+        .bm-church-dashboard .bm-dashboard-action:disabled {
+            opacity: 0.58;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .bm-church-dashboard #pesapal-secret-status,
+        .bm-church-dashboard #gps-status,
+        .bm-church-dashboard #pesapal-settings-form > p {
+            line-height: 1.55;
+        }
+
+        .bm-church-dashboard #member-list > div,
+        .bm-church-dashboard #programme-list > div {
+            min-width: 0;
+            gap: 0.9rem;
+            padding-top: 0.9rem;
+            padding-bottom: 0.9rem;
+            border-color: #29384f;
+        }
+
+        .bm-church-dashboard #member-list > div:hover,
+        .bm-church-dashboard #programme-list > div:hover {
+            background: rgba(30, 41, 59, 0.42);
+        }
+
+        .bm-church-dashboard #member-list > div > span:first-child,
+        .bm-church-dashboard #programme-list > div > div {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .bm-church-dashboard #programme-list button {
+            flex: 0 0 auto;
+            min-height: 2.25rem;
+            border-radius: 0.65rem;
+            font-weight: 650;
+        }
+
+        .bm-church-dashboard :where(button, input, select, textarea):focus-visible {
+            outline: 2px solid #93c5fd;
+            outline-offset: 2px;
+        }
+
+        @media (max-width: 640px) {
+            .bm-church-dashboard .bm-dashboard-card {
+                padding: 1.1rem;
+                border-radius: 0.9rem;
+            }
+
+            .bm-church-dashboard .bm-dashboard-card-title {
+                margin-bottom: 1rem;
+                font-size: 1rem;
+            }
+
+            .bm-church-dashboard #programme-list > div {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .bm-church-dashboard #programme-list button {
+                align-self: flex-end;
+                margin-left: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bm-church-dashboard .bm-dashboard-card,
+            .bm-church-dashboard .bm-dashboard-action,
+            .bm-church-dashboard .bm-dashboard-field {
+                transition: none;
+            }
+        }
+    </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans text-slate-100 bg-slate-950">
 
@@ -24,11 +199,15 @@
 <script src="js/workspace-nav.js?v=20261128-v2"></script>
 
     <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
-        <div class="mb-8">
-            <h1 class="text-2xl sm:text-3xl font-bold text-white">Church Leadership Dashboard</h1>
-            <p class="text-sm text-slate-300 mt-1">Manage weekly programmes, view congregation members, and update church coordinates.</p>
-        </div>
+    <main class="bm-church-dashboard max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+        <section class="bm-page-hero bm-page-hero--admin mb-8" aria-labelledby="church-dashboard-title">
+            <div class="bm-page-hero__icon" aria-hidden="true"><i class="fas fa-church"></i></div>
+            <div class="bm-page-hero__content">
+                <span class="bm-page-hero__eyebrow">Church workspace</span>
+                <h1 id="church-dashboard-title" class="bm-page-hero__title">Church Leadership Dashboard</h1>
+                <p class="bm-page-hero__subtitle">Manage weekly programmes, view congregation members, and update church coordinates.</p>
+            </div>
+        </section>
 
         <div id="trial-banner-container" class="mb-6"></div>
 
@@ -36,18 +215,18 @@
             <!-- Left Column: Add Programme & Update Location -->
             <div class="space-y-8 lg:col-span-1">
                 <!-- Add New Programme Card -->
-                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6 bm-dashboard-card">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">📅</span> Add New Programme
                     </h3>
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Programme Title</label>
-                            <input type="text" id="p-title" placeholder="e.g. Sunday Service" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400">
+                            <label for="p-title" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Programme Title</label>
+                            <input type="text" id="p-title" placeholder="e.g. Sunday Service" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Frequency / Day</label>
-                            <select id="prog-day" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <label for="prog-day" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Frequency / Day</label>
+                            <select id="prog-day" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field" required>
                               <option value="Every Sunday" selected>Every Sunday</option>
                               <option value="Every Monday">Every Monday</option>
                               <option value="Every Tuesday">Every Tuesday</option>
@@ -59,62 +238,62 @@
                               <option value="Special Event">Special Event</option>
                             </select>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-sm font-medium text-slate-300 mb-1">Start Time</label>
-                                <input type="time" id="prog-start-time" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" value="10:00" required>
+                                <label for="prog-start-time" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Start Time</label>
+                                <input type="time" id="prog-start-time" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field" value="10:00" required>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-slate-300 mb-1">End Time</label>
-                                <input type="time" id="prog-end-time" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" value="12:00" required>
+                                <label for="prog-end-time" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">End Time</label>
+                                <input type="time" id="prog-end-time" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field" value="12:00" required>
                             </div>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Description</label>
-                            <textarea id="p-desc" rows="3" placeholder="Programme description..." class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400"></textarea>
+                            <label for="p-desc" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Description</label>
+                            <textarea id="p-desc" rows="3" placeholder="Programme description..." class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field"></textarea>
                         </div>
-                        <button id="add-btn" onclick="addProgramme()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition">Publish Programme</button>
+                        <button id="add-btn" onclick="addProgramme()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Publish Programme</button>
                     </div>
                 </div>
 
                 <!-- Update Church Location Card -->
-                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6 bm-dashboard-card">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">📍</span> Update Church Location
                     </h3>
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Latitude</label>
-                            <input type="text" id="lat" placeholder="e.g. 0.4479" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400">
+                            <label for="lat" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Latitude</label>
+                            <input type="text" id="lat" placeholder="e.g. 0.4479" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Longitude</label>
-                            <input type="text" id="lng" placeholder="e.g. 33.2025" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400">
+                            <label for="lng" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Longitude</label>
+                            <input type="text" id="lng" placeholder="e.g. 33.2025" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
-                        <button onclick="updateLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition">Save Coordinates</button>
-                        <button onclick="detectAndSaveLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition">Use Current GPS</button>
+                        <button onclick="updateLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Save Coordinates</button>
+                        <button onclick="detectAndSaveLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Use Current GPS</button>
                         <p id="gps-status" class="text-xs text-slate-400 text-center mt-2"></p>
                     </div>
                 </div>
 
                 <!-- Pesapal Payment Settings Card -->
-                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6 bm-dashboard-card">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">💳</span> Pesapal Payment Setup
                     </h3>
                     <form id="pesapal-settings-form" onsubmit="savePesapalSettings(event)" class="space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Pesapal Consumer Key</label>
-                            <input type="text" id="pesapal-key" placeholder="Enter Consumer Key" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400">
+                            <label for="pesapal-key" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Pesapal Consumer Key</label>
+                            <input type="text" id="pesapal-key" placeholder="Enter Consumer Key" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Pesapal Consumer Secret</label>
-                            <input type="password" id="pesapal-secret" placeholder="Enter Consumer Secret" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400">
+                            <label for="pesapal-secret" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Pesapal Consumer Secret</label>
+                            <input type="password" id="pesapal-secret" aria-describedby="pesapal-secret-status" placeholder="Enter Consumer Secret" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                             <p id="pesapal-secret-status" class="mt-1 text-xs text-slate-400">Your saved secret is never displayed in the browser.</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-300 mb-1">Environment Mode</label>
-                            <select id="pesapal-env" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <label for="pesapal-env" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Environment Mode</label>
+                            <select id="pesapal-env" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field">
                                 <option value="sandbox">Sandbox (Testing - cybqa.pesapal.com)</option>
                                 <option value="live">Live (Production - pay.pesapal.com)</option>
                             </select>
@@ -125,10 +304,10 @@
                                 <span id="pesapal-health-badge" class="text-xs font-semibold text-amber-300">Not tested</span>
                             </div>
                             <p id="pesapal-health-message" class="text-xs text-slate-400" aria-live="polite">Test the credentials and notification endpoint before accepting donations.</p>
-                            <button type="button" id="test-pesapal-btn" onclick="testPesapalConnection()" class="w-full py-2 px-4 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded transition">Test Pesapal Connection</button>
+                            <button type="button" id="test-pesapal-btn" onclick="testPesapalConnection()" class="w-full py-2 px-4 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded transition bm-dashboard-action">Test Pesapal Connection</button>
                         </div>
                         <p class="text-xs text-slate-400">Saving validates the credentials and automatically registers or recovers the correct IPN for this merchant. Preview deployments accept Sandbox only.</p>
-                        <button type="submit" id="save-pesapal-btn" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded transition">Save & Configure Pesapal</button>
+                        <button type="submit" id="save-pesapal-btn" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded transition bm-dashboard-action">Save & Configure Pesapal</button>
                     </form>
                 </div>
             </div>
@@ -136,8 +315,8 @@
             <!-- Right Column: Members List & Programmes List -->
             <div class="space-y-8 lg:col-span-2">
                 <!-- Members in my Church Card -->
-                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6 bm-dashboard-card">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">👥</span> Members in my Church
                     </h3>
                     <div id="member-list" class="divide-y divide-slate-800">
@@ -146,8 +325,8 @@
                 </div>
 
                 <!-- Existing Programmes Card -->
-                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6">
-                    <h3 class="text-lg font-bold text-white mb-4 flex items-center">
+                <div class="bg-slate-900 border border-slate-800 shadow rounded-lg p-6 bm-dashboard-card">
+                    <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">📋</span> Published Programmes
                     </h3>
                     <div id="programme-list" class="divide-y divide-slate-800">

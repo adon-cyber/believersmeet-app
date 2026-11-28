@@ -59,14 +59,406 @@
             border: 3px solid rgba(255, 255, 255, 0.5);
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
         }
+
+        /* Events page refinement: scoped styles only; shared stylesheets remain untouched. */
+        .bm-events-page {
+            color: #111827;
+            background: #f3f4f6 !important;
+        }
+
+        .bm-events-page main {
+            min-width: 0;
+            background: transparent;
+        }
+
+        .bm-events-page .bm-page-hero--events {
+            min-height: 10rem;
+            background: linear-gradient(118deg, #0f172a 0%, #1e3a8a 55%, #1d4ed8 100%);
+            border-color: rgba(147, 197, 253, 0.25);
+        }
+
+        .bm-events-page .bm-page-hero--events .bm-page-hero__icon {
+            background: rgba(255, 255, 255, 0.13);
+        }
+
+        .bm-events-page .bm-events-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.7rem;
+            margin-top: 1.2rem;
+        }
+
+        .bm-events-page .bm-events-hero-button {
+            display: inline-flex;
+            min-height: 2.75rem;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.7rem 1rem;
+            border-radius: 0.8rem;
+            font-size: 0.875rem;
+            font-weight: 700;
+            line-height: 1.25;
+            text-decoration: none;
+            transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+        }
+
+        .bm-events-page .bm-events-hero-button:hover {
+            transform: translateY(-1px);
+        }
+
+        .bm-events-page .bm-events-hero-button--glass {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.13);
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            box-shadow: 0 4px 12px rgba(2, 6, 23, 0.12);
+        }
+
+        .bm-events-page .bm-events-hero-button--glass:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .bm-events-page .bm-events-hero-button--white {
+            color: #1e3a8a;
+            background: #fff;
+            border: 1px solid #dbeafe;
+            box-shadow: 0 4px 12px rgba(2, 6, 23, 0.14);
+        }
+
+        .bm-events-page .bm-events-hero-button--white:hover {
+            background: #eff6ff;
+        }
+
+        .bm-events-page .bm-events-filter-panel {
+            padding: 1rem 1.15rem;
+        }
+
+        .bm-events-page .bm-events-filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.8rem 1.25rem;
+        }
+
+        .bm-events-page .bm-events-filter-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin: 0;
+        }
+
+        .bm-events-page .bm-events-view-select {
+            width: auto;
+            min-width: 15rem;
+            max-width: 100%;
+        }
+
+        .bm-events-page .bm-events-admin-panel {
+            border-color: #bfdbfe;
+        }
+
+        .bm-events-page .bm-events-admin-panel > .flex {
+            gap: 1rem;
+        }
+
+        .bm-events-page .bm-events-admin-panel .bm-form-label,
+        .bm-events-page #event-modal .bm-form-label,
+        .bm-events-page #coupon-modal .bm-form-label,
+        .bm-events-page #event-report-modal .bm-form-label {
+            color: #374151;
+            font-size: 0.78rem;
+            font-weight: 750;
+            letter-spacing: 0.035em;
+        }
+
+
+        .dark .bm-events-page .bm-events-admin-panel .bm-form-label,
+        .dark .bm-events-page #event-modal .bm-form-label,
+        .dark .bm-events-page #coupon-modal .bm-form-label,
+        .dark .bm-events-page #event-report-modal .bm-form-label {
+            color: #e5e7eb;
+        }
+
+        .bm-events-page .bm-events-category-tabs {
+            min-width: 0;
+            scrollbar-width: none;
+        }
+
+        .bm-events-page .category-btn {
+            min-height: 2.55rem;
+            flex: 0 0 auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 9999px;
+            padding: 0.55rem 0.95rem;
+            line-height: 1.2;
+        }
+
+        .bm-events-page .category-btn:not(.bg-blue-600) {
+            color: #475569;
+            background: #fff;
+            border-color: #dbe1ea;
+        }
+
+        .bm-events-page .category-btn:not(.bg-blue-600):hover {
+            color: #1e3a8a;
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        .bm-events-page .category-btn.bg-blue-600 {
+            color: #fff;
+            background: #2563eb;
+            border-color: #2563eb;
+            box-shadow: 0 3px 9px rgba(37, 99, 235, 0.2);
+        }
+
+        .bm-events-page .event-card {
+            min-width: 0;
+            border-color: #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.055);
+            transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+        }
+
+        .bm-events-page #events-container .event-card {
+            background: #fff;
+        }
+
+        .bm-events-page .event-card:hover {
+            transform: translateY(-2px);
+            border-color: #bfdbfe;
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1);
+        }
+
+        .bm-events-page .event-card > img {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 9;
+            object-fit: cover;
+        }
+
+        .bm-events-page .event-card h3 {
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+        }
+
+        .bm-events-page .event-card p {
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+        }
+
+        .bm-events-page .event-card button {
+            min-height: 2.5rem;
+        }
+
+        .bm-events-page .event-card.opacity-9rukt {
+            opacity: 0.9;
+        }
+
+        .bm-events-page #widget-archive .event-card {
+            background: #111827;
+            border-color: #334155;
+        }
+
+        .bm-events-page #widget-archive .event-card:hover {
+            border-color: #64748b;
+        }
+
+        .bm-events-page #widget-registrations > div:first-child {
+            border-radius: 1rem;
+            border-color: #1e3a8a;
+        }
+
+        .bm-events-page #volunteer-roster-container > div > div,
+        .bm-events-page #volunteer-roster-container > div.event-card {
+            min-width: 0;
+            border-radius: 1rem;
+        }
+
+        .bm-events-page #event-modal,
+        .bm-events-page #coupon-modal,
+        .bm-events-page #event-report-modal {
+            padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+            background: rgba(15, 23, 42, 0.66);
+            backdrop-filter: blur(5px);
+        }
+
+        .bm-events-page #event-modal > div,
+        .bm-events-page #coupon-modal > div,
+        .bm-events-page #event-report-modal > div {
+            box-sizing: border-box;
+            max-height: min(90vh, 52rem);
+            border: 1px solid #e2e8f0;
+            border-radius: 1.1rem;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        }
+
+        .bm-events-page #event-report-modal label {
+            display: block;
+            margin-bottom: 0.4rem;
+            color: #374151;
+            font-size: 0.875rem;
+            font-weight: 650;
+        }
+
+        .dark .bm-events-page #event-report-modal label {
+            color: #e5e7eb;
+        }
+
+        .bm-events-page #event-modal input:not([type="file"]):not([type="color"]),
+        .bm-events-page #event-modal select,
+        .bm-events-page #event-modal textarea,
+        .bm-events-page #coupon-modal input[type="search"],
+        .bm-events-page #event-report-modal select,
+        .bm-events-page #event-report-modal textarea,
+        .bm-events-page #section-admin input:not([type="file"]):not([type="checkbox"]):not([type="color"]),
+        .bm-events-page #section-admin select {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            min-height: 2.85rem;
+        }
+
+        .bm-events-page #event-modal textarea,
+        .bm-events-page #event-report-modal textarea {
+            min-height: 7rem;
+            resize: vertical;
+        }
+
+        .bm-events-page #event-modal input[type="file"],
+        .bm-events-page #section-admin input[type="file"] {
+            max-width: 100%;
+            padding: 0.65rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.75rem;
+            background: #f9fafb;
+            color: #374151;
+            font-size: 0.8125rem;
+        }
+
+        .bm-events-page #event-modal input[type="color"] {
+            width: 100%;
+            min-height: 2.85rem;
+            padding: 0.3rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.75rem;
+            background: #fff;
+        }
+
+        .bm-events-page #coupon-modal .flex.flex-col.sm\:flex-row > button {
+            min-height: 2.85rem;
+        }
+
+        .bm-events-page #coupon-result-container .attendee-photo {
+            width: 3rem;
+            height: 3rem;
+            flex: 0 0 3rem;
+            margin: 0;
+        }
+
+        .bm-events-page #success-toast {
+            max-width: min(28rem, calc(100vw - 2rem));
+            overflow-wrap: anywhere;
+        }
+
+        .bm-events-page button:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+
+        @media (max-width: 640px) {
+            .bm-events-page main {
+                padding-top: 1.25rem;
+                padding-bottom: 3rem;
+            }
+
+            .bm-events-page .bm-page-hero--events {
+                align-items: flex-start;
+                gap: 0.8rem;
+                padding: 1.1rem;
+            }
+
+            .bm-events-page .bm-page-hero__title {
+                font-size: 1.45rem;
+            }
+
+            .bm-events-page .bm-page-hero__subtitle {
+                font-size: 0.86rem;
+            }
+
+            .bm-events-page .bm-events-hero-actions {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .bm-events-page .bm-events-hero-button {
+                width: 100%;
+            }
+
+            .bm-events-page .bm-events-filter-row {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .bm-events-page .bm-events-view-select {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .bm-events-page .bm-events-category-row {
+                align-items: stretch;
+            }
+
+            .bm-events-page #view-roster-btn,
+            .bm-events-page #view-events-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .bm-events-page .bm-events-admin-panel {
+                padding: 1rem;
+            }
+
+            .bm-events-page .bm-events-admin-panel .col-span-full {
+                justify-content: stretch;
+            }
+
+            .bm-events-page .bm-events-admin-panel .col-span-full button {
+                width: 100%;
+            }
+
+            .bm-events-page #event-modal > div,
+            .bm-events-page #coupon-modal > div,
+            .bm-events-page #event-report-modal > div {
+                width: 100%;
+                max-width: 100%;
+                padding: 1.1rem;
+            }
+
+            .bm-events-page #coupon-modal .flex.flex-col.sm\:flex-row {
+                width: 100%;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bm-events-page .event-card,
+            .bm-events-page .bm-events-hero-button,
+            .bm-events-page .category-btn {
+                transition: none;
+            }
+        }
+
         @media print {
             body * {
                 visibility: hidden;
             }
-            #couponCard, #couponCard * {
+            #couponCard, #couponCard *,
+            [id^="couponCard-"], [id^="couponCard-"] * {
                 visibility: visible;
             }
-            #couponCard {
+            #couponCard, [id^="couponCard-"] {
                 position: absolute;
                 left: 0;
                 top: 0;
@@ -88,11 +480,11 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261127-v2">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
-<body style="display: none; background-color: #f8f9fa !important;" class="bg-gray-50 min-h-screen flex flex-col">
+<body style="display: none; background-color: #f8f9fa !important;" class="bm-events-page bg-gray-50 min-h-screen flex flex-col">
 
 <!-- Navigation Header Container -->
 <div id="navbar"></div>
@@ -111,24 +503,30 @@
         </button>
     </div>
 <!-- Banner & Action Header -->
-    <div class="bg-primary text-white p-4 p-md-5 mb-4 shadow-sm" style="border-radius: 1rem; background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);">
-        <h2 class="fw-bold mb-2"><i class="bi bi-calendar-event me-2"></i> Church Events</h2>
-        <p class="mb-0 text-white-50 fs-5">Discover upcoming church gatherings, conferences, and community fellowship events.</p>
-        <div class="mt-4 flex flex-wrap gap-3">
-            <button onclick="openCouponModal()" class="px-5 py-2.5 bg-white bg-opacity-25 backdrop-blur text-white font-bold rounded-xl shadow hover:bg-opacity-35 transition transform hover:-translate-y-0.5 text-sm sm:text-base flex items-center gap-2 border border-white border-opacity-30">
-                <span>🎟️</span> Find / Download Coupon
-            </button>
-            <button onclick="openEventModal()" id="createEventBtn" style="display: none;" class="px-5 py-2.5 bg-white text-blue-700 font-bold rounded-xl shadow hover:bg-blue-50 transition transform hover:-translate-y-0.5 text-sm sm:text-base flex items-center gap-2">
-                <span>+</span> Host an Event
-            </button>
+    <section class="bm-page-hero bm-page-hero--events mb-4">
+        <div class="bm-page-hero__icon" aria-hidden="true">
+            <i class="fas fa-calendar-alt"></i>
         </div>
-    </div>
+        <div class="bm-page-hero__content">
+            <span class="bm-page-hero__eyebrow">Church Community</span>
+            <h2 class="bm-page-hero__title">Church Events</h2>
+            <p class="bm-page-hero__subtitle">Discover upcoming church gatherings, conferences, and community fellowship events.</p>
+            <div class="bm-events-hero-actions">
+                <button type="button" onclick="openCouponModal()" class="bm-events-hero-button bm-events-hero-button--glass">
+                    <span aria-hidden="true">🎟️</span> Find / Download Coupon
+                </button>
+                <button type="button" onclick="openEventModal()" id="createEventBtn" style="display: none;" class="bm-events-hero-button bm-events-hero-button--white">
+                    <span aria-hidden="true">+</span> Host an Event
+                </button>
+            </div>
+        </div>
+    </section>
 
     <!-- Global View Selector Dropdown -->
-    <div class="card border-0 shadow-sm mb-4 p-3 bg-white rounded-2xl border border-gray-200">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 flex flex-col sm:flex-row justify-between items-center">
-            <span class="fw-bold text-secondary fs-6 text-gray-700 font-bold flex items-center gap-2"><span>👁️</span> Filter Event View:</span>
-            <select id="events-view-switcher" class="form-select form-select-sm w-auto fw-semibold border-primary view-switcher px-4 py-2 bg-gray-50 border border-gray-300 rounded-xl text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-blue-600 outline-none" onchange="switchPageView(this.value)">
+    <div class="bm-card bm-events-filter-panel mb-4">
+        <div class="bm-events-filter-row">
+            <label for="events-view-switcher" class="bm-form-label bm-events-filter-label"><span aria-hidden="true">👁️</span> Filter Event View</label>
+            <select id="events-view-switcher" class="bm-select bm-events-view-select view-switcher" onchange="switchPageView(this.value)">
                 <option value="all" selected>🌟 Show All Sections</option>
                 <option value="upcoming">📅 Upcoming Events</option>
                 <option value="archive">📁 Past Events Archive</option>
@@ -139,7 +537,7 @@
     </div>
 
     <!-- Admin Section: Direct Attendee Registration & Coupon Issuance -->
-    <div id="section-admin" class="hidden bg-white rounded-2xl border border-blue-200 shadow-sm p-6 space-y-4">
+    <div id="section-admin" class="hidden bm-card bm-events-admin-panel space-y-4">
         <div class="flex items-center justify-between border-b border-gray-100 pb-3">
             <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
                 <span>⚙️</span> Admin: Issue Attendee Registration & Coupon
@@ -148,32 +546,32 @@
         </div>
         <form id="admin-register-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Select Event</label>
-                <select id="admin-event-select" required class="w-full p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                <label class="bm-form-label">Select Event</label>
+                <select id="admin-event-select" required class="bm-select">
                     <option value="">Select Event...</option>
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Attendee Name</label>
-                <input type="text" id="admin-attendee-name" required placeholder="Full Name" class="w-full p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <label class="bm-form-label">Attendee Name</label>
+                <input type="text" id="admin-attendee-name" required placeholder="Full Name" class="bm-input">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Attendee Email</label>
-                <input type="email" id="admin-attendee-email" required placeholder="email@example.com" class="w-full p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <label class="bm-form-label">Attendee Email</label>
+                <input type="email" id="admin-attendee-email" required placeholder="email@example.com" class="bm-input">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Coupon Number</label>
+                <label class="bm-form-label">Coupon Number</label>
                 <div class="flex gap-2">
-                    <input type="text" id="admin-coupon-number" required placeholder="CPN-XXXX" class="w-full p-3 border border-gray-300 rounded-xl text-sm font-mono uppercase focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="text" id="admin-coupon-number" required placeholder="CPN-XXXX" class="bm-input bm-events-coupon-code">
                     <button type="button" onclick="generateCouponCode()" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs whitespace-nowrap transition border border-gray-300">Auto-Gen</button>
                 </div>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Amount Paid ($)</label>
-                <input type="number" step="0.01" id="admin-amount-paid" value="0.00" class="w-full p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <label class="bm-form-label">Amount Paid ($)</label>
+                <input type="number" step="0.01" id="admin-amount-paid" value="0.00" class="bm-input">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Attendee Photo (File or URL)</label>
+                <label class="bm-form-label">Attendee Photo (File or URL)</label>
                 <div class="space-y-2">
                     <input type="file" id="admin-attendee-photo-file" accept="image/*" class="w-full p-2 border border-gray-300 rounded-xl text-xs bg-white file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
                     <input type="url" id="admin-attendee-photo-url" placeholder="Or enter Image URL (https://...)" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
@@ -194,8 +592,8 @@
     </div>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div class="flex overflow-x-auto pb-2 gap-2 no-scrollbar w-full sm:w-auto">
+    <div class="bm-events-category-row flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="bm-events-category-tabs flex overflow-x-auto pb-2 gap-2 no-scrollbar w-full sm:w-auto">
             <button onclick="filterCategory('All', this)" data-category="All" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-blue-600 text-white shadow-sm transition">All</button>
             <button onclick="filterCategory('Fellowship', this)" data-category="Fellowship" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Fellowship</button>
             <button onclick="filterCategory('Bible Study', this)" data-category="Bible Study" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Bible Study</button>
@@ -265,12 +663,12 @@
         </div>
         <form id="create-event-form" class="space-y-4">
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Event Title</label>
-                <input type="text" id="event-title" required placeholder="e.g. Friday Night Worship & Prayer" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
+                <label class="bm-form-label">Event Title</label>
+                <input type="text" id="event-title" required placeholder="e.g. Friday Night Worship & Prayer" class="bm-form-control">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Category</label>
-                <select id="event-category" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm bg-white">
+                <label class="bm-form-label">Category</label>
+                <select id="event-category" class="bm-select">
                     <option value="Fellowship">Fellowship</option>
                     <option value="Bible Study">Bible Study</option>
                     <option value="Singles Meetup">Singles Meetup</option>
@@ -279,24 +677,24 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
+                <label class="bm-form-label">Date & Time</label>
+                <input type="datetime-local" id="event-date" required class="bm-form-control">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Location</label>
-                <input type="text" id="event-location" required placeholder="e.g. Main Sanctuary or Online Zoom" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
+                <label class="bm-form-label">Location</label>
+                <input type="text" id="event-location" required placeholder="e.g. Main Sanctuary or Online Zoom" class="bm-form-control">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Event Banner Image (Optional)</label>
+                <label class="bm-form-label">Event Banner Image (Optional)</label>
                 <input type="file" id="eventImageFile" accept="image/*" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm bg-white file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Coupon Color</label>
+                <label class="bm-form-label">Coupon Color</label>
                 <input type="color" id="couponColor" name="coupon_color" value="#2563eb" class="w-full h-12 p-1 border border-gray-300 rounded-lg cursor-pointer bg-white">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Description</label>
-                <textarea id="event-description" rows="3" placeholder="Share details about what attendees should expect..." required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm"></textarea>
+                <label class="bm-form-label">Description</label>
+                <textarea id="event-description" rows="3" placeholder="Share details about what attendees should expect..." required class="bm-form-control"></textarea>
             </div>
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" onclick="closeEventModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">Cancel</button>
@@ -315,9 +713,9 @@
         </div>
         <div class="space-y-4">
             <div id="coupon-search-wrapper">
-                <label id="coupon-search-label" for="coupon-search-input" class="block text-xs font-semibold text-gray-600 uppercase mb-1">Search your coupon number</label>
+                <label id="coupon-search-label" for="coupon-search-input" class="bm-form-label">Search your coupon number</label>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="search" id="coupon-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();searchCoupon();}" placeholder="Enter your coupon number, e.g. CPN-8924" class="w-full p-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="search" id="coupon-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();searchCoupon();}" placeholder="Enter your coupon number, e.g. CPN-8924" class="bm-input">
                     <button type="button" onclick="searchCoupon()" class="px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm whitespace-nowrap transition shadow">Search Coupons</button>
                     <button type="button" onclick="document.getElementById('coupon-search-input').value='';loadUserCoupons();" class="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm whitespace-nowrap transition">Show All</button>
                 </div>
@@ -391,7 +789,7 @@
             const couponSearchLabel = document.getElementById('coupon-search-label');
             const couponSearchInput = document.getElementById('coupon-search-input');
             const couponSearchHelp = document.getElementById('coupon-search-help');
-            if (profile.role === 'admin' || profile.role === 'super_admin') {
+            if (['admin', 'church_admin', 'super_admin'].includes(profile.role)) {
                 if (couponSearchLabel) couponSearchLabel.textContent = 'Admin Search (attendee email or coupon number)';
                 if (couponSearchInput) couponSearchInput.placeholder = 'Search any attendee by email or coupon number';
                 if (couponSearchHelp) couponSearchHelp.textContent = 'Administrators can search all coupon records.';
@@ -440,17 +838,30 @@
     function initRealtimeSync() {
     if (!window.sbClient) return;
 
-    window.sbClient
-        .channel('events-realtime')
-        .on('postgres_changes', {
-            event: '*',
-            schema: 'public',
-            table: 'events'
-        }, () => {
-            loadEvents();
-            loadAdminEventsDropdown();
-        })
-        .subscribe();
+    if (window.__bmEventsRefreshTimer) {
+        window.clearInterval(window.__bmEventsRefreshTimer);
+    }
+
+    let refreshInProgress = false;
+    const refreshVisibleEvents = async () => {
+        if (document.visibilityState === 'hidden' || refreshInProgress) return;
+        refreshInProgress = true;
+        try {
+            await loadEvents();
+            const adminSection = document.getElementById('section-admin');
+            if (adminSection && !adminSection.classList.contains('hidden')) {
+                await loadAdminEventsDropdown();
+            }
+        } finally {
+            refreshInProgress = false;
+        }
+    };
+
+    window.__bmEventsRefreshTimer = window.setInterval(refreshVisibleEvents, 45000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshVisibleEvents();
+    });
+    window.addEventListener('focus', refreshVisibleEvents);
 }
 
 async function loadEvents() {
@@ -512,17 +923,18 @@ async function loadEvents() {
 
         enriched.forEach(evt => {
             const start = new Date(evt.event_date);
+            const registrationDeadline = new Date(Date.UTC(
+                start.getUTCFullYear(),
+                start.getUTCMonth(),
+                start.getUTCDate() + 1,
+                0, 0, 0, 0
+            ));
 
-            let end = evt.end_time
-                ? new Date(evt.end_time)
-                : (evt.end_date ? new Date(evt.end_date) : null);
-
-            if (!end) {
-                end = new Date(start);
-                end.setHours(23, 59, 59, 999);
-            }
-
-            const item = { ...evt, is_ended: now > end };
+            const item = {
+                ...evt,
+                registration_deadline: registrationDeadline.toISOString(),
+                is_ended: now >= registrationDeadline
+            };
 
             if (item.is_ended) past.push(item);
             else upcoming.push(item);
@@ -789,43 +1201,42 @@ function renderFilteredEvents() {
         return;
     }
 
-    const { data: authData, error: authError } =
-        await window.sbClient.auth.getUser();
-
+    const { data: authData, error: authError } = await window.sbClient.auth.getUser();
     if (authError || !authData?.user) {
         alert('Please log in before registering.');
         return;
     }
 
+    const isCancelling = Boolean(evt.is_user_registered);
     if (btn) {
         btn.disabled = true;
         btn.innerText = 'Please wait...';
     }
 
     try {
-        const result = evt.is_user_registered
-            ? await window.sbClient.rpc('cancel_event_registration', {
-                p_event_id: eventId
-              })
-            : await window.sbClient.rpc('register_for_event', {
-                p_event_id: eventId
-              });
+        const result = isCancelling
+            ? await window.sbClient.rpc('cancel_event_registration', { p_event_id: eventId })
+            : await window.sbClient.rpc('register_for_event', { p_event_id: eventId });
 
         if (result.error) throw result.error;
 
-        await loadEvents();
+        if (isCancelling && result.data !== true) {
+            throw new Error('No active registration was found to cancel. The event list has been refreshed.');
+        }
+        if (!isCancelling && !result.data) {
+            throw new Error('The server did not confirm your registration.');
+        }
 
+        await loadEvents();
         showSuccessToast(
-            evt.is_user_registered
+            isCancelling
                 ? 'Successfully opted out of event.'
                 : 'Successfully registered! An administrator must issue your coupon.'
         );
-
     } catch (error) {
         console.error('Registration update failed:', error);
         showSuccessToast(error.message || 'Registration update failed.', true);
         await loadEvents();
-
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -942,55 +1353,93 @@ async function searchCoupon() {
     }
 
     async function handleCreateEvent(e) {
-        e.preventDefault();
-        if (currentUserProfile?.role !== 'admin' && currentUserProfile?.role !== 'super_admin') {
-            console.error("Unauthorized: Only admins can create events.");
-            alert("Only administrators can host events.");
-            return;
-        }
+    e.preventDefault();
 
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        alert('You are not authorised to host events.');
+        return;
+    }
+
+    const form = document.getElementById('create-event-form');
+    const submitButton = form?.querySelector('button[type="submit"]');
+    const originalButtonText = submitButton?.textContent || 'Publish Event';
+    let uploadedFilePath = null;
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Publishing...';
+    }
+
+    try {
         const title = document.getElementById('event-title').value.trim();
         const category = document.getElementById('event-category').value;
-        const eventDate = document.getElementById('event-date').value;
+        const eventDateInput = document.getElementById('event-date').value;
         const location = document.getElementById('event-location').value.trim();
         const couponColor = document.getElementById('couponColor').value || '#2563eb';
         const description = document.getElementById('event-description').value.trim();
         const imageFile = document.getElementById('eventImageFile').files[0];
 
+        if (!title || !eventDateInput || !location || !description) {
+            throw new Error('Complete all required event fields before publishing.');
+        }
+
+        const eventDate = new Date(eventDateInput);
+        if (Number.isNaN(eventDate.getTime())) {
+            throw new Error('Enter a valid event date and time.');
+        }
+
         let imageUrl = null;
         if (imageFile) {
-            const filePath = `events/${Date.now()}_${imageFile.name}`;
-            const { error: uploadError } = await window.sbClient.storage.from('events').upload(filePath, imageFile);
-            if (uploadError) {
-                alert("Image upload failed: " + uploadError.message);
-                return;
-            }
-            const { data: urlData } = window.sbClient.storage.from('events').getPublicUrl(filePath);
+            const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            uploadedFilePath = `events/${Date.now()}_${safeFileName}`;
+            const { error: uploadError } = await window.sbClient.storage
+                .from('events')
+                .upload(uploadedFilePath, imageFile);
+            if (uploadError) throw uploadError;
+
+            const { data: urlData } = window.sbClient.storage
+                .from('events')
+                .getPublicUrl(uploadedFilePath);
             imageUrl = urlData?.publicUrl || null;
         }
 
-        const { error } = await window.sbClient.from('events').insert([{
-            title,
-            category,
-            event_date: eventDate,
-            location,
-            coupon_color: couponColor,
-            image_url: imageUrl,
-            description,
-            user_id: loggedInUser.id,
-            church_id: currentUserProfile?.church_id || null
-        }]);
+        const { data: createdEventId, error } = await window.sbClient.rpc(
+            'create_event_secure',
+            {
+                p_title: title,
+                p_category: category,
+                p_event_date: eventDate.toISOString(),
+                p_location: location,
+                p_description: description,
+                p_coupon_color: couponColor,
+                p_image_url: imageUrl
+            }
+        );
 
-        if (error) {
-            alert("Error creating event: " + error.message);
-        } else {
-            alert("Event published successfully!");
-            closeEventModal();
-            document.getElementById('create-event-form').reset();
-            loadEvents();
-            loadAdminEventsDropdown();
+        if (error) throw error;
+        if (!createdEventId) throw new Error('The server did not confirm event creation.');
+
+        alert('Event published successfully!');
+        closeEventModal();
+        form.reset();
+        await Promise.all([loadEvents(), loadAdminEventsDropdown()]);
+    } catch (error) {
+        console.error('Event creation failed:', error);
+        if (uploadedFilePath) {
+            try {
+                await window.sbClient.storage.from('events').remove([uploadedFilePath]);
+            } catch (cleanupError) {
+                console.warn('Uploaded event image could not be cleaned up:', cleanupError);
+            }
+        }
+        alert('Error creating event: ' + (error?.message || 'Unknown error'));
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = originalButtonText;
         }
     }
+}
 
     function openEventModal() {
         document.getElementById('event-modal').classList.remove('hidden');
@@ -1001,24 +1450,25 @@ async function searchCoupon() {
     }
 
     function toggleViewMode(mode) {
-        const eventsSection = document.getElementById('events-section');
-        const rosterSection = document.getElementById('volunteer-roster-section');
-        const viewEventsBtn = document.getElementById('view-events-btn');
-        const viewRosterBtn = document.getElementById('view-roster-btn');
+    const selector = document.getElementById('events-view-switcher');
+    const selectedView = mode === 'roster' ? 'roster' : 'upcoming';
+    const viewEventsBtn = document.getElementById('view-events-btn');
+    const viewRosterBtn = document.getElementById('view-roster-btn');
 
-        if (mode === 'roster') {
-            if (eventsSection) eventsSection.classList.add('hidden');
-            if (rosterSection) rosterSection.classList.remove('hidden');
-            if (viewEventsBtn) viewEventsBtn.classList.remove('hidden');
-            if (viewRosterBtn) viewRosterBtn.classList.add('hidden');
-            loadVolunteerRoster();
-        } else {
-            if (eventsSection) eventsSection.classList.remove('hidden');
-            if (rosterSection) rosterSection.classList.add('hidden');
-            if (viewEventsBtn) viewEventsBtn.classList.add('hidden');
-            if (viewRosterBtn) viewRosterBtn.classList.remove('hidden');
-        }
+    if (selector) selector.value = selectedView;
+    if (typeof window.switchPageView === 'function') {
+        window.switchPageView(selectedView);
     }
+
+    if (selectedView === 'roster') {
+        if (viewEventsBtn) viewEventsBtn.classList.remove('hidden');
+        if (viewRosterBtn) viewRosterBtn.classList.add('hidden');
+        loadVolunteerRoster();
+    } else {
+        if (viewEventsBtn) viewEventsBtn.classList.add('hidden');
+        if (viewRosterBtn) viewRosterBtn.classList.remove('hidden');
+    }
+}
 
     async function fetchRosterData() {
       console.log('Fetching volunteer roster data...');
@@ -1631,7 +2081,7 @@ function renderCouponCards(regList) {
     };
 
     window.switchPageView = function(selected) {
-        const isAdmin = ['admin', 'super_admin'].includes(currentUserProfile?.role);
+        const isAdmin = ['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role);
         if (selected === 'admin' && !isAdmin) {
             selected = 'upcoming';
             const selector = document.getElementById('events-view-switcher');

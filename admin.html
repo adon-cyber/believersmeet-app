@@ -10,7 +10,7 @@
     <script src="js/theme.js"></script>
     <!-- Upgraded to Tailwind v3 to support slate colors, backdrop-blur, and arbitrary variants -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -78,13 +78,53 @@
             }
         }
 
+        /* Receipt-only printing: suppress the Admin Console and print the receipt sheet only. */
+        .receipt-print-sheet { background: #fff; color: #0f172a; }
+        @media print {
+            @page { margin: 14mm; }
+            html, body { min-height: 0 !important; background: #fff !important; color: #111827 !important; }
+            body * { visibility: hidden !important; }
+            #receipt-modal, #receipt-modal * { visibility: visible !important; }
+            #receipt-modal {
+                display: block !important;
+                position: absolute !important;
+                inset: 0 !important;
+                z-index: 999999 !important;
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: transparent !important;
+                backdrop-filter: none !important;
+            }
+            #receipt-modal .receipt-print-sheet {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #fff !important;
+                color: #111827 !important;
+            }
+            #receipt-modal .receipt-print-sheet * { color: #111827 !important; }
+            #receipt-modal .receipt-status-badge { border: 1px solid #9ca3af !important; background: #f8fafc !important; }
+            #receipt-modal .receipt-amount-panel { background: #f8fafc !important; border: 1px solid #d1d5db !important; }
+            #receipt-modal .no-print { display: none !important; visibility: hidden !important; }
+        }
+
     </style>
     <link rel="stylesheet" href="css/all-features.css?v=20261109-v2" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261127-hero-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 </head>
 <body class="bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
@@ -490,44 +530,47 @@ document.addEventListener('keydown', function (event) {
         </div>
 
         <!-- Receipt Modal Container & Elements -->
-        <div id="receipt-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-                <button onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg font-bold">
-                    &times;
-                </button>
-                <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
-                    <h2 class="text-xl font-bold text-sky-400 flex items-center gap-2">
-                        <span>Γ¢¬</span> Official Giving Receipt
-                    </h2>
-                    <span id="receipt-badge" class="px-3 py-1 text-xs font-semibold rounded-full border bg-green-500/10 text-green-400 border-green-500/30">Verified</span>
+        <div id="receipt-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden p-4" aria-modal="true" role="dialog" aria-labelledby="receipt-title">
+            <section class="receipt-print-sheet bg-white text-slate-900 border border-slate-200 rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
+                <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-full bg-blue-900 text-white flex items-center justify-center font-black text-lg">BM</div>
+                        <div>
+                            <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
+                            <h2 id="receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
+                        </div>
+                    </div>
+                    <span id="receipt-badge" class="receipt-status-badge shrink-0 px-3 py-1 text-xs font-bold rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200">Verified</span>
                 </div>
-                <div class="space-y-4 text-sm">
-                    <div class="flex justify-between py-2 border-b border-slate-800/60">
-                        <span class="text-slate-400">Reference ID:</span>
-                        <span id="receipt-ref-id" class="font-mono text-white font-semibold">N/A</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-slate-800/60">
-                        <span class="text-slate-400">Date Issued:</span>
-                        <span id="receipt-date" class="text-white font-semibold">N/A</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b border-slate-800/60">
-                        <span class="text-slate-400">Organization:</span>
-                        <span id="receipt-org" class="text-white font-semibold">BelieversMeet Church</span>
-                    </div>
-                    <div class="flex justify-between py-2">
-                        <span class="text-slate-400">Status:</span>
-                        <span id="receipt-status-text" class="font-bold text-green-500">Completed</span>
-                    </div>
+
+                <p id="receipt-note" class="hidden mb-5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"></p>
+
+                <div class="receipt-amount-panel rounded-xl p-4 mb-5">
+                    <p id="receipt-amount-label" class="text-xs font-bold uppercase tracking-wide text-slate-500">Amount received</p>
+                    <p id="receipt-amount" class="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">—</p>
                 </div>
-                <div class="mt-8 flex justify-end gap-3 pt-4 border-t border-slate-800">
-                    <button onclick="window.print()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-xs transition">
-                        Print / Save PDF
-                    </button>
-                    <button onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-xs transition">
-                        Close
-                    </button>
+
+                <dl class="space-y-0 text-sm">
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Organization</dt><dd id="receipt-org" class="text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Donor</dt><dd id="receipt-donor" class="text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Email</dt><dd id="receipt-email" class="text-right font-semibold text-slate-900 break-all">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Giving category</dt><dd id="receipt-type" class="text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Payment method</dt><dd id="receipt-method" class="text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction reference</dt><dd id="receipt-ref-id" class="max-w-[65%] text-right font-mono text-xs font-semibold text-slate-900 break-all">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction date</dt><dd id="receipt-date" class="text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="flex justify-between gap-5 py-3"><dt class="text-slate-500">Payment status</dt><dd id="receipt-status-text" class="text-right font-bold text-emerald-700">Completed</dd></div>
+                </dl>
+
+                <div class="mt-6 border-t border-slate-200 pt-4 text-center">
+                    <p id="receipt-footer-message" class="text-sm font-semibold text-slate-700">Thank you for your generosity.</p>
+                    <p class="mt-1 text-[11px] leading-5 text-slate-500">Keep this document for your records. This receipt reflects the transaction status shown above.</p>
                 </div>
-            </div>
+
+                <div class="no-print mt-7 flex justify-end gap-3 border-t border-slate-200 pt-4">
+                    <button type="button" onclick="printGivingReceipt()" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl text-xs transition"><i class="fas fa-print mr-1"></i> Print / Save PDF</button>
+                    <button type="button" onclick="closeGivingReceipt()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition">Close</button>
+                </div>
+            </section>
         </div>
 
         <!-- 2. GLOBAL VIEW -->
@@ -3175,72 +3218,89 @@ try {
             }
         }
 
+        function formatReceiptAmount(amountValue, currencyValue) {
+            const amount = Number(amountValue);
+            const currency = String(currencyValue || 'UGX').trim().toUpperCase();
+            if (!Number.isFinite(amount)) return `${currency} —`;
+            try {
+                return new Intl.NumberFormat(undefined, {
+                    style: 'currency',
+                    currency
+                }).format(amount);
+            } catch (error) {
+                return `${currency} ${amount.toLocaleString()}`;
+            }
+        }
+
+        function setReceiptValue(id, value) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = String(value ?? '—') || '—';
+        }
+
         function populateAndShowReceipt(tx) {
-            // 1. Safe normalization for transaction status
-            const rawStatus = (tx.status || 'PENDING').toUpperCase();
-            
-            // 2. Define dynamic status themes & labels
-            const statusStyles = {
-                COMPLETED: {
-                    label: 'Completed',
-                    badgeText: 'Verified',
-                    textColor: 'text-green-500',
-                    badgeClass: 'bg-green-500/10 text-green-400 border-green-500/30'
-                },
-                SUCCESS: {
-                    label: 'Completed',
-                    badgeText: 'Verified',
-                    textColor: 'text-green-500',
-                    badgeClass: 'bg-green-500/10 text-green-400 border-green-500/30'
-                },
-                PAID: {
-                    label: 'Completed',
-                    badgeText: 'Verified',
-                    textColor: 'text-green-500',
-                    badgeClass: 'bg-green-500/10 text-green-400 border-green-500/30'
-                },
-                PENDING: {
-                    label: 'Pending',
-                    badgeText: 'Pending Authorization',
-                    textColor: 'text-yellow-500',
-                    badgeClass: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30'
-                },
-                FAILED: {
-                    label: 'Failed',
-                    badgeText: 'Unverified',
-                    textColor: 'text-red-500',
-                    badgeClass: 'bg-red-500/10 text-red-400 border-red-500/30'
-                }
+            if (!tx || typeof tx !== 'object') return;
+
+            const rawStatus = String(tx.status || 'PENDING').trim().toUpperCase();
+            const completed = ['COMPLETED', 'SUCCESS', 'PAID'].includes(rawStatus);
+            const statusLabels = {
+                COMPLETED: 'Completed', SUCCESS: 'Completed', PAID: 'Completed',
+                PENDING: 'Pending', PROCESSING: 'Pending', FAILED: 'Failed',
+                INVALID: 'Failed', REVERSED: 'Reversed'
             };
+            const statusLabel = statusLabels[rawStatus] || 'Under review';
+            const title = completed ? 'Official Giving Receipt' : 'Giving Transaction Record';
+            const amount = formatReceiptAmount(tx.amount, tx.currency);
+            const churchNameNode = document.getElementById('admin-church-name');
+            const churchName = String(tx.church_name || tx.organization || churchNameNode?.textContent || '').trim();
+            const organization = churchName && !/^(loading|select church|—)$/i.test(churchName)
+                ? churchName
+                : 'BelieversMeet Church';
 
-            const currentStyle = statusStyles[rawStatus] || statusStyles.PENDING;
+            setReceiptValue('receipt-title', title);
+            setReceiptValue('receipt-amount', amount);
+            setReceiptValue('receipt-donor', tx.payer_name || 'Guest Donor');
+            setReceiptValue('receipt-email', tx.payer_email || 'Not provided');
+            setReceiptValue('receipt-type', tx.payment_type || tx.description || 'Donation');
+            setReceiptValue('receipt-method', tx.payment_method || 'Not specified');
+            setReceiptValue('receipt-ref-id', tx.merchant_reference || tx.pesapal_tracking_id || tx.id || 'Unavailable');
+            setReceiptValue('receipt-date', tx.created_at ? new Date(tx.created_at).toLocaleString() : 'Date unavailable');
+            setReceiptValue('receipt-org', organization);
+            setReceiptValue('receipt-status-text', statusLabel);
+            setReceiptValue('receipt-amount-label', completed ? 'Amount received' : 'Transaction amount');
+            setReceiptValue('receipt-footer-message', completed ? 'Thank you for your generosity.' : 'This transaction record is not proof of a completed donation.');
 
-            // 3. Populate dynamic text values
-            const refEl = document.getElementById('receipt-ref-id');
-            const dateEl = document.getElementById('receipt-date');
-            const orgEl = document.getElementById('receipt-org');
-            const statusTextEl = document.getElementById('receipt-status-text');
-            const badgeEl = document.getElementById('receipt-badge');
-            
-            if (refEl) refEl.textContent = tx.merchant_reference || tx.pesapal_tracking_id || tx.id;
-            if (dateEl) dateEl.textContent = tx.created_at ? new Date(tx.created_at).toLocaleString() : new Date().toLocaleString();
-            if (orgEl) orgEl.textContent = tx.church_name || tx.organization || 'BelieversMeet Church';
-
-            // 4. Update status text and inline color
-            if (statusTextEl) {
-                statusTextEl.textContent = currentStyle.label;
-                statusTextEl.className = `font-bold ${currentStyle.textColor}`;
+            const note = document.getElementById('receipt-note');
+            if (note) {
+                note.textContent = completed
+                    ? 'Payment status is recorded as completed.'
+                    : `This is a transaction record only. The payment is ${statusLabel.toLowerCase()} and must not be treated as a completed donation receipt.`;
+                note.classList.toggle('hidden', completed);
             }
 
-            // 5. Update top-right badge text and background classes
-            if (badgeEl) {
-                badgeEl.textContent = currentStyle.badgeText;
-                badgeEl.className = `px-3 py-1 text-xs font-semibold rounded-full border ${currentStyle.badgeClass}`;
+            const badge = document.getElementById('receipt-badge');
+            if (badge) {
+                badge.textContent = completed ? 'Verified payment' : statusLabel;
+                badge.className = completed
+                    ? 'receipt-status-badge shrink-0 px-3 py-1 text-xs font-bold rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'receipt-status-badge shrink-0 px-3 py-1 text-xs font-bold rounded-full border bg-amber-50 text-amber-900 border-amber-200';
             }
 
-            // 6. Display the receipt modal container
+            const statusText = document.getElementById('receipt-status-text');
+            if (statusText) statusText.className = `text-right font-bold ${completed ? 'text-emerald-700' : 'text-amber-800'}`;
+
             const modalContainer = document.getElementById('receipt-modal');
             if (modalContainer) modalContainer.classList.remove('hidden');
+        }
+
+        function closeGivingReceipt() {
+            const modal = document.getElementById('receipt-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function printGivingReceipt() {
+            const modal = document.getElementById('receipt-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            window.print();
         }
 
         async function loadAdminAppointments() {

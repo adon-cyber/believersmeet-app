@@ -48,7 +48,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261127-v2">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
@@ -72,6 +72,11 @@
             <div>
                 <h2 class="fw-bold mb-2"><i class="bi bi-calendar-event me-2"></i> Tithes & Offerings</h2>
                 <p class="mb-0 text-white-50 fs-5">Worship through your giving using bank transfer or automated secure checkout.</p>
+                <a id="giving-history-link" href="giving-history.html" class="hidden mt-4 inline-flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition-colors">
+                    <i class="fas fa-clock-rotate-left"></i>
+                    My Giving History
+                    <i class="fas fa-arrow-right text-xs"></i>
+                </a>
             </div>
             <div id="edit-giving-container" class="hidden">
                 <button onclick="openEditGivingModal()" class="bg-white text-blue-600 hover:bg-blue-50 font-semibold px-4 py-2 rounded-lg shadow transition-all flex items-center gap-2 text-sm">
@@ -553,6 +558,11 @@
 
         const { data: { user } } = await window.sbClient.auth.getUser();
 loggedInUser = user || null;
+
+const givingHistoryLink = document.getElementById('giving-history-link');
+if (givingHistoryLink) {
+    givingHistoryLink.classList.toggle('hidden', !loggedInUser);
+}
 
 let profile = null;
 

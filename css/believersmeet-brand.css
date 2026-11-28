@@ -1,4 +1,4 @@
-/* BelieversMeet Unified Brand System v1.0
+/* BelieversMeet Unified Brand System v1.1
    Shared typography and primary-action palette for all active application pages.
    Keep role/status colors (success, warning, danger) semantic and distinct.
 */
@@ -486,3 +486,494 @@ footer.bm-site-footer {
   }
 }
 /* === End BelieversMeet Unified Branded Footer v2 === */
+
+/* =====================================================================
+   BelieversMeet Shared UI Clarity Layer v1.1
+   Shared components live in the brand stylesheet so pages that do not
+   load css/style.css still receive the same cards, buttons and form UI.
+   Use the bm-* classes for predictable page-level styling.
+   ===================================================================== */
+
+:root {
+  --bm-color-text-subtle: #6b7280;
+  --bm-color-border-strong: #d1d5db;
+  --bm-color-surface-muted: #f9fafb;
+  --bm-color-input-bg: #f9fafb;
+  --bm-radius-control: 0.75rem;
+  --bm-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --bm-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.10), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --bm-control-min-height: 2.75rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  color: var(--bm-color-text-main);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Reusable cards: same visual language on every page. */
+.bm-card {
+  box-sizing: border-box;
+  min-width: 0;
+  background-color: var(--bm-color-surface-card);
+  border: 1px solid var(--bm-color-border);
+  border-radius: var(--bm-radius-card);
+  box-shadow: var(--bm-shadow-sm);
+  padding: 1.5rem;
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bm-card:hover {
+    box-shadow: var(--bm-shadow-md);
+  }
+}
+
+.bm-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--bm-color-border);
+}
+
+.bm-card-title {
+  margin: 0;
+  color: var(--bm-color-text-main);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.bm-card-description {
+  margin: 0.35rem 0 0;
+  color: var(--bm-color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.bm-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--bm-color-border);
+}
+
+/* Buttons: consistent sizing, alignment, and disabled states. */
+.bm-btn-primary,
+.bm-btn-secondary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--bm-control-min-height);
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--bm-radius-button);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.bm-btn-primary {
+  color: #ffffff;
+  background: var(--bm-color-primary-brand);
+  border: 1px solid var(--bm-color-primary-brand);
+  box-shadow: var(--bm-shadow-sm);
+}
+
+.bm-btn-primary:hover {
+  color: #ffffff;
+  background: var(--bm-color-interactive-hover);
+  border-color: var(--bm-color-interactive-hover);
+  box-shadow: var(--bm-shadow-md);
+}
+
+.bm-btn-secondary {
+  color: var(--bm-color-text-main);
+  background: var(--bm-color-surface-card);
+  border: 1px solid var(--bm-color-border-strong);
+}
+
+.bm-btn-secondary:hover {
+  color: var(--bm-color-text-main);
+  background: var(--bm-color-surface-muted);
+  border-color: #9ca3af;
+}
+
+.bm-btn-primary:disabled,
+.bm-btn-secondary:disabled,
+.bm-btn-primary[aria-disabled="true"],
+.bm-btn-secondary[aria-disabled="true"] {
+  opacity: 0.58;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Form controls. Keep checkbox/radio/range/file controls native. */
+.bm-form-control,
+.bm-input,
+.bm-select,
+.bm-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--bm-control-min-height);
+  padding: 0.7rem 0.875rem;
+  color: var(--bm-color-text-main);
+  background-color: var(--bm-color-input-bg);
+  border: 1px solid var(--bm-color-border-strong);
+  border-radius: var(--bm-radius-control);
+  font-family: var(--bm-font-family);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.45;
+  box-shadow: none;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.bm-textarea,
+textarea.bm-form-control {
+  min-height: 8rem;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+select.bm-form-control,
+select.bm-select {
+  cursor: pointer;
+}
+
+.bm-form-control::placeholder,
+.bm-input::placeholder,
+.bm-textarea::placeholder {
+  color: #6b7280;
+  opacity: 1;
+}
+
+.bm-form-control:focus,
+.bm-input:focus,
+.bm-select:focus,
+.bm-textarea:focus {
+  color: var(--bm-color-text-main);
+  background-color: var(--bm-color-surface-card);
+  border-color: var(--bm-color-primary-brand);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.bm-form-control:disabled,
+.bm-input:disabled,
+.bm-select:disabled,
+.bm-textarea:disabled {
+  color: #6b7280;
+  background-color: #f3f4f6;
+  border-color: #e5e7eb;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.bm-form-control[aria-invalid="true"],
+.bm-input[aria-invalid="true"],
+.bm-select[aria-invalid="true"],
+.bm-textarea[aria-invalid="true"],
+.bm-form-control.is-invalid {
+  border-color: #dc2626;
+}
+
+.bm-form-control[aria-invalid="true"]:focus,
+.bm-input[aria-invalid="true"]:focus,
+.bm-select[aria-invalid="true"]:focus,
+.bm-textarea[aria-invalid="true"]:focus,
+.bm-form-control.is-invalid:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--bm-color-primary-brand);
+}
+
+.bm-form-label,
+.bm-field-label {
+  display: block;
+  margin: 0 0 0.4rem;
+  color: var(--bm-color-text-main);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.bm-form-help,
+.bm-field-help {
+  display: block;
+  margin: 0.35rem 0 0;
+  color: var(--bm-color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.bm-form-error,
+.bm-field-error {
+  display: block;
+  margin: 0.35rem 0 0;
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.bm-form-field {
+  min-width: 0;
+}
+
+.bm-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.bm-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+/* Page and section text hierarchy. */
+.bm-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--bm-color-text-main);
+  font-size: clamp(1.5rem, 2.5vw, 1.875rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.bm-page-subheading {
+  margin-top: 0.35rem;
+  color: var(--bm-color-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.bm-section-title {
+  margin: 0;
+  color: var(--bm-color-text-main);
+  font-size: 1.125rem;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.bm-section-description,
+.bm-text-muted {
+  color: var(--bm-color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.bm-text-main {
+  color: var(--bm-color-text-main);
+}
+
+/* Tables: opt in with bm-table-wrap and bm-table. */
+.bm-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--bm-color-border);
+  border-radius: 0.85rem;
+  background: var(--bm-color-surface-card);
+  -webkit-overflow-scrolling: touch;
+}
+
+.bm-table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--bm-color-text-main);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.bm-table th,
+.bm-table td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--bm-color-border);
+  vertical-align: middle;
+}
+
+.bm-table th {
+  color: #374151;
+  background: #f9fafb;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bm-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.bm-table tbody tr:hover {
+  background: #f9fafb;
+}
+
+/* Dark mode support for the shared components, including pages that only
+   load believersmeet-brand.css. */
+.dark {
+  --bm-color-bg-neutral: #1f2937;
+  --bm-color-surface-card: #111827;
+  --bm-color-text-main: #f9fafb;
+  --bm-color-text-muted: #cbd5e1;
+  --bm-color-text-subtle: #94a3b8;
+  --bm-color-border: #374151;
+  --bm-color-border-strong: #4b5563;
+  --bm-color-surface-muted: #1f2937;
+  --bm-color-input-bg: #1f2937;
+}
+
+.dark .bm-card,
+.dark .bm-table-wrap {
+  background-color: #111827;
+  border-color: #374151;
+}
+
+.dark .bm-card-title,
+.dark .bm-section-title,
+.dark .bm-form-label,
+.dark .bm-field-label,
+.dark .bm-text-main {
+  color: #f9fafb;
+}
+
+.dark .bm-form-control,
+.dark .bm-input,
+.dark .bm-select,
+.dark .bm-textarea {
+  color: #f3f4f6;
+  background-color: #1f2937;
+  border-color: #4b5563;
+}
+
+.dark .bm-form-control::placeholder,
+.dark .bm-input::placeholder,
+.dark .bm-textarea::placeholder {
+  color: #9ca3af;
+}
+
+.dark .bm-form-control:focus,
+.dark .bm-input:focus,
+.dark .bm-select:focus,
+.dark .bm-textarea:focus {
+  color: #f9fafb;
+  background-color: #111827;
+  border-color: #60a5fa;
+}
+
+.dark .bm-btn-secondary {
+  color: #f3f4f6;
+  background: #1f2937;
+  border-color: #4b5563;
+}
+
+.dark .bm-btn-secondary:hover {
+  color: #ffffff;
+  background: #374151;
+  border-color: #6b7280;
+}
+
+.dark .bm-table th {
+  color: #e5e7eb;
+  background: #1f2937;
+}
+
+.dark .bm-table tbody tr:hover {
+  background: #1f2937;
+}
+
+.dark .bm-table th,
+.dark .bm-table td,
+.dark .bm-card-header,
+.dark .bm-card-footer {
+  border-color: #374151;
+}
+
+.dark .bm-form-error,
+.dark .bm-field-error {
+  color: #fca5a5;
+}
+
+@media (max-width: 640px) {
+  .bm-card {
+    padding: 1.1rem;
+    border-radius: 0.9rem;
+  }
+
+  .bm-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-form-control,
+  .bm-input,
+  .bm-select,
+  .bm-textarea {
+    font-size: 1rem;
+  }
+
+  .bm-form-actions {
+    justify-content: stretch;
+  }
+
+  .bm-form-actions > .bm-btn-primary,
+  .bm-form-actions > .bm-btn-secondary {
+    flex: 1 1 auto;
+  }
+
+  .bm-table th,
+  .bm-table td {
+    padding: 0.7rem 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-card,
+  .bm-btn-primary,
+  .bm-btn-secondary,
+  .bm-form-control,
+  .bm-input,
+  .bm-select,
+  .bm-textarea {
+    transition: none;
+  }
+}

@@ -2,6 +2,231 @@
 let adminEventsChurchScopeId = null;
 let adminEventsIsSuperAdmin = false;
 
+// Per-event state for the searchable individual invitation picker.
+// The database RPC remains the authorization boundary; this state is UI-only.
+const adminEventMemberSearchState = new Map();
+const ADMIN_EVENT_MEMBER_SEARCH_MIN_LENGTH = 3;
+const ADMIN_EVENT_MEMBER_SEARCH_LIMIT = 20;
+
+function getAdminEventMemberSearchState(eventId) {
+    if (!adminEventMemberSearchState.has(eventId)) {
+        adminEventMemberSearchState.set(eventId, {
+            query: '',
+            selectedMemberId: null,
+            selectedMemberName: '',
+            selectedChurchName: '',
+            results: [],
+            requestVersion: 0,
+            debounceTimer: null,
+            status: 'idle'
+        });
+    }
+
+    return adminEventMemberSearchState.get(eventId);
+}
+
+function buildAdminEventMemberResultsHtml(eventId, state) {
+    if (state.status === 'searching') {
+        return '<p class="text-sm text-gray-500 px-3 py-2" role="status">Searching members...</p>';
+    }
+
+    if (state.status === 'error') {
+        return '<p class="text-sm text-red-600 px-3 py-2" role="alert">Member search failed. Please try again.</p>';
+    }
+
+    if (state.status === 'empty') {
+        return '<p class="text-sm text-gray-500 px-3 py-2">No eligible members matched your search.</p>';
+    }
+
+    if (state.status === 'selected') {
+        return '<p class="text-sm text-gray-500 px-3 py-2">Member selected. Search again to choose someone else.</p>';
+    }
+
+    if (state.query.trim().length < ADMIN_EVENT_MEMBER_SEARCH_MIN_LENGTH) {
+        return '<p class="text-sm text-gray-500 px-3 py-2">Enter at least 3 characters to search across churches.</p>';
+    }
+
+    if (!Array.isArray(state.results) || state.results.length === 0) {
+        return '<p class="text-sm text-gray-500 px-3 py-2">No search results yet.</p>';
+    }
+
+    return state.results.map(member => `
+        <button
+            type="button"
+            data-event-id="${escapeHTML(eventId)}"
+            data-member-id="${escapeHTML(member.id)}"
+            data-member-name="${escapeHTML(member.full_name || 'Member')}"
+            data-church-name="${escapeHTML(member.church_name || 'Church not listed')}"
+            onclick="selectAdminEventInvitableMember(this)"
+            class="w-full text-left px-3 py-2.5 hover:bg-blue-50 focus:bg-blue-50 focus:outline-none border-b last:border-b-0 border-gray-100">
+            <span class="block text-sm font-semibold text-gray-800">${escapeHTML(member.full_name || 'Member')}</span>
+            <span class="block text-xs text-gray-500 mt-0.5">${escapeHTML(member.church_name || 'Church not listed')}</span>
+        </button>
+    `).join('');
+}
+
+function buildAdminEventSelectedMemberHtml(state) {
+    if (!state.selectedMemberId) {
+        return '<p class="text-xs text-gray-500">No member selected.</p>';
+    }
+
+    return `
+        <div class="flex items-start justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
+            <div class="min-w-0">
+                <p class="text-xs font-semibold text-blue-800">Selected member</p>
+                <p class="text-sm font-semibold text-gray-900 break-words">${escapeHTML(state.selectedMemberName || 'Member')}</p>
+                <p class="text-xs text-gray-600 break-words">${escapeHTML(state.selectedChurchName || 'Church not listed')}</p>
+            </div>
+            <button type="button" data-event-id="${escapeHTML(state.eventId || '')}" onclick="clearAdminEventInvitableMember(this)" class="shrink-0 text-xs font-semibold text-blue-700 hover:text-blue-900">Change</button>
+        </div>
+    `;
+}
+
+function renderAdminEventMemberSearch(eventId) {
+    const state = getAdminEventMemberSearchState(eventId);
+    const resultsContainer = document.getElementById(`invite-member-results-${eventId}`);
+    const selectedContainer = document.getElementById(`invite-member-selected-${eventId}`);
+
+    if (resultsContainer) {
+        resultsContainer.innerHTML = buildAdminEventMemberResultsHtml(eventId, state);
+    }
+
+    if (selectedContainer) {
+        selectedContainer.innerHTML = buildAdminEventSelectedMemberHtml({
+            ...state,
+            eventId
+        });
+    }
+}
+
+async function searchAdminEventInvitableMembers(input) {
+    if (!input || !window.sbClient) return;
+
+    const eventId = input.dataset.eventId;
+    if (!eventId) return;
+
+    const state = getAdminEventMemberSearchState(eventId);
+    const query = input.value.trim();
+
+    state.query = query;
+    state.selectedMemberId = null;
+    state.selectedMemberName = '';
+    state.selectedChurchName = '';
+    state.results = [];
+
+    if (state.debounceTimer) {
+        window.clearTimeout(state.debounceTimer);
+        state.debounceTimer = null;
+    }
+
+    const requestVersion = ++state.requestVersion;
+
+    if (query.length < ADMIN_EVENT_MEMBER_SEARCH_MIN_LENGTH) {
+        state.status = 'idle';
+        renderAdminEventMemberSearch(eventId);
+        return;
+    }
+
+    state.status = 'searching';
+    renderAdminEventMemberSearch(eventId);
+
+    state.debounceTimer = window.setTimeout(async () => {
+        try {
+            const { data, error } = await window.sbClient.rpc(
+                'search_event_invitable_members',
+                {
+                    p_event_id: eventId,
+                    p_search: query,
+                    p_limit: ADMIN_EVENT_MEMBER_SEARCH_LIMIT
+                }
+            );
+
+            // Ignore responses belonging to an older query or cleared picker.
+            if (state.requestVersion !== requestVersion) return;
+
+            if (error) throw error;
+
+            state.results = Array.isArray(data) ? data : [];
+            state.status = state.results.length > 0 ? 'results' : 'empty';
+            renderAdminEventMemberSearch(eventId);
+        } catch (error) {
+            if (state.requestVersion !== requestVersion) return;
+            console.error('Invitable member search failed:', error);
+            state.results = [];
+            state.status = 'error';
+            renderAdminEventMemberSearch(eventId);
+        } finally {
+            if (state.requestVersion === requestVersion) {
+                state.debounceTimer = null;
+            }
+        }
+    }, 250);
+}
+
+function selectAdminEventInvitableMember(button) {
+    if (!button || !button.dataset) return;
+
+    const eventId = button.dataset.eventId;
+    const memberId = button.dataset.memberId;
+    if (!eventId || !memberId) return;
+
+    const state = getAdminEventMemberSearchState(eventId);
+
+    if (state.debounceTimer) {
+        window.clearTimeout(state.debounceTimer);
+        state.debounceTimer = null;
+    }
+
+    // Invalidate any in-flight search before committing the selection.
+    state.requestVersion += 1;
+    state.selectedMemberId = memberId;
+    state.selectedMemberName = button.dataset.memberName || 'Member';
+    state.selectedChurchName = button.dataset.churchName || 'Church not listed';
+    state.results = [];
+    state.status = 'selected';
+    renderAdminEventMemberSearch(eventId);
+}
+
+function clearAdminEventInvitableMember(button) {
+    const eventId = button?.dataset?.eventId;
+    if (!eventId) return;
+
+    const state = getAdminEventMemberSearchState(eventId);
+    state.requestVersion += 1;
+    state.selectedMemberId = null;
+    state.selectedMemberName = '';
+    state.selectedChurchName = '';
+    state.results = [];
+    state.status = 'idle';
+
+    const input = document.getElementById(`invite-member-search-${eventId}`);
+    if (input) {
+        input.focus();
+        if (input.value.trim().length >= ADMIN_EVENT_MEMBER_SEARCH_MIN_LENGTH) {
+            searchAdminEventInvitableMembers(input);
+            return;
+        }
+    }
+
+    renderAdminEventMemberSearch(eventId);
+}
+
+function resetAdminEventMemberPicker(eventId) {
+    const state = getAdminEventMemberSearchState(eventId);
+    if (state.debounceTimer) {
+        window.clearTimeout(state.debounceTimer);
+        state.debounceTimer = null;
+    }
+
+    state.requestVersion += 1;
+    state.query = '';
+    state.selectedMemberId = null;
+    state.selectedMemberName = '';
+    state.selectedChurchName = '';
+    state.results = [];
+    state.status = 'idle';
+}
+
 async function inviteChurchToEvent(eventId, targetChurchId) {
     if (!eventId || !targetChurchId) {
         alert('Please select an event and a target church.');
@@ -53,6 +278,7 @@ async function inviteMember(memberId, eventId) {
     }
 
     alert('Member successfully invited!');
+    resetAdminEventMemberPicker(eventId);
     await loadAdminEvents();
     return true;
 }
@@ -195,14 +421,10 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
         for (const evt of events) {
             const [
                 statsResult,
-                membersResult,
                 churchesResult
             ] = await Promise.all([
                 window.sbClient.rpc('get_event_registration_stats', {
                     p_event_ids: [evt.id]
-                }),
-                window.sbClient.rpc('get_event_invitable_members', {
-                    p_event_id: evt.id
                 }),
                 window.sbClient.rpc('get_event_invitable_churches', {
                     p_event_id: evt.id
@@ -210,14 +432,13 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
             ]);
 
             if (statsResult.error) throw statsResult.error;
-            if (membersResult.error) throw membersResult.error;
             if (churchesResult.error) throw churchesResult.error;
 
             const attendeeCount =
                 Number(statsResult.data?.[0]?.registration_count || 0);
 
-            const members = membersResult.data || [];
             const churches = churchesResult.data || [];
+            const memberSearchState = getAdminEventMemberSearchState(evt.id);
             const invitedIds = evt.invited_church_ids || [];
 
             const churchMap = {};
@@ -242,10 +463,6 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
 
             const churchOptions = churches.map(c =>
                 `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`
-            ).join('');
-
-            const memberOptions = members.map(m =>
-                `<option value="${escapeHTML(m.id)}">${escapeHTML(m.full_name || 'Member')}</option>`
             ).join('');
 
             const eventDate = evt.event_date
@@ -313,17 +530,40 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
 
                         <div>
                             <h4 class="font-semibold text-gray-800 mb-3">
-                                Invite Member
+                                Invite Individual Member
                             </h4>
                             <form onsubmit="handleInviteSubmit(event, '${evt.id}')">
-                                <select id="invite-member-select-${evt.id}"
-                                    required class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-                                    <option value="">Choose member...</option>
-                                    ${memberOptions}
-                                </select>
+                                <label for="invite-member-search-${evt.id}" class="block text-xs font-medium text-gray-600 mb-1">
+                                    Search by member name or username
+                                </label>
+                                <input
+                                    type="search"
+                                    id="invite-member-search-${evt.id}"
+                                    data-event-id="${escapeHTML(evt.id)}"
+                                    value="${escapeHTML(memberSearchState.query)}"
+                                    oninput="searchAdminEventInvitableMembers(this)"
+                                    autocomplete="off"
+                                    maxlength="80"
+                                    placeholder="Enter at least 3 characters..."
+                                    class="w-full px-3 py-2 border rounded-lg text-sm bg-white"
+                                    aria-describedby="invite-member-help-${evt.id}"
+                                >
+                                <p id="invite-member-help-${evt.id}" class="text-xs text-gray-500 mt-1">
+                                    Search includes eligible members from other churches. Only the selected individual is invited.
+                                </p>
+                                <div
+                                    id="invite-member-results-${evt.id}"
+                                    class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white"
+                                    aria-label="Matching members"
+                                    aria-live="polite">
+                                    ${buildAdminEventMemberResultsHtml(evt.id, memberSearchState)}
+                                </div>
+                                <div id="invite-member-selected-${evt.id}" class="mt-2" aria-live="polite">
+                                    ${buildAdminEventSelectedMemberHtml({ ...memberSearchState, eventId: evt.id })}
+                                </div>
                                 <button type="submit"
-                                    class="w-full mt-3 bg-blue-600 text-white py-2 px-4 rounded-lg text-sm">
-                                    Invite Member
+                                    class="w-full mt-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-2 px-4 rounded-lg text-sm">
+                                    Invite Selected Member
                                 </button>
                             </form>
                         </div>
@@ -353,8 +593,27 @@ async function handleChurchInviteSubmit(event, eventId) {
 
 async function handleInviteSubmit(event, eventId) {
     event.preventDefault();
-    const select = document.getElementById(`invite-member-select-${eventId}`);
-    if (!select) return;
-    const memberId = select.value;
-    await inviteMember(memberId, eventId);
+
+    const state = getAdminEventMemberSearchState(eventId);
+    if (!state.selectedMemberId) {
+        alert('Search for a member and select one before sending the invitation.');
+        return;
+    }
+
+    const submitButton = event.currentTarget?.querySelector('button[type="submit"]');
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.dataset.originalText = submitButton.textContent;
+        submitButton.textContent = 'Sending invitation...';
+    }
+
+    try {
+        await inviteMember(state.selectedMemberId, eventId);
+    } finally {
+        // A successful invite refreshes the list and replaces this form.
+        if (submitButton && submitButton.isConnected) {
+            submitButton.disabled = false;
+            submitButton.textContent = submitButton.dataset.originalText || 'Invite Selected Member';
+        }
+    }
 }
