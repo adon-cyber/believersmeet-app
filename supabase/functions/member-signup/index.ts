@@ -2,7 +2,6 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const TURNSTILE_SECRET_KEY = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 const RATE_LIMIT_SALT = Deno.env.get("MEMBER_SIGNUP_RATE_LIMIT_SALT") ?? "";
 
 const ALLOWED_ORIGINS = new Set<string>([
@@ -60,91 +59,10 @@ async function createIpFingerprint(ip: string): Promise<string> {
     .join("");
 }
 
-async function verifyTurnstile(
-  token: string,
-  secret: string,
-  expectedHostname: string,
-  clientIp: string,
-): Promise<boolean> {
-  const formData = new URLSearchParams();
-  formData.set("secret", secret);
-  formData.set("response", token);
-  formData.set("remoteip", clientIp);
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-
-  try {
-    const response = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData,
-        signal: controller.signal,
-      },
-    );
-
-    if (!response.ok) {
-      const responseBody = await response.text();
-    
-      console.error("Turnstile Siteverify HTTP failure:", {
-        status: response.status,
-        responseBody,
-      });
-    
-      return false;
-    }
-
-    const result = await response.json();
-
-    const hostnameMatches =
-      result.hostname === expectedHostname;
-
-    const actionMatches =
-      result.action === "member_signup";
-
-    if (
-      result.success !== true ||
-      !hostnameMatches ||
-      !actionMatches
-    ) {
-      console.warn("Turnstile verification rejected:", {
-        success: result.success === true,
-        expectedHostname,
-        returnedHostname: result.hostname ?? null,
-        hostnameMatches,
-        expectedAction: "member_signup",
-        returnedAction: result.action ?? null,
-        actionMatches,
-        errorCodes: Array.isArray(result["error-codes"])
-          ? result["error-codes"]
-          : [],
-      });
-
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Turnstile validation request failed:", {
-      message: error instanceof Error
-        ? error.message
-        : "Unknown verification error",
-    });
-
-    return false;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get("origin") ?? "";
 
-  // Only the production site and approved local development origins.
+  // Only explicitly allowlisted application origins may call this public signup endpoint.
   if (!ALLOWED_ORIGINS.has(origin)) {
     return new Response("Origin not allowed.", { status: 403 });
   }
@@ -163,7 +81,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (
     !SUPABASE_URL ||
     !SERVICE_ROLE_KEY ||
-    !TURNSTILE_SECRET_KEY ||
     !RATE_LIMIT_SALT
   ) {
     console.error("Member signup server configuration is incomplete.");
@@ -207,9 +124,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const joinCode =
       typeof body.joinCode === "string" ? body.joinCode.trim() : "";
 
-    const captchaToken =
-      typeof body.captchaToken === "string" ? body.captchaToken : "";
-
     if (fullName.length < 2 || fullName.length > 100) {
       return jsonResponse(
         origin,
@@ -225,10 +139,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return jsonResponse(origin, { error: "Enter a valid email address." }, 400);
     }
 
-    if (password.length < 10 || password.length > 128) {
+    const passwordChecks = [
+      password.length >= 10 && password.length <= 128,
+      /[a-z]/.test(password),
+      /[A-Z]/.test(password),
+      /[0-9]/.test(password),
+      /[^A-Za-z0-9]/.test(password),
+    ];
+
+    if (!passwordChecks.every(Boolean)) {
       return jsonResponse(
         origin,
-        { error: "Your password must be between 10 and 128 characters." },
+        {
+          error:
+            "Your password must be 10–128 characters and include uppercase, lowercase, a number, and a special character.",
+        },
         400,
       );
     }
@@ -237,13 +162,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return jsonResponse(origin, { error: "Enter a valid church code." }, 400);
     }
 
-    if (!captchaToken || captchaToken.length > 4096) {
-      return jsonResponse(
-        origin,
-        { error: "Please complete the security check." },
-        400,
-      );
-    }
 
     // Use the Cloudflare-provided client IP header.
     // Do not fall back to caller-controlled forwarding headers.
@@ -258,23 +176,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    const expectedHostname = new URL(origin).hostname;
-
-    // Validate CAPTCHA on the server, including expected action and hostname.
-    const captchaValid = await verifyTurnstile(
-      captchaToken,
-      TURNSTILE_SECRET_KEY,
-      expectedHostname,
-      clientIp,
-    );
-
-    if (!captchaValid) {
-      return jsonResponse(
-        origin,
-        { error: "Security check failed. Please try again." },
-        400,
-      );
-    }
+    // The church join code is the membership proof. Keep server-side IP rate limiting
+    // and database validation; do not require a separate CAPTCHA or email OTP.
 
     // This client is server-side only and uses the service-role credential.
     const adminClient = createClient(
@@ -288,7 +191,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       },
     );
 
-    // Fingerprint the IP without storing its raw value.
+    // Fingerprint the IP without storing its raw value; used only for rate limiting.
     const ipHash = await createIpFingerprint(clientIp);
 
     // Apply rate limiting and validate the approved church code.

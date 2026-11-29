@@ -544,6 +544,9 @@
             </h2>
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
+        <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
+            Coupon issuance is currently available only for explicitly Free events. The selected event's server-stored pricing is authoritative; browser-entered amounts are never accepted as proof of payment.
+        </p>
         <form id="admin-register-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
                 <label class="bm-form-label">Select Event</label>
@@ -567,8 +570,9 @@
                 </div>
             </div>
             <div>
-                <label class="bm-form-label">Amount Paid ($)</label>
-                <input type="number" step="0.01" id="admin-amount-paid" value="0.00" class="bm-input">
+                <label class="bm-form-label">Amount Paid</label>
+                <input type="number" step="1" id="admin-amount-paid" value="0" class="bm-input bg-gray-100 text-gray-400" disabled>
+                <p class="mt-1 text-xs text-gray-500">Free-event coupons are issued with a zero amount. Paid coupons require verified checkout and are not available in this phase.</p>
             </div>
             <div>
                 <label class="bm-form-label">Attendee Photo (File or URL)</label>
@@ -579,8 +583,8 @@
             </div>
             <div class="flex flex-col justify-end">
                 <label class="flex items-center gap-2 p-3 border border-gray-300 rounded-xl cursor-pointer hover:bg-gray-50 transition">
-                    <input type="checkbox" id="admin-free-checkbox" onchange="toggleFreeEvent(this)" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
-                    <span class="text-sm font-bold text-gray-800">Free Event</span>
+                    <input type="checkbox" id="admin-free-checkbox" checked disabled class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-bold text-gray-800">Free event coupon</span>
                 </label>
             </div>
             <div class="col-span-full flex justify-end">
@@ -684,6 +688,32 @@
                 <label class="bm-form-label">Location</label>
                 <input type="text" id="event-location" required placeholder="e.g. Main Sanctuary or Online Zoom" class="bm-form-control">
             </div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50/70 p-4 space-y-3">
+                <div>
+                    <label for="event-pricing-type" class="bm-form-label">Admission Pricing</label>
+                    <select id="event-pricing-type" required class="bm-select">
+                        <option value="">Choose Free or Paid...</option>
+                        <option value="free">Free event</option>
+                        <option value="paid">Paid event</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-600">Every event must be explicitly classified as Free or Paid.</p>
+                </div>
+                <div>
+                    <label for="event-currency-code" class="bm-form-label">Ticket Currency</label>
+                    <select id="event-currency-code" required class="bm-select" disabled>
+                        <option value="">Loading enabled currencies...</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-600">Only currencies enabled for your church are available. The functional currency is preselected when available.</p>
+                </div>
+                <div>
+                    <label for="event-ticket-price" class="bm-form-label">Ticket Price</label>
+                    <input type="number" id="event-ticket-price" min="0" step="1" inputmode="decimal" placeholder="Enter ticket price" class="bm-form-control" disabled>
+                    <p id="event-pricing-help" class="mt-1 text-xs text-gray-600">Choose Free or Paid first. Free events are saved with a zero ticket price.</p>
+                </div>
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                    Paid events can be published and displayed, but attendee checkout is not enabled yet. Registration and ticket issuance for Paid events remain blocked until payment verification is implemented.
+                </p>
+            </div>
             <div>
                 <label class="bm-form-label">Event Banner Image (Optional)</label>
                 <input type="file" id="eventImageFile" accept="image/*" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition text-sm bg-white file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
@@ -759,6 +789,8 @@
     let currentUserProfile = null;
     let allEvents = [];
     let currentCategory = 'All';
+    let eventPricingCurrencies = [];
+    let eventPricingOptionsError = null;
 
     async function initApp() {
         let attempts = 0;
@@ -822,6 +854,19 @@
         document.getElementById('create-event-form').addEventListener('submit', handleCreateEvent);
         document.getElementById('admin-register-form').addEventListener('submit', handleAdminRegister);
 
+        const pricingTypeSelect = document.getElementById('event-pricing-type');
+        const pricingCurrencySelect = document.getElementById('event-currency-code');
+        if (pricingTypeSelect) pricingTypeSelect.addEventListener('change', updateEventPricingControls);
+        if (pricingCurrencySelect) pricingCurrencySelect.addEventListener('change', updateEventPricingControls);
+
+        const adminEventSelect = document.getElementById('admin-event-select');
+        if (adminEventSelect) adminEventSelect.addEventListener('change', updateAdminCouponPricingControls);
+
+        if (['admin', 'church_admin', 'super_admin'].includes(profile?.role)) {
+            await loadEventPricingOptions();
+        }
+        updateAdminCouponPricingControls();
+
         // Support public homepage links into the Singles Meetup event category.
         const requestedCategory = new URLSearchParams(window.location.search).get('category');
         const supportedCategories = ['All', 'Fellowship', 'Bible Study', 'Singles Meetup', 'Conference', 'Outreach'];
@@ -833,6 +878,183 @@
         loadEvents();
         loadAdminEventsDropdown();
         initRealtimeSync();
+    }
+
+    async function loadEventPricingOptions() {
+        const select = document.getElementById('event-currency-code');
+        const help = document.getElementById('event-pricing-help');
+        if (!select || !window.sbClient) return;
+
+        select.disabled = true;
+        select.innerHTML = '<option value="">Loading enabled currencies...</option>';
+        eventPricingOptionsError = null;
+
+        try {
+            const { data, error } = await window.sbClient.rpc('get_event_pricing_options');
+            if (error) throw error;
+
+            eventPricingCurrencies = Array.isArray(data) ? data : [];
+            select.innerHTML = '<option value="">Choose currency...</option>' +
+                eventPricingCurrencies.map(currency => {
+                    const code = String(currency.currency_code || '').toUpperCase();
+                    const name = String(currency.currency_name || code);
+                    const functional = currency.is_functional_currency === true;
+                    return `<option value="${escapeHtml(code)}">${escapeHtml(name)} (${escapeHtml(code)})${functional ? ' — Functional' : ''}</option>`;
+                }).join('');
+
+            const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
+            if (functionalCurrency) select.value = functionalCurrency.currency_code;
+
+            select.disabled = eventPricingCurrencies.length === 0;
+            if (eventPricingCurrencies.length === 0 && help) {
+                help.textContent = 'No eligible event-pricing currencies were returned for this account. Ask an authorised church administrator to check currency enablement and event permissions.';
+            }
+        } catch (error) {
+            eventPricingOptionsError = error;
+            eventPricingCurrencies = [];
+            select.innerHTML = '<option value="">Currencies unavailable</option>';
+            select.disabled = true;
+            if (help) help.textContent = 'Could not load event-pricing currencies. Refresh the page or contact an administrator.';
+            console.error('Event pricing currency lookup failed:', error);
+        }
+
+        updateEventPricingControls();
+    }
+
+    function getEventCurrencyOption(currencyCode) {
+        const code = String(currencyCode || '').toUpperCase();
+        return eventPricingCurrencies.find(item => String(item.currency_code || '').toUpperCase() === code) || null;
+    }
+
+    function getCurrencyStep(minorUnitExponent) {
+        const exponent = Number(minorUnitExponent);
+        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 6) return '1';
+        return exponent === 0 ? '1' : `0.${'0'.repeat(exponent - 1)}1`;
+    }
+
+    function updateEventPricingControls() {
+        const typeSelect = document.getElementById('event-pricing-type');
+        const currencySelect = document.getElementById('event-currency-code');
+        const priceInput = document.getElementById('event-ticket-price');
+        const help = document.getElementById('event-pricing-help');
+        if (!typeSelect || !currencySelect || !priceInput) return;
+
+        const pricingType = typeSelect.value;
+        const currency = getEventCurrencyOption(currencySelect.value);
+        const exponent = Number(currency?.minor_unit_exponent);
+        const step = getCurrencyStep(exponent);
+        const previousType = typeSelect.dataset.previousValue || '';
+
+        if (pricingType === 'free') {
+            priceInput.value = '0';
+            priceInput.disabled = true;
+            priceInput.required = false;
+            priceInput.min = '0';
+            priceInput.step = '1';
+            if (help) help.textContent = 'This event is Free. Its ticket price will be stored as zero in the selected currency.';
+        } else if (pricingType === 'paid') {
+            if (previousType === 'free' && priceInput.value === '0') priceInput.value = '';
+            priceInput.disabled = false;
+            priceInput.required = true;
+            priceInput.step = step;
+            priceInput.min = step;
+            if (help) {
+                help.textContent = currency
+                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Paid-ticket checkout is not enabled yet.`
+                    : 'Select an enabled currency before entering the paid-event price.';
+            }
+        } else {
+            priceInput.value = '';
+            priceInput.disabled = true;
+            priceInput.required = false;
+            priceInput.min = '0';
+            priceInput.step = '1';
+            if (help) help.textContent = eventPricingOptionsError
+                ? 'Event pricing currencies could not be loaded.'
+                : 'Choose Free or Paid first. Every new event must have an explicit pricing type.';
+        }
+
+        currencySelect.required = true;
+        currencySelect.disabled = eventPricingCurrencies.length === 0;
+        typeSelect.dataset.previousValue = pricingType;
+    }
+
+    function validateEventPricing(pricingType, rawPrice, currencyCode) {
+        if (!['free', 'paid'].includes(pricingType)) {
+            throw new Error('Choose whether this event is Free or Paid.');
+        }
+
+        const currency = getEventCurrencyOption(currencyCode);
+        if (!currency) throw new Error('Choose a currency enabled for your church.');
+
+        const exponent = Number(currency.minor_unit_exponent);
+        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 6) {
+            throw new Error('The selected currency has invalid minor-unit precision. Contact an administrator.');
+        }
+
+        if (pricingType === 'free') return 0;
+
+        const raw = String(rawPrice || '').trim();
+        if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) {
+            throw new Error('Enter a valid positive ticket price.');
+        }
+
+        const amount = Number(raw);
+        if (!Number.isFinite(amount) || amount <= 0) {
+            throw new Error('A Paid event must have a ticket price greater than zero.');
+        }
+
+        const fractionDigits = (raw.split('.')[1] || '').length;
+        if (fractionDigits > exponent) {
+            throw new Error(`${currency.currency_code} allows no more than ${exponent} decimal place(s).`);
+        }
+
+        return raw;
+    }
+
+    function formatEventCurrency(amount, currencyCode) {
+        const value = Number(amount);
+        const code = String(currencyCode || '').toUpperCase();
+        if (!Number.isFinite(value) || !/^[A-Z]{3}$/.test(code)) return 'Price unavailable';
+        try {
+            return new Intl.NumberFormat(undefined, {
+                style: 'currency',
+                currency: code
+            }).format(value);
+        } catch (error) {
+            return `${code} ${value.toLocaleString()}`;
+        }
+    }
+
+    function getEventPricingLabel(eventRecord) {
+        const pricingType = eventRecord?.pricing_type || 'legacy_unpriced';
+        if (pricingType === 'free') return 'FREE';
+        if (pricingType === 'paid') {
+            const value = Number(eventRecord.ticket_price);
+            if (!Number.isFinite(value) || value <= 0 || !eventRecord.currency_code) return 'Paid — price unavailable';
+            return formatEventCurrency(value, eventRecord.currency_code);
+        }
+        return 'Pricing not yet configured';
+    }
+
+    function updateAdminCouponPricingControls() {
+        const select = document.getElementById('admin-event-select');
+        const checkbox = document.getElementById('admin-free-checkbox');
+        const amountInput = document.getElementById('admin-amount-paid');
+        const submitButton = document.querySelector('#admin-register-form button[type="submit"]');
+        if (!select || !checkbox || !amountInput) return;
+
+        const option = select.selectedOptions?.[0];
+        const pricingType = option?.dataset?.pricingType || '';
+        const isFreeEvent = pricingType === 'free';
+
+        checkbox.checked = isFreeEvent;
+        checkbox.disabled = true;
+        amountInput.value = '0';
+        amountInput.disabled = true;
+        amountInput.classList.add('bg-gray-100', 'text-gray-400');
+
+        if (submitButton) submitButton.disabled = !isFreeEvent;
     }
 
     function initRealtimeSync() {
@@ -986,9 +1208,14 @@ async function loadAdminEventsDropdown() {
 
     select.innerHTML =
         '<option value="">Select Event...</option>' +
-        (events || []).map(evt =>
-            `<option value="${escapeHtml(evt.id)}">${escapeHtml(evt.title)} (${new Date(evt.event_date).toLocaleDateString()})</option>`
-        ).join('');
+        (events || []).map(evt => {
+            const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const pricingLabel = getEventPricingLabel(evt);
+            const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
+            return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
+        }).join('');
+
+    updateAdminCouponPricingControls();
 }
 
 function generateCouponCode() {
@@ -996,16 +1223,8 @@ function generateCouponCode() {
         document.getElementById('admin-coupon-number').value = `CPN-${randomNum}`;
     }
 
-    function toggleFreeEvent(checkbox) {
-        const amountInput = document.getElementById('admin-amount-paid');
-        if (checkbox.checked) {
-            amountInput.value = '0';
-            amountInput.disabled = true;
-            amountInput.classList.add('bg-gray-100', 'text-gray-400');
-        } else {
-            amountInput.disabled = false;
-            amountInput.classList.remove('bg-gray-100', 'text-gray-400');
-        }
+    function toggleFreeEvent() {
+        updateAdminCouponPricingControls();
     }
 
     async function handleAdminRegister(e) {
@@ -1016,25 +1235,26 @@ function generateCouponCode() {
         return;
     }
 
-    const eventId = document.getElementById('admin-event-select').value;
+    const eventSelect = document.getElementById('admin-event-select');
+    const eventId = eventSelect.value;
+    const selectedEventOption = eventSelect.selectedOptions?.[0];
     const attendeeName = document.getElementById('admin-attendee-name').value.trim();
     const attendeeEmail = document.getElementById('admin-attendee-email').value.trim();
     const couponNumber = document.getElementById('admin-coupon-number').value.trim().toUpperCase();
-
-    const isFree = document.getElementById('admin-free-checkbox').checked;
-    const amountPaid = isFree
-        ? 0
-        : Number(document.getElementById('admin-amount-paid').value || 0);
 
     if (!eventId || !attendeeEmail || !couponNumber) {
         alert('Select an event and enter attendee email and coupon number.');
         return;
     }
 
-    if (!Number.isFinite(amountPaid) || amountPaid < 0) {
-        alert('Enter a valid payment amount.');
+    if (selectedEventOption?.dataset?.pricingType !== 'free') {
+        alert('Coupons can currently be issued only for explicitly Free events. Paid-event coupons require verified checkout; legacy events must first be assigned Free or Paid pricing.');
         return;
     }
+
+    // The event configuration and database RPC are authoritative. No browser-entered amount is accepted as proof of payment.
+    const isFree = true;
+    const amountPaid = 0;
 
     const photoFile = document.getElementById('admin-attendee-photo-file').files[0];
     const photoInput = document.getElementById('admin-attendee-photo-url').value.trim();
@@ -1081,8 +1301,10 @@ function generateCouponCode() {
     document.getElementById('admin-register-form').reset();
 
     const amountInput = document.getElementById('admin-amount-paid');
-    amountInput.disabled = false;
-    amountInput.classList.remove('bg-gray-100','text-gray-400');
+    amountInput.value = '0';
+    amountInput.disabled = true;
+    amountInput.classList.add('bg-gray-100', 'text-gray-400');
+    updateAdminCouponPricingControls();
 
     await loadEvents();
 }
@@ -1117,10 +1339,22 @@ function renderFilteredEvents() {
                 ? evt.event_registrations.length
                 : 0;
             const registered = Boolean(evt.is_user_registered);
+            const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const pricingLabel = getEventPricingLabel(evt);
             const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
-            const registrationButton = registered
-                ? `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" class="optout-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-red-600 text-white hover:bg-red-700">Opt Out</button>`
-                : `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
+            const eventIdForHandler = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            let registrationButton;
+            if (registered && pricingType === 'free') {
+                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="optout-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-red-600 text-white hover:bg-red-700">Opt Out</button>`;
+            } else if (registered) {
+                registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
+            } else if (pricingType === 'free') {
+                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
+            } else if (pricingType === 'paid') {
+                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout coming soon</button>';
+            } else {
+                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
+            }
 
             return `
                 <article class="event-card bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col" data-event-id="${escapeHtml(evt.id)}">
@@ -1132,6 +1366,7 @@ function renderFilteredEvents() {
                         </div>
                         <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
                         <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
+                        <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
                         ${evt.description ? `<p class="text-sm text-gray-600 whitespace-pre-line">${escapeHtml(evt.description)}</p>` : ''}
                         <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
@@ -1167,6 +1402,7 @@ function renderFilteredEvents() {
         container.innerHTML = pastList.map(evt => {
             const imageUrl = evt.image_url || 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=600&q=80';
             const eventDate = new Date(evt.event_date);
+            const pricingLabel = getEventPricingLabel(evt);
 
             return `
                 <div class="event-card bg-slate-900 border border-slate-800 rounded-lg overflow-hidden shadow-sm flex flex-col opacity-9rukt" data-event-id="${evt.id}">
@@ -1178,6 +1414,7 @@ function renderFilteredEvents() {
                         </div>
                         <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
                         <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
+                        <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
                         
                         <!-- ARCHIVED REGISTRATION RESTRICTION NOTICE -->
@@ -1208,6 +1445,23 @@ function renderFilteredEvents() {
     }
 
     const isCancelling = Boolean(evt.is_user_registered);
+    const pricingType = evt.pricing_type || 'legacy_unpriced';
+
+    if (!isCancelling && pricingType !== 'free') {
+        showSuccessToast(
+            pricingType === 'paid'
+                ? 'This is a Paid event. Ticket checkout is not available yet, so registration is currently closed.'
+                : 'This event has not been assigned Free or Paid pricing yet. Please contact the organiser.',
+            true
+        );
+        return;
+    }
+
+    if (isCancelling && pricingType !== 'free') {
+        showSuccessToast('Automatic cancellation is unavailable for this event pricing state. Please contact the organiser so any payment or registration record can be handled safely.', true);
+        return;
+    }
+
     if (btn) {
         btn.disabled = true;
         btn.innerText = 'Please wait...';
@@ -1231,7 +1485,7 @@ function renderFilteredEvents() {
         showSuccessToast(
             isCancelling
                 ? 'Successfully opted out of event.'
-                : 'Successfully registered! An administrator must issue your coupon.'
+                : 'Successfully registered for this Free event! An administrator can issue your coupon.'
         );
     } catch (error) {
         console.error('Registration update failed:', error);
@@ -1263,9 +1517,16 @@ async function searchCoupon() {
 
         container.innerHTML = regList.map(reg => {
             const evt = reg.events || {};
-            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Friday, Aug 14, 2026 @ 6:00 PM EAT';
-            const isFree = reg.is_free || Number(reg.amount_paid || 0) === 0;
-            const amountDisplay = isFree ? 'FREE' : `$${Number(reg.amount_paid || 0).toFixed(2)}`;
+            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+            const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const isFree = pricingType === 'free';
+            // Event-level ticket price is authoritative; registration.amount_paid is not a currency/price source.
+            const amountDisplay = getEventPricingLabel(evt);
+            const ticketTypeLabel = pricingType === 'free'
+                ? 'Free Admission'
+                : pricingType === 'paid'
+                    ? 'Paid Event — checkout verification required'
+                    : 'Pricing not yet configured';
             const couponBgColor = evt.coupon_color || '#2563eb';
 
             return `
@@ -1319,7 +1580,7 @@ async function searchCoupon() {
                                 <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-ticket-alt"></i></div>
                                 <div>
                                     <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Ticket Type</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${isFree ? 'Standard Entry' : 'VIP Pass'} (${isFree ? 'FREE' : amountDisplay})</span>
+                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(ticketTypeLabel)} (${escapeHtml(amountDisplay)})</span>
                                 </div>
                             </div>
 
@@ -1377,6 +1638,10 @@ async function searchCoupon() {
         const location = document.getElementById('event-location').value.trim();
         const couponColor = document.getElementById('couponColor').value || '#2563eb';
         const description = document.getElementById('event-description').value.trim();
+        const pricingType = document.getElementById('event-pricing-type').value;
+        const currencyCode = document.getElementById('event-currency-code').value;
+        const rawTicketPrice = document.getElementById('event-ticket-price').value;
+        const ticketPrice = validateEventPricing(pricingType, rawTicketPrice, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
         if (!title || !eventDateInput || !location || !description) {
@@ -1412,7 +1677,10 @@ async function searchCoupon() {
                 p_location: location,
                 p_description: description,
                 p_coupon_color: couponColor,
-                p_image_url: imageUrl
+                p_image_url: imageUrl,
+                p_pricing_type: pricingType,
+                p_ticket_price: ticketPrice,
+                p_currency_code: currencyCode
             }
         );
 
@@ -1422,6 +1690,12 @@ async function searchCoupon() {
         alert('Event published successfully!');
         closeEventModal();
         form.reset();
+        const pricingTypeSelect = document.getElementById('event-pricing-type');
+        if (pricingTypeSelect) pricingTypeSelect.dataset.previousValue = '';
+        const currencySelect = document.getElementById('event-currency-code');
+        const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
+        if (currencySelect) currencySelect.value = functionalCurrency?.currency_code || '';
+        updateEventPricingControls();
         await Promise.all([loadEvents(), loadAdminEventsDropdown()]);
     } catch (error) {
         console.error('Event creation failed:', error);
@@ -1868,9 +2142,16 @@ function renderCouponCards(regList) {
 
         container.innerHTML = regList.map((reg, index) => {
             const evt = reg.events || {};
-            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Upcoming Event';
-            const isFree = reg.is_free || Number(reg.amount_paid || 0) === 0;
-            const amountDisplay = isFree ? 'FREE' : `$${Number(reg.amount_paid || 0).toFixed(2)}`;
+            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+            const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const isFree = pricingType === 'free';
+            // Event-level pricing is authoritative; registration.amount_paid is not used to infer price or currency.
+            const amountDisplay = getEventPricingLabel(evt);
+            const ticketTypeLabel = pricingType === 'free'
+                ? 'Free Admission'
+                : pricingType === 'paid'
+                    ? 'Paid Event — checkout verification required'
+                    : 'Pricing not yet configured';
             const couponBgColor = evt.coupon_color || '#2563eb';
 
             return `
@@ -1916,6 +2197,14 @@ function renderCouponCards(regList) {
                                 <div>
                                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Location / Venue</span>
                                     <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(evt.location || 'Jinja Main Hall')}</span>
+                                </div>
+                            </div>
+                            <!-- Event Pricing Row -->
+                            <div class="flex items-start gap-3 bg-black bg-opacity-15 p-3 rounded-xl border border-white border-opacity-10 col-span-full">
+                                <div class="text-lg text-blue-200 mt-0.5"><i class="fas fa-ticket-alt"></i></div>
+                                <div>
+                                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Admission</span>
+                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(ticketTypeLabel)} (${escapeHtml(amountDisplay)})</span>
                                 </div>
                             </div>
                         </div>
