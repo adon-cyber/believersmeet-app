@@ -299,7 +299,25 @@ export default async function handler(req, res) {
             admin.from('events').select('title').eq('id', order.event_id).maybeSingle(),
             admin.from('churches').select('id, name, status, pesapal_consumer_key, pesapal_consumer_secret, pesapal_ipn_id, pesapal_env').eq('id', order.church_id).maybeSingle()
         ]);
-        if (profileError || eventError || churchError || !profile || !event || !church) throw new Error('Member, event or receiving-church details could not be verified.');
+        if (profileError || eventError || churchError || !profile || !event || !church) {
+            const summarizeLookupError = (lookupError) => lookupError ? {
+                code: lookupError.code || null,
+                message: String(lookupError.message || 'Unknown Supabase error').slice(0, 240)
+            } : null;
+
+            console.error('[event-ticket-checkout] member/event/church lookup failed:', {
+                orderSuffix: String(order.id).slice(-8),
+                authenticatedUserMatchesOrder: authData.user.id === order.buyer_user_id,
+                profileFound: Boolean(profile),
+                profileError: summarizeLookupError(profileError),
+                eventFound: Boolean(event),
+                eventError: summarizeLookupError(eventError),
+                churchFound: Boolean(church),
+                churchError: summarizeLookupError(churchError)
+            });
+
+            throw new Error('Member, event or receiving-church details could not be verified.');
+        }
         if (String(church.status || '').toLowerCase() !== 'approved' || !church.pesapal_consumer_key || !church.pesapal_consumer_secret) throw new Error('The event church is not approved or has not completed Pesapal setup.');
 
         const payerName = String(profile.full_name || authData.user.user_metadata?.full_name || '').trim().replace(/\s+/g, ' ');
