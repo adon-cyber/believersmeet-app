@@ -759,6 +759,57 @@
     </div>
 </div>
 
+<!-- Paid Event Ticket Checkout Modal (UI remains release-gated) -->
+<div id="ticket-checkout-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden" aria-hidden="true">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">Event admission</p>
+                <h3 class="text-xl font-bold text-gray-900">Purchase Ticket</h3>
+            </div>
+            <button type="button" onclick="closeEventTicketCheckout()" aria-label="Close ticket checkout" class="text-gray-400 hover:text-gray-700 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-4 mb-4">
+            <p id="ticket-checkout-event-title" class="font-bold text-gray-900"></p>
+            <p id="ticket-checkout-event-price" class="text-lg font-extrabold text-indigo-800 mt-1"></p>
+            <p class="text-xs text-gray-600 mt-2">The amount and receiving church are verified by BelieversMeet's server using the published event price.</p>
+        </div>
+        <form id="ticket-checkout-form" class="space-y-4" onsubmit="submitEventTicketCheckout(event)">
+            <div>
+                <label for="ticket-payer-phone" class="bm-form-label">Mobile / Contact Number</label>
+                <input id="ticket-payer-phone" type="tel" autocomplete="tel" required maxlength="20" class="bm-form-control" placeholder="+256 7XX XXX XXX">
+            </div>
+            <div>
+                <label for="ticket-payer-country" class="bm-form-label">Country</label>
+                <select id="ticket-payer-country" required class="bm-select">
+                    <option value="UG" selected>Uganda</option>
+                    <option value="KE">Kenya</option>
+                    <option value="TZ">Tanzania</option>
+                    <option value="RW">Rwanda</option>
+                    <option value="US">United States</option>
+                    <option value="GB">United Kingdom</option>
+                    <option value="CA">Canada</option>
+                    <option value="AU">Australia</option>
+                    <option value="DE">Germany</option>
+                    <option value="FR">France</option>
+                    <option value="NL">Netherlands</option>
+                    <option value="IE">Ireland</option>
+                    <option value="ZA">South Africa</option>
+                    <option value="NG">Nigeria</option>
+                    <option value="GH">Ghana</option>
+                </select>
+            </div>
+            <p class="text-xs text-gray-500">Your signed-in member profile supplies your name and email. Do not submit another payment while a previous payment is pending.</p>
+            <div id="ticket-checkout-error" class="hidden rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm p-3" role="alert"></div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeEventTicketCheckout()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+                <button id="ticket-checkout-submit" type="submit" class="px-5 py-2 bg-indigo-700 text-white font-bold rounded-lg hover:bg-indigo-800 text-sm disabled:opacity-60" disabled>Continue to Pesapal</button>
+            </div>
+        </form>
+        <p class="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Checkout remains disabled until the Staging accounting and payment release checks are approved.</p>
+    </div>
+</div>
+
 <!-- Footer -->
 <footer class="bm-site-footer" data-bm-footer-version="2" role="contentinfo">
     <div class="bm-site-footer__inner">
@@ -791,6 +842,8 @@
     let currentCategory = 'All';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
+    const EVENT_TICKET_CHECKOUT_UI_ENABLED = false; // Keep disabled until Preview accounting and end-to-end release gates are approved.
+    let selectedTicketEvent = null;
 
     async function initApp() {
         let attempts = 0;
@@ -928,7 +981,7 @@
 
     function getCurrencyStep(minorUnitExponent) {
         const exponent = Number(minorUnitExponent);
-        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 6) return '1';
+        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 4) return '1';
         return exponent === 0 ? '1' : `0.${'0'.repeat(exponent - 1)}1`;
     }
 
@@ -960,7 +1013,7 @@
             priceInput.min = step;
             if (help) {
                 help.textContent = currency
-                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Paid-ticket checkout is not enabled yet.`
+                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Payment-provider currency support is configured separately.`
                     : 'Select an enabled currency before entering the paid-event price.';
             }
         } else {
@@ -988,7 +1041,7 @@
         if (!currency) throw new Error('Choose a currency enabled for your church.');
 
         const exponent = Number(currency.minor_unit_exponent);
-        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 6) {
+        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 4) {
             throw new Error('The selected currency has invalid minor-unit precision. Contact an administrator.');
         }
 
@@ -1351,7 +1404,9 @@ function renderFilteredEvents() {
             } else if (pricingType === 'free') {
                 registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
             } else if (pricingType === 'paid') {
-                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout coming soon</button>';
+                registrationButton = EVENT_TICKET_CHECKOUT_UI_ENABLED
+                    ? `<button type="button" onclick="openEventTicketCheckout('${eventIdForHandler}')" class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>`
+                    : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout not enabled</button>';
             } else {
                 registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
             }
@@ -1495,6 +1550,143 @@ function renderFilteredEvents() {
         if (btn) btn.disabled = false;
     }
 }
+
+    function closeEventTicketCheckout() {
+        const modal = document.getElementById('ticket-checkout-modal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+        selectedTicketEvent = null;
+    }
+
+    function formatTicketPrice(eventRecord) {
+        // Intl's ISO currency metadata selects the correct standard fraction digits
+        // (including 0-, 2-, 3- and 4-decimal currencies supported by the catalogue).
+        return formatEventCurrency(eventRecord?.ticket_price, eventRecord?.currency_code);
+    }
+
+    window.openEventTicketCheckout = function(eventId) {
+        if (!EVENT_TICKET_CHECKOUT_UI_ENABLED) {
+            showSuccessToast('Paid-ticket checkout is not enabled yet. Please do not make a separate payment.', true);
+            return;
+        }
+
+        const eventRecord = allEvents.find(item => item.id === eventId);
+        if (!eventRecord || eventRecord.pricing_type !== 'paid') {
+            showSuccessToast('This paid event could not be verified. Refresh the events list and try again.', true);
+            return;
+        }
+
+        selectedTicketEvent = eventRecord;
+        const title = document.getElementById('ticket-checkout-event-title');
+        const price = document.getElementById('ticket-checkout-event-price');
+        const phone = document.getElementById('ticket-payer-phone');
+        const country = document.getElementById('ticket-payer-country');
+        const error = document.getElementById('ticket-checkout-error');
+        const submit = document.getElementById('ticket-checkout-submit');
+        const modal = document.getElementById('ticket-checkout-modal');
+
+        if (title) title.textContent = eventRecord.title || 'Event';
+        if (price) price.textContent = formatTicketPrice(eventRecord);
+        if (phone) phone.value = String(currentUserProfile?.phone || '');
+        if (country) country.value = 'UG';
+        if (error) {
+            error.textContent = '';
+            error.classList.add('hidden');
+        }
+        if (submit) submit.disabled = false;
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+    };
+
+    window.submitEventTicketCheckout = async function(event) {
+        event.preventDefault();
+
+        if (!EVENT_TICKET_CHECKOUT_UI_ENABLED) {
+            showSuccessToast('Paid-ticket checkout is not enabled yet.', true);
+            return;
+        }
+        if (!selectedTicketEvent || !window.sbClient) {
+            showSuccessToast('Choose a valid paid event before continuing.', true);
+            return;
+        }
+
+        const submit = document.getElementById('ticket-checkout-submit');
+        const errorBox = document.getElementById('ticket-checkout-error');
+        const phone = String(document.getElementById('ticket-payer-phone')?.value || '').trim();
+        const country = String(document.getElementById('ticket-payer-country')?.value || 'UG').trim().toUpperCase();
+
+        if (submit) {
+            submit.disabled = true;
+            submit.textContent = 'Connecting to Pesapal...';
+        }
+        if (errorBox) {
+            errorBox.textContent = '';
+            errorBox.classList.add('hidden');
+        }
+
+        try {
+            const { data: sessionData, error: sessionError } = await window.sbClient.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (sessionError || !accessToken) {
+                throw new Error('Your sign-in session has expired. Please sign in again before purchasing.');
+            }
+
+            const response = await fetch('/api/pesapal-event-ticket-checkout', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`
+                },
+                body: JSON.stringify({
+                    event_id: selectedTicketEvent.id,
+                    payer_phone: phone,
+                    payer_country: country
+                })
+            });
+
+            let result = null;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The checkout service returned an unreadable response. Do not submit another payment.');
+            }
+
+            if (!response.ok || result?.success !== true) {
+                const message = result?.error || 'Ticket checkout could not be started.';
+                if (result?.checkout_submission_started) {
+                    throw new Error(`${message} The payment submission may already have reached Pesapal. Do not retry a new charge; check your payment status or contact the church.`);
+                }
+                throw new Error(message);
+            }
+
+            if (typeof result.redirect_url !== 'string' || !result.redirect_url) {
+                throw new Error('Pesapal did not return a payment URL. Do not start another payment; contact the church for reconciliation.');
+            }
+
+            const redirect = new URL(result.redirect_url);
+            if (redirect.protocol !== 'https:' || !(redirect.hostname === 'pesapal.com' || redirect.hostname.endsWith('.pesapal.com'))) {
+                throw new Error('The returned payment URL failed BelieversMeet security validation.');
+            }
+
+            window.location.assign(redirect.toString());
+        } catch (checkoutError) {
+            console.error('[event-ticket-checkout-ui] checkout request failed:', checkoutError);
+            if (errorBox) {
+                errorBox.textContent = checkoutError?.message || 'Checkout failed. Do not submit another payment.';
+                errorBox.classList.remove('hidden');
+            } else {
+                showSuccessToast(checkoutError?.message || 'Checkout failed. Do not submit another payment.', true);
+            }
+            if (submit) {
+                submit.disabled = false;
+                submit.textContent = 'Retry Checkout';
+            }
+        }
+    };
 
 async function searchCoupon() {
         const query = document.getElementById('coupon-search-input').value.trim();

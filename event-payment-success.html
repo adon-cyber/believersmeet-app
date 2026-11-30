@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Event Ticket Payment Status | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <style>
+        :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #f3f6fb; color: #172033; display: grid; place-items: center; padding: 24px; }
+        main { width: min(100%, 560px); background: #fff; border: 1px solid #e4e9f2; border-radius: 22px; padding: 30px; box-shadow: 0 18px 50px rgba(17, 35, 70, .08); }
+        .brand { color: #243b82; font-weight: 800; letter-spacing: .02em; font-size: 14px; text-transform: uppercase; }
+        h1 { margin: 12px 0 8px; font-size: clamp(24px, 5vw, 32px); line-height: 1.15; }
+        p { color: #58657a; line-height: 1.6; }
+        .panel { margin: 22px 0; border: 1px solid #dce5f4; background: #f7f9fd; border-radius: 14px; padding: 16px; }
+        .status { font-weight: 800; color: #243b82; }
+        .detail { font-size: 13px; color: #68768b; overflow-wrap: anywhere; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+        button, a.button { border: 0; border-radius: 11px; padding: 12px 16px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+        button { color: white; background: #263f91; }
+        button:disabled { opacity: .55; cursor: wait; }
+        a.button { color: #263f91; background: #edf1fa; }
+        .notice { font-size: 13px; color: #7a5311; background: #fff8e8; border: 1px solid #f2dfb5; border-radius: 12px; padding: 13px; }
+        .error { color: #9a3030; background: #fff1f1; border-color: #f2caca; }
+        .success { color: #126344; background: #effaf5; border-color: #c9ebdb; }
+        @media (max-width: 480px) { main { padding: 22px; } .actions > * { width: 100%; text-align: center; } }
+    </style>
+</head>
+<body>
+<main>
+    <div class="brand">BelieversMeet</div>
+    <h1>Event ticket payment</h1>
+    <p id="intro">We are checking the payment status returned by Pesapal.</p>
+    <section class="panel" aria-live="polite">
+        <div id="payment-status" class="status">Preparing secure verification…</div>
+        <p id="payment-message" class="mb-0">Please keep this page open while the status check completes.</p>
+        <p id="payment-reference" class="detail"></p>
+    </section>
+    <div id="payment-notice" class="notice">Do not pay again while a payment is pending or being reconciled.</div>
+    <div class="actions">
+        <button id="retry-button" type="button" disabled>Check payment status</button>
+        <a class="button" href="events.html">Return to Events</a>
+        <a class="button" href="login.html" id="login-link" hidden>Sign in</a>
+    </div>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    const params = new URLSearchParams(window.location.search);
+    const merchantReference = String(params.get('OrderMerchantReference') || '').trim();
+    const trackingId = String(params.get('OrderTrackingId') || '').trim();
+
+    const statusEl = document.getElementById('payment-status');
+    const messageEl = document.getElementById('payment-message');
+    const noticeEl = document.getElementById('payment-notice');
+    const referenceEl = document.getElementById('payment-reference');
+    const retryButton = document.getElementById('retry-button');
+    const loginLink = document.getElementById('login-link');
+
+    let busy = false;
+
+    function showStatus(title, message, tone) {
+        statusEl.textContent = title;
+        messageEl.textContent = message;
+        noticeEl.className = 'notice' + (tone ? ' ' + tone : '');
+    }
+
+    function validInputs() {
+        return /^BM-TICKET-[0-9a-f-]{36}$/i.test(merchantReference) &&
+            trackingId.length >= 8 &&
+            trackingId.length <= 120 &&
+            /^[a-zA-Z0-9-]+$/.test(trackingId);
+    }
+
+    async function getSession() {
+        let attempts = 0;
+        while (!window.sbClient && attempts < 15) {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            attempts += 1;
+        }
+        if (!window.sbClient) throw new Error('BelieversMeet could not initialise its secure session service.');
+        const { data, error } = await window.sbClient.auth.getSession();
+        if (error) throw new Error('Your sign-in session could not be checked.');
+        return data?.session || null;
+    }
+
+    async function verifyPayment() {
+        if (busy) return;
+        if (!validInputs()) {
+            showStatus(
+                'Payment reference unavailable',
+                'Pesapal did not return a valid ticket reference and tracking ID. Do not submit another payment. Please contact the event organiser for reconciliation.',
+                'error'
+            );
+            retryButton.disabled = true;
+            return;
+        }
+
+        busy = true;
+        retryButton.disabled = true;
+        retryButton.textContent = 'Checking…';
+
+        try {
+            const session = await getSession();
+            if (!session?.access_token) {
+                showStatus(
+                    'Sign-in required',
+                    'This ticket is linked to the member account that started checkout. Sign in with that account, return to this page, and check the payment again.',
+                    ''
+                );
+                loginLink.hidden = false;
+                retryButton.disabled = false;
+                retryButton.textContent = 'Check after signing in';
+                return;
+            }
+
+            const response = await fetch('/api/pesapal-event-ticket-verify', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify({
+                    merchant_reference: merchantReference,
+                    order_tracking_id: trackingId
+                })
+            });
+
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The payment verification service returned an unreadable response.');
+            }
+
+            referenceEl.textContent = `Ticket reference ending ${merchantReference.slice(-8)}`;
+
+            if (!response.ok || result?.success !== true) {
+                const verified = result?.verified === true;
+                showStatus(
+                    verified ? 'Payment needs another status check' : 'Payment status not yet confirmed',
+                    result?.error || 'BelieversMeet could not finish checking this payment. Do not pay again; retry the status check or contact the church.',
+                    verified ? '' : 'error'
+                );
+                return;
+            }
+
+            const paymentStatus = String(result.status || '').toUpperCase();
+            const ticketStatus = String(result.ticket_status || '').toUpperCase();
+
+            if (paymentStatus === 'COMPLETED' && ticketStatus === 'ISSUED') {
+                showStatus(
+                    'Ticket issued successfully',
+                    'Your payment has been verified and your ticket has been linked to your event registration. You can return to Events.',
+                    'success'
+                );
+            } else if (paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED') {
+                showStatus(
+                    'Payment confirmed — ticket issuance is being retried',
+                    'Your payment is complete, but ticket registration needs additional processing. Do not pay again. The church can review the ticket fulfilment status.',
+                    ''
+                );
+            } else if (paymentStatus === 'PENDING') {
+                showStatus(
+                    'Payment is still pending',
+                    'Pesapal has not yet confirmed the payment. Do not pay again. You can check the status again later.',
+                    ''
+                );
+            } else if (paymentStatus === 'REVERSED' || ticketStatus === 'REVOKED') {
+                showStatus(
+                    'Payment reversed — ticket revoked',
+                    result.accounting_review_required === true
+                        ? 'Pesapal confirmed the reversal and the ticket has been revoked. The church must review the settlement and refund records. Contact the receiving church for guidance. Do not pay again.'
+                        : 'The payment provider reports a reversal. The ticket is no longer valid. Please contact the receiving church for settlement and refund guidance.',
+                    'error'
+                );
+            } else if (paymentStatus === 'FAILED') {
+                showStatus(
+                    'Payment failed',
+                    'Pesapal reports that this payment failed. No ticket has been issued. Check your payment provider before attempting another purchase.',
+                    'error'
+                );
+            } else {
+                showStatus(
+                    'Payment status requires review',
+                    'BelieversMeet received an unexpected payment state. Do not pay again until the event organiser or church finance team has reviewed it.',
+                    ''
+                );
+            }
+        } catch (error) {
+            console.error('[event-payment-success] verification failed:', error);
+            showStatus(
+                'Unable to complete verification',
+                error?.message || 'Try checking the payment status again. Do not submit another payment.',
+                'error'
+            );
+        } finally {
+            busy = false;
+            retryButton.disabled = false;
+            retryButton.textContent = 'Check payment status again';
+        }
+    }
+
+    retryButton.addEventListener('click', verifyPayment);
+    referenceEl.textContent = validInputs()
+        ? `Ticket reference ending ${merchantReference.slice(-8)}`
+        : '';
+
+    if (!validInputs()) {
+        showStatus(
+            'Payment reference unavailable',
+            'The Pesapal return URL is missing a valid ticket reference or tracking ID. Do not submit another payment. Please contact the event organiser.',
+            'error'
+        );
+        retryButton.disabled = true;
+    } else {
+        verifyPayment();
+    }
+})();
+</script>
+</body>
+</html>

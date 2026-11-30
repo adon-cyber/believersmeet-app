@@ -1,4 +1,6 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
+import { isValidMinorUnitExponent, toMinorUnits } from '../lib/event-ticket-currency.js';
+import { classifyEventTicketAccountingOutcome } from '../lib/event-ticket-accounting-outcomes.js';
 
 function getBaseUrl(environment) {
     if (environment === 'live') {
@@ -12,7 +14,7 @@ function getBaseUrl(environment) {
     throw new Error('Unsupported Pesapal environment.');
 }
 
-async function readJson(response, label) {
+async function readJson(response, label, allowPending = false) {
     const text = await response.text();
 
     let data;
@@ -22,10 +24,13 @@ async function readJson(response, label) {
         throw new Error(`${label} returned an invalid response.`);
     }
 
-    if (!response.ok || String(data?.status) !== '200') {
-        throw new Error(
-            data?.message || `${label} request failed.`
-        );
+    const providerStatus = String(data?.status ?? '');
+    const providerMessage = String(data?.error?.message || data?.message || '').trim();
+    if (response.ok && allowPending && providerStatus === '500' && providerMessage.toLowerCase() === 'pending payment') {
+        return { __pesapalPendingPayment: true };
+    }
+    if (!response.ok || providerStatus !== '200') {
+        throw new Error(providerMessage || `${label} request failed.`);
     }
 
     return data;
@@ -59,23 +64,6 @@ async function getPesapalToken(key, secret, baseUrl) {
 function getValue(value) {
     if (Array.isArray(value)) return value[0];
     return value;
-}
-
-function getMinorUnits(value, currency) {
-    const amount = Number(value);
-
-    if (!Number.isFinite(amount) || amount <= 0) {
-        return null;
-    }
-
-    const decimals = currency === 'UGX' ? 0 : 2;
-    const scaled = amount * (10 ** decimals);
-
-    if (Math.abs(scaled - Math.round(scaled)) > 0.000001) {
-        return null;
-    }
-
-    return Math.round(scaled);
 }
 
 function mapPaymentStatus(value) {
@@ -159,7 +147,7 @@ export default async function handler(req, res) {
             await supabase
                 .from('transactions')
                 .select(
-                    'id, church_id, merchant_reference, pesapal_tracking_id, amount, currency, status'
+                    'id, church_id, user_id, merchant_reference, pesapal_tracking_id, amount, currency, payment_type, payment_method, status'
                 )
                 .eq('merchant_reference', merchantReference)
                 .maybeSingle();
@@ -173,12 +161,60 @@ export default async function handler(req, res) {
             throw new Error('Transaction reference was not found.');
         }
 
-        // Do not associate a different tracking ID with this transaction.
-        if (
+        // Validate ticket-specific transaction identity before contacting Pesapal
+        // or mutating the local transaction status.
+        if (transaction.payment_type === 'event_ticket') {
+            if (
+                String(transaction.payment_method || '').toLowerCase() !== 'pesapal' ||
+                !/^BM-TICKET-[0-9a-f-]{36}$/i.test(transaction.merchant_reference)
+            ) {
+                throw new Error('The event-ticket transaction identity is invalid.');
+            }
+        }
+
+        // A ticket IPN is retryable until checkout has persisted the exact provider
+        // tracking ID. Never acknowledge a Pending Payment response for an unlinked
+        // or different tracking ID. Keep the legacy donation comparison unchanged.
+        if (transaction.payment_type === 'event_ticket') {
+            if (!transaction.pesapal_tracking_id || transaction.pesapal_tracking_id !== trackingId) {
+                throw new Error('Event-ticket Pesapal tracking ID has not been securely linked to this transaction.');
+            }
+        } else if (
             transaction.pesapal_tracking_id &&
             transaction.pesapal_tracking_id !== trackingId
         ) {
             throw new Error('Pesapal tracking ID does not match the transaction.');
+        }
+
+        let ticketOrder = null;
+        let ticketCurrencyExponent = null;
+        if (transaction.payment_type === 'event_ticket') {
+            const { data: order, error: orderError } = await supabase
+                .from('event_ticket_orders')
+                .select('id, church_id, buyer_user_id, merchant_reference, transaction_id, amount, currency_code, currency_minor_unit_exponent')
+                .eq('transaction_id', transaction.id)
+                .maybeSingle();
+            if (orderError || !order) throw new Error('The event-ticket order linked to this payment could not be verified.');
+
+            const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
+            const rawTicketCurrencyExponent = order.currency_minor_unit_exponent;
+            const ticketExponentIsValid = isValidMinorUnitExponent(rawTicketCurrencyExponent);
+            ticketCurrencyExponent = ticketExponentIsValid ? Number(rawTicketCurrencyExponent) : null;
+            if (!/^[A-Z]{3}$/.test(orderCurrency) || !ticketExponentIsValid ||
+                order.church_id !== transaction.church_id ||
+                order.buyer_user_id !== transaction.user_id ||
+                order.merchant_reference !== transaction.merchant_reference ||
+                order.transaction_id !== transaction.id ||
+                orderCurrency !== String(transaction.currency || '').trim().toUpperCase()) {
+                throw new Error('The event-ticket order, payment and currency precision snapshot do not match.');
+            }
+
+            const orderAmount = toMinorUnits(order.amount, ticketCurrencyExponent);
+            const transactionAmount = toMinorUnits(transaction.amount, ticketCurrencyExponent);
+            if (orderAmount === null || transactionAmount === null || orderAmount !== transactionAmount) {
+                throw new Error('The event-ticket order amount does not match its payment transaction.');
+            }
+            ticketOrder = order;
         }
 
         // Obtain payment credentials only from this transaction's church.
@@ -227,15 +263,31 @@ export default async function handler(req, res) {
 
         const payment = await readJson(
             statusResponse,
-            'Pesapal transaction verification'
+            'Pesapal transaction verification',
+            transaction.payment_type === 'event_ticket'
         );
 
-        // Verify the reference returned by Pesapal.
+        // A verified provider Pending Payment response is not a failure and
+        // must not be treated as proof of completion or trigger fulfillment.
+        if (payment.__pesapalPendingPayment === true) {
+            return res.status(200).json(
+                acknowledgement(notificationType, trackingId, merchantReference, 200)
+            );
+        }
+
+        // Verify the reference and tracking ID returned by Pesapal.
         if (
             String(payment.merchant_reference || '') !==
             transaction.merchant_reference
         ) {
             throw new Error('Pesapal merchant reference mismatch.');
+        }
+        if (
+            transaction.payment_type === 'event_ticket' &&
+            payment.order_tracking_id &&
+            String(payment.order_tracking_id) !== trackingId
+        ) {
+            throw new Error('Pesapal tracking ID response does not match the notification.');
         }
 
         // Verify the original amount and currency.
@@ -251,19 +303,21 @@ export default async function handler(req, res) {
             throw new Error('Pesapal currency does not match the transaction.');
         }
 
-        if (!['UGX', 'USD'].includes(storedCurrency)) {
-            throw new Error('Unsupported transaction currency.');
+        let amountExponent;
+        if (transaction.payment_type === 'event_ticket') {
+            if (!ticketOrder || ticketCurrencyExponent === null) {
+                throw new Error('The event-ticket currency precision snapshot is unavailable.');
+            }
+            amountExponent = ticketCurrencyExponent;
+        } else {
+            if (!['UGX', 'USD'].includes(storedCurrency)) {
+                throw new Error('Unsupported non-ticket transaction currency.');
+            }
+            amountExponent = storedCurrency === 'UGX' ? 0 : 2;
         }
 
-        const storedAmount = getMinorUnits(
-            transaction.amount,
-            storedCurrency
-        );
-
-        const returnedAmount = getMinorUnits(
-            payment.amount,
-            storedCurrency
-        );
+        const storedAmount = toMinorUnits(transaction.amount, amountExponent);
+        const returnedAmount = toMinorUnits(payment.amount, amountExponent);
 
         if (
             storedAmount === null ||
@@ -297,6 +351,13 @@ export default async function handler(req, res) {
             nextStatus = 'REVERSED';
         }
 
+        console.info('Pesapal IPN status decision:', {
+            referenceSuffix: String(merchantReference).slice(-8),
+            previousStatus: transaction.status,
+            providerStatus: String(payment.payment_status_description || '').trim().toUpperCase().slice(0, 40),
+            mappedStatus: verifiedStatus,
+            savedStatus: nextStatus
+        });
         const { error: updateError } = await supabase
             .from('transactions')
             .update({
@@ -311,7 +372,83 @@ export default async function handler(req, res) {
             throw new Error('Could not save the verified payment status.');
         }
 
-        if (nextStatus === 'COMPLETED' || nextStatus === 'REVERSED') {
+        if (transaction.payment_type === 'event_ticket') {
+            if (String(transaction.payment_method || '').toLowerCase() !== 'pesapal') {
+                throw new Error('Event-ticket transaction has an unexpected payment method.');
+            }
+
+            let reversalAccountingOutcome = 'not_applicable';
+            if (nextStatus === 'COMPLETED' || nextStatus === 'REVERSED') {
+                // This RPC is introduced in the deferred-revenue accounting tranche.
+                // It must capture completions and reversals idempotently.
+                const { data: ticketAccounting, error: ticketAccountingError } =
+                    await supabase.rpc('accounting_process_event_ticket_transaction', {
+                        p_transaction_id: transaction.id
+                    });
+
+                // The reviewed RPC returns journal_created on successful/idempotent capture.
+                // Fail closed on requires_review AND every unexpected status.
+                const accountingOutcome = classifyEventTicketAccountingOutcome(
+                    nextStatus,
+                    ticketAccounting,
+                    ticketAccountingError
+                );
+                if (nextStatus === 'COMPLETED' && accountingOutcome !== 'accepted') {
+                    const { error: holdError } = await supabase.rpc('event_ticket_mark_fulfillment_failed', {
+                        p_transaction_id: transaction.id,
+                        p_error: 'Payment verified; ticket issuance is held while deferred-revenue accounting is pending or under review.'
+                    });
+                    if (holdError) console.error('Could not mark event-ticket fulfillment for review:', holdError.message);
+                    console.error('Event-ticket deferred-revenue capture failed:', ticketAccountingError?.message || 'Accounting requires review or returned an unexpected response.');
+                    throw new Error('Verified event-ticket payment is saved, but deferred-revenue capture is pending.');
+                }
+                if (nextStatus === 'REVERSED') {
+                    reversalAccountingOutcome = accountingOutcome;
+                }
+            }
+
+            if (['COMPLETED', 'FAILED', 'REVERSED'].includes(nextStatus)) {
+                const { data: ticketResult, error: ticketError } =
+                    await supabase.rpc('event_ticket_process_verified_transaction', {
+                        p_transaction_id: transaction.id
+                    });
+
+                if (ticketError || !ticketResult || typeof ticketResult.ticket_status !== 'string') {
+                    if (nextStatus === 'COMPLETED') {
+                        await supabase.rpc('event_ticket_mark_fulfillment_failed', {
+                            p_transaction_id: transaction.id,
+                            p_error: `Verified payment; ticket fulfillment failed: ${(ticketError?.message || 'unexpected RPC response').slice(0, 700)}`
+                        });
+                    }
+                    console.error('Event-ticket fulfillment failed:', ticketError?.message || 'Unexpected RPC response.');
+                    throw new Error('Verified event-ticket payment was saved, but ticket fulfillment is pending.');
+                }
+
+                // Tranche 2D returns a durable FULFILLMENT_FAILED result (rather
+                // than throwing) when attendee synchronization fails. Ask Pesapal
+                // to retry the IPN so a later replay can repair the roster.
+                if (
+                    nextStatus === 'COMPLETED' &&
+                    (ticketResult.ticket_status === 'FULFILLMENT_FAILED' || ticketResult.retry_required === true)
+                ) {
+                    throw new Error('Payment is completed, but attendee registration needs retry.');
+                }
+
+                if (nextStatus === 'REVERSED') {
+                    if (
+                        ticketResult.payment_status !== 'REVERSED' ||
+                        ticketResult.ticket_status !== 'REVOKED' ||
+                        ticketResult.attendee_cleanup_required !== false
+                    ) {
+                        throw new Error('The reversal was verified, but ticket revocation or attendee cleanup is incomplete. Retry is required.');
+                    }
+                    if (reversalAccountingOutcome !== 'manual_review') {
+                        throw new Error('The ticket is revoked, but reversal accounting did not return the expected manual-review state. Retry or manual review is required.');
+                    }
+                }
+            }
+        } else if (nextStatus === 'COMPLETED' || nextStatus === 'REVERSED') {
+            // Existing donation accounting path is deliberately unchanged.
             const { data: accountingResult, error: accountingError } =
                 await supabase.rpc(
                     'accounting_process_pesapal_transaction',
