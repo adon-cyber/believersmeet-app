@@ -242,6 +242,8 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: createError?.message || 'Could not create the ticket order.' });
         }
         orderId = createdOrder.order_id;
+        const eventTitle = String(createdOrder.event_title || '').trim();
+        if (!eventTitle) throw new Error('The validated event title was not returned by ticket-order creation.');
 
         const { data: order, error: orderError } = await admin
             .from('event_ticket_orders')
@@ -294,29 +296,28 @@ export default async function handler(req, res) {
             throw new Error('The ticket order amount does not match its saved currency precision. Contact the event organiser before attempting payment.');
         }
 
-        const [{ data: profile, error: profileError }, { data: event, error: eventError }, { data: church, error: churchError }] = await Promise.all([
+        const [{ data: profile, error: profileError }, { data: church, error: churchError }] = await Promise.all([
             admin.from('profiles').select('full_name, email, phone').eq('id', authData.user.id).maybeSingle(),
-            admin.from('events').select('title').eq('id', order.event_id).maybeSingle(),
             admin.from('churches').select('id, name, status, pesapal_consumer_key, pesapal_consumer_secret, pesapal_ipn_id, pesapal_env').eq('id', order.church_id).maybeSingle()
         ]);
-        if (profileError || eventError || churchError || !profile || !event || !church) {
+
+        if (profileError || churchError || !profile || !church) {
             const summarizeLookupError = (lookupError) => lookupError ? {
                 code: lookupError.code || null,
                 message: String(lookupError.message || 'Unknown Supabase error').slice(0, 240)
             } : null;
 
-            console.error('[event-ticket-checkout] member/event/church lookup failed:', {
+            console.error('[event-ticket-checkout] member/church lookup failed:', {
                 orderSuffix: String(order.id).slice(-8),
                 authenticatedUserMatchesOrder: authData.user.id === order.buyer_user_id,
+                eventTitleReceivedFromValidatedRpc: Boolean(eventTitle),
                 profileFound: Boolean(profile),
                 profileError: summarizeLookupError(profileError),
-                eventFound: Boolean(event),
-                eventError: summarizeLookupError(eventError),
                 churchFound: Boolean(church),
                 churchError: summarizeLookupError(churchError)
             });
 
-            throw new Error('Member, event or receiving-church details could not be verified.');
+            throw new Error('Member or receiving-church details could not be verified.');
         }
         if (String(church.status || '').toLowerCase() !== 'approved' || !church.pesapal_consumer_key || !church.pesapal_consumer_secret) throw new Error('The event church is not approved or has not completed Pesapal setup.');
 
@@ -394,7 +395,7 @@ export default async function handler(req, res) {
             id: order.merchant_reference,
             currency: order.currency_code,
             amount: Number(order.amount),
-            description: `BelieversMeet Event Ticket - ${event.title || 'Event'}`.slice(0, 100),
+            description: `BelieversMeet Event Ticket - ${eventTitle || 'Event'}`.slice(0, 100),
             callback_url: callbackUrl,
             redirect_mode: 'TOP_WINDOW',
             notification_id: ipnId,
