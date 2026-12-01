@@ -7,6 +7,12 @@
 .vercel/
 node_modules/
 
+# Repository-only development workflow files (never publish as static assets)
+.github/
+DEVELOPMENT.md
+STAGING-TEST-PLAN.md
+CHANGELOG.md
+
 # Supabase migrations and Edge Function source
 supabase/
 

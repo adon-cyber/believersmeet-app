@@ -1,0 +1,85 @@
+# BelieversMeet Staging Test Plan
+
+This checklist is a release aid, not evidence that a test has passed. Mark an item complete only after performing it against the current Staging build and recording the result.
+
+## 1. Pre-test safety
+
+- [ ] Confirm the change is based on the latest `staging` branch.
+- [ ] Confirm the Vercel deployment is a Preview deployment.
+- [ ] Confirm Preview is connected to the Staging Supabase project.
+- [ ] Confirm no Production credentials, service-role keys, or customer data are present in the change.
+- [ ] Review `git diff --check`, the complete diff, and any database migration.
+- [ ] Confirm a backup or rollback path exists for risky changes.
+
+## 2. Authentication and permissions
+
+- [ ] Sign in and sign out using Staging accounts.
+- [ ] Verify a normal member cannot access administrator-only actions.
+- [ ] Verify church administrators can access only the church-scoped features they are authorized to manage.
+- [ ] Verify expired or missing sessions are handled safely.
+- [ ] Check that navigation and page guards do not expose restricted controls.
+
+## 3. Group chat and messaging
+
+- [ ] Open a group with more than 40 messages and confirm the newest messages load first.
+- [ ] Load older messages repeatedly and confirm the viewport does not jump to the bottom.
+- [ ] Receive a new message from a second Staging account without a full history reload.
+- [ ] While scrolled upward, confirm a new-message indicator appears and can return the reader to the latest message.
+- [ ] Test long text, line breaks, and message content containing angle brackets, ampersands, quotes, and apostrophes; content must render as text.
+- [ ] Confirm group membership and message access are enforced by the backend, not only by hidden UI controls.
+
+## 4. One-to-one and group video calls
+
+- [ ] Start a one-to-one invitation from a member conversation and accept it from a second Staging account.
+- [ ] Verify local and remote audio/video on separate browsers or devices over HTTPS.
+- [ ] Test microphone and camera toggles, decline, caller cancellation, ending the call, invitation expiry, token renewal, and permission denial.
+- [ ] Join a group call with at least two members and verify remote participant media appears.
+- [ ] Test a participant leaving, host ending the session, and a late join attempt after the session ends.
+- [ ] Confirm network and device errors are understandable and do not leave stale call UI behind.
+
+## 5. Notifications
+
+- [ ] Verify the unread count and dropdown on desktop and a narrow mobile viewport.
+- [ ] Create a notification from a second Staging account and verify realtime arrival.
+- [ ] Confirm a notification is marked read before navigation.
+- [ ] Rapidly click the same notification twice and verify duplicate navigation does not race the mark-as-read request.
+- [ ] Test Mark all as read, Escape-to-close, outside-click close, and incoming-call accept/decline.
+
+## 6. Events, registration, and coupons
+
+- [ ] On a Free event, select Register and then Cancel; confirm no registration is created.
+- [ ] Confirm registration on a Free event and verify it is recorded exactly once.
+- [ ] Confirm Paid events require an explicit valid positive fee and currency; no unspecified or silently-free pricing is accepted.
+- [ ] Check event, registration, and paid-ticket dialogs on desktop and phone-sized screens, including internal scrolling.
+- [ ] Search for multiple existing coupons and print them one at a time; each print preview must contain only the selected pass.
+- [ ] Verify long attendee names, event titles, dates, and locations do not overlap or clip.
+- [ ] Do not represent plain-text admission codes as QR or barcode scanning.
+
+## 7. Payments and finance safeguards
+
+- [ ] Use Pesapal Sandbox only for payment-flow verification.
+- [ ] Verify pending, completed, failed, and reversed states using Staging records and server-side verification.
+- [ ] Do not submit a real payment during UI-only testing.
+- [ ] Confirm accounting entries and currency precision use the relevant Staging configuration.
+- [ ] Do not apply migrations or run payment tests against Production.
+
+## 8. Responsive and regression checks
+
+- [ ] Test a desktop-width viewport and a narrow mobile viewport.
+- [ ] Check keyboard focus, labels, dialog close behavior, and visible error states.
+- [ ] Confirm existing authentication, navigation, payments, and unrelated modules remain functional.
+- [ ] Capture screenshots or logs for meaningful defects without including personal data or secrets.
+
+## 9. Test record
+
+For each tested change, record:
+
+- Staging Preview URL and deployment identifier.
+- Commit SHA tested.
+- Accounts/roles used (use non-sensitive labels, never passwords or tokens).
+- Browser/device and viewport.
+- Checks performed, pass/fail result, and reproducible defects.
+- Any migration applied to Staging and its verification result.
+- Rollback approach.
+
+A Staging release is ready for Production review only when required tests have actual recorded results, known defects are documented, and the owner explicitly approves the release. This checklist does not authorize Production deployment.

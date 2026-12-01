@@ -1,0 +1,44 @@
+name: Staging JavaScript syntax
+
+on:
+  push:
+    branches:
+      - staging
+  pull_request:
+    branches:
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-js-syntax-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  javascript-syntax:
+    name: javascript-syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check syntax of tracked JavaScript files
+        shell: bash
+        run: |
+          mapfile -d '' js_files < <(git ls-files -z -- '*.js')
+          if [[ ${#js_files[@]} -eq 0 ]]; then
+            echo "::error::No tracked JavaScript files were found."
+            exit 1
+          fi
+
+          for file in "${js_files[@]}"; do
+            echo "Checking ${file}"
+            node --check "${file}"
+          done
