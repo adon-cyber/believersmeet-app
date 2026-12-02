@@ -120,9 +120,7 @@
                     callerName = caller?.full_name || callerName;
                 }
 
-                const accepted = window.confirm(
-                    `Incoming video call from ${callerName}. Accept?`
-                );
+                const accepted = await showIncomingCallPrompt(callerName);
 
                 const { data: responseStatus, error } = await sbClient.rpc(
                     'respond_to_video_call_invitation',
@@ -224,6 +222,100 @@
 
         console.log('Incoming video-call listener initialized.');
     }
+    function ensureNotificationStyles() {
+        if (document.getElementById('bm-notification-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'bm-notification-styles';
+        style.textContent = `
+            .bm-notification-dropdown {
+                width: min(24rem, calc(100vw - 1rem));
+                max-height: min(72vh, 38rem);
+                max-height: min(72dvh, 38rem);
+                right: 0;
+                overflow: hidden;
+            }
+            .bm-notification-list { max-height: calc(min(72vh, 38rem) - 3.5rem); max-height: calc(min(72dvh, 38rem) - 3.5rem); overflow-y: auto; overscroll-behavior: contain; }
+            @media (max-width: 480px) {
+                .bm-notification-dropdown { position: fixed !important; top: calc(env(safe-area-inset-top) + 4.25rem) !important; right: .5rem !important; left: .5rem !important; width: auto !important; max-width: none !important; margin-top: 0 !important; }
+                .bm-notification-list { max-height: calc(72dvh - 3.5rem); }
+            }
+            .bm-incoming-call-overlay { position:fixed; inset:0; z-index:100000; display:grid; place-items:center; padding:1rem; background:rgba(2,6,23,.72); backdrop-filter:blur(8px); }
+            .bm-incoming-call-card { width:min(100%, 25rem); padding:1.5rem; border-radius:1.5rem; background:#fff; color:#0f172a; box-shadow:0 28px 80px rgba(0,0,0,.35); text-align:center; }
+            .bm-incoming-call-icon { width:4rem; height:4rem; display:grid; place-items:center; margin:0 auto 1rem; border-radius:1.25rem; background:#dbeafe; color:#1d4ed8; font-size:1.6rem; }
+            .bm-incoming-call-actions { display:flex; gap:.75rem; margin-top:1.4rem; }
+            .bm-incoming-call-actions button { flex:1; min-height:2.9rem; border:0; border-radius:.85rem; font-weight:800; cursor:pointer; }
+            .bm-incoming-call-decline { background:#f1f5f9; color:#334155; }
+            .bm-incoming-call-accept { background:#2563eb; color:#fff; }
+            .bm-incoming-call-actions button:focus-visible { outline:3px solid #93c5fd; outline-offset:3px; }
+        `;
+        document.head.appendChild(style);
+    }
+
+    let activeIncomingCallPromptFinisher = null;
+
+    function showIncomingCallPrompt(callerName) {
+        ensureNotificationStyles();
+        return new Promise(resolve => {
+            // Settle the previous invitation as declined before replacing its prompt.
+            if (activeIncomingCallPromptFinisher) {
+                activeIncomingCallPromptFinisher(false);
+            }
+            document.getElementById('bm-incoming-call-overlay')?.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'bm-incoming-call-overlay';
+            overlay.className = 'bm-incoming-call-overlay';
+            const card = document.createElement('section');
+            card.className = 'bm-incoming-call-card';
+            card.setAttribute('role', 'dialog');
+            card.setAttribute('aria-modal', 'true');
+            card.setAttribute('aria-labelledby', 'bm-incoming-call-title');
+            const icon = document.createElement('div');
+            icon.className = 'bm-incoming-call-icon';
+            icon.innerHTML = '<i class="fas fa-video" aria-hidden="true"></i>';
+            const title = document.createElement('h2');
+            title.id = 'bm-incoming-call-title';
+            title.className = 'text-xl font-extrabold';
+            title.textContent = 'Incoming video call';
+            const detail = document.createElement('p');
+            detail.className = 'mt-2 text-sm text-slate-600';
+            detail.textContent = `${callerName || 'A member'} is inviting you to a private video call.`;
+            const actions = document.createElement('div');
+            actions.className = 'bm-incoming-call-actions';
+            const decline = document.createElement('button');
+            decline.type = 'button';
+            decline.className = 'bm-incoming-call-decline';
+            decline.textContent = 'Decline';
+            const accept = document.createElement('button');
+            accept.type = 'button';
+            accept.className = 'bm-incoming-call-accept';
+            accept.innerHTML = '<i class="fas fa-phone mr-1" aria-hidden="true"></i> Accept';
+            let settled = false;
+            const onKeyDown = event => {
+                if (event.key === 'Escape') finish(false);
+            };
+            const finish = value => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener('keydown', onKeyDown);
+                overlay.remove();
+                if (activeIncomingCallPromptFinisher === finish) {
+                    activeIncomingCallPromptFinisher = null;
+                }
+                resolve(value);
+            };
+            activeIncomingCallPromptFinisher = finish;
+            document.addEventListener('keydown', onKeyDown);
+            decline.addEventListener('click', () => finish(false));
+            accept.addEventListener('click', () => finish(true));
+            overlay.addEventListener('click', event => { if (event.target === overlay) finish(false); });
+            actions.append(decline, accept);
+            card.append(icon, title, detail, actions);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            accept.focus();
+        });
+    }
+
     async function initInAppNotifications() {
         // Wait for Supabase client
         let attempts = 0;
@@ -241,6 +333,7 @@
             setupIncomingVideoCallSubscription();
 
             // 1. Inject Notification Bell UI into nav bars if not already present
+            ensureNotificationStyles();
             injectNotificationBellUI();
 
             // 2. Fetch initial notifications & update count
@@ -331,14 +424,17 @@
             <button id="notification-bell-btn" onclick="toggleNotificationDropdown(event)"
                     class="relative p-2.5 rounded-xl bg-slate-800 dark:bg-slate-700 text-amber-400 dark:text-blue-300 hover:bg-slate-700 dark:hover:bg-slate-600 border border-slate-700 transition-all shadow-sm focus:outline-none flex items-center justify-center"
                     title="Notifications"
-                    aria-label="Notifications">
+                    aria-label="Notifications"
+                    aria-haspopup="true"
+                    aria-controls="notification-dropdown"
+                    aria-expanded="false">
                 <i class="fas fa-bell text-lg"></i>
                 <span id="notification-badge" class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-600 rounded-full border-2 border-white dark:border-gray-900 hidden shadow-md" aria-label="3 unread notifications"></span>
                 <span id="notification-badge-dot" class="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white dark:border-gray-900 hidden"></span>
             </button>
 
             <!-- Dropdown / Slide-out panel -->
-            <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 z-50 overflow-hidden transition-all duration-200 text-left">
+            <div id="notification-dropdown" class="bm-notification-dropdown hidden absolute right-0 mt-2 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 z-50 transition-all duration-200 text-left">
                 <div class="px-4 py-3 bg-gray-50 dark:bg-gray-800/80 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center">
                     <h3 class="font-bold text-gray-900 dark:text-white text-sm flex items-center gap-2">
                         <i class="fas fa-bell text-blue-600"></i> Notifications
@@ -347,7 +443,7 @@
                         Mark all as read
                     </button>
                 </div>
-                <div id="notification-list" class="max-h-96 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+                <div id="notification-list" class="bm-notification-list divide-y divide-gray-100 dark:divide-gray-800">
                     <div class="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading notifications...</div>
                 </div>
             </div>
@@ -368,6 +464,7 @@
             if (dropdown && !dropdown.classList.contains('hidden')) {
                 if (!dropdown.contains(e.target) && !bellBtn.contains(e.target)) {
                     dropdown.classList.add('hidden');
+                    bellBtn.setAttribute('aria-expanded', 'false');
                 }
             }
         });
@@ -378,11 +475,22 @@
         const dropdown = document.getElementById('notification-dropdown');
         if (dropdown) {
             dropdown.classList.toggle('hidden');
-            if (!dropdown.classList.contains('hidden')) {
-                loadNotifications();
-            }
+            const isOpen = !dropdown.classList.contains('hidden');
+            document.getElementById('notification-bell-btn')?.setAttribute('aria-expanded', String(isOpen));
+            if (isOpen) loadNotifications();
         }
     };
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const dropdown = document.getElementById('notification-dropdown');
+        if (dropdown && !dropdown.classList.contains('hidden')) {
+            dropdown.classList.add('hidden');
+            const bell = document.getElementById('notification-bell-btn');
+            bell?.setAttribute('aria-expanded', 'false');
+            bell?.focus();
+        }
+    });
 
     window.loadNotifications = async function() {
         if (!sbClient || !currentUser) return [];
@@ -395,7 +503,8 @@
                 .from('notifications')
                 .select('*')
                 .eq('user_id', currentUser.id)
-                .order('created_at', { ascending: false });
+                .order('created_at', { ascending: false })
+                .limit(40);
 
             if (!sysErr && sysNotifs) {
                 aggregated.push(...sysNotifs);
@@ -429,9 +538,9 @@
                                 user_id: currentUser.id,
                                 title: 'New Join / Conversion Request',
                                 message: `${c.full_name || 'A believer'} submitted a conversion/join request.`,
-                                is_read: false,
+                                is_read: true,
                                 created_at: c.created_at,
-                                type: 'ministry'
+                                type: 'action_required'
                             });
                         });
                     }
@@ -448,9 +557,9 @@
                                 user_id: currentUser.id,
                                 title: 'New Prayer Request',
                                 message: `${p.full_name || 'Someone'} submitted a prayer request.`,
-                                is_read: false,
+                                is_read: true,
                                 created_at: p.created_at,
-                                type: 'ministry'
+                                type: 'action_required'
                             });
                         });
                     }
@@ -497,84 +606,90 @@
 
     window.fetchGlobalNotifications = window.loadNotifications;
 
+    function resolveNotificationLink(rawLink) {
+        if (!rawLink || rawLink === '#') return '#';
+        try {
+            const url = new URL(String(rawLink), window.location.href);
+            if (!['http:', 'https:'].includes(url.protocol) || url.origin !== window.location.origin) return '#';
+            return url.href;
+        } catch (_) { return '#'; }
+    }
+
     function renderNotificationsList(notifications) {
         const listContainer = document.getElementById('notification-list');
         const badgeDot = document.getElementById('notification-badge-dot');
         if (!listContainer) return;
 
-        const unreadCount = notifications.filter(n => !n.is_read).length;
+        const unreadCount = notifications.filter(n => !n.is_read && !['action_required'].includes(n.type)).length;
+        if (badgeDot) badgeDot.classList.toggle('hidden', unreadCount === 0);
 
-        // Update badge dot visibility
-        if (badgeDot) {
-            if (unreadCount > 0) {
-                badgeDot.classList.remove('hidden');
-            } else {
-                badgeDot.classList.add('hidden');
-            }
+        if (!listContainer.dataset.clickHandlerBound) {
+            listContainer.addEventListener('click', event => {
+                const link = event.target.closest('a[data-notification-id]');
+                if (!link) return;
+                void window.handleNotificationClick(event, link.dataset.notificationId, link.dataset.notificationLink || link.getAttribute('href'));
+            });
+            listContainer.dataset.clickHandlerBound = 'true';
         }
 
-        if (notifications.length === 0) {
+        if (!notifications.length) {
             listContainer.innerHTML = `
                 <div class="p-8 text-center text-gray-500 dark:text-gray-400 text-sm">
                     <i class="fas fa-bell-slash text-2xl mb-2 text-gray-400"></i>
                     <p>No notifications yet.</p>
-                </div>
-            `;
+                </div>`;
             return;
         }
 
         listContainer.innerHTML = notifications.map(n => {
             const timeAgo = formatTimeAgo(n.created_at);
-            const targetLink = n.link ? n.link : '#';
-            const readClass = n.is_read 
-                ? 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800' 
+            const targetLink = resolveNotificationLink(n.link);
+            const readClass = n.is_read
+                ? 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 : 'bg-blue-50/70 dark:bg-blue-950/40 text-gray-900 dark:text-white font-semibold hover:bg-blue-100/70 dark:hover:bg-blue-900/40 border-l-4 border-blue-600';
-
+            const actionBadge = n.type === 'action_required'
+                ? '<span class="inline-flex mt-2 px-2 py-1 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold">Pending action</span>'
+                : '';
             return `
-                <a href="${targetLink}" onclick="handleNotificationClick(event, '${n.id}', '${targetLink}')" class="block p-4 transition-colors text-decoration-none ${readClass}" style="white-space: normal;">
+                <a href="${escapeHtml(targetLink)}" data-notification-id="${escapeHtml(n.id)}" data-notification-link="${escapeHtml(targetLink)}" class="block p-4 transition-colors text-decoration-none ${readClass}" style="white-space:normal;">
                     <div class="flex justify-between items-start gap-2 mb-1">
                         <h4 class="font-semibold text-sm text-gray-900 dark:text-white">${escapeHtml(n.title)}</h4>
-                        <span class="text-[10px] text-gray-400 whitespace-nowrap">${timeAgo}</span>
+                        <span class="text-[10px] text-gray-400 whitespace-nowrap">${escapeHtml(timeAgo)}</span>
                     </div>
                     <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">${escapeHtml(n.message)}</p>
-                    ${!n.is_read ? '<span class="inline-block mt-2 w-2 h-2 bg-blue-600 rounded-full"></span>' : ''}
-                </a>
-            `;
+                    ${actionBadge}
+                    ${!n.is_read ? '<span class="inline-block mt-2 w-2 h-2 bg-blue-600 rounded-full" aria-label="Unread"></span>' : ''}
+                </a>`;
         }).join('');
     }
 
     // Keep track of ongoing markAsRead requests to avoid duplicate PATCH requests
-    const activeMarkAsReadRequests = new Set();
+    const activeMarkAsReadRequests = new Map();
 
     window.handleNotificationClick = async function(event, notificationId, targetLink) {
+        event?.preventDefault();
+        const safeLink = resolveNotificationLink(targetLink);
         try {
             await markAsRead(notificationId);
         } catch (err) {
-            console.warn('Non-blocking error handling notification click markAsRead:', err);
+            console.warn('Notification mark-as-read failed; continuing to destination:', err);
         }
 
-        if (!targetLink || targetLink === '#') return;
+        const dropdown = document.getElementById('notification-dropdown');
+        dropdown?.classList.add('hidden');
+        if (!safeLink || safeLink === '#') return;
 
-        if (targetLink.includes('#')) {
-            const [pathPart, hashPart] = targetLink.split('#');
-            const currentPath = window.location.pathname.split('/').pop() || 'index.html';
-            const targetPage = pathPart ? pathPart.split('/').pop() : currentPath;
-
-            if (!pathPart || targetPage === currentPath) {
-                event.preventDefault();
-                const targetElement = document.getElementById(hashPart);
-                if (targetElement) {
-                    targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    // Add subtle flash highlight effect
-                    targetElement.classList.add('ring-4', 'ring-blue-400', 'transition-all', 'duration-500');
-                    setTimeout(() => {
-                        targetElement.classList.remove('ring-4', 'ring-blue-400');
-                    }, 2000);
-                } else {
-                    console.warn(`Target element with id "${hashPart}" not found on page.`);
-                }
+        const destination = new URL(safeLink, window.location.href);
+        if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash) {
+            const targetElement = document.getElementById(decodeURIComponent(destination.hash.slice(1)));
+            if (targetElement) {
+                targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                targetElement.classList.add('ring-4', 'ring-blue-400', 'transition-all', 'duration-500');
+                window.setTimeout(() => targetElement.classList.remove('ring-4', 'ring-blue-400'), 2000);
             }
+            return;
         }
+        window.location.assign(destination.href);
     };
 
     window.markAsRead = async function(notificationId) {
@@ -593,9 +708,11 @@
 
         // Avoid duplicate PATCH requests if the same notification is clicked multiple times
         if (activeMarkAsReadRequests.has(cleanId)) {
-            return;
+            return activeMarkAsReadRequests.get(cleanId);
         }
-        activeMarkAsReadRequests.add(cleanId);
+        let resolvePendingRequest;
+        const pendingRequest = new Promise(resolve => { resolvePendingRequest = resolve; });
+        activeMarkAsReadRequests.set(cleanId, pendingRequest);
 
         try {
             // 1. Retrieve current session
@@ -665,6 +782,7 @@
             console.error('Error in markAsRead:', err);
         } finally {
             activeMarkAsReadRequests.delete(cleanId);
+            resolvePendingRequest();
         }
     };
 
@@ -695,18 +813,32 @@
         }
 
         notificationsChannel = sbClient
-            .channel('notifications')
+            .channel(`notifications-${currentUser.id}`)
             .on('postgres_changes', {
                 event: 'INSERT',
                 schema: 'public',
-                table: 'notifications'
+                table: 'notifications',
+                filter: `user_id=eq.${currentUser.id}`
             }, payload => {
-                if (payload.new && payload.new.user_id === currentUser.id) {
-                    loadNotifications();
-                    updateNotificationCount();
+                if (payload.new?.user_id === currentUser.id) {
+                    void loadNotifications();
                 }
             })
-            .subscribe();
+            .on('postgres_changes', {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'notifications',
+                filter: `user_id=eq.${currentUser.id}`
+            }, payload => {
+                if (payload.new?.user_id === currentUser.id) {
+                    void loadNotifications();
+                }
+            })
+            .subscribe(status => {
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Notification realtime subscription status:', status);
+                }
+            });
     }
 
     /**

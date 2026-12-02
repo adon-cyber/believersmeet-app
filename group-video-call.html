@@ -11,58 +11,188 @@
     <script src="js/auth-guard.js"></script>
     <script src="js/church-branding.js"></script>
     <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
-    <style>
-        * { box-sizing: border-box; }
-        body { margin:0; min-height:100vh; background:#0b1220; color:#f8fafc; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; }
-        .page { max-width:1400px; margin:0 auto; padding:20px; }
-        .topbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
-        .brand { color:#fff; text-decoration:none; font-weight:800; }
-        .muted { color:#94a3b8; }
-        .status { color:#bfdbfe; font-size:14px; min-height:22px; }
-        .stage { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:14px; }
-        .tile { min-height:240px; aspect-ratio:16/10; background:#111827; border:1px solid #334155; border-radius:16px; overflow:hidden; position:relative; }
-        .tile video { width:100%; height:100%; object-fit:cover; }
-        .tile-label { position:absolute; left:12px; bottom:12px; background:#020617bb; padding:6px 10px; border-radius:999px; font-size:12px; z-index:3; }
-        .placeholder { position:absolute; inset:0; display:grid; place-items:center; color:#94a3b8; text-align:center; padding:18px; }
-        .controls { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:20px auto; }
-        button { border:0; border-radius:999px; padding:12px 18px; font-weight:700; cursor:pointer; background:#1d4ed8; color:#fff; }
-        button:disabled { opacity:.55; cursor:not-allowed; }
-        .secondary { background:#334155; }
-        .danger { background:#dc2626; }
-        .hidden { display:none !important; }
-        .notice { margin:14px 0; border:1px solid #334155; border-radius:12px; background:#111827; padding:12px 14px; color:#cbd5e1; }
-        @media(max-width:600px){ .page{padding:14px}.tile{min-height:210px} }
-    </style>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <style>
+        :root { color-scheme: dark; --meeting-bg:#0b1220; --meeting-panel:#111c2e; --meeting-panel-2:#172438; --meeting-line:#26364d; --meeting-muted:#9aabc2; --meeting-blue:#2563eb; }
+        * { box-sizing:border-box; }
+        html, body { min-height:100%; }
+        body { margin:0; background:radial-gradient(ellipse at top left,#14233b 0,#0b1220 48rem); color:#f8fafc; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; }
+        button, input { font:inherit; }
+        button { cursor:pointer; }
+        button:disabled { cursor:not-allowed; opacity:.48; }
+        .hidden { display:none !important; }
+        .meeting-page { max-width:1720px; margin:0 auto; padding:20px; }
+        .meeting-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+        .meeting-brand { display:inline-flex; align-items:center; gap:10px; color:#fff; text-decoration:none; font-weight:800; letter-spacing:-.02em; }
+        .meeting-brand img { width:36px; height:36px; border-radius:50%; object-fit:cover; }
+        .meeting-heading { min-width:0; }
+        .meeting-heading h1 { margin:0; font-size:clamp(17px,2vw,22px); font-weight:800; letter-spacing:-.03em; }
+        .meeting-heading p { margin:4px 0 0; color:var(--meeting-muted); font-size:12px; }
+        .meeting-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+        .meeting-pill { display:inline-flex; align-items:center; gap:7px; min-height:30px; padding:6px 10px; border:1px solid var(--meeting-line); border-radius:999px; background:#111c2ddd; color:#d7e1ef; font-size:11px; font-weight:700; }
+        .meeting-live-dot { width:7px; height:7px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 4px #22c55e22; }
+        .meeting-ended-dot { width:7px; height:7px; border-radius:50%; background:#64748b; }
+        .meeting-status { min-height:20px; margin:0 0 12px; color:#bfd7ff; font-size:13px; }
+        .meeting-error { margin:0 0 12px; padding:11px 13px; border:1px solid #7f1d1d; border-radius:12px; background:#451a1a; color:#fecaca; font-size:13px; }
+        .meeting-layout { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:16px; align-items:stretch; }
+        .meeting-main { min-width:0; position:relative; }
+        .video-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:12px; align-content:start; min-height:280px; }
+        .video-tile { min-width:0; min-height:220px; aspect-ratio:16/10; position:relative; overflow:hidden; border:1px solid #31425a; border-radius:17px; background:linear-gradient(145deg,#1a2a41,#0c1524); box-shadow:0 15px 36px #0005; isolation:isolate; }
+        .video-tile video { width:100%; height:100%; object-fit:cover; }
+        .tile-player { position:absolute; inset:0; min-width:0; min-height:0; }
+        .tile-placeholder { position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:10px; padding:20px; color:#9aabc2; text-align:center; font-size:13px; }
+        .tile-placeholder .avatar-initials { width:66px; height:66px; display:grid; place-items:center; border-radius:50%; background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; font-size:22px; font-weight:800; }
+        .tile-overlay { position:absolute; z-index:4; left:10px; right:10px; bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none; }
+        .tile-nameplate { min-width:0; max-width:calc(100% - 4px); display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid #ffffff20; border-radius:999px; background:#06101ee8; backdrop-filter:blur(10px); }
+        .tile-nameplate strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+        .tile-state { display:inline-flex; align-items:center; gap:5px; color:#d8e2f0; font-size:10px; white-space:nowrap; }
+        .tile-state i { width:12px; text-align:center; }
+        .tile-state.is-off { color:#fca5a5; }
+        .tile-top-badge { position:absolute; z-index:4; right:10px; top:10px; padding:5px 8px; border:1px solid #ffffff22; border-radius:999px; background:#06101edb; color:#dbeafe; font-size:10px; font-weight:700; }
+        .video-tile.is-screen-share { grid-column:1/-1; aspect-ratio:16/9; min-height:250px; max-height:65vh; background:#05080e; }
+        .video-tile.is-screen-share video { object-fit:contain; background:#05080e; }
+        .empty-stage { grid-column:1/-1; display:grid; place-items:center; min-height:190px; padding:24px; border:1px dashed #34465f; border-radius:16px; color:#90a2bb; text-align:center; font-size:13px; }
+        .meeting-sidebar { min-width:0; display:flex; flex-direction:column; gap:12px; }
+        .meeting-card { min-width:0; overflow:hidden; border:1px solid var(--meeting-line); border-radius:16px; background:linear-gradient(160deg,#142137,#101a2b); box-shadow:0 12px 28px #0003; }
+        .meeting-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 14px; border-bottom:1px solid var(--meeting-line); }
+        .meeting-card-head h2 { margin:0; color:#f1f5f9; font-size:13px; font-weight:800; }
+        .meeting-card-head span { color:var(--meeting-muted); font-size:10px; }
+        .participants-list { display:flex; flex-direction:column; gap:9px; max-height:170px; overflow-y:auto; padding:12px 14px; }
+        .participant-row { display:flex; align-items:center; gap:9px; min-width:0; }
+        .participant-avatar { flex:0 0 32px; width:32px; height:32px; display:grid; place-items:center; overflow:hidden; border:1px solid #ffffff20; border-radius:50%; background:#243b5d; color:#eaf2ff; font-size:10px; font-weight:800; }
+        .participant-avatar img { width:100%; height:100%; object-fit:cover; }
+        .participant-copy { min-width:0; flex:1; }
+        .participant-copy strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e5edf8; font-size:11px; }
+        .participant-copy small { display:block; margin-top:2px; color:#8fa1ba; font-size:10px; }
+        .participant-flags { display:flex; gap:8px; color:#91a3ba; font-size:11px; }
+        .participant-flags .is-off { color:#fca5a5; }
+        .meeting-chat-card { min-height:360px; flex:1; display:flex; flex-direction:column; }
+        .chat-subtitle { margin:3px 0 0; color:#8194ad; font-size:10px; }
+        .chat-messages { flex:1; min-height:230px; max-height:calc(100dvh - 450px); overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:12px; overscroll-behavior:contain; }
+        .chat-empty { margin:auto; max-width:220px; color:#8194ad; font-size:12px; line-height:1.6; text-align:center; }
+        .chat-message { display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:94%; }
+        .chat-message.is-mine { align-self:flex-end; align-items:flex-end; }
+        .chat-message-meta { display:flex; align-items:center; gap:7px; color:#96a7bd; font-size:9px; }
+        .chat-message-meta strong { color:#d8e5f6; font-size:10px; }
+        .chat-bubble { max-width:100%; padding:8px 10px; border:1px solid #2a3c54; border-radius:12px 12px 12px 3px; background:#1b2a40; color:#e7eef8; font-size:12px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+        .chat-message.is-mine .chat-bubble { border-color:#245bb7; border-radius:12px 12px 3px 12px; background:#17458f; color:#fff; }
+        .meeting-chat-form { display:flex; gap:7px; padding:10px; border-top:1px solid var(--meeting-line); }
+        .meeting-chat-form input { min-width:0; flex:1; padding:10px 11px; outline:none; border:1px solid #344861; border-radius:11px; background:#091426; color:#fff; font-size:12px; }
+        .meeting-chat-form input:focus { border-color:#5791f5; box-shadow:0 0 0 3px #2563eb26; }
+        .meeting-chat-form button { width:39px; flex:0 0 39px; border:0; border-radius:11px; background:#2563eb; color:#fff; }
+        .control-dock { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin:14px 0 8px; padding:11px; border:1px solid #2b3c53; border-radius:17px; background:#111c2ddd; backdrop-filter:blur(14px); }
+        .control-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:43px; padding:10px 13px; border:1px solid #3a4b62; border-radius:12px; background:#26364c; color:#f1f5f9; font-size:11px; font-weight:800; transition:background .15s ease,transform .15s ease,border-color .15s ease; }
+        .control-btn:hover:not(:disabled) { transform:translateY(-1px); background:#334963; }
+        .control-btn.is-active { border-color:#8b2d3d; background:#7f1d2d; }
+        .control-btn.is-primary { border-color:#3b82f6; background:#1d4ed8; }
+        .control-btn.is-danger { border-color:#b91c1c; background:#991b1b; }
+        .control-btn:focus-visible,.reaction-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:3px; }
+        .reaction-row { display:flex; justify-content:center; flex-wrap:wrap; align-items:center; gap:7px; margin:9px 0 0; }
+        .reaction-row-label { color:#8598b1; font-size:10px; font-weight:700; margin-right:4px; }
+        .reaction-btn { width:36px; height:34px; border:1px solid #2d4059; border-radius:10px; background:#142137; color:#fff; font-size:17px; transition:transform .15s ease,background .15s ease; }
+        .reaction-btn:hover { transform:translateY(-2px) scale(1.04); background:#263b59; }
+        .reaction-layer { position:absolute; inset:0; z-index:10; overflow:hidden; pointer-events:none; }
+        .reaction-toast { position:absolute; right:20px; bottom:25px; display:flex; align-items:center; gap:9px; max-width:min(85%,320px); padding:9px 13px; border:1px solid #ffffff2b; border-radius:999px; background:#101d30ee; box-shadow:0 10px 35px #0008; animation:reaction-float 2.8s ease forwards; }
+        .reaction-toast span:first-child { font-size:25px; }
+        .reaction-toast span:last-child { overflow:hidden; color:#e5edf8; font-size:11px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+        @keyframes reaction-float { 0%{opacity:0;transform:translateY(18px) scale(.85)} 12%{opacity:1;transform:translateY(0) scale(1)} 75%{opacity:1} 100%{opacity:0;transform:translateY(-38px) scale(1.04)} }
+        .meeting-footnote { margin:12px 0 0; color:#71839c; font-size:10px; line-height:1.6; text-align:center; }
+        @media(max-width:1050px) { .meeting-layout { grid-template-columns:minmax(0,1fr) 310px; } .meeting-page { padding:15px; } }
+        @media(max-width:820px) { .meeting-layout { grid-template-columns:minmax(0,1fr); } .meeting-sidebar { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); align-items:stretch; } .meeting-chat-card { min-height:330px; } .chat-messages { max-height:360px; } }
+        @media(max-width:560px) { .meeting-page { padding:11px; } .meeting-topbar { align-items:flex-start; } .meeting-meta { width:100%; } .video-grid { grid-template-columns:minmax(0,1fr); } .video-tile { min-height:210px; } .video-tile.is-screen-share { min-height:190px; } .meeting-sidebar { display:flex; } .meeting-chat-card { min-height:340px; } .chat-messages { max-height:45vh; } .control-dock { position:sticky; bottom:7px; z-index:15; gap:6px; padding:8px; } .control-btn { flex:1 1 calc(33% - 6px); min-width:0; padding:10px 7px; font-size:10px; } .control-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
+        @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+    </style>
 </head>
 <body>
-    <main class="page">
-        <div class="topbar">
-            <a class="brand" id="back-link" href="groups.html"><img data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="Church logo" width="32" height="32" style="vertical-align:middle;border-radius:50%;margin-right:8px">BelieversMeet · Groups</a>
-            <div class="muted" id="group-name">Joining group call…</div>
-        </div>
-        <div id="call-status" class="status" role="status" aria-live="polite">Checking your group-call access…</div>
-        <div id="call-error" class="notice hidden" role="alert"></div>
-        <div id="call-stage" class="stage">
-            <section class="tile" id="local-tile">
-                <div id="local-player" class="placeholder">Your camera will appear here.</div>
-                <span class="tile-label">You</span>
+    <main class="meeting-page">
+        <header class="meeting-topbar">
+            <a class="meeting-brand" id="back-link" href="groups.html">
+                <img data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="Church logo">
+                <span>BelieversMeet</span>
+            </a>
+            <div class="meeting-heading">
+                <h1 id="group-name">Joining group call…</h1>
+                <p>Group video meeting</p>
+            </div>
+            <div class="meeting-meta">
+                <span class="meeting-pill" id="room-state-pill"><span class="meeting-live-dot"></span> Live room</span>
+                <span class="meeting-pill" id="participant-count">1 participant</span>
+                <span class="meeting-pill" id="network-quality">Connection: checking</span>
+            </div>
+        </header>
+
+        <div id="call-status" class="meeting-status" role="status" aria-live="polite">Checking your group-call access…</div>
+        <div id="call-error" class="meeting-error hidden" role="alert"></div>
+
+        <div class="meeting-layout">
+            <section class="meeting-main" aria-label="Video meeting">
+                <div id="call-stage" class="video-grid">
+                    <section class="video-tile" id="local-tile" aria-label="Your video">
+                        <div id="local-player" class="tile-player"></div>
+                        <div id="local-placeholder" class="tile-placeholder"><span class="avatar-initials" id="local-initials">You</span><span>Starting your camera…</span></div>
+                        <div class="tile-overlay">
+                            <div class="tile-nameplate">
+                                <strong id="local-participant-name">You</strong>
+                                <span class="tile-state" id="local-mic-state"><i class="fa-solid fa-microphone"></i> Mic on</span>
+                                <span class="tile-state" id="local-camera-state"><i class="fa-solid fa-video"></i> Camera on</span>
+                            </div>
+                        </div>
+                        <span class="tile-top-badge">You</span>
+                    </section>
+                    <section class="video-tile is-screen-share hidden" id="local-screen-tile" aria-label="Your shared screen">
+                        <div class="tile-player" id="local-screen-player"></div>
+                        <div class="tile-overlay"><div class="tile-nameplate"><strong id="local-screen-label">Your screen</strong><span class="tile-state"><i class="fa-solid fa-display"></i> Sharing</span></div></div>
+                        <span class="tile-top-badge">Your screen</span>
+                    </section>
+                    <div class="empty-stage" id="remote-empty">Your group members will appear here when they join.</div>
+                </div>
+                <div id="reaction-layer" class="reaction-layer" aria-live="polite" aria-atomic="true"></div>
+
+                <div class="control-dock" aria-label="Call controls">
+                    <button id="mic-toggle" class="control-btn" type="button" disabled><i class="fa-solid fa-microphone"></i><span>Mute</span></button>
+                    <button id="camera-toggle" class="control-btn" type="button" disabled><i class="fa-solid fa-video"></i><span>Turn camera off</span></button>
+                    <button id="share-screen-toggle" class="control-btn is-primary" type="button" disabled><i class="fa-solid fa-display"></i><span>Share screen</span></button>
+                    <button id="leave-call" class="control-btn is-danger" type="button"><i class="fa-solid fa-phone-slash"></i><span>Leave</span></button>
+                    <button id="end-call" class="control-btn is-danger hidden" type="button"><i class="fa-solid fa-users-slash"></i><span>End for everyone</span></button>
+                </div>
+                <div class="reaction-row" aria-label="Send a live reaction">
+                    <span class="reaction-row-label">React</span>
+                    <button class="reaction-btn" type="button" data-reaction="👍" aria-label="Thumbs up" title="Thumbs up" disabled>👍</button>
+                    <button class="reaction-btn" type="button" data-reaction="❤️" aria-label="Heart" title="Heart" disabled>❤️</button>
+                    <button class="reaction-btn" type="button" data-reaction="🙌" aria-label="Praise" title="Praise" disabled>🙌</button>
+                    <button class="reaction-btn" type="button" data-reaction="👏" aria-label="Clap" title="Clap" disabled>👏</button>
+                    <button class="reaction-btn" type="button" data-reaction="😂" aria-label="Laugh" title="Laugh" disabled>😂</button>
+                    <button class="reaction-btn" type="button" data-reaction="🔥" aria-label="Fire" title="Fire" disabled>🔥</button>
+                    <button class="reaction-btn" type="button" data-reaction="🙏" aria-label="Prayer" title="Prayer" disabled>🙏</button>
+                </div>
+                <p class="meeting-footnote">Screen sharing requires a compatible desktop browser. Your browser will ask you to choose which screen, window or tab to share.</p>
             </section>
+
+            <aside class="meeting-sidebar">
+                <section class="meeting-card" aria-labelledby="participants-heading">
+                    <div class="meeting-card-head"><h2 id="participants-heading"><i class="fa-solid fa-users"></i> Participants</h2><span id="participant-panel-count">1 here</span></div>
+                    <div id="participants-list" class="participants-list"><div class="chat-empty">Connecting participants…</div></div>
+                </section>
+
+                <section class="meeting-card meeting-chat-card" aria-labelledby="meeting-chat-heading">
+                    <div class="meeting-card-head">
+                        <div><h2 id="meeting-chat-heading"><i class="fa-solid fa-comments"></i> Live group chat</h2><p class="chat-subtitle">Messages are saved in this group's chat history.</p></div>
+                        <span id="chat-connection-state">Connecting…</span>
+                    </div>
+                    <div id="meeting-chat-messages" class="chat-messages" aria-live="polite" aria-label="Live group messages">
+                        <div class="chat-empty" id="chat-empty">Loading the latest group messages…</div>
+                    </div>
+                    <form id="meeting-chat-form" class="meeting-chat-form">
+                        <input id="meeting-chat-input" type="text" maxlength="4000" autocomplete="off" placeholder="Message everyone…" aria-label="Write a group message" disabled>
+                        <button id="meeting-chat-send" type="submit" aria-label="Send message" disabled><i class="fa-solid fa-paper-plane"></i></button>
+                    </form>
+                </section>
+            </aside>
         </div>
-        <div id="remote-grid" class="stage" aria-live="polite">
-            <div class="notice" id="remote-empty">Waiting for group members to join…</div>
-        </div>
-        <div class="controls">
-            <button id="mic-toggle" class="secondary" type="button" disabled>Mute microphone</button>
-            <button id="camera-toggle" class="secondary" type="button" disabled>Turn camera off</button>
-            <button id="leave-call" class="danger" type="button">Leave call</button>
-            <button id="end-call" class="danger hidden" type="button">End call for everyone</button>
-        </div>
-        <p class="muted" style="text-align:center;font-size:12px">Calls are limited to approved members of this church group. Camera and microphone access require browser permission and a secure HTTPS connection.</p>
     </main>
     <script src="js/group-video-call.js"></script>
 </body>
