@@ -117,8 +117,8 @@
         return null;
     }
 
-    function formatError(error) {
-        return window.SinglesCornerValidation.formatError(error);
+    function formatError(error, fallback) {
+        return window.SinglesCornerValidation.formatError(error, fallback);
     }
 
     function setBanner(message, type) {
@@ -840,42 +840,29 @@
             return;
         }
 
-        const payload = {
-            display_name: displayName,
-            gender_identity: genderIdentity,
-            relationship_intention: relationshipIntention,
-            bio,
-            occupation,
-            interests,
-            country_code: countryCode,
-            region,
-            district
-        };
-
         try {
             setBusy(true, 'singles-profile-save', 'Saving...');
-            let error;
-            if (state.profile) {
-                ({ error } = await client()
-                    .from('singles_profiles')
-                    .update(payload)
-                    .eq('user_id', state.user.id));
-            } else {
-                ({ error } = await client()
-                    .from('singles_profiles')
-                    .insert([{ ...payload, user_id: state.user.id }]));
-            }
+            const { error } = await client().rpc('save_singles_profile', {
+                p_display_name: displayName,
+                p_gender_identity: genderIdentity,
+                p_relationship_intention: relationshipIntention,
+                p_bio: bio,
+                p_occupation: occupation,
+                p_interests: interests,
+                p_country_code: countryCode,
+                p_region: region,
+                p_district: district,
+                p_christian_declaration: christianDeclaration
+            });
             if (error) throw error;
-            if (previousChristianDeclaration !== christianDeclaration) {
-                const { error: declarationError } = await client().rpc('set_singles_christian_declaration', {
-                    p_is_christian: christianDeclaration
-                });
-                if (declarationError) throw declarationError;
-            }
             setBanner('Singles profile saved.', 'success');
-            await refreshAll();
+            try {
+                await refreshAll();
+            } catch (refreshError) {
+                setBanner('Your profile was saved, but the page could not refresh. Use Refresh to reload your latest profile.', 'warn');
+            }
         } catch (error) {
-            setBanner(formatError(error), 'error');
+            setBanner(formatError(error, 'Your profile could not be saved. Please try again.'), 'error');
         } finally {
             setBusy(false, 'singles-profile-save');
         }
@@ -1160,18 +1147,16 @@
 
         try {
             setBusy(true, 'singles-block-submit', 'Saving...');
-            const { error } = await client()
-                .from('singles_blocks')
-                .insert([{
-                    blocker_user_id: state.user.id,
-                    blocked_user_id: blockedUserId
-                }]);
+            const { error } = await client().rpc('block_singles_member', {
+                p_target_id: blockedUserId,
+                p_target_is_discovery_id: false
+            });
             if (error) throw error;
             if (input) input.value = '';
             setBanner('Member blocked. You can remove this block at any time below.', 'success');
             await refreshAll();
         } catch (error) {
-            setBanner(formatError(error), 'error');
+            setBanner(formatError(error, 'We could not block that member. Please check the member ID and try again.'), 'error');
         } finally {
             setBusy(false, 'singles-block-submit');
         }
@@ -1190,7 +1175,7 @@
             setBanner('Block removed.', 'success');
             await refreshAll();
         } catch (error) {
-            setBanner(formatError(error), 'error');
+            setBanner(formatError(error, 'Your report could not be submitted. Please try again.'), 'error');
         } finally {
             setBusy(false);
         }
@@ -1342,10 +1327,9 @@
             if (loading) loading.hidden = true;
             if (content) content.hidden = false;
         } catch (error) {
-            console.error('Singles Corner initialization failed:', error);
-            setBanner(formatError(error), 'error');
+            setBanner(formatError(error, 'Singles Corner could not be loaded. Please refresh and try again.'), 'error');
             if (loading) {
-                loading.innerHTML = `<p class="text-sm text-red-700">${escapeHtml(formatError(error))}</p>`;
+                loading.innerHTML = `<p class="text-sm text-red-700">${escapeHtml(formatError(error, 'Singles Corner could not be loaded. Please refresh and try again.'))}</p>`;
             }
         }
     }

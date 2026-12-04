@@ -115,10 +115,13 @@
         return 'Not approved for use. A draft label is shown when present; a non-draft version is not proof of legal approval.';
     }
 
-    function formatError(error) {
-        if (!error) return 'An unexpected error occurred.';
-        if (typeof error === 'string') return error;
-        return error.message || error.error_description || 'An unexpected error occurred.';
+    function formatError(error, fallback) {
+        const code = error && typeof error === 'object' ? String(error.code || '') : '';
+        if (code === 'P4290') return 'You have reached the safety report limit for the last 24 hours. Try again later.';
+        if (code === '42501') return 'This action is unavailable with your current account or Singles Corner status.';
+        if (code === '22023') return 'Check the information you entered and try again.';
+        if (code === '23505') return 'That action has already been recorded.';
+        return fallback || 'We could not complete that request. Please try again. If the problem continues, contact support.';
     }
 
     root.SinglesCornerValidation = Object.freeze({

@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, '..');
 const appSource = fs.readFileSync(path.join(root, 'js/singles-corner.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(root, 'singles-corner.html'), 'utf8');
 const validationSource = fs.readFileSync(path.join(root, 'js/singles-corner-validation.js'), 'utf8');
+const discoverySource = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
+const hardeningMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261204232000_singles_block_report_profile_hardening.sql'), 'utf8');
 const browserContext = { window: {} };
 vm.runInNewContext(validationSource, browserContext, { filename: 'singles-corner-validation.js' });
 const validation = browserContext.window.SinglesCornerValidation;
@@ -80,9 +82,11 @@ test('exact version and hash approval does not follow from version labels', () =
     assert.equal(validation.isApprovedExactDocument({ ...document, document_sha256: 'bad' }, '0.3-draft', hash), false);
     assert.match(validation.consentApprovalMessage(document), /not independent legal review or legal-compliance certification/);
     assert.match(validation.consentApprovalMessage({ ...document, is_approved: false }), /Not approved for use/);
-    assert.equal(validation.formatError({ message: 'Staging rejected the request.' }), 'Staging rejected the request.');
-    assert.equal(validation.formatError('Upload failed.'), 'Upload failed.');
-    assert.equal(validation.formatError({}), 'An unexpected error occurred.');
+    assert.equal(validation.formatError({ message: 'Staging rejected the request.' }, 'Please try again.'), 'Please try again.');
+    assert.equal(validation.formatError('Upload failed.', 'Upload could not be completed.'), 'Upload could not be completed.');
+    assert.equal(validation.formatError({ code: '42501', message: 'sensitive database detail' }), 'This action is unavailable with your current account or Singles Corner status.');
+    assert.equal(validation.formatError({ code: 'P4290', message: 'sensitive database detail' }), 'You have reached the safety report limit for the last 24 hours. Try again later.');
+    assert.equal(validation.formatError({}), 'We could not complete that request. Please try again. If the problem continues, contact support.');
     assert.match(htmlSource, /not independent legal review or legal-compliance certification/);
     assert.match(appSource, /is_approved === true/);
     assert.match(appSource, /function formatConsentVersion\(version\)\s*\{\s*return String\(version \|\| ''\);/);
@@ -162,15 +166,14 @@ test('member data access remains self-scoped and does not use Super Admin as mem
 });
 
 test('profile, consent, lifecycle, and photo workflows use verified RPCs and safe upload ordering', () => {
-    for (const rpc of ['record_singles_age_gate', 'record_singles_consent', 'set_singles_christian_declaration', 'activate_singles_profile', 'pause_singles_profile']) {
+    for (const rpc of ['record_singles_age_gate', 'record_singles_consent', 'save_singles_profile', 'activate_singles_profile', 'pause_singles_profile']) {
         assert.ok(appSource.includes(`rpc('${rpc}'`), `missing RPC ${rpc}`);
     }
     assert.match(appSource, /if \(error\) throw error;/);
     assert.match(appSource, /catch \(error\) \{\s*setBanner\(formatError\(error\), 'error'\)/);
     const profileSection = appSource.slice(appSource.indexOf('async function saveProfile'), appSource.indexOf('async function savePreferences'));
-    const profilePayload = profileSection.match(/const payload = \{([\s\S]*?)\n\s*\};/);
-    assert.ok(profilePayload, 'expected explicit member profile payload');
-    assert.doesNotMatch(profilePayload[1], /profile_status|moderation_status|reviewed_by|reviewed_at/);
+    assert.match(profileSection, /rpc\('save_singles_profile'/);
+    assert.doesNotMatch(profileSection, /profile_status|moderation_status|reviewed_by|reviewed_at/);
     assert.match(appSource, /rpc\('get_singles_consent_documents'\)/);
     const metadataInsert = appSource.indexOf('photo_id: photoId');
     const storageUpload = appSource.indexOf('.upload(objectPath, file');
@@ -221,5 +224,57 @@ test('draft discovery consent cannot enable member visibility', () => {
     const source = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
     assert.match(source, /hasLiveDiscovery/);
     assert.ok(source.includes("!/-draft$/i"), "discovery eligibility must reject draft versions");
+});
+
+test('manual and discovery blocking call the same owner-checked RPC and serialize pair changes', () => {
+    const manual = appSource.slice(appSource.indexOf('async function submitBlock'), appSource.indexOf('async function unblockUser'));
+    const discovery = discoverySource.slice(discoverySource.indexOf('async function cardAction'), discoverySource.indexOf('async function endMatch'));
+    assert.match(manual, /rpc\('block_singles_member',\s*\{\s*p_target_id:\s*blockedUserId,\s*p_target_is_discovery_id:\s*false/s);
+    assert.match(discovery, /rpc\('block_singles_member',\s*\{p_target_id:id,p_target_is_discovery_id:true\}/);
+    assert.doesNotMatch(manual, /from\('singles_blocks'\)[\s\S]*?\.insert\(/);
+    assert.match(hardeningMigration, /REVOKE INSERT ON TABLE public\.singles_blocks/);
+    assert.match(hardeningMigration, /REVOKE INSERT \(blocker_user_id, blocked_user_id\)[\s\S]*?DROP POLICY IF EXISTS singles_blocks_insert_own/);
+    assert.match(hardeningMigration, /auth\.uid\(\)/);
+    assert.match(hardeningMigration, /pg_advisory_xact_lock[\s\S]*?LEAST\(v_user_id::text, v_target_id::text\)[\s\S]*?GREATEST\(v_user_id::text, v_target_id::text\)/);
+    assert.match(hardeningMigration, /end_reason = 'blocked'/);
+    assert.match(hardeningMigration, /GRANT EXECUTE ON FUNCTION public\.block_singles_member\(uuid, boolean\)\s+TO authenticated/);
+});
+
+test('report throttling covers the RPC and direct inserts without requiring discovery consent', () => {
+    assert.match(hardeningMigration, /CREATE TRIGGER singles_reports_rate_limit\s+BEFORE INSERT ON public\.singles_reports/);
+    assert.match(hardeningMigration, /hashtextextended\('singles-report:' \|\| v_actor_id::text, 1\)/);
+    assert.match(hardeningMigration, /v_recent_reports >= 10/);
+    assert.match(hardeningMigration, /USING ERRCODE = 'P4290'/);
+    assert.match(hardeningMigration, /RAISE LOG 'Singles report rate limit reached \(SQLSTATE=P4290\)'/);
+    const reportRpc = hardeningMigration.slice(hardeningMigration.indexOf('CREATE OR REPLACE FUNCTION public.report_singles_member'), hardeningMigration.indexOf('-- -----------------------------------------------------------------------------\n-- Atomically save profile fields'));
+    assert.match(reportRpc, /auth\.uid\(\)/);
+    assert.match(reportRpc, /INSERT INTO public\.singles_reports/);
+    assert.doesNotMatch(reportRpc, /singles_is_discovery_eligible|singles_has_live_discovery_consent|singles_has_current_consents/);
+    assert.match(hardeningMigration, /FROM public\.singles_reports AS report_row[\s\S]*?report_row\.reporter_user_id = v_actor_id[\s\S]*?report_row\.created_at >= NEW\.created_at - INTERVAL '24 hours'/);
+    assert.match(appSource, /\.from\('singles_reports'\)[\s\S]{0,220}\.insert\(/);
+});
+
+test('profile fields and voluntary faith declaration use one transactional RPC', () => {
+    const profileSection = appSource.slice(appSource.indexOf('async function saveProfile'), appSource.indexOf('async function savePreferences'));
+    assert.match(profileSection, /rpc\('save_singles_profile'/);
+    assert.match(profileSection, /p_christian_declaration:\s*christianDeclaration/);
+    assert.doesNotMatch(profileSection, /\.from\('singles_profiles'\)/);
+    assert.doesNotMatch(profileSection, /rpc\('set_singles_christian_declaration'/);
+    assert.match(hardeningMigration, /CREATE FUNCTION public\.save_singles_profile\(/);
+    assert.match(hardeningMigration, /PERFORM public\.set_singles_christian_declaration\(p_christian_declaration\)/);
+    assert.match(hardeningMigration, /GRANT EXECUTE ON FUNCTION public\.save_singles_profile[\s\S]*?TO authenticated/);
+    assert.match(hardeningMigration, /ON CONFLICT \(user_id\) DO UPDATE/);
+});
+
+test('Singles Corner errors are sanitized and SQL diagnostics omit member data and database messages', () => {
+    for (const source of [appSource, discoverySource]) {
+        assert.doesNotMatch(source, /(?:error|err|e)\.message/);
+        assert.doesNotMatch(source, /error_description/);
+    }
+    assert.match(validationSource, /function formatError\(error, fallback\)/);
+    assert.match(hardeningMigration, /RAISE LOG 'Singles block operation failed \(SQLSTATE=%\)', SQLSTATE/);
+    assert.match(hardeningMigration, /RAISE LOG 'Singles report RPC failed \(SQLSTATE=%\)', SQLSTATE/);
+    assert.match(hardeningMigration, /RAISE LOG 'Singles profile save failed \(SQLSTATE=%\)', SQLSTATE/);
+    assert.doesNotMatch(hardeningMigration, /RAISE LOG[^;]*(?:SQLERRM|NEW\.reporter_user_id|v_user_id)/);
 });
 
