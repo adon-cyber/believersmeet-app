@@ -356,12 +356,12 @@
                 <div class="rounded-xl border border-slate-200 bg-white p-4">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Profile status</p>
                     <p class="mt-2 text-sm font-semibold text-slate-800">${escapeHtml(status)}</p>
-                    <p class="mt-1 text-xs text-slate-500">${state.profile ? 'Not browsable by other members' : 'No profile created yet'}</p>
+                    <p class="mt-1 text-xs text-slate-500">${state.profile ? 'Visibility is controlled separately in discovery settings' : 'No profile created yet'}</p>
                     <p class="mt-1 text-xs text-slate-500">Photo consent: ${photoOk ? 'current' : 'not current'}</p>
                 </div>
             </div>
             <p class="mt-4 text-sm text-slate-600">
-                Other members cannot browse your Singles profile in this release.
+                Your active private profile remains hidden until you grant a current non-draft discovery consent, choose the fields you want to show, and separately enable discovery.
             </p>
         `;
     }
@@ -414,7 +414,7 @@
             const optionalNote = type === PHOTO_CONSENT
                 ? 'Optional for participation; required before photo upload.'
                 : type === 'profile_discovery'
-                    ? 'Separate optional consent for future discovery. Not required to activate a private profile.'
+                    ? 'Separate optional consent. A current non-draft approved version is required before enabling discovery; it is not required to activate a private profile.'
                     : requiredForProfile
                         ? 'Required before creating or editing a private profile.'
                         : requiredForActivation
@@ -444,7 +444,8 @@
                     ? `${latest.consent_action} recorded (Version ${formatConsentVersion(latest.document_version)})`
                     : 'Not recorded';
             const displayVersion = formatConsentVersion(doc.document_version);
-            const grantDisabled = granted || !isApproved || !state.ageGate;
+            const discoveryDraft = type === 'profile_discovery' && isDraft;
+            const grantDisabled = granted || !isApproved || !state.ageGate || discoveryDraft;
             const approvalMessage = window.SinglesCornerValidation.consentApprovalMessage(doc);
             const documentStatus = isApproved
                 ? 'Approved for operational use (not legal certification)'
@@ -469,7 +470,7 @@
                     <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">${escapeHtml(approvalMessage)}</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <button type="button" class="bm-btn-primary" data-consent-action="granted" data-consent-type="${escapeHtml(type)}" data-document-version="${escapeHtml(doc.document_version)}" data-document-hash="${escapeHtml(doc.document_sha256)}" ${grantDisabled ? 'disabled' : ''}>
-                            ${granted ? 'Already accepted' : !state.ageGate ? 'Complete age attestation first' : !isApproved ? 'Acceptance unavailable' : 'I agree to this version'}
+                            ${granted ? 'Already accepted' : !state.ageGate ? 'Complete age attestation first' : !isApproved ? 'Acceptance unavailable' : discoveryDraft ? 'Awaiting live discovery document' : 'I agree to this version'}
                         </button>
                         <button type="button" class="bm-btn-secondary" data-consent-action="withdrawn" data-consent-type="${escapeHtml(type)}" data-document-version="${escapeHtml(latest?.document_version || doc.document_version)}" ${latest && latest.consent_action === 'granted' ? '' : 'disabled'}>
                             Withdraw consent
@@ -750,6 +751,12 @@
         const documentVersion = button.getAttribute('data-document-version');
         const documentHash = button.getAttribute('data-document-hash');
         if (!consentType || !consentAction || !documentVersion) return;
+        if (consentAction === 'granted'
+            && consentType === 'profile_discovery'
+            && window.SinglesCornerValidation.isDraftVersion(documentVersion)) {
+            setBanner('Discovery consent cannot be granted against a draft document. A current non-draft version must be published and approved first.', 'warn');
+            return;
+        }
 
         const currentDocument = currentDocumentFor(consentType);
         if (consentAction === 'granted'
@@ -950,7 +957,7 @@
             setBusy(true, 'singles-activate-btn', 'Activating...');
             const { error } = await client().rpc('activate_singles_profile');
             if (error) throw error;
-            setBanner('Your private profile is active. Other members cannot browse it in this release.', 'success');
+            setBanner('Your private profile is active. It remains hidden until you grant a current non-draft discovery consent and enable your visibility settings.', 'success');
             await refreshAll();
         } catch (error) {
             setBanner(formatError(error), 'error');
@@ -965,7 +972,7 @@
             setBusy(true, 'singles-pause-btn', 'Pausing...');
             const { error } = await client().rpc('pause_singles_profile');
             if (error) throw error;
-            setBanner('Your private profile is paused. Other members cannot browse it in this release.', 'success');
+            setBanner('Your private profile is paused and hidden from discovery.', 'success');
             await refreshAll();
         } catch (error) {
             setBanner(formatError(error), 'error');
