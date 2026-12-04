@@ -135,7 +135,7 @@ test('four activation consents are separate from optional discovery and photo co
     assert.match(activation[1], /privacy_notice/);
     assert.doesNotMatch(activation[1], /profile_discovery|profile_photos_processing/);
     assert.match(appSource, /Optional for participation; required before photo upload/);
-    assert.match(appSource, /Separate optional consent for future discovery/);
+    assert.match(appSource, /Separate optional consent\. A current non-draft approved version is required before enabling discovery/);
     assert.match(appSource, /async function submitAgeGate/);
     assert.match(appSource, /if \(!state\.ageGate \|\| !hasActivationConsents\(\)/);
 });
@@ -220,5 +220,6 @@ test('discovery module reads only signed-in member setup and does not request DO
 test('draft discovery consent cannot enable member visibility', () => {
     const source = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
     assert.match(source, /hasLiveDiscovery/);
-    assert.match(source, /!-draft\$/i);
+    assert.ok(source.includes("!/-draft$/i"), "discovery eligibility must reject draft versions");
 });
+
