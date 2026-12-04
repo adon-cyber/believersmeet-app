@@ -277,22 +277,48 @@
             border-radius: 1rem;
         }
 
+        body.bm-modal-open { overflow: hidden !important; }
         .bm-events-page #event-modal,
         .bm-events-page #coupon-modal,
-        .bm-events-page #event-report-modal {
-            padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
-            background: rgba(15, 23, 42, 0.66);
-            backdrop-filter: blur(5px);
+        .bm-events-page #event-report-modal,
+        .bm-events-page #ticket-checkout-modal,
+        .bm-events-page #free-registration-modal {
+            padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(6px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
         }
 
         .bm-events-page #event-modal > div,
         .bm-events-page #coupon-modal > div,
-        .bm-events-page #event-report-modal > div {
+        .bm-events-page #event-report-modal > div,
+        .bm-events-page #ticket-checkout-modal > div,
+        .bm-events-page #free-registration-modal > div {
             box-sizing: border-box;
             max-height: min(90vh, 52rem);
+            max-height: min(90dvh, 52rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             border: 1px solid #e2e8f0;
             border-radius: 1.1rem;
             box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        }
+
+        .bm-events-page #free-registration-modal > div { width: min(100%, 30rem); }
+        .bm-events-page .bm-ticket-coupon { width:100%; max-width:52rem; margin:1.25rem auto; break-inside:avoid; }
+        .bm-events-page .bm-ticket-coupon-code { letter-spacing:.12em; overflow-wrap:anywhere; }
+        .bm-events-page .bm-ticket-coupon-mark { width:3rem; height:3rem; border-radius:1rem; display:grid; place-items:center; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.26); }
+        .bm-events-page .bm-ticket-coupon-code-panel { color:#0f172a; background:#fff; border-radius:1.1rem; border:1px dashed #94a3b8; padding:1.25rem; text-align:center; }
+        .bm-events-page .bm-ticket-coupon-code-panel .bm-ticket-code-label { color:#64748b; font-size:.65rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase; }
+        .bm-events-page .bm-ticket-coupon-code-panel .bm-ticket-coupon-code { color:#0f172a; font-size:clamp(1.35rem,4vw,2rem); font-weight:950; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:.35rem; }
+        @media(max-width:600px) {
+            .bm-events-page #event-modal > div,
+            .bm-events-page #coupon-modal > div,
+            .bm-events-page #event-report-modal > div,
+            .bm-events-page #ticket-checkout-modal > div,
+            .bm-events-page #free-registration-modal > div { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); padding:1rem; border-radius:1rem; }
         }
 
         .bm-events-page #event-report-modal label {
@@ -451,32 +477,22 @@
         }
 
         @media print {
-            body * {
-                visibility: hidden;
-            }
-            #couponCard, #couponCard *,
-            [id^="couponCard-"], [id^="couponCard-"] * {
-                visibility: visible;
-            }
-            #couponCard, [id^="couponCard-"] {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                margin: 0;
-                padding: 20px;
-                box-shadow: none !important;
-                border: none !important;
-                print-color-adjust: exact !important;
-                -webkit-print-color-adjust: exact !important;
-                break-inside: avoid;
-            }
-            .no-print { display: none !important; }
-            .attendee-photo {
-                border: 3px solid #000000 !important;
-            }
-        }
-    </style>
+            @page { size: A5 portrait; margin: 9mm; }
+            html, body { background:#fff !important; min-height:0 !important; height:auto !important; }
+            body.bm-printing-coupon * { visibility:hidden !important; }
+            body.bm-printing-coupon #coupon-modal { display:block !important; position:static !important; inset:auto !important; padding:0 !important; margin:0 !important; width:100% !important; height:auto !important; background:transparent !important; backdrop-filter:none !important; }
+            body.bm-printing-coupon #coupon-modal > div { display:block !important; position:static !important; width:100% !important; max-width:none !important; max-height:none !important; height:auto !important; overflow:visible !important; padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:transparent !important; }
+            body.bm-printing-coupon #coupon-modal > div > *:not(#coupon-modal-content) { display:none !important; }
+            body.bm-printing-coupon #coupon-modal-content { display:block !important; width:100% !important; margin:0 !important; padding:0 !important; }
+            body.bm-printing-coupon #coupon-search-wrapper { display:none !important; }
+            body.bm-printing-coupon #coupon-result-container { display:block !important; width:100% !important; margin:0 !important; padding:0 !important; }
+            body.bm-printing-coupon .bm-ticket-coupon { display:none !important; }
+            body.bm-printing-coupon .bm-ticket-coupon.is-print-target,
+            body.bm-printing-coupon .bm-ticket-coupon.is-print-target * { visibility:visible !important; }
+            body.bm-printing-coupon .bm-ticket-coupon.is-print-target { display:block !important; position:static !important; width:100% !important; max-width:none !important; margin:0 !important; padding:8mm !important; border:1px solid #cbd5e1 !important; border-radius:5mm !important; box-shadow:none !important; page-break-inside:avoid !important; break-inside:avoid !important; print-color-adjust:exact !important; -webkit-print-color-adjust:exact !important; }
+            body.bm-printing-coupon .bm-ticket-coupon.is-print-target .no-print { display:none !important; }
+            body.bm-printing-coupon .bm-ticket-coupon.is-print-target .attendee-photo { border:2px solid #fff !important; }
+        }    </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -741,7 +757,7 @@
             <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2"><span>🎟️</span> My Admission Coupons</h3>
             <button onclick="closeCouponModal()" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
         </div>
-        <div class="space-y-4">
+        <div id="coupon-modal-content" class="space-y-4">
             <div id="coupon-search-wrapper">
                 <label id="coupon-search-label" for="coupon-search-input" class="bm-form-label">Search your coupon number</label>
                 <div class="flex flex-col sm:flex-row gap-2">
@@ -755,6 +771,31 @@
             <div id="coupon-result-container" class="mt-4 space-y-6">
                 <div class="text-center py-8 text-gray-400 text-sm">Loading your coupons...</div>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Free Event Registration Confirmation Modal -->
+<div id="free-registration-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden" aria-hidden="true" onclick="if(event.target===this)closeFreeEventRegistration()">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative" role="dialog" aria-modal="true" aria-labelledby="free-registration-title">
+        <div class="flex items-start justify-between gap-4 mb-5">
+            <div class="min-w-0">
+                <p class="text-xs font-extrabold uppercase tracking-widest text-emerald-700">Free admission</p>
+                <h3 id="free-registration-title" class="text-xl font-black text-slate-900 mt-1">Confirm your registration</h3>
+            </div>
+            <button type="button" onclick="closeFreeEventRegistration()" aria-label="Close registration" class="w-9 h-9 flex-shrink-0 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 text-xl font-bold">&times;</button>
+        </div>
+        <div class="rounded-xl border border-emerald-100 bg-emerald-50/80 p-4 mb-4">
+            <h4 id="free-registration-event-title" class="font-extrabold text-slate-900 break-words">Event title</h4>
+            <p id="free-registration-event-date" class="mt-2 text-sm text-slate-600"></p>
+            <p id="free-registration-event-location" class="mt-1 text-sm text-slate-600"></p>
+            <div class="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-emerald-800 border border-emerald-200 text-xs font-extrabold"><i class="fas fa-check-circle"></i> No payment required</div>
+        </div>
+        <p class="text-sm text-slate-600 leading-relaxed">Confirm your place at this event. Your registration will be saved to your BelieversMeet account.</p>
+        <div id="free-registration-error" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm p-3" role="alert"></div>
+        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 mt-6">
+            <button type="button" onclick="closeFreeEventRegistration()" class="px-4 py-3 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm hover:bg-slate-50">Cancel</button>
+            <button id="free-registration-confirm" type="button" onclick="confirmFreeEventRegistration()" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm shadow-lg"><i class="fas fa-check mr-1"></i> Confirm Registration</button>
         </div>
     </div>
 </div>
@@ -845,6 +886,7 @@
     const EVENT_TICKET_CHECKOUT_UI_ENABLED =
         window.location.hostname === 'believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app';
     let selectedTicketEvent = null;
+    let selectedFreeRegistrationEvent = null;
 
     async function initApp() {
         let attempts = 0;
@@ -1403,7 +1445,7 @@ function renderFilteredEvents() {
             } else if (registered) {
                 registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
             } else if (pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
+                registrationButton = `<button id="rsvp-btn-${safeId}" type="button" onclick="openFreeEventRegistration('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
             } else if (pricingType === 'paid') {
                 registrationButton = EVENT_TICKET_CHECKOUT_UI_ENABLED
                     ? `<button type="button" onclick="openEventTicketCheckout('${eventIdForHandler}')" class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>`
@@ -1486,18 +1528,19 @@ function renderFilteredEvents() {
     }
 
     async function toggleRsvp(eventId) {
-    const btn = document.getElementById(`rsvp-btn-${eventId}`);
+    const safeEventId = String(eventId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const btn = document.getElementById(`rsvp-btn-${safeEventId}`);
     const evt = allEvents.find(e => e.id === eventId);
 
     if (!evt) {
         await loadEvents();
-        return;
+        return false;
     }
 
     const { data: authData, error: authError } = await window.sbClient.auth.getUser();
     if (authError || !authData?.user) {
         alert('Please log in before registering.');
-        return;
+        return false;
     }
 
     const isCancelling = Boolean(evt.is_user_registered);
@@ -1510,12 +1553,12 @@ function renderFilteredEvents() {
                 : 'This event has not been assigned Free or Paid pricing yet. Please contact the organiser.',
             true
         );
-        return;
+        return false;
     }
 
     if (isCancelling && pricingType !== 'free') {
         showSuccessToast('Automatic cancellation is unavailable for this event pricing state. Please contact the organiser so any payment or registration record can be handled safely.', true);
-        return;
+        return false;
     }
 
     if (btn) {
@@ -1543,14 +1586,67 @@ function renderFilteredEvents() {
                 ? 'Successfully opted out of event.'
                 : 'Successfully registered for this Free event! An administrator can issue your coupon.'
         );
+        return true;
     } catch (error) {
         console.error('Registration update failed:', error);
         showSuccessToast(error.message || 'Registration update failed.', true);
         await loadEvents();
+        return false;
     } finally {
         if (btn) btn.disabled = false;
     }
 }
+
+    window.openFreeEventRegistration = function(eventId) {
+        const eventRecord = allEvents.find(item => String(item.id) === String(eventId));
+        if (!eventRecord || eventRecord.pricing_type !== 'free') {
+            showSuccessToast('Only events explicitly marked Free can use free registration.', true);
+            return;
+        }
+        if (eventRecord.is_user_registered) {
+            showSuccessToast('You are already registered for this event.', true);
+            return;
+        }
+        selectedFreeRegistrationEvent = eventRecord;
+        document.getElementById('free-registration-event-title').textContent = eventRecord.title || 'Church event';
+        const date = eventRecord.event_date ? new Date(eventRecord.event_date) : null;
+        document.getElementById('free-registration-event-date').textContent = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date to be announced';
+        document.getElementById('free-registration-event-location').textContent = eventRecord.location || 'Venue to be announced';
+        document.getElementById('free-registration-error')?.classList.add('hidden');
+        const modal = document.getElementById('free-registration-modal');
+        modal?.classList.remove('hidden');
+        modal?.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('bm-modal-open');
+        document.getElementById('free-registration-confirm')?.focus();
+    };
+
+    window.closeFreeEventRegistration = function() {
+        const modal = document.getElementById('free-registration-modal');
+        modal?.classList.add('hidden');
+        modal?.setAttribute('aria-hidden', 'true');
+        selectedFreeRegistrationEvent = null;
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
+    };
+
+    window.confirmFreeEventRegistration = async function() {
+        if (!selectedFreeRegistrationEvent) return;
+        const button = document.getElementById('free-registration-confirm');
+        const errorBox = document.getElementById('free-registration-error');
+        if (button) { button.disabled = true; button.textContent = 'Registering…'; }
+        if (errorBox) { errorBox.textContent = ''; errorBox.classList.add('hidden'); }
+        try {
+            const success = await toggleRsvp(String(selectedFreeRegistrationEvent.id));
+            if (success) window.closeFreeEventRegistration();
+            else if (errorBox) {
+                errorBox.textContent = 'Registration was not completed. Please review the message and try again.';
+                errorBox.classList.remove('hidden');
+            }
+        } catch (error) {
+            if (errorBox) { errorBox.textContent = error.message || 'Registration failed. Please try again.'; errorBox.classList.remove('hidden'); }
+        } finally {
+            if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-check mr-1"></i> Confirm Registration'; }
+        }
+    };
 
     function closeEventTicketCheckout() {
         const modal = document.getElementById('ticket-checkout-modal');
@@ -1559,6 +1655,7 @@ function renderFilteredEvents() {
             modal.setAttribute('aria-hidden', 'true');
         }
         selectedTicketEvent = null;
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
     }
 
     function formatTicketPrice(eventRecord) {
@@ -1600,6 +1697,7 @@ function renderFilteredEvents() {
         if (modal) {
             modal.classList.remove('hidden');
             modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('bm-modal-open');
         }
     };
 
@@ -1688,123 +1786,6 @@ function renderFilteredEvents() {
             }
         }
     };
-
-async function searchCoupon() {
-        const query = document.getElementById('coupon-search-input').value.trim();
-        const container = document.getElementById('coupon-result-container');
-        if (!query) {
-            container.innerHTML = '<div class="text-red-500 text-sm text-center py-4">Please enter an email or coupon number.</div>';
-            return;
-        }
-
-        container.innerHTML = '<div class="text-center py-4 text-gray-500 text-sm">Searching coupon records...</div>';
-
-        const { data: regList, error } = await window.sbClient.rpc(
-            'search_event_coupons',
-            { p_search: query }
-        );
-        if (error || !regList || regList.length === 0) {
-            container.innerHTML = `<div class="bg-red-50 text-red-600 p-4 rounded-xl text-center text-sm font-medium">No ticket or coupon found matching "${escapeHtml(query)}".</div>`;
-            return;
-        }
-
-        container.innerHTML = regList.map(reg => {
-            const evt = reg.events || {};
-            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
-            const pricingType = evt.pricing_type || 'legacy_unpriced';
-            const isFree = pricingType === 'free';
-            // Event-level ticket price is authoritative; registration.amount_paid is not a currency/price source.
-            const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
-                ? 'Free Admission'
-                : pricingType === 'paid'
-                    ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
-            const couponBgColor = evt.coupon_color || '#2563eb';
-
-            return `
-                <div id="couponCard" style="background-color: ${couponBgColor}; text-shadow: 0 1px 2px rgba(0,0,0,0.4);" class="text-white rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden space-y-8 border border-white border-opacity-30 my-6">
-                    <div class="absolute -right-12 -top-12 w-48 h-48 bg-white opacity-15 rounded-full blur-3xl"></div>
-                    
-                    <!-- Header Section: Event Title & Price / Pass Badge -->
-                    <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-6">
-                        <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
-                            <h3 class="text-3xl sm:text-4xl font-black text-white mt-3 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Singing Festival')}</h3>
-                        </div>
-                        <span class="px-4 py-2 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
-                    </div>
-
-                    <!-- Event & Attendee Details Expanded Logistical Section -->
-                    <div class="space-y-6 bg-black bg-opacity-20 p-6 sm:p-8 rounded-2xl border border-white border-opacity-20 backdrop-blur-sm text-sm sm:text-base">
-                        
-                        <!-- Attendee Section -->
-                        <div class="flex items-center gap-5 border-b border-white border-opacity-15 pb-6">
-                            ${reg.photo_url ? `<img src="${escapeHtml(reg.photo_url)}" alt="Attendee Photo" class="attendee-photo">` : `<div class="attendee-photo flex items-center justify-center bg-blue-800 text-white font-bold text-2xl shadow-inner"><i class="fas fa-user"></i></div>`}
-                            <div class="space-y-1">
-                                <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Attendee Details</span>
-                                <span class="font-extrabold text-white text-lg sm:text-xl block">${escapeHtml(reg.attendee_name || currentUserProfile?.full_name || 'Kasango Adonia')}</span>
-                                <span class="text-xs sm:text-sm text-white text-opacity-90 font-mono block">${escapeHtml(reg.attendee_email || loggedInUser.email)}</span>
-                            </div>
-                        </div>
-
-                        <!-- Distinct Logistical Rows -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                            <!-- Date & Time Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-calendar-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Date & Time</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(eventDate)}</span>
-                                </div>
-                            </div>
-
-                            <!-- Location Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-map-marker-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Location / Venue</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(evt.location || 'Jinja Main Hall')}</span>
-                                </div>
-                            </div>
-
-                            <!-- Ticket Type Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10 col-span-full sm:col-span-1">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-ticket-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Ticket Type</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(ticketTypeLabel)} (${escapeHtml(amountDisplay)})</span>
-                                </div>
-                            </div>
-
-                            <!-- Category / Access Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10 col-span-full sm:col-span-1">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-shield-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Category</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(evt.category || 'Fellowship Gathering')}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block (Takes ~25% height) -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-3xl sm:text-4xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-SINGING-001')}</div>
-                        <div class="w-full h-12 bg-gray-900 mt-2 rounded-xl flex items-center justify-center font-mono text-white text-sm sm:text-base tracking-[12px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
-
-                    <!-- Print Button Container -->
-                    <div class="flex justify-end pt-2">
-                        <button onclick="window.print()" class="no-print px-7 py-3.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-2xl text-sm transition shadow-xl flex items-center gap-2.5 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Official Pass
-                        </button>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
 
     async function handleCreateEvent(e) {
     e.preventDefault();
@@ -1910,10 +1891,12 @@ async function searchCoupon() {
 
     function openEventModal() {
         document.getElementById('event-modal').classList.remove('hidden');
+        document.body.classList.add('bm-modal-open');
     }
 
     function closeEventModal() {
         document.getElementById('event-modal').classList.add('hidden');
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
     }
 
     function toggleViewMode(mode) {
@@ -2249,6 +2232,8 @@ async function searchCoupon() {
     function openCouponModal() {
         const modal = document.getElementById('coupon-modal');
         if (modal) modal.classList.remove('hidden');
+        modal?.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('bm-modal-open');
         const input = document.getElementById('coupon-search-input');
         if (input) input.value = '';
         loadUserCoupons();
@@ -2257,6 +2242,8 @@ async function searchCoupon() {
     function closeCouponModal() {
         const modal = document.getElementById('coupon-modal');
         if (modal) modal.classList.add('hidden');
+        modal?.setAttribute('aria-hidden', 'true');
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
     }
 
     async function loadUserCoupons() {
@@ -2329,7 +2316,31 @@ async function searchCoupon() {
     renderCouponCards(regList);
 }
 
-function renderCouponCards(regList) {
+function safeCouponColor(value) {
+        const candidate = String(value || '').trim();
+        return /^#[0-9a-f]{6}$/i.test(candidate) ? candidate : '#1e3a8a';
+    }
+
+    function safeCouponPhotoUrl(value) {
+        if (!value || typeof value !== 'string') return '';
+        try {
+            const url = new URL(value, window.location.href);
+            return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+        } catch (_) { return ''; }
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/[&<>\"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '\"': '&quot;',
+            "'": '&#039;'
+        })[character]);
+    }
+
+    function renderCouponCards(regList) {
         const container = document.getElementById('coupon-result-container');
         if (!container) return;
 
@@ -2338,92 +2349,93 @@ function renderCouponCards(regList) {
             const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const isFree = pricingType === 'free';
-            // Event-level pricing is authoritative; registration.amount_paid is not used to infer price or currency.
             const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
+            const ticketTypeLabel = isFree
                 ? 'Free Admission'
                 : pricingType === 'paid'
                     ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
-            const couponBgColor = evt.coupon_color || '#2563eb';
+                    : 'Pricing to be confirmed';
+            const couponBgColor = safeCouponColor(evt.coupon_color);
+            const couponNumber = String(reg.coupon_number || '').trim();
+            const cardId = `couponCard-${index}`;
+            const attendeeName = reg.attendee_name || currentUserProfile?.full_name || 'Member';
+            const attendeeEmail = reg.attendee_email || loggedInUser?.email || '';
+            const attendeePhoto = safeCouponPhotoUrl(reg.photo_url);
+            const location = evt.location || 'Venue to be announced';
+            const category = evt.category || 'Fellowship Gathering';
 
             return `
-                <div id="couponCard-${index}" style="background-color: ${couponBgColor}; text-shadow: 0 1px 2px rgba(0,0,0,0.4);" class="text-white rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden space-y-6 border border-white border-opacity-30 my-6">
-                    <div class="absolute -right-12 -top-12 w-48 h-48 bg-white opacity-15 rounded-full blur-3xl"></div>
-                    
-                    <!-- Header Section: Event Title & Price / Pass Badge -->
-                    <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-4">
-                        <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3 py-1 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
-                            <h3 class="text-2xl sm:text-3xl font-black text-white mt-2 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Fellowship Event')}</h3>
-                        </div>
-                        <span class="px-3 py-1.5 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-xs sm:text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
-                    </div>
-
-                    <!-- Event & Attendee Details Expanded Logistical Section -->
-                    <div class="space-y-4 bg-black bg-opacity-20 p-5 rounded-2xl border border-white border-opacity-20 backdrop-blur-sm text-xs sm:text-sm">
-                        
-                        <!-- Attendee Section -->
-                        <div class="flex items-center gap-4 border-b border-white border-opacity-15 pb-4">
-                            ${reg.photo_url ? `<img src="${escapeHtml(reg.photo_url)}" alt="Attendee Photo" class="attendee-photo w-12 h-12 rounded-full object-cover border-2 border-white">` : `<div class="attendee-photo w-12 h-12 rounded-full flex items-center justify-center bg-blue-800 text-white font-bold text-xl shadow-inner border-2 border-white"><i class="fas fa-user"></i></div>`}
-                            <div class="space-y-0.5">
-                                <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Attendee Details</span>
-                                <span class="font-extrabold text-white text-base sm:text-lg block">${escapeHtml(reg.attendee_name || currentUserProfile?.full_name || 'Member')}</span>
-                                <span class="text-xs text-white text-opacity-90 font-mono block">${escapeHtml(reg.attendee_email || loggedInUser.email)}</span>
-                            </div>
-                        </div>
-
-                        <!-- Distinct Logistical Rows -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                            <!-- Date & Time Row -->
-                            <div class="flex items-start gap-3 bg-black bg-opacity-15 p-3 rounded-xl border border-white border-opacity-10">
-                                <div class="text-lg text-blue-200 mt-0.5"><i class="fas fa-calendar-alt"></i></div>
+                <article id="${cardId}" class="bm-ticket-coupon text-white rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden space-y-5 border border-white border-opacity-30 my-6" style="background:linear-gradient(135deg,${couponBgColor},#0f172a);">
+                    <div class="absolute -right-12 -top-12 w-48 h-48 bg-white opacity-10 rounded-full blur-3xl" aria-hidden="true"></div>
+                    <header class="relative flex items-start justify-between gap-4 border-b border-white/25 pb-5">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="bm-ticket-coupon-mark"><i class="fas fa-ticket-alt text-xl"></i></div>
                                 <div>
-                                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Date & Time</span>
-                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(eventDate)}</span>
+                                    <span class="block text-[10px] font-black tracking-[.2em] uppercase text-white/75">BelieversMeet</span>
+                                    <span class="block text-xs font-bold text-white/90">Official Event Admission</span>
                                 </div>
                             </div>
-
-                            <!-- Location Row -->
-                            <div class="flex items-start gap-3 bg-black bg-opacity-15 p-3 rounded-xl border border-white border-opacity-10">
-                                <div class="text-lg text-blue-200 mt-0.5"><i class="fas fa-map-marker-alt"></i></div>
-                                <div>
-                                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Location / Venue</span>
-                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(evt.location || 'Jinja Main Hall')}</span>
-                                </div>
-                            </div>
-                            <!-- Event Pricing Row -->
-                            <div class="flex items-start gap-3 bg-black bg-opacity-15 p-3 rounded-xl border border-white border-opacity-10 col-span-full">
-                                <div class="text-lg text-blue-200 mt-0.5"><i class="fas fa-ticket-alt"></i></div>
-                                <div>
-                                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Admission</span>
-                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(ticketTypeLabel)} (${escapeHtml(amountDisplay)})</span>
-                                </div>
-                            </div>
+                            <h3 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight break-words">${escapeHtml(evt.title || 'Church Event')}</h3>
+                            <p class="mt-2 text-xs font-bold uppercase tracking-wider text-white/70">${escapeHtml(category)}</p>
                         </div>
-                    </div>
-
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-2xl sm:text-3xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-PASS')}</div>
-                        <div class="w-full h-10 bg-gray-900 mt-1 rounded-xl flex items-center justify-center font-mono text-white text-xs sm:text-sm tracking-[10px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
-
-                    <!-- Print Button Container -->
-                    <div class="flex justify-end pt-1">
-                        <button onclick="window.print()" class="no-print px-5 py-2.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-xl text-xs transition shadow-xl flex items-center gap-2 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Pass
+                        <span class="flex-shrink-0 px-3 py-2 ${isFree ? 'bg-emerald-500 text-white' : 'bg-white/15 text-white'} text-xs font-black rounded-xl border border-white/25">${escapeHtml(amountDisplay)}</span>
+                    </header>
+                    <section class="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex items-start gap-3 rounded-xl bg-slate-950/25 border border-white/10 p-3">
+                            ${attendeePhoto
+                                ? `<img src="${escapeHtml(attendeePhoto)}" alt="Attendee photo" class="attendee-photo w-12 h-12 rounded-full object-cover border-2 border-white/80 flex-shrink-0" loading="lazy">`
+                                : `<div class="attendee-photo w-12 h-12 rounded-full bg-blue-950/70 border-2 border-white/50 flex items-center justify-center text-white flex-shrink-0"><i class="fas fa-user"></i></div>`}
+                            <div class="min-w-0"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-white/65">Attendee</span><span class="block mt-1 font-extrabold text-sm break-words">${escapeHtml(attendeeName)}</span><span class="block text-xs text-white/75 break-all">${escapeHtml(attendeeEmail)}</span></div>
+                        </div>
+                        <div class="flex items-start gap-3 rounded-xl bg-slate-950/25 border border-white/10 p-3">
+                            <i class="fas fa-calendar-alt text-lg text-blue-100 mt-0.5"></i>
+                            <div class="min-w-0"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-white/65">Date & time</span><span class="block mt-1 font-bold text-sm break-words">${escapeHtml(eventDate)}</span></div>
+                        </div>
+                        <div class="flex items-start gap-3 rounded-xl bg-slate-950/25 border border-white/10 p-3">
+                            <i class="fas fa-map-marker-alt text-lg text-blue-100 mt-0.5"></i>
+                            <div class="min-w-0"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-white/65">Venue</span><span class="block mt-1 font-bold text-sm break-words">${escapeHtml(location)}</span></div>
+                        </div>
+                        <div class="flex items-start gap-3 rounded-xl bg-slate-950/25 border border-white/10 p-3">
+                            <i class="fas fa-ticket-alt text-lg text-blue-100 mt-0.5"></i>
+                            <div class="min-w-0"><span class="block text-[10px] font-extrabold uppercase tracking-widest text-white/65">Admission</span><span class="block mt-1 font-bold text-sm">${escapeHtml(ticketTypeLabel)} · ${escapeHtml(amountDisplay)}</span></div>
+                        </div>
+                    </section>
+                    <section class="relative bm-ticket-coupon-code-panel">
+                        <p class="bm-ticket-code-label">Your unique admission code</p>
+                        <p class="bm-ticket-coupon-code">${escapeHtml(couponNumber || 'Code not issued')}</p>
+                        <p class="mt-2 text-xs text-slate-500">Present this code to the event check-in team.</p>
+                    </section>
+                    <footer class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p class="text-[11px] text-white/70">Keep this pass available on your phone or print it before the event.</p>
+                        <button type="button" onclick="printEventCoupon('${cardId}')" class="no-print px-5 py-3 bg-white text-slate-900 hover:bg-slate-100 font-extrabold rounded-xl text-xs transition shadow-xl flex items-center justify-center gap-2">
+                            <i class="fas fa-print"></i> Print / Save PDF
                         </button>
-                    </div>
-                </div>
-            `;
+                    </footer>
+                </article>`;
         }).join('');
     }
 
-    function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#039;' }[m]));
-    }
+    window.printEventCoupon = function(cardId) {
+        const cards = Array.from(document.querySelectorAll('.bm-ticket-coupon'));
+        const target = document.getElementById(cardId);
+        if (!target || !target.classList.contains('bm-ticket-coupon')) {
+            showSuccessToast('The selected admission pass could not be found.', true);
+            return;
+        }
+        cards.forEach(card => card.classList.toggle('is-print-target', card === target));
+        document.body.classList.add('bm-printing-coupon');
+        const cleanup = () => {
+            document.body.classList.remove('bm-printing-coupon');
+            cards.forEach(card => card.classList.remove('is-print-target'));
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup, { once: true });
+        window.print();
+        // Some browser versions omit afterprint; retain the print state long enough
+        // for the native print dialog, then clean it up as a fallback.
+        window.setTimeout(cleanup, 30000);
+    };
 
     function openEventReportModal(eventId, eventTitle) {
         let modal = document.getElementById('event-report-modal');
@@ -2450,15 +2462,33 @@ function renderCouponCards(regList) {
                             <textarea id="event-violation-details" rows="3" placeholder="Provide context..." class="w-full px-3 py-2 border rounded-xl text-sm"></textarea>
                         </div>
                         <div class="flex justify-end gap-3 pt-2">
-                            <button type="button" onclick="document.getElementById('event-report-modal').remove()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium">Cancel</button>
+                            <button type="button" onclick="window.closeEventReportModal()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium">Cancel</button>
                             <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium">Submit Report</button>
                         </div>
                     </form>
                 </div>
             `;
             document.body.appendChild(modal);
+            document.body.classList.add('bm-modal-open');
         }
     }
+
+    window.closeEventReportModal = function () {
+        document.getElementById('event-report-modal')?.remove();
+        const otherModalIds = [
+            'free-registration-modal',
+            'ticket-checkout-modal',
+            'coupon-modal',
+            'event-modal'
+        ];
+        const anotherModalIsOpen = otherModalIds.some(id => {
+            const element = document.getElementById(id);
+            return element && !element.classList.contains('hidden');
+        });
+        if (!anotherModalIsOpen) {
+            document.body.classList.remove('bm-modal-open');
+        }
+    };
 
     async function submitEventViolationReport(e, eventId) {
         e.preventDefault();
@@ -2488,7 +2518,7 @@ function renderCouponCards(regList) {
             if (error) throw error;
 
             alert("Event violation report submitted successfully to Super Administrators.");
-            document.getElementById('event-report-modal').remove();
+            window.closeEventReportModal();
         } catch (err) {
             alert("Failed to submit event violation: " + err.message);
         }
@@ -2561,6 +2591,26 @@ function renderCouponCards(regList) {
             }
         }
     };
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const reportModal = document.getElementById('event-report-modal');
+        if (reportModal) {
+            window.closeEventReportModal();
+            return;
+        }
+        const openModals = ['free-registration-modal', 'ticket-checkout-modal', 'coupon-modal', 'event-modal'];
+        for (const id of openModals) {
+            const modal = document.getElementById(id);
+            if (modal && !modal.classList.contains('hidden')) {
+                if (id === 'free-registration-modal') window.closeFreeEventRegistration();
+                else if (id === 'ticket-checkout-modal') closeEventTicketCheckout();
+                else if (id === 'coupon-modal') closeCouponModal();
+                else closeEventModal();
+                break;
+            }
+        }
+    });
 
     window.switchPageView = function(selected) {
         const isAdmin = ['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role);
