@@ -10,6 +10,7 @@ const htmlSource = fs.readFileSync(path.join(root, 'singles-corner.html'), 'utf8
 const validationSource = fs.readFileSync(path.join(root, 'js/singles-corner-validation.js'), 'utf8');
 const discoverySource = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
 const hardeningMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261204232000_singles_block_report_profile_hardening.sql'), 'utf8');
+const discoverySql = fs.readFileSync(path.join(root, 'supabase/migrations/20261204195346_singles_discovery_matching_foundation.sql'), 'utf8');
 const browserContext = { window: {} };
 vm.runInNewContext(validationSource, browserContext, { filename: 'singles-corner-validation.js' });
 const validation = browserContext.window.SinglesCornerValidation;
@@ -235,7 +236,17 @@ test('manual and discovery blocking call the same owner-checked RPC and serializ
     assert.match(hardeningMigration, /REVOKE INSERT ON TABLE public\.singles_blocks/);
     assert.match(hardeningMigration, /REVOKE INSERT \(blocker_user_id, blocked_user_id\)[\s\S]*?DROP POLICY IF EXISTS singles_blocks_insert_own/);
     assert.match(hardeningMigration, /auth\.uid\(\)/);
-    assert.match(hardeningMigration, /pg_advisory_xact_lock[\s\S]*?LEAST\(v_user_id::text, v_target_id::text\)[\s\S]*?GREATEST\(v_user_id::text, v_target_id::text\)/);
+    const likeRpc = discoverySql.slice(
+        discoverySql.indexOf('CREATE OR REPLACE FUNCTION public.record_singles_interest'),
+        discoverySql.indexOf('CREATE OR REPLACE FUNCTION public.list_my_singles_matches')
+    );
+    const sharedPairLock = /pg_catalog\.pg_advisory_xact_lock\(\s*pg_catalog\.hashtextextended\(\s*LEAST\(v_user_id::text,\s*v_target_id::text\)\s*\|\|\s*':'\s*\|\|\s*GREATEST\(v_user_id::text,\s*v_target_id::text\),\s*0\s*\)\s*\)/;
+    assert.match(likeRpc, sharedPairLock);
+    assert.match(hardeningMigration, sharedPairLock);
+    assert.ok(likeRpc.indexOf('pg_advisory_xact_lock') < likeRpc.indexOf('private.singles_pair_is_discoverable'),
+        'like eligibility must be rechecked after the shared pair lock');
+    assert.ok(hardeningMigration.indexOf('pg_advisory_xact_lock') < hardeningMigration.indexOf('INSERT INTO public.singles_blocks'),
+        'block insertion must occur after the shared pair lock');
     assert.match(hardeningMigration, /end_reason = 'blocked'/);
     assert.match(hardeningMigration, /GRANT EXECUTE ON FUNCTION public\.block_singles_member\(uuid, boolean\)\s+TO authenticated/);
 });
