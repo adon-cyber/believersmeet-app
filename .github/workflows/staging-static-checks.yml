@@ -42,3 +42,7 @@ jobs:
             echo "Checking ${file}"
             node --check "${file}"
           done
+
+      - name: Run Singles Corner static tests
+        shell: bash
+        run: node --test tests/singles-corner.static.test.cjs
