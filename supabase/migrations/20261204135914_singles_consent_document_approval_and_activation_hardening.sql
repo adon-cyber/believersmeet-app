@@ -496,12 +496,12 @@ BEGIN
     END IF;
 
     IF v_christian_declaration IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'A positive Christian declaration is required before profile activation.'
+        RAISE EXCEPTION 'A positive Christian declaration is required before Singles profile activation.'
             USING ERRCODE = '42501';
     END IF;
 
     IF NOT public.singles_has_current_consents(v_user_id) THEN
-        RAISE EXCEPTION 'All four required core Singles consents must be granted for the current approved document versions.'
+        RAISE EXCEPTION 'All four required core Singles consents must be granted for the current approved document versions before activation.'
             USING ERRCODE = '42501';
     END IF;
 
