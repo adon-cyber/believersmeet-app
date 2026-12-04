@@ -87,6 +87,16 @@
                 <p class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950" role="note">
                     Approval status is an internal operational decision for the exact published document version and content hash. It is not independent legal review or legal-compliance certification. Draft labels remain visible. The server requires an adult age attestation before consent and requires the four core consents, age attestation, and faith declaration before profile activation. Discovery and photo-processing consent are separate and optional for activation. Blocking and reporting remain available regardless of consent status.
                 </p>
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3" aria-labelledby="singles-discovery-disclosure-heading">
+                    <h3 id="singles-discovery-disclosure-heading" class="font-semibold text-blue-950">Before you agree to profile discovery</h3>
+                    <p class="text-sm text-blue-950">Your profile is never placed in the public internet directory or the general church/member directory. When you separately enable discovery, it can be shown only to signed-in adult Singles Corner members whose own account, active profile, current consents, discovery choice and mutual preferences satisfy the service rules.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-blue-950">
+                        <div><p class="font-semibold">Always shown to eligible members</p><ul class="mt-1 list-disc pl-5"><li>Your display name</li><li>Your age calculated from your date of birth</li></ul></div>
+                        <div><p class="font-semibold">You choose each optional field</p><ul class="mt-1 list-disc pl-5"><li>Gender identity and relationship intention</li><li>Bio, occupation and interests</li><li>Country and region (not district)</li></ul></div>
+                    </div>
+                    <p class="text-sm text-blue-950">Your full date of birth, email, phone number, BelieversMeet account ID, church membership, district and Christian faith declaration are not shown. Profile photos are not displayed in this discovery tranche; photo-processing consent remains separate. Optional fields are hidden unless you select them below.</p>
+                    <p class="text-xs text-blue-900">Granting discovery consent alone does not publish your profile. Your profile remains hidden until it is active, you enable discovery, and the server confirms every eligibility and safety rule.</p>
+                </div>
                 <div id="singles-consent-list" class="space-y-4"></div>
             </section>
 
@@ -217,7 +227,7 @@
                     <h2 id="singles-safety-heading" class="text-lg font-bold text-slate-900">Your safety and privacy</h2>
                 </div>
                 <p class="text-sm text-slate-600">
-                    Member discovery is not available yet, so a known BelieversMeet member ID is needed to block or identify a specific member in a report. Reports are reviewed by authorized moderators. You can submit a report without a member ID.
+                    You can block or report a profile directly from discovery, or use a known BelieversMeet member ID below. Reports are reviewed by authorized moderators. Blocking and reporting remain available regardless of discovery consent.
                 </p>
                 <p id="singles-safety-draft-note" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" hidden></p>
 
@@ -245,6 +255,7 @@
                                 <label for="singles-report-user-id" class="block text-sm font-medium text-slate-700 mb-2">BelieversMeet member ID (optional)</label>
                                 <input id="singles-report-user-id" type="text" class="bm-form-control" placeholder="Leave blank if you do not know the member ID" autocomplete="off">
                             </div>
+                            <p id="singles-report-target-note" class="text-xs text-slate-500" aria-live="polite">No discovery profile selected. You may also enter a known member ID above.</p>
                             <div>
                                 <label for="singles-report-details" class="block text-sm font-medium text-slate-700 mb-2">Details</label>
                                 <textarea id="singles-report-details" rows="4" maxlength="3000" class="bm-form-control resize-y" placeholder="Share what happened and any helpful context (optional)"></textarea>
@@ -256,21 +267,40 @@
                 </div>
             </section>
 
-            <section class="bm-card space-y-3 border-dashed" aria-labelledby="singles-future-heading">
-                <div class="flex items-center gap-2">
-                    <i class="fas fa-lock text-slate-500" aria-hidden="true"></i>
-                    <h2 id="singles-future-heading" class="text-lg font-bold text-slate-900">Not available yet</h2>
+            <section class="bm-card space-y-5" aria-labelledby="singles-discovery-heading">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div><div class="flex items-center gap-2"><i class="fas fa-heart text-blue-600" aria-hidden="true"></i><h2 id="singles-discovery-heading" class="text-lg font-bold text-slate-900">Singles discovery</h2></div><p class="mt-1 text-sm text-slate-600">Find eligible adult members who have also chosen to be discoverable. A connection appears only when both members like one another.</p></div>
+                    <button type="button" id="singles-discovery-refresh" class="bm-btn-secondary"><i class="fas fa-sync-alt mr-2" aria-hidden="true"></i>Refresh discovery</button>
                 </div>
-                <p class="text-sm text-slate-600">
-                    Member discovery, matching, likes, swipes and member-to-member messaging are not available yet. Profiles are not browsable by other members in this release. You can still manage your profile, consent choices and safety settings. Church-hosted Singles Meetup events remain available in
-                    <a href="events.html?category=Singles%20Meetup" class="text-blue-700 font-semibold hover:underline">Events</a>.
-                </p>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                    <h3 class="font-semibold text-slate-900">Choose your visibility</h3>
+                    <p id="singles-discovery-settings-note" class="text-sm text-slate-600" aria-live="polite">Discovery requires an active private profile and a separate, current, non-draft profile-discovery consent.</p>
+                    <form id="singles-discovery-settings-form" class="space-y-4">
+                        <fieldset class="space-y-2"><legend class="text-sm font-semibold text-slate-800">Always visible when discovery is enabled</legend><div class="flex flex-wrap gap-2"><span class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">Display name</span><span class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">Calculated age</span></div></fieldset>
+                        <fieldset class="space-y-2"><legend class="text-sm font-semibold text-slate-800">Optional fields — select only what you want to show</legend>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="gender_identity" class="mt-1 rounded border-slate-300 text-blue-600"><span>Gender identity</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="relationship_intention" class="mt-1 rounded border-slate-300 text-blue-600"><span>Relationship intention</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="bio" class="mt-1 rounded border-slate-300 text-blue-600"><span>Bio</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="occupation" class="mt-1 rounded border-slate-300 text-blue-600"><span>Occupation</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="interests" class="mt-1 rounded border-slate-300 text-blue-600"><span>Interests</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="country_code" class="mt-1 rounded border-slate-300 text-blue-600"><span>Country</span></label>
+                                <label class="inline-flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" name="singles-discovery-field" value="region" class="mt-1 rounded border-slate-300 text-blue-600"><span>Region</span></label>
+                            </div>
+                        </fieldset>
+                        <label class="flex items-start gap-3 rounded-lg border border-blue-200 bg-white p-3 text-sm text-slate-700"><input id="singles-discovery-enabled" type="checkbox" class="mt-1 rounded border-slate-300 text-blue-600"><span><strong>Enable my profile in Singles discovery.</strong> I understand that only the fields selected above, my display name and my calculated age will be shown to eligible signed-in Singles Corner members.</span></label>
+                        <div class="flex flex-wrap items-center gap-3"><button type="submit" id="singles-discovery-settings-submit" class="bm-btn-primary">Save visibility settings</button><span class="text-xs text-slate-500">You can turn discovery off at any time. Withdrawing discovery consent or pausing your profile also hides you.</span></div>
+                    </form>
+                </div>
+                <div class="space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold text-slate-900">Profiles for you</h3><span class="text-xs text-slate-500">Only mutual preference matches are shown</span></div><div id="singles-discovery-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-live="polite"><p class="text-sm text-slate-600">Complete the discovery consent and visibility settings to browse eligible profiles.</p></div></div>
+                <div class="space-y-3 border-t border-slate-200 pt-5"><h3 class="font-semibold text-slate-900">Your mutual connections</h3><div id="singles-matches-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-live="polite"><p class="text-sm text-slate-600">Mutual connections will appear here when both members like one another.</p></div><p class="text-xs text-slate-500">Direct member-to-member messaging and profile photos are not included in this tranche. Blocking and reporting remain available from discovery cards.</p></div>
             </section>
         </div>
     </main>
 
     <script src="js/singles-corner-validation.js"></script>
     <script src="js/singles-corner.js"></script>
+    <script src="js/singles-corner-discovery.js"></script>
     <script src="js/notifications.js"></script>
 </body>
 </html>

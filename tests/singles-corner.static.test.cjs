@@ -181,3 +181,44 @@ test('profile, consent, lifecycle, and photo workflows use verified RPCs and saf
     assert.match(appSource, /validatePreferences\(/);
     assert.match(appSource, /validatePhoto\(/);
 });
+
+
+test('discovery disclosure appears before consent and explains exact visible fields and audience', () => {
+    const disclosureIndex = htmlSource.indexOf('Before you agree to profile discovery');
+    const consentIndex = htmlSource.indexOf('id="singles-consent-list"');
+    assert.ok(disclosureIndex >= 0 && disclosureIndex < consentIndex);
+    for (const phrase of ['Display name', 'age calculated from your date of birth', 'Country and region (not district)', 'Profile photos are not displayed', 'signed-in adult Singles Corner members']) {
+        assert.ok(htmlSource.toLowerCase().includes(phrase.toLowerCase()), 'missing disclosure: ' + phrase);
+    }
+    assert.match(htmlSource, /name="singles-discovery-field"/);
+    assert.match(htmlSource, /id="singles-discovery-enabled"/);
+    assert.match(htmlSource, /js\/singles-corner-discovery.js/);
+});
+
+test('discovery and matching use authenticated server RPCs, not direct private interaction tables', () => {
+    const source = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
+    for (const rpc of ['get_singles_my_discovery_settings','set_singles_discovery_settings','get_singles_discovery_profiles','record_singles_interest','list_my_singles_matches','end_singles_match','block_singles_member','report_singles_member']) {
+        assert.ok(source.includes("rpc('" + rpc + "'"), 'missing RPC ' + rpc);
+    }
+    assert.doesNotMatch(source, /\.from\(['"]singles_interactions['"]\)/);
+    assert.doesNotMatch(source, /\.from\(['"]singles_matches['"]\)/);
+    assert.match(source, /function eligible\(\)/);
+    assert.match(source, /profile_status==='active'/);
+    assert.match(source, /hasLiveDiscovery/);
+    assert.match(source, /data-discovery-action/);
+});
+
+test('discovery module reads only signed-in member setup and does not request DOB, contacts or photos', () => {
+    const source = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
+    assert.match(source, /\.eq\('user_id',state\.user\.id\)/);
+    assert.doesNotMatch(source, /object_path|createSignedUrl|date_of_birth|email|phone/);
+    assert.match(htmlSource, /full date of birth, email, phone number/);
+    assert.match(htmlSource, /Christian faith declaration are not shown/);
+    assert.match(htmlSource, /Profile photos are not displayed/);
+});
+
+test('draft discovery consent cannot enable member visibility', () => {
+    const source = fs.readFileSync(path.join(root, 'js/singles-corner-discovery.js'), 'utf8');
+    assert.match(source, /hasLiveDiscovery/);
+    assert.match(source, /!-draft\$/i);
+});
