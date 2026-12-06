@@ -143,6 +143,21 @@ This is a demonstrated integration gap. On the isolated Neon validation fixture,
 
 A forward-only candidate has been prepared in `docs/recovery/20261206_event_pricing_checkout_limit_alignment_candidate.sql`. It adds a finite/upper-bound CHECK to Paid event prices, enforces the same 1,000,000,000 limit in `create_event_secure`, and aligns both creation-function currency exponent filters to the supported catalogue ceiling of four. The candidate was tested on the isolated Neon test branch; it has not been applied to Staging or Production.
 
+
+### 3.3 Event form validation
+
+The Staging `events.html` validator already requires explicit Free/Paid selection, a currency returned by `get_event_pricing_options()`, a finite positive Paid amount, and currency decimal precision no greater than four.
+
+It did not impose the ticket checkout maximum. The recovery branch now updates `events.html` to:
+- add `max="1000000000"` to the ticket-price input;
+- set `priceInput.max` in the control-state function;
+- reject values greater than 1,000,000,000 in `validateEventPricing()`;
+- mention the maximum in the Paid price helper text.
+
+The `events.html` blob was identical to Staging immediately before this review-branch edit. The edit exists only on `work/event-pricing-recovery-20261206`; Staging remains unchanged.
+
+A Node built-in static regression test was added at `tests/event-pricing.static.test.cjs`. Ten equivalent source-contract assertions were checked during this session and all passed. The actual `node --test` command has not yet been run in a local checkout.
+
 ## 4. Disposable Neon validation
 
 The older Neon branch `bm-tranche3a-schemaonly-20261130` (project `BelieversMeet-SQL-Compile-20261126`) contains the earlier Tranche 3A schema baseline. Its ticket-order table has 21 columns, hard-coded UGX/USD currency checks, and no `currency_minor_unit_exponent` column or currency-catalogue foreign key. It is an earlier point in the evolution, not a substitute for the current live Staging table. That expiring branch was not changed.
