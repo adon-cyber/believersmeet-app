@@ -47,6 +47,10 @@ No SQL was applied to Supabase Staging or Production.
 - CHECK constraints rejected a completed payment without a completion timestamp.
 - CHECK constraints rejected an issued ticket without completed payment.
 - The partial unique index prevented a second live pending/completed order for the same event and buyer.
+- The live transaction-attachment function linked a new synthetic payment transaction only after matching buyer, church, merchant reference, amount, currency and `event_ticket` payment type.
+- Repeated transaction attachment returned the already linked transaction (idempotent replay).
+- The guard rejected an attempt to replace an existing transaction link.
+- The guard rejected an attempt to mutate the order amount snapshot after order creation.
 - A second synthetic buyer could create an independent order for a different event.
 
 ### RLS and grants inspected
@@ -96,7 +100,7 @@ On the disposable Neon branch:
 - Direct Paid inserts with `NaN` and `Infinity` were rejected.
 - The CHECK constraint was validated successfully after the synthetic over-limit fixture row was adjusted to the exact permitted maximum.
 
-The candidate has **not** been applied to Supabase Staging or Production. It is a review proposal only.
+The full live lifecycle source snapshot is retained at `docs/recovery/20261206_event_ticket_payment_lifecycle_live_snapshot.sql`. The candidate has **not** been applied to Supabase Staging or Production. It is a review proposal only.
 
 ## Precision-contract clarification
 
