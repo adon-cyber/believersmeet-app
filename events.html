@@ -707,7 +707,7 @@
                 </div>
                 <div>
                     <label for="event-ticket-price" class="bm-form-label">Ticket Price</label>
-                    <input type="number" id="event-ticket-price" min="0" step="1" inputmode="decimal" placeholder="Enter ticket price" class="bm-form-control" disabled>
+                    <input type="number" id="event-ticket-price" min="0" max="1000000000" step="1" inputmode="decimal" placeholder="Enter ticket price" class="bm-form-control" disabled>
                     <p id="event-pricing-help" class="mt-1 text-xs text-gray-600">Choose Free or Paid first. Free events are saved with a zero ticket price.</p>
                 </div>
                 <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
@@ -998,6 +998,7 @@
         const exponent = Number(currency?.minor_unit_exponent);
         const step = getCurrencyStep(exponent);
         const previousType = typeSelect.dataset.previousValue || '';
+        priceInput.max = '1000000000';
 
         if (pricingType === 'free') {
             priceInput.value = '0';
@@ -1014,7 +1015,7 @@
             priceInput.min = step;
             if (help) {
                 help.textContent = currency
-                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Payment-provider currency support is configured separately.`
+                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s), up to 1,000,000,000. Payment-provider currency support is configured separately.`
                     : 'Select an enabled currency before entering the paid-event price.';
             }
         } else {
@@ -1056,6 +1057,9 @@
         const amount = Number(raw);
         if (!Number.isFinite(amount) || amount <= 0) {
             throw new Error('A Paid event must have a ticket price greater than zero.');
+        }
+        if (amount > 1000000000) {
+            throw new Error('A Paid event ticket price cannot exceed 1,000,000,000 in the selected currency.');
         }
 
         const fractionDigits = (raw.split('.')[1] || '').length;
