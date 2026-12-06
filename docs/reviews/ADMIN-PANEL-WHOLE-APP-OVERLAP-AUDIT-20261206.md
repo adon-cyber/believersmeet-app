@@ -615,7 +615,7 @@ The inspected can_create_event helper permits the allowlisted platform Super Adm
 
 The current Staging migration listing ends with 20261204195346 (singles_discovery_matching_foundation). It does not list the expected event migration versions 20261128150000, 20261128160000 or 20261130231700. A direct query of supabase_migrations.schema_migrations for those versions and for event-named migration rows returned no matches.
 
-The tracked 20261128150000_secure_event_creation_rpc.sql file at the audit baseline is a seven-argument candidate and does not write pricing columns. Staging nevertheless has the ten-argument pricing-aware function, pricing columns and validated pricing constraints. Related event/invitation/ticket/accounting functions are also present in the live function catalogue. This record does not infer whether those objects were applied manually, originated from another branch or were created by another migration workflow; their provenance remains unresolved.
+The tracked 20261128150000_secure_event_creation_rpc.sql file at the audit baseline is a seven-argument candidate and does not write pricing columns. Git history shows that commit 00800df (28 November 2026) added this candidate within the Event Dynamics package and the root migration path; its installer copied the file but explicitly did not execute it. The README also says it is not executed. The Events page at that checkpoint called the seven-argument contract. Commit ae199e0 (29 November 2026), titled Add event pricing and simplify member signup, then changed events.html to add Free/Paid UI, currency/precision validation and the ten-argument RPC payload. That commit changed four application/Edge Function files and added no SQL migration. The tracked event migration remained seven-argument. Staging nevertheless has the ten-argument pricing-aware function, pricing columns and validated pricing constraints. A search of the full Staging migration-ledger statement text for create_event_secure, pricing_type, ticket_price and the pricing constraint names returned no matches. Related event/invitation/ticket/accounting functions are also present in the live function catalogue. This proves the deployed SQL is not explained by the tracked event migration chain currently available; it does not establish whether the SQL was run manually, delivered through an untracked artifact or applied through another external workflow.
 
 ### Legacy Admin creation path
 
@@ -624,3 +624,29 @@ The tracked admin.html form labelled Schedule New Event submits a direct window.
 ### Verification limits
 
 This was a catalogue and aggregate-data inspection, not a live event-creation transaction test under each user role. No test event was inserted. No RPC, table, policy, grant, migration ledger, trigger, row or source file was changed. Function presence and ledger absence establish a provenance/reproducibility discrepancy, but do not establish the historical cause.
+
+## 19. Historical Git provenance investigation — 6 December 2026
+
+The repository history establishes the following sequence:
+
+| Date / commit | Repository evidence | What it establishes |
+|---|---|---|
+| 28 November 2026 — 00800df53e929f1de19e9fc6b9ffc60160d2d62a | Added the Event Dynamics package, a seven-argument create_event_secure candidate, its PowerShell installer and README. The installer copies the migration into supabase/migrations but does not execute it; the README explicitly says it is not applied. The checkpoint events.html calls the seven-argument RPC. | The candidate package is not evidence that its SQL was installed in Staging. |
+| 29 November 2026 — ae199e0b4095ffb639f315485ee8ece9f7c2a12b | Commit titled Add event pricing and simplify member signup. It changes events.html, join-church.html, signup.html and supabase/functions/member-signup/index.ts. Its events.html patch adds Free/Paid inputs, currency option loading, minor-unit validation and the ten-argument RPC payload. It adds or changes no SQL migration. | The frontend adopted the ten-argument pricing contract in Git without a matching SQL migration change in that commit. |
+| 6 December 2026 — live Staging inspection | The database contains the ten-argument RPC, validated pricing constraints and pricing-aware event fields; the Staging migration ledger and its stored statement text contain no matching event-pricing SQL. | Live schema/function behavior is ahead of, or sourced outside, the tracked migration history inspected here. |
+
+The Trial Balance/currency-catalogue commits (6e3c36a and 9e22a7d) add the ISO currency catalogue and Trial Balance migration. Their reviewed migration changes do not introduce the event pricing columns, event pricing constraints or create_event_secure RPC.
+
+### Provenance conclusion
+
+The seven-argument Event Dynamics candidate is not the source of the live ten-argument pricing-aware RPC. The 29 November frontend commit explains when the client began depending on pricing arguments, but it does not supply the corresponding server-side SQL. No matching event-pricing SQL was found in the Staging migration ledger statement text.
+
+The historical origin of the live SQL remains **unproven**. Plausible explanations include an untracked SQL Editor execution, a separate artifact/backup or another migration workflow, but none is confirmed. Do not attribute the change to a particular person, tool or deployment without additional evidence.
+
+### Next evidence sources
+
+- Search the user's preserved Staging SQL exports, SQL Editor scripts, event dynamics review ZIPs and deployment backups for the exact ten-argument function body and both pricing constraint definitions.
+- Search any archived branches or worktrees not present in the current Git object graph.
+- Compare any recovered SQL byte-for-byte and semantically with pg_get_functiondef, constraint definitions, owner/ACL/search_path and dependent currency/authorization functions.
+- If no source artifact can be recovered, classify the live event pricing implementation as an untracked deployed change and reconstruct it only as a newly reviewed forward migration after disposable-database validation.
+
