@@ -94,7 +94,7 @@ Important live indexes include:
 
 Important live checks include positive finite amount, currency format/catalogue FK, order-time currency precision, payment/ticket state domains, completed-payment timestamp, issued-ticket payment/timestamp, revoked timestamp, and HTTPS redirect URL.
 
-The live catalog inventory was queried directly during this session. This review does not yet include a complete replayable CREATE TABLE statement; the exact table DDL still needs to be reconstructed and validated on a disposable database.
+The exact live table shape, constraints, indexes, RLS, policy, grants, and guard trigger are preserved in `docs/recovery/20261206_event_ticket_orders_live_schema_snapshot.sql`. This remains a forensic snapshot, not a migration.
 
 
 ### 1.6 Live function-definition fingerprints
@@ -108,7 +108,9 @@ The following MD5 fingerprints were queried directly from `md5(pg_get_functionde
 | `event_ticket_create_order(uuid)` | `a08338e6861a9c7544cc0742bc30e1c8` |
 | `guard_event_ticket_order()` | `33846d50029132002ba3ebbaf2dd3195` |
 
-The accompanying function snapshot contains the two event-pricing function definitions and the order guard. The live `event_ticket_create_order(uuid)` body was compared with the tracked `20261130231700_event_ticket_checkout_rpc_returns_title.sql` source and matches after whitespace normalization. Its live execute ACL is recorded in the snapshot file.
+The pricing function snapshot preserves the live `create_event_secure`, `get_event_pricing_options`, and `guard_event_ticket_order` definitions. The live `event_ticket_create_order(uuid)` body was compared with tracked `20261130231700_event_ticket_checkout_rpc_returns_title.sql` and matches after whitespace normalization.
+
+The broader payment lifecycle functions and trigger wiring are preserved in `docs/recovery/20261206_event_ticket_payment_lifecycle_live_snapshot.sql`. This captures the live transaction-attachment, verified-payment processing, fulfillment-failure, registration-sync, registration-delete guard, and event-ticket accounting recognition functions, along with related trigger definitions and their observed ACLs. It is forensic material only, not an executable migration.
 
 ## 2. Git and migration-ledger discrepancy
 
