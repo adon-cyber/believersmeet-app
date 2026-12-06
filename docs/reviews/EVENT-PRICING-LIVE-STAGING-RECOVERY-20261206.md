@@ -26,6 +26,8 @@ The accompanying SQL file contains live function-definition snapshots and curren
 
 The absence of a default for `pricing_type`, combined with `NOT NULL` and the server RPC, prevents new rows from silently inheriting a Free classification.
 
+The current pricing columns and constraints are preserved in `docs/recovery/20261206_events_pricing_live_schema_snapshot.sql`. This is a forensic schema snapshot, not a replayable migration; the exact historical installation sequence remains unproven.
+
 ### 1.2 Event pricing constraints
 
 Live Staging has:
