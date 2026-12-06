@@ -35,8 +35,11 @@ This is a database-source and migration-history reconciliation task. It is not a
 7. public.events has RLS enabled. No non-internal trigger is attached to that table.
 8. Direct authenticated table INSERT privilege is false; direct authenticated table SELECT privilege is also false. Authenticated RPC execution is true; anonymous RPC execution is false.
 9. The inspected current data comprises one Free event, two Paid events and one legacy-unpriced event. The legacy row has null price and currency.
-10. Staging migration history does not list 20261128150000, 20261128160000 or 20261130231700. The targeted event-named migration lookup returned no matches.
-11. The live function and associated event/invitation/ticket/accounting functions exist despite the missing expected event migration rows. The historical cause is not yet known.
+10. Staging migration history does not list 20261128150000, 20261128160000 or 20261130231700. The targeted event-named migration lookup returned no matches, and searching the stored migration-ledger statement text for create_event_secure, pricing_type, ticket_price and the pricing constraint names returned no matches.
+11. Git commit 00800df (28 November) added a seven-argument candidate and installer that copied but did not execute it; the Events page at that checkpoint called seven arguments.
+12. Git commit ae199e0 (29 November) added Free/Paid UI and a ten-argument RPC payload in events.html, but changed no SQL migration file. The tracked candidate remained seven-argument.
+13. The Trial Balance/currency-catalogue commits reviewed do not add event pricing columns, constraints or the event creation RPC.
+14. The live function and associated event/invitation/ticket/accounting functions exist despite the missing expected event migration rows. The historical cause is not yet known.
 
 ## 3. Corrected risk statement
 
@@ -45,6 +48,13 @@ The original audit described a possible live seven-versus-ten argument runtime m
 The remaining P0 is migration provenance and reproducibility. The tracked seven-argument candidate does not explain the live ten-argument function or its pricing validations, and the expected event migration versions are not in the Staging migration ledger.
 
 A separate P1 is the legacy Admin form. It is not a viable Staging event creation path under current privileges and schema: direct authenticated INSERT is not granted and pricing_type is mandatory without a default. Do not grant table INSERT merely to make it operate.
+
+### 2.3 Historical Git provenance evidence
+
+- Commit 00800df53e929f1de19e9fc6b9ffc60160d2d62a (28 November 2026) added the Event Dynamics package, seven-argument candidate migration, installer and README. The installer copies the SQL file but does not execute it; the README explicitly confirms that. The Events page at that checkpoint calls the seven-argument RPC.
+- Commit ae199e0b4095ffb639f315485ee8ece9f7c2a12b (29 November 2026), titled "Add event pricing and simplify member signup", modifies events.html to add Free/Paid selection, currency loading, client precision checks and the ten-argument RPC payload. Its four changed files are events.html, join-church.html, signup.html and supabase/functions/member-signup/index.ts. It adds no SQL migration.
+- The subsequent tracked event migration remains the seven-argument candidate. The Trial Balance/currency-catalogue commits reviewed add currency catalogue and reporting work but not the event pricing columns, constraints or create_event_secure definition.
+- Therefore, Git history explains when the client adopted the pricing contract but does not supply the corresponding server-side SQL. The exact deployed SQL source remains unrecovered.
 
 ## 4. Reconciliation principles
 
