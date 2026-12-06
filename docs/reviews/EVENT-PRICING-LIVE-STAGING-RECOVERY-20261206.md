@@ -94,7 +94,21 @@ Important live indexes include:
 
 Important live checks include positive finite amount, currency format/catalogue FK, order-time currency precision, payment/ticket state domains, completed-payment timestamp, issued-ticket payment/timestamp, revoked timestamp, and HTTPS redirect URL.
 
-The full catalog output is preserved in the investigation record from the direct Supabase session; the above inventory is a summary, not a substitute for a generated complete table DDL.
+The live catalog inventory was queried directly during this session. This review does not yet include a complete replayable CREATE TABLE statement; the exact table DDL still needs to be reconstructed and validated on a disposable database.
+
+
+### 1.6 Live function-definition fingerprints
+
+The following MD5 fingerprints were queried directly from `md5(pg_get_functiondef(oid))` in Staging on 2026-12-06. They provide a compact identity check for later comparisons:
+
+| Function | Definition MD5 |
+|---|---|
+| `create_event_secure(10 arguments)` | `b7aed82d4760afd5d0e508bbb1235256` |
+| `get_event_pricing_options()` | `9d36bdb6109a2c8f20b25d0a23063df5` |
+| `event_ticket_create_order(uuid)` | `a08338e6861a9c7544cc0742bc30e1c8` |
+| `guard_event_ticket_order()` | `33846d50029132002ba3ebbaf2dd3195` |
+
+The accompanying function snapshot contains the two event-pricing function definitions and the order guard. The checkout function body remains in the existing tracked checkout migration; its live execute ACL is recorded in the snapshot file.
 
 ## 2. Git and migration-ledger discrepancy
 
