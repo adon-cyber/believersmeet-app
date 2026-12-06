@@ -23,10 +23,11 @@ The source supports this target architecture, subject to the blockers and parity
 
 | Priority | Finding | Required response |
 |---|---|---|
-| P0 | Event creation has a repository contract mismatch: events.html sends pricing arguments to create_event_secure, while the inspected committed migration defines a shorter signature without pricing columns in its INSERT. A second Admin event form inserts directly into events without pricing fields. | Inspect live Staging function signatures, table constraints and triggers. Reconcile migration and frontend contracts. Ensure explicit Free/Paid and positive Paid fee are server-enforced before event consolidation. |
+| P0 | Staging has a pricing-aware ten-argument create_event_secure function matching events.html, plus validated Free/Paid pricing constraints. However, the recorded migration history omits the relevant event-creation, invitation and ticket migration versions, while the tracked 20261128150000 candidate defines a seven-argument function. The deployed implementation's migration provenance is unresolved. | Reconcile the live function, pricing constraints and related event objects to an authoritative tracked migration chain. Do not replay the seven-argument candidate or change Staging until the source-of-truth plan is reviewed and approved. |
 | P1 | admin.html and church-dashboard.html both implement church profile, programmes, members and location functions. | Make Church Dashboard canonical only after feature parity and permission tests. Admin becomes a launcher. |
 | P1 | Pesapal settings appear in both Admin and Church Dashboard. | Keep one settings surface while retaining test connection, IPN/callback diagnostics, pending-payment protection, server-side secret handling and authorization. |
 | P1 | Global user/role management appears in Admin and Super Admin. | Move global controls to Super Admin; keep church-level member/role management scoped to the church. |
+| P1 | The legacy Schedule New Event form in admin.html directly inserts only title, date, church and creator; pricing_type is NOT NULL with no default, and authenticated clients have no direct events INSERT privilege in Staging. | Do not grant direct table INSERT to revive this form. Redirect it to the canonical events.html creation workflow or retire it after link/feature-parity review. |
 | P1 | Event attendee roster UI/removal logic is implemented in both inline Admin code and js/admin-events.js. | Consolidate the roster implementation; preserve CSV export, statistics, invitations and server-side roster/removal permissions. |
 | P1 | Member-facing volunteer roster/sign-up is duplicated between volunteer.html and events.html; Admin has multiple manager renderers. | Choose one member board and one manager implementation; preserve manager-only contact detail RPCs. |
 | P1 | Navigation labels directory.html as People although it is a Business Directory; Finance can see an Admin Panel link even though admin.html redirects Finance to accounting.html. | Rename to Business Listings and send Finance directly to Accounting. |
@@ -161,15 +162,22 @@ Classification: **TRUE DUPLICATE** means same task materially implemented twice;
 | Announcements | Church Dashboard/Admin church announcements; Super Admin platform announcements. | announcements and church/platform scoped access. | Church publisher vs platform allowlisted admin. | **COMPLEMENTARY scope.** Retain separate audience, ownership and notification semantics. |
 | Admin aliases | admin-events.html, admin-counseling.html, admin-bulletins.html redirect to Admin query tabs. | No separate data model. | Destination page performs access checks. | **LEGACY/COMPATIBILITY.** Keep until inbound links/bookmarks are migrated and a deprecation decision is approved. |
 
-### 5.1 Critical event pricing contract discrepancy
+### 5.1 Event creation contract and migration-source discrepancy
 
-events.html handleCreateEvent sends a call to create_event_secure with ten inputs, including p_pricing_type, p_ticket_price and p_currency_code. The committed migration 20261128150000_secure_event_creation_rpc.sql defines a seven-argument function and inserts only title, description, date, location, church/creator, category, image and coupon colour. No later migration in the reviewed migration inventory was found replacing or overloading that function with the pricing arguments.
+The repository-side comparison and the live Staging inspection now establish two different facts that must not be conflated:
 
-The same migration header describes it as a Staging candidate and says it is not executed by the installer. Thus source inspection establishes a repository mismatch and a live-database verification blocker, not the actual deployed Staging signature.
+- events.html calls create_event_secure with ten named inputs, including p_pricing_type, p_ticket_price and p_currency_code.
+- The tracked candidate supabase/migrations/20261128150000_secure_event_creation_rpc.sql defines a seven-argument function and inserts no pricing fields. Its header says it is a Staging candidate and is not executed by the installer.
+- Live Staging has one public.create_event_secure overload with ten required arguments. Its function body validates Free/Paid pricing, enabled currency and supported precision, then inserts all three pricing fields.
+- Staging's migration ledger does not contain 20261128150000, 20261128160000 or 20261130231700; the targeted event-name lookup returned no event-named migration rows. The cause of this discrepancy has not been established.
 
-Separately, admin.html's legacy event scheduling form directly inserts into events without pricing type or fee. The ticket order function in 20261130231700_event_ticket_checkout_rpc_returns_title.sql validates an already-existing event as positively priced Paid, but that does not prove event creation itself enforces pricing.
+**Revised determination:** the suspected seven-versus-ten argument mismatch is not present in the currently deployed Staging RPC. The unresolved P0 is migration provenance and reproducibility: the live pricing-aware implementation and related event objects are not explained by the event migration versions currently recorded in Staging and the inspected tracked candidate file.
 
-**Required before any event consolidation:** inspect Staging pg_proc and events constraints/triggers; reconcile migration history; implement/verify one secure server-side event create contract. Every event must explicitly choose Free or Paid; Paid requires a valid positive fee and supported currency precision. Do not accept frontend validation as the enforcement boundary.
+The legacy admin.html Schedule New Event form separately performs a direct table insert with only title, event_date, church_id and created_by. Staging reports no direct INSERT privilege for authenticated; pricing_type is NOT NULL and has no default. The form therefore is not a viable event creation path in the inspected Staging configuration. Do not grant direct table INSERT merely to make this legacy form work.
+
+The following read-only verification was performed against BelieversMeet-Staging (namosoubpvwbspuczzqj, PostgreSQL 17.11) on 6 December 2026. Full object definitions and the recommended reconciliation sequence are in docs/reviews/EVENT-CREATION-MIGRATION-SOURCE-OF-TRUTH-RECONCILIATION-PLAN-20261206.md.
+
+**Required before implementation:** establish the authoritative source for the live ten-argument function, pricing constraints and related event objects; reconcile the migration chain without replaying an incompatible candidate; then redirect or retire the legacy Admin form. Retain database enforcement: every new event must be explicitly Free or Paid, Free must be zero, and Paid must be positive with a supported currency precision. Do not treat UI validation as the enforcement boundary.
 
 ---
 
@@ -503,9 +511,9 @@ Before source consolidation, inspect the actual Staging database and compare it 
 7. UI work must not silently change event pricing, invitations, Accounting permissions, donation processing, RLS, billing or data models.
 
 ### Unknowns requiring live Staging checks
-- Is deployed create_event_secure the seven-argument migration version, a separately changed function or another definition?
-- What pricing constraints, defaults and triggers exist on Staging events?
-- Is Staging migration history exactly aligned to committed migrations?
+- What approved source, SQL execution record or historical branch produced the live ten-argument create_event_secure definition and validated pricing constraints?
+- Why are event-creation, invitation and ticket-related objects present in Staging while the corresponding expected migration versions are absent from supabase_migrations.schema_migrations?
+- Are there additional event-related schema changes or grant changes outside the tracked candidate migration that must be captured in a forward reconciliation migration?
 - Is openCreateSlotModal supplied by any other script or is the button broken at runtime?
 - Is signup capacity concurrency enforced by a DB-level mechanism?
 - Are admin-* aliases used externally?
@@ -544,10 +552,75 @@ Some feature pages were inventoried for their purpose and DB/RPC references rath
 
 ## 17. Completion and implementation gate
 
-This report is an audit deliverable only. Implementation should not begin until:
-- the event pricing function/table contract is reconciled against Staging;
-- the target information architecture is approved;
-- the canonical homes for Volunteer management and Pesapal settings are chosen; and
-- role-based regression and security tests are agreed.
+This report remains an audit deliverable; the read-only Staging verification and its separate reconciliation plan do not approve implementation. Before event work begins:
+- the live ten-argument RPC and pricing constraints must be mapped to an authoritative tracked migration source;
+- the missing event migration-history entries must be explained without manually fabricating ledger history or replaying incompatible SQL;
+- the legacy Admin direct-insert form must be redirected or retired through an approved source change;
+- the target information architecture must be approved;
+- the canonical homes for Volunteer management and Pesapal settings must be chosen; and
+- role-based regression and security tests must be agreed.
 
-The intended only repository change for this audit is this Markdown file on the review branch. No existing application code, API source, migration, database schema, RLS policy, data, Vercel deployment, Staging or Production branch, or parked Singles Corner branch/PR is authorised to change as part of this audit.
+The initial audit and this follow-up change only Markdown documentation on the review branch. No application code, API source, migration file, database schema, RLS policy, data, Vercel deployment, Staging or Production branch, or parked Singles Corner branch/PR has been changed. The Staging inspection was read-only.
+
+---
+
+## 18. Read-only Staging event verification — 6 December 2026
+
+**Target confirmed:** Supabase project BelieversMeet-Staging, project reference namosoubpvwbspuczzqj, region eu-west-1, PostgreSQL 17.11.0.011. The inspection used catalogue, information-schema, privilege, migration-history and aggregate-read queries only.
+
+### Deployed function
+
+Staging has exactly one public.create_event_secure overload:
+
+```sql
+create_event_secure(
+  p_title text,
+  p_category text,
+  p_event_date timestamptz,
+  p_location text,
+  p_description text,
+  p_coupon_color text,
+  p_image_url text,
+  p_pricing_type text,
+  p_ticket_price numeric,
+  p_currency_code text
+) returns uuid
+```
+
+The function is owned by postgres, is SECURITY DEFINER, has an empty configured search path, has no default arguments and has execution granted to authenticated (not anon). Its inspected definition:
+- requires auth.uid();
+- selects an active, unblocked profile for the actor;
+- calls public.can_create_event using server-derived actor/profile/church identifiers;
+- requires free or paid;
+- rejects null/non-finite ticket price and malformed currency code;
+- validates that the currency is current, platform-supported and enabled for the church (or platform-authorised Super Admin flow), with minor-unit exponent 0–6;
+- checks the price against the currency's allowed precision;
+- requires Free price to equal zero and Paid price to be greater than zero; and
+- inserts pricing_type, ticket_price and currency_code into public.events.
+
+The inspected can_create_event helper permits the allowlisted platform Super Admin branch or an active, unblocked assigned church admin with the appropriate approval/content-management condition. The create function separately checks the actor profile is active and unblocked.
+
+### Deployed table and access configuration
+
+- public.events.pricing_type is NOT NULL and has no column default.
+- ticket_price and currency_code are nullable to support the explicit legacy state.
+- The validated events_pricing_type_chk permits only legacy_unpriced, free and paid.
+- The validated events_pricing_state_chk permits legacy with null price/currency, Free with zero price and a three-letter currency code, or Paid with positive price and a three-letter currency code.
+- Staging has RLS enabled on public.events (not FORCE RLS). The observed policies include anonymous general-event reading, authenticated visible-event reading via can_view_event(id), and an authorised insert policy checking can_create_event and empty invited-church array.
+- The effective privilege checks returned false for direct authenticated INSERT and direct authenticated SELECT on public.events; direct anonymous INSERT is also false. Authenticated execution of the ten-argument creation RPC is true; anonymous execution is false.
+- No non-internal trigger is attached to public.events.
+- An aggregate read found four event rows: one free, two paid, and one legacy_unpriced. The single legacy row has null price and currency; the other three rows have neither null price nor null currency.
+
+### Migration ledger comparison
+
+The current Staging migration listing ends with 20261204195346 (singles_discovery_matching_foundation). It does not list the expected event migration versions 20261128150000, 20261128160000 or 20261130231700. A direct query of supabase_migrations.schema_migrations for those versions and for event-named migration rows returned no matches.
+
+The tracked 20261128150000_secure_event_creation_rpc.sql file at the audit baseline is a seven-argument candidate and does not write pricing columns. Staging nevertheless has the ten-argument pricing-aware function, pricing columns and validated pricing constraints. Related event/invitation/ticket/accounting functions are also present in the live function catalogue. This record does not infer whether those objects were applied manually, originated from another branch or were created by another migration workflow; their provenance remains unresolved.
+
+### Legacy Admin creation path
+
+The tracked admin.html form labelled Schedule New Event submits a direct window.sbClient.from('events').insert(...) containing only title, event_date, church_id and created_by. It omits the mandatory pricing_type and pricing values. Given the current lack of direct authenticated INSERT privilege and the NOT NULL/no-default pricing column, it is not a viable creation route in the inspected Staging state. Do not grant table INSERT to revive it; route it to the secure Events workflow or retire it after approved link/feature-parity review.
+
+### Verification limits
+
+This was a catalogue and aggregate-data inspection, not a live event-creation transaction test under each user role. No test event was inserted. No RPC, table, policy, grant, migration ledger, trigger, row or source file was changed. Function presence and ledger absence establish a provenance/reproducibility discrepancy, but do not establish the historical cause.
