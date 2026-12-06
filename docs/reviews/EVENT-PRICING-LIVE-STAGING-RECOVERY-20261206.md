@@ -137,7 +137,7 @@ The live checkout RPC rejects ticket prices above 1,000,000,000. The live creati
 
 This is a demonstrated integration gap. On the isolated Neon validation fixture, the live creation function accepted a Paid event priced at 1,000,000,001, while the live checkout function rejected that event with its supported checkout limit. Current Staging data does not yet contain an affected event: the highest Paid event price observed was 10,000, and no ticket order exceeded the checkout cap.
 
-A forward-only candidate has been prepared in `docs/recovery/20261206_event_pricing_checkout_limit_alignment_candidate.sql`. It adds a finite/upper-bound CHECK to Paid event prices and enforces the same limit in `create_event_secure`. The candidate was tested on the isolated Neon test branch; it has not been applied to Staging or Production.
+A forward-only candidate has been prepared in `docs/recovery/20261206_event_pricing_checkout_limit_alignment_candidate.sql`. It adds a finite/upper-bound CHECK to Paid event prices, enforces the same 1,000,000,000 limit in `create_event_secure`, and aligns both creation-function currency exponent filters to the supported catalogue ceiling of four. The candidate was tested on the isolated Neon test branch; it has not been applied to Staging or Production.
 
 ## 4. Disposable Neon validation
 
