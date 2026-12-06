@@ -138,7 +138,7 @@ BEGIN
            AND c.is_platform_supported IS TRUE
            AND (c.valid_from IS NULL OR c.valid_from <= CURRENT_DATE)
            AND (c.valid_to IS NULL OR c.valid_to >= CURRENT_DATE)
-           AND c.minor_unit_exponent BETWEEN 0 AND 6;
+           AND c.minor_unit_exponent BETWEEN 0 AND 4;
     ELSIF public.is_super_admin() THEN
         SELECT c.minor_unit_exponent
           INTO v_minor_unit_exponent
@@ -148,7 +148,7 @@ BEGIN
            AND c.is_platform_supported IS TRUE
            AND (c.valid_from IS NULL OR c.valid_from <= CURRENT_DATE)
            AND (c.valid_to IS NULL OR c.valid_to >= CURRENT_DATE)
-           AND c.minor_unit_exponent BETWEEN 0 AND 6;
+           AND c.minor_unit_exponent BETWEEN 0 AND 4;
     END IF;
 
     IF v_minor_unit_exponent IS NULL THEN
