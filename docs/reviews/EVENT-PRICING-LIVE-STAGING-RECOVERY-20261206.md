@@ -108,7 +108,7 @@ The following MD5 fingerprints were queried directly from `md5(pg_get_functionde
 | `event_ticket_create_order(uuid)` | `a08338e6861a9c7544cc0742bc30e1c8` |
 | `guard_event_ticket_order()` | `33846d50029132002ba3ebbaf2dd3195` |
 
-The accompanying function snapshot contains the two event-pricing function definitions and the order guard. The checkout function body remains in the existing tracked checkout migration; its live execute ACL is recorded in the snapshot file.
+The accompanying function snapshot contains the two event-pricing function definitions and the order guard. The live `event_ticket_create_order(uuid)` body was compared with the tracked `20261130231700_event_ticket_checkout_rpc_returns_title.sql` source and matches after whitespace normalization. Its live execute ACL is recorded in the snapshot file.
 
 ## 2. Git and migration-ledger discrepancy
 
