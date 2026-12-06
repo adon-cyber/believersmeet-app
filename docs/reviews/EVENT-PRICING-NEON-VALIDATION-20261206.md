@@ -87,6 +87,7 @@ It proposes:
 1. A preflight check of current Paid event prices.
 2. A CHECK constraint limiting Paid events to finite prices no greater than 1,000,000,000.
 3. Matching validation in `create_event_secure`.
+4. Align the creation function's currency exponent filters with the catalogue-supported 0–4 range.
 
 On the disposable Neon branch:
 - A Paid event priced exactly 1,000,000,000 was accepted by creation and checkout.
