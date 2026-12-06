@@ -125,13 +125,47 @@ This is evidence of migration-history/schema drift or SQL applied outside the tr
 
 ## 3. Creation-versus-checkout consistency findings
 
-The live creation RPC accepts a currency exponent from 0 through 6. The ticket checkout function rejects exponents above 4. The live enabled-currency catalogue currently has a maximum exponent of 2, so no currently enabled church currency is affected.
+### 3.1 Currency precision contract
 
-The checkout function rejects ticket prices above 1,000,000,000; the live creation function has no matching upper bound. Current Staging data does not hit the discrepancy: the highest Paid event price is 10,000 and there are no ticket orders above the checkout cap.
+The live creation RPC's catalogue lookup contains a defensive exponent filter of 0 through 6. However, the live `accounting_currency_catalog_supported_chk` constraint limits platform-supported currencies to a minor-unit exponent of 0 through 4. The ticket-order amount is `numeric(20,4)`, and `event_ticket_orders_currency_precision_chk` also caps the stored exponent at 4.
 
-These are consistency gaps for a future controlled hardening change, not evidence of a current affected event or failed order. Do not change either limit until the intended product limit and currency-precision contract are agreed.
+The effective supported-currency ceiling is therefore 4, consistent with the checkout table. The currently enabled currencies observed in Staging have a maximum exponent of 2. The 6-versus-4 difference in the function predicate is redundant under the current catalogue constraint; it is not a presently reachable supported-currency failure.
 
-## 4. Security-advisor findings kept separate from event-pricing recovery
+### 3.2 Paid-ticket price ceiling
+
+The live checkout RPC rejects ticket prices above 1,000,000,000. The live creation RPC does not enforce the same upper bound, and the event pricing-state CHECK also has no upper ceiling.
+
+This is a demonstrated integration gap. On the isolated Neon validation fixture, the live creation function accepted a Paid event priced at 1,000,000,001, while the live checkout function rejected that event with its supported checkout limit. Current Staging data does not yet contain an affected event: the highest Paid event price observed was 10,000, and no ticket order exceeded the checkout cap.
+
+A forward-only candidate has been prepared in `docs/recovery/20261206_event_pricing_checkout_limit_alignment_candidate.sql`. It adds a finite/upper-bound CHECK to Paid event prices and enforces the same limit in `create_event_secure`. The candidate was tested on the isolated Neon test branch; it has not been applied to Staging or Production.
+
+## 4. Disposable Neon validation
+
+The older Neon branch `bm-tranche3a-schemaonly-20261130` (project `BelieversMeet-SQL-Compile-20261126`) contains the earlier Tranche 3A schema baseline. Its ticket-order table has 21 columns, hard-coded UGX/USD currency checks, and no `currency_minor_unit_exponent` column or currency-catalogue foreign key. It is an earlier point in the evolution, not a substitute for the current live Staging table. That expiring branch was not changed.
+
+Because the SQL-compile Neon project had reached its branch limit, an isolated child branch was created in the separate `BelieversMeet-Singles-Disposable-20261204` Neon project:
+- Branch: `bm-event-pricing-recovery-test-20261206`
+- Branch ID: `br-noisy-pine-bda3suva`
+- Database: `neondb`
+- Test schema: `event_pricing_recovery_test`
+
+The test schema was populated with minimal synthetic dependency tables and the live Staging function bodies (with schema references redirected into the test schema). Authorization helper functions were test stubs; therefore this validated event-pricing and checkout behavior, not the full production authorization implementation. No Staging data was copied into the Neon branch.
+
+Results:
+- Valid Free and Paid event creation succeeded.
+- Missing pricing type, Free with a nonzero amount, Paid with zero, excessive UGX fractional precision, and a church-disabled currency were rejected.
+- A direct invalid Free-event insert was blocked by the pricing CHECK.
+- Paid ticket checkout created a PENDING / NOT_ISSUED order whose amount, currency, and minor-unit snapshot matched the event.
+- Free-event checkout and checkout above 1,000,000,000 were rejected.
+- Repeated checkout reused the existing pending order.
+- The order guard rejected an amount that differed from the event price.
+- Completion-timestamp, issued-ticket, and one-live-order-per-buyer/event constraints rejected invalid or duplicate states.
+- The proposed 1,000,000,000 creation ceiling and table CHECK passed: exactly 1,000,000,000 remained eligible, while 1,000,000,001, NaN, and Infinity were blocked.
+- RLS was enabled and forced; metadata confirmed authenticated SELECT only, no authenticated INSERT/UPDATE, no anonymous SELECT, and the buyer/event-manager SELECT policy.
+
+RLS runtime identity switching was not completed: Neon denied `SET ROLE authenticated` on this account. Effective grants and the policy definition were inspected instead. The test fixture did not include a `service_role` role, so it did not exercise the live Staging service-role grant.
+
+## 5. Security-advisor findings kept separate from event-pricing recovery
 
 The connected Supabase security assessment reported two critical SECURITY DEFINER views:
 - `public.church_directory`
@@ -141,7 +175,7 @@ It also reported anonymous-executable SECURITY DEFINER functions including `can_
 
 The three pricing/ticket RPCs examined here are not anonymous-executable. The broader view/function findings need their own scoped security review; no permission changes were made as part of this event-pricing recovery.
 
-## 5. Recovery decision
+## 6. Recovery decision
 
 1. Treat the live Staging definitions and catalog as the current operational source of truth.
 2. Treat the November 28 seven-argument migration as an obsolete/incomplete repository source relative to the live ten-argument function.
@@ -150,7 +184,7 @@ The three pricing/ticket RPCs examined here are not anonymous-executable. The br
 5. Before constructing any replayable migration, compare the full target schema on a disposable PostgreSQL database and validate all dependent event invitations, registrations, ticket payments, Pesapal callbacks, and accounting routines.
 6. Any future Staging change must be a reviewed forward migration with an explicit test plan. Production remains out of scope.
 
-## 6. Verification performed
+## 7. Verification performed
 
 Direct, read-only Supabase checks were run against project `namosoubpvwbspuczzqj`:
 - project identity and health
