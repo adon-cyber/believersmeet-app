@@ -230,3 +230,21 @@ body.bm-super-admin-console > nav[aria-label="Super Admin navigation"] {
         padding: 1.25rem;
     }
 }
+
+/* Super Admin uses its own page-level navigation. Hide the shared workspace
+   sidebar on this page only, while retaining the branded workspace topbar. */
+body.bm-super-admin-console {
+    padding-left: 0 !important;
+}
+
+body.bm-super-admin-console #bm-workspace-sidebar,
+body.bm-super-admin-console .bm-workspace-sidebar,
+body.bm-super-admin-console #bm-workspace-sidebar-overlay,
+body.bm-super-admin-console .bm-workspace-sidebar-overlay {
+    display: none !important;
+}
+
+body.bm-super-admin-console #bm-workspace-sidebar-toggle {
+    display: none !important;
+}
+
