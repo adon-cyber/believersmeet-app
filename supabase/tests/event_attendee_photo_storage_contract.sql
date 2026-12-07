@@ -5,6 +5,7 @@ DO $test$
 DECLARE
     v_bucket RECORD;
     v_definition TEXT;
+    v_security_definer BOOLEAN;
     v_policy_count INTEGER;
 BEGIN
     SELECT id, public, file_size_limit, allowed_mime_types
@@ -26,16 +27,38 @@ BEGIN
     END IF;
 
     SELECT pg_get_functiondef(p.oid), p.prosecdef
-      INTO v_definition, STRICT
+      INTO STRICT v_definition, v_security_definer
       FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'public'
        AND p.proname = 'can_upload_event_attendee_photo'
        AND pg_get_function_identity_arguments(p.oid) = 'p_object_name text';
 
-    IF position('auth.uid()' IN v_definition) = 0
+    IF NOT v_security_definer
+       OR position('auth.uid()' IN v_definition) = 0
        OR position('can_manage_event' IN v_definition) = 0 THEN
-        RAISE EXCEPTION 'Upload function is missing caller identity or event-manager check.';
+        RAISE EXCEPTION 'Upload function is missing SECURITY DEFINER, caller identity or event-manager checks.';
+    END IF;
+
+    SELECT pg_get_functiondef(p.oid), p.prosecdef
+      INTO STRICT v_definition, v_security_definer
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'can_read_event_attendee_photo'
+       AND pg_get_function_identity_arguments(p.oid) = 'p_object_name text';
+
+    IF NOT v_security_definer
+       OR position('event_registrations' IN v_definition) = 0
+       OR position('r.profile_id = auth.uid()' IN v_definition) = 0
+       OR position('v_parts[2] = auth.uid()' IN v_definition) = 0
+       OR position('can_manage_event' IN v_definition) = 0 THEN
+        RAISE EXCEPTION 'Photo read function must restrict members to their own registration photo and permit their event manager.';
+    END IF;
+
+    IF has_function_privilege('anon', 'public.can_upload_event_attendee_photo(text)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.can_read_event_attendee_photo(text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Anonymous users must not execute attendee photo access helpers.';
     END IF;
 
     SELECT count(*)
