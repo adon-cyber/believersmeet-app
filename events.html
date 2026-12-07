@@ -1091,6 +1091,31 @@
         return 'Pricing not yet configured';
     }
 
+    function getEventImageUrl(eventRecord) {
+        const supplied = String(eventRecord?.image_url || '').trim();
+        if (/^https?:\/\//i.test(supplied)) return supplied;
+
+        const category = String(eventRecord?.category || '').trim().toLowerCase();
+        const placeholders = {
+            'fellowship': 'images/events/fellowship.svg',
+            'bible study': 'images/events/bible-study.svg',
+            'singles meetup': 'images/events/singles-meetup.svg',
+            'conference': 'images/events/conference.svg',
+            'outreach': 'images/events/outreach.svg'
+        };
+        return placeholders[category] || 'images/events/general.svg';
+    }
+
+    function buildFinanceContactUrl(eventRecord, reason = 'a ticket question') {
+        const eventTitle = String(eventRecord?.title || 'a church event').trim().slice(0, 120);
+        const message = `Hello. I need help with ${reason} for "${eventTitle}". Please connect me with the authorised church Finance Officer.`;
+        const params = new URLSearchParams({
+            department: 'finance',
+            prefill: message
+        });
+        return `chat.html?${params.toString()}`;
+    }
+
     function updateAdminCouponPricingControls() {
         const select = document.getElementById('admin-event-select');
         const checkbox = document.getElementById('admin-free-checkbox');
