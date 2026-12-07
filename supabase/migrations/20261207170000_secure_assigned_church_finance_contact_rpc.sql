@@ -27,6 +27,7 @@ AS $function$
                    WHEN 'finance_administrator' THEN 1
                    WHEN 'treasurer' THEN 2
                    WHEN 'accountant' THEN 3
+                   WHEN 'financial_approver' THEN 4
                    ELSE 99
                END AS contact_priority,
                ur.granted_at
@@ -37,7 +38,7 @@ AS $function$
             ON r.id = ur.role_id AND r.is_active IS TRUE
           INNER JOIN public.profiles AS contact
             ON contact.id = ur.user_id AND contact.church_id = actor.church_id
-         WHERE r.role_code IN ('finance_administrator', 'treasurer', 'accountant')
+         WHERE r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
            AND contact.role IN ('finance', 'church_admin')
            AND contact.status = 'active'
            AND COALESCE(contact.is_blocked, false) = false
