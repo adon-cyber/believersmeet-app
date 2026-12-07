@@ -33,7 +33,7 @@
         return profile?.status === 'active' && profile?.is_blocked !== true;
     }
 
-    function buildSections(profile, isPlatformAdmin, canManageChurchContent) {
+    function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting) {
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         // Preserve the roles already recognized by the shared legacy navigation.
@@ -41,9 +41,13 @@
         const canSeeAdmin = isPlatformAdmin || (active && [
             'church_admin', 'admin', 'finance', 'super_admin', 'super-admin'
         ].includes(role));
-        const canSeeAccounting = isPlatformAdmin || (active && [
-            'finance', 'church_admin', 'admin'
-        ].includes(role));
+        // Legacy profile roles remain supported. New finance assignments use
+        // church_financial_user_roles and must also expose the Accounting link.
+        // Every seeded financial role includes accounting.accounts.read.
+        const canSeeAccounting = isPlatformAdmin || (active && (
+            ['finance', 'church_admin', 'admin'].includes(role) ||
+            canAccessAccounting === true
+        ));
 
         const sections = [
             {
@@ -194,9 +198,9 @@ if (isPlatformAdmin) {
         }
     }
 
-    function render(profile, isPlatformAdmin, canManageChurchContent) {
+    function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting) {
         const file = currentFile();
-        const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent);
+        const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
         const shortcuts = [
             { href: 'feed.html', label: 'Home', icon: 'fa-house' },
             { href: 'sermons.html', label: 'Sermons', icon: 'fa-book-bible' },
@@ -371,6 +375,7 @@ if (isPlatformAdmin) {
         let profile = null;
         let isPlatformAdmin = false;
         let canManageChurchContent = false;
+        let canAccessAccounting = false;
 
         try {
             let attempts = 0;
@@ -399,13 +404,30 @@ if (isPlatformAdmin) {
                     isPlatformAdmin = !adminError && adminResult === true;
 
                     if (profile?.church_id && isActiveProfile(profile) && !isPlatformAdmin) {
-                        const { data: managerResult, error: managerError } = await client.rpc(
-                            'can_manage_church_content', { p_church_id: profile.church_id }
-                        );
+                        const [
+                            { data: managerResult, error: managerError },
+                            { data: accountingResult, error: accountingError }
+                        ] = await Promise.all([
+                            client.rpc('can_manage_church_content', {
+                                p_church_id: profile.church_id
+                            }),
+                            client.rpc('has_church_financial_permission', {
+                                p_church_id: profile.church_id,
+                                p_permission_key: 'accounting.accounts.read'
+                            })
+                        ]);
+
                         if (managerError) {
                             console.warn('Church-management navigation check failed:', managerError);
                         } else {
                             canManageChurchContent = managerResult === true;
+                        }
+
+                        if (accountingError) {
+                            // Preserve legacy navigation while failing closed for new assignments.
+                            console.warn('Assigned financial-role navigation check failed:', accountingError);
+                        } else {
+                            canAccessAccounting = accountingResult === true;
                         }
                     } else {
                         canManageChurchContent = isPlatformAdmin;
@@ -416,7 +438,7 @@ if (isPlatformAdmin) {
             console.warn('Workspace navigation initialized with restricted menu:', error);
         }
 
-        render(profile, isPlatformAdmin, canManageChurchContent);
+        render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
 
     if (document.readyState === 'loading') {
