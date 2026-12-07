@@ -10,6 +10,8 @@ test('paid event cards provide a church Finance contact and category-specific im
   assert.match(source, /function getEventImageUrl\(eventRecord\)/);
   assert.match(source, /function buildFinanceContactUrl\(eventRecord/);
   assert.match(source, /Contact Finance/);
+  assert.match(source, /evt\.church_id === currentUserProfile\.church_id/);
+  assert.match(source, /contact\.hidden = !canContactChurchFinance/);
   assert.equal((source.match(/getEventImageUrl\(evt\)/g) || []).length, 2);
   assert.doesNotMatch(source, /photo-1511632765486-a01980e01a18/);
 });
@@ -40,6 +42,9 @@ test('Finance contact RPC is limited to the member own church and active assigne
   assert.match(sql, /ur\.revoked_at IS NULL/);
   assert.match(sql, /c\.status = 'approved'/);
   assert.match(sql, /can_access_direct_message/);
+  assert.match(sql, /get_event_ticket_finance_contact/);
+  assert.match(sql, /p_merchant_reference/);
+  assert.match(sql, /order_church_id/);
   assert.match(sql, /REVOKE ALL[\s\S]*FROM PUBLIC, anon/);
   assert.match(sql, /GRANT EXECUTE[\s\S]*TO authenticated/);
   const chat = read('chat.html');
@@ -49,6 +54,7 @@ test('Finance contact RPC is limited to the member own church and active assigne
 test('payment status page offers Finance contact for payment exceptions using only a reference suffix', () => {
   const source = read('event-payment-success.html');
   assert.match(source, /finance-contact-link/);
+  assert.match(source, /get_event_ticket_finance_contact/);
   assert.match(source, /merchantReference\.slice\(-8\)/);
   assert.match(source, /Contact Financial Officer/);
 });
