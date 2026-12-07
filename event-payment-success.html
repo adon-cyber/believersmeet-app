@@ -66,18 +66,36 @@
 
     let busy = false;
 
-    function showFinanceContact(message) {
-        if (!financeContactLink) return;
-        const referenceHint = /^BM-TICKET-[0-9a-f-]{36}$/i.test(merchantReference)
-            ? ` Ticket reference ending ${merchantReference.slice(-8)}.`
-            : '';
-        const params = new URLSearchParams({
-            department: 'finance',
-            prefill: `Hello. I need help with an event ticket payment.${referenceHint} Please review the payment status and ticket issuance for my church.`
-        });
-        financeContactLink.href = `chat.html?${params.toString()}`;
-        financeContactLink.hidden = false;
-        if (message) financeContactLink.title = message;
+    async function showFinanceContact(message) {
+        if (!financeContactLink || !window.sbClient || !validInputs()) return;
+        try {
+            const { data: contacts, error } = await window.sbClient.rpc(
+                'get_event_ticket_finance_contact',
+                { p_merchant_reference: merchantReference }
+            );
+            if (error) throw error;
+
+            const financeContact = Array.isArray(contacts) ? contacts[0] : null;
+            if (!financeContact?.id) {
+                // No same-church direct-message permission or no active assigned officer.
+                // Never route a member to a finance officer from the wrong church.
+                financeContactLink.hidden = true;
+                return;
+            }
+
+            const referenceHint = ` Ticket reference ending ${merchantReference.slice(-8)}.`;
+            const params = new URLSearchParams({
+                user: financeContact.id,
+                department: 'finance',
+                prefill: `Hello. I need help with an event ticket payment.${referenceHint} Please review the payment status and ticket issuance.`
+            });
+            financeContactLink.href = `chat.html?${params.toString()}`;
+            financeContactLink.hidden = false;
+            if (message) financeContactLink.title = message;
+        } catch (error) {
+            console.warn('[event-payment-success] authorised Finance contact unavailable:', error?.message || error);
+            financeContactLink.hidden = true;
+        }
     }
 
     function showStatus(title, message, tone) {
@@ -166,7 +184,7 @@
                     result?.error || 'BelieversMeet could not finish checking this payment. Do not pay again; retry the status check or contact the church.',
                     verified ? '' : 'error'
                 );
-                showFinanceContact('Contact your church Finance Officer about this payment.');
+                await await showFinanceContact('Contact the receiving church Finance Officer about this payment.');
                 return;
             }
 
@@ -185,14 +203,14 @@
                     'Your payment is complete, but ticket registration needs additional processing. Do not pay again. The church can review the ticket fulfilment status.',
                     ''
                 );
-                showFinanceContact('Your payment is complete. Contact the church Finance Officer about ticket issuance.');
+                await showFinanceContact('Your payment is complete. Contact the receiving church Finance Officer about ticket issuance.');
             } else if (paymentStatus === 'PENDING') {
                 showStatus(
                     'Payment is still pending',
                     'Pesapal has not yet confirmed the payment. Do not pay again. You can check the status again later.',
                     ''
                 );
-                showFinanceContact('Contact Finance if this payment remains pending.');
+                await showFinanceContact('Contact the receiving church Finance Officer if this payment remains pending.');
             } else if (paymentStatus === 'REVERSED' || ticketStatus === 'REVOKED') {
                 showStatus(
                     'Payment reversed — ticket revoked',
@@ -201,7 +219,7 @@
                         : 'The payment provider reports a reversal. The ticket is no longer valid. Please contact the receiving church for settlement and refund guidance.',
                     'error'
                 );
-                showFinanceContact('Contact the receiving church Finance Officer about the reversal.');
+                await showFinanceContact('Contact the receiving church Finance Officer about the reversal.');
             } else if (paymentStatus === 'FAILED') {
                 showStatus(
                     'Payment failed',
@@ -222,7 +240,7 @@
                 error?.message || 'Try checking the payment status again. Do not submit another payment.',
                 'error'
             );
-            showFinanceContact('Contact the receiving church Finance Officer about this payment.');
+            await showFinanceContact('Contact the receiving church Finance Officer about this payment.');
         } finally {
             busy = false;
             retryButton.disabled = false;
