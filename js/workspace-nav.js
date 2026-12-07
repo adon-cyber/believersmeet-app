@@ -78,7 +78,7 @@
                 ]
             },
             {
-                label: 'Giving & Finance', icon: 'fa-wallet', open: false,
+                label: 'Giving & Finance', icon: 'fa-wallet', open: canSeeAccounting,
                 items: [
                     { href: 'giving.html', label: 'Giving', icon: 'fa-hand-holding-heart' },
                     { href: 'giving-history.html', label: 'Giving History', icon: 'fa-receipt' },
