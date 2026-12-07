@@ -10,6 +10,8 @@ test('paid event cards provide a church Finance contact and category-specific im
   assert.match(source, /function getEventImageUrl\(eventRecord\)/);
   assert.match(source, /function buildFinanceContactUrl\(eventRecord/);
   assert.match(source, /Contact Finance/);
+  assert.match(source, /const canContactChurchFinance = pricingType === 'paid' && Boolean\(evt\.id && evt\.church_id\)/);
+  assert.match(source, /pricingType === 'paid' && canContactChurchFinance/);
   assert.match(source, /event_id: String\(eventRecord\?\.id \|\| ''\)/);
   assert.equal((source.match(/getEventImageUrl\(evt\)/g) || []).length, 2);
   assert.doesNotMatch(source, /photo-1511632765486-a01980e01a18/);
