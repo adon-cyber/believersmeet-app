@@ -964,7 +964,7 @@
         } else if (deptParam === 'finance') {
             try {
                 const { data: financeContacts, error } =
-                    await window.sbClient.rpc('get_my_church_finance_contact');
+                    await window.sbClient.rpc('get_assigned_church_finance_contact');
 
                 if (error) throw error;
 
