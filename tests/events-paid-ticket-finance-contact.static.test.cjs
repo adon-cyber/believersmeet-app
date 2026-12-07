@@ -91,6 +91,15 @@ test('cross-church exception is limited to Finance messages and event/ticket rel
   assert.match(sql, /contact\.church_id = lt\.church_id OR lt\.is_event_support/);
 });
 
+test('assigned financial-role holders can discover Accounting in the shared workspace navigation', () => {
+  const nav = read('js/workspace-nav.js');
+  assert.match(nav, /has_church_financial_permission/);
+  assert.match(nav, /p_permission_key: 'accounting\.accounts\.read'/);
+  assert.match(nav, /canAccessAccounting === true/);
+  assert.match(nav, /open: canSeeAccounting/);
+  assert.match(nav, /\['finance', 'church_admin', 'admin'\]\.includes\(role\)/);
+});
+
 test('Church Admin role assignment is audited, reasoned, and not granted to Finance staff', () => {
   const page = read('accounting-team.html');
   const roleMigration = read('supabase/migrations/20261127190000_church_admin_managed_financial_roles.sql');
