@@ -74,16 +74,12 @@ AS $function$
         AND EXISTS (
             SELECT 1
               FROM public.profiles AS sender
-              INNER JOIN public.churches AS sender_church ON sender_church.id = sender.church_id
               INNER JOIN public.profiles AS receiver ON receiver.id = p_receiver_id
-              INNER JOIN public.churches AS receiver_church ON receiver_church.id = receiver.church_id
              WHERE sender.id = p_sender_id
                AND sender.status = 'active'
                AND COALESCE(sender.is_blocked, false) = false
-               AND sender_church.status = 'approved'
                AND receiver.status = 'active'
                AND COALESCE(receiver.is_blocked, false) = false
-               AND receiver_church.status = 'approved'
                AND NOT EXISTS (
                     SELECT 1
                       FROM public.blocks AS b
@@ -91,10 +87,14 @@ AS $function$
                         OR (b.blocker_id = p_receiver_id AND b.blocked_id = p_sender_id)
                )
                AND (
-                    -- Buyer is the sender; receiving Finance Officer is the receiver.
+                    -- Buyer is the sender; the receiver is an assigned officer
+                    -- of the paid event's revenue-recipient church.
                     EXISTS (
                         SELECT 1
                           FROM public.events AS e
+                          INNER JOIN public.churches AS finance_church
+                            ON finance_church.id = e.church_id
+                           AND finance_church.status = 'approved'
                          WHERE e.church_id = receiver.church_id
                            AND e.pricing_type = 'paid'
                            AND e.ticket_price IS NOT NULL
@@ -110,9 +110,19 @@ AS $function$
                                    AND r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
                            )
                            AND (
-                                sender.church_id = e.church_id
-                                OR sender.church_id = e.host_church_id
-                                OR e.invited_church_ids @> ARRAY[sender.church_id]
+                                (
+                                    sender.church_id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1 FROM public.churches AS buyer_church
+                                         WHERE buyer_church.id = sender.church_id
+                                           AND buyer_church.status = 'approved'
+                                    )
+                                    AND (
+                                        e.church_id = sender.church_id
+                                        OR e.host_church_id = sender.church_id
+                                        OR e.invited_church_ids @> ARRAY[sender.church_id]
+                                    )
+                                )
                                 OR EXISTS (
                                     SELECT 1
                                       FROM public.event_invitations AS ei
@@ -130,10 +140,13 @@ AS $function$
                            )
                     )
                     OR
-                    -- Finance Officer is the sender; the buyer is the receiver.
+                    -- Finance Officer is the sender; the receiver is the buyer.
                     EXISTS (
                         SELECT 1
                           FROM public.events AS e
+                          INNER JOIN public.churches AS finance_church
+                            ON finance_church.id = e.church_id
+                           AND finance_church.status = 'approved'
                          WHERE e.church_id = sender.church_id
                            AND e.pricing_type = 'paid'
                            AND e.ticket_price IS NOT NULL
@@ -149,9 +162,19 @@ AS $function$
                                    AND r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
                            )
                            AND (
-                                receiver.church_id = e.church_id
-                                OR receiver.church_id = e.host_church_id
-                                OR e.invited_church_ids @> ARRAY[receiver.church_id]
+                                (
+                                    receiver.church_id IS NOT NULL
+                                    AND EXISTS (
+                                        SELECT 1 FROM public.churches AS buyer_church
+                                         WHERE buyer_church.id = receiver.church_id
+                                           AND buyer_church.status = 'approved'
+                                    )
+                                    AND (
+                                        e.church_id = receiver.church_id
+                                        OR e.host_church_id = receiver.church_id
+                                        OR e.invited_church_ids @> ARRAY[receiver.church_id]
+                                    )
+                                )
                                 OR EXISTS (
                                     SELECT 1
                                       FROM public.event_invitations AS ei
@@ -196,25 +219,7 @@ AS $function$
            AND e.ticket_price IS NOT NULL
            AND e.ticket_price > 0
            AND e.church_id IS NOT NULL
-           AND (
-                EXISTS (
-                    SELECT 1
-                      FROM public.profiles AS viewer
-                     WHERE viewer.id = actor.id
-                       AND (
-                            e.church_id = viewer.church_id
-                            OR e.host_church_id = viewer.church_id
-                            OR e.invited_church_ids @> ARRAY[viewer.church_id]
-                       )
-                )
-                OR EXISTS (
-                    SELECT 1
-                      FROM public.event_invitations AS ei
-                     WHERE ei.event_id = e.id
-                       AND ei.member_id = actor.id
-                       AND ei.status = 'invited'
-                )
-           )
+           AND public.can_view_event(e.id)
     ),
     candidates AS (
         SELECT contact.id, contact.full_name,
