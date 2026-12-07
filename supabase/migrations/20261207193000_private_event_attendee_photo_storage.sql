@@ -84,15 +84,13 @@ BEGIN
     v_event_id := v_parts[1]::UUID;
 
     RETURN public.can_manage_event(v_event_id)
-        OR (
-            v_parts[2] = auth.uid()::TEXT
-            AND EXISTS (
-                SELECT 1
-                  FROM public.event_registrations AS r
-                 WHERE r.event_id = v_event_id
-                   AND r.profile_id = auth.uid()
-                   AND public.is_current_user_active()
-            )
+        OR EXISTS (
+            SELECT 1
+              FROM public.event_registrations AS r
+             WHERE r.event_id = v_event_id
+               AND r.profile_id = auth.uid()
+               AND r.photo_url = 'storage:event-attendee-photos/' || p_object_name
+               AND public.is_current_user_active()
         );
 EXCEPTION
     WHEN invalid_text_representation THEN
