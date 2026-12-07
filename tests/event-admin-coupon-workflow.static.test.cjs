@@ -57,7 +57,7 @@ test('attendee photos are private and restricted by event manager or registratio
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.can_read_event_attendee_photo/);
   assert.match(sql, /public\.can_manage_event\(v_event_id\)/);
   assert.match(sql, /r\.profile_id = auth\.uid\(\)/);
-  assert.match(sql, /v_parts\[2\] = auth\.uid\(\)::TEXT/);
+  assert.match(sql, /r\.photo_url = 'storage:event-attendee-photos\/' \|\| p_object_name/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_upload/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_read/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_delete/);
