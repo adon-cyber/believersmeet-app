@@ -1,0 +1,232 @@
+/* BelieversMeet — Administration workspace UI
+   Scoped visual layer only. Existing application behaviour is retained. */
+
+body.bm-admin-console,
+body.bm-super-admin-console {
+    min-height: 100vh;
+    background: #f1f3f8 !important;
+    background-image: none !important;
+    color: #111827 !important;
+}
+
+body.bm-admin-console main,
+body.bm-super-admin-console main {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-bottom: 3rem;
+}
+
+body.bm-admin-console .bm-page-hero--admin,
+body.bm-super-admin-console .bm-page-hero--admin {
+    border-radius: 1.25rem;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .10);
+}
+
+/* Admin Console navigation tabs */
+
+.bm-admin-console #admin-tabs:not(.hidden) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding: .65rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+}
+
+.bm-admin-console #admin-tabs button {
+    padding: .65rem .9rem;
+    border: 0 !important;
+    border-radius: .7rem;
+    color: #4b5563 !important;
+    font-weight: 600;
+    white-space: normal;
+    transition: background .15s ease, color .15s ease;
+}
+
+.bm-admin-console #admin-tabs button:hover {
+    background: #f3f4f6;
+    color: #1d4ed8 !important;
+}
+
+.bm-admin-console #admin-tabs button.border-blue-500 {
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    box-shadow: inset 0 0 0 1px #bfdbfe;
+}
+
+/* Admin content cards */
+
+.bm-admin-console .bg-slate-800\/60,
+.bm-admin-console .bg-slate-800\/50 {
+    background: #fff !important;
+    border-color: #e5e7eb !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .045);
+    backdrop-filter: none;
+}
+
+.bm-admin-console .bg-slate-800\/60 .text-slate-100,
+.bm-admin-console .bg-slate-800\/60 .text-slate-200,
+.bm-admin-console .bg-slate-800\/60 .text-slate-300,
+.bm-admin-console .bg-slate-800\/50 .text-slate-100,
+.bm-admin-console .bg-slate-800\/50 .text-slate-200,
+.bm-admin-console .bg-slate-800\/50 .text-slate-300 {
+    color: #374151 !important;
+}
+
+.bm-admin-console .bg-slate-800\/60 .text-slate-400,
+.bm-admin-console .bg-slate-800\/50 .text-slate-400,
+.bm-admin-console .bg-slate-800\/60 .text-slate-500,
+.bm-admin-console .bg-slate-800\/50 .text-slate-500 {
+    color: #6b7280 !important;
+}
+
+.bm-admin-console .border-slate-700,
+.bm-admin-console .border-slate-700\/70,
+.bm-admin-console .border-slate-800 {
+    border-color: #e5e7eb !important;
+}
+
+/* Fields, tables and focus states */
+
+.bm-admin-console input:not([type="checkbox"]):not([type="radio"]),
+.bm-admin-console select,
+.bm-admin-console textarea {
+    color: #111827 !important;
+    background-color: #fff !important;
+    border-color: #d1d5db !important;
+}
+
+.bm-admin-console input::placeholder,
+.bm-admin-console textarea::placeholder {
+    color: #9ca3af !important;
+}
+
+.bm-admin-console table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.bm-admin-console thead {
+    background: #f8fafc;
+}
+
+.bm-admin-console th {
+    color: #6b7280 !important;
+    font-weight: 700;
+    letter-spacing: .045em;
+}
+
+.bm-admin-console td {
+    color: #374151;
+}
+
+.bm-admin-console :where(button, input, select, textarea, a):focus-visible,
+.bm-super-admin-console :where(button, input, select, textarea, a):focus-visible {
+    outline: 2px solid #2563eb !important;
+    outline-offset: 3px !important;
+}
+
+/* Preserve the existing dark-blue branded join-code hero. */
+.bm-admin-console #global-admin-view > div:first-child {
+    border-radius: 1.25rem;
+}
+
+/* Super Admin — remove photographic backdrop and refine section navigation. */
+
+body.bm-super-admin-console > nav[aria-label="Super Admin navigation"] {
+    top: var(--bm-workspace-topbar-height, 76px) !important;
+    z-index: 1050 !important;
+    background: #fff !important;
+    border-bottom: 1px solid #e5e7eb !important;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .04) !important;
+}
+
+.bm-super-admin-console > nav[aria-label="Super Admin navigation"] a {
+    color: #374151 !important;
+}
+
+.bm-super-admin-console > nav[aria-label="Super Admin navigation"] a:hover {
+    color: #1d4ed8 !important;
+}
+
+.bm-super-admin-console .super-admin-nav-dropdown > summary {
+    color: #fff !important;
+    background: #1e40af !important;
+    border-radius: .75rem;
+    padding: .65rem 1rem;
+}
+
+.bm-super-admin-console .super-admin-dropdown-menu {
+    border: 1px solid #e5e7eb;
+    border-radius: .85rem;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .12);
+}
+
+.bm-super-admin-console #super-admin-dashboard > div:first-child {
+    border-radius: 1.25rem;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .10);
+}
+
+.bm-super-admin-console #super-admin-dashboard > section,
+.bm-super-admin-console #super-admin-dashboard > div > #super-admin-users-section,
+.bm-super-admin-console #super-admin-dashboard > div > #super-admin-churches-section {
+    border-color: #e5e7eb;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .045);
+}
+
+.bm-super-admin-console table {
+    width: 100%;
+}
+
+.bm-super-admin-console th {
+    white-space: nowrap;
+    color: #6b7280;
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.bm-super-admin-console td {
+    color: #374151;
+}
+
+.bm-super-admin-console input,
+.bm-super-admin-console select,
+.bm-super-admin-console textarea {
+    max-width: 100%;
+}
+
+.bm-super-admin-console #trial-extension-modal {
+    padding: 1rem;
+}
+
+@media (max-width: 767px) {
+    .bm-admin-console main,
+    .bm-super-admin-console main {
+        padding-top: 1.25rem;
+        padding-inline: 1rem;
+    }
+
+    .bm-admin-console #admin-tabs:not(.hidden) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bm-admin-console #admin-tabs button {
+        text-align: left;
+        min-height: 44px;
+    }
+
+    .bm-super-admin-console > nav[aria-label="Super Admin navigation"] {
+        position: relative !important;
+        top: auto !important;
+    }
+
+    .bm-super-admin-console #super-admin-dashboard > div:first-child {
+        padding: 1.25rem;
+    }
+}

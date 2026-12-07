@@ -56,7 +56,7 @@
             {
                 label: 'Church Community', icon: 'fa-users', open: true,
                 items: [
-                    { href: 'directory.html', label: 'People', icon: 'fa-user-group' },
+                    { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
                     { href: 'chat.html', label: 'Inbox', icon: 'fa-envelope' },
                     { href: 'groups.html', label: 'Groups', icon: 'fa-people-group' },
                     { href: 'events.html', label: 'Events', icon: 'fa-calendar-days' }
@@ -200,7 +200,7 @@ if (isPlatformAdmin) {
         const shortcuts = [
             { href: 'feed.html', label: 'Home', icon: 'fa-house' },
             { href: 'sermons.html', label: 'Sermons', icon: 'fa-book-bible' },
-            { href: 'directory.html', label: 'People', icon: 'fa-user-group' },
+            { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
             { href: 'events.html', label: 'Events', icon: 'fa-bolt' }
         ];
         const allItems = sections.flatMap(section => section.items);
