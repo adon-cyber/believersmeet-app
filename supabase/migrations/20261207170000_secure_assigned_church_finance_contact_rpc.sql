@@ -4,6 +4,114 @@
 
 BEGIN;
 
+-- Financial assignments must also grant the Finance inbox and same-church
+-- Finance-department messaging. This remains separate from ordinary chat.
+CREATE OR REPLACE FUNCTION public.can_access_church_finance_inbox()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT
+        auth.uid() IS NOT NULL
+        AND EXISTS (
+            SELECT 1
+              FROM public.profiles AS p
+              INNER JOIN public.churches AS ch ON ch.id = p.church_id
+             WHERE p.id = auth.uid()
+               AND p.status = 'active'
+               AND COALESCE(p.is_blocked, false) = false
+               AND ch.status = 'approved'
+               AND (
+                    p.role IN ('finance', 'church_admin')
+                    OR EXISTS (
+                        SELECT 1
+                          FROM public.church_financial_user_roles AS ur
+                          INNER JOIN public.church_financial_roles AS r
+                            ON r.id = ur.role_id
+                         WHERE ur.church_id = p.church_id
+                           AND ur.user_id = p.id
+                           AND ur.revoked_at IS NULL
+                           AND r.is_active IS TRUE
+                           AND r.role_code IN (
+                               'finance_administrator',
+                               'treasurer',
+                               'accountant',
+                               'financial_approver'
+                           )
+                    )
+               )
+        );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.can_access_finance_message(
+    p_sender_id UUID,
+    p_receiver_id UUID,
+    p_legacy_recipient_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT
+        auth.uid() IS NOT NULL
+        AND p_sender_id IS NOT NULL
+        AND p_receiver_id IS NOT NULL
+        AND p_sender_id <> p_receiver_id
+        AND auth.uid() IN (p_sender_id, p_receiver_id)
+        AND (
+            p_legacy_recipient_id IS NULL
+            OR p_legacy_recipient_id = p_receiver_id
+        )
+        AND EXISTS (
+            SELECT 1
+              FROM public.profiles AS sender
+              INNER JOIN public.churches AS sender_church
+                ON sender_church.id = sender.church_id
+              INNER JOIN public.profiles AS receiver
+                ON receiver.id = p_receiver_id
+              INNER JOIN public.churches AS receiver_church
+                ON receiver_church.id = receiver.church_id
+             WHERE sender.id = p_sender_id
+               AND sender.status = 'active'
+               AND COALESCE(sender.is_blocked, false) = false
+               AND sender_church.status = 'approved'
+               AND receiver.status = 'active'
+               AND COALESCE(receiver.is_blocked, false) = false
+               AND receiver_church.status = 'approved'
+               AND sender.church_id = receiver.church_id
+               AND (
+                    sender.role IN ('finance', 'church_admin')
+                    OR receiver.role IN ('finance', 'church_admin')
+                    OR EXISTS (
+                        SELECT 1
+                          FROM public.church_financial_user_roles AS ur
+                          INNER JOIN public.church_financial_roles AS r
+                            ON r.id = ur.role_id
+                         WHERE ur.church_id = sender.church_id
+                           AND ur.user_id IN (sender.id, receiver.id)
+                           AND ur.revoked_at IS NULL
+                           AND r.is_active IS TRUE
+                           AND r.role_code IN (
+                               'finance_administrator',
+                               'treasurer',
+                               'accountant',
+                               'financial_approver'
+                           )
+                    )
+               )
+               AND NOT EXISTS (
+                    SELECT 1
+                      FROM public.blocks AS b
+                     WHERE (b.blocker_id = p_sender_id AND b.blocked_id = p_receiver_id)
+                        OR (b.blocker_id = p_receiver_id AND b.blocked_id = p_sender_id)
+               )
+        );
+$function$;
+
 -- A member's default Finance contact remains an assigned officer of their own church.
 CREATE OR REPLACE FUNCTION public.get_assigned_church_finance_contact()
 RETURNS TABLE (id UUID, full_name TEXT)
@@ -39,10 +147,9 @@ AS $function$
           INNER JOIN public.profiles AS contact
             ON contact.id = ur.user_id AND contact.church_id = actor.church_id
          WHERE r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
-           AND contact.role IN ('finance', 'church_admin')
            AND contact.status = 'active'
            AND COALESCE(contact.is_blocked, false) = false
-           AND public.can_access_direct_message(actor.id, contact.id)
+           AND public.can_access_finance_message(actor.id, contact.id, contact.id)
     )
     SELECT candidates.id, candidates.full_name
       FROM candidates
@@ -243,7 +350,6 @@ AS $function$
           INNER JOIN public.profiles AS contact
             ON contact.id = ur.user_id AND contact.church_id = e.church_id
          WHERE r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
-           AND contact.role IN ('finance', 'church_admin')
            AND contact.status = 'active'
            AND COALESCE(contact.is_blocked, false) = false
            AND public.can_access_event_finance_message(actor.id, contact.id, contact.id)
@@ -294,7 +400,6 @@ AS $function$
           INNER JOIN public.profiles AS contact
             ON contact.id = ur.user_id AND contact.church_id = actor.order_church_id
          WHERE r.role_code IN ('finance_administrator', 'treasurer', 'accountant', 'financial_approver')
-           AND contact.role IN ('finance', 'church_admin')
            AND contact.status = 'active'
            AND COALESCE(contact.is_blocked, false) = false
            AND public.can_access_event_finance_message(actor.id, contact.id, contact.id)
@@ -492,6 +597,7 @@ AS $function$
            AND p.status = 'active'
            AND COALESCE(p.is_blocked, false) = false
            AND ch.status = 'approved'
+           AND public.can_access_church_finance_inbox()
     ),
     candidate_messages AS (
         SELECT
@@ -553,6 +659,10 @@ AS $function$
     ORDER BY lt.created_at DESC NULLS LAST;
 $function$;
 
+REVOKE ALL ON FUNCTION public.can_access_church_finance_inbox() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_access_church_finance_inbox() TO authenticated;
+REVOKE ALL ON FUNCTION public.can_access_finance_message(UUID, UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_access_finance_message(UUID, UUID, UUID) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_assigned_church_finance_contact() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_assigned_church_finance_contact() TO authenticated;
 REVOKE ALL ON FUNCTION public.can_access_event_finance_message(UUID, UUID, UUID) FROM PUBLIC, anon;
