@@ -528,7 +528,7 @@
             alert(error.message || 'Could not send the connection request.');
         }
     }
-    async function selectUser(userId, departmentOverride = null) {
+    async function selectUser(userId, departmentOverride = null, eventFinanceContext = null) {
         if (!userId || !currentUser || !window.sbClient) return;
         const selectionVersion = ++conversationSelectionVersion;
 
@@ -552,7 +552,11 @@
             Boolean(currentUser?.church_id) &&
             profile.church_id === currentUser.church_id;
 
-        if (!sameChurchMember && profile.connection_status !== 'accepted') {
+        const eventFinanceAuthorized = departmentOverride === 'finance' && Boolean(
+            eventFinanceContext?.eventId || eventFinanceContext?.ticketReference
+        );
+
+        if (!sameChurchMember && profile.connection_status !== 'accepted' && !eventFinanceAuthorized) {
             alert("Cross-church messaging requires an accepted connection first.");
             await loadUserDirectory();
             return;
@@ -586,7 +590,20 @@
         activeDepartment = dept;
         
         if (dept === 'finance') {
-            window.history.pushState({}, '', `?user=${userId}&department=finance`);
+            const route = new URLSearchParams({
+                user: userId,
+                department: 'finance'
+            });
+            if (eventFinanceContext?.eventId) {
+                route.set('event_id', eventFinanceContext.eventId);
+            }
+            if (eventFinanceContext?.ticketReference) {
+                route.set('ticket_ref', eventFinanceContext.ticketReference);
+            }
+            if (eventFinanceContext?.prefill) {
+                route.set('prefill', eventFinanceContext.prefill);
+            }
+            window.history.pushState({}, '', `?${route.toString()}`);
         } else {
             window.history.pushState({}, '', `?user=${userId}`);
         }
@@ -936,9 +953,19 @@
         currentUser = { ...user, role: profile?.role, church_id: profile?.church_id };
         window.believersMeetCurrentUser = currentUser;
 
-        // Show finance tab if user has finance or admin/super_admin role
+        // Legacy Finance profiles keep their existing inbox access. New finance
+        // staff receive access through an active church financial-role assignment.
         const financeBtn = document.getElementById('tab-finance-inquiries');
-        if (financeBtn && currentUser && ['finance', 'church_admin', 'admin', 'super_admin'].includes(currentUser.role)) {
+        let canViewFinanceInbox = ['finance', 'church_admin'].includes(currentUser?.role);
+        try {
+            const { data: financeInboxAllowed, error: financeInboxError } =
+                await window.sbClient.rpc('can_access_church_finance_inbox');
+            if (financeInboxError) throw financeInboxError;
+            canViewFinanceInbox = canViewFinanceInbox || financeInboxAllowed === true;
+        } catch (error) {
+            console.warn('Finance inbox role check unavailable; using legacy Finance profile access only:', error?.message || error);
+        }
+        if (financeBtn && canViewFinanceInbox) {
             financeBtn.classList.remove('hidden');
         }
 
@@ -951,12 +978,34 @@
         const prefillParam = urlParams.get('prefill');
         const deptParam = urlParams.get('department');
         const financeEventId = urlParams.get('event_id');
+        const financeTicketReference = urlParams.get('ticket_ref');
 
-        if (initialUserId) {
-            await selectUser(
-                initialUserId,
-                deptParam === 'finance' ? 'finance' : null
-            );
+        if (deptParam === 'finance' && financeTicketReference) {
+            try {
+                const { data: financeContacts, error } = await window.sbClient.rpc(
+                    'get_event_ticket_finance_contact',
+                    { p_merchant_reference: financeTicketReference }
+                );
+                if (error) throw error;
+
+                const financeContact = financeContacts?.[0];
+                if (financeContact?.id && (!initialUserId || initialUserId === financeContact.id)) {
+                    await selectUser(financeContact.id, 'finance', {
+                        ticketReference: financeTicketReference,
+                        prefill: prefillParam
+                    });
+                } else {
+                    alert('The receiving church Finance Officer could not be verified for this ticket. Please contact the church through its published support channel.');
+                    applyResponsiveLayout();
+                }
+            } catch (error) {
+                console.error('Unable to load ticket Finance contact:', error);
+                const missingRpc = error?.code === 'PGRST202' || /get_event_ticket_finance_contact|schema cache/i.test(String(error?.message || ''));
+                alert(missingRpc
+                    ? 'The event Finance contact service has not yet been installed on this Staging database. No new payment has been started.'
+                    : 'Could not verify the receiving church Finance contact for this ticket. Please try again.');
+                applyResponsiveLayout();
+            }
         } else if (deptParam === 'finance' && financeEventId) {
             try {
                 const { data: financeContacts, error } = await window.sbClient.rpc(
@@ -966,20 +1015,31 @@
                 if (error) throw error;
 
                 const financeContact = financeContacts?.[0];
-                if (financeContact?.id) {
-                    await selectUser(financeContact.id, 'finance');
+                if (financeContact?.id && (!initialUserId || initialUserId === financeContact.id)) {
+                    await selectUser(financeContact.id, 'finance', {
+                        eventId: financeEventId,
+                        prefill: prefillParam
+                    });
                 } else {
-                    alert('The receiving church has no active assigned Finance Officer available for this event.');
+                    alert('The receiving church Finance Officer could not be verified for this event.');
                     applyResponsiveLayout();
                 }
             } catch (error) {
                 console.error('Unable to load event Finance contact:', error);
-                alert('Could not open the event Finance conversation. Please try again.');
+                const missingRpc = error?.code === 'PGRST202' || /get_event_finance_contact|schema cache/i.test(String(error?.message || ''));
+                alert(missingRpc
+                    ? 'The event Finance contact service has not yet been installed on this Staging database. No new payment has been started.'
+                    : 'Could not open the event Finance conversation. Please try again.');
                 applyResponsiveLayout();
             }
+        } else if (initialUserId) {
+            await selectUser(
+                initialUserId,
+                deptParam === 'finance' ? 'finance' : null
+            );
         } else if (
             deptParam === 'finance' &&
-            ['finance', 'admin', 'super_admin'].includes(currentUser.role)
+            ['finance', 'church_admin'].includes(currentUser.role)
         ) {
             switchTab('finance');
         } else if (deptParam === 'finance') {
