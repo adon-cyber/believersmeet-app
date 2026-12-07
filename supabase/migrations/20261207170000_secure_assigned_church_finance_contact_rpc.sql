@@ -304,6 +304,53 @@ AS $function$
      LIMIT 1;
 $function$;
 
+-- Resolve an event Finance contact in chat even for a personally invited buyer
+-- who has no church-directory entry. The event-specific authorization helper
+-- still validates the paid event, assigned officer, invitation/order and blocks.
+CREATE OR REPLACE FUNCTION public.get_chat_contact(p_user_id UUID)
+RETURNS TABLE (
+    id UUID,
+    full_name TEXT,
+    church_id UUID,
+    is_verified BOOLEAN,
+    avatar_url TEXT,
+    connection_id UUID,
+    connection_status TEXT,
+    connection_requester_id UUID
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT d.*
+      FROM public.get_chat_directory(true) AS d
+     WHERE d.id = p_user_id
+
+    UNION ALL
+
+    SELECT d.*
+      FROM public.get_chat_directory(false) AS d
+     WHERE d.id = p_user_id
+
+    UNION ALL
+
+    SELECT
+        contact.id,
+        contact.full_name,
+        contact.church_id,
+        contact.is_verified,
+        contact.avatar_url,
+        NULL::UUID AS connection_id,
+        NULL::TEXT AS connection_status,
+        NULL::UUID AS connection_requester_id
+      FROM public.profiles AS contact
+     WHERE contact.id = p_user_id
+       AND public.can_access_event_finance_message(auth.uid(), contact.id, contact.id)
+
+    LIMIT 1;
+$function$;
+
 -- Narrowly extend only Finance-department message authorization for paid-event
 -- buyers and the receiving church's currently assigned financial officers.
 DROP POLICY IF EXISTS direct_messages_insert_participants ON public.messages;
