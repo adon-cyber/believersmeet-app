@@ -24,7 +24,7 @@ test('coupon issuance remains server-authoritative and always sends zero for a F
   assert.match(html, /const isFree = true/);
   assert.match(html, /p_amount_paid: amountPaid/);
   assert.match(html, /p_is_free: isFree/);
-  assert.match(html, /exactly one, active, approved BelieversMeet account/);
+  assert.match(html, /exactly one active, approved BelieversMeet account/);
 });
 
 test('coupon codes are generated with browser cryptographic randomness', () => {
@@ -57,6 +57,7 @@ test('attendee photos are private and restricted by event manager or registratio
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.can_read_event_attendee_photo/);
   assert.match(sql, /public\.can_manage_event\(v_event_id\)/);
   assert.match(sql, /r\.profile_id = auth\.uid\(\)/);
+  assert.match(sql, /v_parts\[2\] = auth\.uid\(\)::TEXT/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_upload/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_read/);
   assert.match(sql, /CREATE POLICY event_attendee_photos_authorised_delete/);
