@@ -1617,8 +1617,10 @@ function renderFilteredEvents() {
         const country = document.getElementById('ticket-payer-country');
         const error = document.getElementById('ticket-checkout-error');
         const submit = document.getElementById('ticket-checkout-submit');
+        const contact = document.getElementById('ticket-checkout-contact-finance');
         const modal = document.getElementById('ticket-checkout-modal');
 
+        if (contact) contact.href = buildFinanceContactUrl(eventRecord, 'a question about purchasing or paying for a ticket');
         if (title) title.textContent = eventRecord.title || 'Event';
         if (price) price.textContent = formatTicketPrice(eventRecord);
         if (phone) phone.value = String(currentUserProfile?.phone || '');
