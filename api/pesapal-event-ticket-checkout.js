@@ -256,8 +256,27 @@ export default async function handler(req, res) {
         if (order.payment_status === 'COMPLETED' && order.ticket_status === 'ISSUED') {
             return res.status(200).json({ success: true, already_issued: true, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status });
         }
+        if (order.payment_status === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'Your payment is already confirmed, but ticket issuance is awaiting church finance/accounting review. Do not pay again. Contact the receiving church Finance Officer.'
+            });
+        }
         if (order.payment_status !== 'PENDING') {
-            return res.status(409).json({ success: false, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status, error: 'This ticket order is not available for checkout.' });
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'This ticket order is no longer payable. Contact the receiving church Finance Officer to review its payment status before taking any further action.'
+            });
         }
         if (order.pesapal_redirect_url) {
             return res.status(200).json({ success: true, existing_checkout: true, order_id: order.id, merchant_reference: order.merchant_reference, redirect_url: validateRedirectUrl(order.pesapal_redirect_url) });
