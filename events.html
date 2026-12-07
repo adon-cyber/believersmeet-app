@@ -1689,10 +1689,29 @@ function renderFilteredEvents() {
                 throw new Error('The checkout service returned an unreadable response. Do not submit another payment.');
             }
 
+            if (result?.already_issued === true) {
+                closeEventTicketCheckout();
+                showSuccessToast('Your payment is already confirmed and your event ticket has been issued.');
+                await loadEvents();
+                return;
+            }
+
             if (!response.ok || result?.success !== true) {
                 const message = result?.error || 'Ticket checkout could not be started.';
-                if (result?.checkout_submission_started) {
-                    throw new Error(`${message} The payment submission may already have reached Pesapal. Do not retry a new charge; check your payment status or contact the church.`);
+                if (result?.contact_finance === true || result?.checkout_submission_started === true) {
+                    if (errorBox) {
+                        errorBox.textContent = message + ' Do not make another payment.';
+                        errorBox.classList.remove('hidden');
+                    }
+                    const contact = document.getElementById('ticket-checkout-contact-finance');
+                    if (contact && selectedTicketEvent) {
+                        contact.href = buildFinanceContactUrl(selectedTicketEvent, 'help with an existing event ticket payment');
+                    }
+                    if (submit) {
+                        submit.disabled = true;
+                        submit.textContent = result?.payment_status === 'COMPLETED' ? 'Payment already recorded' : 'Payment check required';
+                    }
+                    return;
                 }
                 throw new Error(message);
             }
