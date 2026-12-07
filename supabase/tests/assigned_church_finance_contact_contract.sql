@@ -26,6 +26,44 @@ BEGIN
         RAISE EXCEPTION 'Own-church Finance contact resolver is missing identity or active-assignment checks.';
     END IF;
 
+    -- Active financial-role assignments must grant access to the Finance inbox.
+    SELECT pg_get_functiondef(p.oid), p.prosecdef
+      INTO v_definition, v_security_definer
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'can_access_church_finance_inbox'
+       AND pg_get_function_identity_arguments(p.oid) = '';
+
+    IF v_definition IS NULL OR NOT v_security_definer
+       OR position('auth.uid()' IN v_definition) = 0
+       OR position('church_financial_user_roles' IN v_definition) = 0
+       OR position('financial_approver' IN v_definition) = 0 THEN
+        RAISE EXCEPTION 'Finance inbox access must derive from the authenticated user active financial-role assignments.';
+    END IF;
+
+    IF has_function_privilege('anon', 'public.can_access_church_finance_inbox()', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Anonymous users must not execute Finance inbox access.';
+    END IF;
+    IF NOT has_function_privilege('authenticated', 'public.can_access_church_finance_inbox()', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Authenticated users must be able to check their Finance inbox access.';
+    END IF;
+
+    SELECT pg_get_functiondef(p.oid), p.prosecdef
+      INTO v_definition, v_security_definer
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'can_access_finance_message'
+       AND pg_get_function_identity_arguments(p.oid) =
+           'p_sender_id uuid, p_receiver_id uuid, p_legacy_recipient_id uuid';
+
+    IF v_definition IS NULL OR NOT v_security_definer
+       OR position('church_financial_user_roles' IN v_definition) = 0
+       OR position('sender.church_id = receiver.church_id' IN v_definition) = 0 THEN
+        RAISE EXCEPTION 'Same-church Finance messages must honor active financial-role assignments.';
+    END IF;
+
     -- Event Finance contact: visible paid event, assigned recipient-church officer.
     SELECT pg_get_functiondef(p.oid), p.prosecdef
       INTO v_definition, v_security_definer
