@@ -14,10 +14,12 @@ test('paid event cards provide a church Finance contact and category-specific im
   assert.doesNotMatch(source, /photo-1511632765486-a01980e01a18/);
 });
 
-test('ticket modal provides a Finance contact action', () => {
-  const source = read('events.html');
-  assert.match(source, /ticket-checkout-contact-finance/);
-  assert.match(source, /get_assigned_church_finance_contact/);
+test('ticket modal links members to the Finance inbox and the inbox resolves an assigned officer', () => {
+  const events = read('events.html');
+  const chat = read('chat.html');
+  assert.match(events, /ticket-checkout-contact-finance/);
+  assert.match(events, /buildFinanceContactUrl\(eventRecord/);
+  assert.match(chat, /get_assigned_church_finance_contact/);
 });
 
 test('completed payments are not presented as retryable checkout orders', () => {
