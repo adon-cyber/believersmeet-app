@@ -545,7 +545,7 @@
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
-            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records UGX 0 for a Free-event coupon. Paid tickets must go through verified checkout; an amount typed here can never prove payment.
+            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets must go through verified checkout; an amount typed here can never prove payment.
         </p>
         <div id="admin-coupon-pricing-status" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">
             Select an event you manage. Attendee details and coupon issuance will unlock only for an explicitly Free event.
@@ -583,7 +583,7 @@
                 <div class="space-y-2">
                     <input type="file" id="admin-attendee-photo-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="w-full p-2 border border-gray-300 rounded-xl text-xs bg-white file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
                     <input type="url" id="admin-attendee-photo-url" placeholder="Or enter Image URL (https://...)" autocomplete="url" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
-                    <p class="text-xs text-gray-500">Optional. JPEG, PNG or WebP only; maximum 5 MB. Uploaded photos are private and visible only to the attendee and authorised event managers.</p>
+                    <p class="text-xs text-gray-500">Optional. JPEG, PNG or WebP only; maximum 5 MB. Uploaded photos are private and visible only to the attendee and authorised event managers. HTTPS photo URLs remain hosted by the supplied website.</p>
                     <label class="flex items-start gap-2 text-xs text-gray-600">
                         <input type="checkbox" id="admin-photo-consent" class="mt-0.5 rounded border-gray-300">
                         <span>I confirm the attendee has authorised use of this photo on their admission pass.</span>
