@@ -957,11 +957,6 @@
                 initialUserId,
                 deptParam === 'finance' ? 'finance' : null
             );
-        } else if (
-            deptParam === 'finance' &&
-            ['finance', 'admin', 'super_admin'].includes(currentUser.role)
-        ) {
-            switchTab('finance');
         } else if (deptParam === 'finance' && financeEventId) {
             try {
                 const { data: financeContacts, error } = await window.sbClient.rpc(
@@ -982,6 +977,11 @@
                 alert('Could not open the event Finance conversation. Please try again.');
                 applyResponsiveLayout();
             }
+        } else if (
+            deptParam === 'finance' &&
+            ['finance', 'admin', 'super_admin'].includes(currentUser.role)
+        ) {
+            switchTab('finance');
         } else if (deptParam === 'finance') {
             try {
                 const { data: financeContacts, error } =
