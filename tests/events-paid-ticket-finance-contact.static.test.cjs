@@ -22,6 +22,11 @@ test('chat resolves the assigned Finance Officer for the selected paid event', (
   assert.match(source, /get_event_finance_contact/);
   assert.match(source, /p_event_id: financeEventId/);
   assert.match(source, /get_assigned_church_finance_contact/);
+  assert.ok(
+    source.indexOf("deptParam === 'finance' && financeEventId") <
+    source.indexOf("['finance', 'admin', 'super_admin'].includes(currentUser.role)"),
+    'event-specific Finance routing must take precedence over the generic Finance inbox tab'
+  );
 });
 
 test('ticket modal provides an event-specific Finance contact action', () => {
