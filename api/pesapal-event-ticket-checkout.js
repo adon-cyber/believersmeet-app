@@ -282,7 +282,15 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, existing_checkout: true, order_id: order.id, merchant_reference: order.merchant_reference, redirect_url: validateRedirectUrl(order.pesapal_redirect_url) });
         }
         if (order.pesapal_submission_started_at) {
-            return res.status(409).json({ success: false, order_id: order.id, merchant_reference: order.merchant_reference, payment_status: order.payment_status, error: 'A Pesapal submission was already started for this order. We will not submit a duplicate charge; verify or reconcile the existing attempt.' });
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                merchant_reference: order.merchant_reference,
+                payment_status: order.payment_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'A Pesapal submission was already started for this order. BelieversMeet will not submit a duplicate charge. Check the existing payment status or contact the church Finance Officer.'
+            });
         }
 
         const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
