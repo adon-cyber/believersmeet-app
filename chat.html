@@ -950,6 +950,7 @@
         const initialUserId = urlParams.get('user');
         const prefillParam = urlParams.get('prefill');
         const deptParam = urlParams.get('department');
+        const financeEventId = urlParams.get('event_id');
 
         if (initialUserId) {
             await selectUser(
@@ -961,6 +962,26 @@
             ['finance', 'admin', 'super_admin'].includes(currentUser.role)
         ) {
             switchTab('finance');
+        } else if (deptParam === 'finance' && financeEventId) {
+            try {
+                const { data: financeContacts, error } = await window.sbClient.rpc(
+                    'get_event_finance_contact',
+                    { p_event_id: financeEventId }
+                );
+                if (error) throw error;
+
+                const financeContact = financeContacts?.[0];
+                if (financeContact?.id) {
+                    await selectUser(financeContact.id, 'finance');
+                } else {
+                    alert('The receiving church has no active assigned Finance Officer available for this event.');
+                    applyResponsiveLayout();
+                }
+            } catch (error) {
+                console.error('Unable to load event Finance contact:', error);
+                alert('Could not open the event Finance conversation. Please try again.');
+                applyResponsiveLayout();
+            }
         } else if (deptParam === 'finance') {
             try {
                 const { data: financeContacts, error } =
