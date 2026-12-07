@@ -158,8 +158,11 @@
 
             if (!response.ok || result?.success !== true) {
                 const verified = result?.verified === true;
+                const accountingHold = verified && /deferred-revenue accounting|ticket issuance/i.test(String(result?.error || ''));
                 showStatus(
-                    verified ? 'Payment needs another status check' : 'Payment status not yet confirmed',
+                    accountingHold
+                        ? 'Payment confirmed — ticket awaiting Finance review'
+                        : verified ? 'Payment needs another status check' : 'Payment status not yet confirmed',
                     result?.error || 'BelieversMeet could not finish checking this payment. Do not pay again; retry the status check or contact the church.',
                     verified ? '' : 'error'
                 );
