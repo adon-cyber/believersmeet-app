@@ -1409,7 +1409,7 @@ function renderFilteredEvents() {
         }
 
         container.innerHTML = eventsToRender.map(evt => {
-            const imageUrl = evt.image_url || 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=600&q=80';
+            const imageUrl = getEventImageUrl(evt);
             const eventDate = evt.event_date ? new Date(evt.event_date) : null;
             const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
                 ? eventDate.toLocaleString()
@@ -1481,7 +1481,7 @@ function renderFilteredEvents() {
         }
 
         container.innerHTML = pastList.map(evt => {
-            const imageUrl = evt.image_url || 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=600&q=80';
+            const imageUrl = getEventImageUrl(evt);
             const eventDate = new Date(evt.event_date);
             const pricingLabel = getEventPricingLabel(evt);
 
