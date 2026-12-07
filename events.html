@@ -1292,6 +1292,7 @@ async function loadAdminEventsDropdown() {
         '<option value="">Select Event...</option>' +
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const canContactChurchFinance = Boolean(currentUserProfile?.church_id && evt.church_id === currentUserProfile.church_id);
             const pricingLabel = getEventPricingLabel(evt);
             const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
@@ -1456,7 +1457,7 @@ function renderFilteredEvents() {
                         <div class="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
                             <span id="attendee-count-${safeId}" class="text-xs text-gray-500">👥 ${attendeeCount} ${attendeeCount === 1 ? 'Attendee' : 'Attendees'}</span>
                             <div class="flex flex-wrap items-center justify-end gap-2">
-                                ${pricingType === 'paid' ? `<a href="${escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment'))}" class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>` : ''}
+                                ${pricingType === 'paid' && canContactChurchFinance ? `<a href="${escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment'))}" class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>` : ''}
                                 ${registrationButton}
                             </div>
                         </div>
@@ -1620,7 +1621,13 @@ function renderFilteredEvents() {
         const contact = document.getElementById('ticket-checkout-contact-finance');
         const modal = document.getElementById('ticket-checkout-modal');
 
-        if (contact) contact.href = buildFinanceContactUrl(eventRecord, 'a question about purchasing or paying for a ticket');
+        if (contact) {
+            const canContactChurchFinance = Boolean(currentUserProfile?.church_id && eventRecord.church_id === currentUserProfile.church_id);
+            contact.hidden = !canContactChurchFinance;
+            if (canContactChurchFinance) {
+                contact.href = buildFinanceContactUrl(eventRecord, 'a question about purchasing or paying for a ticket');
+            }
+        }
         if (title) title.textContent = eventRecord.title || 'Event';
         if (price) price.textContent = formatTicketPrice(eventRecord);
         if (phone) phone.value = String(currentUserProfile?.phone || '');
