@@ -51,6 +51,8 @@ test('Finance contact RPCs use active assigned roles and the buyer ticket/event 
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.can_access_event_finance_message/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_event_finance_contact/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_event_ticket_finance_contact/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_chat_contact/);
+  assert.match(sql, /can_access_event_finance_message\(auth\.uid\(\), contact\.id, contact\.id\)/);
   assert.match(sql, /church_financial_user_roles/);
   assert.match(sql, /ur\.revoked_at IS NULL/);
   assert.match(sql, /event_ticket_orders/);
