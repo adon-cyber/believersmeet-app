@@ -85,6 +85,22 @@ BEGIN
         RAISE EXCEPTION 'Message INSERT policy must preserve same-church general chat and isolate event Finance exception.';
     END IF;
 
+    -- Chat contact lookup may expose a different-church contact only through
+    -- the event Finance authorization helper (including personal event invitations).
+    SELECT pg_get_functiondef(p.oid)
+      INTO v_definition
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'get_chat_contact'
+       AND pg_get_function_identity_arguments(p.oid) = 'p_user_id uuid';
+
+    IF v_definition IS NULL
+       OR position('get_chat_directory' IN v_definition) = 0
+       OR position('can_access_event_finance_message' IN v_definition) = 0 THEN
+        RAISE EXCEPTION 'Chat contact lookup must keep the normal directory and use the narrow event Finance exception.';
+    END IF;
+
     -- Finance inbox must include event-support threads without dropping same-church threads.
     SELECT pg_get_functiondef(p.oid)
       INTO v_definition
