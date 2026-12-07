@@ -51,7 +51,8 @@ BEGIN
     IF NOT v_security_definer
        OR position('event_registrations' IN v_definition) = 0
        OR position('r.profile_id = auth.uid()' IN v_definition) = 0
-       OR position('v_parts[2] = auth.uid()' IN v_definition) = 0
+       OR position('r.photo_url' IN v_definition) = 0
+       OR position('storage:event-attendee-photos/' IN v_definition) = 0
        OR position('can_manage_event' IN v_definition) = 0 THEN
         RAISE EXCEPTION 'Photo read function must restrict members to their own registration photo and permit their event manager.';
     END IF;
