@@ -78,7 +78,7 @@ test('coupon pass displays the real coupon code and does not invent attendee det
 test('all inline JavaScript blocks on the Events page parse successfully', () => {
   const vm = require('node:vm');
   const html = read('events.html');
-  const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, 'expected inline scripts to validate');
   scripts.forEach((match, index) => {
     if (!match[1].trim()) return;
