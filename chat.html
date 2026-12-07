@@ -722,7 +722,7 @@
         activeDepartment = 'general';
 
         const nextUrl = new URL(window.location.href);
-        ['user', 'department', 'prefill'].forEach(key => nextUrl.searchParams.delete(key));
+        ['user', 'department', 'prefill', 'event_id', 'ticket_ref'].forEach(key => nextUrl.searchParams.delete(key));
         window.history.pushState({}, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
 
         document.querySelectorAll('[id^="user-row-"]').forEach(el => el.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-600'));
