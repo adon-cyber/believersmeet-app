@@ -94,6 +94,7 @@ test('cross-church exception is limited to Finance messages and event/ticket rel
 test('Church Admin role assignment is audited, reasoned, and not granted to Finance staff', () => {
   const page = read('accounting-team.html');
   const roleMigration = read('supabase/migrations/20261127190000_church_admin_managed_financial_roles.sql');
+  const roleFoundation = read('supabase/migrations/20261120110000_church_financial_roles_permissions.sql');
   assert.match(page, /profile\.role !== 'church_admin'/);
   assert.match(page, /can_manage_church_financial_roles/);
   assert.match(page, /assign_church_financial_role/);
@@ -105,7 +106,8 @@ test('Church Admin role assignment is audited, reasoned, and not granted to Fina
   assert.match(page, /A member may hold more than one distinct financial role/);
   assert.match(roleMigration, /p\.role = 'church_admin'/);
   assert.match(roleMigration, /church_financial_role_audit/);
-  assert.match(roleMigration, /You are not authorized to assign financial roles/);
+  assert.match(roleFoundation, /You are not authorized to assign financial roles/);
+  assert.match(roleFoundation, /INSERT INTO public\.church_financial_role_audit/);
 });
 
 test('payment-status Finance contact page exposes only the verified support route', () => {
