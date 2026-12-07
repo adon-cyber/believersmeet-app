@@ -85,8 +85,8 @@
 
             const referenceHint = ` Ticket reference ending ${merchantReference.slice(-8)}.`;
             const params = new URLSearchParams({
-                user: financeContact.id,
                 department: 'finance',
+                ticket_ref: merchantReference,
                 prefill: `Hello. I need help with an event ticket payment.${referenceHint} Please review the payment status and ticket issuance.`
             });
             financeContactLink.href = `chat.html?${params.toString()}`;
