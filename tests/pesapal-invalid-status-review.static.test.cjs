@@ -29,7 +29,7 @@ test('a missing provider status code is not coerced to INVALID code zero', () =>
 
 test('status verification does not update a payment or ticket when Pesapal returns INVALID', () => {
   const source = read('api/pesapal-event-ticket-verify.js');
-  const invalid = source.indexOf("providerDescription === 'INVALID' || providerStatusCode === 0");
+  const invalid = source.indexOf("providerDescription === 'INVALID' || (hasProviderStatusCode && providerStatusCode === 0)");
   const statusUpdate = source.indexOf(".update({ status: nextStatus", invalid);
 
   assert.ok(invalid >= 0, 'provider INVALID must be handled explicitly');
@@ -45,7 +45,7 @@ test('status verification does not update a payment or ticket when Pesapal retur
 
 test('Pesapal INVALID IPN does not reach transaction status update or ticket fulfillment', () => {
   const source = read('api/pesapal-ipn.js');
-  const invalid = source.indexOf("providerDescription === 'INVALID' || providerStatusCode === 0");
+  const invalid = source.indexOf("providerDescription === 'INVALID' || (hasProviderStatusCode && providerStatusCode === 0)");
   const verifiedStatus = source.indexOf('const verifiedStatus = mapPaymentStatus', invalid);
   const transactionUpdate = source.indexOf(".update({", invalid);
 
