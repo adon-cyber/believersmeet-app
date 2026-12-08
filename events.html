@@ -1715,11 +1715,22 @@ async function searchCoupon() {
             const isFree = pricingType === 'free';
             // Event-level ticket price is authoritative; registration.amount_paid is not a currency/price source.
             const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
-                ? 'Free Admission'
-                : pricingType === 'paid'
-                    ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
+            const couponNumber = typeof reg.coupon_number === 'string' ? reg.coupon_number.trim() : '';
+            const hasFreeCoupon = pricingType === 'free' && couponNumber.length > 0;
+            // Paid registrations are created only by the verified ticket-fulfillment lifecycle.
+            const hasVerifiedPaidTicket = pricingType === 'paid';
+            const hasAdmissionPass = hasFreeCoupon || hasVerifiedPaidTicket;
+            // Registration UUID is immutable and unique; use it as a visible reference, not a fake barcode.
+            const ticketReference = hasVerifiedPaidTicket && reg.id
+                ? 'BM-TKT-' + String(reg.id).toUpperCase()
+                : hasFreeCoupon ? couponNumber : '';
+            const ticketTypeLabel = hasVerifiedPaidTicket
+                ? 'Paid admission — payment verified'
+                : hasFreeCoupon
+                    ? 'Free admission — coupon issued'
+                    : pricingType === 'free'
+                        ? 'Free event registration — coupon pending'
+                        : 'Pricing not yet configured';
             const couponBgColor = evt.coupon_color || '#2563eb';
 
             return `
@@ -1729,7 +1740,7 @@ async function searchCoupon() {
                     <!-- Header Section: Event Title & Price / Pass Badge -->
                     <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-6">
                         <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
+                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">${hasAdmissionPass ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION CONFIRMATION'}</span>
                             <h3 class="text-3xl sm:text-4xl font-black text-white mt-3 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Singing Festival')}</h3>
                         </div>
                         <span class="px-4 py-2 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
@@ -1788,17 +1799,22 @@ async function searchCoupon() {
                         </div>
                     </div>
 
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block (Takes ~25% height) -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-3xl sm:text-4xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-SINGING-001')}</div>
-                        <div class="w-full h-12 bg-gray-900 mt-2 rounded-xl flex items-center justify-center font-mono text-white text-sm sm:text-base tracking-[12px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
+                    \${hasAdmissionPass
+                        ? '<div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">' + (hasVerifiedPaidTicket ? 'Unique Ticket Reference' : 'Admission Coupon Number') + '</span>' +
+                          '<div class="text-lg sm:text-xl break-all text-center font-mono font-black tracking-wide text-gray-900">' + escapeHtml(ticketReference) + '</div>' +
+                          '<p class="max-w-xl text-center text-xs text-gray-600">' + (hasVerifiedPaidTicket ? 'Payment has been verified. Present this unique reference to the event organiser for check-in.' : 'Present this coupon number to the event organiser at admission.') + '</p>' +
+                          '</div>'
+                        : '<div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Registration recorded</span>' +
+                          '<p class="mt-2 text-sm text-gray-700">' + (pricingType === 'free' ? 'Your registration is confirmed. An admission coupon has not yet been issued; contact the event organiser if a coupon is required.' : 'This event has not been assigned valid Free or Paid pricing. Contact the event organiser before relying on this registration.') + '</p>' +
+                          '</div>'
+                    }
 
                     <!-- Print Button Container -->
                     <div class="flex justify-end pt-2">
                         <button onclick="window.print()" class="no-print px-7 py-3.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-2xl text-sm transition shadow-xl flex items-center gap-2.5 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Official Pass
+                            <span>🖨️</span> ${hasAdmissionPass ? 'Print / Download Official Pass' : 'Print Registration Confirmation'}
                         </button>
                     </div>
                 </div>
