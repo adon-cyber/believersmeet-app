@@ -214,4 +214,58 @@ IS 'Append-only event admission check-ins for verified Paid tickets and explicit
 COMMENT ON FUNCTION public.check_in_event_admission(UUID, TEXT)
 IS 'Checks in a valid Paid ticket or Free-event coupon for an event the authenticated user manages. Rejects pending, failed, revoked and legacy-unpriced admission; repeat check-ins return the original record idempotently.';
 
+CREATE OR REPLACE FUNCTION public.get_event_admission_check_ins(
+    p_event_id UUID
+)
+RETURNS TABLE (
+    check_in_id UUID,
+    admission_type TEXT,
+    admission_reference TEXT,
+    attendee_name TEXT,
+    attendee_email TEXT,
+    checked_in_by UUID,
+    checked_in_at TIMESTAMPTZ
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+    SELECT
+        ci.id,
+        ci.admission_type,
+        ci.admission_reference,
+        COALESCE(
+            NULLIF(pg_catalog.btrim(paid_profile.full_name), ''),
+            NULLIF(pg_catalog.btrim(free_profile.full_name), ''),
+            'Attendee name not recorded'
+        ),
+        COALESCE(
+            NULLIF(pg_catalog.btrim(paid_profile.email), ''),
+            NULLIF(pg_catalog.btrim(free_profile.email), ''),
+            'Attendee email not recorded'
+        ),
+        ci.checked_in_by,
+        ci.checked_in_at
+      FROM public.event_admission_check_ins AS ci
+      LEFT JOIN public.event_ticket_orders AS o
+        ON o.id = ci.event_ticket_order_id
+      LEFT JOIN public.profiles AS paid_profile
+        ON paid_profile.id = o.buyer_user_id
+      LEFT JOIN public.event_registrations AS r
+        ON r.id = ci.event_registration_id
+      LEFT JOIN public.profiles AS free_profile
+        ON free_profile.id = r.profile_id
+     WHERE ci.event_id = p_event_id
+       AND public.can_manage_event(p_event_id)
+     ORDER BY ci.checked_in_at DESC, ci.id DESC
+     LIMIT 100;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_event_admission_check_ins(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_event_admission_check_ins(UUID) TO authenticated;
+
+COMMENT ON FUNCTION public.get_event_admission_check_ins(UUID)
+IS 'Returns the latest 100 admission check-ins, including attendee contact details, only to an authorised manager of the event. The underlying check-in table remains inaccessible directly to clients.';
+
 COMMIT;
