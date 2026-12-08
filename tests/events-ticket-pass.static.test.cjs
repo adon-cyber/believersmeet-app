@@ -21,7 +21,7 @@ test('events page inline JavaScript parses', () => {
 test('paid ticket pass shows a unique reference derived from the registration record', () => {
   const html = read('events.html');
   assert.match(html, /hasVerifiedPaidTicket = pricingType === 'paid'/);
-  assert.match(html, /ticketReference = hasVerifiedPaidTicket && reg\.id/);
+  assert.equal((html.match(/ticketReference = hasVerifiedPaidTicket && reg\.id/g) || []).length, 2);
   assert.match(html, /'BM-TKT-' \+ String\(reg\.id\)\.toUpperCase\(\)/);
   assert.match(html, /Paid admission — payment verified/);
   assert.match(html, /Unique Ticket Reference/);
@@ -39,5 +39,5 @@ test('no hard-coded coupon or decorative fake barcode is rendered', () => {
   const html = read('events.html');
   assert.doesNotMatch(html, /CPN-SINGING-001|CPN-PASS/);
   assert.doesNotMatch(html, /\|\|\| \| \|\|\|\|/);
-  assert.doesNotMatch(html, /tracking-\[12px\]/);
+  assert.doesNotMatch(html, /tracking-\[(10|12)px\]/);
 });
