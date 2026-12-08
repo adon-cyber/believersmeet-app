@@ -45,6 +45,21 @@ test('check-in UI calls the server RPC and handles duplicate check-ins idempoten
   assert.match(handler, /No Paid ticket or Free-event coupon matches/);
 });
 
+test('check-in history is loaded through the manager-only RPC and refreshed after a scan', () => {
+  const html = read('events.html');
+  const sql = read('supabase/migrations/20261208120000_add_event_admission_check_in.sql');
+  assert.match(html, /Recent check-ins/);
+  assert.match(html, /get_event_admission_check_ins/);
+  assert.match(html, /loadEventAdmissionCheckIns/);
+  assert.match(html, /await loadEventAdmissionCheckIns\(\)/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_event_admission_check_ins/);
+  assert.match(sql, /public\.can_manage_event\(p_event_id\)/);
+  assert.match(sql, /LIMIT 100/);
+  assert.match(sql, /checked_in_by_name/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.get_event_admission_check_ins/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.get_event_admission_check_ins[\s\S]*TO authenticated/);
+});
+
 test('database check-in table is append-only, private and unique per admission source', () => {
   const sql = read('supabase/migrations/20261208120000_add_event_admission_check_in.sql');
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.event_admission_check_ins/);
