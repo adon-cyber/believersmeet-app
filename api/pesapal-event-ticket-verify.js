@@ -66,9 +66,11 @@ async function getPesapalToken(key, secret, baseUrl) {
 function mapStatus(value) {
     const status = String(value || '').trim().toUpperCase();
     if (status === 'COMPLETED') return 'COMPLETED';
-    if (status === 'FAILED' || status === 'INVALID') return 'FAILED';
+    if (status === 'FAILED') return 'FAILED';
     if (status === 'REVERSED') return 'REVERSED';
     if (status === 'PENDING' || status === 'PROCESSING') return 'PENDING';
+    // Pesapal defines INVALID separately from FAILED. It requires review,
+    // not automatic terminal failure or ticket-order cancellation.
     return null;
 }
 
@@ -244,8 +246,40 @@ export default async function handler(req, res) {
         const storedAmount = toMinorUnits(transaction.amount, exponent);
         const returnedAmount = toMinorUnits(statusData.amount, exponent);
         if (storedAmount === null || returnedAmount === null || storedAmount !== returnedAmount) return res.status(409).json({ success: false, error: 'Pesapal amount does not match the ticket price.' });
-        const providerStatus = mapStatus(statusData.payment_status_description);
-        if (!providerStatus) return res.status(502).json({ success: false, error: 'Pesapal returned an unrecognized payment status.' });
+        const providerDescription = String(statusData.payment_status_description || '').trim().toUpperCase();
+        const providerStatusCode = Number(statusData.status_code);
+        if (providerDescription === 'INVALID' || providerStatusCode === 0) {
+            const latestOrder = await getOrder(admin, transaction.id);
+            console.warn('[event-ticket-verify] Pesapal returned INVALID; local payment state left unchanged for review.', {
+                referenceSuffix: String(merchantReference).slice(-8),
+                previousStatus: transaction.status,
+                providerStatus: 'INVALID',
+                providerStatusCode: Number.isFinite(providerStatusCode) ? providerStatusCode : null
+            });
+            return res.status(200).json({
+                success: true,
+                verified: true,
+                status: transaction.status,
+                ticket_status: latestOrder.ticket_status,
+                order_id: latestOrder.id,
+                merchant_reference: merchantReference,
+                order_tracking_id: trackingId,
+                amount: Number(transaction.amount),
+                currency,
+                payment_review_required: true,
+                provider_status: 'INVALID',
+                message: 'Pesapal returned an INVALID transaction status. BelieversMeet has not treated this as a confirmed card failure or issued a ticket. Do not pay again. The attempt requires review with Pesapal before another payment is started.'
+            });
+        }
+
+        console.info('[event-ticket-verify] Pesapal transaction status received.', {
+            referenceSuffix: String(merchantReference).slice(-8),
+            providerStatus: providerDescription.slice(0, 24),
+            providerStatusCode: Number.isFinite(providerStatusCode) ? providerStatusCode : null
+        });
+
+        const providerStatus = mapStatus(providerDescription);
+        if (!providerStatus) return res.status(502).json({ success: false, error: 'Pesapal returned an unrecognized payment status. Do not pay again while the provider response is reviewed.' });
 
         let nextStatus = providerStatus;
         if (transaction.status === 'COMPLETED' && providerStatus !== 'REVERSED') nextStatus = 'COMPLETED';
