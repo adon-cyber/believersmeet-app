@@ -1,0 +1,92 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+
+test('Events page inline scripts parse after Paid Tickets and Finance integration', () => {
+  const html = read('events.html');
+  const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length > 0, 'expected inline scripts');
+  scripts.forEach((match, index) => {
+    if (!match[1].trim()) return;
+    assert.doesNotThrow(
+      () => new vm.Script(match[1], { filename: 'events-inline-' + (index + 1) + '.js' })
+    );
+  });
+});
+
+test('member admission modal keeps Paid Tickets and Free Coupons as separate sections', () => {
+  const html = read('events.html');
+  assert.match(html, /My Tickets &amp; Coupons|My Tickets & Coupons/);
+  assert.match(html, /Paid Admission Tickets/);
+  assert.match(html, /Free Admission Coupons/);
+  assert.match(html, /id="paid-ticket-result-container"/);
+  assert.match(html, /id="coupon-result-container"/);
+  assert.match(html, /search_event_coupons/);
+});
+
+test('Paid ticket lookup is restricted to the signed-in buyer and reads real issued-order fields', () => {
+  const html = read('events.html');
+  const start = html.indexOf('async function loadUserPaidTickets()');
+  const end = html.indexOf('async function searchCoupon()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = html.slice(start, end);
+  assert.match(loader, /\.from\('event_ticket_orders'\)/);
+  assert.match(loader, /\.eq\('buyer_user_id', loggedInUser\.id\)/);
+  assert.match(loader, /merchant_reference/);
+  assert.match(loader, /payment_status/);
+  assert.match(loader, /ticket_status/);
+  assert.match(loader, /ticket_issued_at/);
+  assert.match(loader, /ticket_revoked_at/);
+  assert.match(loader, /transaction\.pesapal_tracking_id/);
+});
+
+test('only completed, issued and non-revoked orders display a Paid ticket reference', () => {
+  const html = read('events.html');
+  assert.match(html, /paymentStatus === 'COMPLETED'/);
+  assert.match(html, /ticketStatus === 'ISSUED'/);
+  assert.match(html, /Boolean\(order\.ticket_issued_at\)/);
+  assert.match(html, /!order\.ticket_revoked_at/);
+  assert.match(html, /BM-TICKET-/);
+  assert.match(html, /Paid ticket reference/);
+  assert.match(html, /Present this reference to the event check-in team/);
+  assert.match(html, /Barcode scanning is not provided in this view/);
+  assert.doesNotMatch(html, /CPN-PASS|\|\|\| \| \|\|\|\|/);
+});
+
+test('pending Paid orders recheck the same existing Pesapal transaction only', () => {
+  const html = read('events.html');
+  assert.match(html, /isPending && referenceIsValid/);
+  assert.match(html, /OrderMerchantReference: reference/);
+  assert.match(html, /OrderTrackingId: transaction\.pesapal_tracking_id/);
+  assert.match(html, /event-payment-success\.html\?/);
+  assert.match(html, /Check existing payment/);
+  assert.doesNotMatch(html, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
+});
+
+test('paid-but-unissued orders show Finance review, never a valid ticket credential', () => {
+  const html = read('events.html');
+  assert.match(html, /paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED'/);
+  assert.match(html, /ticket needs Finance review/);
+  assert.match(html, /Do not pay again while the church Finance team reviews fulfilment/);
+  assert.match(html, /buildFinanceContactUrl\(event, 'help with an existing event ticket payment'\)/);
+});
+
+test('Paid registration rows without coupon_number never become Free coupons', () => {
+  const html = read('events.html');
+  assert.match(html, /record\?\.coupon_number/);
+  assert.match(html, /Paid ticket registrations deliberately have no coupon_number/);
+  assert.match(html, /async function renderCouponCards\(regList\)/);
+  assert.match(html, /Coupon code not issued/);
+});
+
+test('paid ticket copy action accepts only a real BM-TICKET reference', () => {
+  const html = read('events.html');
+  assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
+  assert.match(html, /copyEventTicketReference\('\$\{escapeHtml\(reference\)\}'\)/);
+  assert.match(html, /navigator\.clipboard\?\.writeText/);
+  assert.match(html, /document\.execCommand\('copy'\)/);
+});
