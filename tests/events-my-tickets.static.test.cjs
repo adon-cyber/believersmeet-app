@@ -83,6 +83,18 @@ test('Paid registration rows without coupon_number never become Free coupons', (
   assert.match(html, /Coupon code not issued/);
 });
 
+test('payment return page offers only the receiving church authorised Finance contact', () => {
+  const html = read('event-payment-success.html');
+  assert.match(html, /id="finance-contact-link" hidden/);
+  assert.match(html, /get_event_ticket_finance_contact/);
+  assert.match(html, /p_merchant_reference: merchantReference/);
+  assert.match(html, /Ticket reference ending/);
+  assert.match(html, /financeContactLink\.hidden = false/);
+  assert.match(html, /financeContactLink\.hidden = true/);
+  assert.match(html, /CLIENT_VERIFY_TIMEOUT_MS = 42000/);
+  assert.match(html, /payment_review_required === true/);
+});
+
 test('paid ticket copy action accepts only a real BM-TICKET reference', () => {
   const html = read('events.html');
   assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
