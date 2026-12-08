@@ -39,28 +39,32 @@ function getPesapalBaseUrl(environment) {
     throw new Error('Unsupported Pesapal environment setting.');
 }
 
-async function readPesapalJson(response, label, allowPending = false) {
-    const responseText = await response.text();
-    let payload;
-    try { payload = JSON.parse(responseText); } catch { throw new Error(`${label} returned an unreadable response.`); }
-    const status = String(payload?.status ?? '');
-    const message = String(payload?.error?.message || payload?.message || '').trim();
-    if (response.ok && allowPending && status === '500' && message.toLowerCase() === 'pending payment') {
-        return { __pesapalPendingPayment: true };
-    }
-    if (!response.ok || status !== '200') throw new Error(`${label}: ${(message || 'request failed').slice(0, 180)}`);
-    return payload;
-}
-
-async function fetchPesapalWithTimeout(url, options, label, timeoutMs = 15000) {
+async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = false, timeoutMs = 15000) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-        return await fetch(url, {
+        const response = await fetch(url, {
             ...options,
             signal: controller.signal
         });
+        const responseText = await response.text();
+        let payload;
+        try {
+            payload = JSON.parse(responseText);
+        } catch {
+            throw new Error(`${label} returned an unreadable response.`);
+        }
+
+        const status = String(payload?.status ?? '');
+        const message = String(payload?.error?.message || payload?.message || '').trim();
+        if (response.ok && allowPending && status === '500' && message.toLowerCase() === 'pending payment') {
+            return { __pesapalPendingPayment: true };
+        }
+        if (!response.ok || status !== '200') {
+            throw new Error(`${label}: ${(message || 'request failed').slice(0, 180)}`);
+        }
+        return payload;
     } catch (error) {
         if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
             const timeoutError = new Error(
@@ -77,12 +81,11 @@ async function fetchPesapalWithTimeout(url, options, label, timeoutMs = 15000) {
 }
 
 async function getPesapalToken(key, secret, baseUrl) {
-    const response = await fetchPesapalWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
+    const data = await fetchPesapalJsonWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ consumer_key: key, consumer_secret: secret })
-    });
-    const data = await readPesapalJson(response, 'Pesapal authentication');
+    }, 'Pesapal authentication', false, 12000);
     if (!data.token) throw new Error('Pesapal authentication did not return an access token.');
     return data.token;
 }
@@ -245,12 +248,11 @@ export default async function handler(req, res) {
         const statusUrl = new URL(`${baseUrl}/api/Transactions/GetTransactionStatus`);
         statusUrl.searchParams.set('orderTrackingId', trackingId);
         stage = 'pesapal_status_request';
-        const statusResponse = await fetchPesapalWithTimeout(statusUrl.toString(), {
+        const statusData = await fetchPesapalJsonWithTimeout(statusUrl.toString(), {
             method: 'GET',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
-        });
+        }, 'Pesapal transaction status', true, 18000);
         stage = 'pesapal_status_response';
-        const statusData = await readPesapalJson(statusResponse, 'Pesapal transaction status', true);
 
         if (statusData.__pesapalPendingPayment === true) {
             if (!transaction.pesapal_tracking_id || transaction.pesapal_tracking_id !== trackingId) return res.status(409).json({ success: false, error: 'Pesapal reports pending payment, but its tracking ID cannot be securely matched to this ticket order.' });
