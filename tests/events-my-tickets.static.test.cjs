@@ -99,6 +99,23 @@ test('payment return page offers only the receiving church authorised Finance co
   assert.match(html, /payment_review_required === true/);
 });
 
+test('pending ticket tracking ID comes from the buyer-only RPC, not direct transactions access', () => {
+  const api = read('events.html');
+  const loaderStart = api.indexOf('async function loadUserPaidTickets()');
+  const loaderEnd = api.indexOf('async function searchCoupon()', loaderStart);
+  const loader = api.slice(loaderStart, loaderEnd);
+  const migration = read('supabase/migrations/20261208110000_allow_member_to_recheck_own_event_ticket_payment.sql');
+
+  assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
+  assert.match(loader, /p_merchant_reference: order\.merchant_reference/);
+  assert.match(loader, /row\?\.pesapal_tracking_id/);
+  assert.doesNotMatch(loader, /\.from\('transactions'\)/);
+  assert.match(migration, /o\.buyer_user_id = auth\.uid\(\)/);
+  assert.match(migration, /o\.payment_status = 'PENDING'/);
+  assert.match(migration, /o\.ticket_status = 'NOT_ISSUED'/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION/);
+});
+
 test('paid ticket copy action accepts only a real BM-TICKET reference', () => {
   const html = read('events.html');
   assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
