@@ -41,7 +41,10 @@ test('Paid ticket lookup is restricted to the signed-in buyer and reads real iss
   assert.match(loader, /ticket_status/);
   assert.match(loader, /ticket_issued_at/);
   assert.match(loader, /ticket_revoked_at/);
-  assert.match(loader, /transaction\.pesapal_tracking_id/);
+  assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
+  assert.match(loader, /p_merchant_reference: order\.merchant_reference/);
+  assert.match(loader, /row\?\.pesapal_tracking_id/);
+  assert.doesNotMatch(loader, /\.from\('transactions'\)/);
 });
 
 test('only completed, issued and non-revoked orders display a Paid ticket reference', () => {
@@ -61,7 +64,8 @@ test('pending Paid orders recheck the same existing Pesapal transaction only', (
   const html = read('events.html');
   assert.match(html, /isPending && referenceIsValid/);
   assert.match(html, /OrderMerchantReference: reference/);
-  assert.match(html, /OrderTrackingId: transaction\.pesapal_tracking_id/);
+  assert.match(html, /OrderTrackingId: trackingId/);
+  assert.match(html, /get_my_event_ticket_pesapal_tracking_id/);
   assert.match(html, /event-payment-success\.html\?/);
   assert.match(html, /Check existing payment/);
   assert.doesNotMatch(html, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
