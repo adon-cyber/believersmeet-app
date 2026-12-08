@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 
 test('events page inline JavaScript parses', () => {
   const html = read('events.html');
-  const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, 'expected inline page scripts');
   scripts.forEach((match, index) => {
     if (!match[1].trim()) return;
@@ -21,16 +21,16 @@ test('events page inline JavaScript parses', () => {
 test('paid ticket pass shows a unique reference derived from the registration record', () => {
   const html = read('events.html');
   assert.match(html, /hasVerifiedPaidTicket = pricingType === 'paid'/);
-  assert.match(html, /ticketReference = hasVerifiedPaidTicket && reg\\.id/);
-  assert.match(html, /'BM-TKT-' \\+ String\\(reg\\.id\\)\\.toUpperCase\\(\\)/);
+  assert.match(html, /ticketReference = hasVerifiedPaidTicket && reg\.id/);
+  assert.match(html, /'BM-TKT-' \+ String\(reg\.id\)\.toUpperCase\(\)/);
   assert.match(html, /Paid admission — payment verified/);
   assert.match(html, /Unique Ticket Reference/);
 });
 
 test('free registrations without a coupon are not presented as admission passes', () => {
   const html = read('events.html');
-  assert.match(html, /hasFreeCoupon = pricingType === 'free' && couponNumber\\.length > 0/);
-  assert.match(html, /hasAdmissionPass = hasFreeCoupon \\|\\| hasVerifiedPaidTicket/);
+  assert.match(html, /hasFreeCoupon = pricingType === 'free' && couponNumber\.length > 0/);
+  assert.match(html, /hasAdmissionPass = hasFreeCoupon \|\| hasVerifiedPaidTicket/);
   assert.match(html, /REGISTRATION CONFIRMATION/);
   assert.match(html, /admission coupon has not yet been issued/);
 });
@@ -38,6 +38,6 @@ test('free registrations without a coupon are not presented as admission passes'
 test('no hard-coded coupon or decorative fake barcode is rendered', () => {
   const html = read('events.html');
   assert.doesNotMatch(html, /CPN-SINGING-001/);
-  assert.doesNotMatch(html, /\\|\\|\\| \\| \\|\\|\\|\\|/);
-  assert.doesNotMatch(html, /tracking-\\[12px\\]/);
+  assert.doesNotMatch(html, /\|\|\| \| \|\|\|\|/);
+  assert.doesNotMatch(html, /tracking-\[12px\]/);
 });
