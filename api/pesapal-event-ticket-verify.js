@@ -247,8 +247,11 @@ export default async function handler(req, res) {
         const returnedAmount = toMinorUnits(statusData.amount, exponent);
         if (storedAmount === null || returnedAmount === null || storedAmount !== returnedAmount) return res.status(409).json({ success: false, error: 'Pesapal amount does not match the ticket price.' });
         const providerDescription = String(statusData.payment_status_description || '').trim().toUpperCase();
-        const providerStatusCode = Number(statusData.status_code);
-        if (providerDescription === 'INVALID' || providerStatusCode === 0) {
+        const hasProviderStatusCode = statusData.status_code !== null
+            && statusData.status_code !== undefined
+            && String(statusData.status_code).trim() !== '';
+        const providerStatusCode = hasProviderStatusCode ? Number(statusData.status_code) : null;
+        if (providerDescription === 'INVALID' || (hasProviderStatusCode && providerStatusCode === 0)) {
             const latestOrder = await getOrder(admin, transaction.id);
             console.warn('[event-ticket-verify] Pesapal returned INVALID; local payment state left unchanged for review.', {
                 referenceSuffix: String(merchantReference).slice(-8),
