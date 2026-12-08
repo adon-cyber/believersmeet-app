@@ -70,14 +70,15 @@ test('provider timeout returns retryable 503 without updating payment state or i
 
 test('a timed-out Pesapal response happens before any transaction update or fulfillment call', () => {
   const api = read('api/pesapal-event-ticket-verify.js');
-  const statusRequest = api.indexOf("fetchPesapalJsonWithTimeout(statusUrl.toString()");
-  const timeoutCatch = api.indexOf("const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT'");
+  const timeoutHelper = api.indexOf('async function fetchPesapalJsonWithTimeout');
+  const timeoutThrow = api.indexOf("timeoutError.code = 'PESAPAL_TIMEOUT'");
+  const statusRequest = api.indexOf("const statusData = await fetchPesapalJsonWithTimeout(statusUrl.toString()");
   const transactionUpdate = api.indexOf(".update({ status: nextStatus");
   const fulfillment = api.indexOf("accountAndFulfill(admin, transaction.id, nextStatus)");
 
-  assert.ok(statusRequest >= 0);
-  assert.ok(timeoutCatch > statusRequest);
-  assert.ok(transactionUpdate > statusRequest);
-  assert.ok(fulfillment > statusRequest);
-  assert.ok(timeoutCatch < transactionUpdate);
+  assert.ok(timeoutHelper >= 0);
+  assert.ok(timeoutThrow > timeoutHelper, 'provider timeout must throw before returning a response');
+  assert.ok(statusRequest > timeoutThrow, 'status response must be obtained through the bounded helper');
+  assert.ok(transactionUpdate > statusRequest, 'transaction update must happen only after a provider response');
+  assert.ok(fulfillment > statusRequest, 'ticket fulfilment must happen only after a provider response');
 });
