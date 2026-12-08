@@ -32,7 +32,11 @@ BEGIN
        OR position('accounting_select_approved_exchange_rate' IN v_helper_definition) = 0
        OR position('accounting_event_ticket_mappings' IN v_helper_definition) = 0
        OR position('accounting_accounts' IN v_helper_definition) = 0
-       OR position('accounting_funds' IN v_helper_definition) = 0 THEN
+       OR position('accounting_funds' IN v_helper_definition) = 0
+       OR position('accounting_periods' IN v_helper_definition) = 0
+       OR position('p.status = ''open''' IN v_helper_definition) = 0
+       OR position('p.start_date <= v_business_date' IN v_helper_definition) = 0
+       OR position('p.end_date >= v_business_date' IN v_helper_definition) = 0 THEN
         RAISE EXCEPTION 'Accounting checkout preflight is missing one or more ledger readiness checks.';
     END IF;
 
