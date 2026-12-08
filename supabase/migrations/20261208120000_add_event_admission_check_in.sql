@@ -224,6 +224,7 @@ RETURNS TABLE (
     attendee_name TEXT,
     attendee_email TEXT,
     checked_in_by UUID,
+    checked_in_by_name TEXT,
     checked_in_at TIMESTAMPTZ
 )
 LANGUAGE sql
@@ -246,8 +247,11 @@ AS $function$
             'Attendee email not recorded'
         ),
         ci.checked_in_by,
+        COALESCE(NULLIF(pg_catalog.btrim(checker.full_name), ''), 'Staff member'),
         ci.checked_in_at
       FROM public.event_admission_check_ins AS ci
+      LEFT JOIN public.profiles AS checker
+        ON checker.id = ci.checked_in_by
       LEFT JOIN public.event_ticket_orders AS o
         ON o.id = ci.event_ticket_order_id
       LEFT JOIN public.profiles AS paid_profile
