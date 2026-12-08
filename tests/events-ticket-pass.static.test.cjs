@@ -37,7 +37,7 @@ test('free registrations without a coupon are not presented as admission passes'
 
 test('no hard-coded coupon or decorative fake barcode is rendered', () => {
   const html = read('events.html');
-  assert.doesNotMatch(html, /CPN-SINGING-001/);
+  assert.doesNotMatch(html, /CPN-SINGING-001|CPN-PASS/);
   assert.doesNotMatch(html, /\|\|\| \| \|\|\|\|/);
   assert.doesNotMatch(html, /tracking-\[12px\]/);
 });
