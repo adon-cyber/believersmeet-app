@@ -75,7 +75,8 @@
     const stageEl = document.getElementById('verification-stage');
     const introEl = document.getElementById('intro');
 
-    const CLIENT_VERIFY_TIMEOUT_MS = 32000;
+    const CLIENT_VERIFY_TIMEOUT_MS = 42000;
+    const SESSION_VERIFY_TIMEOUT_MS = 10000;
     let busy = false;
 
     function setVerificationBusy(isBusy, stageMessage) {
@@ -83,7 +84,11 @@
         if (progressEl) progressEl.hidden = !isBusy;
         if (stageEl && stageMessage) stageEl.textContent = stageMessage;
         retryButton.disabled = isBusy;
-        retryButton.textContent = isBusy ? 'Checking…' : 'Check payment status again';
+        if (isBusy) {
+            retryButton.textContent = 'Checking…';
+        } else if (retryButton.textContent === 'Checking…') {
+            retryButton.textContent = 'Check payment status again';
+        }
     }
 
     function showStatus(title, message, tone) {
@@ -109,9 +114,23 @@
             attempts += 1;
         }
         if (!window.sbClient) throw new Error('BelieversMeet could not initialise its secure session service.');
-        const { data, error } = await window.sbClient.auth.getSession();
-        if (error) throw new Error('Your sign-in session could not be checked.');
-        return data?.session || null;
+
+        let timeoutId;
+        try {
+            const sessionResult = await Promise.race([
+                window.sbClient.auth.getSession(),
+                new Promise((_, reject) => {
+                    timeoutId = window.setTimeout(
+                        () => reject(new Error('BelieversMeet sign-in session check timed out. Check this existing payment again shortly; do not pay again.')),
+                        SESSION_VERIFY_TIMEOUT_MS
+                    );
+                })
+            ]);
+            if (sessionResult.error) throw new Error('Your sign-in session could not be checked.');
+            return sessionResult.data?.session || null;
+        } finally {
+            if (timeoutId) window.clearTimeout(timeoutId);
+        }
     }
 
     async function verifyPayment() {
@@ -131,6 +150,13 @@
         statusEl.textContent = 'Secure verification in progress…';
         messageEl.textContent = 'BelieversMeet is checking the existing payment. Do not close this page or start another payment.';
         if (introEl) introEl.textContent = 'We are checking the existing payment with Pesapal.';
+
+        const slowNoticeTimer = window.setTimeout(() => {
+            if (!busy) return;
+            statusEl.textContent = 'Still checking with Pesapal…';
+            messageEl.textContent = 'The provider has not returned a final status yet. This is still the same payment check. Do not pay again or start another checkout.';
+            if (stageEl) stageEl.textContent = 'Pesapal can take additional time to respond. The page will stop waiting safely if the verification time limit is reached.';
+        }, 8000);
 
         try {
             const session = await getSession();
@@ -268,8 +294,12 @@
                 if (stageEl) stageEl.textContent = error?.message || 'A temporary connection problem prevented the status check.';
             }
         } finally {
+            window.clearTimeout(slowNoticeTimer);
             busy = false;
             setVerificationBusy(false);
+            if (stageEl && !progressEl?.hidden) {
+                stageEl.textContent = 'The status check ended. You can check this same payment again.';
+            }
         }
     }
 
