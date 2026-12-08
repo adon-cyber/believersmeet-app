@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const migration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261208150000_secure_event_ticket_checkin.sql'),
+  path.join(root, 'supabase/migrations/20261208141907_secure_event_ticket_checkin.sql'),
   'utf8'
 );
 const eventsHtml = fs.readFileSync(path.join(root, 'events.html'), 'utf8');
