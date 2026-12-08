@@ -545,8 +545,11 @@
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
-            Coupon issuance is currently available only for explicitly Free events. The selected event's server-stored pricing is authoritative; browser-entered amounts are never accepted as proof of payment.
+            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets must go through verified checkout; an amount typed here can never prove payment.
         </p>
+        <div id="admin-coupon-pricing-status" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">
+            Select an event you manage. Attendee details and coupon issuance will unlock only for an explicitly Free event.
+        </div>
         <form id="admin-register-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
                 <label class="bm-form-label">Select Event</label>
@@ -559,38 +562,50 @@
                 <input type="text" id="admin-attendee-name" required placeholder="Full Name" class="bm-input">
             </div>
             <div>
-                <label class="bm-form-label">Attendee Email</label>
-                <input type="email" id="admin-attendee-email" required placeholder="email@example.com" class="bm-input">
+                <label class="bm-form-label" for="admin-attendee-email">Attendee Email</label>
+                <input type="email" id="admin-attendee-email" required autocomplete="email" placeholder="email@example.com" class="bm-input">
+                <p class="mt-1 text-xs text-gray-500">Must match exactly one active, approved BelieversMeet account. The coupon will appear in that member's My Admission Coupons.</p>
             </div>
             <div>
                 <label class="bm-form-label">Coupon Number</label>
                 <div class="flex gap-2">
-                    <input type="text" id="admin-coupon-number" required placeholder="CPN-XXXX" class="bm-input bm-events-coupon-code">
-                    <button type="button" onclick="generateCouponCode()" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs whitespace-nowrap transition border border-gray-300">Auto-Gen</button>
+                    <input type="text" id="admin-coupon-number" required autocomplete="off" autocapitalize="characters" placeholder="CPN-XXXXXXXXXX" class="bm-input bm-events-coupon-code">
+                    <button type="button" id="admin-generate-coupon-button" onclick="generateCouponCode()" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs whitespace-nowrap transition border border-gray-300">Generate</button>
                 </div>
             </div>
             <div>
-                <label class="bm-form-label">Amount Paid</label>
-                <input type="number" step="1" id="admin-amount-paid" value="0" class="bm-input bg-gray-100 text-gray-400" disabled>
-                <p class="mt-1 text-xs text-gray-500">Free-event coupons are issued with a zero amount. Paid coupons require verified checkout and are not available in this phase.</p>
+                <label class="bm-form-label" for="admin-amount-paid">Amount Recorded</label>
+                <input type="number" step="1" id="admin-amount-paid" value="0" class="bm-input bg-gray-100 text-gray-400" disabled aria-describedby="admin-coupon-amount-help">
+                <p id="admin-coupon-amount-help" class="mt-1 text-xs text-gray-500">Server-recorded amount for a Free event. This field is locked and cannot be used to record or prove a payment.</p>
             </div>
             <div>
                 <label class="bm-form-label">Attendee Photo (File or URL)</label>
                 <div class="space-y-2">
-                    <input type="file" id="admin-attendee-photo-file" accept="image/*" class="w-full p-2 border border-gray-300 rounded-xl text-xs bg-white file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
-                    <input type="url" id="admin-attendee-photo-url" placeholder="Or enter Image URL (https://...)" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="file" id="admin-attendee-photo-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="w-full p-2 border border-gray-300 rounded-xl text-xs bg-white file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700">
+                    <input type="url" id="admin-attendee-photo-url" placeholder="Or enter Image URL (https://...)" autocomplete="url" class="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    <p class="text-xs text-gray-500">Optional. JPEG, PNG or WebP only; maximum 5 MB. Uploaded photos are private and visible only to the attendee and authorised event managers. HTTPS photo URLs remain hosted by the supplied website.</p>
+                    <label class="flex items-start gap-2 text-xs text-gray-600">
+                        <input type="checkbox" id="admin-photo-consent" class="mt-0.5 rounded border-gray-300">
+                        <span>I confirm the attendee has authorised use of this photo on their admission pass.</span>
+                    </label>
                 </div>
             </div>
             <div class="flex flex-col justify-end">
-                <label class="flex items-center gap-2 p-3 border border-gray-300 rounded-xl cursor-pointer hover:bg-gray-50 transition">
-                    <input type="checkbox" id="admin-free-checkbox" checked disabled class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
-                    <span class="text-sm font-bold text-gray-800">Free event coupon</span>
-                </label>
+                <div class="flex items-center gap-2 p-3 border border-emerald-200 bg-emerald-50 rounded-xl">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 font-bold" aria-hidden="true">✓</span>
+                    <div>
+                        <span class="block text-sm font-bold text-emerald-800">Free admission only</span>
+                        <span class="block text-xs text-emerald-700">Server records zero amount.</span>
+                    </div>
+                </div>
             </div>
-            <div class="col-span-full flex justify-end">
-                <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow text-sm transition">
-                    🎟️ Issue Ticket & Coupon
-                </button>
+            <div class="col-span-full">
+                <div id="admin-register-feedback" class="hidden mb-3 rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+                <div class="flex justify-end">
+                    <button type="submit" id="admin-register-submit" disabled class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow text-sm transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        🎟️ Issue Free Ticket & Coupon
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -914,7 +929,19 @@
         if (pricingCurrencySelect) pricingCurrencySelect.addEventListener('change', updateEventPricingControls);
 
         const adminEventSelect = document.getElementById('admin-event-select');
-        if (adminEventSelect) adminEventSelect.addEventListener('change', updateAdminCouponPricingControls);
+        if (adminEventSelect) adminEventSelect.addEventListener('change', () => {
+            setAdminCouponFeedback('');
+            updateAdminCouponPricingControls();
+        });
+
+        const attendeePhotoFile = document.getElementById('admin-attendee-photo-file');
+        const attendeePhotoUrl = document.getElementById('admin-attendee-photo-url');
+        attendeePhotoFile?.addEventListener('change', () => {
+            if (attendeePhotoFile.files?.length && attendeePhotoUrl) attendeePhotoUrl.value = '';
+        });
+        attendeePhotoUrl?.addEventListener('input', () => {
+            if (attendeePhotoUrl.value.trim() && attendeePhotoFile) attendeePhotoFile.value = '';
+        });
 
         if (['admin', 'church_admin', 'super_admin'].includes(profile?.role)) {
             await loadEventPricingOptions();
@@ -1091,24 +1118,81 @@
         return 'Pricing not yet configured';
     }
 
+    function setAdminCouponFeedback(message, kind = 'info') {
+        const target = document.getElementById('admin-register-feedback');
+        if (!target) return;
+        if (!message) {
+            target.textContent = '';
+            target.className = 'hidden mb-3 rounded-xl border px-4 py-3 text-sm';
+            return;
+        }
+        const tone = kind === 'error'
+            ? 'border-rose-200 bg-rose-50 text-rose-800'
+            : kind === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-blue-200 bg-blue-50 text-blue-800';
+        target.textContent = message;
+        target.className = `mb-3 rounded-xl border px-4 py-3 text-sm ${tone}`;
+    }
+
     function updateAdminCouponPricingControls() {
+        const form = document.getElementById('admin-register-form');
         const select = document.getElementById('admin-event-select');
-        const checkbox = document.getElementById('admin-free-checkbox');
         const amountInput = document.getElementById('admin-amount-paid');
-        const submitButton = document.querySelector('#admin-register-form button[type="submit"]');
-        if (!select || !checkbox || !amountInput) return;
+        const status = document.getElementById('admin-coupon-pricing-status');
+        const submitButton = document.getElementById('admin-register-submit');
+        if (!select || !form || !amountInput) return;
 
         const option = select.selectedOptions?.[0];
         const pricingType = option?.dataset?.pricingType || '';
         const isFreeEvent = pricingType === 'free';
 
-        checkbox.checked = isFreeEvent;
-        checkbox.disabled = true;
+        const editableControls = [
+            document.getElementById('admin-attendee-name'),
+            document.getElementById('admin-attendee-email'),
+            document.getElementById('admin-coupon-number'),
+            document.getElementById('admin-generate-coupon-button'),
+            document.getElementById('admin-attendee-photo-file'),
+            document.getElementById('admin-attendee-photo-url'),
+            document.getElementById('admin-photo-consent')
+        ];
+        editableControls.forEach(control => {
+            if (control) control.disabled = !isFreeEvent;
+        });
+
         amountInput.value = '0';
         amountInput.disabled = true;
         amountInput.classList.add('bg-gray-100', 'text-gray-400');
 
-        if (submitButton) submitButton.disabled = !isFreeEvent;
+        if (submitButton) {
+            submitButton.disabled = !isFreeEvent || submitButton.dataset.submitting === 'true';
+            submitButton.textContent = isFreeEvent
+                ? '🎟️ Issue Free Ticket & Coupon'
+                : 'Select a Free Event to Continue';
+        }
+
+        if (status) {
+            let message = 'Select an event you manage. Attendee details and coupon issuance unlock only for an explicitly Free event.';
+            let tone = 'neutral';
+            if (pricingType === 'free') {
+                message = 'Free event confirmed. You can issue a zero-value coupon to an active, approved member account. The server validates the event and records the amount as zero.';
+                tone = 'success';
+            } else if (pricingType === 'paid') {
+                message = 'This is a Paid event. Do not issue a manual coupon here. The attendee must use the event checkout, and the ticket is issued only after BelieversMeet verifies payment.';
+                tone = 'warning';
+            } else if (pricingType === 'legacy_unpriced') {
+                message = 'This event has no confirmed Free/Paid pricing. The event administrator must configure its pricing before any attendee registration or coupon can be issued.';
+                tone = 'error';
+            }
+            status.textContent = message;
+            status.className = tone === 'success'
+                ? 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800'
+                : tone === 'warning'
+                    ? 'rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900'
+                    : tone === 'error'
+                        ? 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800'
+                        : 'rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600';
+        }
     }
 
     function initRealtimeSync() {
@@ -1273,95 +1357,162 @@ async function loadAdminEventsDropdown() {
 }
 
 function generateCouponCode() {
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
-        document.getElementById('admin-coupon-number').value = `CPN-${randomNum}`;
+        const input = document.getElementById('admin-coupon-number');
+        if (!input) return;
+        if (!window.crypto?.getRandomValues) {
+            setAdminCouponFeedback('Secure coupon-code generation is unavailable in this browser. Enter a unique code manually.', 'error');
+            return;
+        }
+        const bytes = new Uint8Array(5);
+        window.crypto.getRandomValues(bytes);
+        const token = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+        input.value = `CPN-${token}`;
+        setAdminCouponFeedback('A secure coupon code has been generated. Check it before issuing the pass.', 'success');
     }
 
     function toggleFreeEvent() {
         updateAdminCouponPricingControls();
     }
 
-    async function handleAdminRegister(e) {
-    e.preventDefault();
+    async function handleAdminRegister(event) {
+        event.preventDefault();
+        setAdminCouponFeedback('');
 
-    if (!['admin','church_admin','super_admin'].includes(currentUserProfile?.role)) {
-        alert('Only authorised event administrators can issue coupons.');
-        return;
-    }
+        const submitButton = document.getElementById('admin-register-submit');
+        const eventSelect = document.getElementById('admin-event-select');
+        const attendeeName = document.getElementById('admin-attendee-name')?.value.trim() || '';
+        const attendeeEmail = document.getElementById('admin-attendee-email')?.value.trim() || '';
+        const couponNumber = document.getElementById('admin-coupon-number')?.value.trim().toUpperCase() || '';
+        const photoFile = document.getElementById('admin-attendee-photo-file')?.files?.[0] || null;
+        const photoInput = document.getElementById('admin-attendee-photo-url')?.value.trim() || '';
+        const photoConsent = document.getElementById('admin-photo-consent')?.checked === true;
+        const eventId = eventSelect?.value || '';
+        const selectedEventOption = eventSelect?.selectedOptions?.[0];
 
-    const eventSelect = document.getElementById('admin-event-select');
-    const eventId = eventSelect.value;
-    const selectedEventOption = eventSelect.selectedOptions?.[0];
-    const attendeeName = document.getElementById('admin-attendee-name').value.trim();
-    const attendeeEmail = document.getElementById('admin-attendee-email').value.trim();
-    const couponNumber = document.getElementById('admin-coupon-number').value.trim().toUpperCase();
-
-    if (!eventId || !attendeeEmail || !couponNumber) {
-        alert('Select an event and enter attendee email and coupon number.');
-        return;
-    }
-
-    if (selectedEventOption?.dataset?.pricingType !== 'free') {
-        alert('Coupons can currently be issued only for explicitly Free events. Paid-event coupons require verified checkout; legacy events must first be assigned Free or Paid pricing.');
-        return;
-    }
-
-    // The event configuration and database RPC are authoritative. No browser-entered amount is accepted as proof of payment.
-    const isFree = true;
-    const amountPaid = 0;
-
-    const photoFile = document.getElementById('admin-attendee-photo-file').files[0];
-    const photoInput = document.getElementById('admin-attendee-photo-url').value.trim();
-
-    let photoUrl = photoInput || null;
-
-    if (photoFile) {
-        const filePath = `attendee-photos/${Date.now()}_${photoFile.name}`;
-
-        const { error: uploadError } = await window.sbClient.storage
-            .from('attendee-photos')
-            .upload(filePath, photoFile);
-
-        if (uploadError) {
-            alert('Photo upload failed: ' + uploadError.message);
+        if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+            setAdminCouponFeedback('Your account is not authorised to issue event coupons.', 'error');
+            return;
+        }
+        if (!eventId || selectedEventOption?.dataset?.pricingType !== 'free') {
+            setAdminCouponFeedback('Choose an explicitly Free event that you are authorised to manage. Paid and legacy-unpriced events cannot receive a manual coupon.', 'error');
+            return;
+        }
+        if (!attendeeName || !attendeeEmail || !couponNumber) {
+            setAdminCouponFeedback('Enter the attendee name, attendee email and a unique coupon code.', 'error');
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendeeEmail)) {
+            setAdminCouponFeedback('Enter a valid attendee email address.', 'error');
+            return;
+        }
+        if (!/^[A-Z0-9][A-Z0-9-]{3,31}$/.test(couponNumber)) {
+            setAdminCouponFeedback('Use a coupon code containing 4–32 letters, numbers or hyphens.', 'error');
+            return;
+        }
+        if (photoFile && photoInput) {
+            setAdminCouponFeedback('Choose either an uploaded photo or an HTTPS photo URL, not both.', 'error');
+            return;
+        }
+        if ((photoFile || photoInput) && !photoConsent) {
+            setAdminCouponFeedback('Confirm that the attendee has authorised the use of this photo before continuing.', 'error');
             return;
         }
 
-        const { data: urlData } = window.sbClient.storage
-            .from('attendee-photos')
-            .getPublicUrl(filePath);
+        let validatedPhotoUrl = null;
+        if (photoInput) {
+            try {
+                const parsed = new URL(photoInput);
+                if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+                    throw new Error('Only a valid HTTPS photo URL is accepted.');
+                }
+                validatedPhotoUrl = parsed.toString();
+            } catch (error) {
+                setAdminCouponFeedback(error.message || 'Enter a valid HTTPS image URL.', 'error');
+                return;
+            }
+        }
 
-        photoUrl = urlData?.publicUrl || null;
+        const allowedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+        if (photoFile && (!allowedPhotoTypes.has(photoFile.type) || photoFile.size > 5 * 1024 * 1024)) {
+            setAdminCouponFeedback('Photo must be JPEG, PNG or WebP and no larger than 5 MB.', 'error');
+            return;
+        }
+
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.dataset.submitting = 'true';
+            submitButton.textContent = 'Issuing coupon...';
+        }
+
+        let uploadedPhotoPath = null;
+        try {
+            // The server recomputes Free pricing and the amount. These constants
+            // are required RPC arguments, never evidence of payment.
+            const isFree = true;
+            const amountPaid = 0;
+            if (photoFile) {
+                if (!loggedInUser?.id || !window.crypto?.randomUUID) {
+                    throw new Error('Secure photo upload is not available in this browser. Try again using a supported HTTPS browser.');
+                }
+                const extension = photoFile.type === 'image/jpeg'
+                    ? 'jpg'
+                    : photoFile.type === 'image/png' ? 'png' : 'webp';
+                uploadedPhotoPath = `${eventId}/${loggedInUser.id}/${window.crypto.randomUUID()}.${extension}`;
+
+                const { error: uploadError } = await window.sbClient.storage
+                    .from('event-attendee-photos')
+                    .upload(uploadedPhotoPath, photoFile, {
+                        contentType: photoFile.type,
+                        cacheControl: '3600',
+                        upsert: false
+                    });
+                if (uploadError) throw uploadError;
+
+                validatedPhotoUrl = `storage:event-attendee-photos/${uploadedPhotoPath}`;
+            }
+
+            const { error } = await window.sbClient.rpc('issue_event_coupon', {
+                p_event_id: eventId,
+                p_attendee_email: attendeeEmail,
+                p_attendee_name: attendeeName,
+                p_coupon_number: couponNumber,
+                p_amount_paid: amountPaid,
+                p_is_free: isFree,
+                p_photo_url: validatedPhotoUrl
+            });
+            if (error) {
+                if (error.code === '23505') throw new Error('That coupon code is already in use for this event. Generate another code and retry.');
+                if (error.code === '42501') throw new Error('You are no longer authorised to issue coupons for this event. Refresh and confirm that you manage it.');
+                if (/exactly one approved active account/i.test(error.message || '')) {
+                    throw new Error('The attendee email must belong to exactly one active, approved BelieversMeet account. Ask the attendee to complete account approval first.');
+                }
+                throw error;
+            }
+
+            // Keep the uploaded photo after the server has committed the registration.
+            uploadedPhotoPath = null;
+            setAdminCouponFeedback(
+                `Coupon ${couponNumber} was issued. The attendee can find it under My Admission Coupons. The amount recorded is zero because this event is Free.`,
+                'success'
+            );
+            document.getElementById('admin-register-form')?.reset();
+            updateAdminCouponPricingControls();
+            await loadEvents();
+        } catch (error) {
+            console.error('Coupon issuance failed:', error);
+            if (uploadedPhotoPath) {
+                try {
+                    await window.sbClient.storage.from('event-attendee-photos').remove([uploadedPhotoPath]);
+                } catch (cleanupError) {
+                    console.warn('Unused attendee photo cleanup failed:', cleanupError);
+                }
+            }
+            setAdminCouponFeedback(error?.message || 'Coupon issuance failed. Please try again.', 'error');
+        } finally {
+            if (submitButton) delete submitButton.dataset.submitting;
+            updateAdminCouponPricingControls();
+        }
     }
-
-    const { error } = await window.sbClient.rpc('issue_event_coupon', {
-        p_event_id: eventId,
-        p_attendee_email: attendeeEmail,
-        p_attendee_name: attendeeName,
-        p_coupon_number: couponNumber,
-        p_amount_paid: amountPaid,
-        p_is_free: isFree,
-        p_photo_url: photoUrl
-    });
-
-    if (error) {
-        console.error('Coupon issuance failed:', error);
-        alert('Error issuing coupon: ' + error.message);
-        return;
-    }
-
-    alert(`Coupon ${couponNumber} issued successfully.`);
-
-    document.getElementById('admin-register-form').reset();
-
-    const amountInput = document.getElementById('admin-amount-paid');
-    amountInput.value = '0';
-    amountInput.disabled = true;
-    amountInput.classList.add('bg-gray-100', 'text-gray-400');
-    updateAdminCouponPricingControls();
-
-    await loadEvents();
-}
 
 function renderFilteredEvents() {
         const container = document.getElementById('events-container');
@@ -1689,124 +1840,7 @@ function renderFilteredEvents() {
         }
     };
 
-async function searchCoupon() {
-        const query = document.getElementById('coupon-search-input').value.trim();
-        const container = document.getElementById('coupon-result-container');
-        if (!query) {
-            container.innerHTML = '<div class="text-red-500 text-sm text-center py-4">Please enter an email or coupon number.</div>';
-            return;
-        }
-
-        container.innerHTML = '<div class="text-center py-4 text-gray-500 text-sm">Searching coupon records...</div>';
-
-        const { data: regList, error } = await window.sbClient.rpc(
-            'search_event_coupons',
-            { p_search: query }
-        );
-        if (error || !regList || regList.length === 0) {
-            container.innerHTML = `<div class="bg-red-50 text-red-600 p-4 rounded-xl text-center text-sm font-medium">No ticket or coupon found matching "${escapeHtml(query)}".</div>`;
-            return;
-        }
-
-        container.innerHTML = regList.map(reg => {
-            const evt = reg.events || {};
-            const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
-            const pricingType = evt.pricing_type || 'legacy_unpriced';
-            const isFree = pricingType === 'free';
-            // Event-level ticket price is authoritative; registration.amount_paid is not a currency/price source.
-            const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
-                ? 'Free Admission'
-                : pricingType === 'paid'
-                    ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
-            const couponBgColor = evt.coupon_color || '#2563eb';
-
-            return `
-                <div id="couponCard" style="background-color: ${couponBgColor}; text-shadow: 0 1px 2px rgba(0,0,0,0.4);" class="text-white rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden space-y-8 border border-white border-opacity-30 my-6">
-                    <div class="absolute -right-12 -top-12 w-48 h-48 bg-white opacity-15 rounded-full blur-3xl"></div>
-                    
-                    <!-- Header Section: Event Title & Price / Pass Badge -->
-                    <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-6">
-                        <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
-                            <h3 class="text-3xl sm:text-4xl font-black text-white mt-3 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Singing Festival')}</h3>
-                        </div>
-                        <span class="px-4 py-2 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
-                    </div>
-
-                    <!-- Event & Attendee Details Expanded Logistical Section -->
-                    <div class="space-y-6 bg-black bg-opacity-20 p-6 sm:p-8 rounded-2xl border border-white border-opacity-20 backdrop-blur-sm text-sm sm:text-base">
-                        
-                        <!-- Attendee Section -->
-                        <div class="flex items-center gap-5 border-b border-white border-opacity-15 pb-6">
-                            ${reg.photo_url ? `<img src="${escapeHtml(reg.photo_url)}" alt="Attendee Photo" class="attendee-photo">` : `<div class="attendee-photo flex items-center justify-center bg-blue-800 text-white font-bold text-2xl shadow-inner"><i class="fas fa-user"></i></div>`}
-                            <div class="space-y-1">
-                                <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Attendee Details</span>
-                                <span class="font-extrabold text-white text-lg sm:text-xl block">${escapeHtml(reg.attendee_name || currentUserProfile?.full_name || 'Kasango Adonia')}</span>
-                                <span class="text-xs sm:text-sm text-white text-opacity-90 font-mono block">${escapeHtml(reg.attendee_email || loggedInUser.email)}</span>
-                            </div>
-                        </div>
-
-                        <!-- Distinct Logistical Rows -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                            <!-- Date & Time Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-calendar-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Date & Time</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(eventDate)}</span>
-                                </div>
-                            </div>
-
-                            <!-- Location Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-map-marker-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Location / Venue</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(evt.location || 'Jinja Main Hall')}</span>
-                                </div>
-                            </div>
-
-                            <!-- Ticket Type Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10 col-span-full sm:col-span-1">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-ticket-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Ticket Type</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(ticketTypeLabel)} (${escapeHtml(amountDisplay)})</span>
-                                </div>
-                            </div>
-
-                            <!-- Category / Access Row -->
-                            <div class="flex items-start gap-3.5 bg-black bg-opacity-15 p-4 rounded-xl border border-white border-opacity-10 col-span-full sm:col-span-1">
-                                <div class="text-xl text-blue-200 mt-0.5"><i class="fas fa-shield-alt"></i></div>
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Category</span>
-                                    <span class="font-extrabold text-white text-sm sm:text-base block mt-0.5">${escapeHtml(evt.category || 'Fellowship Gathering')}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block (Takes ~25% height) -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-3xl sm:text-4xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-SINGING-001')}</div>
-                        <div class="w-full h-12 bg-gray-900 mt-2 rounded-xl flex items-center justify-center font-mono text-white text-sm sm:text-base tracking-[12px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
-
-                    <!-- Print Button Container -->
-                    <div class="flex justify-end pt-2">
-                        <button onclick="window.print()" class="no-print px-7 py-3.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-2xl text-sm transition shadow-xl flex items-center gap-2.5 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Official Pass
-                        </button>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
-    async function handleCreateEvent(e) {
+async function handleCreateEvent(e) {
     e.preventDefault();
 
     if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
@@ -2329,11 +2363,42 @@ async function searchCoupon() {
     renderCouponCards(regList);
 }
 
-function renderCouponCards(regList) {
+async function resolveAttendeePhotoUrl(photoValue) {
+        const value = String(photoValue || '').trim();
+        const privatePrefix = 'storage:event-attendee-photos/';
+        if (value.startsWith(privatePrefix)) {
+            const objectPath = value.slice(privatePrefix.length);
+            if (!objectPath || objectPath.includes('..') || objectPath.startsWith('/')) return null;
+            const { data, error } = await window.sbClient.storage
+                .from('event-attendee-photos')
+                .createSignedUrl(objectPath, 3600);
+            if (error) {
+                console.warn('Attendee photo is not available to this account:', error.message);
+                return null;
+            }
+            return data?.signedUrl || null;
+        }
+
+        try {
+            const url = new URL(value);
+            return url.protocol === 'https:' && !url.username && !url.password
+                ? url.toString()
+                : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function renderCouponCards(regList) {
         const container = document.getElementById('coupon-result-container');
         if (!container) return;
 
-        container.innerHTML = regList.map((reg, index) => {
+        const records = await Promise.all((Array.isArray(regList) ? regList : []).map(async reg => ({
+            ...reg,
+            resolvedPhotoUrl: await resolveAttendeePhotoUrl(reg.photo_url)
+        })));
+
+        container.innerHTML = records.map((reg, index) => {
             const evt = reg.events || {};
             const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
             const pricingType = evt.pricing_type || 'legacy_unpriced';
@@ -2365,11 +2430,11 @@ function renderCouponCards(regList) {
                         
                         <!-- Attendee Section -->
                         <div class="flex items-center gap-4 border-b border-white border-opacity-15 pb-4">
-                            ${reg.photo_url ? `<img src="${escapeHtml(reg.photo_url)}" alt="Attendee Photo" class="attendee-photo w-12 h-12 rounded-full object-cover border-2 border-white">` : `<div class="attendee-photo w-12 h-12 rounded-full flex items-center justify-center bg-blue-800 text-white font-bold text-xl shadow-inner border-2 border-white"><i class="fas fa-user"></i></div>`}
+                            ${reg.resolvedPhotoUrl ? `<img src="${escapeHtml(reg.resolvedPhotoUrl)}" alt="Attendee Photo" class="attendee-photo w-12 h-12 rounded-full object-cover border-2 border-white">` : `<div class="attendee-photo w-12 h-12 rounded-full flex items-center justify-center bg-blue-800 text-white font-bold text-xl shadow-inner border-2 border-white"><i class="fas fa-user"></i></div>`}
                             <div class="space-y-0.5">
                                 <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Attendee Details</span>
-                                <span class="font-extrabold text-white text-base sm:text-lg block">${escapeHtml(reg.attendee_name || currentUserProfile?.full_name || 'Member')}</span>
-                                <span class="text-xs text-white text-opacity-90 font-mono block">${escapeHtml(reg.attendee_email || loggedInUser.email)}</span>
+                                <span class="font-extrabold text-white text-base sm:text-lg block">${escapeHtml(reg.attendee_name || 'Attendee name not recorded')}</span>
+                                <span class="text-xs text-white text-opacity-90 font-mono block">${escapeHtml(reg.attendee_email || 'Attendee email not recorded')}</span>
                             </div>
                         </div>
 
@@ -2389,7 +2454,7 @@ function renderCouponCards(regList) {
                                 <div class="text-lg text-blue-200 mt-0.5"><i class="fas fa-map-marker-alt"></i></div>
                                 <div>
                                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-white text-opacity-80 block">Location / Venue</span>
-                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(evt.location || 'Jinja Main Hall')}</span>
+                                    <span class="font-extrabold text-white text-xs sm:text-sm block mt-0.5">${escapeHtml(evt.location || 'Venue to be confirmed')}</span>
                                 </div>
                             </div>
                             <!-- Event Pricing Row -->
@@ -2406,8 +2471,8 @@ function renderCouponCards(regList) {
                     <!-- Dedicated Barcode & Coupon Code Bottom Block -->
                     <div class="bg-white text-gray-900 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
                         <span class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-2xl sm:text-3xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-PASS')}</div>
-                        <div class="w-full h-10 bg-gray-900 mt-1 rounded-xl flex items-center justify-center font-mono text-white text-xs sm:text-sm tracking-[10px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
+                        <div class="text-2xl sm:text-3xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'Coupon code not issued')}</div>
+                        <p class="text-xs text-gray-500 text-center">Present this code to the event check-in team. The code is verified against the registration record.</p>
                     </div>
 
                     <!-- Print Button Container -->
@@ -2421,8 +2486,14 @@ function renderCouponCards(regList) {
         }).join('');
     }
 
-    function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#039;' }[m]));
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[character]);
     }
 
     function openEventReportModal(eventId, eventTitle) {
