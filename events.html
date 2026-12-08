@@ -608,6 +608,29 @@
                 </div>
             </div>
         </form>
+
+        <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3" aria-labelledby="event-checkin-heading">
+            <div>
+                <h3 id="event-checkin-heading" class="font-bold text-slate-900 flex items-center gap-2"> <span aria-hidden="true">✓</span> Event Admission Check-In </h3>
+                <p class="mt-1 text-xs text-slate-600">Verify an issued Paid ticket reference or a valid Free-event coupon. Check-in is recorded once and cannot be duplicated. No payment is taken here.</p>
+            </div>
+            <form id="event-admission-checkin-form" class="grid grid-cols-1 md:grid-cols-3 gap-3" onsubmit="checkInEventAdmission(event)">
+                <div>
+                    <label class="bm-form-label" for="admin-checkin-event-select">Event</label>
+                    <select id="admin-checkin-event-select" required class="bm-select">
+                        <option value="">Select Event...</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="bm-form-label" for="admin-admission-reference">Ticket / Coupon Reference</label>
+                    <input id="admin-admission-reference" type="text" required maxlength="128" autocomplete="off" autocapitalize="characters" placeholder="Scan or enter the BM-TICKET / CPN reference" class="bm-input">
+                </div>
+                <div class="md:col-span-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div id="admin-checkin-feedback" class="hidden text-sm rounded-xl border px-4 py-3 flex-1" role="status" aria-live="polite"></div>
+                    <button id="admin-checkin-submit" type="submit" class="px-5 py-2.5 bg-emerald-700 text-white font-bold rounded-xl text-sm hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed">Verify & Check In</button>
+                </div>
+            </form>
+        </section>
     </div>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
@@ -1362,9 +1385,11 @@ async function loadEvents() {
 
 async function loadAdminEventsDropdown() {
     const select = document.getElementById('admin-event-select');
-    if (!select || !window.sbClient) return;
+    const checkInSelect = document.getElementById('admin-checkin-event-select');
+    if ((!select && !checkInSelect) || !window.sbClient) return;
 
-    select.innerHTML = '<option value="">Loading events...</option>';
+    if (select) select.innerHTML = '<option value="">Loading events...</option>';
+    if (checkInSelect) checkInSelect.innerHTML = '<option value="">Loading events...</option>';
 
     const { data: events, error } = await window.sbClient.rpc(
         'get_managed_events',
@@ -1373,12 +1398,12 @@ async function loadAdminEventsDropdown() {
 
     if (error) {
         console.error('Managed event lookup failed:', error);
-        select.innerHTML = '<option value="">Events unavailable</option>';
+        if (select) select.innerHTML = '<option value="">Events unavailable</option>';
+        if (checkInSelect) checkInSelect.innerHTML = '<option value="">Events unavailable</option>';
         return;
     }
 
-    select.innerHTML =
-        '<option value="">Select Event...</option>' +
+    const options = '<option value="">Select Event...</option>' +
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const pricingLabel = getEventPricingLabel(evt);
@@ -1386,6 +1411,8 @@ async function loadAdminEventsDropdown() {
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
         }).join('');
 
+    if (select) select.innerHTML = options;
+    if (checkInSelect) checkInSelect.innerHTML = options;
     updateAdminCouponPricingControls();
 }
 
@@ -1405,6 +1432,78 @@ function generateCouponCode() {
 
     function toggleFreeEvent() {
         updateAdminCouponPricingControls();
+    }
+
+    function setAdminCheckinFeedback(message, kind = 'info') {
+        const target = document.getElementById('admin-checkin-feedback');
+        if (!target) return;
+        const tone = kind === 'success'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : kind === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-blue-200 bg-blue-50 text-blue-900';
+        target.textContent = message || '';
+        target.className = message
+            ? `text-sm rounded-xl border px-4 py-3 flex-1 ${tone}`
+            : 'hidden text-sm rounded-xl border px-4 py-3 flex-1';
+    }
+
+    async function checkInEventAdmission(event) {
+        event.preventDefault();
+        setAdminCheckinFeedback('');
+
+        const eventSelect = document.getElementById('admin-checkin-event-select');
+        const referenceInput = document.getElementById('admin-admission-reference');
+        const submitButton = document.getElementById('admin-checkin-submit');
+        const eventId = eventSelect?.value || '';
+        const reference = referenceInput?.value.trim().toUpperCase() || '';
+
+        if (!eventId || !reference) {
+            setAdminCheckinFeedback('Select an event and enter its Paid ticket or Free coupon reference.', 'error');
+            return;
+        }
+        if (reference.length > 128) {
+            setAdminCheckinFeedback('The admission reference is too long.', 'error');
+            return;
+        }
+
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = 'Verifying...';
+        }
+
+        try {
+            const { data, error } = await window.sbClient.rpc('check_in_event_admission', {
+                p_event_id: eventId,
+                p_admission_reference: reference
+            });
+            if (error) {
+                if (error.code === 'P0002') throw new Error('No Paid ticket or Free-event coupon matches this reference for the selected event.');
+                if (error.code === '42501') throw new Error('You are not authorised to check in attendees for this event.');
+                if (error.code === '55000') throw new Error(error.message || 'This admission is not valid for check-in.');
+                throw error;
+            }
+
+            const result = data || {};
+            const checkedAt = result.checked_in_at
+                ? new Date(result.checked_in_at).toLocaleString()
+                : 'time unavailable';
+            const label = result.admission_type === 'paid_ticket' ? 'Paid ticket' : 'Free admission coupon';
+            if (result.already_checked_in) {
+                setAdminCheckinFeedback(`${label} was already checked in at ${checkedAt}. No duplicate check-in was created.`, 'info');
+            } else {
+                setAdminCheckinFeedback(`Check-in successful. ${label} ${reference} was recorded at ${checkedAt}.`, 'success');
+                if (referenceInput) referenceInput.value = '';
+            }
+        } catch (error) {
+            console.error('[events] admission check-in failed:', error);
+            setAdminCheckinFeedback(error?.message || 'The admission reference could not be checked in.', 'error');
+        } finally {
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Verify & Check In';
+            }
+        }
     }
 
     async function handleAdminRegister(event) {
