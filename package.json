@@ -4,6 +4,7 @@
                          "@supabase/supabase-js":  "^2.112.3"
                      },
     "scripts":  {
-                    "build":  "node scripts/generate-supabase-config.js"
+                    "build":  "node scripts/generate-supabase-config.js",
+                    "test":  "node --test tests/*.test.cjs"
                 }
 }
