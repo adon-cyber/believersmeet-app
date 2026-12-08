@@ -630,6 +630,18 @@
                     <button id="admin-checkin-submit" type="submit" class="px-5 py-2.5 bg-emerald-700 text-white font-bold rounded-xl text-sm hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed">Verify & Check In</button>
                 </div>
             </form>
+            <div class="pt-3 border-t border-slate-200">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900">Recent check-ins</h4>
+                        <p class="text-xs text-slate-500">Latest 100 attendance records for the selected event.</p>
+                    </div>
+                    <button type="button" id="admin-checkin-history-refresh" class="text-xs font-semibold text-indigo-700 hover:text-indigo-900">Refresh list</button>
+                </div>
+                <div id="admin-checkin-history" class="overflow-x-auto" aria-live="polite">
+                    <p class="py-4 text-center text-sm text-slate-400">Select an event to view its check-in history.</p>
+                </div>
+            </div>
         </section>
     </div>
 
@@ -1412,8 +1424,16 @@ async function loadAdminEventsDropdown() {
         }).join('');
 
     if (select) select.innerHTML = options;
-    if (checkInSelect) checkInSelect.innerHTML = options;
+    if (checkInSelect) {
+        checkInSelect.innerHTML = options;
+        if (!checkInSelect.dataset.historyBound) {
+            checkInSelect.addEventListener('change', loadEventAdmissionCheckIns);
+            document.getElementById('admin-checkin-history-refresh')?.addEventListener('click', loadEventAdmissionCheckIns);
+            checkInSelect.dataset.historyBound = 'true';
+        }
+    }
     updateAdminCouponPricingControls();
+    await loadEventAdmissionCheckIns();
 }
 
 function generateCouponCode() {
@@ -1446,6 +1466,55 @@ function generateCouponCode() {
         target.className = message
             ? `text-sm rounded-xl border px-4 py-3 flex-1 ${tone}`
             : 'hidden text-sm rounded-xl border px-4 py-3 flex-1';
+    }
+
+    async function loadEventAdmissionCheckIns() {
+        const eventId = document.getElementById('admin-checkin-event-select')?.value || '';
+        const container = document.getElementById('admin-checkin-history');
+        if (!container) return;
+        if (!eventId) {
+            container.innerHTML = '<p class="py-4 text-center text-sm text-slate-400">Select an event to view its check-in history.</p>';
+            return;
+        }
+
+        container.innerHTML = '<p class="py-4 text-center text-sm text-slate-500">Loading check-in history...</p>';
+        try {
+            const { data: rows, error } = await window.sbClient.rpc('get_event_admission_check_ins', {
+                p_event_id: eventId
+            });
+            if (error) throw error;
+            if (!Array.isArray(rows) || !rows.length) {
+                container.innerHTML = '<p class="py-4 text-center text-sm text-slate-400">No attendees have been checked in for this event yet.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="w-full min-w-[680px] text-left text-xs">
+                    <thead><tr class="border-b border-slate-200 text-slate-500 uppercase tracking-wide">
+                        <th class="px-3 py-2">Attendee</th>
+                        <th class="px-3 py-2">Admission</th>
+                        <th class="px-3 py-2">Reference</th>
+                        <th class="px-3 py-2">Checked in by</th>
+                        <th class="px-3 py-2">Time</th>
+                    </tr></thead>
+                    <tbody>${rows.map(row => `
+                        <tr class="border-b border-slate-100">
+                            <td class="px-3 py-3">
+                                <span class="block font-semibold text-slate-900">${escapeHtml(row.attendee_name || 'Attendee')}</span>
+                                <span class="block text-slate-500">${escapeHtml(row.attendee_email || '')}</span>
+                            </td>
+                            <td class="px-3 py-3">${escapeHtml(row.admission_type === 'paid_ticket' ? 'Paid ticket' : 'Free coupon')}</td>
+                            <td class="px-3 py-3 font-mono break-all">${escapeHtml(row.admission_reference)}</td>
+                            <td class="px-3 py-3">${escapeHtml(row.checked_in_by_name || 'Staff member')}</td>
+                            <td class="px-3 py-3 whitespace-nowrap">${escapeHtml(row.checked_in_at ? new Date(row.checked_in_at).toLocaleString() : '—')}</td>
+                        </tr>
+                    `).join('')}</tbody>
+                </table>
+            `;
+        } catch (error) {
+            console.error('[events] check-in history unavailable:', error);
+            container.innerHTML = '<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Check-in history could not be loaded. Confirm that you manage this event and that the check-in migration is installed.</p>';
+        }
     }
 
     async function checkInEventAdmission(event) {
@@ -1495,6 +1564,7 @@ function generateCouponCode() {
                 setAdminCheckinFeedback(`Check-in successful. ${label} ${reference} was recorded at ${checkedAt}.`, 'success');
                 if (referenceInput) referenceInput.value = '';
             }
+            await loadEventAdmissionCheckIns();
         } catch (error) {
             console.error('[events] admission check-in failed:', error);
             setAdminCheckinFeedback(error?.message || 'The admission reference could not be checked in.', 'error');
