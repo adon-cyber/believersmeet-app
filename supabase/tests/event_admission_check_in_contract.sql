@@ -87,6 +87,7 @@ BEGIN
            AND p.proname = 'get_event_admission_check_ins'
            AND pg_get_function_identity_arguments(p.oid) = 'p_event_id uuid'
            AND p.prosecdef IS TRUE
+           AND position('can_manage_event' IN pg_get_functiondef(p.oid)) > 0
     ) THEN
         RAISE EXCEPTION 'Manager-only admission check-in history RPC is missing.';
     END IF;
