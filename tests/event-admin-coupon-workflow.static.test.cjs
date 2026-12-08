@@ -9,7 +9,7 @@ test('admin coupon form explains account eligibility and Free/Paid/legacy pricin
   const html = read('events.html');
   assert.match(html, /admin-coupon-pricing-status/);
   assert.match(html, /exactly one active, approved BelieversMeet account/);
-  assert.match(html, /My Admission Coupons/);
+  assert.match(html, /My Tickets &amp; Coupons|My Tickets & Coupons/);
   assert.match(html, /Paid tickets must go through verified checkout/);
   assert.match(html, /This is a Paid event/);
   assert.match(html, /legacy-unpriced events cannot receive a manual coupon/i);
