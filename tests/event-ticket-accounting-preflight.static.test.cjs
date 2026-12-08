@@ -31,6 +31,15 @@ test('accounting preflight uses the exact source-to-functional spot-rate pair on
   assert.match(migration, /v_functional_amount/);
 });
 
+test('accounting preflight confirms exactly one open period covers the church-local business date', () => {
+  const migration = read('supabase/migrations/20261208090000_prevent_event_ticket_checkout_without_accounting_readiness.sql');
+  assert.match(migration, /accounting_periods/);
+  assert.match(migration, /p\.status = 'open'/);
+  assert.match(migration, /p\.start_date <= v_business_date/);
+  assert.match(migration, /p\.end_date >= v_business_date/);
+  assert.match(migration, /count\(\*\)[\s\S]*\) <> 1/);
+});
+
 test('accounting preflight validates the full deferred-revenue mapping before checkout', () => {
   const migration = read('supabase/migrations/20261208090000_prevent_event_ticket_checkout_without_accounting_readiness.sql');
   assert.match(migration, /accounting_event_ticket_mappings/);
