@@ -70,8 +70,10 @@ function mapPaymentStatus(value) {
     const status = String(value || '').trim().toUpperCase();
 
     if (status === 'COMPLETED') return 'COMPLETED';
-    if (status === 'FAILED' || status === 'INVALID') return 'FAILED';
+    if (status === 'FAILED') return 'FAILED';
     if (status === 'REVERSED') return 'REVERSED';
+    // INVALID is not the same provider outcome as FAILED. Leave it for a
+    // later status check / provider review rather than terminalising the order.
 
     return null;
 }
@@ -327,13 +329,26 @@ export default async function handler(req, res) {
             throw new Error('Pesapal amount does not match the transaction.');
         }
 
-        const verifiedStatus = mapPaymentStatus(
-            payment.payment_status_description
-        );
+        const providerDescription = String(payment.payment_status_description || '').trim().toUpperCase();
+        const hasProviderStatusCode = payment.status_code !== null
+            && payment.status_code !== undefined
+            && String(payment.status_code).trim() !== '';
+        const providerStatusCode = hasProviderStatusCode ? Number(payment.status_code) : null;
+        if (providerDescription === 'INVALID' || (hasProviderStatusCode && providerStatusCode === 0)) {
+            console.warn('Pesapal IPN returned INVALID; transaction state left unchanged for provider review.', {
+                referenceSuffix: String(merchantReference).slice(-8),
+                previousStatus: transaction.status,
+                providerStatus: 'INVALID',
+                providerStatusCode: Number.isFinite(providerStatusCode) ? providerStatusCode : null
+            });
+            throw new Error('Pesapal returned INVALID. No payment failure or ticket decision was recorded; provider review is required.');
+        }
+
+        const verifiedStatus = mapPaymentStatus(providerDescription);
 
         if (!verifiedStatus) {
             throw new Error(
-                'Pesapal returned an unrecognized payment status.'
+                'Pesapal returned an unrecognized payment status. No payment failure or ticket decision was recorded.'
             );
         }
 

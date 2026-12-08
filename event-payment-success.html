@@ -153,6 +153,15 @@
             const paymentStatus = String(result.status || '').toUpperCase();
             const ticketStatus = String(result.ticket_status || '').toUpperCase();
 
+            if (result.payment_review_required === true && result.provider_status === 'INVALID') {
+                showStatus(
+                    'Payment needs Pesapal review',
+                    result.message || 'Pesapal returned an INVALID status. BelieversMeet has not treated this as a confirmed card failure or issued a ticket. Do not pay again. Contact the receiving church before starting another payment.',
+                    ''
+                );
+                return;
+            }
+
             if (paymentStatus === 'COMPLETED' && ticketStatus === 'ISSUED') {
                 showStatus(
                     'Ticket issued successfully',

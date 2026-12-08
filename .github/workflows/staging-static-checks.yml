@@ -42,3 +42,6 @@ jobs:
             echo "Checking ${file}"
             node --check "${file}"
           done
+
+      - name: Run payment-status regression tests
+        run: node --test tests/*.test.cjs
