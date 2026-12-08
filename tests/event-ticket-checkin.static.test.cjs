@@ -30,6 +30,9 @@ test('paid admission requires completed payment and issued ticket state', () => 
   assert.match(migration, /ticket_status IS DISTINCT FROM 'ISSUED'/i);
   assert.match(migration, /transaction_status IS DISTINCT FROM 'COMPLETED'/i);
   assert.match(migration, /payment_type IS DISTINCT FROM 'event_ticket'/i);
+  assert.match(migration, /v_ticket\.profile_id IS DISTINCT FROM v_order\.buyer_user_id/i);
+  assert.match(migration, /v_ticket\.user_id IS DISTINCT FROM v_order\.buyer_user_id/i);
+  assert.match(migration, /v_order\.church_id IS DISTINCT FROM v_ticket\.event_church_id/i);
 });
 
 test('free admission requires a separately issued coupon', () => {
