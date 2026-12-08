@@ -593,6 +593,33 @@
                 </button>
             </div>
         </form>
+
+        <div class="border-t border-gray-100 pt-5 mt-2 space-y-3">
+            <div>
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <span aria-hidden="true">✅</span> Event Admission Check-in
+                </h3>
+                <p class="mt-1 text-xs text-gray-500">
+                    Enter the unique BM-TKT reference on a verified paid ticket, or the coupon number on an issued free-event pass. Only an authorized manager of the selected event can complete check-in.
+                </p>
+            </div>
+            <form id="event-checkin-form" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3">
+                <div>
+                    <label for="event-checkin-reference" class="bm-form-label">Ticket reference or coupon number</label>
+                    <input id="event-checkin-reference" type="text" required maxlength="120"
+                        autocomplete="off" autocapitalize="characters" spellcheck="false"
+                        placeholder="BM-TKT-... or CPN-..." class="bm-input font-mono uppercase">
+                </div>
+                <div class="flex items-end">
+                    <button id="event-checkin-submit" type="submit"
+                        class="w-full md:w-auto px-6 py-3 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl shadow text-sm transition disabled:opacity-60">
+                        Verify & Check In
+                    </button>
+                </div>
+            </form>
+            <div id="event-checkin-result" class="hidden rounded-xl border p-3 text-sm"
+                role="status" aria-live="polite"></div>
+        </div>
     </div>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
@@ -907,6 +934,8 @@
 
         document.getElementById('create-event-form').addEventListener('submit', handleCreateEvent);
         document.getElementById('admin-register-form').addEventListener('submit', handleAdminRegister);
+        const eventCheckinForm = document.getElementById('event-checkin-form');
+        if (eventCheckinForm) eventCheckinForm.addEventListener('submit', handleEventCheckin);
 
         const pricingTypeSelect = document.getElementById('event-pricing-type');
         const pricingCurrencySelect = document.getElementById('event-currency-code');
@@ -1361,6 +1390,91 @@ function generateCouponCode() {
     updateAdminCouponPricingControls();
 
     await loadEvents();
+}
+
+async function handleEventCheckin(e) {
+    e.preventDefault();
+
+    const resultBox = document.getElementById('event-checkin-result');
+    const submitButton = document.getElementById('event-checkin-submit');
+    const referenceInput = document.getElementById('event-checkin-reference');
+    const eventId = document.getElementById('admin-event-select')?.value;
+    const ticketReference = referenceInput?.value?.trim();
+
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            resultBox.textContent = 'Only an authorized event manager can check attendees in.';
+        }
+        return;
+    }
+
+    if (!eventId || !ticketReference) {
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
+            resultBox.textContent = 'Select an event above and enter the ticket reference or coupon number.';
+        }
+        return;
+    }
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Verifying...';
+    }
+    if (resultBox) {
+        resultBox.className = 'rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700';
+        resultBox.textContent = 'Verifying admission and checking the event record...';
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc('event_ticket_check_in', {
+            p_event_id: eventId,
+            p_ticket_reference: ticketReference
+        });
+
+        if (error) throw error;
+        if (!data || !['checked_in', 'already_checked_in'].includes(data.status)) {
+            throw new Error('The check-in service returned an unexpected response. No admission status was changed.');
+        }
+
+        const checkedAt = data.checked_in_at
+            ? new Date(data.checked_in_at).toLocaleString()
+            : 'time unavailable';
+        const attendeeName = data.attendee_name || 'Attendee';
+        const isDuplicate = data.status === 'already_checked_in';
+
+        if (resultBox) {
+            resultBox.className = isDuplicate
+                ? 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900'
+                : 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900';
+            resultBox.textContent = isDuplicate
+                ? attendeeName + ' was already checked in at ' + checkedAt + '. Do not admit this ticket a second time.'
+                : attendeeName + ' successfully checked in at ' + checkedAt + '. Admission recorded.';
+        }
+
+        if (!isDuplicate && referenceInput) {
+            referenceInput.value = '';
+            referenceInput.focus();
+        }
+
+        if (typeof showSuccessToast === 'function') {
+            showSuccessToast(
+                isDuplicate ? 'Ticket was already checked in.' : 'Attendee checked in successfully.',
+                isDuplicate
+            );
+        }
+    } catch (err) {
+        console.error('Event check-in failed:', err);
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            resultBox.textContent = err?.message || 'Unable to verify this admission.';
+        }
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Verify & Check In';
+        }
+    }
 }
 
 function renderFilteredEvents() {
