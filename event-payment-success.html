@@ -26,6 +26,11 @@
         .notice { font-size: 13px; color: #7a5311; background: #fff8e8; border: 1px solid #f2dfb5; border-radius: 12px; padding: 13px; }
         .error { color: #9a3030; background: #fff1f1; border-color: #f2caca; }
         .success { color: #126344; background: #effaf5; border-color: #c9ebdb; }
+        .panel[aria-busy="true"] { position: relative; overflow: hidden; }
+        .progress-track { height: 5px; margin-top: 16px; overflow: hidden; border-radius: 999px; background: #e4eaf5; }
+        .progress-bar { width: 34%; height: 100%; border-radius: inherit; background: #3156b5; animation: verification-progress 1.2s ease-in-out infinite alternate; }
+        @keyframes verification-progress { from { transform: translateX(-15%); } to { transform: translateX(205%); } }
+        @media (prefers-reduced-motion: reduce) { .progress-bar { animation: none; width: 100%; } }
         @media (max-width: 480px) { main { padding: 22px; } .actions > * { width: 100%; text-align: center; } }
     </style>
 </head>
@@ -34,9 +39,13 @@
     <div class="brand">BelieversMeet</div>
     <h1>Event ticket payment</h1>
     <p id="intro">We are checking the payment status returned by Pesapal.</p>
-    <section class="panel" aria-live="polite">
+    <section class="panel" id="payment-panel" aria-live="polite" aria-busy="true">
         <div id="payment-status" class="status">Preparing secure verification…</div>
-        <p id="payment-message" class="mb-0">Please keep this page open while the status check completes.</p>
+        <p id="payment-message" class="mb-0">Connecting to BelieversMeet and requesting the existing payment status from Pesapal.</p>
+        <div class="progress-track" id="verification-progress" role="progressbar" aria-label="Payment status verification in progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Waiting for Pesapal response">
+            <div class="progress-bar"></div>
+        </div>
+        <p id="verification-stage" class="detail">This checks your existing payment. It does not submit another charge.</p>
         <p id="payment-reference" class="detail"></p>
     </section>
     <div id="payment-notice" class="notice">Do not pay again while a payment is pending or being reconciled.</div>
@@ -61,13 +70,29 @@
     const referenceEl = document.getElementById('payment-reference');
     const retryButton = document.getElementById('retry-button');
     const loginLink = document.getElementById('login-link');
+    const paymentPanel = document.getElementById('payment-panel');
+    const progressEl = document.getElementById('verification-progress');
+    const stageEl = document.getElementById('verification-stage');
+    const introEl = document.getElementById('intro');
 
+    const CLIENT_VERIFY_TIMEOUT_MS = 32000;
     let busy = false;
+
+    function setVerificationBusy(isBusy, stageMessage) {
+        paymentPanel?.setAttribute('aria-busy', String(isBusy));
+        if (progressEl) progressEl.hidden = !isBusy;
+        if (stageEl && stageMessage) stageEl.textContent = stageMessage;
+        retryButton.disabled = isBusy;
+        retryButton.textContent = isBusy ? 'Checking…' : 'Check payment status again';
+    }
 
     function showStatus(title, message, tone) {
         statusEl.textContent = title;
         messageEl.textContent = message;
         noticeEl.className = 'notice' + (tone ? ' ' + tone : '');
+        paymentPanel?.setAttribute('aria-busy', 'false');
+        if (progressEl) progressEl.hidden = true;
+        if (introEl) introEl.textContent = 'The status shown below relates to your existing Pesapal ticket payment.';
     }
 
     function validInputs() {
@@ -102,8 +127,10 @@
         }
 
         busy = true;
-        retryButton.disabled = true;
-        retryButton.textContent = 'Checking…';
+        setVerificationBusy(true, 'Checking your sign-in session before contacting Pesapal.');
+        statusEl.textContent = 'Secure verification in progress…';
+        messageEl.textContent = 'BelieversMeet is checking the existing payment. Do not close this page or start another payment.';
+        if (introEl) introEl.textContent = 'We are checking the existing payment with Pesapal.';
 
         try {
             const session = await getSession();
@@ -119,17 +146,30 @@
                 return;
             }
 
-            const response = await fetch('/api/pesapal-event-ticket-verify', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${session.access_token}`
-                },
-                body: JSON.stringify({
-                    merchant_reference: merchantReference,
-                    order_tracking_id: trackingId
-                })
-            });
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(
+                () => controller.abort(),
+                CLIENT_VERIFY_TIMEOUT_MS
+            );
+            let response;
+            try {
+                if (stageEl) stageEl.textContent = 'Pesapal is checking the existing transaction reference. No new payment is being submitted.';
+                response = await fetch('/api/pesapal-event-ticket-verify', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({
+                        merchant_reference: merchantReference,
+                        order_tracking_id: trackingId
+                    }),
+                    signal: controller.signal,
+                    cache: 'no-store'
+                });
+            } finally {
+                window.clearTimeout(timeoutId);
+            }
 
             let result;
             try {
@@ -141,12 +181,18 @@
             referenceEl.textContent = `Ticket reference ending ${merchantReference.slice(-8)}`;
 
             if (!response.ok || result?.success !== true) {
-                const verified = result?.verified === true;
+                const providerStillChecking = result?.retryable === true ||
+                    result?.payment_state_unchanged === true ||
+                    response.status === 503 ||
+                    response.status === 504;
                 showStatus(
-                    verified ? 'Payment needs another status check' : 'Payment status not yet confirmed',
+                    providerStillChecking ? 'Verification temporarily unavailable' : 'Payment status not yet confirmed',
                     result?.error || 'BelieversMeet could not finish checking this payment. Do not pay again; retry the status check or contact the church.',
-                    verified ? '' : 'error'
+                    providerStillChecking ? '' : 'error'
                 );
+                if (providerStillChecking && stageEl) {
+                    stageEl.textContent = 'The status check timed out or the provider is unavailable. Your existing payment has not been changed by this check.';
+                }
                 return;
             }
 
@@ -202,16 +248,28 @@
                 );
             }
         } catch (error) {
-            console.error('[event-payment-success] verification failed:', error);
-            showStatus(
-                'Unable to complete verification',
-                error?.message || 'Try checking the payment status again. Do not submit another payment.',
-                'error'
-            );
+            const timedOut = error?.name === 'AbortError' || error?.name === 'TimeoutError';
+            console.warn('[event-payment-success] verification request did not finish:', {
+                reason: timedOut ? 'client_timeout' : 'request_error'
+            });
+            if (timedOut) {
+                showStatus(
+                    'Verification is taking longer than expected',
+                    'Pesapal has not returned a status within the time limit. BelieversMeet has not confirmed a failure or issued a ticket. You may check this same payment again shortly. Do not pay again.',
+                    ''
+                );
+                if (stageEl) stageEl.textContent = 'This page stopped waiting, but the original Pesapal transaction may still be processing.';
+            } else {
+                showStatus(
+                    'Unable to complete verification',
+                    'The status check could not reach BelieversMeet or Pesapal. Your existing payment has not been confirmed as failed by this message. Retry this status check; do not submit another payment.',
+                    ''
+                );
+                if (stageEl) stageEl.textContent = error?.message || 'A temporary connection problem prevented the status check.';
+            }
         } finally {
             busy = false;
-            retryButton.disabled = false;
-            retryButton.textContent = 'Check payment status again';
+            setVerificationBusy(false);
         }
     }
 
