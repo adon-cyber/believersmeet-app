@@ -330,8 +330,11 @@ export default async function handler(req, res) {
         }
 
         const providerDescription = String(payment.payment_status_description || '').trim().toUpperCase();
-        const providerStatusCode = Number(payment.status_code);
-        if (providerDescription === 'INVALID' || providerStatusCode === 0) {
+        const hasProviderStatusCode = payment.status_code !== null
+            && payment.status_code !== undefined
+            && String(payment.status_code).trim() !== '';
+        const providerStatusCode = hasProviderStatusCode ? Number(payment.status_code) : null;
+        if (providerDescription === 'INVALID' || (hasProviderStatusCode && providerStatusCode === 0)) {
             console.warn('Pesapal IPN returned INVALID; transaction state left unchanged for provider review.', {
                 referenceSuffix: String(merchantReference).slice(-8),
                 previousStatus: transaction.status,
