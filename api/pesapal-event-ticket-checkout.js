@@ -238,6 +238,15 @@ export default async function handler(req, res) {
         const userContext = getSupabaseUserContext(accessToken);
         const { data: createdOrder, error: createError } = await userContext.rpc('event_ticket_create_order', { p_event_id: eventId });
         if (createError || !createdOrder?.order_id) {
+            const accountingNotReady = String(createError?.message || '').includes('EVENT_TICKET_ACCOUNTING_NOT_READY');
+            if (accountingNotReady) {
+                return res.status(422).json({
+                    success: false,
+                    contact_finance: true,
+                    retryable: false,
+                    error: 'The receiving church has not confirmed the deferred-revenue accounting setup and approved exchange rate for this ticket currency and business date. No Pesapal payment has been submitted. Contact the church Finance Officer before trying again.'
+                });
+            }
             console.error('[event-ticket-checkout] order creation failed:', createError?.message || 'Unexpected RPC response.');
             return res.status(400).json({ success: false, error: createError?.message || 'Could not create the ticket order.' });
         }
@@ -321,6 +330,33 @@ export default async function handler(req, res) {
         }
         if (toMinorUnits(order.amount, orderExponent) === null) {
             throw new Error('The ticket order amount does not match its saved currency precision. Contact the event organiser before attempting payment.');
+        }
+
+        // Re-check immediately before attaching a transaction or contacting Pesapal.
+        // This also protects existing pending orders that were created before an
+        // accounting mapping, currency setting or approved FX rate changed.
+        const { data: accountingReady, error: accountingReadinessError } = await admin.rpc(
+            'accounting_event_ticket_checkout_is_ready',
+            {
+                p_church_id: order.church_id,
+                p_source_currency: orderCurrency,
+                p_source_amount: order.amount
+            }
+        );
+        if (accountingReadinessError || accountingReady !== true) {
+            console.warn('[event-ticket-checkout] deferred-revenue accounting preflight blocked checkout:', {
+                orderSuffix: String(order.id).slice(-8),
+                currency: orderCurrency,
+                lookupFailed: Boolean(accountingReadinessError)
+            });
+            return res.status(422).json({
+                success: false,
+                order_id: order.id,
+                currency: orderCurrency,
+                contact_finance: true,
+                retryable: false,
+                error: 'The receiving church deferred-revenue accounting is not ready for this currency and business date. No new Pesapal payment was submitted. Contact the church Finance Officer to confirm the approved exchange rate and ticket-accounting mapping.'
+            });
         }
 
         const [{ data: profile, error: profileError }, { data: church, error: churchError }] = await Promise.all([
