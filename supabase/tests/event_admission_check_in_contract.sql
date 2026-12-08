@@ -78,5 +78,22 @@ BEGIN
        OR NOT has_function_privilege('authenticated', v_function_oid, 'EXECUTE') THEN
         RAISE EXCEPTION 'Only authenticated members may invoke the manager-checked check-in RPC.';
     END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_proc AS p
+          JOIN pg_namespace AS n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public'
+           AND p.proname = 'get_event_admission_check_ins'
+           AND pg_get_function_identity_arguments(p.oid) = 'p_event_id uuid'
+           AND p.prosecdef IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Manager-only admission check-in history RPC is missing.';
+    END IF;
+
+    IF has_function_privilege('anon', 'public.get_event_admission_check_ins(uuid)', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.get_event_admission_check_ins(uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Only authenticated users may invoke event-manager-checked check-in history.';
+    END IF;
 END;
 $test$;
