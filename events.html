@@ -2438,25 +2438,39 @@ async function handleCreateEvent(e) {
         }
 
         const eventIds = [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))];
-        const transactionIds = [...new Set(ticketOrders.map(order => order.transaction_id).filter(Boolean))];
-        const [eventsResult, transactionsResult] = await Promise.all([
-            eventIds.length
-                ? window.sbClient.from('events').select('id,title,event_date,location,coupon_color').in('id', eventIds)
-                : Promise.resolve({ data: [], error: null }),
-            transactionIds.length
-                ? window.sbClient.from('transactions').select('id,status,pesapal_tracking_id').in('id', transactionIds)
-                : Promise.resolve({ data: [], error: null })
-        ]);
+        const eventsResult = eventIds.length
+            ? await window.sbClient.from('events').select('id,title,event_date,location,coupon_color').in('id', eventIds)
+            : { data: [], error: null };
 
         if (eventsResult.error) console.warn('[events] ticket event details unavailable:', eventsResult.error);
-        if (transactionsResult.error) console.warn('[events] ticket transaction references unavailable:', transactionsResult.error);
-
         const eventMap = new Map((eventsResult.data || []).map(event => [event.id, event]));
-        const transactionMap = new Map((transactionsResult.data || []).map(transaction => [transaction.id, transaction]));
+
+        // Transactions are intentionally not directly readable by ordinary members.
+        // Request only the tracking ID for each still-pending order through a narrow
+        // SECURITY DEFINER RPC that verifies buyer_user_id = auth.uid().
+        const pendingOrders = ticketOrders.filter(order =>
+            String(order.payment_status || '').toUpperCase() === 'PENDING'
+            && String(order.ticket_status || '').toUpperCase() === 'NOT_ISSUED'
+        );
+        const pendingTracking = await Promise.all(pendingOrders.map(async order => {
+            try {
+                const { data, error } = await window.sbClient.rpc(
+                    'get_my_event_ticket_pesapal_tracking_id',
+                    { p_merchant_reference: order.merchant_reference }
+                );
+                if (error) throw error;
+                const row = Array.isArray(data) ? data[0] : data;
+                return [order.id, String(row?.pesapal_tracking_id || '').trim()];
+            } catch (lookupError) {
+                console.warn('[events] own pending ticket tracking lookup unavailable:', lookupError);
+                return [order.id, ''];
+            }
+        }));
+        const trackingIdByOrder = new Map(pendingTracking);
 
         container.innerHTML = ticketOrders.map((order, index) => {
             const event = eventMap.get(order.event_id) || {};
-            const transaction = transactionMap.get(order.transaction_id) || {};
+            const trackingId = trackingIdByOrder.get(order.id) || '';
             const eventTitle = event.title || 'Church event';
             const eventDate = event.event_date ? new Date(event.event_date).toLocaleString() : 'Date to be announced';
             const venue = event.location || 'Venue to be confirmed';
@@ -2496,10 +2510,10 @@ async function handleCreateEvent(e) {
             }
 
             let statusCheckLink = '';
-            if (isPending && referenceIsValid && /^[a-zA-Z0-9-]{8,120}$/.test(String(transaction.pesapal_tracking_id || ''))) {
+            if (isPending && referenceIsValid && /^[a-zA-Z0-9-]{8,120}$/.test(trackingId)) {
                 const checkParams = new URLSearchParams({
                     OrderMerchantReference: reference,
-                    OrderTrackingId: transaction.pesapal_tracking_id
+                    OrderTrackingId: trackingId
                 });
                 statusCheckLink = `<a href="event-payment-success.html?${escapeHtml(checkParams.toString())}" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100">Check existing payment</a>`;
             }
