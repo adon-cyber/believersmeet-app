@@ -69,11 +69,11 @@ test('Paid admission check-in requires a valid completed, issued and non-revoked
 test('Free admission check-in requires the matching explicit zero-value Free coupon', () => {
   const sql = read('supabase/migrations/20261208120000_add_event_admission_check_in.sql');
   assert.match(sql, /v_event\.pricing_type = 'free'/);
-  assert.match(sql, /upper\(r\.coupon_number\) = v_reference/);
+  assert.match(sql, /pg_catalog\.upper\(r\.coupon_number\) = v_reference/);
   assert.match(sql, /v_registration\.is_free IS DISTINCT FROM TRUE/);
   assert.match(sql, /v_registration\.amount_paid IS DISTINCT FROM 0/);
   assert.match(sql, /admission_type = 'free_coupon'/);
-  assert.match(sql, /Pricing not yet configured/);
+  assert.match(sql, /Admission check-in is unavailable until this event has an explicit Free or Paid price/);
 });
 
 test('check-in RPC is event-manager protected and returns an existing record for duplicate scans', () => {
