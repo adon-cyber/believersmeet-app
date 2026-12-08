@@ -15,6 +15,18 @@ test('Pesapal FAILED and INVALID remain distinct provider statuses', () => {
   assert.doesNotMatch(ipn, /status === 'FAILED' \|\| status === 'INVALID'/);
 });
 
+test('a missing provider status code is not coerced to INVALID code zero', () => {
+  const verify = read('api/pesapal-event-ticket-verify.js');
+  const ipn = read('api/pesapal-ipn.js');
+
+  assert.match(verify, /statusData\.status_code !== null/);
+  assert.match(verify, /statusData\.status_code !== undefined/);
+  assert.match(verify, /hasProviderStatusCode && providerStatusCode === 0/);
+  assert.match(ipn, /payment\.status_code !== null/);
+  assert.match(ipn, /payment\.status_code !== undefined/);
+  assert.match(ipn, /hasProviderStatusCode && providerStatusCode === 0/);
+});
+
 test('status verification does not update a payment or ticket when Pesapal returns INVALID', () => {
   const source = read('api/pesapal-event-ticket-verify.js');
   const invalid = source.indexOf("providerDescription === 'INVALID' || providerStatusCode === 0");
