@@ -238,6 +238,15 @@ export default async function handler(req, res) {
         const userContext = getSupabaseUserContext(accessToken);
         const { data: createdOrder, error: createError } = await userContext.rpc('event_ticket_create_order', { p_event_id: eventId });
         if (createError || !createdOrder?.order_id) {
+            const accountingNotReady = String(createError?.message || '').includes('EVENT_TICKET_ACCOUNTING_NOT_READY');
+            if (accountingNotReady) {
+                return res.status(422).json({
+                    success: false,
+                    contact_finance: true,
+                    retryable: false,
+                    error: 'The receiving church has not confirmed the deferred-revenue accounting setup and approved exchange rate for this ticket currency and business date. No Pesapal payment has been submitted. Contact the church Finance Officer before trying again.'
+                });
+            }
             console.error('[event-ticket-checkout] order creation failed:', createError?.message || 'Unexpected RPC response.');
             return res.status(400).json({ success: false, error: createError?.message || 'Could not create the ticket order.' });
         }
@@ -256,14 +265,41 @@ export default async function handler(req, res) {
         if (order.payment_status === 'COMPLETED' && order.ticket_status === 'ISSUED') {
             return res.status(200).json({ success: true, already_issued: true, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status });
         }
+        if (order.payment_status === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'Your payment is already confirmed, but ticket issuance is awaiting church finance/accounting review. Do not pay again. Contact the receiving church Finance Officer.'
+            });
+        }
         if (order.payment_status !== 'PENDING') {
-            return res.status(409).json({ success: false, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status, error: 'This ticket order is not available for checkout.' });
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'This ticket order is no longer payable. Contact the receiving church Finance Officer to review its payment status before taking any further action.'
+            });
         }
         if (order.pesapal_redirect_url) {
             return res.status(200).json({ success: true, existing_checkout: true, order_id: order.id, merchant_reference: order.merchant_reference, redirect_url: validateRedirectUrl(order.pesapal_redirect_url) });
         }
         if (order.pesapal_submission_started_at) {
-            return res.status(409).json({ success: false, order_id: order.id, merchant_reference: order.merchant_reference, payment_status: order.payment_status, error: 'A Pesapal submission was already started for this order. We will not submit a duplicate charge; verify or reconcile the existing attempt.' });
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                merchant_reference: order.merchant_reference,
+                payment_status: order.payment_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'A Pesapal submission was already started for this order. BelieversMeet will not submit a duplicate charge. Check the existing payment status or contact the church Finance Officer.'
+            });
         }
 
         const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
@@ -294,6 +330,33 @@ export default async function handler(req, res) {
         }
         if (toMinorUnits(order.amount, orderExponent) === null) {
             throw new Error('The ticket order amount does not match its saved currency precision. Contact the event organiser before attempting payment.');
+        }
+
+        // Re-check immediately before attaching a transaction or contacting Pesapal.
+        // This also protects existing pending orders that were created before an
+        // accounting mapping, currency setting or approved FX rate changed.
+        const { data: accountingReady, error: accountingReadinessError } = await admin.rpc(
+            'accounting_event_ticket_checkout_is_ready',
+            {
+                p_church_id: order.church_id,
+                p_source_currency: orderCurrency,
+                p_source_amount: order.amount
+            }
+        );
+        if (accountingReadinessError || accountingReady !== true) {
+            console.warn('[event-ticket-checkout] deferred-revenue accounting preflight blocked checkout:', {
+                orderSuffix: String(order.id).slice(-8),
+                currency: orderCurrency,
+                lookupFailed: Boolean(accountingReadinessError)
+            });
+            return res.status(422).json({
+                success: false,
+                order_id: order.id,
+                currency: orderCurrency,
+                contact_finance: true,
+                retryable: false,
+                error: 'The receiving church deferred-revenue accounting is not ready for this currency and business date. No new Pesapal payment was submitted. Contact the church Finance Officer to confirm the approved exchange rate and ticket-accounting mapping.'
+            });
         }
 
         const [{ data: profile, error: profileError }, { data: church, error: churchError }] = await Promise.all([
