@@ -79,7 +79,7 @@ test('terms of use is broad and linked from the homepage and giving/public churc
     'Church, administrator and organiser responsibilities', 'Acceptable use',
     'Donations, giving and payment processing', 'Church subscriptions, trials and billing',
     'Personal information and communications', 'Third-party services and links',
-    'Disclaimers and limits of liability', 'Governing law and disputes'
+    'Service disclaimers and limits of liability', 'Governing law and disputes'
   ]) assert.ok(terms.includes(section), 'missing terms section: ' + section);
   assert.match(terms, /not legal advice/);
   assert.match(read('index.html'), /href="terms-of-use\.html">Terms of Use/);
