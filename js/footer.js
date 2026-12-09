@@ -22,6 +22,7 @@
                             <div class="flex items-center space-x-4">
                                 <a href="about-developer.html" class="text-slate-400 hover:text-blue-400 transition text-xs sm:text-sm underline">About Developer</a>
                                 <a href="terms-of-use.html" class="text-slate-400 hover:text-blue-400 transition text-xs sm:text-sm underline">Terms of Use</a>
+                                <a href="privacy-notice.html" class="text-slate-400 hover:text-blue-400 transition text-xs sm:text-sm underline">Privacy Notice</a>
                                 <a href="mailto:adoniakasango@gmail.com" class="text-slate-400 hover:text-white transition text-xs sm:text-sm">Support</a>
                             </div>
                             <div class="flex items-center space-x-3 text-slate-400 pt-1">
