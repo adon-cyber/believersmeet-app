@@ -635,10 +635,11 @@ if (conversionForm) {
                 prayer_request: prayerRequest || null,
                 contact_method: contactMethod,
                 contact_detail: contactDetail,
-                phone_number: contactMethod !== 'email' ? contactDetail : (document.getElementById('fallback-phone') ? document.getElementById('fallback-phone').value.trim() : null),
+                phone_number: contactMethod !== 'email' ? contactDetail : (document.getElementById('fallback-phone')?.value.trim() || ''),
                 email: contactMethod === 'email' ? contactDetail : null,
                 consent_given: true,
                 consent_timestamp: new Date().toISOString(),
+                status: 'pending',
 
             };
 
@@ -647,17 +648,6 @@ if (conversionForm) {
 
             if (insertErr) throw insertErr;
 
-
-            // Insert notification for church staff
-            const notificationPayload = {
-                user_id: null,
-                church_id: targetChurchId,
-                title: 'New Spiritual Connection Request',
-                message: `New request from ${fullName} (${connectionCategory.replace(/_/g, ' ')}).`,
-                type: 'spiritual_connection',
-                is_read: false
-            };
-            await publicSupabase.from('notifications').insert([notificationPayload]);
 
             console.log('Successfully submitted conversion/spiritual connection request:', payload);
 
@@ -709,20 +699,12 @@ const { error } = await publicSupabase.from('prayer_requests').insert({
     full_name: fullName,
     contact_info: contactInfo || null,
     prayer_request: prayerRequestText,
-
+    status: 'pending',
+    is_private: false,
+    is_testimony: false
 });
 
             if (error) throw error;
-
-            const publicPrayerNotificationPayload = {
-                user_id: null,
-                church_id: currentChurchId || null,
-                title: 'New Public Prayer Request',
-                message: `New prayer request received from ${fullName || 'a guest'}.`,
-                type: 'public_request',
-                is_read: false
-            };
-            await publicSupabase.from('notifications').insert([publicPrayerNotificationPayload]);
 
             if (typeof showNotification === 'function') {
                 showNotification('Prayer request successfully submitted!', 'success');
