@@ -43,6 +43,7 @@ test('only active Pastors and Deacons receive requests assigned to their own app
   assert.match(migration, /v_is_blocked IS TRUE/);
   assert.match(migration, /recipient_profile_id = auth\.uid\(\)/);
   assert.match(migration, /assignment_status IN \('assigned', 'contacted'\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.can_view_assigned_church_request\(uuid, text, uuid\)[\s\S]*TO authenticated/);
   assert.match(migration, /An active Pastor or Deacon account is required/);
 });
 
@@ -73,6 +74,8 @@ test('the public leadership board can list only verified appointed Pastors and D
   assert.match(migration, /ADD COLUMN IF NOT EXISTS profile_id uuid/);
   assert.match(migration, /FOREIGN KEY \(profile_id\) REFERENCES public\.profiles\(id\)/);
   assert.match(migration, /p\.role IN \('pastor', 'deacon'\)/);
+  assert.match(migration, /ON DELETE CASCADE/);
+  assert.match(migration, /sync_church_leadership_profile_eligibility/);
   assert.match(migration, /set_church_leadership_board_listing/);
   assert.match(migration, /get_church_leadership_board_roster/);
   assert.match(routing, /Leadership Board/);
