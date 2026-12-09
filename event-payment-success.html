@@ -52,6 +52,7 @@
     <div class="actions">
         <button id="retry-button" type="button" disabled>Check payment status</button>
         <a class="button" href="events.html">Return to Events</a>
+        <a class="button" href="chat.html?department=finance" id="finance-contact-link" hidden>Contact Financial Officer</a>
         <a class="button" href="login.html" id="login-link" hidden>Sign in</a>
     </div>
 </main>
@@ -70,6 +71,7 @@
     const referenceEl = document.getElementById('payment-reference');
     const retryButton = document.getElementById('retry-button');
     const loginLink = document.getElementById('login-link');
+    const financeContactLink = document.getElementById('finance-contact-link');
     const paymentPanel = document.getElementById('payment-panel');
     const progressEl = document.getElementById('verification-progress');
     const stageEl = document.getElementById('verification-stage');
@@ -98,6 +100,33 @@
         paymentPanel?.setAttribute('aria-busy', 'false');
         if (progressEl) progressEl.hidden = true;
         if (introEl) introEl.textContent = 'The status shown below relates to your existing Pesapal ticket payment.';
+    }
+
+    async function showFinanceContact(message) {
+        if (!financeContactLink || !window.sbClient || !validInputs()) return;
+        try {
+            const { data: contacts, error } = await window.sbClient.rpc(
+                'get_event_ticket_finance_contact',
+                { p_merchant_reference: merchantReference }
+            );
+            if (error) throw error;
+            const financeContact = Array.isArray(contacts) ? contacts[0] : null;
+            if (!financeContact?.id) {
+                financeContactLink.hidden = true;
+                return;
+            }
+            const params = new URLSearchParams({
+                department: 'finance',
+                ticket_ref: merchantReference,
+                prefill: `Hello. I need help with an event ticket payment. Ticket reference ending ${merchantReference.slice(-8)}. Please review the payment status and ticket issuance.`
+            });
+            financeContactLink.href = `chat.html?${params.toString()}`;
+            financeContactLink.hidden = false;
+            if (message) financeContactLink.title = message;
+        } catch (error) {
+            console.warn('[event-payment-success] authorised Finance contact unavailable:', error?.message || error);
+            financeContactLink.hidden = true;
+        }
     }
 
     function validInputs() {
@@ -231,6 +260,7 @@
                     result.message || 'Pesapal returned an INVALID status. BelieversMeet has not treated this as a confirmed card failure or issued a ticket. Do not pay again. Contact the receiving church before starting another payment.',
                     ''
                 );
+                await showFinanceContact('Contact the receiving church Finance Officer about this invalid payment attempt.');
                 return;
             }
 
@@ -242,16 +272,18 @@
                 );
             } else if (paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED') {
                 showStatus(
-                    'Payment confirmed — ticket issuance is being retried',
-                    'Your payment is complete, but ticket registration needs additional processing. Do not pay again. The church can review the ticket fulfilment status.',
+                    'Payment confirmed — ticket issuance needs Finance review',
+                    'Your payment is complete, but no valid admission ticket is available yet. Do not pay again. Contact the receiving church Finance Officer to review ticket fulfilment.',
                     ''
                 );
+                await showFinanceContact('Your payment is confirmed but ticket issuance requires Finance review.');
             } else if (paymentStatus === 'PENDING') {
                 showStatus(
                     'Payment is still pending',
                     'Pesapal has not yet confirmed the payment. Do not pay again. You can check the status again later.',
                     ''
                 );
+                await showFinanceContact('Contact the receiving church Finance Officer if this payment remains pending.');
             } else if (paymentStatus === 'REVERSED' || ticketStatus === 'REVOKED') {
                 showStatus(
                     'Payment reversed — ticket revoked',
@@ -260,18 +292,21 @@
                         : 'The payment provider reports a reversal. The ticket is no longer valid. Please contact the receiving church for settlement and refund guidance.',
                     'error'
                 );
+                await showFinanceContact('Contact the receiving church Finance Officer about the payment reversal and ticket status.');
             } else if (paymentStatus === 'FAILED') {
                 showStatus(
                     'Payment failed',
-                    'Pesapal reports that this payment failed. No ticket has been issued. Check your payment provider before attempting another purchase.',
+                    'Pesapal reports that this payment failed. No ticket has been issued. Do not retry this same order. Contact your payment provider or the receiving church Finance Officer before starting another purchase.',
                     'error'
                 );
+                await showFinanceContact('Contact the receiving church Finance Officer about this failed payment attempt.');
             } else {
                 showStatus(
                     'Payment status requires review',
                     'BelieversMeet received an unexpected payment state. Do not pay again until the event organiser or church finance team has reviewed it.',
                     ''
                 );
+                await showFinanceContact('Contact the receiving church Finance Officer to review this payment status.');
             }
         } catch (error) {
             const timedOut = error?.name === 'AbortError' || error?.name === 'TimeoutError';
@@ -292,6 +327,7 @@
                     ''
                 );
                 if (stageEl) stageEl.textContent = error?.message || 'A temporary connection problem prevented the status check.';
+                await showFinanceContact('Contact the receiving church Finance Officer if this verification issue continues.');
             }
         } finally {
             window.clearTimeout(slowNoticeTimer);

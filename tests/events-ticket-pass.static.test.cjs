@@ -18,21 +18,33 @@ test('events page inline JavaScript parses', () => {
   });
 });
 
-test('paid ticket pass shows a unique reference derived from the registration record', () => {
+test('only an issued Free-event coupon is rendered as an official admission pass', () => {
   const html = read('events.html');
-  assert.match(html, /hasVerifiedPaidTicket = pricingType === 'paid'/);
-  assert.equal((html.match(/ticketReference = hasVerifiedPaidTicket && reg\.id/g) || []).length, 2);
-  assert.match(html, /'BM-TKT-' \+ String\(reg\.id\)\.toUpperCase\(\)/);
-  assert.match(html, /Paid admission — payment verified/);
-  assert.match(html, /Unique Ticket Reference/);
+  const start = html.indexOf('async function renderCouponCards(regList)');
+  const end = html.indexOf('function safeCouponColor', start);
+  assert.ok(start >= 0 && end > start);
+  const renderer = html.slice(start, end);
+  assert.match(renderer, /const hasFreeCoupon = isFree && couponCode.length > 0/);
+  assert.match(renderer, /hasFreeCoupon \? 'OFFICIAL ENTRY PASS' : 'REGISTRATION CONFIRMATION'/);
+  assert.match(renderer, /hasFreeCoupon \? 'Print \/ Download Official Pass' : 'Print Registration Confirmation'/);
+  assert.match(renderer, /Your registration is recorded, but an admission coupon has not been issued yet/);
+  assert.match(renderer, /Paid admission is displayed separately/);
 });
 
-test('free registrations without a coupon are not presented as admission passes', () => {
+test('Paid ticket references are shown only for completed, issued and non-revoked orders', () => {
   const html = read('events.html');
-  assert.match(html, /hasFreeCoupon = pricingType === 'free' && couponNumber\.length > 0/);
-  assert.match(html, /hasAdmissionPass = hasFreeCoupon \|\| hasVerifiedPaidTicket/);
-  assert.match(html, /REGISTRATION CONFIRMATION/);
-  assert.match(html, /admission coupon has not yet been issued/);
+  const start = html.indexOf('async function loadUserPaidTickets()');
+  const end = html.indexOf('async function searchCoupon()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = html.slice(start, end);
+  assert.match(loader, /paymentStatus === 'COMPLETED'/);
+  assert.match(loader, /ticketStatus === 'ISSUED'/);
+  assert.match(loader, /Boolean\(order.ticket_issued_at\)/);
+  assert.match(loader, /!order.ticket_revoked_at/);
+  assert.match(loader, /BM-TICKET-/);
+  assert.match(loader, /Paid ticket reference/);
+  assert.match(loader, /Present this reference to the event check-in team/);
+  assert.doesNotMatch(loader, /CPN-PASS|\|\|\| \| \|\|\|\|/);
 });
 
 test('no hard-coded coupon or decorative fake barcode is rendered', () => {
