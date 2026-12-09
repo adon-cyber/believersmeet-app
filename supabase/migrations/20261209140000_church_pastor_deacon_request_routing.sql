@@ -40,21 +40,12 @@ $preflight$;
 ALTER TABLE public.church_leaders
     ADD COLUMN IF NOT EXISTS profile_id uuid;
 
-DO $leader_profile_fk$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-          FROM pg_catalog.pg_constraint
-         WHERE conrelid = 'public.church_leaders'::regclass
-           AND conname = 'church_leaders_profile_id_fkey'
-    ) THEN
-        ALTER TABLE public.church_leaders
-            ADD CONSTRAINT church_leaders_profile_id_fkey
-            FOREIGN KEY (profile_id) REFERENCES public.profiles(id)
-            ON DELETE SET NULL;
-    END IF;
-END;
-$leader_profile_fk$;
+ALTER TABLE public.church_leaders
+    DROP CONSTRAINT IF EXISTS church_leaders_profile_id_fkey;
+ALTER TABLE public.church_leaders
+    ADD CONSTRAINT church_leaders_profile_id_fkey
+    FOREIGN KEY (profile_id) REFERENCES public.profiles(id)
+    ON DELETE CASCADE;
 
 CREATE UNIQUE INDEX IF NOT EXISTS church_leaders_church_profile_uk
     ON public.church_leaders (church_id, profile_id)
@@ -515,6 +506,88 @@ CREATE POLICY church_request_assignments_assigned_or_admin_read
             )
         )
     );
+
+-- Keep public leadership cards and request routes aligned when a profile
+-- loses its Pastor/Deacon appointment, church membership or active status.
+CREATE OR REPLACE FUNCTION public.sync_church_leadership_profile_eligibility()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor_id uuid := COALESCE(auth.uid(), NEW.id);
+BEGIN
+    IF NEW.role IN ('pastor', 'deacon')
+       AND NEW.church_id IS NOT NULL
+       AND NEW.status = 'active'
+       AND COALESCE(NEW.is_blocked, false) IS FALSE THEN
+        UPDATE public.church_leaders AS l
+           SET name = COALESCE(NULLIF(pg_catalog.btrim(NEW.full_name), ''), l.name),
+               role = CASE NEW.role
+                   WHEN 'pastor' THEN 'Pastor'
+                   WHEN 'deacon' THEN 'Deacon'
+               END
+         WHERE l.profile_id = NEW.id
+           AND l.church_id = NEW.church_id;
+    ELSE
+        DELETE FROM public.church_leaders
+         WHERE profile_id = NEW.id;
+    END IF;
+
+    WITH revoked AS (
+        UPDATE public.church_request_routes AS r
+           SET is_active = false,
+               updated_at = pg_catalog.clock_timestamp()
+         WHERE r.recipient_profile_id = NEW.id
+           AND r.is_active IS TRUE
+           AND (
+               r.church_id IS DISTINCT FROM NEW.church_id
+               OR NEW.status IS DISTINCT FROM 'active'
+               OR COALESCE(NEW.is_blocked, false) IS TRUE
+               OR (r.request_type = 'counseling' AND NEW.role IS DISTINCT FROM 'pastor')
+               OR (r.request_type <> 'counseling' AND NEW.role NOT IN ('pastor', 'deacon'))
+           )
+        RETURNING r.church_id, r.request_type, r.recipient_profile_id
+    )
+    INSERT INTO public.church_request_route_audit (
+        church_id, request_type, recipient_profile_id, action, actor_id
+    )
+    SELECT
+        revoked.church_id,
+        revoked.request_type,
+        revoked.recipient_profile_id,
+        'removed',
+        v_actor_id
+    FROM revoked;
+
+    UPDATE public.church_request_assignments AS a
+       SET assignment_status = 'closed'
+     WHERE a.recipient_profile_id = NEW.id
+       AND a.assignment_status IN ('assigned', 'contacted')
+       AND (
+           a.church_id IS DISTINCT FROM NEW.church_id
+           OR NEW.status IS DISTINCT FROM 'active'
+           OR COALESCE(NEW.is_blocked, false) IS TRUE
+           OR (a.request_type = 'counseling' AND NEW.role IS DISTINCT FROM 'pastor')
+           OR (a.request_type <> 'counseling' AND NEW.role NOT IN ('pastor', 'deacon'))
+       );
+
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION public.sync_church_leadership_profile_eligibility() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.sync_church_leadership_profile_eligibility()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS church_leadership_profile_eligibility_sync
+    ON public.profiles;
+CREATE TRIGGER church_leadership_profile_eligibility_sync
+    AFTER UPDATE OF role, church_id, status, is_blocked, full_name
+    ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_church_leadership_profile_eligibility();
 
 -- -------------------------------------------------------------------------
 -- 5. Route configuration RPCs. The active Church Admin of the approved
