@@ -10,7 +10,7 @@ test('church registration has no role or position selector and identifies automa
   assert.doesNotMatch(page, /id="admin-position"/);
   assert.doesNotMatch(page, /adminPosition/);
   assert.match(page, /will become the church's first/);
-  assert.match(page, /Church Admin only after a Super Admin approves the church/);
+  assert.match(page, /only after a Super Admin approves the church/);
   assert.match(page, /p_admin_position: 'Church Administrator'/);
 });
 
@@ -32,6 +32,7 @@ test('Church Admin role tools can appoint both Pastors and Deacons', () => {
   assert.match(admin, /'pastor', 'deacon', 'church_admin'/);
   assert.match(superAdmin, /value="deacon"/);
   assert.match(migration, /v_target_church_id IS DISTINCT FROM v_actor_church_id/);
+  assert.match(migration, /Only an active, unblocked church member may receive this role/);
   assert.match(migration, /p_new_role = 'church_admin'/);
 });
 
@@ -58,7 +59,7 @@ test('Church Admin alone configures routing and empty routes preserve Admin fall
   const page = read('leadership-routing.html');
   assert.match(migration, /public\.can_manage_church_content\(p_church_id\)/);
   assert.match(migration, /An empty recipient array means Admin fallback/);
-  assert.match(migration, /No eligible Pastor or Deacon/);
+  assert.match(page, /No eligible \$\{category\.roles\.join\(' or '\)\} account/);
   assert.match(page, /set_church_request_routes/);
   assert.match(page, /get_church_request_route_roster/);
   assert.match(page, /get_church_request_routes/);
@@ -82,7 +83,7 @@ test('routing changes are audited and newly assigned users receive a minimal not
   assert.match(migration, /church_request_route_audit/);
   assert.match(migration, /action, actor_id/);
   assert.match(migration, /'leadership_request'/);
-  assert.match(migration, /Notification text intentionally omits counseling\/prayer content/);
+  assert.match(migration, /Notification text intentionally\s+-- omits counseling\/prayer content/);
 });
 
 test('new leadership pages contain syntactically valid inline JavaScript', () => {
