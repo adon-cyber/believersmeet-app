@@ -107,6 +107,11 @@ test('assigned Pastors can approve or decline their own counseling appointments'
   assert.match(page, /update_counseling_appointment_status/);
 });
 
+test('counseling submission confirmation describes the pastoral and Admin recipients', () => {
+  const page = read('counseling.html');
+  assert.match(page, /assigned pastoral team and Church Admin will receive it/i);
+});
+
 test('routing changes are audited and newly assigned users receive a minimal notification', () => {
   const migration = read('supabase/migrations/20261209140000_church_pastor_deacon_request_routing.sql');
   assert.match(migration, /church_request_route_audit/);
@@ -128,7 +133,8 @@ test('new leadership pages contain syntactically valid inline JavaScript', () =>
 test('workspace navigation exposes leadership tools only to the relevant roles', () => {
   const nav = read('js/workspace-nav.js');
   assert.match(nav, /active && \['pastor', 'deacon'\]\.includes\(role\)/);
-  assert.match(nav, /active && role === 'church_admin'/);
+  assert.match(nav, /active &&[\s\S]{0,100}role === 'church_admin'/);
+  assert.match(nav, /canManageChurchContent === true/);
   assert.match(nav, /leadership-inbox\.html/);
   assert.match(nav, /leadership-routing\.html/);
 });
