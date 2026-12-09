@@ -977,3 +977,16 @@ input[type="radio"] {
     transition: none;
   }
 }
+
+/* Singles Corner secondary actions retain a clear contrast on the themed hero. */
+.dark .bm-page-hero--singles .bm-btn-secondary {
+  color: #172554;
+  background: #ffffff;
+  border-color: #dbeafe;
+}
+
+.dark .bm-page-hero--singles .bm-btn-secondary:hover {
+  color: #111827;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
