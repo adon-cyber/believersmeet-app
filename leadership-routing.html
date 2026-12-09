@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Configure church Pastor and Deacon request routing.">
+    <title>Leadership Routing | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+    <script src="js/church-branding.js?v=20261128-v2"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261209-leadership"></script>
+
+    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <div class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-700">Church administration</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">Leadership &amp; Request Routing</h1>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Appoint Pastors and Deacons in Admin &gt; Member Management, then choose which pastoral requests each appointed leader receives.</p>
+            </div>
+            <a href="admin.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">
+                <i class="fas fa-arrow-left"></i> Back to Admin
+            </a>
+        </div>
+
+        <section class="mb-6 grid gap-4 md:grid-cols-3">
+            <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fas fa-user-shield"></i></div>
+                <h2 class="mt-3 font-bold text-slate-900">Who appoints leaders?</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">The active Church Admin appoints Pastors and Deacons from active members of the same approved church.</p>
+            </article>
+            <article class="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><i class="fas fa-church"></i></div>
+                <h2 class="mt-3 font-bold text-slate-900">Who appoints the first Admin?</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">The Super Admin appoints the church applicant as its first Church Admin when the church application is approved.</p>
+            </article>
+            <article class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><i class="fas fa-lock"></i></div>
+                <h2 class="mt-3 font-bold text-slate-900">Limited access</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Pastors and Deacons see only assigned requests. This does not grant them general Admin Panel, finance or member-management access.</p>
+            </article>
+        </section>
+
+        <div id="route-notice" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+        <div id="route-loading" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+            <i class="fas fa-circle-notch fa-spin mr-2 text-blue-600"></i> Loading your church's leadership roster…
+        </div>
+
+        <section id="route-workspace" class="hidden space-y-5">
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+                <strong>Request-routing fallback:</strong> If no eligible Pastor or Deacon is selected for a category, new requests in that category remain in the Church Admin queue. Church Admins retain oversight of all church requests.
+            </div>
+            <div id="route-categories" class="grid gap-5 lg:grid-cols-2"></div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="font-bold text-slate-900">Privacy and role boundaries</h2>
+                <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-600">
+                    <li>Only active Pastor and Deacon accounts belonging to this church can be selected.</li>
+                    <li>Counseling appointments are routed to Pastors only.</li>
+                    <li>Deacons do not receive confidential private prayer requests. Private prayer requests are visible only to the requester, Church Admin oversight and an explicitly assigned Pastor.</li>
+                    <li>Church Membership requests remain with Church Admins; appointment as Pastor or Deacon does not grant membership approval authority.</li>
+                    <li>Removing a route stops new assignments. Existing assignment records remain as history, and access is still checked against the recipient's current role and account status.</li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const categories = [
+            {
+                type: 'new_believer',
+                title: 'New Believer & Learn about Christ',
+                description: 'Follow-up for people asking to learn about Christianity or make a faith commitment.',
+                roles: ['pastor', 'deacon']
+            },
+            {
+                type: 'prayer_guidance',
+                title: 'Prayer & Spiritual Guidance',
+                description: 'Personal spiritual guidance requests submitted through the Public Church page.',
+                roles: ['pastor', 'deacon']
+            },
+            {
+                type: 'prayer_request',
+                title: 'Church Prayer Requests',
+                description: 'Prayer requests submitted to the church. Deacons receive non-private requests; private requests are restricted to Pastors.',
+                roles: ['pastor', 'deacon']
+            },
+            {
+                type: 'counseling',
+                title: 'Counseling Appointments',
+                description: 'Confidential counseling requests. Only appointed Pastors may receive these assignments.',
+                roles: ['pastor']
+            }
+        ];
+
+        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[ch]);
+
+        const notice = (message, kind = 'info') => {
+            const element = document.getElementById('route-notice');
+            element.className = 'mb-5 rounded-xl border px-4 py-3 text-sm';
+            element.classList.add(
+                kind === 'error' ? 'border-rose-200' : kind === 'success' ? 'border-emerald-200' : 'border-blue-200',
+                kind === 'error' ? 'bg-rose-50' : kind === 'success' ? 'bg-emerald-50' : 'bg-blue-50',
+                kind === 'error' ? 'text-rose-800' : kind === 'success' ? 'text-emerald-800' : 'text-blue-800'
+            );
+            element.textContent = message;
+            element.classList.remove('hidden');
+        };
+
+        async function waitForClient() {
+            for (let i = 0; i < 40; i++) {
+                if (window.sbClient) return window.sbClient;
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            throw new Error('BelieversMeet could not connect to the database. Refresh the page and try again.');
+        }
+
+        async function initialize() {
+            const client = await waitForClient();
+            const { data: authData, error: authError } = await client.auth.getUser();
+            if (authError) throw authError;
+            if (!authData?.user) {
+                window.location.replace('login.html?redirect=leadership-routing.html');
+                return;
+            }
+
+            const { data: profile, error: profileError } = await client
+                .from('profiles')
+                .select('id, church_id, role, status, is_blocked')
+                .eq('id', authData.user.id)
+                .maybeSingle();
+            if (profileError) throw profileError;
+            if (!profile || profile.role !== 'church_admin' || profile.status !== 'active' || profile.is_blocked) {
+                throw new Error('Only the active Church Admin of this church may configure leadership request routing.');
+            }
+            if (!profile.church_id) throw new Error('Your account is not assigned to a church.');
+
+            const [rosterResult, routesResult] = await Promise.all([
+                client.rpc('get_church_request_route_roster'),
+                client.rpc('get_church_request_routes', { p_church_id: profile.church_id })
+            ]);
+            if (rosterResult.error) throw rosterResult.error;
+            if (routesResult.error) throw routesResult.error;
+
+            renderCategories(rosterResult.data || [], routesResult.data || []);
+            document.getElementById('route-loading').classList.add('hidden');
+            document.getElementById('route-workspace').classList.remove('hidden');
+        }
+
+        function renderCategories(roster, routes) {
+            const container = document.getElementById('route-categories');
+            container.innerHTML = categories.map(category => {
+                const eligible = roster.filter(person => category.roles.includes(person.role));
+                const selected = new Set(
+                    routes.filter(route => route.request_type === category.type)
+                        .map(route => route.recipient_profile_id)
+                );
+
+                return `
+                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="border-b border-slate-100 bg-slate-50 px-5 py-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 class="font-bold text-slate-900">${escapeHtml(category.title)}</h2>
+                                    <p class="mt-1 text-xs leading-5 text-slate-600">${escapeHtml(category.description)}</p>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-700">${category.roles.join(' + ')}</span>
+                            </div>
+                        </div>
+                        <div class="space-y-3 p-5">
+                            ${eligible.length ? eligible.map(person => `
+                                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 transition hover:border-blue-300 hover:bg-blue-50/50">
+                                    <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                                           data-route-type="${category.type}" value="${escapeHtml(person.profile_id)}"
+                                           ${selected.has(person.profile_id) ? 'checked' : ''}>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate text-sm font-semibold text-slate-900">${escapeHtml(person.full_name || 'Unnamed member')}</span>
+                                        <span class="mt-0.5 block text-xs capitalize text-slate-500">${escapeHtml(person.role)}</span>
+                                    </span>
+                                    <span class="text-xs font-semibold text-blue-700">${selected.has(person.profile_id) ? 'Assigned' : ''}</span>
+                                </label>
+                            `).join('') : `
+                                <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+                                    No eligible ${category.roles.join(' or ')} account is currently appointed. Use Admin &gt; Member Management to appoint one.
+                                </div>
+                            `}
+                            <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                                <span class="text-xs text-slate-500">${selected.size} assigned</span>
+                                <button type="button" data-save-route="${category.type}"
+                                        class="rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-800">
+                                    Save recipients
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            container.querySelectorAll('[data-save-route]').forEach(button => {
+                button.addEventListener('click', () => saveRoute(button.dataset.saveRoute, button));
+            });
+        }
+
+        async function saveRoute(requestType, button) {
+            const client = window.sbClient;
+            const original = button.textContent;
+            const profileInputs = [...document.querySelectorAll(`input[data-route-type="${requestType}"]:checked`)];
+            const recipientIds = profileInputs.map(input => input.value);
+            button.disabled = true;
+            button.textContent = 'Saving…';
+
+            try {
+                const { data, error } = await client.rpc('set_church_request_routes', {
+                    p_church_id: await getCurrentChurchId(client),
+                    p_request_type: requestType,
+                    p_recipient_profile_ids: recipientIds
+                });
+                if (error) throw error;
+                notice(`Saved ${Number(data) || 0} recipient(s). New requests in this category will be assigned using this route.`, 'success');
+                await reloadRoutes(client);
+            } catch (error) {
+                notice(error.message || 'The routing rule could not be saved.', 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = original;
+            }
+        }
+
+        async function getCurrentChurchId(client) {
+            const { data: authData, error: authError } = await client.auth.getUser();
+            if (authError) throw authError;
+            const { data, error } = await client.from('profiles')
+                .select('church_id')
+                .eq('id', authData.user.id)
+                .maybeSingle();
+            if (error) throw error;
+            if (!data?.church_id) throw new Error('Your church assignment could not be verified.');
+            return data.church_id;
+        }
+
+        async function reloadRoutes(client) {
+            const churchId = await getCurrentChurchId(client);
+            const [rosterResult, routesResult] = await Promise.all([
+                client.rpc('get_church_request_route_roster'),
+                client.rpc('get_church_request_routes', { p_church_id: churchId })
+            ]);
+            if (rosterResult.error) throw rosterResult.error;
+            if (routesResult.error) throw routesResult.error;
+            renderCategories(rosterResult.data || [], routesResult.data || []);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initialize().catch(error => {
+                document.getElementById('route-loading').classList.add('hidden');
+                notice(error.message || 'Leadership routing could not be loaded.', 'error');
+            });
+        });
+    })();
+    </script>
+</body>
+</html>
