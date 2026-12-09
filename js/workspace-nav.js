@@ -44,6 +44,8 @@
     function buildSections(profile, isPlatformAdmin, canManageChurchContent) {
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
+        const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
+        const canManageLeadershipRouting = active && role === 'church_admin';
         // Preserve the roles already recognized by the shared legacy navigation.
         // These links are navigation only; destination pages/RPCs remain the access authority.
         const canSeeAdmin = isPlatformAdmin || (active && [
@@ -78,7 +80,8 @@
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
-                    { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' }
+                    { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
+                    ...(canUseLeadershipInbox ? [{ href: 'leadership-inbox.html', label: 'Leadership Inbox', icon: 'fa-inbox' }] : [])
                 ]
             },
             {
@@ -108,7 +111,10 @@
                     { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
                 );
             }
-if (isPlatformAdmin) {
+if (canManageLeadershipRouting) {
+                adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
+            }
+            if (isPlatformAdmin) {
                 adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
             }
             if (adminItems.length) {
