@@ -236,3 +236,35 @@ The live Staging migration ledger already contains `20261209080507 church_pastor
 Current Staging counts are zero for Pastor profiles, Deacon profiles, configured routes, request assignments, route audit rows and profile-linked public leadership cards. Therefore the new pages are ready for setup, but no real leader has been appointed and no request category is actively assigned. No Staging database migration was reapplied and no profile/request data was changed in this follow-up.
 
 The expanded SQL compiled on a disposable Neon branch. Its disposable data exercise passed for Pastor/Deacon assignment, public/private prayer separation, routing fallback, assignment revocation and board cleanup. The counseling decision path is implemented and covered by static CI, but still needs a real disposable authenticated Pastor/Deacon flow test before a production release. Do not test with an actual member request or Production account.
+
+
+## Final Staging application and rollback-only integration verification
+
+**Staging migration ledger:** `20261209080507_church_pastor_deacon_request_routing` — applied successfully to Supabase Staging project `namosoubpvwbspuczzqj` on 9 December 2026. The repository migration filename is aligned to the exact ledger version so a later CLI push will not attempt to apply the same migration again.
+
+Post-application checks:
+- All 3 new request-routing tables exist with RLS enabled.
+- 5 new routing/scope/notification triggers are installed.
+- The protected request, routing, role and counseling functions are SECURITY DEFINER with empty search paths.
+- Anonymous users cannot select route/assignment tables or execute the leadership inbox RPC.
+- Authenticated route/assignment reads remain filtered by RLS.
+- Existing counseling rows were church-scoped; the Staging row count after backfill showed zero counseling appointments with a missing church ID.
+- Existing role state is unchanged: 0 Pastor profiles and 0 Deacon profiles.
+- Routing remains unconfigured by default: 0 routes, 0 assignment rows and 0 routing-audit rows after tests.
+
+### Rollback-only Staging integration test
+
+A transaction used existing He Reigns Staging test profiles to temporarily appoint a test member as Pastor and a test Finance account as Deacon, set routes, submit synthetic new-believer, guidance, membership, public/private prayer and counseling requests, call both inboxes and execute the counseling decision. The entire transaction was rolled back.
+
+Observed within that transaction:
+- Pastor inbox contained 5 requests, including private prayer and counseling.
+- Deacon inbox contained 3 requests: new believer, prayer guidance and public prayer. It contained no private prayer and no counseling.
+- The Pastor successfully approved the assigned counseling appointment; the appointment status became `Approved`, that Pastor's counseling assignment closed, and the requester notification was present.
+- The Deacon's attempt to approve counseling was denied by the database authorization path.
+- The Deacon could mark an assigned new-believer request as contacted.
+- 8 request-assignment notifications were created for the assigned Pastor/Deacon recipients during the test transaction.
+- Church Admin oversight notifications were also created for conversion/prayer requests, including requests that were assigned to leaders. Membership requests therefore remain in the Admin oversight queue; Admin is not removed from the workflow.
+
+After rollback, independent counts confirmed no new Pastor/Deacon roles, route rows, assignment rows, synthetic requests or test notifications were persisted. The three original He Reigns test profiles retained their original roles.
+
+**Important boundary:** Public leadership cards still are not linked to account IDs in current Staging. The new authorization model uses authenticated `profiles.id` and explicit route assignments; a verified profile-to-public-card linking workflow can be delivered as a separate UI enhancement. Production was not modified.
