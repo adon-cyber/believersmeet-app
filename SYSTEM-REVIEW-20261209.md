@@ -307,3 +307,61 @@ The Public Church leadership query now explicitly selects only the display-safe 
 ### Related open Events work not included in this integration
 - PR #11 (event passes and secure one-time check-in) is already contained in the integration branch.
 - PR #7 (paid-ticket Finance contact, Finance-role-based access and Accounting navigation) and PR #8 (free-event coupon issuance and private attendee-photo storage) remain separate draft Staging PRs. Both report merge conflicts against Staging and are not part of PR #12. Their changes have not been silently dropped or partially copied into this release. They need conflict resolution and their own complete regression/security checks before being added to the one Staging branch.
+
+---
+
+## Final Staging reconciliation — 9 December 2026
+
+This section is the current release-state record and supersedes earlier status statements in this document where they describe PR #7/#8 as open, the public church directory views as still security-definer, or the Events/Calling/Singles work as not yet integrated.
+
+### Branch and release boundary
+
+- Protected `staging` HEAD: `0190f995372ab89c659a16a9c7998c38fa98f77f`.
+- Production `main` HEAD remains `c582755f2c921d5d12001f829d71cf43c2916fa0`.
+- There are no open pull requests. The old draft PRs #1, #7, #8, #11 and #14 were closed with notes identifying the replacement integrations. Their branches remain available for historical review.
+- Production source, Production Supabase migrations, Production Edge Functions, Production Vercel deployment and Production Pesapal settings were not changed.
+
+### Integrated Staging work
+
+The following work is now consolidated in Staging:
+
+- PR #12: public church and Giving updates, Terms of Use, donor-mode navigation, leadership routing, Pastors/Deacons, ticket reference lookup and the private one-time admission check-in foundation.
+- PR #13: invitation-authorized one-to-one calls, group-call UI, group Agora token function source, JWT checks and regression coverage. The two video-call migrations were already in the Staging ledger; source was restored without replaying them.
+- PR #15: Singles Corner profile, consent, safety and discovery UI plus migration-source reconciliation. Discovery remains deliberately blocked while the stored consent document version is `0.3-draft`.
+- PR #16: assigned Church Finance contact/inbox, paid-ticket accounting-readiness preflight, buyer-only pending-ticket recheck, private attendee-photo Storage, Free-only coupon workflow, Paid Tickets status display and Accounting sidebar permission checks. The existing private check-in ledger and `event_ticket_check_in(uuid,text)` RPC remain the only admission check-in implementation.
+- PR #17: accessible Free-event registration confirmation before the existing registration RPC.
+- PR #18: converts `church_directory` and `church_giving_directory` to security-invoker views, with narrow grants and approved/published RLS policies.
+
+### Database and security verification
+
+- Staging records 48 applied migration versions. Every recorded Staging migration version has a matching source migration file in the current repository tree.
+- The repository currently contains 127 migration SQL files. 79 source files do not have a matching row in the current Staging migration ledger. They must be classified as historical, alternate, manually applied or not applied before any replay; do not bulk-run them.
+- The latest applied Staging migration is `20261209094036_secure_public_church_directory_views`.
+- Supabase's critical security issue category now reports zero findings. Both public church directory views have `security_invoker=true` and `security_barrier=true`; the underlying tables retain RLS and narrowly scoped column grants. Anonymous and authenticated directory row counts remain unchanged (2 church directory rows and 0 published giving rows at review time).
+- The attendee-photo bucket is private, has a 5 MB limit and allows JPEG, PNG and WebP. Its three Storage object policies are authenticated-only.
+- Paid-ticket accounting readiness is service-role-only. The buyer-only pending tracking lookup is authenticated-only and verifies the caller owns the pending, unissued order.
+- The existing private one-time check-in ledger is retained; the alternative public admission-check-in table/RPC from an older candidate was deliberately excluded.
+- Both `agora-token` and `group-agora-token` are active in Staging with JWT verification enabled.
+
+### Automated and Preview checks
+
+- The final Staging workflow succeeded. The full repository static/syntax suite passed **141 tests, 0 failures**.
+- The SQL contract for the public church directory view hardening passed against the live Staging database. The Finance, attendee-photo, paid-ticket preflight and buyer-only tracking SQL contracts also passed against Staging.
+- A READY Vercel Preview was built from `6f279fe55d349f4dcf62ab31e5c20b7da4d2916f`. Its application files match the final Staging app source; subsequent commits only corrected a test matcher and merged the same documentation/test-only changes. The shared Preview URL is:
+
+  `https://believersmeet-qtwemgca2-adoniakasango-3522s-projects.vercel.app/?_vercel_share=aF3ydQVWf6E7FZSgvqMLBGA0N2f4HsoQ`
+
+  The share link expires on 10 December 2026. The deployment's `js/supabase-config.js` points to the Staging project `namosoubpvwbspuczzqj`, not Production. Root, Terms, Public Church, donor Giving route, Events, Singles Corner, leadership routing/inbox, group chat/call, one-to-one call, Accounting Team and Chat all returned HTTP 200.
+- This is a Vercel Preview URL, not the Production URL. The most recent automatic `staging` branch deployment still points to the earlier video-call merge; the build limit prevented a fresh alias deployment for the final Staging HEAD.
+- Paid checkout remains release-gated. The share Preview hostname is not the dedicated Staging alias used by the UI gate, so do not treat a disabled Buy Ticket button in this Preview as proof of a failed payment integration. Do not submit a live or duplicate payment as part of acceptance.
+
+### Remaining findings and release gates
+
+- Non-critical Supabase security warnings remain: six anonymous-executable SECURITY DEFINER read/metadata RPCs, a broader set of authenticated SECURITY DEFINER business RPCs, and disabled Auth leaked-password protection. Review each RPC's returned data and purpose; do not revoke business RPC permissions blindly. RLS init-plan performance warnings and a duplicate accounting journal-line index remain maintenance items.
+- The Production Supabase project reports `ACTIVE_HEALTHY` and its publishable API keys are enabled, but database-management connector calls fail authentication for the stored `postgres` and `supabase_read_only_user` credentials. This prevents a fresh Production migration/schema audit through the connector; it is not evidence that the live Supabase API or website is down. No Production password was reset.
+- Manual browser acceptance is still required using approved dummy Staging accounts: Pastor/Deacon appointment and request routing; donor-mode navigation; Free registration confirmation; Free coupon issuance and attendee-photo ownership; Finance inbox/contact boundaries; one-to-one and group calls; and one successful plus one rejected duplicate check-in.
+- Paid-ticket readiness should be tested without submitting a real Pesapal charge. Confirm mapping, functional/source currencies, an approved effective rate and an open accounting period first.
+- No live Pesapal payment, real member-role assignment, leadership route assignment or synthetic private prayer/counseling submission was performed during this review.
+- Singles discovery remains disabled until final consent documents are approved. The Terms of Use and Privacy Notice still require qualified Ugandan legal review and completion of the legal entity/DPO/retention placeholders.
+
+**Release decision:** Staging is consolidated and automated checks are green. It is ready for controlled browser acceptance, not yet a blanket Production promotion. Keep Production isolated until the manual checks, legal review, Vercel fresh deployment and Production database-connector access are resolved.
