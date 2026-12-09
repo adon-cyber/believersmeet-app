@@ -384,6 +384,7 @@ BEGIN
        OR v_profile_church_id IS DISTINCT FROM p_church_id
        OR v_profile_status IS DISTINCT FROM 'active'
        OR v_is_blocked IS TRUE
+       OR v_role IS NULL
        OR v_role NOT IN ('pastor', 'deacon') THEN
         RETURN false;
     END IF;
@@ -547,6 +548,7 @@ DECLARE
     v_allowed_roles text[];
 BEGIN
     IF p_church_id IS NULL
+       OR p_request_type IS NULL
        OR p_request_type NOT IN (
            'new_believer', 'prayer_guidance', 'prayer_request', 'counseling'
        ) THEN
@@ -1094,6 +1096,7 @@ BEGIN
     END IF;
 
     IF p_assignment_id IS NULL
+       OR p_new_status IS NULL
        OR p_new_status NOT IN ('contacted', 'closed') THEN
         RAISE EXCEPTION 'Choose Contacted or Closed for this assignment.'
             USING ERRCODE = '22023';
