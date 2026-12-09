@@ -505,6 +505,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     let existingChurchId = null;
     let enabledCurrencies = new Set();
     let currencyCatalogueReady = false;
+    let currencyCataloguePromise = null;
     let savedDraft = null;
 
     const $ = (id) => document.getElementById(id);
@@ -667,13 +668,44 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     }
 
     async function loadEnabledCurrencies(client) {
-        const { data, error } = await client.rpc('get_enabled_church_registration_currencies');
-        if (error) throw new Error(`Could not verify available church billing currencies: ${error.message}`);
-        enabledCurrencies = new Set((data || []).map(row => String(row.currency || '').toUpperCase()).filter(Boolean));
-        currencyCatalogueReady = true;
-        updateChurchBillingCurrency();
-        if (!enabledCurrencies.size) {
-            showNotice('Online church registration is temporarily paused while subscription pricing is configured. Please contact support.');
+        if (currencyCatalogueReady) return;
+
+        // Initialization and user actions can reach this lookup at the same time.
+        // Share one in-flight request so a fast click cannot race the page startup.
+        if (!currencyCataloguePromise) {
+            currencyCataloguePromise = (async () => {
+                const { data, error } = await client.rpc('get_enabled_church_registration_currencies');
+                if (error) {
+                    throw new Error(`Could not verify available church billing currencies: ${error.message}`);
+                }
+
+                enabledCurrencies = new Set(
+                    (data || [])
+                        .map(row => String(row.currency || '').toUpperCase())
+                        .filter(Boolean)
+                );
+                currencyCatalogueReady = true;
+                updateChurchBillingCurrency();
+
+                if (!enabledCurrencies.size) {
+                    showNotice('Online church registration is temporarily paused while subscription pricing is configured. Please contact support.');
+                }
+            })().catch(error => {
+                // Allow a later click or refresh to retry after transient network/API errors.
+                currencyCataloguePromise = null;
+                throw error;
+            });
+        }
+
+        return currencyCataloguePromise;
+    }
+
+    async function ensurePricingCatalogueReady(client = null) {
+        const activeClient = client || await waitForSupabase();
+        await loadEnabledCurrencies(activeClient);
+
+        if (!currencyCatalogueReady) {
+            throw new Error('We could not verify subscription pricing yet. Please wait a moment and try again.');
         }
     }
 
@@ -1026,14 +1058,24 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $(id).addEventListener('change', () => saveDraft(false));
     });
 
-    $('next-to-step-2').addEventListener('click', () => {
+    $('next-to-step-2').addEventListener('click', async () => {
+        const button = $('next-to-step-2');
+        const originalButtonText = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Checking subscription pricing…';
         clearError();
+
         try {
+            const client = await waitForSupabase();
+            await ensurePricingCatalogueReady(client);
             validateChurchDetails();
             saveDraft(false);
             setStep(2);
         } catch (error) {
-            showError(error.message);
+            showError(error.message || 'Church pricing could not be verified. Please try again.');
+        } finally {
+            button.disabled = false;
+            button.textContent = originalButtonText;
         }
     });
 
@@ -1049,11 +1091,13 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         hideNotice();
         if ($('step-2-container').classList.contains('hidden')) {
             try {
+                const client = await waitForSupabase();
+                await ensurePricingCatalogueReady(client);
                 validateChurchDetails();
                 saveDraft(false);
                 setStep(2);
             } catch (stepError) {
-                showError(stepError.message);
+                showError(stepError.message || 'Church pricing could not be verified. Please try again.');
             }
             return;
         }
@@ -1072,6 +1116,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
         try {
             const client = await waitForSupabase();
+            await ensurePricingCatalogueReady(client);
             const church = validateChurchDetails();
             validateAdministrator();
             saveDraft(false);
