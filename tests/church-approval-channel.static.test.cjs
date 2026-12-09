@@ -100,7 +100,7 @@ test('reject and request-changes decisions require meaningful feedback and notif
   assert.match(reject, /INSERT INTO public\.notifications/);
   assert.match(changes, /pg_catalog\.length\(v_feedback\) < 10/);
   assert.match(changes, /INSERT INTO public\.notifications/);
-  assert.match(changes, /'church-application/); 
+  assert.match(changes, /'church_application', false/);
 });
 
 test('document registration metadata cannot be attached by another applicant', () => {
@@ -109,5 +109,17 @@ test('document registration metadata cannot be attached by another applicant', (
   assert.match(migration, /o\.owner = v_actor_id/);
   assert.match(migration, /name ~ '\^\[0-9a-f-\]\{36\}\/\[0-9a-f-\]\{36\}\/\[A-Za-z0-9\._-\]\+\$'/);
   assert.match(migration, /SET search_path TO ''/);
-  assert.match(migration, /church-application-documents public=false|id, name, public/);
+  assert.match(migration, /VALUES \\([\\s\\S]*?'church-application-documents',[\\s\\S]*?false,[\\s\\S]*?5242880/);
+});
+
+test('modified registration and status inline controllers parse as JavaScript', () => {
+  const vm = require('node:vm');
+  for (const file of ['register-church.html', 'church-status.html']) {
+    const html = read(file);
+    const scripts = [...html.matchAll(/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    assert.ok(scripts.length > 0, file + ' should contain an inline controller');
+    for (const match of scripts) {
+      if (match[1].trim()) assert.doesNotThrow(() => new vm.Script(match[1]), file + ' inline script should parse');
+    }
+  }
 });
