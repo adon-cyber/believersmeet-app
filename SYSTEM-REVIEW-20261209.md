@@ -160,7 +160,7 @@ If no eligible Pastor/Deacon is configured for a pastoral category, the new requ
 
 - Removed the role/position selector from `register-church.html`; updated `signup.html` to explain automatic first Church Admin assignment.
 - Added `deacon` to the protected role assignment function and Church Admin/Super Admin role controls. A privileged assignment requires the target account to be active and unblocked.
-- Added migration `20261209140000_church_pastor_deacon_request_routing.sql` with church-scoped routing configuration, request-assignment snapshots, route audit history, request routing triggers, limited Pastor/Deacon inbox RPCs, counseling church scope, and narrowly scoped counseling decision permissions.
+- Added migration `20261209080507_church_pastor_deacon_request_routing.sql` with church-scoped routing configuration, request-assignment snapshots, route audit history, request routing triggers, limited Pastor/Deacon inbox RPCs, counseling church scope, and narrowly scoped counseling decision permissions.
 - Added `leadership-routing.html` for Church Admins and `leadership-inbox.html` for appointed Pastors/Deacons. Workspace navigation only presents each page to its intended role.
 - The Pastor can approve/decline only counseling appointments explicitly assigned to that Pastor. Church Admin retains the existing ability to manage the church's counseling queue. Deacons cannot act on counseling appointments.
 - No default recipient routes are configured by this migration, and no existing member is automatically promoted to Pastor or Deacon. A Church Admin must appoint eligible accounts and explicitly configure routes.
@@ -196,7 +196,7 @@ The Church Admin may publish or hide active appointed Pastors and Deacons on the
 
 ### Staging database reconciliation
 
-The live Staging migration ledger already contains version `20261209080507` named `church_pastor_deacon_request_routing`. The current GitHub `staging` and work-branch trees do not contain that original migration file, so the repository contains a later idempotent forward/canonical migration at `20261209140000_church_pastor_deacon_request_routing.sql` to preserve the complete schema definition in version control.
+The live Staging migration ledger already contains version `20261209080507` named `church_pastor_deacon_request_routing`. The current GitHub `staging` and work-branch trees do not contain that original migration file, so the repository contains a later idempotent forward/canonical migration at `20261209080507_church_pastor_deacon_request_routing.sql` to preserve the complete schema definition in version control.
 
 Read-only Staging checks confirmed the request-routing tables, assignment policies, profile-linked leadership board column, counseling church scope, routing triggers, Pastor/Deacon functions and counseling status RPC already exist. All relevant SECURITY DEFINER RPCs are executable by `authenticated`; the anonymous role does not have execute permission. The current Staging counts were: 0 Pastor profiles, 0 Deacon profiles, 0 configured routes, 0 request assignments, 0 route-audit rows and 0 linked public leadership cards. No real member was appointed and no request was rerouted in this review.
 
