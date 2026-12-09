@@ -273,3 +273,11 @@ After rollback, independent counts confirmed no new Pastor/Deacon roles, route r
 ### Preview deployment note – 9 December 2026
 
 The current branch head is `8b066961f0d6a8800e994c216677369e5bf4a03f`, and GitHub Actions run #134 passed 62/62 tests. Vercel's deployment API has reached its daily deployment-creation limit (more than 100 deployments; retry after 24 hours), so the latest branch head could not receive a new Preview deployment. The most recent READY Preview available for manual interaction is `dpl_5GtoTEnUqNDB2J6bu8WBxhCRsRKA` at commit `aa8f77b63116a2087d8804e13cd9d2c7c99004db`. It includes the public donor mode and the Leadership Routing / Leadership Inbox pages, but predates the last two small UI updates (the entitlement-gated Leadership Routing navigation item and counseling confirmation wording) and the documentation-only commits. The current branch source and CI include those final changes. Production has not been touched.
+
+
+### Final release validation (9 December 2026)
+
+- GitHub Actions run **#138** on the reviewed release branch completed successfully: **62 tests passed, 0 failed**.
+- Staging schema and rollback-only request-routing verification were completed after the migration was applied.
+- The latest Vercel Preview deployment is READY; registration, Leadership Routing, Leadership Inbox, Public Church and Public Giving returned HTTP 200 in preview checks.
+- The PR remains a draft pending human browser review of the role appointment and routing screens. Production has not been changed.
