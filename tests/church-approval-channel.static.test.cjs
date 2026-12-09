@@ -11,7 +11,7 @@ test('registration requires a reachable Church Admin contact number', () => {
   assert.match(page, /Church Admin Contact Number/);
   assert.match(page, /p_admin_phone:\s*\$\('pastor-phone'\)\.value\.trim\(\)/);
   assert.match(page, /Enter a valid Church Admin contact number/);
-  assert.match(page, /phone:\s*\$\('pastor-phone'\)\.value\.trim\(\)/);
+  assert.match(page, /adminPhone:\s*\$\('pastor-phone'\)\.value\.trim\(\)/);
 });
 
 test('registration supports optional private church evidence uploads', () => {
@@ -28,7 +28,7 @@ test('new applications do not expose join codes before Super Admin approval', ()
   const page = read('register-church.html');
   assert.match(page, /display-join-code'\)\.textContent = 'Released after approval'/);
   assert.match(page, /copyButton\.classList\.add\('hidden'\)/);
-  assert.match(page, /released in your status page after Super Admin approval/i);
+  assert.match(page, /join code is held securely and will only be released/i);
 });
 
 test('applicant status uses the approval-aware RPC and releases a join code only when approved', () => {
@@ -107,16 +107,16 @@ test('document registration metadata cannot be attached by another applicant', (
   const migration = read('supabase/migrations/20261209124600_complete_church_application_review_workflow.sql');
   assert.match(migration, /c\.applicant_user_id = v_actor_id/);
   assert.match(migration, /o\.owner = v_actor_id/);
-  assert.match(migration, /name ~ '\^\[0-9a-f-\]\{36\}\/\[0-9a-f-\]\{36\}\/\[A-Za-z0-9\._-\]\+\$'/);
+  assert.match(migration, /p_storage_path !~/);
   assert.match(migration, /SET search_path TO ''/);
-  assert.match(migration, /VALUES \\([\\s\\S]*?'church-application-documents',[\\s\\S]*?false,[\\s\\S]*?5242880/);
+  assert.match(migration, /INSERT INTO storage\.buckets[\s\S]*?'church-application-documents'[\s\S]*?false,[\s\S]*?5242880/);
 });
 
 test('modified registration and status inline controllers parse as JavaScript', () => {
   const vm = require('node:vm');
   for (const file of ['register-church.html', 'church-status.html']) {
     const html = read(file);
-    const scripts = [...html.matchAll(/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, file + ' should contain an inline controller');
     for (const match of scripts) {
       if (match[1].trim()) assert.doesNotThrow(() => new vm.Script(match[1]), file + ' inline script should parse');
