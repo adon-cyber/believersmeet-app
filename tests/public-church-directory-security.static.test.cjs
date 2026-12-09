@@ -23,7 +23,7 @@ test('public directory policies limit churches to approved rows and giving setti
 
 test('directory migrations grant only view-required columns, not church credentials or onboarding fields', () => {
   const sql = read('supabase/migrations/20261209094036_secure_public_church_directory_views.sql');
-  assert.match(sql, /GRANT SELECT \([\s\S]*?logo_url, live_stream_id, is_live, status\)[\s\S]*?ON public\.churches TO anon, authenticated/);
+  assert.match(sql, /GRANT SELECT \([\s\S]*?logo_url,\s*live_stream_id,\s*is_live,\s*status\s*\)[\s\S]*?ON public\.churches TO anon, authenticated/);
   assert.match(sql, /GRANT SELECT \([\s\S]*?airtel_number, is_published\)[\s\S]*?ON public\.church_giving_settings TO anon, authenticated/);
   assert.doesNotMatch(sql, /GRANT SELECT \([\s\S]*?pesapal_consumer_secret[\s\S]*?TO anon/);
 });
