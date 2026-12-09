@@ -240,3 +240,8 @@ Observed within that transaction:
 After rollback, independent counts confirmed no new Pastor/Deacon roles, route rows, assignment rows, synthetic requests or test notifications were persisted. The three original He Reigns test profiles retained their original roles.
 
 **Important boundary:** Public leadership cards still are not linked to account IDs in current Staging. The new authorization model uses authenticated `profiles.id` and explicit route assignments; a verified profile-to-public-card linking workflow can be delivered as a separate UI enhancement. Production was not modified.
+
+
+### Preview deployment note – 9 December 2026
+
+The current branch head is `8b066961f0d6a8800e994c216677369e5bf4a03f`, and GitHub Actions run #134 passed 62/62 tests. Vercel's deployment API has reached its daily deployment-creation limit (more than 100 deployments; retry after 24 hours), so the latest branch head could not receive a new Preview deployment. The most recent READY Preview available for manual interaction is `dpl_5GtoTEnUqNDB2J6bu8WBxhCRsRKA` at commit `aa8f77b63116a2087d8804e13cd9d2c7c99004db`. It includes the public donor mode and the Leadership Routing / Leadership Inbox pages, but predates the last two small UI updates (the entitlement-gated Leadership Routing navigation item and counseling confirmation wording) and the documentation-only commits. The current branch source and CI include those final changes. Production has not been touched.
