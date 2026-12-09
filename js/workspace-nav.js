@@ -6,6 +6,14 @@
     'use strict';
 
     const root = document.getElementById('navbar');
+
+    // The public Giving route is a donor checkout, not an authenticated workspace page.
+    // Its lightweight donor header is rendered by giving.html.
+    if (document.documentElement.classList.contains('bm-public-donor-mode')) {
+        if (root) root.replaceChildren();
+        return;
+    }
+
     if (!root) return;
 
     const SIDEBAR_PREF_KEY = 'bmWorkspaceSidebarHidden';
