@@ -112,6 +112,14 @@ test('document registration metadata cannot be attached by another applicant', (
   assert.match(migration, /INSERT INTO storage\.buckets[\s\S]*?'church-application-documents'[\s\S]*?false,[\s\S]*?5242880/);
 });
 
+test('private storage policies bind the church lookup to the uploaded object path', () => {
+  const migration = read('supabase/migrations/20261209125528_fix_church_application_document_storage_path_scope.sql');
+  assert.match(migration, /split_part\(storage\.objects\.name, '\/', 2\)/);
+  assert.doesNotMatch(migration, /split_part\(c\.name/);
+  assert.match(migration, /FOR INSERT TO authenticated/);
+  assert.match(migration, /FOR DELETE TO authenticated/);
+});
+
 test('modified registration and status inline controllers parse as JavaScript', () => {
   const vm = require('node:vm');
   for (const file of ['register-church.html', 'church-status.html']) {
