@@ -77,7 +77,7 @@ test('Super Admin queue displays real applicant contact and supporting evidence'
 });
 
 test('approval sends a notification and activates the applicant as first Church Admin using the installed helper signature', () => {
-  const migration = read('supabase/migrations/20261209131100_fix_church_approval_role_assignment.sql');
+  const migration = read('supabase/migrations/20261209131714_fix_church_approval_role_assignment.sql');
   const approval = migration.slice(
     migration.indexOf('CREATE OR REPLACE FUNCTION public.approve_church_application'),
     migration.indexOf('$function$;')
