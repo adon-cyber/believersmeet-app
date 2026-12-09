@@ -24,7 +24,7 @@ function getPesapalBaseUrl(environment) {
     throw new Error('Unsupported Pesapal environment setting.');
 }
 
-async function readPesapalJson(response, label) {
+async function readPesapalJson(response, label, allowPending = false) {
     const responseText = await response.text();
     let payload;
 
@@ -40,7 +40,21 @@ async function readPesapalJson(response, label) {
         throw new Error(`${label} returned an unreadable response.`);
     }
 
-    if (!response.ok || String(payload?.status) !== '200') {
+    const providerStatus = String(payload?.status ?? '');
+    const providerMessage = String(payload?.error?.message || payload?.message || '').trim();
+
+    // Pesapal can return HTTP 200 with status 500 / "Pending Payment".
+    // This is a processing state, not a failed or invalid payment.
+    if (
+        response.ok &&
+        allowPending &&
+        providerStatus === '500' &&
+        providerMessage.toLowerCase() === 'pending payment'
+    ) {
+        return { __pesapalPendingPayment: true };
+    }
+
+    if (!response.ok || providerStatus !== '200') {
         const message =
             payload?.error?.message ||
             payload?.message ||
@@ -107,7 +121,7 @@ function mapPesapalStatus(value) {
     const status = String(value || '').trim().toUpperCase();
 
     if (status === 'COMPLETED') return 'COMPLETED';
-    if (status === 'FAILED' || status === 'INVALID') return 'FAILED';
+    if (status === 'FAILED') return 'FAILED';
     if (status === 'REVERSED') return 'REVERSED';
     if (status === 'PENDING' || status === 'PROCESSING') return 'PENDING';
 
@@ -251,8 +265,34 @@ export default async function handler(req, res) {
         diagnosticStage = 'pesapal_status_response';
         const statusData = await readPesapalJson(
             statusResponse,
-            'Pesapal transaction status'
+            'Pesapal transaction status',
+            true
         );
+
+        if (statusData.__pesapalPendingPayment === true) {
+            const savedStatus = String(transaction.status || 'PENDING').toUpperCase();
+            const safeSavedStatus = ['COMPLETED', 'FAILED', 'REVERSED'].includes(savedStatus)
+                ? savedStatus
+                : 'PENDING';
+            const transactionCurrency = String(transaction.currency || 'UGX').toUpperCase();
+
+            // Do not change the transaction when Pesapal has not confirmed a
+            // final status. Preserve any status already recorded by an earlier
+            // verified callback or IPN.
+            return res.status(202).json({
+                success: true,
+                verified: safeSavedStatus !== 'PENDING',
+                pending: safeSavedStatus === 'PENDING',
+                status: safeSavedStatus,
+                merchant_reference: transaction.merchant_reference,
+                order_tracking_id: orderTrackingId,
+                amount: Number(transaction.amount),
+                currency: transactionCurrency,
+                message: safeSavedStatus === 'PENDING'
+                    ? 'Pesapal is still processing this payment. Do not submit another payment for the same donation. Check the status again shortly or contact your church finance team.'
+                    : 'Pesapal returned a pending response, so the previously verified payment status has been preserved. Contact your church finance team if the displayed status needs review.'
+            });
+        }
 
         // Verify the returned merchant reference.
         if (
@@ -314,9 +354,42 @@ export default async function handler(req, res) {
             });
         }
 
-        const verifiedStatus = mapPesapalStatus(
-            statusData.payment_status_description
-        );
+        const providerDescription = String(
+            statusData.payment_status_description || ''
+        ).trim().toUpperCase();
+        const hasProviderStatusCode = statusData.status_code !== null &&
+            statusData.status_code !== undefined &&
+            String(statusData.status_code).trim() !== '';
+        const providerStatusCode = hasProviderStatusCode
+            ? Number(statusData.status_code)
+            : null;
+
+        if (
+            providerDescription === 'INVALID' ||
+            (hasProviderStatusCode && providerStatusCode === 0)
+        ) {
+            console.warn('Pesapal donation verification returned INVALID; transaction state left unchanged for provider review.', {
+                referenceSuffix: String(merchantReference).slice(-8),
+                previousStatus: transaction.status,
+                providerStatusCode: Number.isFinite(providerStatusCode) ? providerStatusCode : null
+            });
+
+            return res.status(202).json({
+                success: false,
+                verified: false,
+                payment_review_required: true,
+                provider_status: 'INVALID',
+                provider_status_code: Number.isFinite(providerStatusCode) ? providerStatusCode : null,
+                status: transaction.status,
+                merchant_reference: transaction.merchant_reference,
+                order_tracking_id: orderTrackingId,
+                amount: Number(transaction.amount),
+                currency: transactionCurrency,
+                error: 'Pesapal returned an INVALID result. This payment needs provider review. Do not pay again for this transaction; contact your church finance team.'
+            });
+        }
+
+        const verifiedStatus = mapPesapalStatus(providerDescription);
 
         if (!verifiedStatus) {
             console.warn(

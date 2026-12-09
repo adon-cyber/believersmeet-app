@@ -266,11 +266,12 @@ export default async function handler(req, res) {
         const payment = await readJson(
             statusResponse,
             'Pesapal transaction verification',
-            transaction.payment_type === 'event_ticket'
+            true
         );
 
-        // A verified provider Pending Payment response is not a failure and
-        // must not be treated as proof of completion or trigger fulfillment.
+        // A verified provider Pending Payment response is not a failure for
+        // either donations or event tickets. Acknowledge the notification but
+        // leave the saved payment status and any fulfillment/accounting state alone.
         if (payment.__pesapalPendingPayment === true) {
             return res.status(200).json(
                 acknowledgement(notificationType, trackingId, merchantReference, 200)

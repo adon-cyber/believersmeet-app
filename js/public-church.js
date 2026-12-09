@@ -279,6 +279,9 @@ function renderChurch(church, givingData = null) {
     const momoNumberEl = document.getElementById('momo-number');
     const momoNameEl = document.getElementById('momo-name');
     const momoDetailsCard = document.getElementById('momo-details-card');
+    const airtelNumberEl = document.getElementById('airtel-number');
+    const airtelNameEl = document.getElementById('airtel-name');
+    const airtelDetailsCard = document.getElementById('airtel-details-card');
     const directGivingDivider = document.getElementById('direct-giving-divider');
 
     const bankName = givingData?.bank_name || '';
@@ -287,6 +290,8 @@ function renderChurch(church, givingData = null) {
 
     const momoNumber = givingData?.momo_number || '';
     const momoRegisteredName = givingData?.momo_name || '';
+    const airtelNumber = givingData?.airtel_number || '';
+    const airtelRegisteredName = givingData?.airtel_name || '';
 
     if (bankNameEl) bankNameEl.textContent = bankName;
     if (bankAccountNameEl) bankAccountNameEl.textContent = bankAccountName;
@@ -294,6 +299,8 @@ function renderChurch(church, givingData = null) {
 
     if (momoNumberEl) momoNumberEl.textContent = momoNumber;
     if (momoNameEl) momoNameEl.textContent = momoRegisteredName;
+    if (airtelNumberEl) airtelNumberEl.textContent = airtelNumber;
+    if (airtelNameEl) airtelNameEl.textContent = airtelRegisteredName;
 
     // The public giving view has no provider field. Do not invent one.
     if (momoProviderEl) {
@@ -304,12 +311,14 @@ function renderChurch(church, givingData = null) {
 
     const hasBank = Boolean(bankName || bankAccountName || bankAccountNumber);
     const hasMomo = Boolean(momoNumber || momoRegisteredName);
+    const hasAirtel = Boolean(airtelNumber || airtelRegisteredName);
 
     if (bankDetailsCard) bankDetailsCard.classList.toggle('hidden', !hasBank);
     if (momoDetailsCard) momoDetailsCard.classList.toggle('hidden', !hasMomo);
+    if (airtelDetailsCard) airtelDetailsCard.classList.toggle('hidden', !hasAirtel);
 
     if (directGivingDivider) {
-        directGivingDivider.classList.toggle('hidden', !hasBank && !hasMomo);
+        directGivingDivider.classList.toggle('hidden', !hasBank && !hasMomo && !hasAirtel);
     }
     // Dynamic Plan a Visit Section Updates:
     const planVisitAddressEl = document.getElementById('plan-visit-address');
@@ -393,12 +402,24 @@ function renderActivities(items) {
         const title = item.title || item.name || 'Church Program';
         const description = item.description || 'Join us for this uplifting church activity.';
         const dateStr = item.event_date ? new Date(item.event_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (item.time || 'Weekly Fellowship');
-        const imageUrl = isValidImageUrl(item.image_url) ? item.image_url : (isValidImageUrl(item.photo_url) ? item.photo_url : 'assets/images/default-placeholder.png');
+        const imageUrl = isValidImageUrl(item.image_url)
+            ? item.image_url
+            : (isValidImageUrl(item.photo_url) ? item.photo_url : null);
+        const imageMarkup = imageUrl
+            ? `<img data-activity-image src="${escapeHTML(imageUrl)}" alt="" class="w-full h-full object-cover">`
+            : '';
+        const imageFallbackVisibility = imageUrl ? 'hidden ' : '';
 
         return `
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-                <div class="h-48 overflow-hidden relative">
-                    <img src="${imageUrl}" alt="${escapeHTML(title)}" class="w-full h-full object-cover">
+                <div class="h-48 overflow-hidden relative bg-gradient-to-br from-blue-50 via-slate-100 to-indigo-100">
+                    ${imageMarkup}
+                    <div class="${imageFallbackVisibility}absolute inset-0 flex flex-col items-center justify-center gap-2 text-blue-700" aria-hidden="true">
+                        <div class="w-16 h-16 rounded-full bg-white/80 border border-blue-100 flex items-center justify-center shadow-sm">
+                            <i class="fas fa-calendar-days text-3xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-widest">Church Activity</span>
+                    </div>
                     <div class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow">
                         Activity
                     </div>
@@ -419,6 +440,15 @@ function renderActivities(items) {
             </div>
         `;
     }).join('');
+
+    // If a published image URL has expired or is otherwise unavailable, show the same local fallback.
+    container.querySelectorAll('img[data-activity-image]').forEach(image => {
+        image.addEventListener('error', () => {
+            image.classList.add('hidden');
+            const fallback = image.nextElementSibling;
+            if (fallback) fallback.classList.remove('hidden');
+        }, { once: true });
+    });
 }
 
 async function fetchAndRenderWidgetVerse(query) {
@@ -635,10 +665,11 @@ if (conversionForm) {
                 prayer_request: prayerRequest || null,
                 contact_method: contactMethod,
                 contact_detail: contactDetail,
-                phone_number: contactMethod !== 'email' ? contactDetail : (document.getElementById('fallback-phone') ? document.getElementById('fallback-phone').value.trim() : null),
+                phone_number: contactMethod !== 'email' ? contactDetail : (document.getElementById('fallback-phone')?.value.trim() || ''),
                 email: contactMethod === 'email' ? contactDetail : null,
                 consent_given: true,
                 consent_timestamp: new Date().toISOString(),
+                status: 'pending',
 
             };
 
@@ -647,17 +678,6 @@ if (conversionForm) {
 
             if (insertErr) throw insertErr;
 
-
-            // Insert notification for church staff
-            const notificationPayload = {
-                user_id: null,
-                church_id: targetChurchId,
-                title: 'New Spiritual Connection Request',
-                message: `New request from ${fullName} (${connectionCategory.replace(/_/g, ' ')}).`,
-                type: 'spiritual_connection',
-                is_read: false
-            };
-            await publicSupabase.from('notifications').insert([notificationPayload]);
 
             console.log('Successfully submitted conversion/spiritual connection request:', payload);
 
@@ -708,21 +728,10 @@ const { error } = await publicSupabase.from('prayer_requests').insert({
     church_id: currentChurchId,
     full_name: fullName,
     contact_info: contactInfo || null,
-    prayer_request: prayerRequestText,
-
+    prayer_request: prayerRequestText
 });
 
             if (error) throw error;
-
-            const publicPrayerNotificationPayload = {
-                user_id: null,
-                church_id: currentChurchId || null,
-                title: 'New Public Prayer Request',
-                message: `New prayer request received from ${fullName || 'a guest'}.`,
-                type: 'public_request',
-                is_read: false
-            };
-            await publicSupabase.from('notifications').insert([publicPrayerNotificationPayload]);
 
             if (typeof showNotification === 'function') {
                 showNotification('Prayer request successfully submitted!', 'success');
@@ -876,7 +885,7 @@ async function renderLeadershipTeam() {
             try {
                 const { data, error } = await publicSupabase
                     .from('church_leaders')
-                    .select('*')
+                    .select('id, church_id, name, role, bio, image_url, created_at')
                     .eq('church_id', currentChurchId)
                     .order('created_at', { ascending: true });
 

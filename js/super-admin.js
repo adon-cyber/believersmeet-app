@@ -341,6 +341,7 @@ function renderUsersTable(users) {
                            
 <option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
 <option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
+<option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
 <option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
 <option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
 

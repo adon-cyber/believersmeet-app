@@ -126,11 +126,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+<link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261207-v1">
 </head>
-<body class="bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
+<body class="bm-admin-console bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261128-v2"></script>
+<script src="js/workspace-nav.js?v=20261209-leadership"></script>
 <script>
 function toggleAdminFeaturesDropdown(event) {
     if (event) event.stopPropagation();
@@ -1445,10 +1446,83 @@ async function loadJoinChurchRequests(churchId, platformAdmin) {
     }
 }
 
-// Prayer-request review remains paused until its separate privacy policies are secured.
+// Read-only review of prayer requests for the selected church.
+// The database RLS policy restricts rows to users who can manage that church's content.
+async function loadPublicPrayerRequests(churchId, platformAdmin) {
+    const container = document.getElementById('prayer-requests-container');
+    if (!container) return;
+
+    const db = getDbClient();
+    const isGlobalAdmin = platformAdmin === true;
+    const targetChurchId = churchId || (isGlobalAdmin ? activeDashboardChurchId : currentUserProfile?.church_id);
+
+    if (!db) {
+        container.innerHTML = '<p class="text-red-400 text-sm">Database connection unavailable.</p>';
+        return;
+    }
+
+    if (!isGlobalAdmin && currentUserProfile?.role !== 'church_admin') {
+        container.innerHTML = '<p class="text-slate-400 text-sm">You are not authorized to review church prayer requests.</p>';
+        return;
+    }
+
+    if (!targetChurchId) {
+        container.innerHTML = '<p class="text-slate-400 text-sm">Select a church in the dashboard to review its prayer requests.</p>';
+        return;
+    }
+
+    container.innerHTML = '<p class="text-slate-400 text-sm">Loading prayer requests...</p>';
+
+    try {
+        const { data, error } = await db
+            .from('prayer_requests')
+            .select('id, church_id, full_name, contact_info, prayer_request, is_private, status, created_at')
+            .eq('church_id', targetChurchId)
+            .eq('is_testimony', false)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            container.innerHTML = '<p class="text-slate-400 text-sm">No prayer requests have been submitted to this church yet.</p>';
+            return;
+        }
+
+        container.innerHTML = data.map(request => {
+            const name = escapeHTML(request.full_name || 'Anonymous');
+            const message = escapeHTML(request.prayer_request || 'No prayer message was supplied.');
+            const contact = escapeHTML(request.contact_info || 'No contact details supplied.');
+            const status = escapeHTML(request.status || 'pending');
+            const date = request.created_at ? new Date(request.created_at).toLocaleString() : '';
+            const privacyLabel = request.is_private === true ? 'Private to church leaders' : 'Church prayer request';
+
+            return `
+                <article class="rounded-xl border border-slate-700 bg-slate-800/70 p-4 mb-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <strong class="text-white">${name}</strong>
+                        <span class="text-xs text-slate-400">${escapeHTML(date)}</span>
+                    </div>
+                    <p class="mt-3 text-sm text-slate-200 whitespace-pre-wrap break-words">${message}</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <span>${contact}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>${escapeHTML(privacyLabel)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Status: ${status}</span>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Read-only review. The request and its status are not changed here.</p>
+                </article>
+            `;
+        }).join('');
+    } catch (error) {
+        console.error('Failed to load church prayer requests:', error);
+        container.innerHTML = `<p class="text-red-400 text-sm">Could not load prayer requests: ${escapeHTML(error.message || 'Please try again later.')}</p>`;
+    }
+}
+
 const prayerContainer = document.getElementById('prayer-requests-container');
 if (prayerContainer) {
-    prayerContainer.innerHTML = '<p class="text-slate-400 text-sm">Prayer request review is temporarily paused while privacy access is secured.</p>';
+    prayerContainer.innerHTML = '<p class="text-slate-400 text-sm">Prayer requests are visible only to authorized managers of the selected church.</p>';
 }
 
 
@@ -1866,6 +1940,7 @@ let adminChurchId = isSuperAdmin
                     loadInboxInquiries(adminChurchId, isSuperAdmin);
                     if (isSuperAdmin || currentUserProfile?.role === 'church_admin') {
                         loadJoinChurchRequests(adminChurchId, isSuperAdmin);
+                        loadPublicPrayerRequests(adminChurchId, isSuperAdmin);
                     }
                     loadChurchJoinCode(adminChurchId);
                     if (typeof loadChurchVolunteerSlots === 'function') loadChurchVolunteerSlots(adminChurchId);
@@ -2130,6 +2205,7 @@ await loadChurchesDropdown();
                 loadChurchVolunteerSlots(churchId);
                 loadChurchJoinCode(churchId);
                 loadAnnouncements(churchId);
+                loadPublicPrayerRequests(churchId, isSuperAdmin);
             }
         }
 
@@ -2340,7 +2416,7 @@ const church = churchDetails?.[0] || null;
                 return;
             }
 
-            const allowedRoles = ['member', 'finance', 'pastor'];
+            const allowedRoles = ['member', 'finance', 'pastor', 'deacon'];
 
             container.innerHTML = `
                 <div class="overflow-x-auto">
@@ -2655,8 +2731,8 @@ try {
             }
 
             const allowedRoles = effectivePlatformAdmin
-                ? ['member', 'finance', 'pastor', 'church_admin']
-                : ['member', 'finance', 'pastor'];
+                ? ['member', 'finance', 'pastor', 'deacon', 'church_admin']
+                : ['member', 'finance', 'pastor', 'deacon'];
 
             container.innerHTML = `
                 <div class="overflow-x-auto">
@@ -2671,7 +2747,7 @@ try {
                         </thead>
                         <tbody>
                             ${profiles.map(p => {
-                                const canonicalRoles = ['member', 'finance', 'pastor', 'church_admin'];
+                                const canonicalRoles = ['member', 'finance', 'pastor', 'deacon', 'church_admin'];
                                 const isSupportedCurrentRole = canonicalRoles.includes(p.role);
                                 const canManageRoles = !!currentUserProfile &&
                                     !currentUserProfile.missing_profile &&
@@ -2731,8 +2807,8 @@ try {
             }
             const selectedRole = selectEl.value;
             const permittedRoles = isSuperAdmin
-                ? ['member', 'finance', 'pastor', 'church_admin']
-                : ['member', 'finance', 'pastor'];
+                ? ['member', 'finance', 'pastor', 'deacon', 'church_admin']
+                : ['member', 'finance', 'pastor', 'deacon'];
             if (!permittedRoles.includes(selectedRole)) {
                 showNotification('That role is not permitted for your account.', 'error');
                 return;

@@ -488,7 +488,7 @@
 
 <!-- Navigation Header Container -->
 <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261128-v2"></script>
+<script src="js/workspace-nav.js?v=20261209-leadership"></script>
 
 <!-- Main Container -->
 <main class="bg-light max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full" style="min-height: calc(100vh - 150px);">
@@ -593,6 +593,53 @@
                 </button>
             </div>
         </form>
+
+        <div class="border-t border-gray-100 pt-5 mt-2 space-y-4">
+            <div>
+                <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <span aria-hidden="true">✅</span> Event Admission Check-in
+                </h3>
+                <p class="mt-1 text-xs text-gray-500">
+                    Find the attendee's admission ID below, or enter the BM-TKT reference from a verified paid pass / coupon number from an issued free pass. The server validates admission before recording check-in.
+                </p>
+            </div>
+
+            <div class="rounded-xl border border-blue-100 bg-blue-50 p-4 space-y-3">
+                <div>
+                    <h4 class="text-sm font-bold text-blue-950">Find an attendee's verification ID</h4>
+                    <p class="mt-1 text-xs text-blue-800">
+                        Search this event by attendee name, email, ticket reference, or free coupon number. Select the attendee to fill the ID automatically.
+                    </p>
+                </div>
+                <form id="event-checkin-lookup-form" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <input id="event-checkin-lookup-query" type="search" required maxlength="120"
+                        autocomplete="off" placeholder="e.g. John Doe, email@example.com, or BM-TKT-..."
+                        class="bm-input">
+                    <button id="event-checkin-lookup-submit" type="submit"
+                        class="px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl text-sm transition disabled:opacity-60">
+                        Find Attendee / ID
+                    </button>
+                </form>
+                <div id="event-checkin-lookup-results" class="hidden space-y-2" aria-live="polite"></div>
+            </div>
+
+            <form id="event-checkin-form" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3">
+                <div>
+                    <label for="event-checkin-reference" class="bm-form-label">Ticket reference or coupon number</label>
+                    <input id="event-checkin-reference" type="text" required maxlength="120"
+                        autocomplete="off" autocapitalize="characters" spellcheck="false"
+                        placeholder="BM-TKT-... or CPN-..." class="bm-input font-mono uppercase">
+                </div>
+                <div class="flex items-end">
+                    <button id="event-checkin-submit" type="submit"
+                        class="w-full md:w-auto px-6 py-3 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl shadow text-sm transition disabled:opacity-60">
+                        Verify & Check In
+                    </button>
+                </div>
+            </form>
+            <div id="event-checkin-result" class="hidden rounded-xl border p-3 text-sm"
+                role="status" aria-live="polite"></div>
+        </div>
     </div>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
@@ -907,6 +954,10 @@
 
         document.getElementById('create-event-form').addEventListener('submit', handleCreateEvent);
         document.getElementById('admin-register-form').addEventListener('submit', handleAdminRegister);
+        const eventCheckinForm = document.getElementById('event-checkin-form');
+        if (eventCheckinForm) eventCheckinForm.addEventListener('submit', handleEventCheckin);
+        const eventCheckinLookupForm = document.getElementById('event-checkin-lookup-form');
+        if (eventCheckinLookupForm) eventCheckinLookupForm.addEventListener('submit', handleEventCheckinLookup);
 
         const pricingTypeSelect = document.getElementById('event-pricing-type');
         const pricingCurrencySelect = document.getElementById('event-currency-code');
@@ -914,7 +965,10 @@
         if (pricingCurrencySelect) pricingCurrencySelect.addEventListener('change', updateEventPricingControls);
 
         const adminEventSelect = document.getElementById('admin-event-select');
-        if (adminEventSelect) adminEventSelect.addEventListener('change', updateAdminCouponPricingControls);
+        if (adminEventSelect) {
+            adminEventSelect.addEventListener('change', updateAdminCouponPricingControls);
+            adminEventSelect.addEventListener('change', clearEventCheckinLookup);
+        }
 
         if (['admin', 'church_admin', 'super_admin'].includes(profile?.role)) {
             await loadEventPricingOptions();
@@ -1363,6 +1417,258 @@ function generateCouponCode() {
     await loadEvents();
 }
 
+function clearEventCheckinLookup() {
+    const lookupForm = document.getElementById('event-checkin-lookup-form');
+    const lookupResults = document.getElementById('event-checkin-lookup-results');
+    const referenceInput = document.getElementById('event-checkin-reference');
+    const resultBox = document.getElementById('event-checkin-result');
+
+    if (lookupForm) lookupForm.reset();
+    if (lookupResults) {
+        lookupResults.className = 'hidden space-y-2';
+        lookupResults.innerHTML = '';
+    }
+    if (referenceInput) referenceInput.value = '';
+    if (resultBox) {
+        resultBox.className = 'hidden rounded-xl border p-3 text-sm';
+        resultBox.textContent = '';
+    }
+}
+
+async function handleEventCheckinLookup(e) {
+    e.preventDefault();
+
+    const lookupResults = document.getElementById('event-checkin-lookup-results');
+    const searchButton = document.getElementById('event-checkin-lookup-submit');
+    const query = document.getElementById('event-checkin-lookup-query')?.value?.trim();
+    const eventId = document.getElementById('admin-event-select')?.value;
+
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        if (lookupResults) {
+            lookupResults.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            lookupResults.textContent = 'Only an authorised event manager can search attendee references.';
+        }
+        return;
+    }
+
+    if (!eventId || !query) {
+        if (lookupResults) {
+            lookupResults.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
+            lookupResults.textContent = 'Select an event above and enter an attendee name, email, ticket reference, or coupon number.';
+        }
+        return;
+    }
+
+    if (searchButton) {
+        searchButton.disabled = true;
+        searchButton.textContent = 'Searching...';
+    }
+    if (lookupResults) {
+        lookupResults.className = 'rounded-xl border border-blue-100 bg-white p-3 text-sm text-blue-800';
+        lookupResults.textContent = 'Searching the selected event for matching attendee records...';
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc('search_event_coupons', {
+            p_search: query
+        });
+        if (error) throw error;
+
+        const matches = (Array.isArray(data) ? data : [])
+            .filter(registration => String(registration.event_id) === String(eventId))
+            .map(registration => {
+                const event = registration.events || {};
+                const couponNumber = typeof registration.coupon_number === 'string'
+                    ? registration.coupon_number.trim()
+                    : '';
+                let ticketReference = '';
+                let admissionLabel = '';
+
+                if (event.pricing_type === 'paid' && registration.id) {
+                    ticketReference = 'BM-TKT-' + String(registration.id).toUpperCase();
+                    admissionLabel = 'Paid ticket reference';
+                } else if (event.pricing_type === 'free' && couponNumber) {
+                    ticketReference = couponNumber.toUpperCase();
+                    admissionLabel = 'Free-event admission coupon';
+                }
+
+                return {
+                    attendeeName: registration.attendee_name || 'Unnamed attendee',
+                    attendeeEmail: registration.attendee_email || '',
+                    ticketReference,
+                    admissionLabel
+                };
+            })
+            .filter(registration => registration.ticketReference);
+
+        if (!matches.length) {
+            if (lookupResults) {
+                lookupResults.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
+                lookupResults.textContent = 'No admission ID was found for that search in the selected event. Check the attendee name or email, or confirm that a free coupon has been issued.';
+            }
+            return;
+        }
+
+        if (lookupResults) {
+            lookupResults.className = 'rounded-xl border border-blue-100 bg-white p-3 text-sm text-gray-800 space-y-2';
+            lookupResults.innerHTML = matches.slice(0, 10).map((registration, index) => `
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 p-3">
+                    <div class="min-w-0">
+                        <p class="font-bold text-gray-900">${escapeHtml(registration.attendeeName)}</p>
+                        <p class="text-xs text-gray-500 break-all">${escapeHtml(registration.attendeeEmail || 'No attendee email recorded')}</p>
+                        <p class="mt-1 text-xs font-semibold text-blue-800">${escapeHtml(registration.admissionLabel)}</p>
+                        <p class="mt-1 font-mono text-xs sm:text-sm font-bold text-gray-900 break-all">${escapeHtml(registration.ticketReference)}</p>
+                    </div>
+                    <button type="button" data-use-event-checkin-reference
+                        data-reference="${escapeHtml(registration.ticketReference)}"
+                        data-attendee-name="${escapeHtml(registration.attendeeName)}"
+                        class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg">
+                        Use This ID
+                    </button>
+                </div>
+            `).join('') + (matches.length > 10
+                ? '<p class="text-xs text-gray-500">Showing the first 10 matches. Refine your search to narrow the list.</p>'
+                : '');
+
+            lookupResults.querySelectorAll('[data-use-event-checkin-reference]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const referenceInput = document.getElementById('event-checkin-reference');
+                    const resultBox = document.getElementById('event-checkin-result');
+                    const attendeeName = button.dataset.attendeeName || 'Attendee';
+                    const ticketReference = button.dataset.reference || '';
+
+                    if (referenceInput) {
+                        referenceInput.value = ticketReference;
+                        referenceInput.focus();
+                    }
+                    if (resultBox) {
+                        resultBox.className = 'rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900';
+                        resultBox.innerHTML = `
+                            <p class="text-xs font-extrabold uppercase tracking-wide text-blue-700">Attendee found — check the name before admission</p>
+                            <p class="mt-1 text-lg font-extrabold text-blue-950">${escapeHtml(attendeeName)}</p>
+                            <p class="mt-1 text-xs text-blue-800">Verification ID: <span class="font-mono font-bold break-all">${escapeHtml(ticketReference)}</span></p>
+                            <p class="mt-2 text-xs text-blue-800">Click <strong>Verify & Check In</strong> to let the server validate the payment or issued coupon and record admission.</p>
+                        `;
+                    }
+                });
+            });
+        }
+    } catch (err) {
+        console.error('Event attendee reference search failed:', err);
+        if (lookupResults) {
+            lookupResults.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            lookupResults.textContent = err?.message || 'Unable to search attendee references.';
+        }
+    } finally {
+        if (searchButton) {
+            searchButton.disabled = false;
+            searchButton.textContent = 'Find Attendee / ID';
+        }
+    }
+}
+
+async function handleEventCheckin(e) {
+    e.preventDefault();
+
+    const resultBox = document.getElementById('event-checkin-result');
+    const submitButton = document.getElementById('event-checkin-submit');
+    const referenceInput = document.getElementById('event-checkin-reference');
+    const eventId = document.getElementById('admin-event-select')?.value;
+    const ticketReference = referenceInput?.value?.trim();
+
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            resultBox.textContent = 'Only an authorized event manager can check attendees in.';
+        }
+        return;
+    }
+
+    if (!eventId || !ticketReference) {
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
+            resultBox.textContent = 'Select an event above and enter the ticket reference or coupon number.';
+        }
+        return;
+    }
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Verifying...';
+    }
+    if (resultBox) {
+        resultBox.className = 'rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700';
+        resultBox.textContent = 'Verifying admission and checking the event record...';
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc('event_ticket_check_in', {
+            p_event_id: eventId,
+            p_ticket_reference: ticketReference
+        });
+
+        if (error) throw error;
+        if (!data || !['checked_in', 'already_checked_in'].includes(data.status)) {
+            throw new Error('The check-in service returned an unexpected response. No admission status was changed.');
+        }
+
+        const checkedAt = data.checked_in_at
+            ? new Date(data.checked_in_at).toLocaleString()
+            : 'time unavailable';
+        const attendeeName = data.attendee_name || 'Attendee';
+        const isDuplicate = data.status === 'already_checked_in';
+
+        const admissionLabel = data.admission_type === 'paid_ticket'
+            ? 'Verified paid ticket'
+            : 'Issued free-event coupon';
+        const finalReference = data.ticket_reference || ticketReference;
+
+        if (resultBox) {
+            resultBox.className = isDuplicate
+                ? 'rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950'
+                : 'rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950';
+            resultBox.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <span class="text-2xl" aria-hidden="true">${isDuplicate ? '⚠️' : '✅'}</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold uppercase tracking-wide">${isDuplicate ? 'Already checked in' : 'Check-in successful'}</p>
+                        <p class="mt-1 text-xl font-extrabold break-words" aria-label="Attendee name">${escapeHtml(attendeeName)}</p>
+                        <p class="mt-2 text-xs font-semibold uppercase tracking-wide opacity-80">Verification ID</p>
+                        <p class="font-mono font-bold text-sm break-all">${escapeHtml(finalReference)}</p>
+                        <p class="mt-2 text-xs">${escapeHtml(admissionLabel)} · ${escapeHtml(checkedAt)}</p>
+                        <p class="mt-2 font-semibold">${isDuplicate
+                            ? 'This ticket was already used. Do not admit this ticket a second time.'
+                            : 'The admission has been recorded successfully.'}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (!isDuplicate && referenceInput) {
+            referenceInput.value = '';
+            referenceInput.focus();
+        }
+
+        if (typeof showSuccessToast === 'function') {
+            showSuccessToast(
+                isDuplicate ? 'Ticket was already checked in.' : 'Attendee checked in successfully.',
+                isDuplicate
+            );
+        }
+    } catch (err) {
+        console.error('Event check-in failed:', err);
+        if (resultBox) {
+            resultBox.className = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700';
+            resultBox.textContent = err?.message || 'Unable to verify this admission.';
+        }
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Verify & Check In';
+        }
+    }
+}
+
 function renderFilteredEvents() {
         const container = document.getElementById('events-container');
         if (!container) return;
@@ -1715,11 +2021,22 @@ async function searchCoupon() {
             const isFree = pricingType === 'free';
             // Event-level ticket price is authoritative; registration.amount_paid is not a currency/price source.
             const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
-                ? 'Free Admission'
-                : pricingType === 'paid'
-                    ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
+            const couponNumber = typeof reg.coupon_number === 'string' ? reg.coupon_number.trim() : '';
+            const hasFreeCoupon = pricingType === 'free' && couponNumber.length > 0;
+            // Paid registrations are created only by the verified ticket-fulfillment lifecycle.
+            const hasVerifiedPaidTicket = pricingType === 'paid';
+            const hasAdmissionPass = hasFreeCoupon || hasVerifiedPaidTicket;
+            // Registration UUID is immutable and unique; use it as a visible reference, not a fake barcode.
+            const ticketReference = hasVerifiedPaidTicket && reg.id
+                ? 'BM-TKT-' + String(reg.id).toUpperCase()
+                : hasFreeCoupon ? couponNumber : '';
+            const ticketTypeLabel = hasVerifiedPaidTicket
+                ? 'Paid admission — payment verified'
+                : hasFreeCoupon
+                    ? 'Free admission — coupon issued'
+                    : pricingType === 'free'
+                        ? 'Free event registration — coupon pending'
+                        : 'Pricing not yet configured';
             const couponBgColor = evt.coupon_color || '#2563eb';
 
             return `
@@ -1729,7 +2046,7 @@ async function searchCoupon() {
                     <!-- Header Section: Event Title & Price / Pass Badge -->
                     <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-6">
                         <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
+                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3.5 py-1.5 rounded-full shadow-sm">${hasAdmissionPass ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION CONFIRMATION'}</span>
                             <h3 class="text-3xl sm:text-4xl font-black text-white mt-3 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Singing Festival')}</h3>
                         </div>
                         <span class="px-4 py-2 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
@@ -1788,17 +2105,22 @@ async function searchCoupon() {
                         </div>
                     </div>
 
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block (Takes ~25% height) -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-3xl sm:text-4xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-SINGING-001')}</div>
-                        <div class="w-full h-12 bg-gray-900 mt-2 rounded-xl flex items-center justify-center font-mono text-white text-sm sm:text-base tracking-[12px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
+                    ${hasAdmissionPass
+                        ? '<div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center justify-center space-y-3 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">' + (hasVerifiedPaidTicket ? 'Unique Ticket Reference' : 'Admission Coupon Number') + '</span>' +
+                          '<div class="text-lg sm:text-xl break-all text-center font-mono font-black tracking-wide text-gray-900">' + escapeHtml(ticketReference) + '</div>' +
+                          '<p class="max-w-xl text-center text-xs text-gray-600">' + (hasVerifiedPaidTicket ? 'Payment has been verified. Present this unique reference to the event organiser for check-in.' : 'Present this coupon number to the event organiser at admission.') + '</p>' +
+                          '</div>'
+                        : '<div class="bg-white text-gray-900 rounded-2xl p-6 sm:p-7 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-xs font-extrabold text-gray-500 uppercase tracking-widest">Registration recorded</span>' +
+                          '<p class="mt-2 text-sm text-gray-700">' + (pricingType === 'free' ? 'Your registration is confirmed. An admission coupon has not yet been issued; contact the event organiser if a coupon is required.' : 'This event has not been assigned valid Free or Paid pricing. Contact the event organiser before relying on this registration.') + '</p>' +
+                          '</div>'
+                    }
 
                     <!-- Print Button Container -->
                     <div class="flex justify-end pt-2">
                         <button onclick="window.print()" class="no-print px-7 py-3.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-2xl text-sm transition shadow-xl flex items-center gap-2.5 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Official Pass
+                            <span>🖨️</span> ${hasAdmissionPass ? 'Print / Download Official Pass' : 'Print Registration Confirmation'}
                         </button>
                     </div>
                 </div>
@@ -2340,11 +2662,22 @@ function renderCouponCards(regList) {
             const isFree = pricingType === 'free';
             // Event-level pricing is authoritative; registration.amount_paid is not used to infer price or currency.
             const amountDisplay = getEventPricingLabel(evt);
-            const ticketTypeLabel = pricingType === 'free'
-                ? 'Free Admission'
-                : pricingType === 'paid'
-                    ? 'Paid Event — checkout verification required'
-                    : 'Pricing not yet configured';
+            const couponNumber = typeof reg.coupon_number === 'string' ? reg.coupon_number.trim() : '';
+            const hasFreeCoupon = pricingType === 'free' && couponNumber.length > 0;
+            // Paid registrations are created only by the verified ticket-fulfillment lifecycle.
+            const hasVerifiedPaidTicket = pricingType === 'paid';
+            const hasAdmissionPass = hasFreeCoupon || hasVerifiedPaidTicket;
+            // Registration UUID is immutable and unique; use it as a visible reference, not a fake barcode.
+            const ticketReference = hasVerifiedPaidTicket && reg.id
+                ? 'BM-TKT-' + String(reg.id).toUpperCase()
+                : hasFreeCoupon ? couponNumber : '';
+            const ticketTypeLabel = hasVerifiedPaidTicket
+                ? 'Paid admission — payment verified'
+                : hasFreeCoupon
+                    ? 'Free admission — coupon issued'
+                    : pricingType === 'free'
+                        ? 'Free event registration — coupon pending'
+                        : 'Pricing not yet configured';
             const couponBgColor = evt.coupon_color || '#2563eb';
 
             return `
@@ -2354,7 +2687,7 @@ function renderCouponCards(regList) {
                     <!-- Header Section: Event Title & Price / Pass Badge -->
                     <div class="flex justify-between items-start border-b border-white border-opacity-25 pb-4">
                         <div>
-                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3 py-1 rounded-full shadow-sm">OFFICIAL ENTRY PASS</span>
+                            <span class="text-xs font-black tracking-widest text-white text-opacity-90 uppercase bg-black bg-opacity-25 px-3 py-1 rounded-full shadow-sm">${hasAdmissionPass ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION CONFIRMATION'}</span>
                             <h3 class="text-2xl sm:text-3xl font-black text-white mt-2 tracking-tight drop-shadow-md">${escapeHtml(evt.title || 'Fellowship Event')}</h3>
                         </div>
                         <span class="px-3 py-1.5 ${isFree ? 'bg-emerald-500 text-white shadow-lg' : 'bg-black bg-opacity-40 text-white'} text-xs sm:text-sm font-black rounded-xl border border-white border-opacity-30 tracking-wider">${escapeHtml(amountDisplay)}</span>
@@ -2403,17 +2736,22 @@ function renderCouponCards(regList) {
                         </div>
                     </div>
 
-                    <!-- Dedicated Barcode & Coupon Code Bottom Block -->
-                    <div class="bg-white text-gray-900 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2 shadow-2xl border border-gray-200" style="text-shadow: none !important;">
-                        <span class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">Unique Admission Coupon Code</span>
-                        <div class="text-2xl sm:text-3xl font-mono font-black tracking-widest text-gray-900">${escapeHtml(reg.coupon_number || 'CPN-PASS')}</div>
-                        <div class="w-full h-10 bg-gray-900 mt-1 rounded-xl flex items-center justify-center font-mono text-white text-xs sm:text-sm tracking-[10px] opacity-95 select-none shadow-inner">||| | |||| || | |||| || | |||</div>
-                    </div>
+                    ${hasAdmissionPass
+                        ? '<div class="bg-white text-gray-900 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">' + (hasVerifiedPaidTicket ? 'Unique Ticket Reference' : 'Admission Coupon Number') + '</span>' +
+                          '<div class="text-lg sm:text-xl break-all text-center font-mono font-black tracking-wide text-gray-900">' + escapeHtml(ticketReference) + '</div>' +
+                          '<p class="max-w-xl text-center text-xs text-gray-600">' + (hasVerifiedPaidTicket ? 'Payment has been verified. Present this unique reference to the event organiser for check-in.' : 'Present this coupon number to the event organiser at admission.') + '</p>' +
+                          '</div>'
+                        : '<div class="bg-white text-gray-900 rounded-2xl p-5 shadow-2xl border border-gray-200" style="text-shadow: none !important;">' +
+                          '<span class="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">Registration recorded</span>' +
+                          '<p class="mt-2 text-sm text-gray-700">' + (pricingType === 'free' ? 'Your registration is confirmed. An admission coupon has not yet been issued; contact the event organiser if a coupon is required.' : 'This event has not been assigned valid Free or Paid pricing. Contact the event organiser before relying on this registration.') + '</p>' +
+                          '</div>'
+                    }
 
                     <!-- Print Button Container -->
                     <div class="flex justify-end pt-1">
                         <button onclick="window.print()" class="no-print px-5 py-2.5 bg-white text-gray-900 hover:bg-gray-100 font-extrabold rounded-xl text-xs transition shadow-xl flex items-center gap-2 transform hover:-translate-y-0.5" style="text-shadow: none !important;">
-                            <span>🖨️</span> Print / Download Pass
+                            <span>🖨️</span> ${hasAdmissionPass ? 'Print / Download Official Pass' : 'Print Registration Confirmation'}
                         </button>
                     </div>
                 </div>

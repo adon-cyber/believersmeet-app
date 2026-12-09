@@ -447,7 +447,7 @@
                 </div>
 
                 <!-- 2-Column Grid for Direct Giving Cards -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     
                     <!-- Bank Transfer Card -->
                     <div id="bank-details-card" class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-3 shadow-sm">
@@ -475,10 +475,22 @@
                         </div>
                     </div>
 
+                    <!-- Airtel Money Card -->
+                    <div id="airtel-details-card" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-3 shadow-sm">
+                        <div class="flex items-center space-x-2 text-red-600 font-bold text-sm">
+                            <i class="fas fa-mobile-screen-button"></i>
+                            <span>Airtel Money</span>
+                        </div>
+                        <div class="space-y-1 text-xs text-slate-700">
+                            <p><span class="text-slate-500">Number:</span> <span id="airtel-number" class="font-bold text-blue-700 tracking-wider"></span></p>
+                            <p><span class="text-slate-500">Registered Name:</span> <span id="airtel-name" class="font-semibold text-slate-900"></span></p>
+                        </div>
+                    </div>
+
                 </div>
 
                 <p class="text-xs text-center text-slate-500 max-w-md mx-auto leading-relaxed pt-2">
-                    Transactions are securely processed. Funds are automatically disbursed directly to the official church bank account.
+                    Online payments are processed through the selected church's configured Pesapal merchant account. Settlement is subject to the church's payment-provider arrangements. Direct bank and mobile-money instructions appear only when published by the church.
                 </p>
             </div>
         </section>
@@ -498,6 +510,7 @@
             </div>
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
+                <a href="terms-of-use.html">Terms of Use</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
                 <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
                 <a href="tel:+256751522766">Call us</a>

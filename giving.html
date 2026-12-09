@@ -3,6 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // A church_id query string marks the donor-facing public checkout route.
+        // Set this before the workspace navigation script is loaded.
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('church_id')) {
+                document.documentElement.classList.add('bm-public-donor-mode');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/css/intlTelInput.css">
     <title>Tithes & Offerings | BelieversMeet</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -50,14 +60,63 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+<style>
+    /* Public donation checkout is a standalone donor journey, not the member workspace. */
+    html.bm-public-donor-mode body {
+        padding-top: 0 !important;
+        padding-left: 0 !important;
+        margin: 0;
+        background: #f8fafc !important;
+    }
+    html.bm-public-donor-mode #navbar,
+    html.bm-public-donor-mode #notification-bell-container,
+    html.bm-public-donor-mode #edit-giving-container,
+    html.bm-public-donor-mode #giving-history-link,
+    html.bm-public-donor-mode #contactFinanceBtn {
+        display: none !important;
+    }
+    #public-donor-header { display: none; }
+    html.bm-public-donor-mode #public-donor-header { display: block; }
+    html.bm-public-donor-mode main {
+        min-height: calc(100vh - 68px) !important;
+    }
+</style>
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
-<body style="background-color: #f8f9fa !important;" class="min-h-screen flex flex-col font-sans text-slate-800 bg-light antialiased selection:bg-blue-500 selection:text-white"><script src="js/notifications.js?v=20261128-v2"></script>
-</body>
+<body style="background-color: #f8f9fa !important;" class="min-h-screen flex flex-col font-sans text-slate-800 bg-light antialiased selection:bg-blue-500 selection:text-white">
+    <script src="js/notifications.js?v=20261128-v2"></script>
+
+    <header id="public-donor-header" class="w-full border-b border-slate-200 bg-white shadow-sm">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <a href="index.html" class="flex min-w-0 items-center gap-3 text-slate-900 no-underline">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" class="h-10 w-10 rounded-full border border-slate-200 object-contain">
+                <span class="min-w-0">
+                    <span class="block truncate text-base font-extrabold tracking-tight">BelieversMeet</span>
+                    <span class="block text-xs font-medium text-slate-500">Secure church giving</span>
+                </span>
+            </a>
+            <a id="public-donor-back" href="public-church.html" class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100 sm:px-4 sm:text-sm">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                <span>Back to church</span>
+            </a>
+        </div>
+    </header>
+    <script>
+        (function () {
+            if (!document.documentElement.classList.contains('bm-public-donor-mode')) return;
+            const params = new URLSearchParams(window.location.search);
+            const churchId = params.get('church_id') || '';
+            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+            const backLink = document.getElementById('public-donor-back');
+            if (backLink && uuidPattern.test(churchId)) {
+                backLink.href = `public-church.html?id=${encodeURIComponent(churchId)}`;
+            }
+        })();
+    </script>
 
     <!-- Navigation Header Container -->
     <div id="navbar"></div>
-    <script src="js/workspace-nav.js?v=20261128-v2"></script>
+    <script src="js/workspace-nav.js?v=20261209-leadership"></script>
 
 
 <!-- Main Content Area -->
@@ -121,6 +180,7 @@
                 <select id="giving-church-select" onchange="onChurchSelectionChange(this.value)" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-gray-50 font-medium" required>
                     <option value="">Loading churches...</option>
                 </select>
+                <p id="giving-destination-note" class="mt-2 text-xs leading-5 text-slate-500" aria-live="polite">Choose an approved church to receive your donation.</p>
             </div>
 
             <div>
@@ -508,6 +568,7 @@
             </div>
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
+                <a href="terms-of-use.html">Terms of Use</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
                 <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
                 <a href="tel:+256751522766">Call us</a>
@@ -640,6 +701,8 @@ if (donorPhoneInput && profile?.phone) {
         }
     }
 
+    handleGivingCurrencyChange();
+
     const requestedChurchId = new URLSearchParams(window.location.search).get('church_id');
     const profileChurchId = profile?.church_id || null;
 
@@ -688,6 +751,7 @@ if (donorPhoneInput && profile?.phone) {
                 }
                 selectEl.appendChild(opt);
             });
+            updateGivingDestinationNote();
         } catch (err) {
             console.error("Error loading churches dropdown:", err);
         }
@@ -695,7 +759,30 @@ if (donorPhoneInput && profile?.phone) {
 
     async function onChurchSelectionChange(churchId) {
         selectedGivingChurchId = churchId || null;
+        updateGivingDestinationNote();
         await fetchGivingSettings(selectedGivingChurchId);
+    }
+
+    function updateGivingDestinationNote() {
+        const note = document.getElementById('giving-destination-note');
+        const selectEl = document.getElementById('giving-church-select');
+        if (!note) return;
+
+        const selectedId = selectedGivingChurchId || selectEl?.value || null;
+        const selectedName = selectedId
+            ? (selectEl?.selectedOptions?.[0]?.textContent || 'the selected church')
+            : null;
+
+        if (!selectedId) {
+            note.textContent = 'Select an approved church to receive your donation.';
+            return;
+        }
+
+        if (currentGivingProfile?.church_id && !currentGivingIsSuperAdmin) {
+            note.textContent = `Your account is linked to ${selectedName}. Your online gift will be directed to that church.`;
+        } else {
+            note.textContent = `Your online gift will be directed to ${selectedName}.`;
+        }
     }
 
     function selectPresetAmount(amount, btnElement) {
@@ -731,6 +818,10 @@ if (donorPhoneInput && profile?.phone) {
     }
 
     currencyLabel.textContent = currency.value;
+    const usesWholeUnits = currency.value === 'UGX';
+    customAmount.step = usesWholeUnits ? '1' : '0.01';
+    customAmount.min = usesWholeUnits ? '1' : '0.01';
+    customAmount.placeholder = usesWholeUnits ? 'e.g. 25000' : 'e.g. 25.50';
 
     if (ugxPresets) {
         ugxPresets.classList.toggle('hidden', currency.value !== 'UGX');
@@ -1033,6 +1124,28 @@ if (donorPhoneInput && profile?.phone) {
                     );
                 }
 
+                return;
+            }
+
+            if (result.payment_review_required === true) {
+                renderResult(
+                    'Payment needs Pesapal review',
+                    `${result.error || 'Pesapal returned a result that requires review.'} Do not pay again for this transaction. Contact your church finance team and provide the reference above.`,
+                    'Needs review',
+                    'warning',
+                    formatAmount(result.amount, result.currency)
+                );
+                return;
+            }
+
+            if (result.pending === true) {
+                renderResult(
+                    'Payment is still pending',
+                    result.message || 'Pesapal has not confirmed this payment yet. Do not submit another payment for the same donation. Check again shortly or contact your church finance team.',
+                    'Pending',
+                    'warning',
+                    formatAmount(result.amount, result.currency)
+                );
                 return;
             }
 
