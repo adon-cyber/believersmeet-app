@@ -331,12 +331,13 @@ The following work is now consolidated in Staging:
 - PR #16: assigned Church Finance contact/inbox, paid-ticket accounting-readiness preflight, buyer-only pending-ticket recheck, private attendee-photo Storage, Free-only coupon workflow, Paid Tickets status display and Accounting sidebar permission checks. The existing private check-in ledger and `event_ticket_check_in(uuid,text)` RPC remain the only admission check-in implementation.
 - PR #17: accessible Free-event registration confirmation before the existing registration RPC.
 - PR #18: converts `church_directory` and `church_giving_directory` to security-invoker views, with narrow grants and approved/published RLS policies.
+- PR #20: pins the shared `update_updated_at_column()` trigger function to an empty search_path; its trigger body and attachments are unchanged.
 
 ### Database and security verification
 
-- Staging records 48 applied migration versions. Every recorded Staging migration version has a matching source migration file in the current repository tree.
-- The repository currently contains 127 migration SQL files. 79 source files do not have a matching row in the current Staging migration ledger. They must be classified as historical, alternate, manually applied or not applied before any replay; do not bulk-run them.
-- The latest applied Staging migration is `20261209094036_secure_public_church_directory_views`.
+- Staging records 49 applied migration versions. Every recorded Staging migration version has a matching source migration file in the current repository tree.
+- The repository currently contains 128 migration SQL files. 79 source files do not have a matching row in the current Staging migration ledger. They must be classified as historical, alternate, manually applied or not applied before any replay; do not bulk-run them.
+- The latest applied Staging migration is `20261209094840_lock_updated_at_trigger_search_path`.
 - Supabase's critical security issue category now reports zero findings. Both public church directory views have `security_invoker=true` and `security_barrier=true`; the underlying tables retain RLS and narrowly scoped column grants. Anonymous and authenticated directory row counts remain unchanged (2 church directory rows and 0 published giving rows at review time).
 - The attendee-photo bucket is private, has a 5 MB limit and allows JPEG, PNG and WebP. Its three Storage object policies are authenticated-only.
 - Paid-ticket accounting readiness is service-role-only. The buyer-only pending tracking lookup is authenticated-only and verifies the caller owns the pending, unissued order.
@@ -345,7 +346,7 @@ The following work is now consolidated in Staging:
 
 ### Automated and Preview checks
 
-- The final Staging workflow succeeded. The full repository static/syntax suite passed **141 tests, 0 failures**.
+- The final Staging workflow succeeded. The full repository static/syntax suite passed **142 tests, 0 failures**.
 - The SQL contract for the public church directory view hardening passed against the live Staging database. The Finance, attendee-photo, paid-ticket preflight and buyer-only tracking SQL contracts also passed against Staging.
 - A READY Vercel Preview was built from `6f279fe55d349f4dcf62ab31e5c20b7da4d2916f`. Its application files match the final Staging app source; subsequent commits only corrected a test matcher and merged the same documentation/test-only changes. The shared Preview URL is:
 
@@ -357,7 +358,9 @@ The following work is now consolidated in Staging:
 
 ### Remaining findings and release gates
 
-- Non-critical Supabase security warnings remain: six anonymous-executable SECURITY DEFINER read/metadata RPCs, a broader set of authenticated SECURITY DEFINER business RPCs, and disabled Auth leaked-password protection. Review each RPC's returned data and purpose; do not revoke business RPC permissions blindly. RLS init-plan performance warnings and a duplicate accounting journal-line index remain maintenance items.
+- The shared `update_updated_at_column()` trigger function now pins an empty search_path; the corresponding mutable-search-path warning is cleared.
+- Remaining non-critical Supabase security warnings: six anonymous-executable SECURITY DEFINER read/metadata RPCs, 234 authenticated-executable SECURITY DEFINER business RPCs, and disabled Auth leaked-password protection. Review each RPC's returned data and purpose; do not revoke business RPC permissions blindly.
+- Remaining performance warnings: 21 RLS init-plan findings, 9 multiple-permissive-policy findings and one duplicate accounting journal-line index. These are follow-up review/maintenance items, not permission to weaken RLS.
 - The Production Supabase project reports `ACTIVE_HEALTHY` and its publishable API keys are enabled, but database-management connector calls fail authentication for the stored `postgres` and `supabase_read_only_user` credentials. This prevents a fresh Production migration/schema audit through the connector; it is not evidence that the live Supabase API or website is down. No Production password was reset.
 - Manual browser acceptance is still required using approved dummy Staging accounts: Pastor/Deacon appointment and request routing; donor-mode navigation; Free registration confirmation; Free coupon issuance and attendee-photo ownership; Finance inbox/contact boundaries; one-to-one and group calls; and one successful plus one rejected duplicate check-in.
 - Paid-ticket readiness should be tested without submitting a real Pesapal charge. Confirm mapping, functional/source currencies, an approved effective rate and an open accounting period first.
