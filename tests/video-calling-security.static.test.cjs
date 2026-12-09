@@ -127,10 +127,10 @@ test('one-to-one call page shares the group meeting visual system and responsive
     'control-btn',
     'meeting-footnote'
   ]) {
-    assert.match(oneToOneCss, new RegExp('\\\\.' + sharedClass + '(?:[\\\\s:{.,#]|$)'), sharedClass);
+    assert.match(oneToOneCss, new RegExp('\\.' + sharedClass + '(?:[\\s:{.,#]|$)'), sharedClass);
   }
 
-  assert.match(oneToOneCss, /--meeting-panel:#?111c2e|--meeting-panel:\\s*#111c2e/);
-  assert.match(oneToOneCss, /@media\\s*\\(max-width:\\s*820px\\)/);
-  assert.match(oneToOneCss, /@media\\s*\\(max-width:\\s*560px\\)/);
+  assert.match(oneToOneCss, /--meeting-panel:\s*#111c2e/);
+  assert.match(oneToOneCss, /@media\s*\(max-width:\s*820px\)/);
+  assert.match(oneToOneCss, /@media\s*\(max-width:\s*560px\)/);
 });
