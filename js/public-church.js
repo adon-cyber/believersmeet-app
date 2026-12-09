@@ -393,12 +393,24 @@ function renderActivities(items) {
         const title = item.title || item.name || 'Church Program';
         const description = item.description || 'Join us for this uplifting church activity.';
         const dateStr = item.event_date ? new Date(item.event_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (item.time || 'Weekly Fellowship');
-        const imageUrl = isValidImageUrl(item.image_url) ? item.image_url : (isValidImageUrl(item.photo_url) ? item.photo_url : 'assets/images/default-placeholder.png');
+        const imageUrl = isValidImageUrl(item.image_url)
+            ? item.image_url
+            : (isValidImageUrl(item.photo_url) ? item.photo_url : null);
+        const imageMarkup = imageUrl
+            ? `<img data-activity-image src="${escapeHTML(imageUrl)}" alt="" class="w-full h-full object-cover">`
+            : '';
+        const imageFallbackVisibility = imageUrl ? 'hidden ' : '';
 
         return `
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-                <div class="h-48 overflow-hidden relative">
-                    <img src="${imageUrl}" alt="${escapeHTML(title)}" class="w-full h-full object-cover">
+                <div class="h-48 overflow-hidden relative bg-gradient-to-br from-blue-50 via-slate-100 to-indigo-100">
+                    ${imageMarkup}
+                    <div class="${imageFallbackVisibility}absolute inset-0 flex flex-col items-center justify-center gap-2 text-blue-700" aria-hidden="true">
+                        <div class="w-16 h-16 rounded-full bg-white/80 border border-blue-100 flex items-center justify-center shadow-sm">
+                            <i class="fas fa-calendar-days text-3xl"></i>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-widest">Church Activity</span>
+                    </div>
                     <div class="absolute top-3 right-3 bg-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow">
                         Activity
                     </div>
@@ -419,9 +431,18 @@ function renderActivities(items) {
             </div>
         `;
     }).join('');
+
+    // If a published image URL has expired or is otherwise unavailable, show the same local fallback.
+    container.querySelectorAll('img[data-activity-image]').forEach(image => {
+        image.addEventListener('error', () => {
+            image.classList.add('hidden');
+            const fallback = image.nextElementSibling;
+            if (fallback) fallback.classList.remove('hidden');
+        }, { once: true });
+    });
 }
 
-async function fetchAndRenderWidgetVerse(query) {
+async function fetchAndRenderWidgetVerse(query)
     const container = document.getElementById('bible-widget-container');
     if (!container) return;
 
