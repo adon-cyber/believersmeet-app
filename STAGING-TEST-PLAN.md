@@ -63,14 +63,25 @@ This checklist is a release aid, not evidence that a test has passed. Mark an it
 - [ ] Confirm accounting entries and currency precision use the relevant Staging configuration.
 - [ ] Do not apply migrations or run payment tests against Production.
 
-## 8. Responsive and regression checks
+## 8. Legal, billing and release readiness
+
+- [ ] Open the Privacy Notice from the homepage, login, signup, church registration, member church-join, Public Church and Giving pages.
+- [ ] Confirm the Privacy Notice is visibly marked as a draft in Staging and that highlighted legal placeholders remain obvious; do not present it as an approved final policy.
+- [ ] Confirm Church Admin trial expiry and Super Admin Trial Ends / Period Ends are rendered in Africa/Kampala time.
+- [ ] Verify a trial with no billing period end is shown as “Not started (trial)” and an invalid trial expiry is flagged for review rather than shown as expired.
+- [ ] Confirm the RLS policy tuning does not change policy roles, commands, USING predicates or WITH CHECK predicates beyond wrapping auth.uid()/auth.jwt() in scalar SELECTs.
+- [ ] Confirm the duplicate journal-line constraint removal keeps the _uk key referenced by reconciliation, FX valuation and reversal foreign keys.
+- [ ] Read the current release register and distinguish the latest source commit from the commit actually served by Vercel.
+- [ ] Do not enable paid event-ticket checkout in Production until its explicit release gate, accounting mapping/rate/period checks, provider configuration and end-to-end acceptance are approved.
+
+## 9. Responsive and regression checks
 
 - [ ] Test a desktop-width viewport and a narrow mobile viewport.
 - [ ] Check keyboard focus, labels, dialog close behavior, and visible error states.
 - [ ] Confirm existing authentication, navigation, payments, and unrelated modules remain functional.
 - [ ] Capture screenshots or logs for meaningful defects without including personal data or secrets.
 
-## 9. Test record
+## 10. Test record
 
 For each tested change, record:
 

@@ -2228,18 +2228,21 @@ const church = churchDetails?.[0] || null;
                 const trialBannerContainer = document.getElementById('trial-banner-container');
                 if (trialBannerContainer && church.trial_ends_at) {
                     const trialEnd = new Date(church.trial_ends_at);
-                    const formattedExpiry = trialEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    const trialDateIsValid = !Number.isNaN(trialEnd.getTime());
+                    const formattedExpiry = trialDateIsValid
+                        ? new Intl.DateTimeFormat('en-UG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Kampala' }).format(trialEnd)
+                        : 'Date unavailable';
                     
                     const now = new Date();
                     const diffTime = trialEnd.getTime() - now.getTime();
-                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    const diffDays = trialDateIsValid ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : null;
                     
                     let bannerClasses = "bg-gradient-to-r from-blue-900/40 via-indigo-900/30 to-slate-900 border border-blue-500/30 rounded-2xl p-4 text-slate-200 text-sm flex items-center justify-between shadow-lg my-6";
                     let badgeClasses = "px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-semibold border border-blue-500/20";
                     let iconBg = "p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30 text-base";
                     let titleText = "60-Day Free Trial Active";
 
-                    if (diffDays <= 30) {
+                    if (diffDays !== null && diffDays <= 30) {
                         bannerClasses = "bg-gradient-to-r from-yellow-900/40 via-amber-900/30 to-slate-900 border border-yellow-500/30 rounded-2xl p-4 text-slate-200 text-sm flex items-center justify-between shadow-lg my-6";
                         badgeClasses = "px-3 py-1 rounded-full bg-yellow-500/10 text-yellow-400 text-xs font-semibold border border-yellow-500/20";
                         iconBg = "p-2 rounded-xl bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 text-base";
@@ -2252,10 +2255,10 @@ const church = churchDetails?.[0] || null;
                                 <span class="${iconBg}">&#x23F3;</span>
                                 <div>
                                     <span class="font-semibold text-slate-100">${titleText}</span>
-                                    <p class="text-xs text-slate-500">Expires on <strong class="text-slate-200">${formattedExpiry}</strong> (${diffDays > 0 ? diffDays + ' days remaining' : 'Expired'})</p>
+                                    <p class="text-xs text-slate-500">Expires on <strong class="text-slate-200">${formattedExpiry}</strong> (${diffDays === null ? 'date unavailable — please review' : (diffDays > 0 ? diffDays + ' days remaining' : 'Expired')})</p>
                                 </div>
                             </div>
-                            <span class="${badgeClasses}">${diffDays > 0 ? 'Active Plan' : 'Expired'}</span>
+                            <span class="${badgeClasses}">${diffDays === null ? 'Review Required' : (diffDays > 0 ? 'Active Plan' : 'Expired')}</span>
                         </div>
                     `;
                 }
