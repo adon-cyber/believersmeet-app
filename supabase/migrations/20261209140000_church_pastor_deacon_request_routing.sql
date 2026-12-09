@@ -161,6 +161,8 @@ DECLARE
     v_actor_church_status text;
     v_target_role text;
     v_target_church_id uuid;
+    v_target_status text;
+    v_target_is_blocked boolean;
 BEGIN
     IF v_actor_id IS NULL THEN
         RAISE EXCEPTION 'Authentication is required.';
@@ -185,8 +187,8 @@ BEGIN
         RAISE EXCEPTION 'Actor profile not found.';
     END IF;
 
-    SELECT p.role, p.church_id
-      INTO v_target_role, v_target_church_id
+    SELECT p.role, p.church_id, p.status, COALESCE(p.is_blocked, false)
+      INTO v_target_role, v_target_church_id, v_target_status, v_target_is_blocked
       FROM public.profiles AS p
      WHERE p.id = p_target_profile_id
      FOR UPDATE;
@@ -197,6 +199,17 @@ BEGIN
 
     IF public.is_platform_admin(p_target_profile_id) THEN
         RAISE EXCEPTION 'The Super Admin account cannot be changed.';
+    END IF;
+
+    -- Pastors, Deacons and Finance users must be active and unblocked at
+    -- appointment time. Demotion to member remains possible for cleanup.
+    IF p_new_role IN ('pastor', 'deacon', 'finance')
+       AND (
+           v_target_status IS DISTINCT FROM 'active'
+           OR v_target_is_blocked IS DISTINCT FROM false
+       ) THEN
+        RAISE EXCEPTION 'Only an active, unblocked church member may receive this role.'
+            USING ERRCODE = '42501';
     END IF;
 
     IF p_target_profile_id = v_actor_id THEN
@@ -317,9 +330,10 @@ CREATE TABLE IF NOT EXISTS public.church_request_route_audit (
         CHECK (request_type IN (
             'new_believer', 'prayer_guidance', 'prayer_request', 'counseling'
         )),
-    recipient_profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    -- Preserve historical identity without blocking account deletion.
+    recipient_profile_id uuid NOT NULL,
     action text NOT NULL CHECK (action IN ('assigned', 'removed')),
-    actor_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    actor_id uuid NOT NULL,
     occurred_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
 );
 
