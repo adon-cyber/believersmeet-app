@@ -32,7 +32,7 @@ test('check-in helper finds and loads an attendee reference for the selected eve
   assert.match(eventsHtml, /id="event-checkin-lookup-form"/);
   assert.match(eventsHtml, /id="event-checkin-lookup-query"/);
   assert.match(eventsHtml, /rpc\('search_event_coupons'/);
-  assert.match(eventsHtml, /reg\.event_id/);
+  assert.match(eventsHtml, /registration\.event_id/);
   assert.match(eventsHtml, /BM-TKT-/);
   assert.match(eventsHtml, /data-use-event-checkin-reference/);
 });
