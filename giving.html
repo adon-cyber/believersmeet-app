@@ -121,6 +121,7 @@
                 <select id="giving-church-select" onchange="onChurchSelectionChange(this.value)" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-gray-50 font-medium" required>
                     <option value="">Loading churches...</option>
                 </select>
+                <p id="giving-destination-note" class="mt-2 text-xs leading-5 text-slate-500" aria-live="polite">Choose an approved church to receive your donation.</p>
             </div>
 
             <div>
@@ -508,6 +509,7 @@
             </div>
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
+                <a href="terms-of-use.html">Terms of Use</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
                 <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
                 <a href="tel:+256751522766">Call us</a>
@@ -640,6 +642,8 @@ if (donorPhoneInput && profile?.phone) {
         }
     }
 
+    handleGivingCurrencyChange();
+
     const requestedChurchId = new URLSearchParams(window.location.search).get('church_id');
     const profileChurchId = profile?.church_id || null;
 
@@ -688,6 +692,7 @@ if (donorPhoneInput && profile?.phone) {
                 }
                 selectEl.appendChild(opt);
             });
+            updateGivingDestinationNote();
         } catch (err) {
             console.error("Error loading churches dropdown:", err);
         }
@@ -695,7 +700,30 @@ if (donorPhoneInput && profile?.phone) {
 
     async function onChurchSelectionChange(churchId) {
         selectedGivingChurchId = churchId || null;
+        updateGivingDestinationNote();
         await fetchGivingSettings(selectedGivingChurchId);
+    }
+
+    function updateGivingDestinationNote() {
+        const note = document.getElementById('giving-destination-note');
+        const selectEl = document.getElementById('giving-church-select');
+        if (!note) return;
+
+        const selectedId = selectedGivingChurchId || selectEl?.value || null;
+        const selectedName = selectedId
+            ? (selectEl?.selectedOptions?.[0]?.textContent || 'the selected church')
+            : null;
+
+        if (!selectedId) {
+            note.textContent = 'Select an approved church to receive your donation.';
+            return;
+        }
+
+        if (currentGivingProfile?.church_id && !currentGivingIsSuperAdmin) {
+            note.textContent = `Your account is linked to ${selectedName}. Your online gift will be directed to that church.`;
+        } else {
+            note.textContent = `Your online gift will be directed to ${selectedName}.`;
+        }
     }
 
     function selectPresetAmount(amount, btnElement) {
@@ -731,6 +759,10 @@ if (donorPhoneInput && profile?.phone) {
     }
 
     currencyLabel.textContent = currency.value;
+    const usesWholeUnits = currency.value === 'UGX';
+    customAmount.step = usesWholeUnits ? '1' : '0.01';
+    customAmount.min = usesWholeUnits ? '1' : '0.01';
+    customAmount.placeholder = usesWholeUnits ? 'e.g. 25000' : 'e.g. 25.50';
 
     if (ugxPresets) {
         ugxPresets.classList.toggle('hidden', currency.value !== 'UGX');
@@ -1033,6 +1065,28 @@ if (donorPhoneInput && profile?.phone) {
                     );
                 }
 
+                return;
+            }
+
+            if (result.payment_review_required === true) {
+                renderResult(
+                    'Payment needs Pesapal review',
+                    `${result.error || 'Pesapal returned a result that requires review.'} Do not pay again for this transaction. Contact your church finance team and provide the reference above.`,
+                    'Needs review',
+                    'warning',
+                    formatAmount(result.amount, result.currency)
+                );
+                return;
+            }
+
+            if (result.pending === true) {
+                renderResult(
+                    'Payment is still pending',
+                    result.message || 'Pesapal has not confirmed this payment yet. Do not submit another payment for the same donation. Check again shortly or contact your church finance team.',
+                    'Pending',
+                    'warning',
+                    formatAmount(result.amount, result.currency)
+                );
                 return;
             }
 
