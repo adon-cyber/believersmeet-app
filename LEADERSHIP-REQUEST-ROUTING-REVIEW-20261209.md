@@ -155,3 +155,43 @@ The Admin Panel should provide a Church Leadership & Request Routing section whe
 - No request has been rerouted yet.
 - The public donor navigation change is frontend-only and is covered by a new static regression test.
 - Production remains untouched.
+
+
+## Approved implementation direction: Pastors and Deacons
+
+### Who appoints whom
+
+1. **First Church Admin:** A person applying to register a church does not choose a role. While the application is pending, the applicant remains an ordinary member account and has no Church Admin powers. The existing Super Admin approval workflow promotes that applicant to the first `church_admin` account only when the church is approved. The registration UI now states this and no longer presents a position/role selector; its legacy position metadata is fixed to `Church Administrator` and is not an authority grant.
+2. **Pastors and Deacons:** After approval, the active Church Admin appoints existing active, unblocked member accounts in the same church as `pastor` or `deacon`. The protected `assign_profile_role(uuid,text)` RPC enforces same-church scope, blocks self-role changes and blocks Church Admin/Super Admin appointment by a Church Admin. The assignment is audited in `role_audit_log`. Super Admin retains global administrative oversight.
+3. **Request recipients:** Church Admin configures the individual routing categories. A person displayed in a public leadership card is not authorized to receive private requests unless their signed-in account is appointed and explicitly assigned.
+
+### Role responsibilities and routing defaults
+
+| Request type | Pastor | Deacon | Church Admin |
+|---|---|---|---|
+| Learn about Christ / New Believer | May receive assigned requests | May receive assigned requests | Oversight and fallback |
+| Prayer & Spiritual Guidance | May receive assigned requests | May receive assigned requests | Oversight and fallback |
+| Public, non-private Prayer Requests | May receive assigned requests | May receive assigned requests | Oversight and fallback |
+| Private Prayer Requests | May receive assigned requests | No access | Oversight under existing church permission |
+| Counseling Appointments | May receive assigned appointments and approve/decline their own assigned appointment | No access | May review and approve/decline any appointment for their church |
+| Church Membership / general enquiries | No default assignment | No default assignment | Primary queue |
+| Giving / payment issues | No default assignment | No default assignment | Church Admin oversight; Finance handles finance workflow |
+
+If no eligible Pastor/Deacon is configured for a pastoral category, the new request falls back to the Church Admin queue/notification. Removing or revoking a leader's role prevents their account from accessing assignments. A Deacon never receives private prayer or counseling access by virtue of the role alone.
+
+### Staging implementation in the release branch
+
+- Removed the role/position selector from `register-church.html`; updated `signup.html` to explain automatic first Church Admin assignment.
+- Added `deacon` to the protected role assignment function and Church Admin/Super Admin role controls. A privileged assignment requires the target account to be active and unblocked.
+- Added migration `20261209140000_church_pastor_deacon_request_routing.sql` with church-scoped routing configuration, request-assignment snapshots, route audit history, request routing triggers, limited Pastor/Deacon inbox RPCs, counseling church scope, and narrowly scoped counseling decision permissions.
+- Added `leadership-routing.html` for Church Admins and `leadership-inbox.html` for appointed Pastors/Deacons. Workspace navigation only presents each page to its intended role.
+- The Pastor can approve/decline only counseling appointments explicitly assigned to that Pastor. Church Admin retains the existing ability to manage the church's counseling queue. Deacons cannot act on counseling appointments.
+- No default recipient routes are configured by this migration, and no existing member is automatically promoted to Pastor or Deacon. A Church Admin must appoint eligible accounts and explicitly configure routes.
+
+### Validation and release boundary
+
+- GitHub Actions on the latest branch head: **61 tests passed, 0 failed**.
+- Migration compiled on disposable Neon branch `bm-leadership-routing-validation-v3-20261209`; the compile copy omitted only the Supabase-specific database-owner guard and function ownership statements because Neon connects as its database owner. The committed Supabase migration remains unchanged and retains the `postgres` preflight.
+- A synthetic Auth-account runtime simulation was blocked by the database tool's safety checks. It was not bypassed; therefore full role assignment and request-routing runtime behavior still requires manual Staging verification after the migration is applied.
+- The disposable Neon replay schema contains an additional profile-to-public-leadership sync trigger and `church_leaders.profile_id` column that are not present in current Staging. Those replay-only objects were not relied on for this migration; public leadership-card/account linking remains a distinct follow-up.
+- **No live Staging Supabase migration, role assignment, request route or test record has been applied. Production remains untouched.**
