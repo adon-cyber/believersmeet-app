@@ -6,6 +6,14 @@
     'use strict';
 
     const root = document.getElementById('navbar');
+
+    // The public Giving route is a donor checkout, not an authenticated workspace page.
+    // Its lightweight donor header is rendered by giving.html.
+    if (document.documentElement.classList.contains('bm-public-donor-mode')) {
+        if (root) root.replaceChildren();
+        return;
+    }
+
     if (!root) return;
 
     const SIDEBAR_PREF_KEY = 'bmWorkspaceSidebarHidden';
@@ -36,6 +44,10 @@
     function buildSections(profile, isPlatformAdmin, canManageChurchContent) {
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
+        const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
+        const canManageLeadershipRouting = active &&
+            role === 'church_admin' &&
+            canManageChurchContent === true;
         // Preserve the roles already recognized by the shared legacy navigation.
         // These links are navigation only; destination pages/RPCs remain the access authority.
         const canSeeAdmin = isPlatformAdmin || (active && [
@@ -56,7 +68,7 @@
             {
                 label: 'Church Community', icon: 'fa-users', open: true,
                 items: [
-                    { href: 'directory.html', label: 'People', icon: 'fa-user-group' },
+                    { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
                     { href: 'chat.html', label: 'Inbox', icon: 'fa-envelope' },
                     { href: 'groups.html', label: 'Groups', icon: 'fa-people-group' },
                     { href: 'events.html', label: 'Events', icon: 'fa-calendar-days' },
@@ -71,7 +83,8 @@
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
-                    { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' }
+                    { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
+                    ...(canUseLeadershipInbox ? [{ href: 'leadership-inbox.html', label: 'Leadership Inbox', icon: 'fa-inbox' }] : [])
                 ]
             },
             {
@@ -101,7 +114,10 @@
                     { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
                 );
             }
-if (isPlatformAdmin) {
+if (canManageLeadershipRouting) {
+                adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
+            }
+            if (isPlatformAdmin) {
                 adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
             }
             if (adminItems.length) {
@@ -201,7 +217,7 @@ if (isPlatformAdmin) {
         const shortcuts = [
             { href: 'feed.html', label: 'Home', icon: 'fa-house' },
             { href: 'sermons.html', label: 'Sermons', icon: 'fa-book-bible' },
-            { href: 'directory.html', label: 'People', icon: 'fa-user-group' },
+            { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
             { href: 'events.html', label: 'Events', icon: 'fa-bolt' }
         ];
         const allItems = sections.flatMap(section => section.items);

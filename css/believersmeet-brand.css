@@ -138,47 +138,6 @@ textarea {
   box-shadow: 0 16px 36px rgba(2, 6, 23, 0.24);
 }
 
-.bm-page-hero--singles {
-  background: linear-gradient(118deg, #111827 0%, #1e3a8a 56%, #312e81 100%);
-  border-color: rgba(191, 219, 254, 0.3);
-  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.28);
-}
-
-.bm-page-hero--singles .bm-page-hero__eyebrow {
-  color: #dbeafe;
-}
-
-.bm-page-hero--singles .bm-page-hero__title {
-  color: #ffffff !important;
-}
-
-.bm-page-hero--singles .bm-page-hero__subtitle {
-  color: #eff6ff !important;
-}
-
-.bm-page-hero--singles .bm-page-hero__icon {
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.42);
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.bm-page-hero--singles .bm-btn-secondary {
-  color: #172554;
-  background: #ffffff;
-  border-color: #dbeafe;
-  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.2);
-}
-
-.bm-page-hero--singles .bm-btn-secondary:hover {
-  color: #111827;
-  background: #eff6ff;
-  border-color: #bfdbfe;
-}
-
-.bm-page-hero--singles :focus-visible {
-  outline-color: #ffffff !important;
-}
-
 .bm-page-hero__icon {
   display: inline-flex;
   flex: 0 0 3.75rem;
@@ -237,23 +196,6 @@ textarea {
     min-height: 0;
     padding: 1.2rem;
     border-radius: 1rem;
-  }
-
-  .bm-page-hero--singles {
-    flex-wrap: wrap;
-  }
-
-  .bm-page-hero--singles .bm-page-hero__content {
-    flex: 1 1 calc(100% - 4rem);
-  }
-
-  .bm-page-hero--singles .bm-page-hero__actions {
-    flex: 1 0 100%;
-    margin-left: 0;
-  }
-
-  .bm-page-hero--singles .bm-page-hero__actions .bm-btn-secondary {
-    width: 100%;
   }
 
   .bm-page-hero__icon {
@@ -971,18 +913,6 @@ input[type="radio"] {
   border-color: #6b7280;
 }
 
-.dark .bm-page-hero--singles .bm-btn-secondary {
-  color: #172554;
-  background: #ffffff;
-  border-color: #dbeafe;
-}
-
-.dark .bm-page-hero--singles .bm-btn-secondary:hover {
-  color: #111827;
-  background: #eff6ff;
-  border-color: #bfdbfe;
-}
-
 .dark .bm-table th {
   color: #e5e7eb;
   background: #1f2937;
@@ -1046,4 +976,17 @@ input[type="radio"] {
   .bm-textarea {
     transition: none;
   }
+}
+
+/* Singles Corner secondary actions retain a clear contrast on the themed hero. */
+.dark .bm-page-hero--singles .bm-btn-secondary {
+  color: #172554;
+  background: #ffffff;
+  border-color: #dbeafe;
+}
+
+.dark .bm-page-hero--singles .bm-btn-secondary:hover {
+  color: #111827;
+  background: #eff6ff;
+  border-color: #bfdbfe;
 }
