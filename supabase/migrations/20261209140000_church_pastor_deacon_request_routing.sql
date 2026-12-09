@@ -1495,26 +1495,25 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
 
-    UPDATE public.counseling_appointments
+    UPDATE public.counseling_appointments AS ca
        SET status = p_new_status
-     WHERE id = p_appointment_id
-       AND church_id = v_church_id
-       AND status = 'Pending';
+     WHERE ca.id = p_appointment_id
+       AND ca.church_id = v_church_id
+       AND ca.status = 'Pending';
 
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     IF v_rows <> 1 THEN
         RAISE EXCEPTION 'Counseling request could not be updated.';
     END IF;
 
-    IF v_is_assigned_pastor THEN
-        UPDATE public.church_request_assignments
-           SET assignment_status = 'closed'
-         WHERE church_id = v_church_id
-           AND request_type = 'counseling'
-           AND request_id = p_appointment_id
-           AND recipient_profile_id = v_actor_id
-           AND assignment_status IN ('assigned', 'contacted');
-    END IF;
+    -- The appointment has one final decision. Close every Pastor assignment
+    -- so other assigned Pastors cannot act on a completed request.
+    UPDATE public.church_request_assignments
+       SET assignment_status = 'closed'
+     WHERE church_id = v_church_id
+       AND request_type = 'counseling'
+       AND request_id = p_appointment_id
+       AND assignment_status IN ('assigned', 'contacted');
 
     INSERT INTO public.notifications (
         user_id, title, message, is_read, type, actor_id, church_id, link
