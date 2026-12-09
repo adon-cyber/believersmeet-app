@@ -44,7 +44,7 @@ test('donation verification treats Pesapal INVALID as review, not failure', () =
 
 test('donation and event-ticket IPNs both acknowledge a verified Pending Payment without fulfillment', () => {
   const source = read('api/pesapal-ipn.js');
-  assert.match(source, /const payment = await readJson\([\s\S]{0,180}transaction\.payment_type === 'event_ticket'\s*\)/);
+  assert.match(source, /const payment = await readJson\([\s\S]{0,180}true\s*\)/);
   assert.match(source, /payment\.\_\_pesapalPendingPayment === true/);
   assert.match(source, /leave the saved payment status and any fulfillment\/accounting state alone/);
 });
