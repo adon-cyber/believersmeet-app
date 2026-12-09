@@ -45,7 +45,9 @@
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
-        const canManageLeadershipRouting = active && role === 'church_admin';
+        const canManageLeadershipRouting = active &&
+            role === 'church_admin' &&
+            canManageChurchContent === true;
         // Preserve the roles already recognized by the shared legacy navigation.
         // These links are navigation only; destination pages/RPCs remain the access authority.
         const canSeeAdmin = isPlatformAdmin || (active && [
