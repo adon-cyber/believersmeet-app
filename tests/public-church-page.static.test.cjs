@@ -70,6 +70,16 @@ test('public activity cards show a local fallback when images are missing or fai
   assert.doesNotMatch(activityRenderer, /assets\/images\/default-placeholder\.png/);
 });
 
+test('public leadership board reads display-safe columns only', () => {
+  const script = publicChurchJs;
+  const queryStart = script.indexOf(".from('church_leaders')");
+  const queryEnd = script.indexOf(".order('created_at'", queryStart);
+  assert.ok(queryStart >= 0 && queryEnd > queryStart);
+  const query = script.slice(queryStart, queryEnd);
+  assert.match(query, /select\('id, church_id, name, role, bio, image_url, created_at'\)/);
+  assert.doesNotMatch(query, /select\('\*'\)/);
+});
+
 test('public church script and admin inline scripts parse successfully', () => {
   assert.doesNotThrow(() => new vm.Script(publicChurchJs, { filename: 'public-church.js' }));
   const inlineScripts = [...adminHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
