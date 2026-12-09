@@ -66,6 +66,20 @@ test('Church Admin alone configures routing and empty routes preserve Admin fall
   assert.match(page, /Church Admin/);
 });
 
+test('the public leadership board can list only verified appointed Pastors and Deacons', () => {
+  const migration = read('supabase/migrations/20261209140000_church_pastor_deacon_request_routing.sql');
+  const routing = read('leadership-routing.html');
+  const publicChurch = read('js/public-church.js');
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS profile_id uuid/);
+  assert.match(migration, /FOREIGN KEY \(profile_id\) REFERENCES public\.profiles\(id\)/);
+  assert.match(migration, /p\.role IN \('pastor', 'deacon'\)/);
+  assert.match(migration, /set_church_leadership_board_listing/);
+  assert.match(migration, /get_church_leadership_board_roster/);
+  assert.match(routing, /Leadership Board/);
+  assert.match(routing, /set_church_leadership_board_listing/);
+  assert.match(publicChurch, /leader\.role \|\| leader\.title/);
+});
+
 test('Pastor and Deacon inbox uses the scoped RPC, not broad request-table reads', () => {
   const page = read('leadership-inbox.html');
   const migration = read('supabase/migrations/20261209140000_church_pastor_deacon_request_routing.sql');
