@@ -82,7 +82,17 @@ test('routing changes are audited and newly assigned users receive a minimal not
   assert.match(migration, /church_request_route_audit/);
   assert.match(migration, /action, actor_id/);
   assert.match(migration, /'leadership_request'/);
-  assert.match(migration, /This notification text intentionally omits counseling\/prayer content/);
+  assert.match(migration, /Notification text intentionally omits counseling\/prayer content/);
+});
+
+test('new leadership pages contain syntactically valid inline JavaScript', () => {
+  const vm = require('node:vm');
+  for (const file of ['leadership-routing.html', 'leadership-inbox.html']) {
+    const html = read(file);
+    const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+    assert.ok(scripts.length > 0, file + ' should contain an inline page controller');
+    for (const match of scripts) assert.doesNotThrow(() => new vm.Script(match[1]), file + ' inline script should parse');
+  }
 });
 
 test('workspace navigation exposes leadership tools only to the relevant roles', () => {
