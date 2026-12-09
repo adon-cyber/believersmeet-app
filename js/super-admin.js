@@ -593,7 +593,7 @@ function renderPendingChurchesTable(churches) {
                     <div class="font-semibold">${escapeHTML(applicantName)}</div>
                     <div class="text-xs text-gray-500">${escapeHTML(applicantEmail)}</div>
                     <div class="text-xs text-gray-500">${escapeHTML(applicantPhone)}</div>
-                    <div class="text-[11px] text-gray-400">${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Email verified' : 'Email not verified'}</div>
+                    <div class="text-[11px] text-gray-400">${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Profile verified' : 'Profile not verified'}</div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500">${dateStr}</td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -700,7 +700,7 @@ async function openChurchReviewModal(churchId) {
                         <p><strong>Name:</strong> ${escapeHTML(applicantName)}</p>
                         <p><strong>Email:</strong> ${escapeHTML(applicantEmail)}</p>
                         <p><strong>Contact number:</strong> ${escapeHTML(applicantPhone)}</p>
-                        <p><strong>Profile:</strong> ${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Email verified' : 'Email not verified'}</p>
+                        <p><strong>Profile:</strong> ${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Profile verified' : 'Profile not verified'}</p>
                         <p><strong>Billing:</strong> ${escapeHTML(church.country_code || 'Country missing')} · ${escapeHTML(church.billing_currency || 'Currency missing')}</p>
                         <p><strong>User ID:</strong> <span class="font-mono text-xs text-gray-600">${escapeHTML(applicantUserId || 'N/A')}</span></p>
                     </div>
