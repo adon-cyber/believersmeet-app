@@ -103,3 +103,32 @@ The following still require interactive Staging checks; static tests and source 
 6. Review the rendered terms and registration consent on desktop and mobile; obtain local legal review before treating the Terms as final.
 
 **Release decision:** Keep PR #12 as a Staging draft until the manual checks above are completed. The request to update the homepage/review entry has been applied to `index.html`. No Production branch, Production Supabase project or live deployment was changed.
+
+
+## Follow-up review: public donor navigation and church leadership routing
+
+**Follow-up date:** 9 December 2026
+
+### Public Giving navigation
+
+The Public Church Give action opens `giving.html?church_id=<church UUID>`. This route is now explicitly identified as a public donor checkout before workspace navigation initializes. It hides the authenticated workspace sidebar, topbar navigation, notification control, finance chat shortcut and giving-settings edit control, and shows a standalone BelieversMeet donor header with a Back to church link. The internal Giving route without `church_id` continues to render the workspace for church staff. The change is frontend-only and does not change server-side donation authorization, recipient selection or Pesapal verification.
+
+### Leadership and pastor request routing
+
+A separate source/schema review is recorded in [LEADERSHIP-REQUEST-ROUTING-REVIEW-20261209.md](LEADERSHIP-REQUEST-ROUTING-REVIEW-20261209.md). The key findings are:
+
+- The `pastor` profile role already exists and the Church Admin role-management RPC can appoint an eligible same-church member as Pastor.
+- The public `church_leaders` table is only a display list and has no link to a signed-in profile ID; it must not be treated as an authorization source.
+- The broad `can_manage_church_content` permission is intentionally Church-Admin/Super-Admin only. It should not be expanded to all pastors.
+- Counseling is labelled as a service with the Pastor, but the current submission RPC sends notifications only to Church Admins. The `counseling_appointments` row does not persist its church ID, which should be corrected as part of a safe routing migration.
+- Public Prayer & Spiritual Guidance and public prayer request queues are also limited to the current Church Admin content-management permission.
+- The current Staging profile counts show no profiles assigned the Pastor role.
+
+Proposed first routing map: counseling, prayer requests, Prayer & Spiritual Guidance and Learn about Christ to explicitly assigned Pastor accounts; Church Membership and general enquiries to Church Admin; payment and giving questions to Finance. Church Admin retains oversight and is the fallback when a route has no eligible pastoral recipient. A future migration should add explicit church-scoped route configuration, snapshot request assignments, scoped pastor RLS/RPC permissions and recipient notifications, followed by a dedicated Leadership Inbox. No pastor accounts, request assignments, RLS policies, database rows or migrations were changed in this review.
+
+### Follow-up validation
+
+- Latest GitHub Actions run passed **49 tests (0 failures)**, including the public donor navigation regression test.
+- Staging Preview deployment for this follow-up is READY. Preview HTTP checks returned 200 for the homepage, Public Church, donor Giving, Terms of Use and developer page.
+- Public donor checkout was verified by source and automated regression tests. A manual browser visual check is still recommended.
+- Production remains untouched.
