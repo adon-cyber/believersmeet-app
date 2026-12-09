@@ -821,7 +821,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('page-subtitle').textContent = 'One more step before your church application can be submitted.';
         $('success-screen h3').textContent = 'Check Your Email to Continue';
         const message = $('success-screen').querySelector('p');
-        message.textContent = `We sent a verification link to ${email}. Open it in this browser to return to BelieversMeet and continue your saved church application. Your password and logo file are not stored in the draft. If you open the link on another device, sign in and re-enter the church details.`;
+        message.textContent = `We sent a verification link to ${email}. Open it in this browser to return to BelieversMeet and continue your saved church application. Your password, logo file and supporting document are not stored in the browser draft. If you open the link on another device, sign in and re-enter the church details.`;
         $('success-screen .bg-amber-50')?.classList.add('hidden');
         $('success-screen .bg-indigo-50')?.classList.add('hidden');
         $('check-status-link').classList.add('hidden');
