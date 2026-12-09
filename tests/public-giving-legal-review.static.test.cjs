@@ -49,6 +49,22 @@ test('donation and event-ticket IPNs both acknowledge a verified Pending Payment
   assert.match(source, /leave the saved payment status and any fulfillment\/accounting state alone/);
 });
 
+test('public donor checkout hides workspace navigation and returns to the selected church', () => {
+  const giving = read('giving.html');
+  const workspaceNav = read('js/workspace-nav.js');
+  const publicChurch = read('js/public-church.js');
+
+  assert.match(giving, /params\.has\('church_id'\)/);
+  assert.match(giving, /bm-public-donor-mode/);
+  assert.match(giving, /id="public-donor-header"/);
+  assert.match(giving, /id="public-donor-back"/);
+  assert.match(giving, /public-church\.html\?id=/);
+  assert.match(giving, /#navbar/);
+  assert.match(workspaceNav, /bm-public-donor-mode/);
+  assert.match(workspaceNav, /root\.replaceChildren\(\)/);
+  assert.match(publicChurch, /giving\.html\?church_id=/);
+});
+
 test('giving page keeps its navigation, checkout form and footer inside the document body', () => {
   const source = read('giving.html');
   const bodyClose = source.indexOf('</body>');
