@@ -885,7 +885,7 @@ async function renderLeadershipTeam() {
             try {
                 const { data, error } = await publicSupabase
                     .from('church_leaders')
-                    .select('*')
+                    .select('id, church_id, name, role, bio, image_url, created_at')
                     .eq('church_id', currentChurchId)
                     .order('created_at', { ascending: true });
 
