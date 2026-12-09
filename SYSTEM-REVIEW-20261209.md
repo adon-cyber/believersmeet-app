@@ -302,3 +302,8 @@ The Public Church leadership query now explicitly selects only the display-safe 
 6. Have qualified Ugandan counsel review the Terms of Use before treating them as the final binding agreement.
 
 **Release boundary:** This integration targets Staging only. The Production branch, Production Supabase project, Production deployment/domain and Production Pesapal settings remain unchanged. Passing static tests and SQL checks does not replace the listed authenticated browser tests or the legal review.
+
+
+### Related open Events work not included in this integration
+- PR #11 (event passes and secure one-time check-in) is already contained in the integration branch.
+- PR #7 (paid-ticket Finance contact, Finance-role-based access and Accounting navigation) and PR #8 (free-event coupon issuance and private attendee-photo storage) remain separate draft Staging PRs. Both report merge conflicts against Staging and are not part of PR #12. Their changes have not been silently dropped or partially copied into this release. They need conflict resolution and their own complete regression/security checks before being added to the one Staging branch.
