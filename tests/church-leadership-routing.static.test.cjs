@@ -92,6 +92,18 @@ test('Pastor and Deacon inbox uses the scoped RPC, not broad request-table reads
   assert.doesNotMatch(page, /\.from\('conversion_requests'\)|\.from\('prayer_requests'\)|\.from\('counseling_appointments'\)/);
 });
 
+test('assigned Pastors can approve or decline their own counseling appointments', () => {
+  const migration = read('supabase/migrations/20261209140000_church_pastor_deacon_request_routing.sql');
+  const page = read('leadership-inbox.html');
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_counseling_appointment_status/);
+  assert.match(migration, /v_is_assigned_pastor := public\.can_view_assigned_church_request/);
+  assert.match(migration, /Only this church's Church Admin or the Pastor assigned to this appointment may respond/);
+  assert.match(migration, /AND ca\.status = 'Pending'/);
+  assert.match(page, /Approve appointment/);
+  assert.match(page, /Decline appointment/);
+  assert.match(page, /update_counseling_appointment_status/);
+});
+
 test('routing changes are audited and newly assigned users receive a minimal notification', () => {
   const migration = read('supabase/migrations/20261209140000_church_pastor_deacon_request_routing.sql');
   assert.match(migration, /church_request_route_audit/);
