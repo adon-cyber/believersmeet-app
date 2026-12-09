@@ -2,6 +2,7 @@ import { RtcRole, RtcTokenBuilder } from "npm:agora-token@2.0.2";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const AGORA_APP_ID = Deno.env.get("AGORA_APP_ID") ?? "";
 const AGORA_APP_CERTIFICATE = Deno.env.get("AGORA_APP_CERTIFICATE") ?? "";
@@ -14,7 +15,7 @@ function getAllowedOrigin(origin: string | null): string | null {
   try {
     const parsed = new URL(origin);
     const isLocalDevelopment = parsed.protocol === "http:" &&
-      ["localhost", "127.0.0.1"].includes(parsed.hostname) && parsed.port === "5500";
+      ["localhost", "127.0.0.1"].includes(parsed.hostname) && ["5500", "4173"].includes(parsed.port);
     const hostLabel = parsed.hostname.split(".")[0].toLowerCase();
     const isBelieversMeetVercelDeployment = parsed.protocol === "https:" &&
       parsed.hostname.endsWith(".vercel.app") && hostLabel.startsWith("believersmeet");
@@ -63,6 +64,16 @@ async function deriveAgoraUid(userId: string): Promise<number> {
   return uid === 0 ? 1 : uid;
 }
 
+async function deriveScreenAgoraUid(userId: string, sessionId: string, screenShareId: string): Promise<number> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    encoder.encode(`believersmeet:agora-screen-uid:${sessionId.toLowerCase()}:${userId.toLowerCase()}:${screenShareId.toLowerCase()}`),
+  );
+  const view = new DataView(digest);
+  const uid = view.getUint32(0, false) & 0x7fffffff;
+  return uid === 0 ? 1 : uid;
+}
+
 Deno.serve(async (req: Request) => {
   const originHeader = req.headers.get("origin");
   const allowedOrigin = getAllowedOrigin(originHeader);
@@ -70,7 +81,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(allowedOrigin) });
   if (req.method !== "POST") return jsonResponse(allowedOrigin, { error: "Method not allowed." }, 405);
 
-  if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !AGORA_APP_ID || !AGORA_APP_CERTIFICATE) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SERVICE_ROLE_KEY || !AGORA_APP_ID || !AGORA_APP_CERTIFICATE) {
     console.error("Group Agora token function configuration is incomplete.");
     return jsonResponse(allowedOrigin, { error: "Group video calling is temporarily unavailable." }, 503);
   }
@@ -85,17 +96,37 @@ Deno.serve(async (req: Request) => {
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return jsonResponse(allowedOrigin, { error: "Invalid request." }, 400);
     }
-    const sessionId = (body as Record<string, unknown>).sessionId;
+    const requestBody = body as Record<string, unknown>;
+    const sessionId = requestBody.sessionId;
+    const mediaRole = requestBody.mediaRole === undefined ? "camera" : requestBody.mediaRole;
+    const screenShareId = requestBody.screenShareId;
     if (typeof sessionId !== "string" || !UUID_PATTERN.test(sessionId)) {
       return jsonResponse(allowedOrigin, { error: "A valid group-call session is required." }, 400);
+    }
+    if (mediaRole !== "camera" && mediaRole !== "screen") {
+      return jsonResponse(allowedOrigin, { error: "A valid media role is required." }, 400);
+    }
+    if (mediaRole === "screen" && (typeof screenShareId !== "string" || !UUID_PATTERN.test(screenShareId))) {
+      return jsonResponse(allowedOrigin, { error: "A valid screen-sharing session is required." }, 400);
+    }
+    if (mediaRole === "camera" && screenShareId !== undefined && screenShareId !== null) {
+      return jsonResponse(allowedOrigin, { error: "Screen-sharing metadata is not valid for a camera token." }, 400);
     }
 
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
-    const { data: authData, error: authError } = await adminClient.auth.getUser(bearerMatch[1].trim());
+    const accessToken = bearerMatch[1].trim();
+    const { data: authData, error: authError } = await adminClient.auth.getUser(accessToken);
     const user = authData?.user;
     if (authError || !user) return jsonResponse(allowedOrigin, { error: "Your session is invalid or has expired." }, 401);
+
+    // This client carries the authenticated user's JWT so auth.uid() inside
+    // can_access_group_video_call() is the real caller, not service_role.
+    const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
 
     const { data: session, error: sessionError } = await adminClient
       .from("group_video_call_sessions")
@@ -110,51 +141,46 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(allowedOrigin, { error: "This group call is no longer active." }, 403);
     }
 
-    const [profileResult, membershipResult, groupResult] = await Promise.all([
+    const [profileResult, accessResult] = await Promise.all([
       adminClient.from("profiles").select("id, church_id, status, is_blocked").eq("id", user.id).maybeSingle(),
-      adminClient.from("group_members").select("id, status").eq("group_id", session.group_id).eq("user_id", user.id).eq("status", "approved").maybeSingle(),
-      adminClient.from("groups").select("id, church_id, churches(status)").eq("id", session.group_id).maybeSingle(),
+      userClient.rpc("can_access_group_video_call", { p_group_id: session.group_id }),
     ]);
-    if (profileResult.error || membershipResult.error || groupResult.error) {
-      console.error("Group call membership authorization failed:", profileResult.error ?? membershipResult.error ?? groupResult.error);
-      return jsonResponse(allowedOrigin, { error: "Unable to verify group-call membership." }, 500);
+
+    if (profileResult.error || accessResult.error) {
+      console.error("Group call authorization failed:", profileResult.error ?? accessResult.error);
+      return jsonResponse(allowedOrigin, { error: "Unable to verify group-call access." }, 500);
     }
 
     const profile = profileResult.data;
-    const membership = membershipResult.data;
-    const group = groupResult.data as Record<string, unknown> | null;
-    const churchJoin = group?.churches as { status?: string } | { status?: string }[] | null;
-    const churchStatus = Array.isArray(churchJoin) ? churchJoin[0]?.status : churchJoin?.status;
 
     if (
       !profile || profile.status !== "active" || profile.is_blocked === true ||
-      profile.church_id !== session.church_id || !membership || membership.status !== "approved" ||
-      !group || group.church_id !== session.church_id || churchStatus !== "approved"
+      profile.church_id !== session.church_id || accessResult.data !== true
     ) {
-      return jsonResponse(allowedOrigin, { error: "Only active, approved members of this church group can join." }, 403);
+      return jsonResponse(allowedOrigin, {
+        error: "Only active, approved group members or an authorized Church Admin of this church can join."
+      }, 403);
     }
 
-    // Recheck the database lease and group membership immediately before token issuance.
-    const [freshSessionResult, freshMembershipResult, freshProfileResult] = await Promise.all([
+// Recheck the database lease, profile, and shared authorization immediately before token issuance.
+    const [freshSessionResult, freshAccessResult, freshProfileResult] = await Promise.all([
       adminClient.from("group_video_call_sessions").select("status, expires_at, church_id, group_id").eq("id", sessionId).maybeSingle(),
-      adminClient.from("group_members").select("status").eq("group_id", session.group_id).eq("user_id", user.id).maybeSingle(),
+      userClient.rpc("can_access_group_video_call", { p_group_id: session.group_id }),
       adminClient.from("profiles").select("church_id, status, is_blocked").eq("id", user.id).maybeSingle(),
     ]);
-    if (freshSessionResult.error || freshMembershipResult.error || freshProfileResult.error) {
-      console.error("Final group call authorization failed:", freshSessionResult.error ?? freshMembershipResult.error ?? freshProfileResult.error);
+    if (freshSessionResult.error || freshAccessResult.error || freshProfileResult.error) {
+      console.error("Final group call authorization failed:", freshSessionResult.error ?? freshAccessResult.error ?? freshProfileResult.error);
       return jsonResponse(allowedOrigin, { error: "Unable to revalidate this group call." }, 500);
     }
 
     const freshSession = freshSessionResult.data;
-    const freshMembership = freshMembershipResult.data;
     const freshProfile = freshProfileResult.data;
     const expiresAtMs = Date.parse(freshSession?.expires_at ?? "");
     const nowMs = Date.now();
     const remainingSeconds = Math.floor((expiresAtMs - nowMs) / 1000) - 5;
-    if (
-      !freshSession || freshSession.status !== "active" ||
+    if (!freshSession || freshSession.status !== "active" ||
       freshSession.church_id !== session.church_id || freshSession.group_id !== session.group_id ||
-      !freshMembership || freshMembership.status !== "approved" ||
+      freshAccessResult.data !== true ||
       !freshProfile || freshProfile.church_id !== session.church_id ||
       freshProfile.status !== "active" || freshProfile.is_blocked === true ||
       !Number.isFinite(expiresAtMs) || remainingSeconds < 60
@@ -164,7 +190,15 @@ Deno.serve(async (req: Request) => {
 
     const tokenLifetime = Math.min(TOKEN_LIFETIME_SECONDS, remainingSeconds);
     const channelName = await deriveChannelName(sessionId);
-    const uid = await deriveAgoraUid(user.id);
+    const cameraUid = await deriveAgoraUid(user.id);
+    // Each screen-share instance receives its own UID. The UUID is generated
+    // by the browser for a new share and reused only when renewing that share's token.
+    let uid = mediaRole === "screen"
+      ? await deriveScreenAgoraUid(user.id, sessionId, screenShareId as string)
+      : cameraUid;
+    if (mediaRole === "screen" && uid === cameraUid) {
+      uid = await deriveScreenAgoraUid(user.id, sessionId, `${screenShareId}:collision-avoidance`);
+    }
     const tokenExpiresAt = Math.floor(nowMs / 1000) + tokenLifetime;
     const token = RtcTokenBuilder.buildTokenWithUid(
       AGORA_APP_ID,
@@ -182,6 +216,8 @@ Deno.serve(async (req: Request) => {
       token,
       channelName,
       uid,
+      mediaRole,
+      ...(mediaRole === "screen" ? { screenShareId } : {}),
       expiresAt: tokenExpiresAt,
       callExpiresAt: Math.floor(expiresAtMs / 1000),
     });

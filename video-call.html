@@ -6,6 +6,7 @@
     <title>Live Video Call | BelieversMeet</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     
     <style>
@@ -16,12 +17,13 @@
         }
 
         body {
-            background-color: #121212;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #07111f;
+            color: #f8fafc;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            min-height: 100dvh;
             height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
+            height: 100dvh;
             overflow: hidden;
         }
 
@@ -30,18 +32,61 @@
             position: relative;
             width: 100vw;
             height: 100vh;
-            background-color: #1a1a1a;
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 20%, #1e3a5f 0, #0b1728 45%, #050b14 100%);
         }
+
+        .call-topbar {
+            position: absolute;
+            top: max(14px, env(safe-area-inset-top));
+            left: max(14px, env(safe-area-inset-left));
+            right: max(14px, env(safe-area-inset-right));
+            z-index: 25;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            pointer-events: none;
+        }
+        .call-brand, .call-status-pill { pointer-events: auto; }
+        .call-brand {
+            display: inline-flex; align-items: center; gap: 9px;
+            color: #f8fafc; text-decoration: none; font-weight: 800;
+            padding: 9px 13px; border-radius: 999px;
+            background: rgba(2, 6, 23, .52); border: 1px solid rgba(255,255,255,.12);
+            backdrop-filter: blur(14px); font-size: 13px;
+        }
+        .call-status-pill {
+            max-width: min(52vw, 420px); padding: 9px 13px; border-radius: 999px;
+            background: rgba(2, 6, 23, .58); border: 1px solid rgba(255,255,255,.12);
+            color: #dbeafe; font-size: 12px; text-align: right; backdrop-filter: blur(14px);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .call-status-pill.is-error { color: #fecaca; border-color: rgba(248,113,113,.45); }
+        .remote-label, .local-label {
+            position: absolute; z-index: 12; left: 18px; bottom: 18px;
+            display: inline-flex; align-items: center; gap: 7px;
+            color: #fff; background: rgba(2,6,23,.7); border: 1px solid rgba(255,255,255,.14);
+            padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            backdrop-filter: blur(12px);
+        }
+        .local-label { left: 10px; bottom: 10px; font-size: 11px; }
+        .call-caption { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); z-index:15; color:#cbd5e1; font-size:12px; text-align:center; width:min(90vw,560px); text-shadow:0 2px 8px #020617; pointer-events:none; }
 
         /* Remote stream takes up the whole backdrop */
         .remote-stream {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
-            background-color: #242424;
+            background: linear-gradient(145deg, rgba(15,23,42,.7), rgba(2,6,23,.9));
             display: flex;
             justify-content: center;
             align-items: center;
         }
+        .remote-stream video { width:100%; height:100%; object-fit:cover; }
 
         .placeholder-text {
             color: #a0a0a0;
@@ -54,10 +99,10 @@
         /* Floating Local Preview (Your Camera) */
         .local-stream {
             position: absolute;
-            top: 24px;
-            right: 24px;
-            width: 180px;
-            height: 240px;
+            top: max(74px, calc(env(safe-area-inset-top) + 64px));
+            right: max(24px, env(safe-area-inset-right));
+            width: clamp(116px, 18vw, 220px);
+            height: clamp(154px, 24vw, 292px);
             background-color: #000;
             border-radius: 12px;
             overflow: hidden;
@@ -79,16 +124,21 @@
         /* Controls Overlay Bar */
         .controls-bar {
             position: absolute;
-            bottom: 32px;
+            bottom: max(22px, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
             display: flex;
-            gap: 16px;
-            background-color: rgba(30, 30, 30, 0.75);
-            padding: 12px 24px;
-            border-radius: 40px;
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            width: max-content;
+            max-width: calc(100vw - 24px);
+            background: rgba(15, 23, 42, 0.78);
+            padding: 12px 15px;
+            border-radius: 28px;
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 18px 50px rgba(0,0,0,.35);
             z-index: 20;
         }
 
@@ -96,7 +146,8 @@
             background-color: rgba(255, 255, 255, 0.1);
             border: none;
             color: #fff;
-            padding: 12px 20px;
+            padding: 12px 18px;
+            min-height: 46px;
             border-radius: 24px;
             cursor: pointer;
             font-weight: 600;
@@ -117,8 +168,17 @@
             background-color: #ea4335;
         }
 
-        .leave-btn:hover {
-            background-color: #d93025;
+        .leave-btn:hover { background-color: #d93025; }
+        .control-btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+        .control-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:3px; }
+        @media (max-width: 600px) {
+            .local-stream { top: max(70px, calc(env(safe-area-inset-top) + 62px)); right: 12px; width: 112px; height: 150px; }
+            .controls-bar { width: calc(100vw - 20px); bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 20px; padding: 9px; gap: 7px; }
+            .control-btn { flex: 1 1 28%; padding: 11px 8px; font-size: .78rem; }
+            .call-caption { bottom: 112px; }
+            .call-brand { font-size: 11px; padding: 8px 10px; }
+            .call-status-pill { max-width: 50vw; font-size: 11px; padding: 8px 10px; }
+            .remote-label { left: 12px; bottom: 94px; }
         }
     </style>
 
@@ -130,16 +190,20 @@
 <body>
 
     <div class="video-container">
-        <div id="remote-player" class="remote-stream">
-            <div class="placeholder-text">Waiting for someone to join...</div>
+        <div class="call-topbar">
+            <a class="call-brand" href="chat.html"><i class="fas fa-video"></i> BelieversMeet · Private Call</a>
+            <div id="call-status" class="call-status-pill" role="status" aria-live="polite">Checking invitation…</div>
         </div>
-
-        <div id="local-player" class="local-stream"></div>
-
-        <div class="controls-bar">
-            <button id="btn-mic" class="control-btn">Mute Mic</button>
-            <button id="btn-cam" class="control-btn">Camera Off</button>
-            <button id="btn-leave" class="control-btn leave-btn">End Call</button>
+        <div id="remote-player" class="remote-stream">
+            <div class="placeholder-text"><i class="fas fa-user-circle text-5xl block mb-4 text-slate-500"></i>Waiting for the other participant to join…</div>
+        </div>
+        <span class="remote-label"><i class="fas fa-user"></i> Other participant</span>
+        <div id="local-player" class="local-stream"><span class="placeholder-text">Your camera preview will appear here.</span><span class="local-label"><i class="fas fa-camera"></i> You</span></div>
+        <div id="call-caption" class="call-caption">Your call is private to the two invited participants.</div>
+        <div class="controls-bar" role="group" aria-label="Video call controls">
+            <button id="btn-mic" type="button" class="control-btn" aria-pressed="false" disabled><i class="fas fa-microphone mr-1"></i> Mute Mic</button>
+            <button id="btn-cam" type="button" class="control-btn" aria-pressed="false" disabled><i class="fas fa-video mr-1"></i> Camera Off</button>
+            <button id="btn-leave" type="button" class="control-btn leave-btn"><i class="fas fa-phone-slash mr-1"></i> End Call</button>
         </div>
     </div>
 
@@ -178,17 +242,22 @@
     let muted = false;
     let cameraDisabled = false;
     let expiryTimer = null;
+    let remoteVideoActive = false;
 
-    function showMessage(message, isError = false) {
-        remotePlayer.replaceChildren();
-
-        const element = document.createElement('div');
-        element.className = 'placeholder-text';
-        element.textContent = message;
-
-        if (isError) element.style.color = '#ea4335';
-
-        remotePlayer.appendChild(element);
+    function showMessage(message, isError = false, forceRemotePlaceholder = false) {
+        const status = document.getElementById('call-status');
+        if (status) {
+            status.textContent = message || '';
+            status.classList.toggle('is-error', Boolean(isError));
+        }
+        if (!remoteVideoActive || forceRemotePlaceholder) {
+            remotePlayer.replaceChildren();
+            const element = document.createElement('div');
+            element.className = 'placeholder-text';
+            element.textContent = message || 'Waiting for the other participant…';
+            if (isError) element.style.color = '#fca5a5';
+            remotePlayer.appendChild(element);
+        }
     }
 
     function setControlsEnabled(enabled) {
@@ -247,16 +316,6 @@
     async function releaseMedia() {
         setControlsEnabled(false);
 
-        if (audioTrack) {
-            audioTrack.close();
-            audioTrack = null;
-        }
-
-        if (videoTrack) {
-            videoTrack.close();
-            videoTrack = null;
-        }
-
         if (rtcClient && joined) {
             try {
                 await rtcClient.leave();
@@ -266,6 +325,15 @@
         }
 
         joined = false;
+        if (audioTrack) {
+            try { audioTrack.stop(); audioTrack.close(); } catch (error) { console.warn('Microphone release warning:', error); }
+            audioTrack = null;
+        }
+
+        if (videoTrack) {
+            try { videoTrack.stop(); videoTrack.close(); } catch (error) { console.warn('Camera release warning:', error); }
+            videoTrack = null;
+        }
     }
 
     async function renewAgoraToken() {
@@ -334,17 +402,29 @@
                 if (mediaType === 'video') {
                     remotePlayer.replaceChildren();
                     remoteUser.videoTrack.play('remote-player');
+                    remoteVideoActive = true;
+                    showMessage('Connected to the other participant.');
                 }
 
-                if (mediaType === 'audio') {
-                    remoteUser.audioTrack.play();
+                if (mediaType === 'audio') remoteUser.audioTrack.play();
+            });
+
+            rtcClient.on('user-unpublished', (remoteUser, mediaType) => {
+                if (mediaType === 'video') {
+                    remoteVideoActive = false;
+                    showMessage('The other participant turned their camera off.', false, true);
                 }
             });
 
             rtcClient.on('user-left', () => {
-                if (!terminal) {
-                    showMessage('The other participant left the call.');
-                }
+                remoteVideoActive = false;
+                if (!terminal) showMessage('The other participant left the call.', false, true);
+            });
+
+            rtcClient.on('connection-state-change', state => {
+                if (state === 'RECONNECTING') showMessage('Connection interrupted. Reconnecting…');
+                else if (state === 'DISCONNECTED' && !terminal) showMessage('Connection lost. Check your network and wait while we reconnect.', true);
+                else if (state === 'CONNECTED' && joined) showMessage(remoteVideoActive ? 'Connected to the other participant.' : 'Connected · waiting for the other participant…');
             });
 
             rtcClient.on('token-privilege-will-expire', () => {
@@ -363,7 +443,10 @@
 
             joined = true;
 
+            const localLabel = localPlayer.querySelector('.local-label')?.cloneNode(true) || null;
+            localPlayer.replaceChildren();
             videoTrack.play(localPlayer);
+            if (localLabel) localPlayer.appendChild(localLabel);
             await rtcClient.publish([audioTrack, videoTrack]);
 
             setControlsEnabled(true);
@@ -402,9 +485,9 @@
             expired: 'The video-call invitation has expired.'
         };
 
-        showMessage(messages[status] || 'This video call is no longer active.');
-
-        leaveButton.textContent = 'Return to Chat';
+        remoteVideoActive = false;
+        showMessage(messages[status] || 'This video call is no longer active.', false, true);
+        leaveButton.innerHTML = '<i class="fas fa-arrow-left mr-1"></i> Return to Chat';
     }
 
     function scheduleLeaseCheck(expectedStatus) {
@@ -546,22 +629,32 @@
 
     micButton.addEventListener('click', async () => {
         if (!audioTrack || !joined) return;
-
-        muted = !muted;
-        await audioTrack.setEnabled(!muted);
-
-        micButton.textContent = muted ? 'Unmute Mic' : 'Mute Mic';
-        micButton.classList.toggle('muted', muted);
+        const nextMuted = !muted;
+        try {
+            await audioTrack.setEnabled(!nextMuted);
+            muted = nextMuted;
+            micButton.innerHTML = muted ? '<i class="fas fa-microphone-slash mr-1"></i> Unmute Mic' : '<i class="fas fa-microphone mr-1"></i> Mute Mic';
+            micButton.classList.toggle('muted', muted);
+            micButton.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        } catch (error) {
+            showMessage('Could not change microphone state. Check browser permissions.', true);
+            console.error('Microphone toggle failed:', error);
+        }
     });
 
     cameraButton.addEventListener('click', async () => {
         if (!videoTrack || !joined) return;
-
-        cameraDisabled = !cameraDisabled;
-        await videoTrack.setEnabled(!cameraDisabled);
-
-        cameraButton.textContent = cameraDisabled ? 'Camera On' : 'Camera Off';
-        cameraButton.classList.toggle('muted', cameraDisabled);
+        const nextDisabled = !cameraDisabled;
+        try {
+            await videoTrack.setEnabled(!nextDisabled);
+            cameraDisabled = nextDisabled;
+            cameraButton.innerHTML = cameraDisabled ? '<i class="fas fa-video-slash mr-1"></i> Camera On' : '<i class="fas fa-video mr-1"></i> Camera Off';
+            cameraButton.classList.toggle('muted', cameraDisabled);
+            cameraButton.setAttribute('aria-pressed', cameraDisabled ? 'true' : 'false');
+        } catch (error) {
+            showMessage('Could not change camera state. Check browser permissions.', true);
+            console.error('Camera toggle failed:', error);
+        }
     });
 
     leaveButton.addEventListener('click', () => {
@@ -650,6 +743,5 @@
     void initialize();
 })();
 </script>
-  <script src="js/notifications.js"></script>
 </body>
 </html>

@@ -16,6 +16,19 @@
         .hidden { display: none !important; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .group-chat-history { height: clamp(26rem, calc(100dvh - 18rem), 54rem); min-height: 26rem; }
+        #messages-container { overscroll-behavior: contain; scroll-behavior: smooth; }
+        .group-chat-new-messages { position: sticky; bottom: .75rem; z-index: 10; display: flex; justify-content: center; pointer-events: none; margin-top: -2.75rem; padding-top: .5rem; }
+        .group-chat-new-messages button { pointer-events: auto; }
+        #messages-list { min-width: 0; }
+        #messages-list .group-message { min-width: 0; }
+        #messages-list .group-message-bubble { white-space: pre-wrap; overflow-wrap: anywhere; }
+        @media (max-width: 640px) {
+            .group-chat-history { height: calc(100dvh - 17rem); min-height: 22rem; }
+        }
+        @media (max-height: 620px) {
+            .group-chat-history { height: calc(100dvh - 13rem); min-height: 17rem; }
+        }
     </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,9 +76,17 @@
         </div>
 
         <!-- Message History Container Card -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col flex-grow overflow-hidden" style="height: 500px;">
-            <div id="messages-container" class="flex-grow p-5 overflow-y-auto flex flex-col space-y-4">
-                <div class="text-center text-gray-400 py-8">Loading group messages...</div>
+        <div class="group-chat-history bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col flex-grow min-h-0 overflow-hidden">
+            <div id="messages-container" class="flex-grow min-h-0 p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
+                <div class="flex justify-center">
+                    <button id="load-older-messages" type="button" class="hidden px-4 py-2 rounded-full border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold transition disabled:opacity-50">Load older messages</button>
+                </div>
+                <div id="messages-list" class="flex flex-col gap-4 min-w-0">
+                    <div class="text-center text-gray-400 py-8">Loading group messages...</div>
+                </div>
+                <div class="group-chat-new-messages">
+                    <button id="new-messages-button" type="button" class="hidden px-4 py-2 rounded-full bg-blue-600 text-white shadow-lg text-xs font-bold hover:bg-blue-700 transition">New messages ↓</button>
+                </div>
             </div>
 
             <!-- Message Input Area -->
@@ -99,7 +120,14 @@
         let currentProfile = null;
         let activeGroupCall = null;
         let groupCallPollTimer = null;
+        let groupMessagesChannel = null;
         let canJoinGroupCall = false;
+        const GROUP_MESSAGE_PAGE_SIZE = 40;
+        let groupRosterMap = new Map();
+        let loadedMessageIds = new Set();
+        let oldestLoadedMessageCursor = null;
+        let hasMoreGroupMessages = true;
+        let loadingOlderGroupMessages = false;
 
         async function loadChurchLogo(churchId) {
             const img = document.getElementById('church-logo-img');
@@ -179,23 +207,29 @@
 
             if (rosterAccessError || !Array.isArray(groupRoster)) {
                 document.getElementById('group-name').textContent = groupData.name || 'Group Chat';
-                document.getElementById('messages-container').innerHTML =
+                document.getElementById('messages-list').innerHTML =
                     '<div class="text-center text-amber-600 py-8">You need approved membership or group-management permission to access this chat.</div>';
                 return;
             }
 
-                        document.getElementById('group-name').textContent = groupData.name || 'Cell Group';
+            groupRosterMap = new Map(groupRoster.map(member => [
+                member.user_id,
+                {
+                    full_name: member.full_name || member.display_name || 'Group Member',
+                    avatar_url: safeGroupImageUrl(member.avatar_url)
+                }
+            ]));
 
-            const { data: canCall, error: membershipError } = await window.sbClient.rpc(
-                'is_approved_group_member', { p_group_id: groupId }
+            document.getElementById('group-name').textContent = groupData.name || 'Cell Group';const { data: canAccessCall, error: callAccessError } = await window.sbClient.rpc(
+                'can_access_group_video_call', { p_group_id: groupId }
             );
-            canJoinGroupCall = !membershipError && canCall === true;
+            canJoinGroupCall = !callAccessError && canAccessCall === true;
             if (!canJoinGroupCall) {
                 const callButton = document.getElementById('start-video-call');
                 if (callButton) {
                     callButton.disabled = true;
                     callButton.classList.add('opacity-50', 'cursor-not-allowed');
-                    callButton.title = 'Only approved group members can start or join group calls.';
+                    callButton.title = 'Only approved group members and authorized Church Admins of this church can start or join group calls.';
                 }
             }
 
@@ -205,156 +239,203 @@
             groupCallPollTimer = window.setInterval(() => void loadActiveGroupCall(), 15000);
         }
 
-        async function fetchGroupMessages() {
+        async function fetchGroupMessages({ initial = true } = {}) {
             const container = document.getElementById('messages-container');
+            const list = document.getElementById('messages-list');
+            const olderButton = document.getElementById('load-older-messages');
+            if (!container || !list || !window.sbClient || !groupId) return;
+            if (initial) {
+                loadedMessageIds = new Set();
+                oldestLoadedMessageCursor = null;
+                hasMoreGroupMessages = true;
+                list.innerHTML = '<div class="text-center text-gray-400 py-8">Loading group messages...</div>';
+                if (olderButton) olderButton.classList.add('hidden');
+            }
 
             try {
-                const { data: messages, error } = await window.sbClient
+                let query = window.sbClient
                     .from('messages')
-                    .select('*')
+                    .select('id, group_id, sender_id, content, created_at')
                     .eq('group_id', groupId)
-                    .order('created_at', { ascending: true });
+                    .order('created_at', { ascending: false })
+                    .order('id', { ascending: false })
+                    .limit(GROUP_MESSAGE_PAGE_SIZE);
 
+                if (!initial && oldestLoadedMessageCursor) {
+                    const { createdAt, id } = oldestLoadedMessageCursor;
+                    // Use a stable composite cursor so equal timestamps cannot skip messages.
+                    query = query.or(
+                        `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`
+                    );
+                }
+
+                const { data: rows, error } = await query;
                 if (error) throw error;
+                const page = Array.isArray(rows) ? rows : [];
+                hasMoreGroupMessages = page.length === GROUP_MESSAGE_PAGE_SIZE;
 
-                const { data: roster, error: rosterError } =
-                    await window.sbClient.rpc('get_group_member_roster', {
-                        p_group_id: groupId
-                    });
+                if (initial && page.length === 0) {
+                    list.innerHTML = '<div class="text-center text-gray-400 py-10"><i class="fas fa-comments text-3xl mb-3 block text-gray-300"></i>No messages in this group yet. Be the first to greet!</div>';
+                    if (olderButton) olderButton.classList.add('hidden');
+                    return;
+                }
 
-                if (rosterError) throw rosterError;
-
-                const profileMap = new Map(
-                    (roster || []).map(member => [
-                        member.user_id,
-                        {
-                            full_name: member.full_name || member.display_name || 'Group Member',
-                            avatar_url: member.avatar_url || null
-                        }
-                    ])
-                );
-
-                const messagesWithSenders = (messages || []).map(message => ({
-                    ...message,
-                    profiles: profileMap.get(message.sender_id) || {
-                        full_name: 'Group Member',
-                        avatar_url: null
+                const ordered = page.slice().reverse();
+                const unique = ordered.filter(message => message?.id && !loadedMessageIds.has(message.id));
+                unique.forEach(message => loadedMessageIds.add(message.id));
+                if (page.length) {
+                    const oldestInPage = page[page.length - 1];
+                    if (oldestInPage?.created_at && oldestInPage?.id) {
+                        oldestLoadedMessageCursor = {
+                            createdAt: oldestInPage.created_at,
+                            id: oldestInPage.id
+                        };
                     }
-                }));
+                }
 
-                renderGroupMessages(messagesWithSenders);
+                const html = unique.map(buildGroupMessageMarkup).join('');
+                if (initial) {
+                    list.innerHTML = html;
+                    container.scrollTop = container.scrollHeight;
+                } else if (html) {
+                    const beforeHeight = container.scrollHeight;
+                    const beforeTop = container.scrollTop;
+                    list.insertAdjacentHTML('afterbegin', html);
+                    container.scrollTop = beforeTop + (container.scrollHeight - beforeHeight);
+                }
+
+                if (olderButton) {
+                    olderButton.classList.toggle('hidden', !hasMoreGroupMessages);
+                    olderButton.disabled = false;
+                    olderButton.textContent = hasMoreGroupMessages ? 'Load older messages' : 'You are all caught up';
+                }
             } catch (error) {
                 console.error('Error fetching group messages:', error);
-                container.innerHTML =
-                    `<div class="text-center text-red-500 py-4">Error loading messages: ${escapeHTML(error.message)}</div>`;
+                if (initial) {
+                    list.innerHTML = `<div class="text-center text-red-500 py-6">Error loading messages: ${escapeHTML(error.message || 'Please try again.')}</div>`;
+                } else {
+                    if (olderButton) {
+                        olderButton.disabled = false;
+                        olderButton.textContent = 'Could not load. Try again';
+                    }
+                }
             }
         }
+
         function formatMessageDate(isoString) {
             if (!isoString) return '';
             const date = new Date(isoString);
+            if (Number.isNaN(date.getTime())) return '';
             return date.toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric'
-            }) + ' at ' + date.toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit'
+                month: 'short', day: 'numeric'
+            }) + ' · ' + date.toLocaleTimeString([], {
+                hour: '2-digit', minute: '2-digit'
             });
         }
 
-        function renderGroupMessages(messages) {
+        function safeGroupImageUrl(value) {
+            if (!value || typeof value !== 'string') return '';
+            try {
+                const url = new URL(value, window.location.href);
+                return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+            } catch (_) { return ''; }
+        }
+
+        function buildGroupMessageMarkup(msg) {
+            const isMe = msg.sender_id === currentUser?.id;
+            const sender = groupRosterMap.get(msg.sender_id) || {};
+            const senderName = sender.full_name || 'Group Member';
+            const avatarUrl = safeGroupImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
+            const timeStr = formatMessageDate(msg.created_at);
+            const bubbleClass = isMe
+                ? 'bg-blue-600 text-white rounded-br-none border border-blue-600'
+                : 'bg-white text-gray-900 rounded-bl-none border border-gray-200';
+            const nameClass = isMe ? 'text-gray-700' : 'text-gray-900';
+            const alignment = isMe ? 'items-end' : 'items-start';
+            const rowAlignment = isMe ? 'justify-end' : 'justify-start';
+            const avatar = `<img src="${escapeHTML(avatarUrl)}" class="w-9 h-9 rounded-full flex-shrink-0 object-cover shadow-sm border border-gray-100" alt="${escapeHTML(senderName)}" loading="lazy" onerror="this.onerror=null;this.src='images/BELIEVERS.LOGO.png'">`;
+            return `
+                <article class="group-message flex flex-col ${alignment} w-full" data-message-id="${escapeHTML(msg.id)}">
+                    <div class="flex items-end ${rowAlignment} gap-2 max-w-[92%] sm:max-w-[78%]">
+                        ${isMe ? '' : avatar}
+                        <div class="flex min-w-0 flex-col ${alignment}">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1 ${alignment}">
+                                <span class="text-xs font-bold ${nameClass}">${escapeHTML(senderName)}</span>
+                                <time class="text-[10px] text-gray-400" datetime="${escapeHTML(msg.created_at || '')}">${escapeHTML(timeStr)}</time>
+                            </div>
+                            <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">${escapeHTML(msg.content || '')}</div>
+                        </div>
+                        ${isMe ? avatar : ''}
+                    </div>
+                </article>`;
+        }
+
+        function appendMessageToUI(message, { forceScroll = false } = {}) {
+            if (!message || message.group_id !== groupId || !message.id || loadedMessageIds.has(message.id)) return;
+            const list = document.getElementById('messages-list');
             const container = document.getElementById('messages-container');
-            if (messages.length === 0) {
-                container.innerHTML = `<div class="text-center text-gray-400 py-8">No messages in this group yet. Be the first to greet!</div>`;
-                return;
-            }
+            if (!list || !container) return;
+            const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+            const shouldScroll = forceScroll || distanceFromBottom < 120;
+            const empty = list.querySelector('.text-center.text-gray-400');
+            if (empty) list.innerHTML = '';
+            loadedMessageIds.add(message.id);
+            list.insertAdjacentHTML('beforeend', buildGroupMessageMarkup(message));
+            if (shouldScroll) container.scrollTop = container.scrollHeight;
+            else document.getElementById('new-messages-button')?.classList.remove('hidden');
+        }
 
-            container.innerHTML = messages.map(msg => {
-                const isMe = msg.sender_id === currentUser.id;
-                const sender = msg.profiles || {};
-                const senderName = sender.full_name || 'Group Member';
-                const avatarUrl = sender.avatar_url || 'assets/default-avatar.png';
-                const timeStr = formatMessageDate(msg.created_at);
-
-                if (isMe) {
-                    return `
-                        <div class="flex flex-col items-end w-full">
-                            <div class="flex items-end justify-end space-x-2 max-w-[85%] sm:max-w-md">
-                                <div class="flex flex-col items-end">
-                                    <div class="flex items-center space-x-2 mb-1">
-                                        <span class="text-[11px] text-gray-400">${timeStr}</span>
-                                        <span class="text-xs font-bold text-gray-700">${escapeHTML(senderName)}</span>
-                                    </div>
-                                    <div class="px-4 py-2.5 rounded-2xl text-sm break-words bg-blue-600 text-white rounded-br-none shadow-sm">
-                                        ${escapeHTML(msg.content)}
-                                    </div>
-                                </div>
-                                <img src="${escapeHTML(avatarUrl)}" class="w-8 h-8 rounded-full flex-shrink-0 object-cover shadow-sm" alt="${escapeHTML(senderName)}" onerror="this.src='images/BELIEVERS.LOGO.png'">
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    return `
-                        <div class="flex flex-col items-start w-full">
-                            <div class="flex items-end justify-start space-x-2 max-w-[85%] sm:max-w-md">
-                                <img src="${escapeHTML(avatarUrl)}" class="w-8 h-8 rounded-full flex-shrink-0 object-cover shadow-sm" alt="${escapeHTML(senderName)}" onerror="this.src='images/BELIEVERS.LOGO.png'">
-                                <div class="flex flex-col items-start">
-                                    <div class="flex items-center space-x-2 mb-1">
-                                        <span class="text-xs font-bold text-gray-900">${escapeHTML(senderName)}</span>
-                                        <span class="text-[11px] text-gray-400">${timeStr}</span>
-                                    </div>
-                                    <div class="px-4 py-2.5 rounded-2xl text-sm break-words bg-white text-gray-900 border border-gray-200 rounded-bl-none shadow-sm">
-                                        ${escapeHTML(msg.content)}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }
-            }).join('');
-
-            container.scrollTop = container.scrollHeight;
+        async function loadOlderGroupMessages() {
+            if (loadingOlderGroupMessages || !hasMoreGroupMessages || !oldestLoadedMessageCursor) return;
+            loadingOlderGroupMessages = true;
+            const button = document.getElementById('load-older-messages');
+            if (button) { button.disabled = true; button.textContent = 'Loading older messages…'; }
+            await fetchGroupMessages({ initial: false });
+            loadingOlderGroupMessages = false;
+            if (button) button.disabled = false;
         }
 
         async function sendGroupMessage(e) {
             e.preventDefault();
             const input = document.getElementById('message-input');
-            const content = input.value.trim();
-            if (!content || !currentUser || !groupId) return;
-
-            input.value = '';
-
+            const sendButton = document.getElementById('send-btn');
+            const content = input?.value.trim();
+            if (!content || !currentUser || !groupId || !window.sbClient) return;
+            if (sendButton) { sendButton.disabled = true; sendButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending'; }
             try {
-                const { error } = await window.sbClient
+                const { data, error } = await window.sbClient
                     .from('messages')
-                    .insert([{
-                        sender_id: currentUser.id,
-                        group_id: groupId,
-                        content: content
-                    }]);
-
-                if (error) {
-                    alert("Failed to send message: " + error.message);
-                } else {
-                    await fetchGroupMessages();
-                }
-            } catch (e) {
-                console.error("Error sending group message:", e);
+                    .insert({ sender_id: currentUser.id, group_id: groupId, content })
+                    .select('id, group_id, sender_id, content, created_at')
+                    .single();
+                if (error) throw error;
+                if (input) input.value = '';
+                appendMessageToUI(data, { forceScroll: true });
+            } catch (error) {
+                console.error('Error sending group message:', error);
+                if (typeof window.showToast === 'function') window.showToast(error.message || 'Message could not be sent.', 'error');
+                else alert('Failed to send message: ' + (error.message || 'Please try again.'));
+            } finally {
+                if (sendButton) { sendButton.disabled = false; sendButton.innerHTML = '<span>Send</span> <i class="fas fa-paper-plane text-xs"></i>'; }
+                input?.focus();
             }
         }
 
         function setupGroupRealtimeSubscription() {
-            window.sbClient
+            if (groupMessagesChannel) void window.sbClient.removeChannel(groupMessagesChannel);
+            groupMessagesChannel = window.sbClient
                 .channel(`group-${groupId}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}` }, payload => { appendMessageToUI(payload.new); })
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'group_video_call_sessions', filter: `group_id=eq.${groupId}` }, () => { void loadActiveGroupCall(); })
-                .subscribe();
-        }
-
-        async function appendMessageToUI(msg) {
-            // If message belongs to current group, fetch messages or append
-            if (msg.group_id === groupId) {
-                await fetchGroupMessages();
-            }
+                .on('postgres_changes', {
+                    event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
+                }, payload => appendMessageToUI(payload.new))
+                .on('postgres_changes', {
+                    event: '*', schema: 'public', table: 'group_video_call_sessions', filter: `group_id=eq.${groupId}`
+                }, () => { void loadActiveGroupCall(); })
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        console.warn('Group chat realtime subscription status:', status);
+                    }
+                });
         }
 
         async function loadActiveGroupCall() {
@@ -404,13 +485,12 @@
             const previous = button.innerHTML;
             button.disabled = true;
             button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Starting...';
-            try {
-                const { data: isMember, error: membershipError } = await window.sbClient.rpc(
-                    'is_approved_group_member', { p_group_id: groupId }
+            try {const { data: canAccessCall, error: callAccessError } = await window.sbClient.rpc(
+                    'can_access_group_video_call', { p_group_id: groupId }
                 );
-                if (membershipError) throw membershipError;
-                if (isMember !== true) {
-                    throw new Error('Only approved members of this group can start a group video call.');
+                if (callAccessError) throw callAccessError;
+                if (canAccessCall !== true) {
+                    throw new Error('Your account is not authorized to start a video call in this group.');
                 }
                 const { data: sessionId, error } = await window.sbClient.rpc(
                     'create_group_video_call', { p_group_id: groupId }
@@ -427,21 +507,32 @@
         }
 
         document.getElementById('start-video-call')?.addEventListener('click', startGroupVideoCall);
+        document.getElementById('load-older-messages')?.addEventListener('click', loadOlderGroupMessages);
+        document.getElementById('new-messages-button')?.addEventListener('click', () => {
+            const container = document.getElementById('messages-container');
+            if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+            document.getElementById('new-messages-button')?.classList.add('hidden');
+        });
+        document.getElementById('messages-container')?.addEventListener('scroll', () => {
+            const container = document.getElementById('messages-container');
+            if (container && container.scrollHeight - container.scrollTop - container.clientHeight < 40) {
+                document.getElementById('new-messages-button')?.classList.add('hidden');
+            }
+        }, { passive: true });
         window.addEventListener('beforeunload', () => {
             if (groupCallPollTimer) window.clearInterval(groupCallPollTimer);
+            if (groupMessagesChannel && window.sbClient) void window.sbClient.removeChannel(groupMessagesChannel);
         });
 
         function escapeHTML(str) {
-            if (!str) return '';
-            return String(str).replace(/[&<>"']/g, function(s) {
-                return {
-                    '&': '&',
-                    '<': '<',
-                    '>': '>',
-                    '"': '"',
-                    "'": '&#039;'
-                }[s];
-            });
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            })[character]);
         }
 
         async function logoutUser(e) {
