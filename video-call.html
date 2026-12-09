@@ -3,209 +3,132 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Video Call | BelieversMeet</title>
+    <meta name="robots" content="noindex, nofollow">
+    <title>Private Video Call | BelieversMeet</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase-config.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
-    
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            background: #07111f;
-            color: #f8fafc;
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            min-height: 100vh;
-            min-height: 100dvh;
-            height: 100vh;
-            height: 100dvh;
-            overflow: hidden;
-        }
-
-        /* Main Viewport Container */
-        .video-container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            min-height: 0;
-            overflow: hidden;
-            background: radial-gradient(circle at 50% 20%, #1e3a5f 0, #0b1728 45%, #050b14 100%);
-        }
-
-        .call-topbar {
-            position: absolute;
-            top: max(14px, env(safe-area-inset-top));
-            left: max(14px, env(safe-area-inset-left));
-            right: max(14px, env(safe-area-inset-right));
-            z-index: 25;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            pointer-events: none;
-        }
-        .call-brand, .call-status-pill { pointer-events: auto; }
-        .call-brand {
-            display: inline-flex; align-items: center; gap: 9px;
-            color: #f8fafc; text-decoration: none; font-weight: 800;
-            padding: 9px 13px; border-radius: 999px;
-            background: rgba(2, 6, 23, .52); border: 1px solid rgba(255,255,255,.12);
-            backdrop-filter: blur(14px); font-size: 13px;
-        }
-        .call-status-pill {
-            max-width: min(52vw, 420px); padding: 9px 13px; border-radius: 999px;
-            background: rgba(2, 6, 23, .58); border: 1px solid rgba(255,255,255,.12);
-            color: #dbeafe; font-size: 12px; text-align: right; backdrop-filter: blur(14px);
-            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        }
-        .call-status-pill.is-error { color: #fecaca; border-color: rgba(248,113,113,.45); }
-        .remote-label, .local-label {
-            position: absolute; z-index: 12; left: 18px; bottom: 18px;
-            display: inline-flex; align-items: center; gap: 7px;
-            color: #fff; background: rgba(2,6,23,.7); border: 1px solid rgba(255,255,255,.14);
-            padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
-            backdrop-filter: blur(12px);
-        }
-        .local-label { left: 10px; bottom: 10px; font-size: 11px; }
-        .call-caption { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); z-index:15; color:#cbd5e1; font-size:12px; text-align:center; width:min(90vw,560px); text-shadow:0 2px 8px #020617; pointer-events:none; }
-
-        /* Remote stream takes up the whole backdrop */
-        .remote-stream {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(145deg, rgba(15,23,42,.7), rgba(2,6,23,.9));
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        .remote-stream video { width:100%; height:100%; object-fit:cover; }
-
-        .placeholder-text {
-            color: #a0a0a0;
-            font-size: 1.2rem;
-            font-weight: 500;
-            text-align: center;
-            padding: 20px;
-        }
-
-        /* Floating Local Preview (Your Camera) */
-        .local-stream {
-            position: absolute;
-            top: max(74px, calc(env(safe-area-inset-top) + 64px));
-            right: max(24px, env(safe-area-inset-right));
-            width: clamp(116px, 18vw, 220px);
-            height: clamp(154px, 24vw, 292px);
-            background-color: #000;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-            border: 2px solid rgba(255, 255, 255, 0.15);
-            z-index: 10;
-            transition: all 0.3s ease;
-        }
-
-        @media (max-width: 600px) {
-            .local-stream {
-                width: 120px;
-                height: 160px;
-                top: 16px;
-                right: 16px;
-            }
-        }
-
-        /* Controls Overlay Bar */
-        .controls-bar {
-            position: absolute;
-            bottom: max(22px, env(safe-area-inset-bottom));
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            width: max-content;
-            max-width: calc(100vw - 24px);
-            background: rgba(15, 23, 42, 0.78);
-            padding: 12px 15px;
-            border-radius: 28px;
-            backdrop-filter: blur(18px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            box-shadow: 0 18px 50px rgba(0,0,0,.35);
-            z-index: 20;
-        }
-
-        .control-btn {
-            background-color: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: #fff;
-            padding: 12px 18px;
-            min-height: 46px;
-            border-radius: 24px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 0.9rem;
-            transition: background-color 0.2s, transform 0.1s;
-        }
-
-        .control-btn:hover {
-            background-color: rgba(255, 255, 255, 0.2);
-            transform: translateY(-2px);
-        }
-
-        .control-btn.muted {
-            background-color: #ea4335;
-        }
-
-        .leave-btn {
-            background-color: #ea4335;
-        }
-
-        .leave-btn:hover { background-color: #d93025; }
-        .control-btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
-        .control-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:3px; }
-        @media (max-width: 600px) {
-            .local-stream { top: max(70px, calc(env(safe-area-inset-top) + 62px)); right: 12px; width: 112px; height: 150px; }
-            .controls-bar { width: calc(100vw - 20px); bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 20px; padding: 9px; gap: 7px; }
-            .control-btn { flex: 1 1 28%; padding: 11px 8px; font-size: .78rem; }
-            .call-caption { bottom: 112px; }
-            .call-brand { font-size: 11px; padding: 8px 10px; }
-            .call-status-pill { max-width: 50vw; font-size: 11px; padding: 8px 10px; }
-            .remote-label { left: 12px; bottom: 94px; }
-        }
-    </style>
-
+    <script src="js/supabase-config.js"></script>
+    <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/video-call.css?v=20261209-ui-v1">
 </head>
 <body>
+    <main class="meeting-page">
+        <header class="meeting-topbar">
+            <a class="meeting-brand" href="chat.html" aria-label="Return to BelieversMeet messages">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
+                <span>BelieversMeet</span>
+            </a>
+            <div class="meeting-heading">
+                <h1>Private video call</h1>
+                <p>One-to-one meeting · Invitation only</p>
+            </div>
+            <div class="meeting-meta">
+                <span class="meeting-pill"><i class="fa-solid fa-lock"></i> Private invitation</span>
+                <span class="meeting-pill"><i class="fa-solid fa-user-group"></i> 2 participants</span>
+            </div>
+        </header>
 
-    <div class="video-container">
-        <div class="call-topbar">
-            <a class="call-brand" href="chat.html"><i class="fas fa-video"></i> BelieversMeet · Private Call</a>
-            <div id="call-status" class="call-status-pill" role="status" aria-live="polite">Checking invitation…</div>
+        <p id="call-status" class="meeting-status" role="status" aria-live="polite">Checking invitation…</p>
+
+        <div class="meeting-layout">
+            <section class="meeting-main" aria-label="Private video meeting">
+                <div class="video-grid" id="call-stage">
+                    <section class="video-tile" id="remote-tile" aria-label="Other participant video">
+                        <div id="remote-player" class="tile-player">
+                            <div class="tile-placeholder">
+                                <span class="avatar-initials"><i class="fa-solid fa-user"></i></span>
+                                <span>Waiting for the other participant to join…</span>
+                            </div>
+                        </div>
+                        <div class="tile-overlay">
+                            <div class="tile-nameplate">
+                                <strong>Other participant</strong>
+                                <span class="tile-state"><i class="fa-solid fa-user-clock"></i> Invited member</span>
+                            </div>
+                        </div>
+                        <span class="tile-top-badge">Other participant</span>
+                    </section>
+
+                    <section class="video-tile" id="local-tile" aria-label="Your video">
+                        <div id="local-player" class="tile-player">
+                            <div class="tile-placeholder">
+                                <span class="avatar-initials">You</span>
+                                <span>Your camera preview will appear here.</span>
+                            </div>
+                            <span class="local-label"><i class="fa-solid fa-camera"></i> You</span>
+                        </div>
+                        <div class="tile-overlay">
+                            <div class="tile-nameplate">
+                                <strong>You</strong>
+                                <span class="tile-state"><i class="fa-solid fa-microphone"></i> Mic</span>
+                                <span class="tile-state"><i class="fa-solid fa-video"></i> Camera</span>
+                            </div>
+                        </div>
+                        <span class="tile-top-badge">You</span>
+                    </section>
+                </div>
+
+                <div class="control-dock" role="group" aria-label="Private video call controls">
+                    <button id="btn-mic" class="control-btn" type="button" aria-pressed="false" disabled>
+                        <i class="fa-solid fa-microphone"></i><span>Mute</span>
+                    </button>
+                    <button id="btn-cam" class="control-btn" type="button" aria-pressed="false" disabled>
+                        <i class="fa-solid fa-video"></i><span>Turn camera off</span>
+                    </button>
+                    <button id="btn-leave" class="control-btn is-danger" type="button">
+                        <i class="fa-solid fa-phone-slash"></i><span>Leave</span>
+                    </button>
+                </div>
+                <p id="call-caption" class="meeting-footnote">Your call is private to the two invited participants. Use Leave when you are finished.</p>
+            </section>
+
+            <aside class="meeting-sidebar" aria-label="Call information">
+                <section class="meeting-card" aria-labelledby="participants-heading">
+                    <div class="meeting-card-head">
+                        <h2 id="participants-heading"><i class="fa-solid fa-users"></i> Participants</h2>
+                        <span>2-person call</span>
+                    </div>
+                    <div class="participants-list">
+                        <div class="participant-row">
+                            <span class="participant-avatar">YOU</span>
+                            <div class="participant-copy">
+                                <strong>You</strong>
+                                <small>Signed-in participant</small>
+                            </div>
+                            <span class="participant-flags" aria-label="You are in this invitation"><i class="fa-solid fa-user-check"></i></span>
+                        </div>
+                        <div class="participant-row">
+                            <span class="participant-avatar"><i class="fa-solid fa-user"></i></span>
+                            <div class="participant-copy">
+                                <strong>Other participant</strong>
+                                <small>Member named in the invitation</small>
+                            </div>
+                            <span class="participant-flags" aria-label="Invited participant"><i class="fa-solid fa-user-clock"></i></span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="meeting-card call-privacy-card" aria-labelledby="privacy-heading">
+                    <div class="meeting-card-head">
+                        <h2 id="privacy-heading"><i class="fa-solid fa-shield-halved"></i> Private session</h2>
+                    </div>
+                    <div class="call-privacy-content">
+                        <p>Only the two accounts on this invitation can join this call.</p>
+                        <ul>
+                            <li>Access is checked by BelieversMeet before call credentials are issued.</li>
+                            <li>Your browser controls camera and microphone permissions.</li>
+                            <li>Leaving ends this invitation for the two participants.</li>
+                        </ul>
+                    </div>
+                </section>
+            </aside>
         </div>
-        <div id="remote-player" class="remote-stream">
-            <div class="placeholder-text"><i class="fas fa-user-circle text-5xl block mb-4 text-slate-500"></i>Waiting for the other participant to join…</div>
-        </div>
-        <span class="remote-label"><i class="fas fa-user"></i> Other participant</span>
-        <div id="local-player" class="local-stream"><span class="placeholder-text">Your camera preview will appear here.</span><span class="local-label"><i class="fas fa-camera"></i> You</span></div>
-        <div id="call-caption" class="call-caption">Your call is private to the two invited participants.</div>
-        <div class="controls-bar" role="group" aria-label="Video call controls">
-            <button id="btn-mic" type="button" class="control-btn" aria-pressed="false" disabled><i class="fas fa-microphone mr-1"></i> Mute Mic</button>
-            <button id="btn-cam" type="button" class="control-btn" aria-pressed="false" disabled><i class="fas fa-video mr-1"></i> Camera Off</button>
-            <button id="btn-leave" type="button" class="control-btn leave-btn"><i class="fas fa-phone-slash mr-1"></i> End Call</button>
-        </div>
-    </div>
+    </main>
 
 <script>
 (() => {

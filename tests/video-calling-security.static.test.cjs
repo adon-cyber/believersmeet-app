@@ -90,3 +90,47 @@ test('incoming one-to-one invitation listener remains available', () => {
   assert.match(notifications, /respond_to_video_call_invitation/);
   assert.match(notifications, /bm-incoming-call-overlay/);
 });
+
+test('one-to-one call page shares the group meeting visual system and responsive layout', () => {
+  const oneToOneCss = read('css/video-call.css');
+
+  assert.match(directPage, /css\/video-call\.css/);
+  assert.match(directPage, /class="meeting-page"/);
+  assert.match(directPage, /class="meeting-layout"/);
+  assert.match(directPage, /class="video-grid"/);
+  assert.match(directPage, /id="remote-player"/);
+  assert.match(directPage, /id="local-player"/);
+  assert.match(directPage, /id="call-status"[^>]*aria-live="polite"/);
+  assert.match(directPage, /id="btn-mic"/);
+  assert.match(directPage, /id="btn-cam"/);
+  assert.match(directPage, /id="btn-leave"/);
+  assert.match(groupPage, /class="meeting-page"/);
+
+  for (const sharedClass of [
+    'meeting-topbar',
+    'meeting-brand',
+    'meeting-heading',
+    'meeting-meta',
+    'meeting-pill',
+    'meeting-layout',
+    'video-grid',
+    'video-tile',
+    'tile-player',
+    'tile-placeholder',
+    'tile-overlay',
+    'tile-nameplate',
+    'meeting-card',
+    'meeting-card-head',
+    'participants-list',
+    'participant-row',
+    'control-dock',
+    'control-btn',
+    'meeting-footnote'
+  ]) {
+    assert.match(oneToOneCss, new RegExp('\\.' + sharedClass + '(?:[\\s:{.,#]|$)'), sharedClass);
+  }
+
+  assert.match(oneToOneCss, /--meeting-panel:\s*#111c2e/);
+  assert.match(oneToOneCss, /@media\s*\(max-width:\s*820px\)/);
+  assert.match(oneToOneCss, /@media\s*\(max-width:\s*560px\)/);
+});
