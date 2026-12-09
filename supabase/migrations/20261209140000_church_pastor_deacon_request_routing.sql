@@ -489,6 +489,10 @@ ALTER FUNCTION public.can_view_assigned_church_request(uuid, text, uuid)
     OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.can_view_assigned_church_request(uuid, text, uuid)
     FROM PUBLIC, anon, authenticated, service_role;
+-- The helper reveals only whether the current caller may view this exact assigned
+-- request; the assignment RLS policy invokes it for the recipient's own rows.
+GRANT EXECUTE ON FUNCTION public.can_view_assigned_church_request(uuid, text, uuid)
+    TO authenticated;
 
 -- Re-open assignment metadata only while the authenticated recipient remains
 -- an eligible, active Pastor/Deacon with a valid request assignment.
