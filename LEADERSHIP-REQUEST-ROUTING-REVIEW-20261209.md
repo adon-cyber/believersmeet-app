@@ -1,0 +1,157 @@
+# Public Giving Navigation and Church Leadership Request Routing Review
+
+**Review date:** 9 December 2026  
+**Environment:** Staging Supabase and Vercel Preview only  
+**Repository branch:** `work/staging-main-integration-public-church-20261209`  
+**Pull request:** [#12 – Staging review: Public Church, giving, legal and navigation hardening](https://github.com/adon-cyber/believersmeet-app/pull/12)
+
+## 1. Public donor checkout navigation
+
+### Finding
+
+The Public Church page sends donors to the shared `giving.html?church_id=<church UUID>` route. The shared Giving page loads `js/workspace-nav.js`, which renders the authenticated workspace topbar and left sidebar even when the donor has arrived from a public church profile.
+
+### Change prepared on Staging
+
+- A `church_id` query parameter now marks the route as a public donor checkout before the workspace navigation script initializes.
+- The workspace navigation renderer exits without creating the workspace shell on that route.
+- The donor sees a compact BelieversMeet header and a **Back to church** link pointing to the selected church profile.
+- The left sidebar, workspace shortcuts, notification bell, finance chat shortcut and church giving-settings edit control are hidden in public donor mode.
+- The existing internal Giving page route without a `church_id` remains in workspace mode for church staff who manage giving settings.
+- The donor still uses the same server-side Pesapal checkout flow, destination selection and payment verification. This is a presentation change; it does not bypass authorization or payment checks.
+
+## 2. Existing church leadership foundations
+
+### A. Actual account roles
+
+The Staging database already recognises `pastor` as a canonical profile role:
+- `profiles.role` supports `pastor`.
+- The Church Admin role-assignment RPC permits an active, unblocked Church Admin to appoint a profile in their own church as `pastor`.
+- The RPC verifies the target profile belongs to the same church, prevents self-role changes and protects Church Admin / platform-admin roles.
+- Role changes are recorded in `role_audit_log`.
+
+The current Staging profile role counts show no profile currently assigned the `pastor` role. This is an aggregate count only; no member profile was changed during this review.
+
+### B. Public leadership display is not an account assignment
+
+The public `church_leaders` table contains:
+- `id`
+- `church_id`
+- `name`
+- `role`
+- `bio`
+- `image_url`
+- `created_at`
+
+It does not contain a `profile_id` or `user_id`. It is therefore a public leadership-card/display table, not an authenticated leadership assignment table. A public card labelled Pastor must not be treated as proof that the displayed person has a BelieversMeet account or permission to view private requests.
+
+There is also a `church_document_leaders` assignment table, but it is scoped to important-document access; it is not a general pastoral request-routing mechanism.
+
+### C. The existing permission boundary
+
+The Staging `can_manage_church_content(church_id)` function currently returns true for:
+- a platform Super Admin; or
+- an active, unblocked Church Admin assigned to that approved church with the required subscription entitlement.
+
+It does not include the `pastor` role. This is an important least-privilege boundary and should not be widened to grant pastors general church administration.
+
+## 3. Existing incoming request types and gaps
+
+| Request source | Current storage / routing | Current access observed |
+|---|---|---|
+| Public spiritual connection – Learn about Christ | `conversion_requests`, category `learn_about_christ` | Church-Admin content manager / platform admin queue |
+| Public spiritual connection – Prayer & Spiritual Guidance | `conversion_requests`, category `prayer_guidance` | Church-Admin content manager / platform admin queue |
+| Public spiritual connection – Church Membership | `conversion_requests`, category `church_membership` | Church-Admin content manager / platform admin queue |
+| Public prayer submission | `prayer_requests`, `church_id`, privacy and status fields | Church-Admin content manager; member/public visibility is separately constrained |
+| Authenticated counseling appointment | `counseling_appointments` | Requester and Church Admin; server RPC sends notifications only to active Church Admin accounts |
+| General church inbox inquiry | `inbox` | Church Admin / platform admin; member insertion is scoped to their assigned church |
+| Ministry requests | `ministry_requests` | No `church_id` column and no RLS policies in the inspected Staging schema; do not use this as a new pastor queue without a separate data/access review |
+
+### Specific counseling mismatch
+
+The `counseling.html` page is titled **Schedule Counseling with the Pastor**, but the `submit_counseling_appointment` server RPC currently:
+1. derives the member's church from the authenticated profile;
+2. inserts the appointment without persisting a `church_id` column on the appointment row; and
+3. sends the notification only to active, unblocked `church_admin` profiles for that church.
+
+This is a direct reason counseling requests do not currently reach pastors. A safe change must persist or securely derive the church scope for each appointment and add pastor-specific authorization before the pastoral queue can read it.
+
+## 4. Recommended first routing policy
+
+Church Admins retain church-level oversight. Assigned pastoral accounts receive and manage the request types that need pastoral response. If a church has not configured an eligible pastor for a request type, the request remains in the Church Admin queue and is clearly marked as **Awaiting pastoral assignment** rather than being lost.
+
+| Request type | Default recipient | Church Admin oversight |
+|---|---|---|
+| Learn about Christ / new believer connection | Assigned Pastor(s) | Yes |
+| Prayer & Spiritual Guidance | Assigned Pastor(s) | Yes |
+| Public prayer requests | Pastor(s) explicitly assigned to prayer requests | Yes, subject to request privacy |
+| Counseling appointments | Assigned Pastor(s) | Yes, with confidential-access controls |
+| Church Membership / joining | Church Admin / membership team | Yes |
+| General public church enquiry | Church Admin | Yes |
+| Giving, receipts and payment questions | Finance role / designated finance user | Yes |
+
+These are proposed initial defaults for review; they are not active database routing rules yet.
+
+## 5. Proposed implementation design
+
+### A. Keep account identity authoritative
+
+Use the existing `profiles.id`, `profiles.church_id`, `profiles.role`, `profiles.status` and `profiles.is_blocked` fields to authenticate pastoral users. A person shown in `church_leaders` does not receive account access through their public card.
+
+The church leadership administration UI should make it possible to:
+- identify an existing active member profile;
+- appoint that profile as Pastor using the existing role-management RPC;
+- associate the account with a public leadership card only after the church verifies that the person and account match; and
+- revoke the role or routing assignment when the person leaves the leadership team.
+
+### B. Explicit route configuration
+
+Add a church-scoped request-routing table managed only by an authorised Church Admin through a validated server-side RPC. It should map a request type to one or more active profile IDs in the same church and record who changed the route and when.
+
+A route must validate that:
+- the church is approved;
+- the actor is an active, unblocked Church Admin for that church (or platform Super Admin);
+- each recipient has an active, unblocked profile in the same church;
+- recipients have an allowed role for that request type; and
+- a disabled or removed route cannot continue granting access.
+
+### C. Snapshot assignments and notifications
+
+When a request is created, a server-side trigger or SECURITY DEFINER workflow should snapshot the selected recipients into a request-assignment table and create notifications for those users. This preserves who was responsible for a request if the church later changes its routing settings.
+
+Public/anonymous request forms must never receive direct permission to insert into `notifications` or assignment tables. Recipient selection must happen in the trusted database path, not in browser-supplied user IDs.
+
+### D. Separate pastor permissions from Church Admin permissions
+
+Add dedicated helper functions such as `can_view_assigned_church_request(church_id, request_type, request_id)`. Do not add `pastor` to the broad `can_manage_church_content` function.
+
+Pastors should be able to:
+- view only the request categories assigned to them;
+- view only requests in their own church;
+- see sensitive prayer/counseling content only when explicitly assigned and permitted by the request privacy rules; and
+- update only the limited pastoral workflow statuses permitted for that request type.
+
+Pastors should not automatically gain access to billing, finance settings, church approvals, member role management, general content administration or unrelated church records. Church Admin oversight remains governed by the existing permission model.
+
+### E. Pastor / Leadership Inbox UI
+
+Create a dedicated Leadership Inbox for `pastor` accounts instead of sending pastors to the full Admin Panel. It should display separate queues for prayer/spiritual guidance, counseling and other explicitly assigned categories, with church identity and request status visible.
+
+The Admin Panel should provide a Church Leadership & Request Routing section where Church Admins can appoint pastors and assign request categories to specific pastoral accounts. A change log should record assignments and route changes.
+
+## 6. Migration and rollout sequence
+
+1. Prepare a migration adding church-scoped request routing and request assignment history. Add `church_id` to `counseling_appointments` and backfill it from each appointment owner's profile, checking for orphaned or inconsistent rows before enforcing the relationship.
+2. Add SECURITY DEFINER validation functions and narrowly scoped RLS policies for assigned pastors. Keep Church Admin policies intact.
+3. Add trusted insert workflows for request assignment and recipient notification. Ensure requests without a route remain visible to the Church Admin fallback queue.
+4. Add Church Admin routing controls and the dedicated Pastor Leadership Inbox.
+5. Test role assignment, cross-church denial, unassigned requests, multiple pastors, route revocation, private prayer requests, counseling confidentiality and status changes on a disposable database.
+6. Apply to Staging only after migration review, then use test church accounts before Production consideration.
+
+## 7. Current safety status
+
+- No Staging database rows, roles, grants, policies or migrations were changed during this leadership review.
+- No actual user has been appointed as a Pastor.
+- No request has been rerouted yet.
+- The public donor navigation change is frontend-only and is covered by a new static regression test.
+- Production remains untouched.
