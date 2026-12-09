@@ -319,10 +319,7 @@ DROP POLICY IF EXISTS church_request_assignments_assigned_or_admin_read
 CREATE POLICY church_request_assignments_assigned_or_admin_read
     ON public.church_request_assignments
     FOR SELECT TO authenticated
-    USING (
-        recipient_profile_id = (SELECT auth.uid())
-        OR public.can_manage_church_content(church_id)
-    );
+    USING (public.can_manage_church_content(church_id));
 
 DROP POLICY IF EXISTS church_request_route_audit_admin_read
     ON public.church_request_route_audit;
@@ -457,6 +454,23 @@ ALTER FUNCTION public.can_view_assigned_church_request(uuid, text, uuid)
 REVOKE ALL ON FUNCTION public.can_view_assigned_church_request(uuid, text, uuid)
     FROM PUBLIC, anon, authenticated, service_role;
 
+-- Re-open assignment metadata only while the authenticated recipient remains
+-- an eligible, active Pastor/Deacon with a valid request assignment.
+DROP POLICY IF EXISTS church_request_assignments_assigned_or_admin_read
+    ON public.church_request_assignments;
+CREATE POLICY church_request_assignments_assigned_or_admin_read
+    ON public.church_request_assignments
+    FOR SELECT TO authenticated
+    USING (
+        public.can_manage_church_content(church_id)
+        OR (
+            recipient_profile_id = (SELECT auth.uid())
+            AND public.can_view_assigned_church_request(
+                church_id, request_type, request_id
+            )
+        )
+    );
+
 -- -------------------------------------------------------------------------
 -- 5. Route configuration RPCs. The active Church Admin of the approved
 -- church controls Pastor/Deacon routes. Only Pastors may receive counseling.
@@ -527,6 +541,11 @@ BEGIN
        AND p.church_id = p_church_id
        AND p.status = 'active'
        AND COALESCE(p.is_blocked, false) IS FALSE
+       AND (
+           (r.request_type = 'counseling' AND p.role = 'pastor')
+           OR
+           (r.request_type <> 'counseling' AND p.role IN ('pastor', 'deacon'))
+       )
      ORDER BY r.request_type, p.full_name NULLS LAST;
 END;
 $function$;
@@ -603,6 +622,20 @@ BEGIN
       FROM public.church_request_routes AS r
      WHERE r.church_id = p_church_id
        AND r.request_type = p_request_type;
+
+    -- Revoke outstanding assignments for recipients removed from this route.
+    -- Completed/closed history is retained; retained recipients keep their
+    -- existing assignments.
+    UPDATE public.church_request_assignments AS a
+       SET assignment_status = 'closed'
+     WHERE a.church_id = p_church_id
+       AND a.request_type = p_request_type
+       AND a.assignment_status IN ('assigned', 'contacted')
+       AND NOT (
+           a.recipient_profile_id = ANY(
+               COALESCE(p_recipient_profile_ids, ARRAY[]::uuid[])
+           )
+       );
 
     DELETE FROM public.church_request_routes
      WHERE church_id = p_church_id
@@ -744,25 +777,28 @@ BEGIN
         GET DIAGNOSTICS v_count = ROW_COUNT;
     END IF;
 
-    IF v_count = 0 THEN
-        INSERT INTO public.notifications (
-            user_id, title, message, is_read, type, actor_id, church_id, link
-        )
-        SELECT
-            admin_profile.id,
-            'New church connection request',
-            'A new church connection or membership request is awaiting review.',
-            false,
-            'church_request',
-            NULL,
-            NEW.church_id,
-            '/admin.html'
-        FROM public.profiles AS admin_profile
-        WHERE admin_profile.church_id = NEW.church_id
-          AND admin_profile.role = 'church_admin'
-          AND admin_profile.status = 'active'
-          AND COALESCE(admin_profile.is_blocked, false) IS FALSE;
-    END IF;
+    -- Church Admins retain oversight and receive a notice whether or not
+    -- the pastoral route has eligible recipients.
+    INSERT INTO public.notifications (
+        user_id, title, message, is_read, type, actor_id, church_id, link
+    )
+    SELECT
+        admin_profile.id,
+        'New church connection request',
+        CASE WHEN v_count = 0
+            THEN 'A new church connection or membership request is awaiting Admin review. No eligible pastoral recipient is configured.'
+            ELSE 'A new church request has also been assigned to the appointed leadership team. It remains in the Admin oversight queue.'
+        END,
+        false,
+        'church_request',
+        NULL,
+        NEW.church_id,
+        '/admin.html'
+    FROM public.profiles AS admin_profile
+    WHERE admin_profile.church_id = NEW.church_id
+      AND admin_profile.role = 'church_admin'
+      AND admin_profile.status = 'active'
+      AND COALESCE(admin_profile.is_blocked, false) IS FALSE;
 
     RETURN NEW;
 END;
@@ -822,25 +858,28 @@ BEGIN
 
     GET DIAGNOSTICS v_count = ROW_COUNT;
 
-    IF v_count = 0 THEN
-        INSERT INTO public.notifications (
-            user_id, title, message, is_read, type, actor_id, church_id, link
-        )
-        SELECT
-            admin_profile.id,
-            'New church prayer request',
-            'A new prayer request is awaiting church review.',
-            false,
-            'church_request',
-            NEW.user_id,
-            NEW.church_id,
-            '/admin.html'
-        FROM public.profiles AS admin_profile
-        WHERE admin_profile.church_id = NEW.church_id
-          AND admin_profile.role = 'church_admin'
-          AND admin_profile.status = 'active'
-          AND COALESCE(admin_profile.is_blocked, false) IS FALSE;
-    END IF;
+    -- Church Admins retain oversight and receive a notice whether or not
+    -- the pastoral route has eligible recipients.
+    INSERT INTO public.notifications (
+        user_id, title, message, is_read, type, actor_id, church_id, link
+    )
+    SELECT
+        admin_profile.id,
+        'New church prayer request',
+        CASE WHEN v_count = 0
+            THEN 'A new prayer request is awaiting Admin review. No eligible pastoral recipient is configured.'
+            ELSE 'A new prayer request has also been assigned to the appointed leadership team. It remains in the Admin oversight queue.'
+        END,
+        false,
+        'church_request',
+        NEW.user_id,
+        NEW.church_id,
+        '/admin.html'
+    FROM public.profiles AS admin_profile
+    WHERE admin_profile.church_id = NEW.church_id
+      AND admin_profile.role = 'church_admin'
+      AND admin_profile.status = 'active'
+      AND COALESCE(admin_profile.is_blocked, false) IS FALSE;
 
     RETURN NEW;
 END;
