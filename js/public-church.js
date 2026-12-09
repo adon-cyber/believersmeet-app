@@ -698,10 +698,7 @@ const { error } = await publicSupabase.from('prayer_requests').insert({
     church_id: currentChurchId,
     full_name: fullName,
     contact_info: contactInfo || null,
-    prayer_request: prayerRequestText,
-    status: 'pending',
-    is_private: false,
-    is_testimony: false
+    prayer_request: prayerRequestText
 });
 
             if (error) throw error;
