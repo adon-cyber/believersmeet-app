@@ -532,7 +532,8 @@ async function loadPendingChurches() {
         renderPendingChurchesTable(pendingChurchesData);
 
         // Also fetch stats using RPC
-        const { data: stats, error: statsError } = await window.sbClient.rpc('get_super_admin_church_stats');
+        const { data: statsData, error: statsError } = await window.sbClient.rpc('get_super_admin_church_stats');
+        const stats = Array.isArray(statsData) ? statsData[0] : statsData;
         if (!statsError && stats) {
             if (stats.total_churches !== undefined) {
                 const statChurchesEl = document.getElementById('stat-total-churches');
@@ -727,6 +728,15 @@ async function openChurchReviewModal(churchId) {
 }
 
 async function openChurchApplicationDocument(documentId) {
+    // Open synchronously within the click gesture. Opening only after the
+    // signed-URL request completes can be blocked by browser popup protection.
+    const documentTab = window.open('about:blank', '_blank');
+    if (!documentTab) {
+        showNotification('Allow pop-ups for this site to open the supporting document.', 'error');
+        return;
+    }
+    documentTab.opener = null;
+
     try {
         const { data: documentRecord, error } = await window.sbClient
             .from('church_application_documents')
@@ -741,8 +751,9 @@ async function openChurchApplicationDocument(documentId) {
             .createSignedUrl(documentRecord.storage_path, 300);
         if (signedError) throw signedError;
         if (!data?.signedUrl) throw new Error('A secure document link was not returned.');
-        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+        documentTab.location.href = data.signedUrl;
     } catch (error) {
+        documentTab.close();
         showNotification(error.message || 'The supporting document could not be opened.', 'error');
     }
 }
