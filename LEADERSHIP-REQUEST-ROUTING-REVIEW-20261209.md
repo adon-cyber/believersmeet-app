@@ -5,6 +5,8 @@
 **Repository branch:** `work/staging-main-integration-public-church-20261209`  
 **Pull request:** [#12 – Staging review: Public Church, giving, legal and navigation hardening](https://github.com/adon-cyber/believersmeet-app/pull/12)
 
+> **Timeline note:** Sections 2–5 describe the baseline gaps discovered before the Pastor/Deacon routing implementation. They are historical findings, not the current live state. The implemented state and current Staging verification are recorded in “Implementation and Staging reconciliation” and “Final reconciliation” below.
+
 ## 1. Public donor checkout navigation
 
 ### Finding
@@ -43,7 +45,7 @@ The public `church_leaders` table contains:
 - `image_url`
 - `created_at`
 
-It does not contain a `profile_id` or `user_id`. It is therefore a public leadership-card/display table, not an authenticated leadership assignment table. A public card labelled Pastor must not be treated as proof that the displayed person has a BelieversMeet account or permission to view private requests.
+At the time of this baseline review, it did not contain a `profile_id` or `user_id`; it was only a public display table. The subsequent Staging migration adds a `profile_id` foreign key to `profiles.id` and a unique index for `(church_id, profile_id)`. The current public renderer selects only display-safe fields, and anonymous users cannot read `profile_id`. A public card still does not grant request access; only the authenticated role and explicit route assignment do.
 
 There is also a `church_document_leaders` assignment table, but it is scoped to important-document access; it is not a general pastoral request-routing mechanism.
 
@@ -90,19 +92,13 @@ Church Admins retain church-level oversight. Assigned pastoral accounts receive 
 | General public church enquiry | Church Admin | Yes |
 | Giving, receipts and payment questions | Finance role / designated finance user | Yes |
 
-These are proposed initial defaults for review; they are not active database routing rules yet.
+The routing implementation now supports these request categories. Routes are intentionally empty by default until a Church Admin explicitly selects eligible same-church recipients.
 
 ## 5. Proposed implementation design
 
 ### A. Keep account identity authoritative
 
-Use the existing `profiles.id`, `profiles.church_id`, `profiles.role`, `profiles.status` and `profiles.is_blocked` fields to authenticate pastoral users. A person shown in `church_leaders` does not receive account access through their public card.
-
-The church leadership administration UI should make it possible to:
-- identify an existing active member profile;
-- appoint that profile as Pastor using the existing role-management RPC;
-- associate the account with a public leadership card only after the church verifies that the person and account match; and
-- revoke the role or routing assignment when the person leaves the leadership team.
+Use the existing `profiles.id`, `profiles.church_id`, `profiles.role`, `profiles.status` and `profiles.is_blocked` fields to authenticate pastoral users. The current Church Admin UI appoints existing eligible member profiles as Pastor or Deacon through the protected role RPC and links published public leadership cards to that same profile ID. A card never grants inbox access. Demotion, blocking, deactivation or movement to another church removes public listing eligibility, disables invalid routes and closes outstanding assignments.
 
 ### B. Explicit route configuration
 
@@ -192,9 +188,9 @@ If no eligible Pastor/Deacon is configured for a pastoral category, the new requ
 
 - GitHub Actions on the latest branch head: **61 tests passed, 0 failed**.
 - Migration compiled on disposable Neon branch `bm-leadership-routing-validation-v3-20261209`; the compile copy omitted only the Supabase-specific database-owner guard and function ownership statements because Neon connects as its database owner. The committed Supabase migration remains unchanged and retains the `postgres` preflight.
-- A synthetic Auth-account runtime simulation was blocked by the database tool's safety checks. It was not bypassed; therefore full role assignment and request-routing runtime behavior still requires manual Staging verification after the migration is applied.
-- The disposable Neon replay schema contains an additional profile-to-public-leadership sync trigger and `church_leaders.profile_id` column that are not present in current Staging. Those replay-only objects were not relied on for this migration; public leadership-card/account linking remains a distinct follow-up.
-- **No live Staging Supabase migration, role assignment, request route or test record has been applied. Production remains untouched.**
+- A subsequent rollback-only Staging integration transaction exercised temporary Pastor/Deacon assignments, request creation, route matching, inbox retrieval, request-status updates and counseling approval/denial. It was rolled back completely. Interactive browser verification with dedicated approved test accounts remains outstanding.
+- The current Staging schema now includes `church_leaders.profile_id` and the leadership-profile eligibility sync trigger. Read-only permission checks confirmed anonymous users cannot select `profile_id`, while the public page can still read the display-safe columns. These are live Staging objects, not Neon-only replay objects.
+- The routing and privacy migrations are already applied to Staging; this review did not apply them again. No real member was promoted, no permanent route was configured and no new synthetic request data was retained. Production remains untouched.
 
 
 ## Implementation and Staging reconciliation – 9 December 2026
@@ -231,7 +227,7 @@ Church Admins receive oversight notices even when a pastoral route is configured
 
 ### Staging database state
 
-The live Staging migration ledger already contains `20261209080507 church_pastor_deacon_request_routing`, and read-only inspection confirms the core routing schema, functions, triggers and RLS policies exist. The current repository work branch does not contain the original 080507 SQL file; a later idempotent canonical/forward migration is included at `20261209080507_church_pastor_deacon_request_routing.sql`. This repository/database migration-history mismatch needs reconciliation during PR review.
+The live Staging migration ledger contains version `20261209080507` named `church_pastor_deacon_request_routing`, and the current work branch contains the canonical source file `supabase/migrations/20261209080507_church_pastor_deacon_request_routing.sql`. The public-leader privacy migrations are aligned to ledger versions `20261209081434` and `20261209081535`. The earlier repository/database migration-history mismatch is resolved; do not reapply these versions to Staging.
 
 Current Staging counts are zero for Pastor profiles, Deacon profiles, configured routes, request assignments, route audit rows and profile-linked public leadership cards. Therefore the new pages are ready for setup, but no real leader has been appointed and no request category is actively assigned. No Staging database migration was reapplied and no profile/request data was changed in this follow-up.
 
@@ -290,3 +286,12 @@ The live Staging `church_leaders` table originally granted anonymous table-wide 
 The Public Church leadership query now explicitly selects only the display-safe columns, and a regression test enforces this. The latest GitHub Actions run #144 passed **63/63 tests**: https://github.com/adon-cyber/believersmeet-app/actions/runs/48259494597.
 
 **Preview caveat:** the latest available READY Preview predates this last JavaScript query update. Vercel's daily deployment-creation limit has been reached, so the refreshed frontend cannot be deployed until the limit resets. The database grant is already tightened on Staging. Do not use the old Preview to judge public leadership-card rendering until the newer frontend is deployed; the source and CI test are correct.
+
+## Final reconciliation – 9 December 2026
+
+- Live Staging contains the matching migration versions `20261209080507`, `20261209081434` and `20261209081535`; the canonical source files are present on the integration branch.
+- Verified Staging counts remain 0 Pastor profiles, 0 Deacon profiles, 0 configured routes, 0 request assignments and 0 linked public leadership cards. No leader assignment or route setup has been performed on a real account as part of this review.
+- Anonymous users cannot select `church_leaders.profile_id`; the public view reads only display-safe columns. The role/assignment RPCs enforce authenticated, same-church eligibility and Pastor/Deacon inbox access remains assignment-scoped.
+- The current PR-head GitHub Actions run is successful. The latest READY Preview is [the Staging integration Preview](https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app); its frontend is the same as the current PR because later commits only changed documentation, migration-file alignment and tests.
+- A Church Admin must still complete the real browser acceptance test using approved Staging test accounts. Do not use real private prayer/counseling submissions or Production accounts for this test.
+- The main consolidated audit, including cross-system risks and remaining payment, event, browser and legal acceptance checks, is maintained in [SYSTEM-REVIEW-20261209.md](SYSTEM-REVIEW-20261209.md).
