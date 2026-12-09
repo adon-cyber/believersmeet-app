@@ -151,3 +151,49 @@ Under Uganda’s Data Protection and Privacy Act, the notice must accurately exp
 7. Promote only after explicit owner approval.
 
 **This register does not authorise Production deployment.**
+
+## 8. Church registration and Super Admin approval channel — 9 December 2026
+
+**Staging source merge:** `ae7072728337993c54f01d4d46498d9102e1f8d8`  
+**Merged PR:** [#26 — Complete church registration and Super Admin approval workflow](https://github.com/adon-cyber/believersmeet-app/pull/26)  
+**Staging CI:** [Run 48307363710](https://github.com/adon-cyber/believersmeet-app/actions/runs/48307363710) — passed.
+
+### Implemented and applied to Staging
+
+- Church registration now collects a required, reachable Church Admin contact number and saves it on the applicant profile through the server-side registration/resubmission RPC.
+- Registration accepts optional church registration evidence, an authorisation/leadership letter or other supporting evidence.
+- Evidence is stored in a dedicated private Storage bucket, restricted to PDF/JPG/PNG/WebP files up to 5 MB. Applicants can access only their own application evidence; Super Admin reviewers can access evidence through short-lived signed links.
+- Super Admin queue now uses `list_church_applications_v2()` and displays the applicant's name, email, phone, profile state, verification flag, country/currency, latest submission time, supporting evidence and application status history.
+- Super Admin can approve, reject or request changes. Rejection/request-changes feedback is required and bounded to 10–1,000 characters.
+- Each decision writes an in-app notification for the applicant in the same transaction as the status change. The existing church status-history trigger records the decision/feedback transition.
+- Approval preserves the existing automatic first Church Admin assignment, starts the 60-day trial and creates/updates the church subscription from the enabled price catalogue.
+- The application result and applicant status APIs no longer expose the church join code before approval. The status page releases it only after the application is approved.
+- The earlier church-registration pricing lookup race fix is included: the form waits for its in-flight pricing lookup rather than failing when the user proceeds quickly.
+- A follow-up migration explicitly qualifies Storage object paths in the nested church lookup; live-policy inspection confirms the policy now references the uploaded object path instead of the church name.
+
+### Staging database migrations
+
+| Version | Migration | State |
+|---|---|---|
+| 20261209124600 | complete_church_application_review_workflow | Applied |
+| 20261209125528 | fix_church_application_document_storage_path_scope | Applied |
+
+Live Staging checks confirmed the new private bucket is not public, new review/document RPCs are not executable by `anon`, and the critical Supabase security advisor returned no findings. The remaining authenticated-executable SECURITY DEFINER lint warnings are expected to include guarded RPCs and still require the existing function-by-function review; no blanket grants or revocations were made.
+
+### Remaining acceptance gates — not yet browser-passed
+
+1. Submit a new Staging application with a valid applicant phone and an optional supporting document. Confirm the application remains pending and no join code is shown.
+2. Sign in as Super Admin, open the queue, confirm applicant details and latest submission time, and open the private supporting document.
+3. Request changes with meaningful feedback. Confirm the applicant receives an in-app notification and sees the exact feedback on the status page.
+4. Sign back in as the applicant, attach or replace evidence, resubmit, and confirm the queue's latest submission time/history changes.
+5. Approve the application. Confirm the applicant becomes the first Church Admin, the 60-day trial/subscription is created, the applicant receives an approval notification, and the join code appears only after approval.
+6. Test rejection with a meaningful reason, confirm the applicant notification/status message, and verify the resubmission path.
+7. Test negative permissions: a different member must not read the evidence or application details, and an authenticated non-Super-Admin must not read the Super Admin review queue or execute decisions.
+
+### Deployment status and environment boundary
+
+- GitHub Staging source is now at `ae7072728337993c54f01d4d46498d9102e1f8d8`.
+- The latest recorded READY Vercel deployment attached to the `staging` branch still serves older commit `d22cf3eb4cd3d36b2db141f3f964ab571f16c371`.
+- The latest READY branch Preview for this work served commit `0971044f9c76e2fa18b37ba868ca555816703072` and its build logs confirmed the Staging Supabase project `namosoubpvwbspuczzqj`; it is still not the exact merged Staging SHA.
+- Vercel is reporting `api-deployments-free-per-day`, so the current merged Staging source has not yet been deployed as a fresh READY deployment. Do not mark the browser acceptance gates above passed using an older Preview.
+- Production main, Production Supabase, Production Edge Functions, Production Vercel deployment/environment variables, Pesapal production configuration and Production user data remain untouched.
