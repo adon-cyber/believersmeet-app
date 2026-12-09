@@ -97,6 +97,15 @@ test('member and church registration require acceptance of the Terms of Use', ()
   assert.match(church, /Please read and accept the BelieversMeet Terms of Use/);
 });
 
+test('the shared footer exposes the Terms of Use across pages and trial-expiry support is BelieversMeet-owned', () => {
+  const sharedFooter = read('js/footer.js');
+  const expiry = read('subscription-expired.html');
+  assert.match(sharedFooter, /href="terms-of-use\.html"/);
+  assert.match(expiry, /mailto:adoniakasango@gmail\.com/);
+  assert.doesNotMatch(expiry, /reostec/i);
+  assert.match(expiry, /href="terms-of-use\.html"/);
+});
+
 test('developer profile no longer contains unrelated company references and homepage contact details use Uganda numbers', () => {
   const about = read('about-developer.html');
   const home = read('index.html');
