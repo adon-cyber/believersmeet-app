@@ -76,16 +76,17 @@ test('Super Admin queue displays real applicant contact and supporting evidence'
   assert.match(html, /Last Submitted/);
 });
 
-test('approval sends a notification and activates the applicant as first Church Admin', () => {
-  const migration = read('supabase/migrations/20261209124600_complete_church_application_review_workflow.sql');
+test('approval sends a notification and activates the applicant as first Church Admin using the installed helper signature', () => {
+  const migration = read('supabase/migrations/20261209131714_fix_church_approval_role_assignment.sql');
   const approval = migration.slice(
     migration.indexOf('CREATE OR REPLACE FUNCTION public.approve_church_application'),
-    migration.indexOf('CREATE OR REPLACE FUNCTION public.reject_church_application')
+    migration.indexOf('$function$;')
   );
-  assert.match(approval, /public\.assign_profile_role\(v_applicant_id, 'church_admin', p_church_id\)/);
+  assert.match(approval, /assign_profile_role\(v_applicant_id, 'church_admin'\)/);
+  assert.doesNotMatch(approval, /assign_profile_role\(v_applicant_id, 'church_admin', p_church_id\)/);
   assert.match(approval, /INTERVAL '60 days'/);
-  assert.match(approval, /INSERT INTO public\.church_subscriptions/);
-  assert.match(approval, /INSERT INTO public\.notifications/);
+  assert.match(approval, /INSERT INTO public.church_subscriptions/);
+  assert.match(approval, /INSERT INTO public.notifications/);
   assert.match(approval, /'Church application approved'/);
 });
 
@@ -130,4 +131,23 @@ test('modified registration and status inline controllers parse as JavaScript', 
       if (match[1].trim()) assert.doesNotThrow(() => new vm.Script(match[1]), file + ' inline script should parse');
     }
   }
+});
+
+test('Super Admin summary handles the table-shaped stats RPC response', () => {
+  const js = read('js/super-admin.js');
+  assert.match(js, /const \{ data: statsData, error: statsError \} = await window\.sbClient\.rpc\('get_super_admin_church_stats'\)/);
+  assert.match(js, /const stats = Array\.isArray\(statsData\) \? statsData\[0\] : statsData/);
+});
+
+test('Super Admin and applicant evidence viewers open a tab before awaiting the signed URL', () => {
+  const admin = read('js/super-admin.js');
+  const applicant = read('church-status.html');
+  const adminStart = admin.indexOf('async function openChurchApplicationDocument');
+  const adminOpen = admin.indexOf("const documentTab = window.open('about:blank', '_blank')", adminStart);
+  const adminSigned = admin.indexOf('createSignedUrl(documentRecord.storage_path, 300)', adminStart);
+  assert.ok(adminOpen >= 0 && adminSigned > adminOpen, 'Super Admin opens the tab synchronously before fetching its signed URL');
+
+  const applicantOpen = applicant.indexOf("const documentTab = window.open('about:blank', '_blank')");
+  const applicantSigned = applicant.indexOf('createSignedUrl(documentRecord.storage_path, 300)', applicantOpen);
+  assert.ok(applicantOpen >= 0 && applicantSigned > applicantOpen, 'Applicant opens the tab synchronously before fetching its signed URL');
 });

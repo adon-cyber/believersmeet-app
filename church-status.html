@@ -383,6 +383,14 @@
                 openButton.className = 'shrink-0 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:text-indigo-300';
                 openButton.textContent = 'Open securely';
                 openButton.addEventListener('click', async () => {
+                    // Preserve the user's click gesture so the browser allows the
+                    // secure document tab to open after the signed URL is fetched.
+                    const documentTab = window.open('about:blank', '_blank');
+                    if (!documentTab) {
+                        showStatusError('Allow pop-ups for this site to open the supporting document.');
+                        return;
+                    }
+                    documentTab.opener = null;
                     openButton.disabled = true;
                     openButton.textContent = 'Preparing link…';
                     try {
@@ -391,8 +399,9 @@
                             .createSignedUrl(documentRecord.storage_path, 300);
                         if (signedError) throw signedError;
                         if (!signed?.signedUrl) throw new Error('A secure document link was not returned.');
-                        window.open(signed.signedUrl, '_blank', 'noopener,noreferrer');
+                        documentTab.location.href = signed.signedUrl;
                     } catch (openError) {
+                        documentTab.close();
                         showStatusError(openError.message || 'This document could not be opened.');
                     } finally {
                         openButton.disabled = false;
