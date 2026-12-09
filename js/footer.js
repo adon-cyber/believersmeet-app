@@ -21,6 +21,7 @@
                         <div class="flex flex-col items-center md:items-end space-y-2 text-sm">
                             <div class="flex items-center space-x-4">
                                 <a href="about-developer.html" class="text-slate-400 hover:text-blue-400 transition text-xs sm:text-sm underline">About Developer</a>
+                                <a href="terms-of-use.html" class="text-slate-400 hover:text-blue-400 transition text-xs sm:text-sm underline">Terms of Use</a>
                                 <a href="mailto:adoniakasango@gmail.com" class="text-slate-400 hover:text-white transition text-xs sm:text-sm">Support</a>
                             </div>
                             <div class="flex items-center space-x-3 text-slate-400 pt-1">
@@ -36,7 +37,7 @@
 
                     <!-- Bottom Bar: Standardized Copyright Row -->
                     <div class="border-t border-slate-800/80 pt-6 text-center text-xs text-slate-500 space-y-1">
-                        <p>&copy; 2026 BelieversMeet. All rights reserved.</p>
+                        <p>&copy; ${new Date().getFullYear()} BelieversMeet. All rights reserved.</p>
                         <p>Building and strengthening faith communities together.</p>
                     </div>
                 </div>
