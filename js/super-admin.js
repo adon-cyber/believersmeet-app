@@ -507,6 +507,7 @@ async function loadPendingChurches() {
             address: c.church_address,
             description: c.church_description,
             registered_at: c.registered_at,
+            created_at: c.registered_at,
             submitted_at: c.submitted_at,
             status: c.application_status,
             subscription_status: c.subscription_status,
@@ -676,8 +677,8 @@ async function openChurchReviewModal(churchId) {
 
                 <div class="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl text-sm">
                     <div>
-                        <span class="block text-xs font-semibold text-gray-400 uppercase">Join Code / ID</span>
-                        <span class="font-bold text-gray-800">${escapeHTML(church.join_code || church.code || 'Auto-generated on approval')}</span>
+                        <span class="block text-xs font-semibold text-gray-400 uppercase">Join Code</span>
+                        <span class="font-bold text-gray-800">Released only after approval</span>
                     </div>
                     <div>
                         <span class="block text-xs font-semibold text-gray-400 uppercase">Registration Date</span>
