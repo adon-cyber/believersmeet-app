@@ -368,3 +368,8 @@ The following work is now consolidated in Staging:
 - Singles discovery remains disabled until final consent documents are approved. The Terms of Use and Privacy Notice still require qualified Ugandan legal review and completion of the legal entity/DPO/retention placeholders.
 
 **Release decision:** Staging is consolidated and automated checks are green. It is ready for controlled browser acceptance, not yet a blanket Production promotion. Keep Production isolated until the manual checks, legal review, Vercel fresh deployment and Production database-connector access are resolved.
+
+
+## Current release readiness register — 9 December 2026
+
+The authoritative status snapshot is maintained in RELEASE-READINESS-REGISTER-20261209.md. It supersedes earlier statements in this historical review where the branch SHA, applied migration count, Singles Corner status, RLS warning counts or deployment state differ. Read that register before any Production decision.
