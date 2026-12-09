@@ -522,6 +522,10 @@ BEGIN
        AND NEW.church_id IS NOT NULL
        AND NEW.status = 'active'
        AND COALESCE(NEW.is_blocked, false) IS FALSE THEN
+        DELETE FROM public.church_leaders
+         WHERE profile_id = NEW.id
+           AND church_id IS DISTINCT FROM NEW.church_id;
+
         UPDATE public.church_leaders AS l
            SET name = COALESCE(NULLIF(pg_catalog.btrim(NEW.full_name), ''), l.name),
                role = CASE NEW.role
