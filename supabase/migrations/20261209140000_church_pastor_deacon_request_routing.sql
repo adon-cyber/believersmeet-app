@@ -18,6 +18,7 @@ BEGIN
        OR pg_catalog.to_regclass('public.conversion_requests') IS NULL
        OR pg_catalog.to_regclass('public.prayer_requests') IS NULL
        OR pg_catalog.to_regclass('public.counseling_appointments') IS NULL
+       OR pg_catalog.to_regclass('public.church_leaders') IS NULL
        OR pg_catalog.to_regclass('public.notifications') IS NULL THEN
         RAISE EXCEPTION 'Required church, profile and request tables are missing.';
     END IF;
@@ -28,6 +29,36 @@ BEGIN
     END IF;
 END;
 $preflight$;
+
+-- -------------------------------------------------------------------------
+-- 0. Link public leadership cards to real, appointed profile accounts.
+-- The display table remains public-readable through its existing approved-
+-- church policy, but publication can only be managed by the Church Admin.
+-- Legacy unlinked cards are preserved.
+-- -------------------------------------------------------------------------
+
+ALTER TABLE public.church_leaders
+    ADD COLUMN IF NOT EXISTS profile_id uuid;
+
+DO $leader_profile_fk$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_constraint
+         WHERE conrelid = 'public.church_leaders'::regclass
+           AND conname = 'church_leaders_profile_id_fkey'
+    ) THEN
+        ALTER TABLE public.church_leaders
+            ADD CONSTRAINT church_leaders_profile_id_fkey
+            FOREIGN KEY (profile_id) REFERENCES public.profiles(id)
+            ON DELETE SET NULL;
+    END IF;
+END;
+$leader_profile_fk$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS church_leaders_church_profile_uk
+    ON public.church_leaders (church_id, profile_id)
+    WHERE profile_id IS NOT NULL;
 
 -- -------------------------------------------------------------------------
 -- 1. Persist the church scope on counseling requests.
@@ -1167,6 +1198,135 @@ END;
 $function$;
 
 -- -------------------------------------------------------------------------
+-- 8A. Church Admin publication controls for the public leadership board.
+-- A public card can only be created for an active, appointed Pastor/Deacon
+-- profile in the same church. Display name and title are taken from profiles.
+-- -------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.get_church_leadership_board_roster(
+    p_church_id uuid
+)
+RETURNS TABLE (
+    profile_id uuid,
+    full_name text,
+    role text,
+    is_listed boolean,
+    bio text,
+    image_url text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF p_church_id IS NULL
+       OR NOT public.can_manage_church_content(p_church_id) THEN
+        RAISE EXCEPTION 'Only the Church Admin may manage this church leadership board.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        p.id,
+        p.full_name::text,
+        p.role::text,
+        (l.id IS NOT NULL),
+        l.bio,
+        l.image_url
+    FROM public.profiles AS p
+    LEFT JOIN public.church_leaders AS l
+      ON l.church_id = p_church_id
+     AND l.profile_id = p.id
+    WHERE p.church_id = p_church_id
+      AND p.role IN ('pastor', 'deacon')
+      AND p.status = 'active'
+      AND COALESCE(p.is_blocked, false) IS FALSE
+    ORDER BY
+        CASE p.role WHEN 'pastor' THEN 1 ELSE 2 END,
+        p.full_name NULLS LAST,
+        p.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.set_church_leadership_board_listing(
+    p_church_id uuid,
+    p_profile_id uuid,
+    p_is_published boolean
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_full_name text;
+    v_role text;
+BEGIN
+    IF p_church_id IS NULL
+       OR p_profile_id IS NULL
+       OR p_is_published IS NULL THEN
+        RAISE EXCEPTION 'Church, appointed leader and publication choice are required.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF NOT public.can_manage_church_content(p_church_id) THEN
+        RAISE EXCEPTION 'Only the Church Admin may publish church leadership profiles.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT
+        NULLIF(pg_catalog.btrim(p.full_name), ''),
+        p.role
+      INTO v_full_name, v_role
+      FROM public.profiles AS p
+     WHERE p.id = p_profile_id
+       AND p.church_id = p_church_id
+       AND p.role IN ('pastor', 'deacon')
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+     FOR UPDATE;
+
+    IF NOT FOUND OR v_full_name IS NULL THEN
+        RAISE EXCEPTION 'Select an active, appointed Pastor or Deacon from this church.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_is_published IS TRUE THEN
+        UPDATE public.church_leaders AS l
+           SET name = v_full_name,
+               role = CASE v_role
+                   WHEN 'pastor' THEN 'Pastor'
+                   WHEN 'deacon' THEN 'Deacon'
+               END
+         WHERE l.church_id = p_church_id
+           AND l.profile_id = p_profile_id;
+
+        IF NOT FOUND THEN
+            INSERT INTO public.church_leaders (
+                church_id, profile_id, name, role
+            )
+            VALUES (
+                p_church_id,
+                p_profile_id,
+                v_full_name,
+                CASE v_role
+                    WHEN 'pastor' THEN 'Pastor'
+                    WHEN 'deacon' THEN 'Deacon'
+                END
+            );
+        END IF;
+    ELSE
+        DELETE FROM public.church_leaders
+         WHERE church_id = p_church_id
+           AND profile_id = p_profile_id;
+    END IF;
+
+    RETURN p_is_published;
+END;
+$function$;
+
+-- -------------------------------------------------------------------------
 -- 9. Function ownership and execute grants.
 -- -------------------------------------------------------------------------
 
@@ -1175,6 +1335,8 @@ ALTER FUNCTION public.get_church_request_routes(uuid) OWNER TO postgres;
 ALTER FUNCTION public.set_church_request_routes(uuid, text, uuid[]) OWNER TO postgres;
 ALTER FUNCTION public.get_my_leadership_inbox(integer) OWNER TO postgres;
 ALTER FUNCTION public.update_my_leadership_request_status(uuid, text) OWNER TO postgres;
+ALTER FUNCTION public.get_church_leadership_board_roster(uuid) OWNER TO postgres;
+ALTER FUNCTION public.set_church_leadership_board_listing(uuid, uuid, boolean) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.get_church_request_route_roster()
     FROM PUBLIC, anon, authenticated, service_role;
@@ -1185,6 +1347,10 @@ REVOKE ALL ON FUNCTION public.set_church_request_routes(uuid, text, uuid[])
 REVOKE ALL ON FUNCTION public.get_my_leadership_inbox(integer)
     FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_my_leadership_request_status(uuid, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_church_leadership_board_roster(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.set_church_leadership_board_listing(uuid, uuid, boolean)
     FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION public.get_church_request_route_roster()
@@ -1197,6 +1363,10 @@ GRANT EXECUTE ON FUNCTION public.get_my_leadership_inbox(integer)
     TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_my_leadership_request_status(uuid, text)
     TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_church_leadership_board_roster(uuid)
+    TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_church_leadership_board_listing(uuid, uuid, boolean)
+    TO authenticated;
 
 COMMENT ON TABLE public.church_request_routes IS
     'Church Admin-managed Pastor/Deacon routing for public church connection, prayer, and counseling requests. No user role is inferred from public church_leaders cards.';
@@ -1208,5 +1378,9 @@ COMMENT ON FUNCTION public.get_my_leadership_inbox(integer) IS
     'Returns only request rows assigned to the active authenticated Pastor or Deacon in the same approved church.';
 COMMENT ON FUNCTION public.update_my_leadership_request_status(uuid, text) IS
     'Allows a Pastor or Deacon to mark their own assigned request contacted or closed; does not grant Church Admin moderation rights.';
+COMMENT ON COLUMN public.church_leaders.profile_id IS
+    'Optional link to an actual appointed Pastor or Deacon profile. NULL preserves legacy public leadership cards that are not account assignments.';
+COMMENT ON FUNCTION public.set_church_leadership_board_listing(uuid, uuid, boolean) IS
+    'Allows the Church Admin to publish/unpublish a public leadership card only for an active appointed Pastor/Deacon in that same church.';
 
 COMMIT;
