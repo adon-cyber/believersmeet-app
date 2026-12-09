@@ -279,6 +279,9 @@ function renderChurch(church, givingData = null) {
     const momoNumberEl = document.getElementById('momo-number');
     const momoNameEl = document.getElementById('momo-name');
     const momoDetailsCard = document.getElementById('momo-details-card');
+    const airtelNumberEl = document.getElementById('airtel-number');
+    const airtelNameEl = document.getElementById('airtel-name');
+    const airtelDetailsCard = document.getElementById('airtel-details-card');
     const directGivingDivider = document.getElementById('direct-giving-divider');
 
     const bankName = givingData?.bank_name || '';
@@ -287,6 +290,8 @@ function renderChurch(church, givingData = null) {
 
     const momoNumber = givingData?.momo_number || '';
     const momoRegisteredName = givingData?.momo_name || '';
+    const airtelNumber = givingData?.airtel_number || '';
+    const airtelRegisteredName = givingData?.airtel_name || '';
 
     if (bankNameEl) bankNameEl.textContent = bankName;
     if (bankAccountNameEl) bankAccountNameEl.textContent = bankAccountName;
@@ -294,6 +299,8 @@ function renderChurch(church, givingData = null) {
 
     if (momoNumberEl) momoNumberEl.textContent = momoNumber;
     if (momoNameEl) momoNameEl.textContent = momoRegisteredName;
+    if (airtelNumberEl) airtelNumberEl.textContent = airtelNumber;
+    if (airtelNameEl) airtelNameEl.textContent = airtelRegisteredName;
 
     // The public giving view has no provider field. Do not invent one.
     if (momoProviderEl) {
@@ -304,12 +311,14 @@ function renderChurch(church, givingData = null) {
 
     const hasBank = Boolean(bankName || bankAccountName || bankAccountNumber);
     const hasMomo = Boolean(momoNumber || momoRegisteredName);
+    const hasAirtel = Boolean(airtelNumber || airtelRegisteredName);
 
     if (bankDetailsCard) bankDetailsCard.classList.toggle('hidden', !hasBank);
     if (momoDetailsCard) momoDetailsCard.classList.toggle('hidden', !hasMomo);
+    if (airtelDetailsCard) airtelDetailsCard.classList.toggle('hidden', !hasAirtel);
 
     if (directGivingDivider) {
-        directGivingDivider.classList.toggle('hidden', !hasBank && !hasMomo);
+        directGivingDivider.classList.toggle('hidden', !hasBank && !hasMomo && !hasAirtel);
     }
     // Dynamic Plan a Visit Section Updates:
     const planVisitAddressEl = document.getElementById('plan-visit-address');
