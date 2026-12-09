@@ -71,8 +71,7 @@
                     { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
                     { href: 'chat.html', label: 'Inbox', icon: 'fa-envelope' },
                     { href: 'groups.html', label: 'Groups', icon: 'fa-people-group' },
-                    { href: 'events.html', label: 'Events', icon: 'fa-calendar-days' },
-                    { href: 'singles-corner.html', label: 'Singles Corner', icon: 'fa-heart' }
+                    { href: 'events.html', label: 'Events', icon: 'fa-calendar-days' }
                 ]
             },
             {

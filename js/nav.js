@@ -61,7 +61,6 @@
         const options = [
             { href: 'feed.html', label: 'Feed', icon: 'fa-newspaper' },
             { href: 'events.html', label: 'Events', icon: 'fa-calendar-alt' },
-            { href: 'singles-corner.html', label: 'Singles Corner', icon: 'fa-heart' },
             { href: 'groups.html', label: 'Groups', icon: 'fa-users' },
             { href: 'sermons.html', label: 'Sermons', icon: 'fa-bible' },
             { href: 'giving.html', label: 'Giving', icon: 'fa-hand-holding-heart' },
