@@ -49,6 +49,16 @@ test('donation and event-ticket IPNs both acknowledge a verified Pending Payment
   assert.match(source, /leave the saved payment status and any fulfillment\/accounting state alone/);
 });
 
+test('giving page keeps its navigation, checkout form and footer inside the document body', () => {
+  const source = read('giving.html');
+  const bodyClose = source.indexOf('</body>');
+  const navigation = source.indexOf('<!-- Navigation Header Container -->');
+  const main = source.indexOf('<main');
+  assert.ok(navigation >= 0 && navigation < bodyClose);
+  assert.ok(main > navigation && main < bodyClose);
+  assert.equal((source.match(/<\\/body>/g) || []).length, 1);
+});
+
 test('giving form destination is clear and currency input supports USD cents', () => {
   const source = read('giving.html');
   assert.match(source, /id="giving-destination-note"/);
