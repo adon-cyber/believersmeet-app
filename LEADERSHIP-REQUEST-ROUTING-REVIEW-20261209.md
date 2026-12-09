@@ -263,12 +263,12 @@ Observed within that transaction:
 
 After rollback, independent counts confirmed no new Pastor/Deacon roles, route rows, assignment rows, synthetic requests or test notifications were persisted. The three original He Reigns test profiles retained their original roles.
 
-**Important boundary:** Public leadership cards still are not linked to account IDs in current Staging. The new authorization model uses authenticated `profiles.id` and explicit route assignments; a verified profile-to-public-card linking workflow can be delivered as a separate UI enhancement. Production was not modified.
+**Current leadership-card boundary:** Public leadership cards are linked to real appointed profiles through `church_leaders.profile_id`, but they still do not grant permissions. Public rendering uses only display-safe columns, and anonymous SELECT of `profile_id` is denied. Authenticated Church Admin management uses the protected roster/listing RPCs; request access continues to rely on explicit assignments. Current Staging has zero linked leader cards because no Pastor or Deacon has yet been appointed and published. Production was not modified.
 
 
 ### Preview deployment note – 9 December 2026
 
-The current branch head is `8b066961f0d6a8800e994c216677369e5bf4a03f`, and GitHub Actions run #134 passed 62/62 tests. Vercel's deployment API has reached its daily deployment-creation limit (more than 100 deployments; retry after 24 hours), so the latest branch head could not receive a new Preview deployment. The most recent READY Preview available for manual interaction is `dpl_5GtoTEnUqNDB2J6bu8WBxhCRsRKA` at commit `aa8f77b63116a2087d8804e13cd9d2c7c99004db`. It includes the public donor mode and the Leadership Routing / Leadership Inbox pages, but predates the last two small UI updates (the entitlement-gated Leadership Routing navigation item and counseling confirmation wording) and the documentation-only commits. The current branch source and CI include those final changes. Production has not been touched.
+The current reviewed PR head is `aa0beb3179aa0b9d16f8f7093591ca867e4cba3c`. The latest READY Staging Preview is deployment `dpl_BgGQxhRsikNeWvqJTb9ahE6oJdXf`, commit `d7a2743c77abbaee00431be76b21020c1d19bd37`, at `https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app`. Only documentation, migration-file alignment and regression-test changes were committed after that Preview; no HTML or JavaScript application files changed. The frontend in that Preview therefore matches the current PR head. Vercel's daily free deployment limit currently blocks a fresh deployment; the existing READY Preview remains usable for browser QA. Production has not been touched.
 
 
 ### Final release validation (9 December 2026)
@@ -285,7 +285,7 @@ The live Staging `church_leaders` table originally granted anonymous table-wide 
 
 The Public Church leadership query now explicitly selects only the display-safe columns, and a regression test enforces this. The latest GitHub Actions run #144 passed **63/63 tests**: https://github.com/adon-cyber/believersmeet-app/actions/runs/48259494597.
 
-**Preview caveat:** the latest available READY Preview predates this last JavaScript query update. Vercel's daily deployment-creation limit has been reached, so the refreshed frontend cannot be deployed until the limit resets. The database grant is already tightened on Staging. Do not use the old Preview to judge public leadership-card rendering until the newer frontend is deployed; the source and CI test are correct.
+**Preview status:** the latest READY Preview already contains the current display-safe Public Church leadership query. The later commits contain no frontend source changes, so this Preview can be used to inspect the leadership board and other current frontend changes. A new deployment remains blocked by the daily Vercel free-plan quota.
 
 ## Final reconciliation – 9 December 2026
 
