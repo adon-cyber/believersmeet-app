@@ -25,7 +25,7 @@ test('Legacy and workspace navigation no longer exposes Singles Corner', () => {
 });
 
 test('the Staging shutdown migration disables direct table, RPC, and photo access without dropping data', () => {
-    const migration = read('supabase/migrations/20261209101500_disable_singles_corner_module.sql');
+    const migration = read('supabase/migrations/20261209100320_disable_singles_corner_module.sql');
     assert.match(migration, /UPDATE private\.singles_discovery_settings[\s\S]*?discovery_enabled = false/);
     assert.match(migration, /REVOKE ALL PRIVILEGES ON TABLE/);
     assert.match(migration, /REVOKE EXECUTE ON FUNCTION/);
