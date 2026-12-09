@@ -1216,6 +1216,7 @@ BEGIN
         WHERE a.recipient_profile_id = v_actor_id
           AND a.request_type = 'counseling'
           AND a.assignment_status IN ('assigned', 'contacted')
+          AND ca.status = 'Pending'
           AND public.can_view_assigned_church_request(
               a.church_id, a.request_type, a.request_id
           )
@@ -1418,7 +1419,135 @@ END;
 $function$;
 
 -- -------------------------------------------------------------------------
--- 9. Function ownership and execute grants.
+-- 9. Assigned Pastors may approve or decline only counseling appointments
+--    assigned to their own account. Church Admin/Super Admin oversight is
+--    preserved through the existing church-content permission helper.
+-- -------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.update_counseling_appointment_status(
+    p_appointment_id uuid,
+    p_new_status text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+    v_member_user_id uuid;
+    v_appointment_date date;
+    v_current_status text;
+    v_rows integer;
+    v_is_church_admin boolean := false;
+    v_is_assigned_pastor boolean := false;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_appointment_id IS NULL
+       OR p_new_status IS NULL
+       OR p_new_status NOT IN ('Approved', 'Declined') THEN
+        RAISE EXCEPTION 'Invalid counseling status request.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT a.church_id, a.user_id, a.appointment_date, a.status
+      INTO v_church_id, v_member_user_id, v_appointment_date, v_current_status
+      FROM public.counseling_appointments AS a
+     WHERE a.id = p_appointment_id
+     FOR UPDATE;
+
+    IF NOT FOUND OR v_church_id IS NULL THEN
+        RAISE EXCEPTION 'Counseling request not found or church scope is unavailable.'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    v_is_church_admin := public.can_manage_church_content(v_church_id);
+    v_is_assigned_pastor := public.can_view_assigned_church_request(
+        v_church_id, 'counseling', p_appointment_id
+    );
+
+    IF NOT v_is_church_admin AND NOT v_is_assigned_pastor THEN
+        RAISE EXCEPTION 'Only this church''s Church Admin or the Pastor assigned to this appointment may respond.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.profiles AS member_profile
+         WHERE member_profile.id = v_member_user_id
+           AND member_profile.church_id = v_church_id
+    ) THEN
+        RAISE EXCEPTION 'The counseling requester no longer belongs to this church.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_current_status IS DISTINCT FROM 'Pending' THEN
+        RAISE EXCEPTION 'Only pending counseling requests can be updated.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    UPDATE public.counseling_appointments
+       SET status = p_new_status
+     WHERE id = p_appointment_id
+       AND church_id = v_church_id
+       AND status = 'Pending';
+
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+        RAISE EXCEPTION 'Counseling request could not be updated.';
+    END IF;
+
+    IF v_is_assigned_pastor THEN
+        UPDATE public.church_request_assignments
+           SET assignment_status = 'closed'
+         WHERE church_id = v_church_id
+           AND request_type = 'counseling'
+           AND request_id = p_appointment_id
+           AND recipient_profile_id = v_actor_id
+           AND assignment_status IN ('assigned', 'contacted');
+    END IF;
+
+    INSERT INTO public.notifications (
+        user_id, title, message, is_read, type, actor_id, church_id, link
+    )
+    VALUES (
+        v_member_user_id,
+        'Counseling Request ' || p_new_status,
+        'Your counseling appointment request for '
+            || v_appointment_date::text
+            || ' has been '
+            || pg_catalog.lower(p_new_status)
+            || '.',
+        false,
+        'counseling_status',
+        v_actor_id,
+        v_church_id,
+        '/counseling.html'
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'appointment_id', p_appointment_id,
+        'status', p_new_status,
+        'notification_created', true,
+        'responded_by_assigned_pastor', v_is_assigned_pastor
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.update_counseling_appointment_status(uuid, text)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.update_counseling_appointment_status(uuid, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_counseling_appointment_status(uuid, text)
+    TO authenticated;
+
+-- -------------------------------------------------------------------------
+-- 10. Function ownership and execute grants.
 -- -------------------------------------------------------------------------
 
 ALTER FUNCTION public.get_church_request_route_roster() OWNER TO postgres;
