@@ -253,3 +253,12 @@ The current branch head is `8b066961f0d6a8800e994c216677369e5bf4a03f`, and GitHu
 - Staging schema and rollback-only request-routing verification were completed after the migration was applied.
 - Latest Vercel Preview deployment remains READY; the registration, Leadership Routing, Leadership Inbox, Public Church and Public Giving pages returned HTTP 200 in the preview checks.
 - The PR remains a draft pending a human browser review of the role appointment and routing screens. Production has not been changed.
+
+
+### Public leadership ID privacy hardening – 9 December 2026
+
+The live Staging `church_leaders` table originally granted anonymous table-wide SELECT, which also exposed the new internal `profile_id` link. This was corrected with applied Staging migrations `20261209081434_restrict_public_church_leader_profile_ids` and `20261209081535_restrict_public_church_leader_table_select`: anonymous table-wide SELECT is revoked and only the display-safe columns (`id, church_id, name, role, bio, image_url, created_at`) are granted. The internal `profile_id` remains selectable to authenticated Church Admin functions/accounts only. Read-only permission verification returned anonymous `profile_id` SELECT = false, anonymous `name` SELECT = true and authenticated `profile_id` SELECT = true.
+
+The Public Church leadership query now explicitly selects only the display-safe columns, and a regression test enforces this. The latest GitHub Actions run #144 passed **63/63 tests**: https://github.com/adon-cyber/believersmeet-app/actions/runs/48259494597.
+
+**Preview caveat:** the latest available READY Preview predates this last JavaScript query update. Vercel's daily deployment-creation limit has been reached, so the refreshed frontend cannot be deployed until the limit resets. The database grant is already tightened on Staging. Do not use the old Preview to judge public leadership-card rendering until the newer frontend is deployed; the source and CI test are correct.
