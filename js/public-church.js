@@ -442,7 +442,7 @@ function renderActivities(items) {
     });
 }
 
-async function fetchAndRenderWidgetVerse(query)
+async function fetchAndRenderWidgetVerse(query) {
     const container = document.getElementById('bible-widget-container');
     if (!container) return;
 
