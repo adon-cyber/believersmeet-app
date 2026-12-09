@@ -14,3 +14,6 @@ Notable BelieversMeet changes are recorded here. Entries describe changes that h
 - Display Church Admin trial expiry in Africa/Kampala time and report invalid expiry values for review rather than mislabelling them as expired.
 - Add regression tests for Privacy Notice coverage and links, billing date/time behaviour, and release safeguards.
 - Add an authoritative Staging-to-Production release readiness register; manual browser acceptance, legal approval and fresh deployment remain separate gates.
+- Complete the Staging church registration and Super Admin approval channel with mandatory applicant contact phone, optional private church evidence uploads, detailed reviewer context/history, in-app decision notifications, and approval-only join-code release.
+- Correct church-application Storage object-path policies and add applicant-status document upload/review controls.
+- Keep manual Super Admin/applicant/browser acceptance and a fresh current-SHA Vercel Preview as explicit release gates.
