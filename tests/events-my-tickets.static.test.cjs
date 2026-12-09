@@ -60,17 +60,20 @@ test('only completed, issued and non-revoked orders display a Paid ticket refere
   assert.doesNotMatch(html, /CPN-PASS|\|\|\| \| \|\|\|\|/);
 });
 
-test('pending Paid orders recheck the same existing Pesapal transaction only', () => {
+test('pending Paid orders offer only a status check for the same existing Pesapal transaction', () => {
   const html = read('events.html');
-  assert.match(html, /isPending && referenceIsValid/);
-  assert.match(html, /OrderMerchantReference: reference/);
-  assert.match(html, /OrderTrackingId: trackingId/);
-  assert.match(html, /get_my_event_ticket_pesapal_tracking_id/);
-  assert.match(html, /event-payment-success\.html\?/);
-  assert.match(html, /Check existing payment/);
-  assert.doesNotMatch(html, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
+  const start = html.indexOf('async function loadUserPaidTickets()');
+  const end = html.indexOf('async function searchCoupon()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = html.slice(start, end);
+  assert.match(loader, /isPending && referenceIsValid/);
+  assert.match(loader, /OrderMerchantReference: reference/);
+  assert.match(loader, /OrderTrackingId: trackingId/);
+  assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
+  assert.match(loader, /event-payment-success\\.html\\?/);
+  assert.match(loader, /Check existing payment/);
+  assert.doesNotMatch(loader, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
 });
-
 test('paid-but-unissued orders show Finance review, never a valid ticket credential', () => {
   const html = read('events.html');
   assert.match(html, /paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED'/);
