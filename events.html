@@ -295,6 +295,50 @@
             box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
         }
 
+        body.bm-modal-open { overflow: hidden !important; }
+        .bm-events-page #event-modal,
+        .bm-events-page #coupon-modal,
+        .bm-events-page #event-report-modal,
+        .bm-events-page #ticket-checkout-modal,
+        .bm-events-page #free-registration-modal {
+            padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(6px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .bm-events-page #event-modal > div,
+        .bm-events-page #coupon-modal > div,
+        .bm-events-page #event-report-modal > div,
+        .bm-events-page #ticket-checkout-modal > div,
+        .bm-events-page #free-registration-modal > div {
+            box-sizing: border-box;
+            max-height: min(90vh, 52rem);
+            max-height: min(90dvh, 52rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid #e2e8f0;
+            border-radius: 1.1rem;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        }
+
+        .bm-events-page #free-registration-modal > div { width: min(100%, 30rem); }
+        .bm-events-page .bm-ticket-coupon { width:100%; max-width:52rem; margin:1.25rem auto; break-inside:avoid; }
+        .bm-events-page .bm-ticket-coupon-code { letter-spacing:.12em; overflow-wrap:anywhere; }
+        .bm-events-page .bm-ticket-coupon-mark { width:3rem; height:3rem; border-radius:1rem; display:grid; place-items:center; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.26); }
+        .bm-events-page .bm-ticket-coupon-code-panel { color:#0f172a; background:#fff; border-radius:1.1rem; border:1px dashed #94a3b8; padding:1.25rem; text-align:center; }
+        .bm-events-page .bm-ticket-coupon-code-panel .bm-ticket-code-label { color:#64748b; font-size:.65rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase; }
+        .bm-events-page .bm-ticket-coupon-code-panel .bm-ticket-coupon-code { color:#0f172a; font-size:clamp(1.35rem,4vw,2rem); font-weight:950; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:.35rem; }
+        @media(max-width:600px) {
+            .bm-events-page #event-modal > div,
+            .bm-events-page #coupon-modal > div,
+            .bm-events-page #event-report-modal > div,
+            .bm-events-page #ticket-checkout-modal > div,
+            .bm-events-page #free-registration-modal > div { max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem); padding:1rem; border-radius:1rem; }
+        }
+
         .bm-events-page #event-report-modal label {
             display: block;
             margin-bottom: 0.4rem;
@@ -840,6 +884,31 @@
     </div>
 </div>
 
+<!-- Free Event Registration Confirmation Modal -->
+<div id="free-registration-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden" aria-hidden="true" onclick="if(event.target===this)closeFreeEventRegistration()">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative" role="dialog" aria-modal="true" aria-labelledby="free-registration-title">
+        <div class="flex items-start justify-between gap-4 mb-5">
+            <div class="min-w-0">
+                <p class="text-xs font-extrabold uppercase tracking-widest text-emerald-700">Free admission</p>
+                <h3 id="free-registration-title" class="text-xl font-black text-slate-900 mt-1">Confirm your registration</h3>
+            </div>
+            <button type="button" onclick="closeFreeEventRegistration()" aria-label="Close registration" class="w-9 h-9 flex-shrink-0 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 text-xl font-bold">&times;</button>
+        </div>
+        <div class="rounded-xl border border-emerald-100 bg-emerald-50/80 p-4 mb-4">
+            <h4 id="free-registration-event-title" class="font-extrabold text-slate-900 break-words">Event title</h4>
+            <p id="free-registration-event-date" class="mt-2 text-sm text-slate-600"></p>
+            <p id="free-registration-event-location" class="mt-1 text-sm text-slate-600"></p>
+            <div class="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-emerald-800 border border-emerald-200 text-xs font-extrabold"><i class="fas fa-check-circle"></i> No payment required</div>
+        </div>
+        <p class="text-sm text-slate-600 leading-relaxed">Confirm your place at this event. Your registration will be saved to your BelieversMeet account.</p>
+        <div id="free-registration-error" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm p-3" role="alert"></div>
+        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 mt-6">
+            <button type="button" onclick="closeFreeEventRegistration()" class="px-4 py-3 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm hover:bg-slate-50">Cancel</button>
+            <button id="free-registration-confirm" type="button" onclick="confirmFreeEventRegistration()" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm shadow-lg"><i class="fas fa-check mr-1"></i> Confirm Registration</button>
+        </div>
+    </div>
+</div>
+
 <!-- Paid Event Ticket Checkout Modal (UI remains release-gated) -->
 <div id="ticket-checkout-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden" aria-hidden="true">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
@@ -929,6 +998,7 @@
     const EVENT_TICKET_CHECKOUT_UI_ENABLED =
         window.location.hostname === 'believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app';
     let selectedTicketEvent = null;
+    let selectedFreeRegistrationEvent = null;
 
     async function initApp() {
         let attempts = 0;
@@ -1894,7 +1964,7 @@ async function handleAdminRegister(event) {
             } else if (registered) {
                 registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
             } else if (pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
+                registrationButton = `<button id="rsvp-btn-${safeId}" type="button" onclick="openFreeEventRegistration('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
             } else if (pricingType === 'paid') {
                 registrationButton = EVENT_TICKET_CHECKOUT_UI_ENABLED
                     ? `<button type="button" onclick="openEventTicketCheckout('${eventIdForHandler}')" class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>`
@@ -1980,18 +2050,19 @@ async function handleAdminRegister(event) {
     }
 
     async function toggleRsvp(eventId) {
-    const btn = document.getElementById(`rsvp-btn-${eventId}`);
+    const safeEventId = String(eventId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const btn = document.getElementById(`rsvp-btn-${safeEventId}`);
     const evt = allEvents.find(e => e.id === eventId);
 
     if (!evt) {
         await loadEvents();
-        return;
+        return false;
     }
 
     const { data: authData, error: authError } = await window.sbClient.auth.getUser();
     if (authError || !authData?.user) {
         alert('Please log in before registering.');
-        return;
+        return false;
     }
 
     const isCancelling = Boolean(evt.is_user_registered);
@@ -2004,12 +2075,12 @@ async function handleAdminRegister(event) {
                 : 'This event has not been assigned Free or Paid pricing yet. Please contact the organiser.',
             true
         );
-        return;
+        return false;
     }
 
     if (isCancelling && pricingType !== 'free') {
         showSuccessToast('Automatic cancellation is unavailable for this event pricing state. Please contact the organiser so any payment or registration record can be handled safely.', true);
-        return;
+        return false;
     }
 
     if (btn) {
@@ -2037,14 +2108,67 @@ async function handleAdminRegister(event) {
                 ? 'Successfully opted out of event.'
                 : 'Successfully registered for this Free event! An administrator can issue your coupon.'
         );
+        return true;
     } catch (error) {
         console.error('Registration update failed:', error);
         showSuccessToast(error.message || 'Registration update failed.', true);
         await loadEvents();
+        return false;
     } finally {
         if (btn) btn.disabled = false;
     }
 }
+
+    window.openFreeEventRegistration = function(eventId) {
+        const eventRecord = allEvents.find(item => String(item.id) === String(eventId));
+        if (!eventRecord || eventRecord.pricing_type !== 'free') {
+            showSuccessToast('Only events explicitly marked Free can use free registration.', true);
+            return;
+        }
+        if (eventRecord.is_user_registered) {
+            showSuccessToast('You are already registered for this event.', true);
+            return;
+        }
+        selectedFreeRegistrationEvent = eventRecord;
+        document.getElementById('free-registration-event-title').textContent = eventRecord.title || 'Church event';
+        const date = eventRecord.event_date ? new Date(eventRecord.event_date) : null;
+        document.getElementById('free-registration-event-date').textContent = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date to be announced';
+        document.getElementById('free-registration-event-location').textContent = eventRecord.location || 'Venue to be announced';
+        document.getElementById('free-registration-error')?.classList.add('hidden');
+        const modal = document.getElementById('free-registration-modal');
+        modal?.classList.remove('hidden');
+        modal?.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('bm-modal-open');
+        document.getElementById('free-registration-confirm')?.focus();
+    };
+
+    window.closeFreeEventRegistration = function() {
+        const modal = document.getElementById('free-registration-modal');
+        modal?.classList.add('hidden');
+        modal?.setAttribute('aria-hidden', 'true');
+        selectedFreeRegistrationEvent = null;
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
+    };
+
+    window.confirmFreeEventRegistration = async function() {
+        if (!selectedFreeRegistrationEvent) return;
+        const button = document.getElementById('free-registration-confirm');
+        const errorBox = document.getElementById('free-registration-error');
+        if (button) { button.disabled = true; button.textContent = 'Registering…'; }
+        if (errorBox) { errorBox.textContent = ''; errorBox.classList.add('hidden'); }
+        try {
+            const success = await toggleRsvp(String(selectedFreeRegistrationEvent.id));
+            if (success) window.closeFreeEventRegistration();
+            else if (errorBox) {
+                errorBox.textContent = 'Registration was not completed. Please review the message and try again.';
+                errorBox.classList.remove('hidden');
+            }
+        } catch (error) {
+            if (errorBox) { errorBox.textContent = error.message || 'Registration failed. Please try again.'; errorBox.classList.remove('hidden'); }
+        } finally {
+            if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-check mr-1"></i> Confirm Registration'; }
+        }
+    };
 
     function closeEventTicketCheckout() {
         const modal = document.getElementById('ticket-checkout-modal');
@@ -2053,6 +2177,7 @@ async function handleAdminRegister(event) {
             modal.setAttribute('aria-hidden', 'true');
         }
         selectedTicketEvent = null;
+        if (!document.querySelector('.bm-events-page [id$="-modal"]:not(.hidden)')) document.body.classList.remove('bm-modal-open');
     }
 
     function formatTicketPrice(eventRecord) {
@@ -3153,6 +3278,12 @@ async function renderCouponCards(regList) {
             }
         }
     };
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const modal = document.getElementById('free-registration-modal');
+        if (modal && !modal.classList.contains('hidden')) window.closeFreeEventRegistration();
+    });
 
     window.switchPageView = function(selected) {
         const isAdmin = ['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role);
