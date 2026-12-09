@@ -1,0 +1,105 @@
+# BelieversMeet Staging System Review
+
+**Review date:** 9 December 2026  
+**Environment:** Staging / Vercel Preview and Staging Supabase project only  
+**Repository:** `adon-cyber/believersmeet-app`  
+**Working branch:** `work/staging-main-integration-public-church-20261209`  
+**Pull request:** [#12 – Sync Staging navigation and restore the Public Church experience](https://github.com/adon-cyber/believersmeet-app/pull/12)
+
+## Executive result
+
+This review examined the main public entry points, church/member onboarding, public church profile and giving pages, payment processing, shared footer/navigation, and the related Staging database access paths. It identified and corrected several real defects in public giving and presentation, added broad platform Terms of Use, refreshed developer information, and removed the remaining legacy REOSTEC support address found in the source scan.
+
+The changes are committed to the Staging PR branch. **They have not been merged into Production or deployed to the live Production domain.** PR #12 remains a draft pending browser-based verification, especially for payment return states and the earlier event-ticket check-in acceptance test.
+
+## Areas reviewed
+
+- Homepage and navigation links, Business Listings wording, shared footer and contact destinations.
+- Public Church approved-directory lookup, church profile, programmes, events/activity cards, connection request, prayer request and published giving instructions.
+- Member onboarding and church application submission.
+- Giving page, giving history, donor destination rules, UGX/USD amount entry and payment-result messaging.
+- Pesapal donation checkout, payment verification and IPN status handling.
+- Event ticket payment/check-in code included in the consolidated Staging PR.
+- Staging read-only database checks for the approved church directory, giving view, relevant RLS policies, transaction columns and payment-status timestamp trigger.
+- Static regression tests and JavaScript syntax checks through GitHub Actions.
+
+This was a source, configuration and Staging-data review. It was not a formal penetration test, independent legal opinion, or a live payment-provider certification.
+
+## Findings and changes
+
+### 1. Public Church activity images
+
+**Finding:** The He Reigns event records returned no `image_url`; the activity renderer substituted a fallback path that did not exist in the deployed source.
+
+**Change:** Activity cards now render a branded calendar fallback when no photo exists and switch to that fallback if a previously supplied image URL fails. Existing valid photos still render normally.
+
+### 2. Public Church donation instructions
+
+**Finding:** The public giving view includes Airtel Money fields, but the Public Church page rendered only bank and MoMo details. The page also claimed that online funds were automatically disbursed directly to a church bank account, which was too broad for the actual Pesapal merchant-settlement flow.
+
+**Change:** Added a published Airtel Money card and hid it when no Airtel details are published. Updated the explanatory text to distinguish online Pesapal processing from direct bank/mobile-money instructions and to avoid promising an automatic settlement route.
+
+**Staging observation:** He Reigns is approved and has Pesapal credentials configured for the Staging Sandbox. It does not currently have a published row of bank/mobile-money/Airtel instructions in the public giving view. Therefore, its direct-giving cards should remain hidden until the church publishes those instructions. No account or payment credentials were exposed or changed.
+
+### 3. Authenticated donor without a church affiliation
+
+**Finding:** The Giving page allowed an authenticated user without `profiles.church_id` to choose a church, but the checkout API rejected that same user for not being linked to a church.
+
+**Change:** The API now permits both guests and authenticated users without a church affiliation to select an approved receiving church. It still validates the church as approved and requires that church's own Pesapal setup. An authenticated member who already has a church affiliation is still restricted to that church; the API does not trust a browser-supplied alternate church ID.
+
+The Giving page now states the receiving church and explains when the signed-in member's own church affiliation controls the destination.
+
+### 4. Pesapal Pending Payment and INVALID responses
+
+**Finding:** The donation verification path did not recognise Pesapal's HTTP-success response carrying provider status `500 / Pending Payment`. In addition, the donation status map treated `INVALID` like `FAILED`, while the event-ticket path already distinguished provider review from failure. The donation IPN had only enabled the explicit pending response for event-ticket transactions.
+
+**Change:**
+- Donation verification now recognises the explicit Pending Payment response and leaves the saved transaction state unchanged. It does not mark the payment failed or trigger accounting capture based on a pending result.
+- The donation IPN now acknowledges Pending Payment notifications for both donations and event tickets without changing payment, accounting or fulfillment state.
+- Donation `INVALID` results now return a provider-review state and preserve the existing transaction status. The donor is told not to pay again for the same reference.
+- The Giving page displays explicit pending and provider-review messages.
+
+### 5. Currency precision and Giving page markup
+
+**Finding:** The custom donation amount input was configured with integer-only steps even when USD was selected, blocking valid cent amounts in the browser. The page also closed its document body before its navigation, checkout form and footer.
+
+**Change:** The amount input now uses whole shillings for UGX and two decimal places for USD. The premature closing body tag was removed, and a regression test now checks that the navigation, main content and footer remain inside the document body.
+
+### 6. Terms of Use and onboarding acceptance
+
+**Finding:** The repository did not have a broad, central Terms of Use page.
+
+**Change:** Added `terms-of-use.html` with platform-wide terms covering eligibility and accounts, the platform's role, church and organiser responsibilities, acceptable use, user content, events/tickets, donations and payments, subscriptions, personal information, intellectual property, third-party services, availability and suspension, disclaimers, liability, indemnity, governing law and updates.
+
+Added Terms links to the homepage, shared footer, Giving, Public Church, signup, member join, church registration, developer information and trial-expiry page. Member onboarding and church application submission require explicit acceptance before the relevant submission proceeds.
+
+**Legal limitation:** This is a broad general platform draft, not legal advice. It should be reviewed by qualified Ugandan counsel before being treated as the final binding agreement, especially for privacy/data-protection, consumer, fundraising, payment, subscription, refund and liability provisions.
+
+### 7. Developer information and REOSTEC references
+
+**Finding:** The former developer page contained unrelated company/employment information. A separate trial-expired support link also pointed to `admin@reostec.com`, and the homepage footer displayed an inconsistent Burundi-format number.
+
+**Change:** Rebuilt the developer page around BelieversMeet, the platform's purpose and the developer's product role; removed unrelated company information. Replaced the obsolete trial-expiry email with the BelieversMeet support address and removed the incorrect +257 contact from the homepage footer.
+
+A keyword scan of 108 regular HTML, JavaScript, CSS, Markdown and text source files (excluding oversized bundled files and JSON configuration) found the stale trial-expired address as the additional remaining match; it has been replaced. The scan found no further matches in those files.
+
+### 8. Existing Staging access and payment architecture
+
+Read-only Staging checks confirmed the approved church directory is exposed through the safe public directory view, and the public giving information is read from the church giving directory view. The Public Church events RPC checks that the requested church remains in the approved directory before returning activities. The transaction table has RLS enabled and a church-scoped authenticated read policy. The legacy `donations` table has RLS enabled but no policies; the reviewed online Pesapal checkout path writes to `transactions`, not that legacy table.
+
+The payment API keeps merchant credentials server-side, validates the approved receiving church and its configured merchant account, creates a pending transaction server-side, verifies the Pesapal response against the stored reference, amount and currency, and sends completed/reversed payments through the accounting capture path. No service-role key or merchant secret is placed in frontend code.
+
+No database migration, policy change, payment credential edit, or data mutation was performed during this review.
+
+## Remaining verification before merge
+
+The following still require interactive Staging checks; static tests and source inspection cannot substitute for them:
+
+1. Test a guest donation to He Reigns using Pesapal Sandbox, confirming the selected church, amount/currency, redirect, callback, pending state, final verification and giving-history behavior. Do not use a live card or production account.
+2. Test an authenticated user without a church affiliation selecting an approved church, and test a member linked to a church to confirm the server enforces that member's own church.
+3. Test each public giving card after a church publishes its own approved bank, MoMo and Airtel instructions.
+4. Exercise Pesapal Pending and INVALID responses against safe Sandbox transactions and confirm neither path encourages duplicate payment.
+5. Complete the prior PR #11/#12 church-admin event ticket check-in browser test using only the designated dummy Staging ticket; verify the first scan succeeds and a second scan is rejected as already checked in.
+6. Review the rendered terms and registration consent on desktop and mobile; obtain local legal review before treating the Terms as final.
+
+**Release decision:** Keep PR #12 as a Staging draft until the manual checks above are completed. The request to update the homepage/review entry has been applied to `index.html`. No Production branch, Production Supabase project or live deployment was changed.
