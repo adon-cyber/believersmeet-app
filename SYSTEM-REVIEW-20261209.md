@@ -200,7 +200,7 @@ The live Staging migration ledger already contains version `20261209080507` name
 
 Read-only Staging checks confirmed the request-routing tables, assignment policies, profile-linked leadership board column, counseling church scope, routing triggers, Pastor/Deacon functions and counseling status RPC already exist. All relevant SECURITY DEFINER RPCs are executable by `authenticated`; the anonymous role does not have execute permission. The current Staging counts were: 0 Pastor profiles, 0 Deacon profiles, 0 configured routes, 0 request assignments, 0 route-audit rows and 0 linked public leadership cards. No real member was appointed and no request was rerouted in this review.
 
-No additional Supabase migration was applied during this follow-up, because the equivalent routing schema is already present in Staging. The forward migration remains in the PR to restore a reproducible repository migration history and provide the full intended schema on a clean environment. The missing original migration file in the repository should be reconciled before the PR is merged to avoid treating the forward migration as an unexplained duplicate.
+No additional Supabase migration was applied during this follow-up because the equivalent routing schema was already present in Staging. The repository now contains the canonical routing migration at `20261209080507_church_pastor_deacon_request_routing.sql`, and the live Staging ledger records version `20261209080507` under the matching name. The public-leader privacy migrations are also aligned with the live ledger at `20261209081434` and `20261209081535`. The earlier missing-source/history warning is resolved; do not reapply these already-recorded migrations.
 
 ### Validation
 
@@ -239,12 +239,12 @@ Observed within that transaction:
 
 After rollback, independent counts confirmed no new Pastor/Deacon roles, route rows, assignment rows, synthetic requests or test notifications were persisted. The three original He Reigns test profiles retained their original roles.
 
-**Important boundary:** Public leadership cards still are not linked to account IDs in current Staging. The new authorization model uses authenticated `profiles.id` and explicit route assignments; a verified profile-to-public-card linking workflow can be delivered as a separate UI enhancement. Production was not modified.
+**Current leadership-card boundary:** Staging now has `church_leaders.profile_id`, linked to `profiles.id` by a foreign key and unique church/profile index. The Church Admin UI can publish or hide eligible appointed Pastors and Deacons. The public page selects only display-safe fields; anonymous users cannot select `profile_id`, while authenticated management can use it. The public card remains display-only and does not itself grant inbox or request access; that authority comes from the authenticated profile role and explicit route assignment. Staging currently has zero published leader rows. Production was not modified.
 
 
 ### Preview deployment note – 9 December 2026
 
-The current branch head is `8b066961f0d6a8800e994c216677369e5bf4a03f`, and GitHub Actions run #134 passed 62/62 tests. Vercel's deployment API has reached its daily deployment-creation limit (more than 100 deployments; retry after 24 hours), so the latest branch head could not receive a new Preview deployment. The most recent READY Preview available for manual interaction is `dpl_5GtoTEnUqNDB2J6bu8WBxhCRsRKA` at commit `aa8f77b63116a2087d8804e13cd9d2c7c99004db`. It includes the public donor mode and the Leadership Routing / Leadership Inbox pages, but predates the last two small UI updates (the entitlement-gated Leadership Routing navigation item and counseling confirmation wording) and the documentation-only commits. The current branch source and CI include those final changes. Production has not been touched.
+The current reviewed PR head is `18e6a5d6229fe93bba141411363c663670b0fdfb`. The latest READY Staging Preview is deployment `dpl_BgGQxhRsikNeWvqJTb9ahE6oJdXf`, commit `d7a2743c77abbaee00431be76b21020c1d19bd37`, at `https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app`. Comparing that deployment commit with the current PR head shows only review-document updates, the already-ledger-aligned migration filename correction/removal, and a regression-test update; no HTML or JavaScript application files changed after `d7a2743`. The Preview therefore contains the current application frontend. Vercel's free-plan daily deployment-creation limit is currently blocking a new build; do not bypass project protection or change deployment settings to get around it. Production has not been touched.
 
 
 ### Final release validation (9 December 2026)
@@ -261,4 +261,44 @@ The live Staging `church_leaders` table originally granted anonymous table-wide 
 
 The Public Church leadership query now explicitly selects only the display-safe columns, and a regression test enforces this. The latest GitHub Actions run #144 passed **63/63 tests**: https://github.com/adon-cyber/believersmeet-app/actions/runs/48259494597.
 
-**Preview caveat:** the latest available READY Preview predates this last JavaScript query update. Vercel's daily deployment-creation limit has been reached, so the refreshed frontend cannot be deployed until the limit resets. The database grant is already tightened on Staging. Do not use the old Preview to judge public leadership-card rendering until the newer frontend is deployed; the source and CI test are correct.
+**Preview status:** the READY deployment at commit `d7a2743` already contains the current Public Church column selection. The six later commits contain no HTML or JavaScript changes, so the preview is suitable for the remaining frontend browser checks, including the leadership-board display. A fresh deployment remains blocked by Vercel's daily free-plan quota.
+
+## Consolidated Staging release review – 9 December 2026
+
+### Current source and release scope
+- Repository: `adon-cyber/believersmeet-app`.
+- Integration branch: `work/staging-main-integration-public-church-20261209`.
+- Reviewed head: `18e6a5d6229fe93bba141411363c663670b0fdfb`.
+- Pull request: [#12 – Staging review: Public Church, giving and Pastor/Deacon leadership](https://github.com/adon-cyber/believersmeet-app/pull/12), targeting `staging`.
+- Scope includes the broad Terms of Use and onboarding acceptance, refreshed developer/support information, public donor checkout navigation, public church content/giving, Pesapal pending/INVALID handling, automatic first Church Admin assignment after Super Admin approval, Pastor/Deacon appointment and scoped request routing, public leadership-board linking/privacy, and the event-ticket one-time check-in work already present on the integration branch.
+
+### Live Staging confirmation
+- Supabase Staging project `namosoubpvwbspuczzqj` is `ACTIVE_HEALTHY` on PostgreSQL 17.
+- The migration ledger contains the event check-in, ticket-reference search, Pastor/Deacon routing, and both public-leader privacy migration versions: `20261208141907`, `20261209060308`, `20261209080507`, `20261209081434`, and `20261209081535`.
+- The three Pastor/Deacon routing tables exist with RLS enabled. Scoped inbox and routing functions have empty search paths and no anonymous EXECUTE grants.
+- Anonymous access to `church_leaders.profile_id` is denied; anonymous access to the display-safe leadership fields remains permitted. The Public Church frontend query selects only those display-safe fields.
+- Staging currently has 0 appointed Pastor profiles, 0 Deacon profiles, 0 request routes, 0 assignments and 0 linked public leader cards. This is the expected unconfigured starting state; no real leader has been appointed and no live request has been routed by this review.
+- One existing row is present in the private event-check-in ledger. This review did not add, delete or modify it.
+- No migration was applied and no user, payment or request data was changed during this final source/schema review.
+
+### Automated checks and Preview
+- The current PR-head GitHub Actions workflow completed successfully. Its JavaScript syntax check and `node --test tests/*.test.cjs` step both passed.
+- The latest READY Preview is [the Staging integration Preview](https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app), deployment `dpl_BgGQxhRsikNeWvqJTb9ahE6oJdXf`. Its application HTML/JavaScript matches the reviewed PR head; the later commits contain documentation, migration-file alignment and test changes only.
+- Vercel's daily free deployment limit has blocked a newer deployment. The existing READY Preview remains the single browser-test link; a new deployment should be created only after the quota resets normally.
+
+### Open security and operational findings
+- Supabase's current security linter marks `public.church_directory` and `public.church_giving_directory` as SECURITY DEFINER views. Their present definitions expose only approved-church identity fields and published manual-giving fields, not church secrets, but they still bypass base-table RLS as owner-executed views. Plan a separate security-invoker/underlying-grant and RLS hardening change, with public and authenticated regression tests, before treating the database audit as fully clean. Do not change these view semantics casually in this release.
+- Six anonymous-executable SECURITY DEFINER RPCs are flagged. The reviewed definitions return a boolean, enabled currency codes, aggregate registration counts, or public/approved event metadata with a bounded church-event limit. Keep these endpoints under periodic least-privilege review and ensure they remain limited to public information.
+- Leaked-password protection is disabled in the Staging Auth configuration; this is a configuration hardening item for an authorised administrator.
+- Supabase also reports RLS policy init-plan/performance warnings and one duplicate accounting journal-line index. These are follow-up performance/maintenance items, not reasons to remove existing RLS protections.
+- A no-policy warning on a table with RLS enabled means client access is denied by default; it is not by itself evidence of public exposure. Each such table still requires an intentional owner/RPC access review.
+
+### Manual Staging acceptance still outstanding
+1. Use an approved dummy/member account to appoint a Pastor and a Deacon through Member Management, then configure the routing categories in Leadership Routing.
+2. Submit safe synthetic requests and verify Pastor/Deacon inbox boundaries, Admin oversight, fallback routing, and Pastor-only counseling decisions in a browser.
+3. Verify Public Church → Give opens the standalone donor layout without the workspace sidebar and returns to the selected church.
+4. Run a Pesapal Sandbox donation through the pending and final verification screens; do not use live payment credentials or submit repeated charges.
+5. Use the designated dummy event ticket to verify one successful check-in and one rejected duplicate.
+6. Have qualified Ugandan counsel review the Terms of Use before treating them as the final binding agreement.
+
+**Release boundary:** This integration targets Staging only. The Production branch, Production Supabase project, Production deployment/domain and Production Pesapal settings remain unchanged. Passing static tests and SQL checks does not replace the listed authenticated browser tests or the legal review.
