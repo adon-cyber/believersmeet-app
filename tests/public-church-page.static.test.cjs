@@ -57,6 +57,15 @@ test('workspace navigation uses the current Business Listings wording', () => {
 });
 
 
+test('public activity cards show a local fallback when images are missing or fail to load', () => {
+  assert.match(publicChurchJs, /const imageUrl = isValidImageUrl\(item\.image_url\)/);
+  assert.match(publicChurchJs, /data-activity-image/);
+  assert.match(publicChurchJs, /Church Activity/);
+  assert.match(publicChurchJs, /image\.addEventListener\('error'/);
+  assert.match(publicChurchJs, /fallback\.classList\.remove\('hidden'\)/);
+  assert.doesNotMatch(publicChurchJs, /assets\/images\/default-placeholder\.png/);
+});
+
 test('public church script and admin inline scripts parse successfully', () => {
   assert.doesNotThrow(() => new vm.Script(publicChurchJs, { filename: 'public-church.js' }));
   const inlineScripts = [...adminHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
