@@ -56,7 +56,7 @@ test('giving page keeps its navigation, checkout form and footer inside the docu
   const main = source.indexOf('<main');
   assert.ok(navigation >= 0 && navigation < bodyClose);
   assert.ok(main > navigation && main < bodyClose);
-  assert.equal((source.match(/<\\/body>/g) || []).length, 1);
+  assert.equal(source.split('</body>').length - 1, 1);
 });
 
 test('giving form destination is clear and currency input supports USD cents', () => {
