@@ -307,21 +307,20 @@ export default async function handler(req, res) {
 
 let churchId;
 
-if (authenticatedUser) {
-    // Signed-in donors must have a church affiliation.
-    if (!profile?.church_id) {
-        return res.status(403).json({
+if (authenticatedUser && profile?.church_id) {
+    // Members with a church affiliation always give to their own church.
+    // Ignore any church_id supplied by the browser for an affiliated account.
+    churchId = String(profile.church_id).trim();
+} else {
+    // Guests and authenticated users without a church affiliation may choose
+    // an approved receiving church from the public directory.
+    churchId = requestedChurchId;
+    if (!churchId) {
+        return res.status(400).json({
             success: false,
-            error: 'Your account is not linked to a church. Please join a church before donating.'
+            error: 'Choose an approved church before proceeding with your donation.'
         });
     }
-
-    // Never allow an authenticated member to select another church.
-    churchId = String(profile.church_id).trim();
-
-} else {
-    // Only unauthenticated guests may select a receiving church.
-    churchId = requestedChurchId;
 }
 
         // Attached members are always charged to their own church, regardless of browser input.
