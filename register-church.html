@@ -496,6 +496,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     const DRAFT_KEY = 'bm_church_registration_draft_v1';
     const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
     const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+    const MAX_APPLICATION_DOCUMENT_BYTES = 5 * 1024 * 1024;
+    const ALLOWED_APPLICATION_DOCUMENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
     const ALLOWED_LOGO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
     const COUNTRY_CURRENCY = { UG: 'UGX', KE: 'KES', TZ: 'TZS', OTHER: 'USD' };
 
@@ -578,6 +580,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             churchAddress: $('church-address').value.trim(),
             churchLogoUrl: $('church-logo-url').value.trim(),
             hadLogoFile: Boolean($('church-logo-file').files?.[0]),
+            adminPhone: $('pastor-phone').value.trim(),
+            hadSupportingDocument: Boolean($('church-application-document').files?.[0]),
             countrySelection: $('church-country').value,
             otherCountryCode: $('other-country-code').value.trim().toUpperCase(),
             billingCurrency: $('church-billing-currency').value.trim().toUpperCase(),
@@ -602,6 +606,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('church-location').value = draft.churchLocation || '';
         $('church-address').value = draft.churchAddress || '';
         $('church-logo-url').value = draft.churchLogoUrl || '';
+        $('pastor-phone').value = draft.adminPhone || '';
         $('pastor-name').value = draft.adminName || '';
         $('pastor-email').value = draft.adminEmail || '';
          $('church-country').value = draft.countrySelection || '';
@@ -609,6 +614,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         updateChurchBillingCurrency();
         if (draft.hadLogoFile && !$('church-logo-file').files?.[0]) {
             showNotice('Your details were restored. For privacy and security, the logo file itself was not saved during email verification; please select the logo again if you still want to upload it.');
+        }
+        if (draft.hadSupportingDocument && !$('church-application-document').files?.[0]) {
+            showNotice('Your registration details were restored. Please select the supporting document again; file uploads are never stored in your browser draft.');
         }
     }
 
@@ -757,6 +765,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     function validateAdministrator() {
         // The registration applicant does not select a role. The database approval
         // workflow promotes this account to church_admin after Super Admin approval.
+        const phone = $('pastor-phone').value.trim();
+        if (!/^\\+?[0-9]{7,15}$/.test(phone.replace(/[\\s().-]/g, ''))) {
+            throw new Error('Enter a valid Church Admin contact number with 7 to 15 digits, including the country code where possible.');
+        }
+        const supportingDocument = $('church-application-document').files?.[0];
+        if (supportingDocument) validateApplicationDocument(supportingDocument);
         if (!currentUser) {
             const name = $('pastor-name').value.trim();
             const email = $('pastor-email').value.trim();
@@ -835,7 +849,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
-    function showPendingSuccess(result, wasResubmission) {
+    function showPendingSuccess(result, wasResubmission, documentUploadWarning = '') {
         $('step-1-container').classList.add('hidden');
         $('step-2-container').classList.add('hidden');
         $('success-screen').classList.remove('hidden');
@@ -845,18 +859,61 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             ? 'Your Updated Application Is Pending Review'
             : 'Church Registration Pending Review';
         const message = $('success-screen').querySelector('p');
-        message.textContent = wasResubmission
+        message.textContent = (wasResubmission
             ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
-            : 'Your church application has been submitted successfully and is awaiting Super Admin review. You will be able to access church administration after approval.';
-        $('display-join-code').textContent = result?.join_code || 'Pending approval';
+            : 'Your church application has been submitted successfully and is awaiting Super Admin review. You will be able to access church administration after approval.')
+            + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
+        // Join codes are only released by the status RPC after Super Admin approval.
+        $('display-join-code').textContent = 'Released after approval';
         $('member-signup-prompt').classList.add('hidden');
         $('check-status-link').href = 'church-status.html';
         $('check-status-link').classList.remove('hidden');
         $('success-screen .bg-amber-50')?.classList.remove('hidden');
         $('success-screen .bg-indigo-50')?.classList.remove('hidden');
         const copyButton = $('copy-code-btn');
-        copyButton.classList.toggle('hidden', !result?.join_code);
+        copyButton.classList.add('hidden');
         $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function validateApplicationDocument(file) {
+        if (!ALLOWED_APPLICATION_DOCUMENT_TYPES.has(file.type)) {
+            throw new Error('Supporting documents must be PDF, JPG, PNG or WebP files.');
+        }
+        if (file.size <= 0 || file.size > MAX_APPLICATION_DOCUMENT_BYTES) {
+            throw new Error('Supporting documents must be no larger than 5 MB.');
+        }
+    }
+
+    async function uploadChurchApplicationDocument(client, churchId, userId) {
+        const file = $('church-application-document').files?.[0];
+        if (!file) return;
+        validateApplicationDocument(file);
+
+        const extension = file.type === 'application/pdf' ? 'pdf'
+            : file.type === 'image/jpeg' ? 'jpg'
+            : file.type === 'image/png' ? 'png' : 'webp';
+        const filename = `${crypto.randomUUID()}.${extension}`;
+        const storagePath = `${userId}/${churchId}/${filename}`;
+        const bucket = client.storage.from('church-application-documents');
+        const { error: uploadError } = await bucket.upload(storagePath, file, {
+            upsert: false,
+            contentType: file.type,
+            cacheControl: '3600'
+        });
+        if (uploadError) throw uploadError;
+
+        const { error: metadataError } = await client.rpc('add_my_church_application_document', {
+            p_church_id: churchId,
+            p_storage_path: storagePath,
+            p_original_filename: file.name,
+            p_document_type: $('church-application-document-type').value,
+            p_content_type: file.type,
+            p_file_size_bytes: file.size
+        });
+        if (metadataError) {
+            await bucket.remove([storagePath]);
+            throw metadataError;
+        }
     }
 
     async function waitForProfile(client, userId) {
@@ -864,7 +921,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         for (let attempt = 0; attempt < 15; attempt++) {
             const { data, error } = await client
                 .from('profiles')
-                .select('id, church_id, role, status, is_admin, is_blocked, full_name, position')
+                .select('id, church_id, role, status, is_admin, is_blocked, full_name, position, phone')
                 .eq('id', userId)
                 .maybeSingle();
             if (!error && data) return data;
@@ -918,6 +975,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             if (currentUser) {
                 setCredentialsForSignedInUser(currentUser);
                 currentProfile = await waitForProfile(client, currentUser.id);
+                $('pastor-phone').value = $('pastor-phone').value || currentProfile.phone || '';
 
                 if (savedDraft && savedDraft.adminEmail && !sameEmail(savedDraft.adminEmail, currentUser.email)) {
                     showNotice(`A saved registration draft belongs to ${savedDraft.adminEmail}. Sign in with that email to resume it. This signed-in account will not use that draft.`);
@@ -1053,7 +1111,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     $('other-country-code').addEventListener('input', () => saveDraft(false));
 
     // Save non-sensitive registration details as the applicant types. Passwords and file bytes are never stored.
-    ['church-name', 'church-location', 'church-address', 'church-logo-url', 'pastor-name', 'pastor-email'].forEach(id => {
+    ['church-name', 'church-location', 'church-address', 'church-logo-url', 'pastor-name', 'pastor-email', 'pastor-phone'].forEach(id => {
         $(id).addEventListener('input', () => saveDraft(false));
         $(id).addEventListener('change', () => saveDraft(false));
     });
@@ -1223,17 +1281,26 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 p_logo_url: logoUrl,
                 p_admin_position: 'Church Administrator',
                 p_country_code: church.countryCode,
-                p_billing_currency: church.currency
+                p_billing_currency: church.currency,
+                p_admin_phone: $('pastor-phone').value.trim()
             });
             if (applicationError) throw applicationError;
 
             const result = Array.isArray(applicationData) ? applicationData[0] : applicationData;
-            if (!result?.church_id || !result?.join_code) {
+            if (!result?.church_id) {
                 throw new Error('The application service did not confirm the saved church application. Refresh Church Registration Status before trying again.');
             }
 
+            let documentUploadWarning = '';
+            try {
+                await uploadChurchApplicationDocument(client, result.church_id, currentUser.id);
+            } catch (documentError) {
+                console.error('Church application was submitted, but its supporting document could not be attached:', documentError);
+                documentUploadWarning = 'Your application was submitted, but the supporting document could not be attached. Please add it from the Church Registration Status page.';
+            }
+
             localStorage.removeItem(DRAFT_KEY);
-            showPendingSuccess(result, mode === 'resubmit');
+            showPendingSuccess(result, mode === 'resubmit', documentUploadWarning);
         } catch (error) {
             console.error('Church registration submission failed:', error);
             const message = error?.message || 'An unexpected error occurred. Please check your details and try again.';
