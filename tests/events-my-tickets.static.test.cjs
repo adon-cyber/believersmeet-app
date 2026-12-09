@@ -70,7 +70,7 @@ test('pending Paid orders offer only a status check for the same existing Pesapa
   assert.match(loader, /OrderMerchantReference: reference/);
   assert.match(loader, /OrderTrackingId: trackingId/);
   assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
-  assert.match(loader, /event-payment-success\\.html\\?/);
+  assert.match(loader, /event-payment-success\.html\?/);
   assert.match(loader, /Check existing payment/);
   assert.doesNotMatch(loader, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
 });

@@ -67,7 +67,7 @@ test('attendee photos are private and restricted by event manager or registratio
 
 test('coupon pass displays the real coupon code and does not invent attendee details or fake barcode bars', () => {
   const html = read('events.html');
-  assert.match(html, /Present this code to the event check-in team/);
+  assert.match(html, /Present this issued Free-event coupon to the event check-in team/);
   assert.match(html, /Attendee name not recorded/);
   assert.match(html, /Attendee email not recorded/);
   assert.match(html, /Venue to be confirmed/);
