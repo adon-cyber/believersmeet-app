@@ -172,3 +172,39 @@ If no eligible Pastor/Deacon is configured for a pastoral category, the new requ
 - A synthetic Auth-account runtime simulation was blocked by the database tool's safety checks. It was not bypassed; therefore full role assignment and request-routing runtime behavior still requires manual Staging verification after the migration is applied.
 - The disposable Neon replay schema contains an additional profile-to-public-leadership sync trigger and `church_leaders.profile_id` column that are not present in current Staging. Those replay-only objects were not relied on for this migration; public leadership-card/account linking remains a distinct follow-up.
 - **No live Staging Supabase migration, role assignment, request route or test record has been applied. Production remains untouched.**
+
+
+## Follow-up: automatic Church Admin appointment, Deacons and leadership routing
+
+**Follow-up date:** 9 December 2026
+
+### Church registration and appointment authority
+
+The Church Registration form no longer offers an Admin/Pastor/Deacon role selector. The applicant account remains a member while the application is pending. The existing protected Super Admin church-approval workflow assigns the applicant the first `church_admin` role only when the church is approved. After approval, the Church Admin may appoint active, unblocked same-church members as `pastor` or `deacon` through the protected role-management RPC. Only the Super Admin can appoint/change another Church Admin. The existing role-audit log remains the record of role changes.
+
+### Pastor and Deacon scopes
+
+- Pastors may be routed new-believer, prayer-guidance, prayer-request and counseling items. They may approve or decline counseling appointments explicitly assigned to them.
+- Deacons may be routed new-believer, prayer-guidance and non-private prayer-request items. They cannot receive private prayer requests or counseling appointments.
+- Church Membership, general church enquiries and Finance/giving matters remain with their existing Admin/Finance workflows.
+- Church Admins retain oversight notifications. An empty route falls back to the Admin queue.
+- Pastors and Deacons use a dedicated Leadership Inbox backed by a SECURITY DEFINER scoped RPC. Their access does not expand the broad `can_manage_church_content` permission.
+
+### Public leadership board
+
+The Church Admin may publish or hide active appointed Pastors and Deacons on the Public Church “Meet the Leadership” section. The public card is linked to the real `profiles.id`; the public display name and role are derived from the appointed profile. A public leadership card is not an authorization source. When a profile is demoted, blocked, made inactive or moved to another church, its linked card is removed, invalid routes are disabled and outstanding assignments are closed.
+
+### Staging database reconciliation
+
+The live Staging migration ledger already contains version `20261209080507` named `church_pastor_deacon_request_routing`. The current GitHub `staging` and work-branch trees do not contain that original migration file, so the repository contains a later idempotent forward/canonical migration at `20261209140000_church_pastor_deacon_request_routing.sql` to preserve the complete schema definition in version control.
+
+Read-only Staging checks confirmed the request-routing tables, assignment policies, profile-linked leadership board column, counseling church scope, routing triggers, Pastor/Deacon functions and counseling status RPC already exist. All relevant SECURITY DEFINER RPCs are executable by `authenticated`; the anonymous role does not have execute permission. The current Staging counts were: 0 Pastor profiles, 0 Deacon profiles, 0 configured routes, 0 request assignments, 0 route-audit rows and 0 linked public leadership cards. No real member was appointed and no request was rerouted in this review.
+
+No additional Supabase migration was applied during this follow-up, because the equivalent routing schema is already present in Staging. The forward migration remains in the PR to restore a reproducible repository migration history and provide the full intended schema on a clean environment. The missing original migration file in the repository should be reconciled before the PR is merged to avoid treating the forward migration as an unexplained duplicate.
+
+### Validation
+
+- GitHub Actions passed **61/61 tests** on the leadership implementation commit; a further test run is underway for the entitlement-gated navigation and counseling-recipient copy.
+- The migration compiled on a disposable Neon validation branch. A separate disposable behavioral exercise verified Pastor/Deacon routing, private-prayer restrictions, empty-route Admin fallback, route revocation and public-card cleanup. No test rows were retained.
+- The counseling decision RPC is present on Staging and covered by CI. A full live user/browser test still requires an appointed Pastor test account; no genuine Pastor/Deacon role was assigned for this review.
+- Production remains untouched.
