@@ -195,3 +195,44 @@ If no eligible Pastor/Deacon is configured for a pastoral category, the new requ
 - A synthetic Auth-account runtime simulation was blocked by the database tool's safety checks. It was not bypassed; therefore full role assignment and request-routing runtime behavior still requires manual Staging verification after the migration is applied.
 - The disposable Neon replay schema contains an additional profile-to-public-leadership sync trigger and `church_leaders.profile_id` column that are not present in current Staging. Those replay-only objects were not relied on for this migration; public leadership-card/account linking remains a distinct follow-up.
 - **No live Staging Supabase migration, role assignment, request route or test record has been applied. Production remains untouched.**
+
+
+## Implementation and Staging reconciliation – 9 December 2026
+
+### Appointment authority confirmed
+
+- Church Registration has no role selector. The applicant remains a member while the church is pending.
+- The existing protected Super Admin approval workflow provisions the applicant as the first Church Admin only after the church is approved.
+- An active, unblocked Church Admin may appoint active, unblocked profiles in the same approved church as Pastor or Deacon. Only the Super Admin may appoint/change Church Admins.
+- Deacon is included in the protected profile-role RPC and the Admin/Super Admin role controls.
+
+### Request policy
+
+| Request | Recipient | Restrictions |
+|---|---|---|
+| Learn about Christ / New Believer | Pastor and/or Deacon | Same-church active account, explicit route assignment |
+| Prayer & Spiritual Guidance | Pastor and/or Deacon | Same-church active account, explicit route assignment |
+| Public Prayer Request | Pastor and/or Deacon | Deacon only for non-private requests |
+| Private Prayer Request | Pastor only | Explicit route assignment; Church Admin oversight remains |
+| Counseling | Pastor only | Assigned Pastor or Church Admin may approve/decline; Deacons excluded |
+| Church Membership | Church Admin | Existing Admin review queue |
+| General church enquiry | Church Admin | Existing inbox path |
+| Giving / payment issue | Finance workflow | Not part of pastoral inbox |
+
+Church Admins receive oversight notices even when a pastoral route is configured. An empty route falls back to the Church Admin queue. Routing edits are audited. When a leader is demoted, blocked, deactivated or moved to another church, the public card is removed, invalid routes are disabled and open assignments are closed.
+
+### UI delivered on the Staging work branch
+
+- Church Admin member management offers Pastor and Deacon appointment.
+- The Church Admin-only Leadership Routing page configures recipients for the request categories and independently publishes/hides verified appointed profiles on the public leadership board.
+- The Pastor/Deacon Leadership Inbox calls only the assignment-scoped RPC. It does not query private request tables directly.
+- Assigned Pastors have Approve/Decline actions for counseling. The protected counseling status RPC is shared with the existing Admin screen; a decision closes all Pastor assignments and notifies the requester.
+- The counseling submission confirmation now states that the assigned pastoral team and Church Admin receive the request.
+
+### Staging database state
+
+The live Staging migration ledger already contains `20261209080507 church_pastor_deacon_request_routing`, and read-only inspection confirms the core routing schema, functions, triggers and RLS policies exist. The current repository work branch does not contain the original 080507 SQL file; a later idempotent canonical/forward migration is included at `20261209140000_church_pastor_deacon_request_routing.sql`. This repository/database migration-history mismatch needs reconciliation during PR review.
+
+Current Staging counts are zero for Pastor profiles, Deacon profiles, configured routes, request assignments, route audit rows and profile-linked public leadership cards. Therefore the new pages are ready for setup, but no real leader has been appointed and no request category is actively assigned. No Staging database migration was reapplied and no profile/request data was changed in this follow-up.
+
+The expanded SQL compiled on a disposable Neon branch. Its disposable data exercise passed for Pastor/Deacon assignment, public/private prayer separation, routing fallback, assignment revocation and board cleanup. The counseling decision path is implemented and covered by static CI, but still needs a real disposable authenticated Pastor/Deacon flow test before a production release. Do not test with an actual member request or Production account.
