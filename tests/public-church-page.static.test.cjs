@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -55,3 +56,22 @@ test('workspace navigation uses the current Business Listings wording', () => {
   assert.doesNotMatch(workspaceNav, /href: 'directory\.html', label: 'People'/);
 });
 
+
+test('public church script and admin inline scripts parse successfully', () => {
+  assert.doesNotThrow(() => new vm.Script(publicChurchJs, { filename: 'public-church.js' }));
+  const inlineScripts = [...adminHtml.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+  assert.ok(inlineScripts.length > 0, 'expected inline admin scripts');
+  inlineScripts.forEach((match, index) => {
+    assert.doesNotThrow(
+      () => new vm.Script(match[2], { filename: 'admin-inline-' + (index + 1) + '.js' })
+    );
+  });
+});
+
+test('admin prayer queue refreshes for the selected church without adding write access', () => {
+  assert.match(adminHtml, /loadPublicPrayerRequests\(adminChurchId, isSuperAdmin\)/);
+  assert.match(adminHtml, /loadPublicPrayerRequests\(churchId, isSuperAdmin\)/);
+  assert.match(adminHtml, /\.from\('prayer_requests'\)[\\s\\S]*?\.select\(/);
+  assert.match(adminHtml, /Read-only review\. The request and its status are not changed here\./);
+});
