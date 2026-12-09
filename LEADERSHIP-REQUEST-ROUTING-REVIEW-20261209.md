@@ -268,7 +268,7 @@ After rollback, independent counts confirmed no new Pastor/Deacon roles, route r
 
 ### Preview deployment note – 9 December 2026
 
-The current reviewed PR head is `aa0beb3179aa0b9d16f8f7093591ca867e4cba3c`. The latest READY Staging Preview is deployment `dpl_BgGQxhRsikNeWvqJTb9ahE6oJdXf`, commit `d7a2743c77abbaee00431be76b21020c1d19bd37`, at `https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app`. Only documentation, migration-file alignment and regression-test changes were committed after that Preview; no HTML or JavaScript application files changed. The frontend in that Preview therefore matches the current PR head. Vercel's daily free deployment limit currently blocks a fresh deployment; the existing READY Preview remains usable for browser QA. Production has not been touched.
+The current reviewed PR head is the latest head shown on [Staging integration PR #12](https://github.com/adon-cyber/believersmeet-app/pull/12). The latest READY Staging Preview is deployment `dpl_BgGQxhRsikNeWvqJTb9ahE6oJdXf`, commit `d7a2743c77abbaee00431be76b21020c1d19bd37`, at `https://believersmeet-app-git-work-70ed49-adoniakasango-3522s-projects.vercel.app`. Only documentation, migration-file alignment and regression-test changes were committed after that Preview; no HTML or JavaScript application files changed. The frontend in that Preview therefore matches the current PR head. Vercel's daily free deployment limit currently blocks a fresh deployment; the existing READY Preview remains usable for browser QA. Production has not been touched.
 
 
 ### Final release validation (9 December 2026)
