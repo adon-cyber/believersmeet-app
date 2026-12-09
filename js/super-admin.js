@@ -487,7 +487,7 @@ async function loadPendingChurches() {
     }
 
     try {
-        const { data: churches, error } = await window.sbClient.rpc('list_church_applications');
+        const { data: churches, error } = await window.sbClient.rpc('list_church_applications_v2');
 
         if (error) throw error;
 
@@ -505,12 +505,26 @@ async function loadPendingChurches() {
             name: c.church_name,
             location: c.church_location,
             address: c.church_address,
-            created_at: c.submitted_at,
+            description: c.church_description,
+            registered_at: c.registered_at,
+            created_at: c.registered_at,
+            submitted_at: c.submitted_at,
             status: c.application_status,
+            subscription_status: c.subscription_status,
+            trial_ends_at: c.trial_ends_at,
             applicant_user_id: c.applicant_user_id,
             applicant_full_name: c.applicant_full_name,
             applicant_email: c.applicant_email,
-            admin_feedback: c.admin_feedback
+            applicant_phone: c.applicant_phone,
+            applicant_profile_status: c.applicant_profile_status,
+            applicant_is_verified: c.applicant_is_verified,
+            applicant_is_blocked: c.applicant_is_blocked,
+            country_code: c.country_code,
+            billing_currency: c.billing_currency,
+            logo_url: c.logo_url,
+            admin_feedback: c.admin_feedback,
+            documents: Array.isArray(c.documents) ? c.documents : [],
+            history: Array.isArray(c.history) ? c.history : []
         }));
 
         if (statBadge) statBadge.innerText = pendingChurchesData.length;
@@ -524,16 +538,15 @@ async function loadPendingChurches() {
                 const statChurchesEl = document.getElementById('stat-total-churches');
                 if (statChurchesEl) statChurchesEl.innerText = stats.total_churches;
             }
-            if (stats.pending_churches !== undefined) {
-                if (statBadge) statBadge.innerText = stats.pending_churches;
-            }
+            const pendingCount = stats.pending_approvals ?? stats.pending_churches;
+            if (pendingCount !== undefined && statBadge) statBadge.innerText = pendingCount;
         }
     } catch (err) {
         console.error("Error loading pending churches:", err);
         if (tbody) {
             tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-500 font-semibold">Error loading church registrations: ${escapeHTML(err.message)}</td></tr>`;
         }
-        if (statBadge) statBadge.innerText = '0';
+        if (statBadge) statBadge.innerText = '—';
     }
 }
 
@@ -542,15 +555,25 @@ function renderPendingChurchesTable(churches) {
     if (!tbody) return;
 
     if (!churches || churches.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic bg-gray-50">No pending church registrations found. All churches are approved and active!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic bg-gray-50">No church applications are currently awaiting review.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = churches.map(church => {
-        const dateStr = church.created_at ? new Date(church.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
-        const status = church.status || church.subscription_status || 'pending';
-        const statusColor = status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800';
-        const joinCode = church.join_code || church.code || 'Not Generated';
+        const submittedAt = church.submitted_at ? new Date(church.submitted_at) : null;
+        const dateStr = submittedAt && !Number.isNaN(submittedAt.getTime())
+            ? submittedAt.toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' })
+            : 'Date unavailable';
+        const status = String(church.status || church.subscription_status || 'pending').replace(/_/g, ' ');
+        const statusColor = status === 'approved' ? 'bg-green-100 text-green-800'
+            : status === 'rejected' ? 'bg-red-100 text-red-800'
+            : status === 'changes requested' ? 'bg-amber-100 text-amber-800'
+            : 'bg-amber-100 text-amber-800';
+        const applicantName = church.applicant_full_name || 'Applicant name not available';
+        const applicantEmail = church.applicant_email || 'Email not available';
+        const applicantPhone = church.applicant_phone || 'Phone not provided';
+        const applicantState = church.applicant_is_blocked ? 'Blocked'
+            : church.applicant_profile_status || 'Status unavailable';
 
         return `
             <tr class="hover:bg-gray-50 transition-colors">
@@ -562,12 +585,15 @@ function renderPendingChurchesTable(churches) {
                         <div>
                             <div class="text-sm font-bold text-gray-900">${escapeHTML(church.name)}</div>
                             <div class="text-xs text-gray-500">${escapeHTML(church.location || church.address || 'Location not specified')}</div>
+                            <div class="mt-1 text-[11px] text-gray-400">${escapeHTML(church.country_code || 'Country missing')} · ${escapeHTML(church.billing_currency || 'Currency missing')}</div>
                         </div>
                     </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                    <div class="font-medium">Church Leader / Admin</div>
-                    <div class="text-xs text-gray-400">ID: ${escapeHTML((church.applicant_user_id || church.id).substring(0, 8))}...</div>
+                    <div class="font-semibold">${escapeHTML(applicantName)}</div>
+                    <div class="text-xs text-gray-500">${escapeHTML(applicantEmail)}</div>
+                    <div class="text-xs text-gray-500">${escapeHTML(applicantPhone)}</div>
+                    <div class="text-[11px] text-gray-400">${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Email verified' : 'Email not verified'}</div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500">${dateStr}</td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -610,6 +636,23 @@ async function openChurchReviewModal(churchId) {
     const applicantName = church.applicant_full_name || 'Not linked / Unknown';
     const applicantEmail = church.applicant_email || 'No email';
     const applicantUserId = church.applicant_user_id || null;
+    const applicantPhone = church.applicant_phone || 'Not provided';
+    const applicantState = church.applicant_is_blocked ? 'Blocked' : (church.applicant_profile_status || 'Unknown');
+    const documentRows = (church.documents || []).map(document => {
+        const type = document.document_type === 'registration_certificate' ? 'Registration certificate'
+            : document.document_type === 'authorization_letter' ? 'Authorisation letter' : 'Other evidence';
+        const size = Number(document.file_size_bytes || 0);
+        const sizeLabel = size >= 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
+        return `<div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3"><div class="min-w-0"><p class="truncate text-sm font-semibold text-gray-800">${escapeHTML(document.original_filename || type)}</p><p class="text-xs text-gray-500">${escapeHTML(type)} · ${sizeLabel}</p></div><button type="button" onclick="openChurchApplicationDocument('${escapeHTML(document.id)}')" class="shrink-0 rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">Open securely</button></div>`;
+    }).join('');
+    const historyRows = (church.history || []).map(event => {
+        const when = event.occurred_at ? new Date(event.occurred_at).toLocaleString('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' }) : 'Date unavailable';
+        const type = String(event.event_type || 'application_status_updated').replace(/_/g, ' ');
+        const feedback = event.new_feedback ? `<p class="mt-1 text-xs text-gray-600">${escapeHTML(event.new_feedback)}</p>` : '';
+        const transition = event.previous_status || event.new_status
+            ? `${escapeHTML(event.previous_status || 'New')} → ${escapeHTML(event.new_status || 'Updated')}` : '';
+        return `<div class="border-l-2 border-indigo-200 pl-3 py-1"><p class="text-xs font-semibold text-gray-800">${escapeHTML(type)}</p><p class="text-[11px] text-gray-500">${escapeHTML(when)}${transition ? ` · ${transition}` : ''}</p>${feedback}</div>`;
+    }).join('');
     const modal = document.createElement('div');
     modal.id = 'church-review-modal';
     modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4';
@@ -634,8 +677,8 @@ async function openChurchReviewModal(churchId) {
 
                 <div class="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl text-sm">
                     <div>
-                        <span class="block text-xs font-semibold text-gray-400 uppercase">Join Code / ID</span>
-                        <span class="font-bold text-gray-800">${escapeHTML(church.join_code || church.code || 'Auto-generated on approval')}</span>
+                        <span class="block text-xs font-semibold text-gray-400 uppercase">Join Code</span>
+                        <span class="font-bold text-gray-800">Released only after approval</span>
                     </div>
                     <div>
                         <span class="block text-xs font-semibold text-gray-400 uppercase">Registration Date</span>
@@ -654,10 +697,23 @@ async function openChurchReviewModal(churchId) {
                 <div class="border-t border-gray-100 pt-3">
                     <h5 class="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1.5"><i class="fas fa-user-shield text-purple-600"></i> Applicant Leader Information</h5>
                     <div class="bg-purple-50/50 p-4 rounded-xl text-sm space-y-1">
-                        <p><strong>Name:</strong> ${escapeHTML(applicantName)} (${escapeHTML(applicantEmail)})</p>
-                        <p><strong>Role:</strong> <span class="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs font-bold">${escapeHTML('member (pending application)')}</span></p>
+                        <p><strong>Name:</strong> ${escapeHTML(applicantName)}</p>
+                        <p><strong>Email:</strong> ${escapeHTML(applicantEmail)}</p>
+                        <p><strong>Contact number:</strong> ${escapeHTML(applicantPhone)}</p>
+                        <p><strong>Profile:</strong> ${escapeHTML(applicantState)} · ${church.applicant_is_verified ? 'Email verified' : 'Email not verified'}</p>
+                        <p><strong>Billing:</strong> ${escapeHTML(church.country_code || 'Country missing')} · ${escapeHTML(church.billing_currency || 'Currency missing')}</p>
                         <p><strong>User ID:</strong> <span class="font-mono text-xs text-gray-600">${escapeHTML(applicantUserId || 'N/A')}</span></p>
                     </div>
+                </div>
+
+                <div class="border-t border-gray-100 pt-3 space-y-2">
+                    <h5 class="text-sm font-bold text-gray-900">Supporting evidence</h5>
+                    ${documentRows || '<p class="text-xs text-gray-500">No supporting documents have been attached.</p>'}
+                </div>
+
+                <div class="border-t border-gray-100 pt-3 space-y-2">
+                    <h5 class="text-sm font-bold text-gray-900">Application review history</h5>
+                    ${historyRows || '<p class="text-xs text-gray-500">No historical status changes are recorded for this application yet.</p>'}
                 </div>
             </div>
             <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end space-x-3">
@@ -670,6 +726,27 @@ async function openChurchReviewModal(churchId) {
     document.body.appendChild(modal);
 }
 
+async function openChurchApplicationDocument(documentId) {
+    try {
+        const { data: documentRecord, error } = await window.sbClient
+            .from('church_application_documents')
+            .select('storage_path, original_filename')
+            .eq('id', documentId)
+            .maybeSingle();
+        if (error) throw error;
+        if (!documentRecord?.storage_path) throw new Error('The document record was not found or is not accessible.');
+
+        const { data, error: signedError } = await window.sbClient.storage
+            .from('church-application-documents')
+            .createSignedUrl(documentRecord.storage_path, 300);
+        if (signedError) throw signedError;
+        if (!data?.signedUrl) throw new Error('A secure document link was not returned.');
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+        showNotification(error.message || 'The supporting document could not be opened.', 'error');
+    }
+}
+
 async function approveChurchApplication(churchId) {
     if (!confirm("Are you sure you want to approve this church? This will activate the church workspace, authorize the leader, and release the church join code.")) return;
 
@@ -680,7 +757,7 @@ async function approveChurchApplication(churchId) {
 
         if (error) throw error;
 
-        showNotification("Church application approved successfully. 60-day trial activated.", "success");
+        showNotification("Church approved. The applicant has been notified and the 60-day trial and first Church Admin access are active.", "success");
         await loadPendingChurches();
         await loadAllUsersAndChurches();
     } catch (err) {
@@ -689,8 +766,12 @@ async function approveChurchApplication(churchId) {
 }
 
 async function rejectChurchApplication(churchId) {
-    const reason = prompt("Enter an optional reason for rejection (optional):", "Application requirements not fully met.");
-    if (reason === null) return; // Cancelled
+    const reason = prompt("Enter the reason for rejection (10–1000 characters):", "Application requirements not fully met.");
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 1000) {
+        showNotification("The rejection reason must contain 10 to 1000 characters.", "error");
+        return;
+    }
 
     try {
         const { error } = await window.sbClient.rpc('reject_church_application', {
@@ -709,8 +790,12 @@ async function rejectChurchApplication(churchId) {
 }
 
 async function requestChangesChurchApplication(churchId) {
-    const feedback = prompt("Enter feedback / changes requested for the applicant:", "Please update your church address and verification documents.");
-    if (!feedback) return;
+    const feedback = prompt("Enter the requested changes for the applicant (10–1000 characters):", "Please update your church address and attach the required supporting documents.");
+    if (feedback === null) return;
+    if (feedback.trim().length < 10 || feedback.trim().length > 1000) {
+        showNotification("Requested changes must contain 10 to 1000 characters.", "error");
+        return;
+    }
 
     try {
         const { error } = await window.sbClient.rpc('request_changes_church_application', {
@@ -720,7 +805,7 @@ async function requestChangesChurchApplication(churchId) {
 
         if (error) throw error;
 
-        showNotification("Changes requested successfully. Applicant notified.", "success");
+        showNotification("Changes requested. An in-app notification has been sent to the applicant.", "success");
         await loadPendingChurches();
         await loadAllUsersAndChurches();
     } catch (err) {

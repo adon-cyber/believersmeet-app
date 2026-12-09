@@ -87,6 +87,32 @@
                         <span id="result-date" class="text-gray-700 dark:text-gray-300 font-medium">--</span>
                     </div>
 
+                    <div id="approved-join-code-panel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30 p-4 space-y-2">
+                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Church Join Code · Released after approval</p>
+                        <div class="flex items-center justify-between gap-3">
+                            <code id="approved-join-code" class="font-mono text-lg font-extrabold tracking-wider text-emerald-900 dark:text-emerald-200"></code>
+                            <button id="copy-approved-join-code" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Copy code</button>
+                        </div>
+                    </div>
+
+                    <div id="application-documents-panel" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                        <div>
+                            <h5 class="font-bold text-gray-900 dark:text-white">Supporting Documents</h5>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Private files attached to this church application. Only the applicant and authorised Super Admin reviewers can access them.</p>
+                        </div>
+                        <div id="application-documents-list" class="space-y-2 text-sm"></div>
+                        <div id="application-document-upload-panel" class="hidden border-t border-slate-200 dark:border-slate-700 pt-3 space-y-2">
+                            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">Add or replace supporting evidence</p>
+                            <select id="status-document-type" class="w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-800 dark:text-white">
+                                <option value="registration_certificate">Church registration certificate</option>
+                                <option value="authorization_letter">Authorisation / leadership letter</option>
+                                <option value="other">Other supporting evidence</option>
+                            </select>
+                            <input id="status-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="w-full text-xs text-gray-600 dark:text-gray-300">
+                            <p class="text-xs text-gray-500 dark:text-gray-400">PDF, JPG, PNG or WebP · Maximum 5 MB.</p>
+                            <button id="upload-status-document" type="button" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Upload supporting document</button>
+                        </div>
+                    </div>
 
                 <!-- Superadmin Feedback / Next Steps Box -->
                 <div id="feedback-box" class="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 rounded-xl p-4 text-sm space-y-2">
@@ -134,6 +160,10 @@
 
     <!-- Script -->
     <script>
+        let activeChurchApplication = null;
+        let activeChurchApplicantId = null;
+        let activeChurchClient = null;
+
         async function waitForSupabase() {
             let attempts = 0;
 
@@ -232,6 +262,12 @@
 
             setStatusBadge(status);
 
+            const joinPanel = document.getElementById('approved-join-code-panel');
+            const joinCode = document.getElementById('approved-join-code');
+            const showJoinCode = status === 'approved' && Boolean(application.join_code);
+            joinPanel.classList.toggle('hidden', !showJoinCode);
+            joinCode.textContent = showJoinCode ? application.join_code : '';
+
             const feedback = document.getElementById('result-feedback');
             const actionContainer =
                 document.getElementById('status-action-container');
@@ -293,6 +329,150 @@
             document.getElementById('status-result-card').classList.remove('hidden');
         }
 
+        async function loadApplicationDocuments(client, churchId, applicantId, applicationStatus) {
+            const panel = document.getElementById('application-documents-panel');
+            const list = document.getElementById('application-documents-list');
+            const uploadPanel = document.getElementById('application-document-upload-panel');
+            panel.classList.remove('hidden');
+            list.replaceChildren();
+            const canUpload = ['pending', 'changes requested', 'rejected'].includes(applicationStatus);
+            uploadPanel.classList.toggle('hidden', !canUpload);
+            list.textContent = 'Loading supporting documents…';
+
+            const { data, error } = await client
+                .from('church_application_documents')
+                .select('id, storage_path, original_filename, document_type, content_type, file_size_bytes, created_at')
+                .eq('church_id', churchId)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                list.textContent = 'Supporting documents could not be loaded. Refresh the page and try again.';
+                console.error('Church application documents could not be loaded:', error);
+                return;
+            }
+
+            list.replaceChildren();
+            if (!data?.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-xs text-gray-500 dark:text-gray-400';
+                empty.textContent = 'No supporting documents have been attached yet.';
+                list.appendChild(empty);
+                return;
+            }
+
+            for (const documentRecord of data) {
+                const row = document.createElement('div');
+                row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2';
+                const details = document.createElement('div');
+                details.className = 'min-w-0';
+                const filename = document.createElement('p');
+                filename.className = 'truncate text-sm font-semibold text-gray-800 dark:text-gray-100';
+                filename.textContent = documentRecord.original_filename;
+                const metadata = document.createElement('p');
+                metadata.className = 'text-xs text-gray-500 dark:text-gray-400';
+                const typeLabel = {
+                    registration_certificate: 'Registration certificate',
+                    authorization_letter: 'Authorisation letter',
+                    other: 'Other evidence'
+                }[documentRecord.document_type] || 'Supporting document';
+                metadata.textContent = `${typeLabel} · ${new Date(documentRecord.created_at).toLocaleString()}`;
+                details.append(filename, metadata);
+
+                const openButton = document.createElement('button');
+                openButton.type = 'button';
+                openButton.className = 'shrink-0 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:text-indigo-300';
+                openButton.textContent = 'Open securely';
+                openButton.addEventListener('click', async () => {
+                    openButton.disabled = true;
+                    openButton.textContent = 'Preparing link…';
+                    try {
+                        const { data: signed, error: signedError } = await client.storage
+                            .from('church-application-documents')
+                            .createSignedUrl(documentRecord.storage_path, 300);
+                        if (signedError) throw signedError;
+                        if (!signed?.signedUrl) throw new Error('A secure document link was not returned.');
+                        window.open(signed.signedUrl, '_blank', 'noopener,noreferrer');
+                    } catch (openError) {
+                        showStatusError(openError.message || 'This document could not be opened.');
+                    } finally {
+                        openButton.disabled = false;
+                        openButton.textContent = 'Open securely';
+                    }
+                });
+
+                row.append(details, openButton);
+                list.appendChild(row);
+            }
+        }
+
+        async function uploadStatusDocument() {
+            const button = document.getElementById('upload-status-document');
+            const fileInput = document.getElementById('status-document-file');
+            const file = fileInput.files?.[0];
+            if (!file) {
+                showStatusError('Choose a supporting document first.');
+                return;
+            }
+            const allowed = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+            if (!allowed.has(file.type)) {
+                showStatusError('Choose a PDF, JPG, PNG or WebP document.');
+                return;
+            }
+            if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+                showStatusError('The supporting document must be no larger than 5 MB.');
+                return;
+            }
+            if (!activeChurchApplication?.church_id || !activeChurchApplicantId) {
+                showStatusError('Your application must be loaded before attaching documents.');
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Uploading securely…';
+            try {
+                const extension = file.type === 'application/pdf' ? 'pdf'
+                    : file.type === 'image/jpeg' ? 'jpg'
+                    : file.type === 'image/png' ? 'png' : 'webp';
+                const storagePath = `${activeChurchApplicantId}/${activeChurchApplication.church_id}/${crypto.randomUUID()}.${extension}`;
+                const bucket = activeChurchClient.storage.from('church-application-documents');
+                const { error: uploadError } = await bucket.upload(storagePath, file, {
+                    upsert: false,
+                    contentType: file.type,
+                    cacheControl: '3600'
+                });
+                if (uploadError) throw uploadError;
+
+                const { error: metadataError } = await activeChurchClient.rpc('add_my_church_application_document', {
+                    p_church_id: activeChurchApplication.church_id,
+                    p_storage_path: storagePath,
+                    p_original_filename: file.name,
+                    p_document_type: document.getElementById('status-document-type').value,
+                    p_content_type: file.type,
+                    p_file_size_bytes: file.size
+                });
+                if (metadataError) {
+                    await bucket.remove([storagePath]);
+                    throw metadataError;
+                }
+
+                fileInput.value = '';
+                const successBox = document.getElementById('success-message');
+                successBox.textContent = 'The supporting document was uploaded securely.';
+                successBox.classList.remove('hidden');
+                await loadApplicationDocuments(
+                    activeChurchClient,
+                    activeChurchApplication.church_id,
+                    activeChurchApplicantId,
+                    String(activeChurchApplication.application_status || '').trim().toLowerCase().replace(/_/g, ' ')
+                );
+            } catch (uploadError) {
+                showStatusError(uploadError.message || 'The supporting document could not be uploaded.');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Upload supporting document';
+            }
+        }
+
         async function loadApplicationStatus() {
             const errorBox = document.getElementById('error-message');
             const successBox = document.getElementById('success-message');
@@ -315,6 +495,7 @@
 
             try {
                 const client = await waitForSupabase();
+                activeChurchClient = client;
 
                 if (!client) {
                     throw new Error('Supabase could not be initialized. Please refresh the page.');
@@ -339,7 +520,7 @@
 
                 // The backend derives the applicant and church from auth.uid().
                 const { data, error: statusError } = await client.rpc(
-                    'get_my_church_application_status'
+                    'get_my_church_application_status_v2'
                 );
 
                 if (statusError) throw statusError;
@@ -357,7 +538,15 @@
                 statusMessage.textContent =
                     'Your application is securely linked to your signed-in account.';
 
+                activeChurchApplication = application;
+                activeChurchApplicantId = userData.user.id;
                 displayApplicationStatus(application);
+                await loadApplicationDocuments(
+                    client,
+                    application.church_id,
+                    userData.user.id,
+                    String(application.application_status || '').trim().toLowerCase().replace(/_/g, ' ')
+                );
 
                 successBox.textContent =
                     'Your application status was retrieved successfully.';
@@ -384,6 +573,21 @@
             document
                 .getElementById('refresh-status-btn')
                 .addEventListener('click', loadApplicationStatus);
+            document
+                .getElementById('upload-status-document')
+                .addEventListener('click', uploadStatusDocument);
+            document
+                .getElementById('copy-approved-join-code')
+                .addEventListener('click', async () => {
+                    const code = document.getElementById('approved-join-code').textContent.trim();
+                    if (!code) return;
+                    try {
+                        await navigator.clipboard.writeText(code);
+                        document.getElementById('copy-approved-join-code').textContent = 'Copied';
+                    } catch (_) {
+                        showStatusError('Clipboard access is unavailable. Please copy the join code manually.');
+                    }
+                });
 
             loadApplicationStatus();
         });
