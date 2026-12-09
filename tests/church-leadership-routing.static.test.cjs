@@ -71,6 +71,7 @@ test('the public leadership board can list only verified appointed Pastors and D
   const migration = read('supabase/migrations/20261209080507_church_pastor_deacon_request_routing.sql');
   const routing = read('leadership-routing.html');
   const publicChurch = read('js/public-church.js');
+  const publicGrantMigration = read('supabase/migrations/20261209081535_restrict_public_church_leader_table_select.sql');
   assert.match(migration, /ADD COLUMN IF NOT EXISTS profile_id uuid/);
   assert.match(migration, /FOREIGN KEY \(profile_id\) REFERENCES public\.profiles\(id\)/);
   assert.match(migration, /p\.role IN \('pastor', 'deacon'\)/);
@@ -81,6 +82,10 @@ test('the public leadership board can list only verified appointed Pastors and D
   assert.match(routing, /Leadership Board/);
   assert.match(routing, /set_church_leadership_board_listing/);
   assert.match(publicChurch, /leader\.role \|\| leader\.title/);
+  assert.match(publicChurch, /select\('id, church_id, name, role, bio, image_url, created_at'\)/);
+  assert.match(publicGrantMigration, /REVOKE SELECT ON TABLE public\.church_leaders FROM anon/);
+  assert.match(publicGrantMigration, /GRANT SELECT \([\s\S]*created_at[\s\S]*TO anon/);
+  assert.match(publicGrantMigration, /REVOKE SELECT \(profile_id\)[\s\S]*FROM anon/);
 });
 
 test('Pastor and Deacon inbox uses the scoped RPC, not broad request-table reads', () => {
