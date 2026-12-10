@@ -22,12 +22,13 @@ const activeUiPages = [
 ];
 
 const standardizedPages = [
-  'accounting-team.html', 'accounting.html', 'church-dashboard.html', 'counseling.html',
-  'directory.html', 'documents.html', 'edit-profile.html', 'events.html', 'group-chat.html',
+  'about-developer.html', 'accounting-team.html', 'accounting.html', 'admin.html',
+  'church-dashboard.html', 'counseling.html', 'directory.html', 'documents.html',
+  'edit-profile.html', 'events.html', 'group-chat.html',
   'groups.html', 'leadership-inbox.html', 'leadership-routing.html', 'member-menu.html',
   'member-profile.html', 'prayer-wall.html', 'privacy-notice.html', 'profile.html',
   'programmes.html', 'public-church.html', 'public-profile.html', 'sermons.html',
-  'settings.html', 'testimonies.html', 'volunteer.html'
+  'settings.html', 'super-admin.html', 'terms-of-use.html', 'testimonies.html', 'volunteer.html'
 ];
 
 test('all active screens use the same refreshed BelieversMeet brand stylesheet', () => {

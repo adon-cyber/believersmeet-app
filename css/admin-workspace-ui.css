@@ -9,12 +9,14 @@ body.bm-super-admin-console {
     color: #111827 !important;
 }
 
-body.bm-admin-console main,
-body.bm-super-admin-console main {
+body.bm-admin-console main.bm-page-layout,
+body.bm-super-admin-console main.bm-page-layout {
     width: 100%;
-    max-width: 1440px;
+    max-width: var(--bm-page-max-width, var(--bm-layout-content-wide, 80rem));
     margin-inline: auto;
-    padding-bottom: 3rem;
+    padding-inline: var(--bm-layout-gutter, clamp(1rem, 2.5vw, 2rem));
+    padding-top: var(--bm-page-space-start, 2rem);
+    padding-bottom: var(--bm-page-space-end, 2rem);
 }
 
 body.bm-admin-console .bm-page-hero--admin,
