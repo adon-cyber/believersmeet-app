@@ -473,3 +473,11 @@ body.bm-admin-workspace-page .bm-site-footer {
         animation-iteration-count: 1 !important;
     }
 }
+
+
+/* Preserve high-contrast white labels on blue primary action controls. */
+body.bm-admin-workspace-page main :is(.bm-dashboard-card, .bm-card) :is(button, a).text-white,
+body.bm-admin-workspace-page main :is(.bm-dashboard-card, .bm-card) button .text-white,
+body.bm-admin-workspace-page main :is(.bg-slate-900, .bg-slate-900\/80, .bg-slate-900\/70) :is(button, a).text-white {
+    color: #fff !important;
+}
