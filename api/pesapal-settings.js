@@ -355,7 +355,7 @@ export default async function handler(req, res) {
         diagnosticStage = 'church_settings_read';
         const { data: church, error: churchError } = await supabaseAdmin
             .from('churches')
-            .select('id, name, status, pesapal_consumer_key, pesapal_consumer_secret, pesapal_env, pesapal_ipn_id, latitude, longitude, trial_ends_at')
+            .select('id, name, status, pesapal_consumer_key, pesapal_consumer_secret, pesapal_env, pesapal_ipn_id, latitude, longitude, location, address, trial_ends_at')
             .eq('id', churchId)
             .maybeSingle();
 
@@ -373,28 +373,55 @@ export default async function handler(req, res) {
                 church_approved: String(church.status || '').toLowerCase() === 'approved',
                 latitude: church.latitude,
                 longitude: church.longitude,
+                location: church.location || '',
+                address: church.address || '',
                 trial_ends_at: church.trial_ends_at
             });
         }
 
         if (body.action === 'update_location') {
-            if (
-                body.latitude === null || body.latitude === undefined || String(body.latitude).trim() === '' ||
-                body.longitude === null || body.longitude === undefined || String(body.longitude).trim() === ''
-            ) {
-                return res.status(400).json({ error: 'Both latitude and longitude are required.' });
+            const latitudeProvided = body.latitude !== null && body.latitude !== undefined && String(body.latitude).trim() !== '';
+            const longitudeProvided = body.longitude !== null && body.longitude !== undefined && String(body.longitude).trim() !== '';
+
+            if (latitudeProvided !== longitudeProvided) {
+                return res.status(400).json({ error: 'Provide both latitude and longitude, or leave both blank.' });
             }
 
-            const latitude = Number(body.latitude);
-            const longitude = Number(body.longitude);
-            if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-                latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-                return res.status(400).json({ error: 'Enter valid latitude and longitude coordinates.' });
+            const updates = {};
+            if (latitudeProvided && longitudeProvided) {
+                const latitude = Number(body.latitude);
+                const longitude = Number(body.longitude);
+                if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+                    latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                    return res.status(400).json({ error: 'Enter valid latitude and longitude coordinates.' });
+                }
+                updates.latitude = latitude;
+                updates.longitude = longitude;
+            }
+
+            if (typeof body.location === 'string') {
+                const location = body.location.trim();
+                if (location.length > 180) {
+                    return res.status(400).json({ error: 'City / area must be 180 characters or fewer.' });
+                }
+                updates.location = location || null;
+            }
+
+            if (typeof body.address === 'string') {
+                const address = body.address.trim();
+                if (address.length > 240) {
+                    return res.status(400).json({ error: 'Street address must be 240 characters or fewer.' });
+                }
+                updates.address = address || null;
+            }
+
+            if (Object.keys(updates).length === 0) {
+                return res.status(400).json({ error: 'Provide an address, city / area, or a complete GPS coordinate pair.' });
             }
 
             const { error } = await supabaseAdmin
                 .from('churches')
-                .update({ latitude, longitude })
+                .update(updates)
                 .eq('id', churchId);
             if (error) throw error;
             return res.status(200).json({ success: true });

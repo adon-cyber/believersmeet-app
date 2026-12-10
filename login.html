@@ -194,7 +194,7 @@
 // Load the signed-in user's profile.
 const { data: profile, error: profileError } = await sb
     .from('profiles')
-    .select('church_id, role')
+    .select('church_id, role, status, is_blocked')
     .eq('id', data.user.id)
     .maybeSingle();
 
@@ -224,6 +224,16 @@ if (role === 'church_admin' || role === 'admin' || role === 'finance') {
             'Your Finance account is not linked to a church. Please contact your church administrator.'
         );
     }
+    return;
+}
+
+// Appointed Pastors and Deacons use the assignment-scoped Leadership Inbox.
+// The destination independently rechecks the current role, active status and block flag.
+if (role === 'pastor' || role === 'deacon') {
+    if (profile.status !== 'active' || profile.is_blocked === true) {
+        throw new Error('Your Pastor/Deacon appointment is not active. Please contact your Church Admin.');
+    }
+    window.location.replace('leadership-inbox.html');
     return;
 }
 
