@@ -20,7 +20,7 @@ test('homepage Find a Church card points to the public church directory', () => 
 
 test('Public Church directory reads only the approved safe church directory view', () => {
   assert.match(publicChurchJs, /\.from\('church_directory'\)/);
-  assert.match(publicChurchJs, /const safeColumns = 'id, name, location, address, description, logo_url'/);
+  assert.match(publicChurchJs, /const safeColumns = 'id, name, location, description, address, latitude, longitude, logo_url, created_at'/);
   assert.match(publicChurchJs, /\.order\('name', \{ ascending: true \}\)/);
   assert.match(publicChurchJs, /\.maybeSingle\(\)/);
 });
@@ -42,13 +42,17 @@ test('public prayer submission relies on the approved church RLS policy and data
   assert.doesNotMatch(publicChurchJs, /is_private: false|is_testimony: false/);
 });
 
-test('admin prayer-request review is read-only and scoped to a selected church', () => {
-  assert.match(adminHtml, /async function loadPublicPrayerRequests\(churchId, platformAdmin\)/);
-  assert.match(adminHtml, /currentUserProfile\?\.role !== 'church_admin'/);
-  assert.match(adminHtml, /\.eq\('church_id', targetChurchId\)/);
-  assert.match(adminHtml, /\.eq\('is_testimony', false\)/);
-  assert.match(adminHtml, /\.select\('id, church_id, full_name, contact_info, prayer_request, is_private, status, created_at'\)/);
-  assert.match(adminHtml, /Read-only review\. The request and its status are not changed here\./);
+test('admin prayer-request review uses the authorized church moderation RPC and remains read-only', () => {
+  const start = adminHtml.indexOf('async function loadPublicPrayerRequests(churchId, platformAdmin)');
+  const end = adminHtml.indexOf('const prayerContainer', start);
+  assert.ok(start >= 0 && end > start, 'admin prayer moderation loader must exist');
+  const loader = adminHtml.slice(start, end);
+
+  assert.match(loader, /currentUserProfile\?\.role !== 'church_admin'/);
+  assert.match(loader, /\.rpc\('get_church_prayer_moderation'/);
+  assert.match(loader, /p_church_id:\s*targetChurchId/);
+  assert.doesNotMatch(loader, /\.from\(['"]prayer_requests['"]\)/);
+  assert.match(loader, /Read-only review\. The request and its status are not changed here\./);
 });
 
 test('workspace navigation uses the current Business Listings wording', () => {
@@ -92,9 +96,9 @@ test('public church script and admin inline scripts parse successfully', () => {
   });
 });
 
-test('admin prayer queue refreshes for the selected church without adding write access', () => {
+test('admin prayer queue refreshes for the selected church through the moderation RPC', () => {
   assert.match(adminHtml, /loadPublicPrayerRequests\(adminChurchId, isSuperAdmin\)/);
   assert.match(adminHtml, /loadPublicPrayerRequests\(churchId, isSuperAdmin\)/);
-  assert.ok(adminHtml.includes(".from('prayer_requests')"));
-  assert.match(adminHtml, /Read-only review\. The request and its status are not changed here\./);
+  assert.ok(adminHtml.includes(".rpc('get_church_prayer_moderation'"));
+  assert.match(adminHtml, /p_church_id:\s*targetChurchId/);
 });
