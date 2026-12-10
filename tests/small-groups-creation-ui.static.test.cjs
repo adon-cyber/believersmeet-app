@@ -41,7 +41,7 @@ test('Small Groups controls remain protected by the database group-management ch
 });
 
 test('Small Groups page uses the shared BelieversMeet blue, indigo and neutral palette', () => {
-  assert.match(html, /class="bm-groups-page[^"]*bg-slate-800/);
+  assert.match(html, /class="bm-groups-page[^"]*text-slate-800/);
   assert.match(html, /linear-gradient\(118deg, #0f172a 0%, #1e3a8a 56%, #1d4ed8 100%\)/);
   assert.match(html, /bg-blue-50\/70/);
   assert.match(html, /bm-group-card/);
