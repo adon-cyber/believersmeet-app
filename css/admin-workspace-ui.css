@@ -248,3 +248,228 @@ body.bm-super-admin-console #bm-workspace-sidebar-toggle {
     display: none !important;
 }
 
+
+
+/* -------------------------------------------------------------------------
+   Unified Administration Workspace
+   Shared visual treatment for Church Dashboard, Accounting, Finance Team,
+   Leadership Inbox and the existing Admin / Super Admin consoles.
+   Functional color states (blue, amber, emerald, rose) are intentionally kept.
+   ------------------------------------------------------------------------- */
+
+body.bm-admin-workspace-page {
+    min-height: 100vh;
+    color: #111827 !important;
+    background: #f1f3f8 !important;
+    background-image: none !important;
+}
+
+body.bm-admin-workspace-page main {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-bottom: 3rem;
+}
+
+body.bm-admin-workspace-page main > :where(section, article) {
+    min-width: 0;
+}
+
+body.bm-admin-workspace-page :where(h1, h2, h3, h4) {
+    letter-spacing: -.018em;
+}
+
+body.bm-admin-workspace-page :where(button, a, input, select, textarea):focus-visible {
+    outline: 3px solid #2563eb !important;
+    outline-offset: 3px !important;
+}
+
+/* White workspace cards. Keep gradient hero banners and semantic status
+   surfaces intact; only convert the old dark card surfaces. */
+body.bm-admin-workspace-page main .bm-dashboard-card,
+body.bm-admin-workspace-page main :is(section, article, div).rounded-2xl[class~="bg-slate-900"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-2xl[class~="bg-slate-900/80"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-2xl[class~="bg-slate-900/70"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-2xl[class~="bg-slate-900/60"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-2xl[class~="bg-slate-800/70"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-xl[class~="bg-slate-900/70"],
+body.bm-admin-workspace-page main :is(section, article, div).rounded-xl[class~="bg-slate-900/60"],
+body.bm-admin-workspace-page main :is(section, article, div).bm-card {
+    color: #1f2937;
+    background-color: #fff !important;
+    border-color: #e5e7eb !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .055);
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .055);
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-card-title,
+body.bm-admin-workspace-page main .bm-dashboard-card h2,
+body.bm-admin-workspace-page main .bm-dashboard-card h3,
+body.bm-admin-workspace-page main .bm-card :where(h1, h2, h3, h4) {
+    color: #111827 !important;
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-label {
+    color: #475569 !important;
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-field,
+body.bm-admin-workspace-page main input:not([type="checkbox"]):not([type="radio"]),
+body.bm-admin-workspace-page main select,
+body.bm-admin-workspace-page main textarea {
+    min-height: 42px;
+    color: #111827 !important;
+    background: #fff !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: .75rem;
+}
+
+body.bm-admin-workspace-page main textarea {
+    min-height: 6rem;
+}
+
+body.bm-admin-workspace-page main :where(input, textarea)::placeholder {
+    color: #9ca3af !important;
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-field:focus,
+body.bm-admin-workspace-page main :where(input, select, textarea):focus {
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .14) !important;
+}
+
+/* Text contrast inside converted cards. Do not recolor colored action buttons
+   or the blue/amber/green/red status badges. */
+body.bm-admin-workspace-page main .bm-dashboard-card .text-white,
+body.bm-admin-workspace-page main .bm-dashboard-card .text-slate-100,
+body.bm-admin-workspace-page main .bm-dashboard-card .text-slate-200,
+body.bm-admin-workspace-page main .bm-dashboard-card .text-slate-300,
+body.bm-admin-workspace-page main .bm-card .text-white,
+body.bm-admin-workspace-page main .bm-card .text-slate-100,
+body.bm-admin-workspace-page main .bm-card .text-slate-200,
+body.bm-admin-workspace-page main .bm-card .text-slate-300,
+body.bm-admin-workspace-page main .rounded-2xl[class~="bg-slate-900"] :where(h1, h2, h3, h4, p, label, span, strong).text-white,
+body.bm-admin-workspace-page main .rounded-2xl[class~="bg-slate-900/80"] :where(h1, h2, h3, h4, p, label, span, strong).text-slate-100,
+body.bm-admin-workspace-page main .rounded-2xl[class~="bg-slate-900/80"] :where(h1, h2, h3, h4, p, label, span, strong).text-slate-200,
+body.bm-admin-workspace-page main .rounded-2xl[class~="bg-slate-900/80"] :where(h1, h2, h3, h4, p, label, span, strong).text-slate-300 {
+    color: #374151 !important;
+}
+
+body.bm-admin-workspace-page main .bm-dashboard-card .text-slate-400,
+body.bm-admin-workspace-page main .bm-card .text-slate-400,
+body.bm-admin-workspace-page main .bm-card .text-slate-500,
+body.bm-admin-workspace-page main .bm-dashboard-card .text-slate-500 {
+    color: #6b7280 !important;
+}
+
+/* Small nested panels use a soft neutral surface instead of near-black. */
+body.bm-admin-workspace-page main .bm-card .bg-slate-950\/70,
+body.bm-admin-workspace-page main .bm-card .bg-slate-900\/60,
+body.bm-admin-workspace-page main .bm-card .bg-slate-900\/50,
+body.bm-admin-workspace-page main .bm-card .bg-slate-900\/40 {
+    background: #f8fafc !important;
+    border-color: #e5e7eb !important;
+}
+
+body.bm-admin-workspace-page main table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+body.bm-admin-workspace-page main thead {
+    background: #f8fafc;
+}
+
+body.bm-admin-workspace-page main th {
+    color: #64748b !important;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .055em;
+    text-transform: uppercase;
+}
+
+body.bm-admin-workspace-page main td {
+    color: #374151;
+}
+
+body.bm-admin-workspace-page main :where(th, td) {
+    border-color: #e5e7eb !important;
+}
+
+body.bm-admin-workspace-page main .bm-btn-primary,
+body.bm-admin-workspace-page main button.bg-blue-600 {
+    min-height: 42px;
+    border-radius: .75rem;
+    box-shadow: 0 3px 9px rgba(37, 99, 235, .16);
+}
+
+body.bm-admin-workspace-page main .bm-btn-secondary {
+    min-height: 42px;
+    border-radius: .75rem;
+}
+
+body.bm-church-dashboard-page main .bm-page-hero--admin,
+body.bm-finance-team-page main > section:first-child {
+    border-radius: 1.25rem;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .10);
+}
+
+body.bm-accounting-page main .bm-accounting-dashboard-heading h1 {
+    color: #111827 !important;
+}
+
+body.bm-accounting-page main .bm-card {
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .045);
+}
+
+body.bm-accounting-page main .bm-card .text-white {
+    color: #111827 !important;
+}
+
+body.bm-accounting-page main .bm-card .text-slate-400,
+body.bm-accounting-page main .bm-card .text-slate-500 {
+    color: #64748b !important;
+}
+
+body.bm-accounting-page main .bm-kicker {
+    color: #4f46e5;
+}
+
+body.bm-admin-workspace-page .bm-site-footer {
+    margin-top: auto;
+}
+
+@media (max-width: 767px) {
+    body.bm-admin-workspace-page main {
+        padding: 1.25rem 1rem 2rem;
+    }
+
+    body.bm-admin-workspace-page main :where(section, article, .bm-card, .bm-dashboard-card) {
+        border-radius: 1rem;
+    }
+
+    body.bm-admin-workspace-page main table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.bm-admin-workspace-page *,
+    body.bm-admin-workspace-page *::before,
+    body.bm-admin-workspace-page *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
