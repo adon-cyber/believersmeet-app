@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -39,7 +40,7 @@ test('Church Admin can publish a programme venue using the granted location colu
   assert.match(dashboard, /location:\s*location\s*\|\|\s*null/);
   assert.match(dashboard, /locationDisplay\s*=\s*p\.location\s*\|\|\s*p\.venue/);
   assert.match(publicProgrammes, /programmeLocationMarkup/);
-  assert.match(publicProgrammes, /maps\.google\.com\/maps\/search/);
+  assert.match(publicProgrammes, /google\.com\/maps\/search/);
   assert.match(publicChurch, /locationMarkup/);
   assert.match(publicChurch, /eventLocationMarkup/);
 });
@@ -69,5 +70,27 @@ test('Public Church maps use the selected church coordinates or address, never a
   assert.match(script, /address, latitude, longitude/);
   assert.match(script, /hasCoordinates/);
   assert.match(script, /maps\.google\.com\/maps\?q=/);
-  assert.match(script, /maps\.google\.com\/maps\/dir/);
+  assert.match(script, /google\.com\/maps\/dir/);
+});
+
+
+test('Church Dashboard inline JavaScript parses without syntax errors', () => {
+  const html = read('church-dashboard.html');
+  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter(([, attributes, body]) => !/\\bsrc\\s*=/.test(attributes) && body.trim());
+
+  assert.ok(scripts.length > 0, 'expected inline Church Dashboard scripts');
+  for (const [, , source] of scripts) {
+    assert.doesNotThrow(() => new vm.Script(source), 'inline script must parse');
+  }
+});
+
+test('Virtual programme venues are not presented as physical map destinations', () => {
+  const programmes = read('programmes.html');
+  const publicChurch = read('js/public-church.js');
+  assert.match(programmes, /programmeIsRemote/);
+  assert.match(publicChurch, /programmeIsRemote/);
+  assert.match(publicChurch, /eventIsRemote/);
+  assert.match(programmes, /fa-video/);
+  assert.match(publicChurch, /fa-video/);
 });
