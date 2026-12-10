@@ -990,3 +990,159 @@ input[type="radio"] {
   background: #eff6ff;
   border-color: #bfdbfe;
 }
+
+/* =====================================================================
+   BelieversMeet Shared Space & Page Layout System v1
+   One responsive spacing scale for content screens. Specialized
+   experiences (authentication, landing, payments and meeting rooms)
+   retain their own layout rules.
+   ===================================================================== */
+:root {
+  --bm-space-1: 0.25rem;
+  --bm-space-2: 0.5rem;
+  --bm-space-3: 0.75rem;
+  --bm-space-4: 1rem;
+  --bm-space-5: 1.25rem;
+  --bm-space-6: 1.5rem;
+  --bm-space-8: 2rem;
+  --bm-space-10: 2.5rem;
+  --bm-space-12: 3rem;
+
+  --bm-layout-gutter: clamp(1rem, 2.5vw, 2rem);
+  --bm-layout-section-gap: clamp(1.25rem, 2.4vw, 2rem);
+  --bm-layout-card-gap: clamp(0.875rem, 1.7vw, 1.25rem);
+  --bm-layout-content-wide: 80rem;
+  --bm-layout-content-extra-wide: 96rem;
+  --bm-layout-content-standard: 72rem;
+  --bm-layout-content-medium: 56rem;
+  --bm-layout-content-reading: 64rem;
+  --bm-layout-content-profile: 42rem;
+  --bm-layout-content-form: 36rem;
+  --bm-layout-content-compact: 48rem;
+}
+
+/* Shared page container. Use one width and one gutter instead of stacking
+   multiple max-width, margin and responsive padding utilities per page. */
+.bm-page-layout {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--bm-page-max-width, var(--bm-layout-content-wide));
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--bm-layout-gutter);
+  padding-block: var(--bm-page-space-start, 2rem) var(--bm-page-space-end, 2rem);
+}
+
+.bm-page-layout--wide { --bm-page-max-width: var(--bm-layout-content-wide); }
+.bm-page-layout--extra-wide { --bm-page-max-width: var(--bm-layout-content-extra-wide); }
+.bm-page-layout--standard { --bm-page-max-width: var(--bm-layout-content-standard); }
+.bm-page-layout--medium { --bm-page-max-width: var(--bm-layout-content-medium); }
+.bm-page-layout--reading { --bm-page-max-width: var(--bm-layout-content-reading); }
+.bm-page-layout--profile { --bm-page-max-width: var(--bm-layout-content-profile); }
+.bm-page-layout--form { --bm-page-max-width: var(--bm-layout-content-form); }
+.bm-page-layout--compact-width { --bm-page-max-width: var(--bm-layout-content-compact); }
+
+.bm-page-layout--compact {
+  --bm-page-space-start: clamp(1.25rem, 2vw, 1.5rem);
+  --bm-page-space-end: clamp(1.25rem, 2vw, 1.5rem);
+}
+
+.bm-page-layout--comfortable {
+  --bm-page-space-start: clamp(1.5rem, 2.6vw, 2rem);
+  --bm-page-space-end: clamp(1.5rem, 2.6vw, 2rem);
+}
+
+.bm-page-layout--spacious {
+  --bm-page-space-start: clamp(1.75rem, 3vw, 2.5rem);
+  --bm-page-space-end: clamp(2.25rem, 4.5vw, 4rem);
+}
+
+.bm-page-layout--generous {
+  --bm-page-space-start: clamp(2rem, 4vw, 3rem);
+  --bm-page-space-end: clamp(2rem, 4vw, 3rem);
+}
+
+/* Reusable rhythm helpers for page sections, card grids and toolbars. */
+.bm-page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bm-layout-section-gap);
+  min-width: 0;
+}
+
+.bm-page-stack--tight { --bm-layout-section-gap: var(--bm-space-4); }
+.bm-page-stack--loose { --bm-layout-section-gap: clamp(1.75rem, 3.8vw, 3rem); }
+
+.bm-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bm-space-4);
+  min-width: 0;
+}
+
+.bm-content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-content-card-min, 17rem)), 1fr));
+  gap: var(--bm-layout-card-gap);
+  min-width: 0;
+}
+
+.bm-content-grid--tight { --bm-layout-card-gap: var(--bm-space-3); }
+.bm-content-grid--loose { --bm-layout-card-gap: var(--bm-space-6); }
+
+.bm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bm-space-3);
+  min-width: 0;
+}
+
+.bm-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bm-space-3);
+  min-width: 0;
+}
+
+/* Make the existing shared components consume the same spacing scale. */
+.bm-card { padding: var(--bm-space-6); }
+.bm-card-header {
+  gap: var(--bm-space-4);
+  padding-bottom: var(--bm-space-4);
+  margin-bottom: var(--bm-space-4);
+}
+.bm-card-footer {
+  gap: var(--bm-space-3);
+  padding-top: var(--bm-space-4);
+  margin-top: var(--bm-space-4);
+}
+.bm-form-grid { gap: var(--bm-space-4); }
+.bm-form-actions { gap: var(--bm-space-3); }
+.bm-table th,
+.bm-table td { padding: var(--bm-space-3) var(--bm-space-4); }
+
+@media (max-width: 640px) {
+  .bm-page-layout {
+    --bm-page-space-start: 1.25rem;
+    --bm-page-space-end: 1.75rem;
+  }
+
+  .bm-page-layout--spacious { --bm-page-space-end: 2.25rem; }
+  .bm-page-layout--generous {
+    --bm-page-space-start: 1.75rem;
+    --bm-page-space-end: 1.75rem;
+  }
+
+  .bm-card { padding: var(--bm-space-4); }
+  .bm-card-header { gap: var(--bm-space-3); }
+  .bm-content-grid { grid-template-columns: minmax(0, 1fr); }
+  .bm-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .bm-table th,
+  .bm-table td { padding: 0.65rem 0.75rem; }
+}
+
+/* === End BelieversMeet Shared Space & Page Layout System v1 === */
