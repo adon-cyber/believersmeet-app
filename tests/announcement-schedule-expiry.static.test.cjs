@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('church location text fields are granted only to the server role', () => {
-  const migration = read('supabase/migrations/20261210195500_announcement_schedule_and_church_location_permissions.sql');
+  const migration = read('supabase/migrations/20261210201051_announcement_schedule_and_church_location_permissions.sql');
   const api = read('api/pesapal-settings.js');
 
   assert.match(migration, /GRANT SELECT \(location, address\)[\s\S]*?ON TABLE public\.churches TO service_role/);
@@ -19,7 +19,7 @@ test('church location text fields are granted only to the server role', () => {
 });
 
 test('announcement schedule columns preserve existing publish dates and validate expiry', () => {
-  const migration = read('supabase/migrations/20261210195500_announcement_schedule_and_church_location_permissions.sql');
+  const migration = read('supabase/migrations/20261210201051_announcement_schedule_and_church_location_permissions.sql');
 
   assert.match(migration, /ADD COLUMN IF NOT EXISTS starts_at timestamptz/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS expires_at timestamptz/);
