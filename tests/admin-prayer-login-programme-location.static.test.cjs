@@ -76,8 +76,8 @@ test('Public Church maps use the selected church coordinates or address, never a
 
 test('Church Dashboard inline JavaScript parses without syntax errors', () => {
   const html = read('church-dashboard.html');
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(([, attributes, body]) => !/\\bsrc\\s*=/.test(attributes) && body.trim());
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
 
   assert.ok(scripts.length > 0, 'expected inline Church Dashboard scripts');
   for (const [, , source] of scripts) {
