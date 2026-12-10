@@ -418,9 +418,12 @@ function renderActivities(items) {
         const description = item.description || 'Join us for this uplifting church activity.';
         const dateStr = item.event_date ? new Date(item.event_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (item.time || 'Weekly Fellowship');
         const eventLocation = String(item.location || item.venue || '').trim();
-        const eventLocationMarkup = eventLocation
-            ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(eventLocation) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline underline-offset-2"><i class="fas fa-location-dot"></i>' + escapeHTML(eventLocation) + ' · Directions</a>'
-            : '';
+        const eventIsRemote = /\b(online|virtual|zoom|google meet|microsoft teams|teams|livestream|live stream)\b/i.test(eventLocation);
+        const eventLocationMarkup = !eventLocation
+            ? ''
+            : eventIsRemote
+                ? '<span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><i class="fas fa-video"></i>' + escapeHTML(eventLocation) + '</span>'
+                : '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(eventLocation) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline underline-offset-2"><i class="fas fa-location-dot"></i>' + escapeHTML(eventLocation) + ' · Directions</a>';
         const imageUrl = isValidImageUrl(item.image_url)
             ? item.image_url
             : (isValidImageUrl(item.photo_url) ? item.photo_url : null);
@@ -1020,9 +1023,12 @@ async function loadPublicProgrammes(churchId) {
       const scheduleDisplay = prog.schedule_text ||
         (prog.day_of_week ? `${prog.day_of_week} • ${prog.time || prog.start_time || ''}` : prog.time || (prog.day ? `${prog.day} • ${prog.start_time && prog.end_time ? `${prog.start_time} - ${prog.end_time}` : (prog.start_time || '')}` : 'Schedule TBA'));
       const location = String(prog.location || prog.venue || '').trim();
-      const locationMarkup = location
-        ? '<a class="text-blue-700 font-semibold underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) + '" target="_blank" rel="noopener noreferrer">📍 ' + escapeHTML(location) + ' · Directions</a>'
-        : '';
+      const programmeIsRemote = /\b(online|virtual|zoom|google meet|microsoft teams|teams|livestream|live stream)\b/i.test(location);
+      const locationMarkup = !location
+        ? ''
+        : programmeIsRemote
+          ? '<span class="font-semibold text-slate-600">💻 ' + escapeHTML(location) + '</span>'
+          : '<a class="text-blue-700 font-semibold underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) + '" target="_blank" rel="noopener noreferrer">📍 ' + escapeHTML(location) + ' · Directions</a>';
       const description = prog.description || '';
 
       html += `
