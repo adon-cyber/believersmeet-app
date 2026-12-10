@@ -567,27 +567,55 @@ async function loadAnnouncements() {
     }
 
     try {
-        const { data, error } = await window.sbClient
-            .from('announcements')
-            .select('*')
-            .eq('church_id', currentUserProfile.church_id) 
-            .order('pinned', { ascending: false }) 
-            .order('created_at', { ascending: false });
+        const [churchResult, platformResult] = await Promise.all([
+            window.sbClient.from('announcements').select('*')
+                .eq('church_id', currentUserProfile.church_id)
+                .order('pinned', { ascending: false })
+                .order('created_at', { ascending: false }),
+            window.sbClient.from('announcements').select('*')
+                .is('church_id', null)
+                .order('created_at', { ascending: false })
+        ]);
 
-        if (error) { 
-            container.innerHTML = "<p class='text-red-500 text-xs'>Unable to load bulletins.</p>"; 
-            return; 
+        if (churchResult.error) throw churchResult.error;
+        if (platformResult.error) {
+            // A recipient may have no platform broadcasts; RLS still decides which rows are visible.
+            console.warn('Platform announcements could not be loaded:', platformResult.error.message);
         }
 
-        container.innerHTML = data && data.length > 0 ? data.map(ann => `
-            <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                <h4 class="font-bold text-gray-800 text-xs">${ann.pinned ? '📌 ' : ''}${escapeHTML(ann.title)}</h4>
-                <p class="text-xs text-gray-600 mt-1">${escapeHTML(ann.content)}</p>
-            </div>
-        `).join('') : '<p class="text-gray-500 text-xs">No bulletins posted yet.</p>';
+        const now = Date.now();
+        const allAnnouncements = [
+            ...(churchResult.data || []),
+            ...(platformResult.data || [])
+        ];
+        const activeAnnouncements = allAnnouncements.filter(announcement => {
+            const startsAt = new Date(announcement.starts_at || announcement.created_at).getTime();
+            const expiresAt = announcement.expires_at ? new Date(announcement.expires_at).getTime() : Infinity;
+            return Number.isFinite(startsAt) && startsAt <= now && expiresAt > now;
+        });
+        activeAnnouncements.sort((a, b) => {
+            const pinnedDifference = Number(Boolean(b.pinned || b.is_pinned)) - Number(Boolean(a.pinned || a.is_pinned));
+            return pinnedDifference || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+
+        container.innerHTML = activeAnnouncements.length > 0 ? activeAnnouncements.map(ann => {
+            const expiryText = ann.expires_at
+                ? 'Expires ' + new Date(ann.expires_at).toLocaleString()
+                : 'No expiry set';
+            const isPlatformAnnouncement = !ann.church_id;
+            return `
+                <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h4 class="font-bold text-gray-800 text-xs">${(ann.pinned || ann.is_pinned) ? '📌 ' : ''}${escapeHTML(ann.title)}</h4>
+                        ${isPlatformAnnouncement ? '<span class="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">Official</span>' : ''}
+                    </div>
+                    <p class="text-xs text-gray-600 mt-1">${escapeHTML(ann.content)}</p>
+                    <p class="text-[10px] text-gray-500 mt-2">${escapeHTML(expiryText)}</p>
+                </div>`;
+        }).join('') : '<p class="text-gray-500 text-xs">No active announcements at this time.</p>';
     } catch (err) {
-        console.error("Error loading announcements:", err);
-        container.innerHTML = "<p class='text-red-500 text-xs'>Unable to load bulletins.</p>";
+        console.error('Error loading announcements:', err);
+        container.innerHTML = "<p class='text-red-500 text-xs'>Unable to load announcements.</p>";
     }
 }
 

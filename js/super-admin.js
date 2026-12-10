@@ -72,6 +72,7 @@ async function initSuperAdmin() {
     await loadPendingChurches();
     await loadViolationReports();
     populateChurchDropdowns();
+    initializeBroadcastScheduleFields();
 
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
@@ -102,38 +103,99 @@ function populateChurchDropdowns() {
     }
 }
 
+function formatBroadcastLocalDateTime(date) {
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 16);
+}
+
+function initializeBroadcastScheduleFields() {
+    const startInput = document.getElementById('broadcast-starts-at');
+    const expiryInput = document.getElementById('broadcast-expires-at');
+    if (!startInput || !expiryInput) return;
+    const currentLocal = formatBroadcastLocalDateTime(new Date());
+    startInput.min = currentLocal;
+    if (!startInput.value) startInput.value = currentLocal;
+    expiryInput.min = startInput.value;
+    if (startInput.dataset.rangeBound !== 'true') {
+        startInput.addEventListener('change', () => {
+            expiryInput.min = startInput.value;
+            if (expiryInput.value && expiryInput.value <= startInput.value) expiryInput.value = '';
+        });
+        startInput.dataset.rangeBound = 'true';
+    }
+}
+
+function getBroadcastSchedule() {
+    const startValue = document.getElementById('broadcast-starts-at')?.value || '';
+    const expiryValue = document.getElementById('broadcast-expires-at')?.value || '';
+    if (!startValue || !expiryValue) throw new Error('Choose both the announcement start and expiry date/time.');
+    const startsAt = new Date(startValue);
+    const expiresAt = new Date(expiryValue);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(expiresAt.getTime())) {
+        throw new Error('Enter valid announcement dates.');
+    }
+    if (expiresAt.getTime() <= startsAt.getTime()) {
+        throw new Error('The expiry date and time must be after the start date and time.');
+    }
+    if (expiresAt.getTime() <= Date.now()) {
+        throw new Error('The expiry date and time must still be in the future.');
+    }
+    return { starts_at: startsAt.toISOString(), expires_at: expiresAt.toISOString() };
+}
+
 async function handleSendBroadcast(event) {
     event.preventDefault();
     const targetType = document.getElementById('broadcast-target-type').value;
     const selectedTargetId = document.getElementById('broadcast-church-id').value;
     const title = document.getElementById('broadcast-title').value;
-    const content = document.getElementById('broadcast-content').value;
+    const content = document.getElementById('broadcast-content').value.trim();
+    let schedule;
+
+    try {
+        schedule = getBroadcastSchedule();
+    } catch (scheduleError) {
+        showNotification(scheduleError.message, 'error');
+        return;
+    }
+
+    if (!title.trim() || !content) {
+        showNotification('Enter an announcement title and message.', 'error');
+        return;
+    }
 
     if (targetType === 'church' && !selectedTargetId) {
         alert("Please select a target church.");
         return;
     }
 
+    const submitButton = document.getElementById('send-broadcast-btn');
+    if (submitButton) submitButton.disabled = true;
+
     try {
         const { error } = await window.sbClient
             .from('announcements')
             .insert({
-                title,
+                title: title.trim(),
                 content,
                 sender_id: currentUserProfile.id,
                 target_type: targetType,
                 target_id: targetType === 'church' ? selectedTargetId : null,
-                created_at: new Date()
+                created_at: new Date().toISOString(),
+                starts_at: schedule.starts_at,
+                expires_at: schedule.expires_at
             });
 
         if (error) throw error;
 
-        showNotification("Announcement / Message broadcast successfully!", "success");
+        showNotification("Announcement scheduled successfully. It will stop appearing automatically at its expiry time.", "success");
         const form = document.getElementById('broadcast-form');
         if (form) form.reset();
+        initializeBroadcastScheduleFields();
         toggleChurchSelect('all');
     } catch (err) {
-        showNotification("Failed to broadcast message: " + err.message, "error");
+        showNotification("Failed to schedule announcement: " + err.message, "error");
+    } finally {
+        if (submitButton) submitButton.disabled = false;
     }
 }
 

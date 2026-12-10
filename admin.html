@@ -734,9 +734,20 @@ document.addEventListener('keydown', function (event) {
                                 <input type="text" id="ann-title" placeholder="Announcement title..." required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-slate-300 mb-2">Details</label>
+                                <label for="ann-content" class="block text-sm font-medium text-slate-300 mb-2">Details</label>
                                 <textarea id="ann-content" rows="3" placeholder="Write announcement details..." required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"></textarea>
                             </div>
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label for="ann-starts-at" class="block text-sm font-semibold text-slate-300 mb-2">Publish from</label>
+                                    <input type="datetime-local" id="ann-starts-at" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                </div>
+                                <div>
+                                    <label for="ann-expires-at" class="block text-sm font-semibold text-slate-300 mb-2">Expires on</label>
+                                    <input type="datetime-local" id="ann-expires-at" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                </div>
+                            </div>
+                            <p class="text-xs leading-5 text-slate-400">The bulletin appears from its start time and is automatically hidden from members once the expiry time is reached.</p>
                             <div class="flex items-center space-x-3">
                                 <input type="checkbox" id="ann-pinned" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-700 rounded bg-slate-900">
                                 <label for="ann-pinned" class="text-sm font-medium text-slate-300">Pin to top</label>
@@ -2553,7 +2564,51 @@ const church = churchDetails?.[0] || null;
                 alert("Geolocation error: " + err.message);
             });
         }
-        function getBulletinChurchId() {
+        function toLocalAnnouncementDateTime(date) {
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 16);
+}
+
+function initializeChurchBulletinSchedule() {
+    const startInput = document.getElementById('ann-starts-at');
+    const expiryInput = document.getElementById('ann-expires-at');
+    if (!startInput || !expiryInput) return;
+
+    const currentLocal = toLocalAnnouncementDateTime(new Date());
+    startInput.min = currentLocal;
+    if (!startInput.value) startInput.value = currentLocal;
+    expiryInput.min = startInput.value;
+
+    if (startInput.dataset.rangeBound !== 'true') {
+        startInput.addEventListener('change', () => {
+            expiryInput.min = startInput.value;
+            if (expiryInput.value && expiryInput.value <= startInput.value) expiryInput.value = '';
+        });
+        startInput.dataset.rangeBound = 'true';
+    }
+}
+
+function getChurchBulletinSchedule() {
+    const startValue = document.getElementById('ann-starts-at')?.value || '';
+    const expiryValue = document.getElementById('ann-expires-at')?.value || '';
+    if (!startValue || !expiryValue) throw new Error('Choose both a publish date and an expiry date.');
+    const startsAt = new Date(startValue);
+    const expiresAt = new Date(expiryValue);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(expiresAt.getTime())) {
+        throw new Error('Enter valid announcement dates.');
+    }
+    if (expiresAt.getTime() <= startsAt.getTime()) {
+        throw new Error('The expiry date and time must be after the publish date and time.');
+    }
+    if (expiresAt.getTime() <= Date.now()) {
+        throw new Error('Choose an expiry date and time that is still in the future.');
+    }
+    return { starts_at: startsAt.toISOString(), expires_at: expiresAt.toISOString() };
+}
+
+initializeChurchBulletinSchedule();
+
+function getBulletinChurchId() {
     const rawId = isSuperAdmin
         ? activeDashboardChurchId
         : currentUserProfile?.church_id;
@@ -2583,6 +2638,14 @@ const church = churchDetails?.[0] || null;
         return;
     }
 
+    let schedule;
+    try {
+        schedule = getChurchBulletinSchedule();
+    } catch (scheduleError) {
+        showNotification(scheduleError.message, "error");
+        return;
+    }
+
     const btn = document.getElementById('publish-announcement-btn');
             const originalHTML = btn.innerHTML;
             btn.disabled = true;
@@ -2593,14 +2656,17 @@ const church = churchDetails?.[0] || null;
                     title: document.getElementById('ann-title').value,
                     content: document.getElementById('ann-content').value,
                     pinned: document.getElementById('ann-pinned').checked,
-                    church_id: bulletinChurchId
+                    church_id: bulletinChurchId,
+                    starts_at: schedule.starts_at,
+                    expires_at: schedule.expires_at
                 }]);
                 
                 if (error) throw error;
                 
                 showNotification("Announcement published successfully!", "success");
-                loadAnnouncements(bulletinChurchId);
+                await loadAnnouncements(bulletinChurchId);
                 e.target.reset();
+                initializeChurchBulletinSchedule();
             } catch (err) {
                 showNotification("Error: " + err.message, "error");
             } finally {
@@ -2635,7 +2701,25 @@ try {
               container.innerHTML = '<p class="text-slate-500 italic text-sm p-2">No active bulletins posted yet.</p>';
               return;
             }
-            container.innerHTML = announcements.map(a => `<div class="p-4 bg-slate-800/60 border border-slate-700 rounded-xl shadow-lg mb-3 flex justify-between items-start"><div><h4 class="font-bold text-slate-100 text-sm">${escapeHTML(a.title || 'Bulletin')}</h4><p class="text-sm text-slate-300 mt-1">${escapeHTML(a.content || '')}</p></div><button onclick="deleteAnnouncement('${a.id}')" class="text-red-400 hover:text-red-300 text-xs font-semibold p-1 transition" title="Delete Bulletin"><i class="fas fa-trash"></i></button></div>`).join('');
+            const now = Date.now();
+            container.innerHTML = announcements.map(a => {
+                const startsAt = a.starts_at ? new Date(a.starts_at) : new Date(a.created_at);
+                const expiresAt = a.expires_at ? new Date(a.expires_at) : null;
+                const status = startsAt.getTime() > now ? 'Scheduled' : (expiresAt && expiresAt.getTime() <= now ? 'Expired' : 'Active');
+                const statusClass = status === 'Active' ? 'bg-blue-100 text-blue-800' : (status === 'Scheduled' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700');
+                const rangeLabel = 'Valid from ' + startsAt.toLocaleString() + (expiresAt ? ' until ' + expiresAt.toLocaleString() : ' · No expiry');
+                return `<div class="p-4 bg-slate-800/60 border border-slate-700 rounded-xl shadow-lg mb-3 flex justify-between items-start gap-3">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h4 class="font-bold text-slate-100 text-sm">${escapeHTML(a.title || 'Bulletin')}</h4>
+                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${statusClass}">${status}</span>
+                        </div>
+                        <p class="text-sm text-slate-300 mt-1">${escapeHTML(a.content || '')}</p>
+                        <p class="mt-2 text-[11px] text-slate-400">${escapeHTML(rangeLabel)}</p>
+                    </div>
+                    <button onclick="deleteAnnouncement('${a.id}')" class="text-red-400 hover:text-red-300 text-xs font-semibold p-1 transition" title="Delete Bulletin"><i class="fas fa-trash"></i></button>
+                </div>`;
+            }).join('');
           } catch (err) {
             console.error('Failed to render announcements:', err);
             container.innerHTML = `<p class="text-red-400 text-xs">Error loading bulletins: ${escapeHTML(err.message)}</p>`;
