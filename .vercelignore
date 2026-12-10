@@ -51,3 +51,26 @@ BelieversMeet-deployment-backups/
 /BelieversMeet-admin-syntax-fix-*/
 /BelieversMeet-*-backup-*/
 /_local-review-backups/
+
+# Additional local-only backup files
+**/*.before-*
+**/*.backup*
+
+# Additional local-only backup and audit directories
+/BelieversMeet-Accounting-UI-Backups/
+/BelieversMeet-Event-Dynamics-Backups/
+/BelieversMeet-Event-Pricing-Backups/
+/BelieversMeet-UI-CSS-Backups/
+/event-payment-audit/
+/event-payment-ui-audit-*/
+
+# Internal review documents
+/BelieversMeet-Event-Pricing-Source-Review.txt
+/admin-events-review.txt
+
+# Local test material: excluded from deployment uploads, retained in Git
+/tests/
+
+# Specifically identified accidental local-only PDFs
+/images/Kidera ss s.1 west.pdf
+/images/Reostec _ Access Of No Distance.pdf

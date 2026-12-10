@@ -525,6 +525,7 @@
         const article = document.createElement('article');
         article.className = `chat-message${isMine ? ' is-mine' : ''}`;
         article.dataset.messageId = String(message.id);
+        article.dataset.createdAt = message.created_at || '';
 
         const meta = document.createElement('div');
         meta.className = 'chat-message-meta';
@@ -542,12 +543,17 @@
         return article;
     }
 
-    function appendChatMessage(message) {
+    function appendChatMessage(message, { scroll = true } = {}) {
         if (!message || !message.id || seenMessageIds.has(message.id)) return;
         seenMessageIds.add(message.id);
         chatMessagesEl.querySelector('.chat-empty')?.remove();
-        chatMessagesEl.appendChild(createChatMessage(message));
-        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+        const article = createChatMessage(message);
+        const nextMessage = Array.from(chatMessagesEl.querySelectorAll('.chat-message')).find(existing => {
+            const timeOrder = (existing.dataset.createdAt || '').localeCompare(article.dataset.createdAt || '');
+            return timeOrder > 0 || (timeOrder === 0 && existing.dataset.messageId.localeCompare(article.dataset.messageId) > 0);
+        });
+        chatMessagesEl.insertBefore(article, nextMessage || null);
+        if (scroll) chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
     }
 
     async function loadMeetingMessages() {
@@ -559,9 +565,7 @@
                 .limit(MESSAGE_LIMIT);
             if (error) throw error;
             const rows = (Array.isArray(data) ? data : []).slice().reverse();
-            chatMessagesEl.replaceChildren();
-            seenMessageIds.clear();
-            if (!rows.length) {
+            if (!rows.length && !chatMessagesEl.querySelector('.chat-message')) {
                 const empty = document.createElement('div');
                 empty.className = 'chat-empty';
                 empty.textContent = 'No messages yet. Send the first greeting to your group.';
@@ -569,13 +573,12 @@
                 return;
             }
             rows.forEach(message => {
-                if (!message?.id || seenMessageIds.has(message.id)) return;
-                seenMessageIds.add(message.id);
-                chatMessagesEl.appendChild(createChatMessage(message));
+                appendChatMessage(message, { scroll: false });
             });
             chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
         } catch (error) {
             console.error('Could not load in-meeting group messages:', error);
+            if (chatMessagesEl.querySelector('.chat-message')) return;
             chatMessagesEl.replaceChildren();
             const notice = document.createElement('div');
             notice.className = 'chat-empty';

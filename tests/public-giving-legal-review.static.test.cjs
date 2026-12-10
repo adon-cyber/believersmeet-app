@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 
 test('unaffiliated signed-in donors may choose an approved church; affiliated members cannot redirect giving', () => {
   const source = read('api/pesapal-checkout.js');
@@ -18,12 +18,21 @@ test('unaffiliated signed-in donors may choose an approved church; affiliated me
 test('donation verification preserves explicit Pesapal Pending Payment without mutating the transaction', () => {
   const source = read('api/pesapal-verify.js');
   const pending = source.indexOf('statusData.__pesapalPendingPayment === true');
-  const update = source.indexOf(".update({\n                status: nextStatus", pending);
+  const pendingEnd = source.indexOf('// Verify the returned merchant reference.', pending);
+  const update = source.indexOf('.update({', pendingEnd);
   assert.ok(pending >= 0, 'donation verifier recognizes the provider pending marker');
-  assert.ok(update > pending, 'transaction status update occurs only after the pending branch');
-  const branch = source.slice(pending, update);
-  assert.match(branch, /status: safeSavedStatus/);
+  assert.ok(pendingEnd > pending, 'the pending branch has a clear end before normal status verification');
+  assert.ok(update > pendingEnd, 'the terminal-status update remains after the complete pending branch');
+  const branch = source.slice(pending, pendingEnd);
+  assert.match(branch, /transaction\.pesapal_tracking_id !== orderTrackingId/);
+  assert.match(branch, /latestTransaction\.merchant_reference !== merchantReference/);
+  assert.match(branch, /latestTransaction\.pesapal_tracking_id !== orderTrackingId/);
+  assert.match(branch, /const allowedSavedStatuses = \[\s*'PENDING',\s*'COMPLETED',\s*'FAILED',\s*'REVERSED'\s*\]/);
+  assert.match(branch, /res\.status\(202\)/);
+  assert.match(branch, /verified: !remainsPending/);
+  assert.match(branch, /pending: remainsPending/);
   assert.match(branch, /Do not submit another payment/);
+  assert.doesNotMatch(branch, /\.update\s*\(/, 'pending response must not mutate transaction state');
   assert.match(source, /providerStatus === '500'/);
   assert.match(source, /providerMessage\.toLowerCase\(\) === 'pending payment'/);
 });
@@ -33,13 +42,17 @@ test('donation verification treats Pesapal INVALID as review, not failure', () =
   assert.match(source, /if \(status === 'FAILED'\) return 'FAILED'/);
   assert.doesNotMatch(source, /status === 'FAILED' \|\| status === 'INVALID'/);
   const invalid = source.indexOf("providerDescription === 'INVALID'");
-  const update = source.indexOf(".update({\n                status: nextStatus", invalid);
-  assert.ok(invalid >= 0);
-  assert.ok(update > invalid);
-  const branch = source.slice(invalid, update);
+  const invalidEnd = source.indexOf('const verifiedStatus = mapPesapalStatus(providerDescription);', invalid);
+  const update = source.indexOf('.update({', invalidEnd);
+  assert.ok(invalid >= 0, 'INVALID provider response has a dedicated review branch');
+  assert.ok(invalidEnd > invalid, 'the INVALID review branch ends before normal status mapping');
+  assert.ok(update > invalidEnd, 'the terminal-status update is after the complete INVALID review branch');
+  const branch = source.slice(invalid, invalidEnd);
+  assert.match(branch, /verified: false/);
   assert.match(branch, /payment_review_required: true/);
   assert.match(branch, /status: transaction\.status/);
   assert.match(branch, /Do not pay again/);
+  assert.doesNotMatch(branch, /\.update\s*\(/, 'INVALID review must not mutate transaction state');
 });
 
 test('donation and event-ticket IPNs both acknowledge a verified Pending Payment without fulfillment', () => {

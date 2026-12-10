@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 
 test('new ticket orders require deferred-revenue accounting readiness before the order insert', () => {
   const migration = read('supabase/migrations/20261209091855_prevent_event_ticket_checkout_without_accounting_readiness.sql');
