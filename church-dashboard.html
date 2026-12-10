@@ -880,7 +880,7 @@
             );
         }
 
-        function escapeHTML(str) {        function escapeHTML(str) {
+        function escapeHTML(str) {
             if (!str) return '';
             return String(str).replace(/[&<>"']/g, s => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[s]));
         }

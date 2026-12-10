@@ -1474,12 +1474,12 @@ async function loadPublicPrayerRequests(churchId, platformAdmin) {
     container.innerHTML = '<p class="text-slate-400 text-sm">Loading prayer requests...</p>';
 
     try {
-        const { data, error } = await db
-            .from('prayer_requests')
-            .select('id, church_id, full_name, contact_info, prayer_request, is_private, status, created_at')
-            .eq('church_id', targetChurchId)
-            .eq('is_testimony', false)
-            .order('created_at', { ascending: false });
+        // Contact details are intentionally unavailable through ordinary table SELECT.
+        // This SECURITY DEFINER RPC checks church-management authority before returning
+        // the pending moderation queue and its contact details.
+        const { data, error } = await db.rpc('get_church_prayer_moderation', {
+            p_church_id: targetChurchId
+        });
 
         if (error) throw error;
 
