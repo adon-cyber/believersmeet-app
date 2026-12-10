@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('Pastor and Deacon logins route to the assignment-scoped Leadership Inbox', () => {
+  const login = read('login.html');
+  const guard = read('js/auth-guard.js');
+
+  assert.match(login, /\.select\('church_id, role, status, is_blocked'\)/);
+  assert.match(login, /if \(role === 'pastor' \|\| role === 'deacon'\)/);
+  assert.match(login, /window\.location\.replace\('leadership-inbox\.html'\)/);
+  assert.match(guard, /\['pastor', 'deacon'\]\.includes\(profileRole\)/);
+  assert.match(guard, /window\.location\.replace\('leadership-inbox\.html'\)/);
+});
+
+test('Admin prayer moderation uses the installed authorization RPC, not direct table access', () => {
+  const admin = read('admin.html');
+  const start = admin.indexOf('async function loadPublicPrayerRequests');
+  const end = admin.indexOf('const prayerContainer', start);
+  assert.ok(start >= 0 && end > start, 'prayer moderation loader must exist');
+
+  const loader = admin.slice(start, end);
+  assert.match(loader, /\.rpc\('get_church_prayer_moderation'/);
+  assert.match(loader, /p_church_id:\s*targetChurchId/);
+  assert.doesNotMatch(loader, /\.from\(['"]prayer_requests['"]\)/);
+  assert.match(admin, /Pending Public Prayer Requests/);
+});
+
+test('Church Admin can publish a programme venue using the granted location column', () => {
+  const dashboard = read('church-dashboard.html');
+  const publicProgrammes = read('programmes.html');
+  const publicChurch = read('js/public-church.js');
+
+  assert.match(dashboard, /id="prog-location"/);
+  assert.match(dashboard, /location:\s*location\s*\|\|\s*null/);
+  assert.match(dashboard, /locationDisplay\s*=\s*p\.location\s*\|\|\s*p\.venue/);
+  assert.match(publicProgrammes, /programmeLocationMarkup/);
+  assert.match(publicProgrammes, /maps\.google\.com\/maps\/search/);
+  assert.match(publicChurch, /locationMarkup/);
+  assert.match(publicChurch, /eventLocationMarkup/);
+});
+
+test('Church location details and GPS coordinates are saved through the authorized server endpoint', () => {
+  const dashboard = read('church-dashboard.html');
+  const api = read('api/pesapal-settings.js');
+
+  assert.match(dashboard, /id="church-location-text"/);
+  assert.match(dashboard, /id="church-address-text"/);
+  assert.match(dashboard, /saveChurchLocation\(latitude, longitude, location, address\)/);
+  assert.match(dashboard, /location,\s*address/);
+  assert.match(api, /location, address, trial_ends_at/);
+  assert.match(api, /body\.location/);
+  assert.match(api, /body\.address/);
+  assert.match(api, /latitudeProvided !== longitudeProvided/);
+  assert.match(api, /\.update\(updates\)/);
+});
+
+test('Public Church maps use the selected church coordinates or address, never a placeholder map', () => {
+  const html = read('public-church.html');
+  const script = read('js/public-church.js');
+
+  assert.match(html, /id="church-map-iframe" src="about:blank"/);
+  assert.match(html, /id="church-map-empty-state"/);
+  assert.doesNotMatch(html, /123 Faith Avenue|3d-1\.286389/);
+  assert.match(script, /address, latitude, longitude/);
+  assert.match(script, /hasCoordinates/);
+  assert.match(script, /maps\.google\.com\/maps\?q=/);
+  assert.match(script, /maps\.google\.com\/maps\/dir/);
+});

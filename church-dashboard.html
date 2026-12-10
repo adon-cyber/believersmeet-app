@@ -249,6 +249,11 @@
                             </div>
                         </div>
                         <div>
+                            <label for="prog-location" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Venue / Location</label>
+                            <input type="text" id="prog-location" maxlength="180" placeholder="e.g. Main Sanctuary, Church Hall, or Online" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
+                            <p class="mt-1 text-xs text-slate-400">This location appears on the public programme listing.</p>
+                        </div>
+                        <div>
                             <label for="p-desc" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Description</label>
                             <textarea id="p-desc" rows="3" placeholder="Programme description..." class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field"></textarea>
                         </div>
@@ -263,6 +268,14 @@
                     </h3>
                     <div class="space-y-4">
                         <div>
+                            <label for="church-location-text" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">City / Area</label>
+                            <input type="text" id="church-location-text" maxlength="180" placeholder="e.g. Jinja, Uganda" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
+                        </div>
+                        <div>
+                            <label for="church-address-text" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Street Address</label>
+                            <input type="text" id="church-address-text" maxlength="240" placeholder="e.g. Plot 12, Main Street" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
+                        </div>
+                        <div>
                             <label for="lat" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Latitude</label>
                             <input type="text" id="lat" placeholder="e.g. 0.4479" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
@@ -270,7 +283,7 @@
                             <label for="lng" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Longitude</label>
                             <input type="text" id="lng" placeholder="e.g. 33.2025" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
-                        <button onclick="updateLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Save Coordinates</button>
+                        <button onclick="updateLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Save Location Details</button>
                         <button onclick="detectAndSaveLocation()" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded transition bm-dashboard-action">Use Current GPS</button>
                         <p id="gps-status" class="text-xs text-slate-400 text-center mt-2"></p>
                     </div>
@@ -595,6 +608,8 @@
 
             const latitudeInput = document.getElementById('lat');
             const longitudeInput = document.getElementById('lng');
+            document.getElementById('church-location-text').value = church.location || '';
+            document.getElementById('church-address-text').value = church.address || '';
 
             if (church.latitude !== null && church.latitude !== undefined) {
                 latitudeInput.value = church.latitude;
@@ -667,6 +682,7 @@
             const day = document.getElementById('prog-day').value;
             const startTime = document.getElementById('prog-start-time').value;
             const endTime = document.getElementById('prog-end-time').value;
+            const location = document.getElementById('prog-location').value.trim();
             const desc = document.getElementById('p-desc').value.trim();
 
             if (!title || !day || !startTime || !endTime) {
@@ -683,7 +699,8 @@
                 description: desc,
                 day_of_week: day,
                 start_time: startTime,
-                end_time: endTime
+                end_time: endTime,
+                location: location || null
             });
 
             btn.disabled = false;
@@ -694,6 +711,7 @@
             } else {
                 alert("Programme added successfully!");
                 document.getElementById('p-title').value = '';
+                document.getElementById('prog-location').value = '';
                 document.getElementById('p-desc').value = '';
                 loadProgrammes();
             }
@@ -716,11 +734,13 @@
                 const dayStr = p.day_of_week || '';
                 const timeStr = p.start_time && p.end_time ? `${p.start_time} - ${p.end_time}` : (p.start_time || p.time || '');
                 const scheduleDisplay = p.schedule_text || [dayStr, timeStr].filter(Boolean).join(', ');
+                const locationDisplay = p.location || p.venue || '';
 
                 return `
-                    <div class="py-3 flex items-center justify-between">
-                        <div>
+                    <div class="py-3 flex items-center justify-between gap-4">
+                        <div class="min-w-0">
                             <h4 class="text-sm font-semibold text-white">${escapeHTML(p.title)} ${scheduleDisplay ? `<span class="text-xs font-normal text-slate-400 ml-2">(${escapeHTML(scheduleDisplay)})</span>` : ''}</h4>
+                            ${locationDisplay ? `<p class="text-xs text-blue-200 mt-1"><i class="fas fa-location-dot mr-1"></i>${escapeHTML(locationDisplay)}</p>` : ''}
                             ${p.description ? `<p class="text-xs text-slate-300 mt-0.5">${escapeHTML(p.description)}</p>` : ''}
                         </div>
                         <button onclick="deleteProgramme('${p.id}')" class="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded font-medium ml-4 transition">Delete</button>
@@ -759,7 +779,7 @@
             `).join('') : '<p class="text-slate-400 py-3">No members joined your church yet.</p>';
         }
 
-        async function saveChurchLocation(latitude, longitude) {
+        async function saveChurchLocation(latitude, longitude, location, address) {
             const token = await getDashboardAccessToken();
 
             const response = await fetch('/api/pesapal-settings', {
@@ -773,7 +793,9 @@
                     action: 'update_location',
                     church_id: userChurchId,
                     latitude,
-                    longitude
+                    longitude,
+                    location,
+                    address
                 })
             });
 
@@ -789,28 +811,37 @@
         async function updateLocation() {
             const latitudeValue = document.getElementById('lat').value.trim();
             const longitudeValue = document.getElementById('lng').value.trim();
+            const location = document.getElementById('church-location-text').value.trim();
+            const address = document.getElementById('church-address-text').value.trim();
 
-            if (!latitudeValue || !longitudeValue) {
-                alert('Please enter both latitude and longitude.');
+            const hasLatitude = Boolean(latitudeValue);
+            const hasLongitude = Boolean(longitudeValue);
+            if (hasLatitude !== hasLongitude) {
+                alert('Enter both latitude and longitude, or leave both blank.');
+                return;
+            }
+            if (!hasLatitude && !location && !address) {
+                alert('Enter a city/area or street address, or provide both GPS coordinates.');
                 return;
             }
 
-            const latitude = Number(latitudeValue);
-            const longitude = Number(longitudeValue);
-
-            if (
-                !Number.isFinite(latitude) ||
-                !Number.isFinite(longitude) ||
-                latitude < -90 || latitude > 90 ||
-                longitude < -180 || longitude > 180
-            ) {
-                alert('Please enter valid latitude and longitude coordinates.');
-                return;
+            let latitude = null;
+            let longitude = null;
+            if (hasLatitude && hasLongitude) {
+                latitude = Number(latitudeValue);
+                longitude = Number(longitudeValue);
+                if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+                    latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                    alert('Please enter valid latitude and longitude coordinates.');
+                    return;
+                }
             }
 
             try {
-                await saveChurchLocation(latitude, longitude);
-                alert('Church coordinates updated successfully!');
+                await saveChurchLocation(latitude, longitude, location, address);
+                const status = document.getElementById('gps-status');
+                if (status) status.innerText = 'Church address and map location saved.';
+                alert('Church location details updated successfully!');
             } catch (error) {
                 console.error('Church location update failed:', error);
                 alert('Error updating location: ' + error.message);
@@ -819,28 +850,22 @@
 
         async function detectAndSaveLocation() {
             const status = document.getElementById('gps-status');
-
             if (!navigator.geolocation) {
                 alert('Geolocation is not supported by your browser.');
                 return;
             }
-
             status.innerText = 'Detecting current position...';
-
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
                     const latitude = position.coords.latitude;
                     const longitude = position.coords.longitude;
-
+                    const location = document.getElementById('church-location-text').value.trim();
+                    const address = document.getElementById('church-address-text').value.trim();
                     try {
-                        await saveChurchLocation(latitude, longitude);
-
+                        await saveChurchLocation(latitude, longitude, location, address);
                         document.getElementById('lat').value = latitude;
                         document.getElementById('lng').value = longitude;
-
-                        status.innerText =
-                            `Saved! Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
-
+                        status.innerText = 'GPS coordinates saved successfully.';
                     } catch (error) {
                         console.error('GPS location save failed:', error);
                         status.innerText = 'Error saving GPS location.';
@@ -850,10 +875,12 @@
                 (error) => {
                     status.innerText = 'Unable to retrieve your location.';
                     alert('Geolocation error: ' + error.message);
-                }
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
             );
         }
-        function escapeHTML(str) {
+
+        function escapeHTML(str) {        function escapeHTML(str) {
             if (!str) return '';
             return String(str).replace(/[&<>"']/g, s => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[s]));
         }

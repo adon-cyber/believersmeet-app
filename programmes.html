@@ -166,6 +166,10 @@
 
             const scheduleLabel = p.schedule_text ||
                 [p.day_of_week, timeLabel].filter(Boolean).join(' - ');
+            const programmeLocation = String(p.location || p.venue || '').trim();
+            const programmeLocationMarkup = programmeLocation
+                ? '<p><i class="fas fa-location-dot text-blue-600 mr-1"></i><a class="font-semibold text-blue-700 underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(programmeLocation) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(programmeLocation) + ' · Directions</a></p>'
+                : '';
 
             const buttonHtml = rsvpReadError
                 ? `<button type="button" disabled class="px-4 py-2 rounded-xl text-sm font-bold bg-gray-200 text-gray-500 cursor-not-allowed">RSVP unavailable</button>`
@@ -186,7 +190,7 @@
                             <div class="text-sm text-gray-600 space-y-1">
                                 <p>${escapeHtml(dateLabel)}</p>
                                 ${scheduleLabel ? `<p>${escapeHtml(scheduleLabel)}</p>` : ''}
-                                ${p.location || p.venue ? `<p>${escapeHtml(p.location || p.venue)}</p>` : ''}
+${programmeLocationMarkup}
                             </div>
                             <p class="text-gray-700 text-sm line-clamp-3">${escapeHtml(p.description || '')}</p>
                         </div>

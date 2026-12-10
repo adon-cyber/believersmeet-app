@@ -214,7 +214,7 @@ function preselectChurchForConnection(churchId, churchName) {
 }
 
 async function fetchChurchDetails() {
-    const safeColumns = 'id, name, location, description, address, logo_url, created_at';
+    const safeColumns = 'id, name, location, description, address, latitude, longitude, logo_url, created_at';
     let query = publicSupabase.from('church_directory').select(safeColumns);
 
     if (churchIdParam) {
@@ -250,7 +250,15 @@ function renderChurch(church, givingData = null) {
     currentChurchId = church.id;
 
     const churchName = church.name || 'Our Church';
-    const address = church.address || church.location || 'Location not specified';
+    const addressParts = [church.address, church.location].filter(value => typeof value === 'string' && value.trim());
+    const latitude = church.latitude === null || church.latitude === undefined ? NaN : Number(church.latitude);
+    const longitude = church.longitude === null || church.longitude === undefined ? NaN : Number(church.longitude);
+    const hasCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+        latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const hasTextLocation = addressParts.length > 0;
+    const hasPublicLocation = hasCoordinates || hasTextLocation;
+    const address = addressParts.join(', ') || (hasCoordinates ? latitude + ', ' + longitude : 'Location details not provided');
+    const mapQuery = hasCoordinates ? latitude + ',' + longitude : address;
     const logoUrl = church.logo_url || 'images/BELIEVERS.LOGO.png';
 
     document.title = `${churchName} | BelieversMeet`;
@@ -326,25 +334,32 @@ function renderChurch(church, givingData = null) {
         planVisitAddressEl.textContent = address;
     }
 
+    const mapContainer = document.getElementById('church-map-container');
+    const mapEmptyState = document.getElementById('church-map-empty-state');
+    const mapIframe = document.getElementById('church-map-iframe');
     const getDirectionsBtn = document.getElementById('get-directions-btn');
-    if (getDirectionsBtn) {
-        getDirectionsBtn.href = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
-    }
 
-    if (church.address || church.location) {
-        const baseUrl = "https://maps.google.com/maps?q=";
-        const urlParams = "&t=&z=15&ie=UTF8&iwloc=&output=embed";
-        const mapSrc = baseUrl + encodeURIComponent(church.address || church.location) + urlParams;
-
-        const mapIframe = document.getElementById("church-map-iframe");
+    if (hasPublicLocation) {
+        const encodedTarget = encodeURIComponent(mapQuery);
         if (mapIframe) {
-            mapIframe.src = mapSrc;
-            mapIframe.style.display = "block";
+            mapIframe.src = 'https://maps.google.com/maps?q=' + encodedTarget + '&z=16&output=embed';
+        }
+        if (mapContainer) mapContainer.classList.remove('hidden');
+        if (mapEmptyState) mapEmptyState.classList.add('hidden');
+        if (getDirectionsBtn) {
+            getDirectionsBtn.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodedTarget;
+            getDirectionsBtn.hidden = false;
         }
     } else {
-        const mapIframe = document.getElementById("church-map-iframe");
-        if (mapIframe) {
-            mapIframe.style.display = "none";
+        if (mapIframe) mapIframe.src = 'about:blank';
+        if (mapContainer) mapContainer.classList.add('hidden');
+        if (mapEmptyState) {
+            mapEmptyState.textContent = 'This church has not added its public address or map coordinates yet.';
+            mapEmptyState.classList.remove('hidden');
+        }
+        if (getDirectionsBtn) {
+            getDirectionsBtn.href = '#';
+            getDirectionsBtn.hidden = true;
         }
     }
 }
@@ -402,6 +417,10 @@ function renderActivities(items) {
         const title = item.title || item.name || 'Church Program';
         const description = item.description || 'Join us for this uplifting church activity.';
         const dateStr = item.event_date ? new Date(item.event_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (item.time || 'Weekly Fellowship');
+        const eventLocation = String(item.location || item.venue || '').trim();
+        const eventLocationMarkup = eventLocation
+            ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(eventLocation) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 underline underline-offset-2"><i class="fas fa-location-dot"></i>' + escapeHTML(eventLocation) + ' · Directions</a>'
+            : '';
         const imageUrl = isValidImageUrl(item.image_url)
             ? item.image_url
             : (isValidImageUrl(item.photo_url) ? item.photo_url : null);
@@ -431,6 +450,7 @@ function renderActivities(items) {
                         </div>
                         <h3 class="text-xl font-bold text-slate-900">${escapeHTML(title)}</h3>
                         <p class="text-sm text-slate-600 line-clamp-3">${escapeHTML(description)}</p>
+                        ${eventLocationMarkup ? '<div class="pt-1">' + eventLocationMarkup + '</div>' : ''}
                     </div>
                     <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                         <span><i class="fas fa-users mr-1"></i> Open to All</span>
@@ -999,7 +1019,10 @@ async function loadPublicProgrammes(churchId) {
       const title = prog.title || prog.name || 'Worship Service';
       const scheduleDisplay = prog.schedule_text ||
         (prog.day_of_week ? `${prog.day_of_week} • ${prog.time || prog.start_time || ''}` : prog.time || (prog.day ? `${prog.day} • ${prog.start_time && prog.end_time ? `${prog.start_time} - ${prog.end_time}` : (prog.start_time || '')}` : 'Schedule TBA'));
-      const location = prog.location || prog.venue || '';
+      const location = String(prog.location || prog.venue || '').trim();
+      const locationMarkup = location
+        ? '<a class="text-blue-700 font-semibold underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) + '" target="_blank" rel="noopener noreferrer">📍 ' + escapeHTML(location) + ' · Directions</a>'
+        : '';
       const description = prog.description || '';
 
       html += `
@@ -1011,7 +1034,7 @@ async function loadPublicProgrammes(churchId) {
             <h6 class="fw-bold mb-1 text-dark">${escapeHTML(title)}</h6>
             <p class="small text-muted mb-0">
               <span>🗓 ${escapeHTML(scheduleDisplay)}</span>
-              ${location ? ` • <span>${escapeHTML(location)}</span>` : ''}
+              ${locationMarkup ? ' • ' + locationMarkup : ''}
             </p>
             ${description ? `<small class="text-secondary d-block mt-1">${escapeHTML(description)}</small>` : ''}
           </div>

@@ -1484,7 +1484,7 @@ async function loadPublicPrayerRequests(churchId, platformAdmin) {
         if (error) throw error;
 
         if (!data || data.length === 0) {
-            container.innerHTML = '<p class="text-slate-400 text-sm">No prayer requests have been submitted to this church yet.</p>';
+            container.innerHTML = '<p class="text-slate-400 text-sm">There are no pending prayer requests to review for this church.</p>';
             return;
         }
 

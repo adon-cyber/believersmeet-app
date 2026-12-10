@@ -156,12 +156,22 @@ const isAuthEntryPage =
         const isFinanceAccount = Boolean(profile) &&
             profileRole === 'finance' &&
             !isPlatformAdmin;
+        const isLeadershipAccount = Boolean(profile) &&
+            ['pastor', 'deacon'].includes(profileRole) &&
+            profile.status === 'active' &&
+            profile.is_blocked !== true &&
+            !isPlatformAdmin;
 
         if (isAuthEntryPage) {
             // Route legacy Finance profiles to accounting. The accounting page
             // verifies active financial-role permissions through the database.
             if (isFinanceAccount) {
                 window.location.replace('accounting.html');
+                return;
+            }
+
+            if (isLeadershipAccount) {
+                window.location.replace('leadership-inbox.html');
                 return;
             }
 
