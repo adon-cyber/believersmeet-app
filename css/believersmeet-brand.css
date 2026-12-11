@@ -1014,3 +1014,258 @@ header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#chu
 
 /* A church's own logo in a public church profile remains church-specific;
    only the BelieversMeet platform mark is standardised here. */
+
+/* =====================================================================
+   BelieversMeet System-wide UI Finish v1.2
+   Low-specificity defaults polish native controls and plain buttons.
+   Existing Tailwind, Bootstrap, inline and page-scoped component styles
+   take precedence, so dark workspaces and specialist flows keep their
+   intentional appearance.
+   ===================================================================== */
+
+:root {
+  --bm-control-border: #cbd5e1;
+  --bm-control-text: #1f2937;
+  --bm-control-placeholder: #64748b;
+  --bm-control-surface: #ffffff;
+  --bm-control-focus: #2563eb;
+  --bm-control-focus-ring: rgba(37, 99, 235, 0.16);
+  --bm-control-radius: 0.75rem;
+}
+
+/* Balanced reading rhythm without overriding page-specific text classes. */
+:where(p, li, dd, blockquote) {
+  line-height: 1.6;
+}
+
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Native text-entry controls receive a consistent finish by default.
+   The :where() wrapper intentionally keeps specificity at zero. */
+:where(
+  input:not([type]),
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="search"],
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"],
+  select,
+  textarea
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.875rem;
+  color: var(--bm-control-text);
+  background-color: var(--bm-control-surface);
+  border: 1px solid var(--bm-control-border);
+  border-radius: var(--bm-control-radius);
+  font-family: var(--bm-font-family);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.45;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+:where(textarea) {
+  min-height: 7.5rem;
+  padding-top: 0.8rem;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+:where(select) {
+  cursor: pointer;
+}
+
+:where(
+  input:not([type])::placeholder,
+  input[type="text"]::placeholder,
+  input[type="email"]::placeholder,
+  input[type="password"]::placeholder,
+  input[type="number"]::placeholder,
+  input[type="tel"]::placeholder,
+  input[type="url"]::placeholder,
+  input[type="search"]::placeholder,
+  textarea::placeholder
+) {
+  color: var(--bm-control-placeholder);
+  opacity: 1;
+}
+
+:where(
+  input:not([type]):focus,
+  input[type="text"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="number"]:focus,
+  input[type="tel"]:focus,
+  input[type="url"]:focus,
+  input[type="search"]:focus,
+  input[type="date"]:focus,
+  input[type="time"]:focus,
+  input[type="datetime-local"]:focus,
+  input[type="month"]:focus,
+  input[type="week"]:focus,
+  select:focus,
+  textarea:focus
+) {
+  border-color: var(--bm-control-focus);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--bm-control-focus-ring);
+}
+
+:where(
+  input:not([type]):disabled,
+  input[type="text"]:disabled,
+  input[type="email"]:disabled,
+  input[type="password"]:disabled,
+  input[type="number"]:disabled,
+  input[type="tel"]:disabled,
+  input[type="url"]:disabled,
+  input[type="search"]:disabled,
+  input[type="date"]:disabled,
+  input[type="time"]:disabled,
+  input[type="datetime-local"]:disabled,
+  input[type="month"]:disabled,
+  input[type="week"]:disabled,
+  select:disabled,
+  textarea:disabled
+) {
+  color: #64748b;
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* Useful defaults for plain controls; icon buttons and all classed controls
+   keep their existing dimensions, colors and interaction design. */
+:where(label:not([class])) {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--bm-color-text-main);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+:where(button:not([class]), input[type="button"]:not([class]), input[type="submit"]:not([class]), input[type="reset"]:not([class])) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  color: #ffffff;
+  background: var(--bm-color-primary-brand);
+  border: 1px solid var(--bm-color-primary-brand);
+  border-radius: var(--bm-radius-button);
+  font-family: var(--bm-font-family);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--bm-shadow-sm);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+:where(button:not([class]):hover, input[type="button"]:not([class]):hover, input[type="submit"]:not([class]):hover, input[type="reset"]:not([class]):hover) {
+  color: #ffffff;
+  background: var(--bm-color-interactive-hover);
+  border-color: var(--bm-color-interactive-hover);
+  box-shadow: var(--bm-shadow-md);
+}
+
+:where(button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled, input[type="reset"]:disabled) {
+  cursor: not-allowed;
+  opacity: 0.56;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Keep keyboard focus visible across native controls and links. */
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--bm-color-primary-brand);
+  outline-offset: 2px;
+}
+
+/* Unclassed controls on a .dark page get dark surfaces without overriding
+   controls that already carry their own Tailwind or page-specific styles. */
+.dark :where(
+  input:not([class]):not([type]),
+  input:not([class])[type="text"],
+  input:not([class])[type="email"],
+  input:not([class])[type="password"],
+  input:not([class])[type="number"],
+  input:not([class])[type="tel"],
+  input:not([class])[type="url"],
+  input:not([class])[type="search"],
+  select:not([class]),
+  textarea:not([class])
+) {
+  color: #f1f5f9;
+  background-color: #1e293b;
+  border-color: #475569;
+}
+
+.dark :where(
+  input:not([class])::placeholder,
+  textarea:not([class])::placeholder
+) {
+  color: #94a3b8;
+}
+
+.dark :where(label:not([class])) {
+  color: #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  :where(
+    input:not([type]),
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="search"],
+    select,
+    textarea
+  ) {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    input:not([type]),
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="search"],
+    select,
+    textarea,
+    button
+  ) {
+    transition: none;
+  }
+}
+
+/* === End BelieversMeet System-wide UI Finish v1.2 === */
+
