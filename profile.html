@@ -188,7 +188,8 @@ document.addEventListener('keydown', function (event) {
 
                     <section id="church-admin-profile-branding" class="hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-5" aria-labelledby="church-admin-profile-branding-heading">
                         <div class="flex items-center gap-3 mb-4">
-                            <img id="church-admin-profile-logo" src="" alt="Church logo" class="w-16 h-16 rounded-2xl border border-blue-100 bg-white object-contain p-1">
+                            <img id="church-admin-profile-logo" src="" alt="Church logo" class="hidden w-16 h-16 rounded-2xl border border-blue-100 bg-white object-contain p-1">
+                            <span id="church-admin-profile-logo-placeholder" class="grid h-16 w-16 place-items-center rounded-2xl border border-blue-100 bg-white text-2xl text-blue-700"><i class="fas fa-church" aria-hidden="true"></i></span>
                             <div class="min-w-0">
                                 <p class="text-[10px] font-extrabold uppercase tracking-widest text-blue-700">Official church account</p>
                                 <h3 id="church-admin-profile-branding-heading" class="mt-1 text-lg font-extrabold text-slate-900 break-words">Church profile</h3>
@@ -404,8 +405,10 @@ document.addEventListener('keydown', function (event) {
                 if (loggedInUserProfile.churches?.logo_url) {
                     churchLogo.src = loggedInUserProfile.churches.logo_url;
                     churchLogo.classList.remove('hidden');
+                    document.getElementById('church-admin-profile-logo-placeholder')?.classList.add('hidden');
                 } else {
                     churchLogo.classList.add('hidden');
+                    document.getElementById('church-admin-profile-logo-placeholder')?.classList.remove('hidden');
                 }
                 document.getElementById('member-profile-photo-section')?.classList.add('hidden');
                 const viewOption = document.querySelector('#profile-view-switcher option[value="settings"]');
@@ -579,6 +582,7 @@ document.addEventListener('keydown', function (event) {
                 if (logo) {
                     logo.src = logoUrl;
                     logo.classList.remove('hidden');
+                    document.getElementById('church-admin-profile-logo-placeholder')?.classList.add('hidden');
                 }
                 setProfileAvatarPreview(logoUrl);
                 if (feedback) feedback.textContent = `${churchName} logo updated across the church workspace.`;
