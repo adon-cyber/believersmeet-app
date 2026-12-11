@@ -39,50 +39,99 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
 </head>
 
 <body
     class="bg-[url('images/meet2.jpg')] bg-cover bg-center bg-no-repeat bg-fixed flex flex-col min-h-screen text-white relative"
     style="display: none;"
 >
-    <header class="bg-black/30 backdrop-blur-sm border-b border-white/10 relative z-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <a href="feed.html" class="text-xl font-bold text-white hover:text-gray-200">
-                BelieversMeet
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-950/95 via-slate-950/80 to-indigo-950/90" aria-hidden="true"></div>
+
+    <header class="sticky top-0 z-50 border-b border-white/10 bg-slate-950/85 backdrop-blur-xl">
+        <div class="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <a href="index.html" class="group flex items-center gap-3" aria-label="BelieversMeet home">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" class="h-10 w-auto object-contain transition duration-300 group-hover:scale-105">
+                <span class="text-xl font-black bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">BelieversMeet</span>
             </a>
-            <a href="login.html" class="text-sm text-white hover:text-gray-200">
-                Sign in
-            </a>
+            <div class="text-sm text-slate-300">
+                Already a member?
+                <a href="login.html" class="ml-1 font-semibold text-blue-300 underline-offset-4 hover:text-white hover:underline">Sign in</a>
+            </div>
         </div>
     </header>
 
-    <main class="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10">
-        <div class="max-w-md w-full space-y-7 backdrop-blur-md bg-white/95 dark:bg-slate-900/95 p-8 shadow-2xl rounded-2xl border border-white/20">
+    <main class="relative z-10 flex-grow px-4 py-8 sm:px-6 sm:py-12 lg:py-16">
+        <div class="mx-auto grid w-full max-w-6xl items-start gap-8 lg:grid-cols-[0.9fr_1.1fr] xl:gap-14">
+            <section class="order-2 hidden space-y-8 text-white lg:order-1 lg:block lg:pt-28" aria-labelledby="join-welcome-title">
+                <div class="inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-blue-200">
+                    <span class="h-2 w-2 rounded-full bg-blue-300"></span>
+                    BelieversMeet Membership
+                </div>
+                <div class="space-y-4">
+                    <h1 id="join-welcome-title" class="max-w-xl text-4xl font-black leading-tight tracking-tight text-white xl:text-5xl">
+                        Faith grows stronger when we grow together.
+                    </h1>
+                    <p class="max-w-xl text-base leading-7 text-slate-300">
+                        Connect with your church community, stay close to what is happening, and share life with fellow believers.
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <div class="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-sm font-bold text-blue-200">01</span>
+                        <div>
+                            <h2 class="font-semibold text-white">Get your church join code</h2>
+                            <p class="mt-1 text-sm leading-6 text-slate-400">Ask your church administrator or leadership for the official code.</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-sm font-bold text-indigo-200">02</span>
+                        <div>
+                            <h2 class="font-semibold text-white">Create or use your account</h2>
+                            <p class="mt-1 text-sm leading-6 text-slate-400">New here? Create an account. Already registered? Sign in and continue with your code.</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-sm font-bold text-purple-200">03</span>
+                        <div>
+                            <h2 class="font-semibold text-white">Connect and belong</h2>
+                            <p class="mt-1 text-sm leading-6 text-slate-400">Your account is linked to the approved church associated with the code.</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="max-w-lg text-xs leading-5 text-slate-400">
+                    Your church code is checked securely. Only approved church join codes can be used to create a membership connection.
+                </p>
+            </section>
+
+            <section class="order-1 w-full lg:order-2" aria-labelledby="join-form-title">
+                <div class="mx-auto w-full max-w-2xl space-y-6 rounded-3xl border border-white/40 bg-white p-6 shadow-2xl shadow-slate-950/30 backdrop-blur-xl sm:p-8 lg:p-9">
 
             <div>
-                <h1 class="text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-                    Join Your Church
-                </h1>
-
-                <p id="page-description" class="mt-3 text-center text-sm text-gray-600 dark:text-gray-300">
-                    Create your free member account and enter the join code provided by your church leadership.
-                </p>
+                <div class="mb-6 border-b border-slate-200 pb-6">
+                    <p class="text-center text-xs font-bold uppercase tracking-[0.2em] text-blue-700">Member access</p>
+                    <h2 id="join-form-title" class="mt-2 text-center text-3xl font-black tracking-tight text-slate-900">
+                        Join your church
+                    </h2>
+                    <p id="page-description" class="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-slate-600">
+                        Create your free member account and enter the join code provided by your church leadership.
+                    </p>
+                </div>
             </div>
 
             <div
                 id="error-message"
-                class="hidden rounded-md bg-red-50 p-4 text-sm text-red-700 border border-red-200"
+                class="hidden rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800 shadow-sm"
                 role="alert"
             ></div>
 
             <div
                 id="success-message"
-                class="hidden rounded-md bg-green-50 p-4 text-sm text-green-700 border border-green-200"
+                class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800 shadow-sm"
                 role="status"
             ></div>
 
-            <section id="existing-session-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-3" aria-live="polite">
+            <section id="existing-session-panel" class="hidden space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950 shadow-sm" aria-live="polite">
                 <p id="existing-session-message"></p>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <a id="existing-session-feed-link" href="feed.html" class="hidden text-center rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold hover:bg-amber-100">Open My Church</a>
@@ -92,13 +141,13 @@
                 </div>
             </section>
 
-            <form id="setup-form" class="mt-8 space-y-5">
+            <form id="setup-form" class="space-y-5">
 
                 <!-- New member account fields -->
-                <div id="account-fields" class="space-y-5">
+                <div id="account-fields" class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
                     <div>
-                        <label for="full-name" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                        <label for="full-name" class="mb-1.5 block text-sm font-semibold text-slate-700">
                             Full Name
                         </label>
 
@@ -110,13 +159,13 @@
                             minlength="2"
                             maxlength="100"
                             required
-                            class="rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 dark:text-white dark:border-slate-700"
+                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 "
                             placeholder="Enter your full name"
                         >
                     </div>
 
                     <div>
-                        <label for="email" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                        <label for="email" class="mb-1.5 block text-sm font-semibold text-slate-700">
                             Email Address
                         </label>
 
@@ -127,13 +176,13 @@
                             autocomplete="email"
                             maxlength="254"
                             required
-                            class="rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 dark:text-white dark:border-slate-700"
+                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 "
                             placeholder="you@example.com"
                         >
                     </div>
 
-                    <div>
-                        <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                    <div class="sm:col-span-2">
+                        <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-700">
                             Password
                         </label>
 
@@ -142,41 +191,44 @@
                             id="password"
                             name="password"
                             autocomplete="new-password"
-                            minlength="10"
-                            maxlength="128"
+                            minlength="8"
+                            maxlength="8"
+                            aria-describedby="password-guidance"
                             required
-                            class="rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 dark:text-white dark:border-slate-700 pr-12"
-                            placeholder="10+ characters with mixed characters"
+                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10  pr-12"
+                            placeholder="Enter exactly 8 characters"
                         ><button type="button" onclick="togglePasswordVisibility('password', this)" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-r-lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
 
-                                                <div id="password-strength" class="mt-2 space-y-2" aria-live="polite">
+                                                <div id="password-strength" class="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" aria-live="polite">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-gray-600 dark:text-gray-300">Password requirements</span>
+                                <span class="font-semibold text-slate-700">Password requirements</span>
                                 <span id="password-strength-label" class="font-semibold text-gray-500">Not set</span>
                             </div>
-                            <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-slate-700">
+                            <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                                 <div id="password-strength-bar" class="h-2 w-0 rounded-full bg-rose-500 transition-all duration-200"></div>
                             </div>
-                            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-gray-500 dark:text-gray-400">
-                                <li id="password-check-length">○ 10–128 characters</li>
+                            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-slate-600">
+                                <li id="password-check-length">○ Exactly 8 characters</li>
                                 <li id="password-check-lower">○ Lowercase letter (a–z)</li>
                                 <li id="password-check-upper">○ Uppercase letter (A–Z)</li>
                                 <li id="password-check-number">○ At least one number</li>
                                 <li id="password-check-special">○ At least one special character</li>
                             </ul>
+                            <p id="password-guidance" class="text-xs leading-5 text-slate-600">Use exactly 8 characters, including uppercase and lowercase letters, a number and a special character.</p>
                         </div>
                     </div>
 
-                <div>
-                    <label for="confirm-password" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Confirm Password</label>
+                <div class="sm:col-span-2">
+                    <label for="confirm-password" class="mb-1.5 block text-sm font-semibold text-slate-700">Confirm Password</label>
                     <div class="relative"><input
                         type="password"
                         id="confirm-password"
                         name="confirmPassword"
                         autocomplete="new-password"
-                        maxlength="128"
+                        minlength="8"
+                        maxlength="8"
                         required
-                        class="rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 dark:text-white dark:border-slate-700 pr-12"
+                        class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10  pr-12"
                         placeholder="Re-enter your password"
                     ><button type="button" onclick="togglePasswordVisibility('confirm-password', this)" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-r-lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
                     <p id="confirm-password-message" class="hidden mt-1 text-xs" aria-live="polite"></p>
@@ -184,7 +236,7 @@
                 </div>
                 <!-- Church join code -->
                 <div id="church-code-field">
-                    <label for="church-id-input" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                    <label for="church-id-input" class="mb-1.5 block text-sm font-semibold text-slate-700">
                         Church Join Code
                     </label>
 
@@ -196,42 +248,44 @@
                         maxlength="64"
                         autocomplete="off"
                         required
-                        class="rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-800 dark:text-white dark:border-slate-700"
+                        class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 "
                         placeholder="e.g. JINJA2026"
                     >
 
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-slate-600">
                         Ask your church administrator for this code.
                     </p>
                 </div>
 
-                <label for="terms-acceptance" class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <label for="terms-acceptance" class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-700">
                     <input id="terms-acceptance" type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <span>I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline dark:text-indigo-300">BelieversMeet Terms of Use</a>. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline dark:text-indigo-300">Privacy Notice</a> for details about member information.</span>
+                    <span>I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline">BelieversMeet Terms of Use</a>. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline">Privacy Notice</a> for details about member information.</span>
                 </label>
 
                 <button
                     id="submit-button"
                     type="submit"
                     disabled
-                    class="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    class="inline-flex w-full items-center justify-center rounded-xl border border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/20 transition duration-200 hover:-translate-y-0.5 hover:from-blue-500 hover:to-indigo-500 focus:outline-none focus:ring-4 focus:ring-blue-500/25 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     Create Account & Join Church
                 </button>
 
             </form>
 
-            <p class="text-center text-sm text-gray-600 dark:text-gray-300">
+            <p class="text-center text-sm text-slate-600">
                 Registering a church?
                 <a href="register-church.html" class="font-semibold text-indigo-600 hover:text-indigo-500">
                     Register as a Church Admin
                 </a>
             </p>
 
-            <p class="text-center text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-center text-xs text-slate-600">
                 Already have an account? Use the sign-in link above, then return here to join your church.
             </p>
 
+                </div>
+            </section>
         </div>
     </main>
 
@@ -474,14 +528,14 @@
                 }
 
                 const passwordChecks = [
-                    password.length >= 10 && password.length <= 128,
+                    password.length === 8,
                     /[a-z]/.test(password),
                     /[A-Z]/.test(password),
                     /[0-9]/.test(password),
                     /[^A-Za-z0-9]/.test(password)
                 ];
                 if (!passwordChecks.every(Boolean)) {
-                    throw new Error('Password must be 10–128 characters and include uppercase, lowercase, a number, and a special character.');
+                    throw new Error('Password must be exactly 8 characters and include uppercase, lowercase, a number, and a special character.');
                 }
                 if (password !== confirmPassword) {
                     throw new Error('Your passwords do not match.');
@@ -567,7 +621,7 @@
         function updateJoinPasswordFeedback() {
             const value = joinPasswordInput.value;
             const checks = [
-                ['password-check-length', value.length >= 10 && value.length <= 128, '10–128 characters'],
+                ['password-check-length', value.length === 8, 'Exactly 8 characters'],
                 ['password-check-lower', /[a-z]/.test(value), 'Lowercase letter (a–z)'],
                 ['password-check-upper', /[A-Z]/.test(value), 'Uppercase letter (A–Z)'],
                 ['password-check-number', /[0-9]/.test(value), 'At least one number'],

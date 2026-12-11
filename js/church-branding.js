@@ -1,11 +1,13 @@
-/* BelieversMeet shared church branding.
- * Reads the church_id from the authenticated user's profile (never localStorage).
- * Public homepage and public-church.html intentionally use their own branding.
+/* BelieversMeet authenticated church branding.
+ * Public pages that intentionally represent BelieversMeet itself should not load this file.
+ * The church relationship comes from the authenticated profile, never localStorage.
  */
 (function () {
     'use strict';
 
     const DEFAULT_LOGO = 'images/BELIEVERS.LOGO.png';
+    const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+    const ALLOWED_LOGO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
     let refreshPromise = null;
 
     function safeHttpUrl(value) {
@@ -20,15 +22,24 @@
         }
     }
 
+    function logoTargets() {
+        return document.querySelectorAll(
+            'img[data-bm-church-logo], img.bm-platform-logo, img.bm-site-footer__logo'
+        );
+    }
+
     function setFallbackVisible(img, visible) {
         const fallback = img?.parentElement?.querySelector('.bm-workspace-logo-fallback');
         if (fallback) fallback.classList.toggle('is-visible', !!visible);
     }
 
     function setImages(url, churchName) {
-        document.querySelectorAll('img[data-bm-church-logo]').forEach((img) => {
-            const candidate = safeHttpUrl(url) || DEFAULT_LOGO;
+        const logoUrl = safeHttpUrl(url);
+        const candidate = logoUrl || DEFAULT_LOGO;
+
+        logoTargets().forEach((img) => {
             img.classList.remove('bm-logo-image-failed');
+            img.classList.toggle('bm-church-logo-active', !!logoUrl);
             img.dataset.bmOriginalSrc = candidate;
             img.dataset.bmFallbackAttempted = 'false';
             setFallbackVisible(img, false);
@@ -49,18 +60,39 @@
                 setFallbackVisible(this, true);
             };
 
-            img.alt = churchName ? `${churchName} logo` : 'BelieversMeet logo';
+            img.alt = logoUrl && churchName ? `${churchName} logo` : 'BelieversMeet logo';
             img.src = candidate;
         });
+
+        if (churchName) {
+            document.querySelectorAll('[data-bm-church-name], .bm-workspace-brand-label, .bm-site-footer__brand-name')
+                .forEach((node) => {
+                    node.textContent = churchName;
+                });
+            document.querySelectorAll('[data-bm-church-identity]').forEach((node) => {
+                node.setAttribute('aria-label', churchName);
+                node.setAttribute('title', churchName);
+            });
+        }
+    }
+
+    function resetBranding() {
+        setImages(DEFAULT_LOGO, null);
+        document.querySelectorAll('.bm-workspace-brand-label, .bm-site-footer__brand-name')
+            .forEach((node) => { node.textContent = 'BelieversMeet'; });
     }
 
     async function refresh(explicitChurchId) {
         if (refreshPromise) return refreshPromise;
-        refreshPromise = (async () => {
-            const images = document.querySelectorAll('img[data-bm-church-logo]');
-            if (!images.length) return;
-            setImages(DEFAULT_LOGO, null);
 
+        refreshPromise = (async () => {
+            const hasLogoTargets = logoTargets().length > 0;
+            const hasBrandNameTargets = document.querySelectorAll(
+                '[data-bm-church-name], .bm-workspace-brand-label, .bm-site-footer__brand-name'
+            ).length > 0;
+            if (!hasLogoTargets && !hasBrandNameTargets) return;
+
+            resetBranding();
             const client = window.sbClient || window.supabaseClient;
             if (!client?.auth) return;
 
@@ -83,17 +115,73 @@
                 .eq('id', churchId)
                 .maybeSingle();
             if (error || !church) return;
-            const logoUrl = safeHttpUrl(church.logo_url);
-            if (logoUrl) setImages(logoUrl, church.name || null);
+            setImages(church.logo_url, church.name || null);
         })().catch((error) => {
             console.warn('Church branding could not be loaded; using BelieversMeet fallback.', error);
         }).finally(() => {
             refreshPromise = null;
         });
+
         return refreshPromise;
     }
 
-    window.BelieversMeetChurchBranding = { refresh, setImages };
+    async function uploadLogo(file, explicitChurchId) {
+        const client = window.sbClient || window.supabaseClient;
+        if (!client?.auth) throw new Error('The church branding service is unavailable. Refresh and try again.');
+
+        if (!(file instanceof File) || !ALLOWED_LOGO_TYPES.has(file.type)) {
+            throw new Error('Choose a JPG, PNG or WebP church logo.');
+        }
+        if (file.size <= 0 || file.size > MAX_LOGO_BYTES) {
+            throw new Error('The church logo must be no larger than 2 MB.');
+        }
+
+        const { data: authData, error: authError } = await client.auth.getUser();
+        if (authError || !authData?.user) throw new Error('Sign in again before updating the church logo.');
+
+        let churchId = explicitChurchId || null;
+        if (!churchId) {
+            const { data: profile, error: profileError } = await client
+                .from('profiles')
+                .select('church_id')
+                .eq('id', authData.user.id)
+                .maybeSingle();
+            if (profileError) throw profileError;
+            churchId = profile?.church_id || null;
+        }
+        if (!churchId) throw new Error('This account is not linked to a church.');
+
+        const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+        const objectPath = `${authData.user.id}/church-branding/${churchId}-${crypto.randomUUID()}.${extension}`;
+        const bucket = client.storage.from('avatars');
+        const { error: uploadError } = await bucket.upload(objectPath, file, {
+            upsert: false,
+            contentType: file.type,
+            cacheControl: '3600'
+        });
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = bucket.getPublicUrl(objectPath);
+        const logoUrl = safeHttpUrl(publicUrlData?.publicUrl);
+        if (!logoUrl) {
+            await bucket.remove([objectPath]).catch(() => {});
+            throw new Error('The church logo uploaded, but its public URL could not be verified.');
+        }
+
+        const { error: updateError } = await client.rpc('update_church_branding', {
+            p_church_id: churchId,
+            p_logo_url: logoUrl
+        });
+        if (updateError) {
+            await bucket.remove([objectPath]).catch(() => {});
+            throw updateError;
+        }
+
+        await refresh(churchId);
+        return logoUrl;
+    }
+
+    window.BelieversMeetChurchBranding = { refresh, setImages, uploadLogo };
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => void refresh(), { once: true });
     } else {

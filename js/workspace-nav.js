@@ -221,8 +221,15 @@ if (canManageLeadershipRouting) {
         ];
         const allItems = sections.flatMap(section => section.items);
         const uniqueItems = allItems.filter((item, index) => allItems.findIndex(other => other.href === item.href) === index);
-        const displayName = profile?.display_name || profile?.full_name || 'My Account';
-        const avatar = safeImageUrl(profile?.avatar_url || profile?.profile_picture || '');
+        const isChurchAdmin = profile?.role === 'church_admin';
+        const churchName = String(profile?.churches?.name || '').trim();
+        const churchLogo = safeImageUrl(profile?.churches?.logo_url || '');
+        const displayName = isChurchAdmin
+            ? (churchName || 'Church Account')
+            : (profile?.display_name || profile?.full_name || 'My Account');
+        const avatar = isChurchAdmin
+            ? (churchLogo || safeImageUrl(profile?.avatar_url || ''))
+            : safeImageUrl(profile?.avatar_url || profile?.profile_picture || '');
         const initial = String(displayName).trim().charAt(0).toUpperCase() || 'U';
 
         root.innerHTML = `
@@ -234,10 +241,9 @@ if (canManageLeadershipRouting) {
                     </button>
                     <a class="bm-workspace-brand" href="feed.html" aria-label="BelieversMeet home">
                         <span class="bm-workspace-brand-mark">
-                            <img id="church-logo-img" data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
-                            <span id="church-logo-placeholder" class="bm-workspace-logo-fallback" aria-hidden="true">BM</span>
+                            <img class="bm-platform-logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" data-bm-church-logo>
                         </span>
-                        <span>BelieversMeet</span>
+                        <span class="bm-workspace-brand-label" data-bm-church-name>BelieversMeet</span>
                     </a>
                 </div>
 
@@ -404,7 +410,7 @@ if (canManageLeadershipRouting) {
                 if (user) {
                     const [{ data: profileData, error: profileError }, { data: adminResult, error: adminError }] = await Promise.all([
                         client.from('profiles')
-                            .select('role, church_id, status, is_blocked, display_name, full_name, avatar_url')
+                            .select('role, church_id, status, is_blocked, display_name, full_name, avatar_url, churches:church_id(name, logo_url)')
                             .eq('id', user.id)
                             .maybeSingle(),
                         client.rpc('is_super_admin')

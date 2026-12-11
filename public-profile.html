@@ -18,14 +18,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-<script src="js/church-branding.js?v=20261128-v2"></script>
+<script src="js/church-branding.js?v=20261211-church-brand-v2"></script>
 </head>
 <body class="bg-gray-50">
 
 <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261128-v2"></script>
+<script src="js/workspace-nav.js?v=20261211-unified-brand-v1"></script>
 
 <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full" style="min-height: calc(100vh - 150px);">
         <div class="mb-5">
@@ -94,21 +94,34 @@
         const container = document.getElementById('profile-container');
         if (!targetUserId) return container.innerHTML = "<h3>Profile not found</h3>";
 
-        const { data, error } = await window.sbClient.from('profiles').select('*').eq('id', targetUserId).maybeSingle();
+        const { data, error } = await window.sbClient.from('profiles').select('*, churches:church_id(name, logo_url, description)').eq('id', targetUserId).maybeSingle();
         if (error || !data) return container.innerHTML = "<p>User profile not available.</p>";
 
         const { data: { user: currentUser } } = await window.sbClient.auth.getUser();
         const isOwner = currentUser?.id === targetUserId;
-        const avatar = data.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'User')}`;
+        const isChurchAdmin = data.role === 'church_admin';
+        const profileTitle = isChurchAdmin
+            ? (data.churches?.name || data.full_name || 'Church account')
+            : (data.full_name || 'Anonymous Member');
+        const avatar = isChurchAdmin
+            ? (data.churches?.logo_url || '')
+            : (data.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileTitle)}`);
+        const aboutText = isChurchAdmin
+            ? (data.churches?.description || 'Official church account on BelieversMeet.')
+            : (data.bio || 'This member hasn\\'t written a bio yet.');
 
-        // Append verification badge markup safely right next to the name heading
-        const verifiedBadgeHTML = renderUserBadge(data.verification_type);
+        // Church Admin public profiles represent their church, not the administrator as a person.
+        const verifiedBadgeHTML = isChurchAdmin
+            ? '<span class="badge rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">Official Church Account</span>'
+            : renderUserBadge(data.verification_type);
 
         container.innerHTML = `
-            <img src="${avatar}" style="width:120px; height:120px; border-radius:50%; margin-bottom:15px; object-fit: cover;">
-            <h1>${escapeHTML(data.full_name || 'Anonymous Member')} ${verifiedBadgeHTML}</h1>
-            <p><strong>Church:</strong> ${escapeHTML(data.church || 'Not specified')}</p>
-            <p style="white-space: pre-wrap;">${escapeHTML(data.bio || 'This member hasn\'t written a bio yet.')}</p>
+            ${avatar
+                ? `<img src="${escapeHTML(avatar)}" alt="${escapeHTML(profileTitle)} logo" style="width:120px;height:120px;border-radius:18px;margin-bottom:15px;object-fit:contain;background:#fff;padding:8px;border:1px solid #dbeafe;">`
+                : '<div style="width:120px;height:120px;border-radius:18px;margin:0 auto 15px;background:#eff6ff;color:#1d4ed8;display:grid;place-items:center;font-size:40px;"><i class="fas fa-church"></i></div>'}
+            <h1>${escapeHTML(profileTitle)} ${verifiedBadgeHTML}</h1>
+            ${isChurchAdmin ? '<p><strong>Church account</strong></p>' : `<p><strong>Church:</strong> ${escapeHTML(data.church || data.churches?.name || 'Not specified')}</p>`}
+            <p style="white-space: pre-wrap;">${escapeHTML(aboutText)}</p>
             ${isOwner ? `<a href="edit-profile.html" class="button">Edit Profile</a>` : 
               currentUser ? `
                 <div class="flex flex-col gap-2 mt-4">

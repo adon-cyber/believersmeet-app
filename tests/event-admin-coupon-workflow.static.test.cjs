@@ -67,7 +67,7 @@ test('attendee photos are private and restricted by event manager or registratio
 
 test('coupon pass displays the real coupon code and does not invent attendee details or fake barcode bars', () => {
   const html = read('events.html');
-  assert.match(html, /Present this issued Free-event coupon to the event check-in team/);
+  assert.match(html, /Present this exact code to the event check-in team/);
   assert.match(html, /Attendee name not recorded/);
   assert.match(html, /Attendee email not recorded/);
   assert.match(html, /Venue to be confirmed/);
@@ -96,4 +96,23 @@ test('event page uses correct HTML escaping before rendering user-supplied coupo
   assert.match(html, /'>': '&gt;'/);
   assert.match(html, /'"': '&quot;'/);
   assert.match(html, /"'": '&#39;'/);
+});
+
+test('event coupon printing targets only the selected real coupon and uses a clean A4 ticket layout', () => {
+  const html = read('events.html');
+  assert.match(html, /function printEventCoupon\(index\)/);
+  assert.match(html, /onclick="printEventCoupon\(\$\{index\}\)"/);
+  assert.match(html, /classList\.add\('bm-print-target'\)/);
+  assert.match(html, /classList\.add\('bm-print-coupon'\)/);
+  assert.match(html, /addEventListener\('afterprint'/);
+  assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
+  assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
+  assert.match(html, /size: A4 portrait/);
+  assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
+  assert.ok(html.includes('overflow: visible !important;'));
+  assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
+  assert.ok(html.includes('max-height: none !important;'));
+  assert.match(html, /Print \/ Save Official Pass/);
+  assert.ok(html.includes('resolvedChurchLogoUrl'));
+  assert.ok(html.includes('bm-ticket-church-logo-fallback'));
 });
