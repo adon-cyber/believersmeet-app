@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
+// Keep the visual regression assertions scoped to the entire membership card, including nested session panels.
 test('Join Church uses the BelieversMeet brand and a responsive, guided membership layout', () => {
     const html = read('join-church.html');
 
