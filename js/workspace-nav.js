@@ -241,7 +241,7 @@ if (canManageLeadershipRouting) {
                     </button>
                     <a class="bm-workspace-brand" href="feed.html" aria-label="BelieversMeet home">
                         <span class="bm-workspace-brand-mark">
-                            <img class="bm-platform-logo" data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
+                            <img class="bm-platform-logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" data-bm-church-logo>
                         </span>
                         <span class="bm-workspace-brand-label" data-bm-church-name>BelieversMeet</span>
                     </a>
