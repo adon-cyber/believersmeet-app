@@ -18,6 +18,8 @@ test('YouTube search Edge Function proxies through the existing server-side Verc
     assert.match(source, /api\/youtube-search/);
     assert.match(source, /url\.searchParams\.set\("q", query\)/);
     assert.match(source, /YOUTUBE_SEARCH_API/);
+    assert.match(source, /https:\\/\\/believersmeet-app\\.vercel\\.app\\/api\\/youtube-search/);
+    assert.doesNotMatch(source, /believersmeet-app-git-previ/);
     assert.doesNotMatch(source, /Deno\.env\.get\(["']YOUTUBE_API_KEY["']\)/);
 });
 
