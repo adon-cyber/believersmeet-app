@@ -219,7 +219,7 @@ document.addEventListener('keydown', function (event) {
 
         <!-- COUNSELING CONTENT CONTAINER -->
         <div id="counseling-content" class="hidden space-y-8">
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex justify-between items-center mb-6">
                     <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
                         <i class="fas fa-comments text-blue-400"></i> Counseling Requests
@@ -396,7 +396,7 @@ document.addEventListener('keydown', function (event) {
 
         <!-- BUSINESS APPROVALS CONTENT CONTAINER -->
         <div id="businesses-content" class="hidden space-y-8">
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex justify-between items-center mb-6">
                     <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
                         <i class="fas fa-store text-blue-400"></i> Business Approvals
@@ -413,7 +413,7 @@ document.addEventListener('keydown', function (event) {
 
         <!-- FINANCE & GIVING DASHBOARD CONTAINER -->
         <div id="finance-management-section" class="hidden space-y-8">
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -449,7 +449,7 @@ document.addEventListener('keydown', function (event) {
 
         <!-- EVENT REGISTRATIONS SECTION -->
         <div id="registrations-management-section" class="hidden space-y-8">
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -457,7 +457,7 @@ document.addEventListener('keydown', function (event) {
                         </h3>
                         <p class="text-slate-400 text-sm mt-1">Review upcoming and past church events, select an event to view attendees, search roster, and export CSV.</p>
                     </div>
-                    <button onclick="loadAdminEventRegistrationsSection()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
+                    <button onclick="loadAdminEventRegistrationsSection()" class="bm-admin-section-action px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
                         <i class="fas fa-sync-alt"></i> Refresh Events
                     </button>
                 </div>
@@ -512,7 +512,7 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
             </div>
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -520,7 +520,7 @@ document.addEventListener('keydown', function (event) {
                         </h3>
                         <p class="text-slate-400 text-sm mt-1">Invite other churches or specific members, review existing invitations, and manage attendee access.</p>
                     </div>
-                    <button type="button" onclick="refreshAdminEventInvitations()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
+                    <button type="button" onclick="refreshAdminEventInvitations()" class="bm-admin-section-action px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
                         <i class="fas fa-sync-alt"></i> Refresh Invitations
                     </button>
                 </div>
@@ -785,7 +785,7 @@ document.addEventListener('keydown', function (event) {
             </div>
 
             <!-- Leadership Inbox & Inquiries -->
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <h3 class="text-xl font-bold text-slate-100 mb-6 flex items-center gap-2">
                     <i class="fas fa-inbox text-blue-400"></i> Leadership Inbox & Inquiries
                 </h3>
@@ -1113,34 +1113,33 @@ document.addEventListener('keydown', function (event) {
                         new Date(evt.event_date || Date.now()) >= new Date();
 
                     const statusBadge = isUpcoming
-                        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">Upcoming</span>'
-                        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-700 text-slate-300 border border-slate-600">Past</span>';
+                        ? '<span class="bm-admin-event-status is-upcoming px-2.5 py-0.5 rounded-full text-xs font-semibold border">Upcoming</span>'
+                        : '<span class="bm-admin-event-status is-past px-2.5 py-0.5 rounded-full text-xs font-semibold border">Past</span>';
 
                     eventsHtml += `
                         <div onclick="selectEventForRoster('${evt.id}', '${escapeHTML(evt.title)}', '${escapeHTML(eventDate)}', '${escapeHTML(churchName)}', ${attendeeCount})"
-                             class="bg-slate-900/80 border ${currentSelectedEventId === evt.id ? 'border-blue-500 ring-2 ring-blue-500/30 shadow-blue-500/10' : 'border-slate-700/80 hover:border-slate-600'} rounded-2xl p-5 shadow-lg cursor-pointer transition-all flex flex-col justify-between">
-                            <div>
-                                <div class="flex justify-between items-start gap-2 mb-2">
-                                    <h4 class="font-bold text-slate-100 text-base line-clamp-1">${escapeHTML(evt.title)}</h4>
+                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" aria-label="View roster for ${escapeHTML(evt.title)}">
+                            <div class="bm-admin-event-card-main">
+                                <div class="bm-admin-event-card-heading">
+                                    <h4 class="bm-admin-event-card-title">${escapeHTML(evt.title)}</h4>
                                     ${statusBadge}
                                 </div>
-                                <p class="text-xs text-slate-400 mb-1">
-                                    <i class="fas fa-calendar-alt text-blue-400 mr-1.5"></i>
-                                    ${escapeHTML(eventDate)}
+                                <p class="bm-admin-event-card-meta">
+                                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                                    <span>${escapeHTML(eventDate)}</span>
                                 </p>
-                                <p class="text-xs text-slate-400 mb-3">
-                                    <i class="fas fa-church text-indigo-400 mr-1.5"></i>
-                                    ${escapeHTML(churchName)}
+                                <p class="bm-admin-event-card-meta">
+                                    <i class="fas fa-church" aria-hidden="true"></i>
+                                    <span>${escapeHTML(churchName)}</span>
                                 </p>
                             </div>
-
-                            <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-xs font-semibold">
-                                <span class="text-slate-300 flex items-center gap-1.5">
-                                    <i class="fas fa-users text-blue-400"></i>
+                            <div class="bm-admin-event-card-footer">
+                                <span class="bm-admin-event-registered">
+                                    <i class="fas fa-users" aria-hidden="true"></i>
                                     ${attendeeCount} Registered
                                 </span>
-                                <span class="text-blue-400 hover:text-blue-300">
-                                    View Roster &rarr;
+                                <span class="bm-admin-event-roster-link">
+                                    View Roster <span aria-hidden="true">&rarr;</span>
                                 </span>
                             </div>
                         </div>
