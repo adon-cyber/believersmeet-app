@@ -21,7 +21,7 @@ The latest READY Preview observed during this review is:
 - **Deployed commit:** `b7269529b59a82180ff498cd1bd0dd0e97b76a1b`
 - **Preview URL:** https://believersmeet-6u7mdvrve-adoniakasango-3522s-projects.vercel.app
 
-The latest application-code head is `b7269529`; the current branch includes two later migration-file housekeeping commits that align the Leadership Inbox migration filename with the already-applied Staging ledger. Those commits do not change browser application behavior.
+The latest application-code head is `b7269529`; the current branch head is `31cb9939593ca9d84536c792fa168f29e60bb1b8`. Later commits align the Leadership Inbox migration filename with the already-applied Staging ledger, update its static test paths and refresh the release handover. They do not change browser application behavior.
 
 - **Application-code commits ahead of READY Preview:** 0.
 - **GitHub Actions workflow #396:** passed on `b7269529`; **246 tests passed, 0 failed**.
