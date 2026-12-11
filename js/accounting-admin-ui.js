@@ -15,7 +15,14 @@
         'accounting.periods.reopen',
         'accounting.settings.read',
         'accounting.settings.manage',
-        'accounting.currencies.read'
+        'accounting.currencies.read',
+        'accounting.approvals.rules.manage',
+        'accounting.fiscal_year.read',
+        'accounting.fiscal_year.configure',
+        'accounting.fiscal_year.prepare',
+        'accounting.fiscal_year.close',
+        'accounting.journals.create',
+        'accounting.journals.read'
     ];
 
     const state = {
@@ -28,6 +35,9 @@
         funds: [],
         periods: [],
         currencies: [],
+        fundMappings: [],
+        closeRuns: [],
+        closeJournalStatuses: {},
         busy: false
     };
 
@@ -99,13 +109,13 @@
 
         requests.push((can('accounting.settings.read') || can('accounting.settings.manage'))
             ? state.client.from('accounting_settings')
-                .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled')
+                .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
             : Promise.resolve({ data: null, error: null }));
 
         requests.push(can('accounting.accounts.read')
             ? state.client.from('accounting_accounts')
-                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active')
+                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code')
                 .eq('church_id', state.churchId).eq('is_active', true)
                 .order('account_code', { ascending: true }).limit(1000)
             : Promise.resolve({ data: [], error: null }));
@@ -119,20 +129,33 @@
 
         requests.push(can('accounting.periods.read')
             ? state.client.from('accounting_periods')
-                .select('id,period_code,period_name,start_date,end_date,status')
+                .select('id,period_code,period_name,period_type,start_date,end_date,status')
                 .eq('church_id', state.churchId)
                 .order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
 
-        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read'))
+        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_currency_catalog')
                 .select('currency_code,currency_name,minor_unit_exponent')
                 .eq('is_current', true).eq('is_platform_supported', true)
                 .order('currency_code', { ascending: true }).limit(300)
             : Promise.resolve({ data: [], error: null }));
 
-        const [settings, accounts, funds, periods, currencies] = await Promise.all(requests);
-        for (const result of [settings, accounts, funds, periods, currencies]) {
+        requests.push(can('accounting.fiscal_year.read')
+            ? state.client.from('accounting_fund_net_asset_mappings')
+                .select('id,fund_id,net_asset_account_id,change_reason')
+                .eq('church_id', state.churchId)
+            : Promise.resolve({ data: [], error: null }));
+
+        requests.push(can('accounting.fiscal_year.read')
+            ? state.client.from('accounting_fiscal_year_close_runs')
+                .select('id,fiscal_year_start,fiscal_year_end,final_period_id,status,reason,journal_id,prepared_by,prepared_at,closed_by,closed_at')
+                .eq('church_id', state.churchId)
+                .order('fiscal_year_start', { ascending: false }).limit(20)
+            : Promise.resolve({ data: [], error: null }));
+
+        const [settings, accounts, funds, periods, currencies, fundMappings, closeRuns] = await Promise.all(requests);
+        for (const result of [settings, accounts, funds, periods, currencies, fundMappings, closeRuns]) {
             if (result.error) throw result.error;
         }
         state.settings = settings.data || null;
@@ -140,6 +163,19 @@
         state.funds = funds.data || [];
         state.periods = periods.data || [];
         state.currencies = currencies.data || [];
+        state.fundMappings = fundMappings.data || [];
+        state.closeRuns = closeRuns.data || [];
+
+        state.closeJournalStatuses = {};
+        const closeJournalIds = [...new Set(state.closeRuns.map((run) => run.journal_id).filter(Boolean))];
+        if (can('accounting.journals.read') && closeJournalIds.length) {
+            const journals = await state.client.from('accounting_journals')
+                .select('id,status')
+                .eq('church_id', state.churchId)
+                .in('id', closeJournalIds);
+            if (journals.error) throw journals.error;
+            state.closeJournalStatuses = Object.fromEntries((journals.data || []).map((journal) => [journal.id, journal.status]));
+        }
     }
 
     function accountForm() {
@@ -187,10 +223,11 @@
             if (!can('accounting.settings.manage')) {
                 return '<section class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><h3 class="font-semibold text-white">Accounting setup</h3><p class="mt-2 text-sm text-slate-400">Accounting is not initialized. A Finance Administrator must complete setup.</p></section>';
             }
-            if (!state.currencies.length) {
-                return '<section class="rounded-2xl border border-amber-800 bg-amber-950/25 p-5"><h3 class="font-semibold text-amber-100">Accounting setup unavailable</h3><p class="mt-2 text-sm text-amber-100/80">The supported ISO currency catalogue could not be loaded. Setup is disabled until supported currency data is available.</p></section>';
+            if (!state.currencies.length || !state.currencies.some((item) => ['UGX', 'USD'].includes(item.currency_code))) {
+                return '<section class="rounded-2xl border border-amber-800 bg-amber-950/25 p-5"><h3 class="font-semibold text-amber-100">Accounting setup unavailable</h3><p class="mt-2 text-sm text-amber-100/80">The supported ISO currency catalogue is not available. Current ledger setup supports UGX and USD as functional currencies; wider catalogue currencies remain for separately enabled native-currency and reporting use.</p></section>';
             }
-            const currencyOptions = state.currencies.map((item) =>
+            const functionalCurrencies = state.currencies.filter((item) => ['UGX', 'USD'].includes(item.currency_code));
+            const currencyOptions = functionalCurrencies.map((item) =>
                 '<option value="' + escapeHtml(item.currency_code) + '">' +
                 escapeHtml(item.currency_code) + ' — ' + escapeHtml(item.currency_name || item.currency_code) +
                 '</option>').join('');
@@ -202,7 +239,7 @@
             }).join('');
             return '<section class="rounded-2xl border border-blue-900/70 bg-slate-900/70 p-5">' +
                 '<p class="bm-kicker">First-time accounting setup</p><h3 class="mt-1 text-lg font-bold text-white">Initialize church accounting</h3>' +
-                '<p class="mt-2 text-sm leading-6 text-slate-400">This creates the starter chart of accounts, default unrestricted fund and twelve monthly posting periods. Choose the church functional currency and time zone deliberately. Functional currency cannot be changed after initialization without a separately reviewed ledger translation.</p>' +
+                '<p class="mt-2 text-sm leading-6 text-slate-400">This creates the starter chart of accounts, default unrestricted fund and twelve monthly posting periods. The current accounting core supports UGX and USD as functional currencies. Choose the church functional currency and time zone deliberately. Functional currency cannot be changed after initialization without a separately reviewed ledger translation.</p>' +
                 '<form data-initialize-form class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">' +
                 '<label class="text-xs font-semibold text-slate-300">Functional currency<select name="functional_currency" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white"><option value="">Choose supported currency</option>' + currencyOptions + '</select></label>' +
                 '<label class="text-xs font-semibold text-slate-300">Church time zone<input name="timezone_name" required maxlength="100" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" placeholder="e.g. Africa/Kampala"></label>' +
@@ -225,6 +262,145 @@
             '<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"><div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Functional currency · locked</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(state.settings.functional_currency || 'Unavailable') + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Fiscal year starts</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(monthLabel) + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Church time zone</p><p class="mt-1 break-all text-sm font-semibold text-white">' + escapeHtml(state.settings.timezone_name || 'Unavailable') + '</p></div></div>' + timezoneForm + '</section>';
+    }
+
+    function approvalThresholdMarkup() {
+        if (!can('accounting.approvals.rules.manage') || !state.settings) return '';
+        const currency = state.settings.functional_currency || '';
+        const meta = state.currencies.find((item) => item.currency_code === currency);
+        const exponent = Number(meta?.minor_unit_exponent);
+        if (!Number.isInteger(exponent) || exponent < 0 || exponent > 4) {
+            return '<section class="rounded-xl border border-amber-800 bg-amber-950/25 p-4 text-sm text-amber-100"><h3 class="font-semibold">Journal approval threshold</h3><p class="mt-1">The functional currency precision metadata is unavailable, so the threshold cannot be changed safely.</p></section>';
+        }
+        const step = Math.pow(10, -exponent);
+        const threshold = Number(state.settings.journal_approval_threshold ?? 0);
+        return '<section class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5">' +
+            '<p class="bm-kicker">Journal controls</p><h3 class="mt-1 text-base font-bold text-white">Journal approval threshold</h3>' +
+            '<p class="mt-2 text-sm leading-6 text-slate-400">A journal whose total debits are equal to or greater than this amount is flagged for independent approval when submitted. A value of zero requires approval for every submitted journal.</p>' +
+            '<form data-approval-threshold-form class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">' +
+            '<label class="flex-1 text-xs font-semibold text-slate-300">Threshold (' + escapeHtml(currency) + ')<input name="threshold" type="number" min="0" step="' + step + '" required value="' + escapeHtml(Number.isFinite(threshold) ? threshold : 0) + '" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white"></label>' +
+            '<button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">Save approval threshold</button></form>' +
+            '<p class="mt-2 text-xs text-slate-500">The server validates the current ISO 4217 minor-unit exponent and records every threshold change in the accounting audit log.</p></section>';
+    }
+
+    function fundNetAssetMappingMarkup() {
+        if (!can('accounting.fiscal_year.read') && !can('accounting.fiscal_year.configure')) return '';
+        const canConfigure = can('accounting.fiscal_year.configure');
+        const functionalCurrency = state.settings?.functional_currency || '';
+        const eligibleAccounts = state.accounts.filter((account) =>
+            account.account_type === 'net_assets' &&
+            account.normal_balance === 'credit' &&
+            account.allow_direct_posting === true &&
+            account.currency_code === functionalCurrency &&
+            account.is_active === true
+        );
+        const mappingByFund = new Map(state.fundMappings.map((mapping) => [mapping.fund_id, mapping]));
+        const rows = state.funds.map((fund) => {
+            const mapping = mappingByFund.get(fund.id);
+            const target = eligibleAccounts.find((account) => account.id === mapping?.net_asset_account_id);
+            const status = target
+                ? '<span class="rounded-full border border-emerald-800 bg-emerald-950/30 px-2 py-1 text-xs font-semibold text-emerald-200">Mapped</span>'
+                : '<span class="rounded-full border border-amber-800 bg-amber-950/30 px-2 py-1 text-xs font-semibold text-amber-200">Needs mapping</span>';
+            const options = '<option value="">Choose a net-asset account…</option>' + eligibleAccounts.map((account) =>
+                '<option value="' + escapeHtml(account.id) + '"' + (account.id === mapping?.net_asset_account_id ? ' selected' : '') + '>' +
+                escapeHtml(account.account_code) + ' · ' + escapeHtml(account.account_name) +
+                '</option>'
+            ).join('');
+            const form = canConfigure
+                ? '<form data-fund-mapping-form data-fund-id="' + escapeHtml(fund.id) + '" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">' +
+                    '<select name="net_asset_account_id" required class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">' + options + '</select>' +
+                    '<input name="reason" required minlength="10" maxlength="500" placeholder="Reason for mapping (10–500 characters)" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">' +
+                    '<button type="submit" class="rounded-lg border border-blue-700 bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500">Save mapping</button></form>'
+                : '';
+            return '<div class="border-t border-slate-800 py-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-semibold text-slate-100">' + escapeHtml(fund.fund_name) + '</p><p class="mt-0.5 text-xs text-slate-500">' + escapeHtml(fund.fund_code) + ' · ' + escapeHtml(fund.fund_type) + '</p></div>' +
+                status + '</div>' +
+                (target ? '<p class="mt-2 text-xs text-slate-400">Net assets: ' + escapeHtml(target.account_code) + ' · ' + escapeHtml(target.account_name) + '</p>' :
+                    '<p class="mt-2 text-xs text-amber-200">No valid functional-currency net-asset account is mapped to this fund.</p>') +
+                form + '</div>';
+        }).join('');
+        return '<section class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><p class="bm-kicker">Year-end readiness</p><h3 class="mt-1 text-base font-bold text-white">Fund net-asset mappings</h3>' +
+            '<p class="mt-2 text-sm leading-6 text-slate-400">Every fund with income or expense activity needs a valid, active, credit-normal, direct-posting net-asset account in the functional currency before a fiscal-year close can be prepared. Changes are server-validated and audited.</p>' +
+            (eligibleAccounts.length ? rows : '<p class="mt-3 rounded-lg border border-amber-800 bg-amber-950/25 p-3 text-sm text-amber-100">No eligible net-asset accounts are available. Create or activate an appropriate net-asset account in the church functional currency first.</p>') +
+            '</section>';
+    }
+
+    function addUtcMonths(dateString, months) {
+        const date = new Date(dateString + 'T00:00:00.000Z');
+        date.setUTCMonth(date.getUTCMonth() + months);
+        return date.toISOString().slice(0, 10);
+    }
+
+    function previousUtcDay(dateString) {
+        const date = new Date(dateString + 'T00:00:00.000Z');
+        date.setUTCDate(date.getUTCDate() - 1);
+        return date.toISOString().slice(0, 10);
+    }
+
+    function eligibleFiscalYearStarts() {
+        const timezone = state.settings?.timezone_name || 'UTC';
+        const today = todayInZone(timezone);
+        const startMonth = Number(state.settings?.fiscal_year_start_month || 1);
+        const monthlyPeriods = state.periods.filter((period) => period.period_type === 'monthly');
+        const starts = monthlyPeriods
+            .filter((period) => period.start_date.slice(8, 10) === '01' &&
+                Number(period.start_date.slice(5, 7)) === startMonth)
+            .map((period) => period.start_date);
+
+        return starts.filter((start) => {
+            const end = previousUtcDay(addUtcMonths(start, 12));
+            if (end >= today || state.closeRuns.some((run) => run.fiscal_year_start === start)) return false;
+            for (let month = 0; month < 12; month += 1) {
+                const periodStart = addUtcMonths(start, month);
+                const periodEnd = previousUtcDay(addUtcMonths(start, month + 1));
+                const period = monthlyPeriods.find((item) => item.start_date === periodStart && item.end_date === periodEnd);
+                if (!period || period.status !== (month === 11 ? 'open' : 'closed')) return false;
+            }
+            return true;
+        }).sort();
+    }
+
+    function fiscalYearCloseMarkup() {
+        if (!can('accounting.fiscal_year.read') && !can('accounting.fiscal_year.prepare') && !can('accounting.fiscal_year.close')) return '';
+        const starts = eligibleFiscalYearStarts();
+        const prepForm = can('accounting.fiscal_year.prepare') && can('accounting.journals.create')
+            ? starts.length
+                ? '<form data-fiscal-year-prepare-form class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">' +
+                    '<label class="text-xs font-semibold text-slate-300">Fiscal year to prepare<select name="fiscal_year_start" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">' +
+                    starts.map((start) => '<option value="' + escapeHtml(start) + '">' + escapeHtml(start) + ' – ' + escapeHtml(previousUtcDay(addUtcMonths(start, 12))) + '</option>').join('') +
+                    '</select></label>' +
+                    '<label class="text-xs font-semibold text-slate-300">Preparation reason<textarea name="reason" required minlength="10" maxlength="500" rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" placeholder="Explain why this fiscal year is being prepared for close"></textarea></label>' +
+                    '<button type="submit" class="self-end rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">Prepare close</button></form>'
+                : '<p class="mt-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3 text-sm text-slate-400">No elapsed fiscal year currently meets the monthly-period requirement. The first eleven monthly periods must be closed and the final month must remain open. The server will also check unresolved journals, source events, reconciliations, FX valuations and fund mappings.</p>'
+            : '';
+        const runs = state.closeRuns.map((run) => {
+            const journalStatus = run.journal_id ? state.closeJournalStatuses[run.journal_id] : null;
+            const hasPostedJournal = !run.journal_id || journalStatus === 'posted';
+            const canFinalize = can('accounting.fiscal_year.close') &&
+                run.status === 'prepared' &&
+                run.prepared_by !== state.user?.id &&
+                hasPostedJournal;
+            let nextStep = '';
+            if (run.status === 'closed') {
+                nextStep = '<span class="text-xs text-emerald-300">Closed</span>';
+            } else if (run.status === 'prepared' && run.prepared_by === state.user?.id) {
+                nextStep = '<span class="text-xs text-amber-200">A different authorized Finance Administrator must finalize this close.</span>';
+            } else if (run.journal_id && journalStatus !== 'posted') {
+                nextStep = '<span class="text-xs text-amber-200">Post the independently approved closing journal in the Journals workspace before finalizing.</span>';
+            } else if (canFinalize) {
+                nextStep = '<button type="button" data-fiscal-year-action="finalize" data-close-run-id="' + escapeHtml(run.id) + '" class="rounded-lg border border-blue-700 bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500">Finalize close</button>';
+            } else {
+                nextStep = '<span class="text-xs text-slate-500">Awaiting an authorized independent reviewer.</span>';
+            }
+            const journalLink = run.journal_id
+                ? '<a href="accounting.html#journals" class="text-xs font-semibold text-blue-300 underline">Open closing journal ' + escapeHtml(run.journal_id.slice(0, 8)) + '</a>'
+                : '<span class="text-xs text-slate-500">No closing journal required for a zero net result.</span>';
+            return '<div class="border-t border-slate-800 py-3"><div class="flex flex-wrap items-start justify-between gap-2"><div><p class="text-sm font-semibold text-white">' + escapeHtml(run.fiscal_year_start) + ' – ' + escapeHtml(run.fiscal_year_end) + '</p><p class="mt-1 text-xs text-slate-500">Prepared ' + escapeHtml(new Date(run.prepared_at).toLocaleDateString()) + '</p></div><span class="rounded-full border border-slate-700 px-2 py-1 text-xs text-slate-300">' + escapeHtml(run.status) + '</span></div><div class="mt-2 flex flex-wrap items-center justify-between gap-2">' + journalLink + nextStep + '</div></div>';
+        }).join('');
+        return '<section class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><p class="bm-kicker">Financial year-end</p><h3 class="mt-1 text-base font-bold text-white">Fiscal-year close workflow</h3>' +
+            '<p class="mt-2 text-sm leading-6 text-slate-400">Preparation builds a snapshot and, when required, a standard manual draft journal. The closing journal must be submitted, independently approved and posted through the normal journal workflow. A different authorized Finance Administrator must then finalize the close. The database repeats the readiness checks at finalization.</p>' +
+            prepForm +
+            (state.closeRuns.length ? '<div class="mt-4"><h4 class="text-xs font-bold uppercase tracking-wide text-slate-400">Close runs</h4>' + runs + '</div>' : '<p class="mt-4 text-xs text-slate-500">No fiscal-year close runs have been recorded for this church.</p>') +
+            '</section>';
     }
 
     function renderPeriodManagement() {
