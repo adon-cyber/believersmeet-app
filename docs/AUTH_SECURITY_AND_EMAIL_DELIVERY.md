@@ -63,14 +63,16 @@ Use a dedicated transactional sending subdomain to separate Auth email reputatio
 - **Sending domain to authenticate:** `mail.believersmeet.com`
 - **Suggested From name:** `BelieversMeet Accounts`
 - **Suggested From address:** `no-reply@mail.believersmeet.com`
-- **Suggested Reply-To:** `support@believersmeet.com`, but only after a monitored support mailbox or forwarding route exists. Do not publish an unmonitored reply address.
+- **Private account/technical-owner contact:** `adoniakasango@gmail.com` (not displayed to end users; use for Vercel/domain ownership and technical administration contacts).
+- **Public support/Reply-To address:** `believersmeeta@gmail.com` (use for Church Admin replies and support correspondence).
+- Do not use either Gmail address as the branded From address. Gmail addresses are not a domain BelieversMeet owns or can authenticate; outgoing authentication email must use the authenticated BelieversMeet domain.
 - **Recommended initial provider:** Brevo custom SMTP, subject to the owner creating/authorizing the provider account.
 
 This keeps the public website and transactional sender distinct while keeping both under BelieversMeet's domain. Brevo requires control of the sending domain and supplies the exact verification/DKIM/DMARC records to publish. Do not invent DNS values or replace an existing mail configuration.
 
 ### DNS and sender authentication sequence
 
-1. Confirm that the owner can manage DNS for `believersmeet.com` at its registrar/DNS host. The registrar and current DNS host have not yet been identified.
+1. The user's chosen DNS manager is Vercel. Vercel's team-domain inventory was checked: `believersmeet.com` is not yet registered/attached to the current team. Vercel's registration availability lookup reported it available, and a read-only one-year quote returned USD 11.90. No purchase was made. Once registered through Vercel, manage the zone from Vercel Domains/DNS. If the domain is purchased elsewhere instead, change the registrar nameservers to Vercel's assigned nameservers before managing its records in Vercel.
 2. Create or select a Brevo account, then open **Settings → Senders, Domains, IPs → Domains → Add a domain** and enter `mail.believersmeet.com`.
 3. Prefer Brevo's guided authentication only if it identifies the correct DNS provider and the owner is comfortable authorizing the change. Otherwise choose manual authentication and copy the records Brevo generates for this exact subdomain.
 4. Publish the provider-generated ownership TXT record, DKIM record(s) (Brevo may provide one TXT or two CNAME records), and one DMARC TXT policy as instructed by Brevo. The record names and values must come from the live Brevo account.
@@ -102,6 +104,7 @@ The Supabase built-in email service is limited testing infrastructure: it sends 
 3. Configure and test the Confirm sign up template with a Church Admin test address. Confirm that ordinary member signup still auto-confirms and sends no email.
 4. Test delivery to Gmail, Outlook, Yahoo and commonly used regional providers. Check inbox placement, spam placement, delivery/bounce events, and the code's expiry/resend behavior.
 5. Only after Staging tests pass, repeat the approved SMTP/template setup in Production. No Production setting is changed in this work.
+6. Use `adoniakasango@gmail.com` for private account-owner/technical notifications and `believersmeeta@gmail.com` for public support replies. Do not expose the private owner address in public website content unless explicitly requested.
 
 
 
@@ -113,7 +116,7 @@ The Supabase built-in email service is limited testing infrastructure: it sends 
 
 For BelieversMeet's early Church Admin confirmation volume, start with Brevo's free allowance and upgrade when sustained volume or delivery requirements justify it. Keep the integration on SMTP so the provider can be changed without rewriting the Auth client. This is a provider recommendation only; no provider account, paid subscription or DNS record has been created.
 
-**Configuration still outstanding:** the intended domain is now `believersmeet.com`, with `mail.believersmeet.com` planned as the transactional sender domain. The DNS host, Brevo account, generated DNS records, SMTP key and Supabase Confirm sign up template have not yet been configured. The current application-side OTP UI is on the review branch; the corrected OTP build must be deployed and Staging tested before Production SMTP/template changes.
+**Configuration still outstanding:** the intended domain is `believersmeet.com`, managed through Vercel, with `mail.believersmeet.com` planned as the transactional sender domain. Vercel reported the domain available in the selected team and quoted USD 11.90 for one year with auto-renew disabled; the purchase has not been approved or completed. The Brevo account, generated DNS records, SMTP key and Supabase Confirm sign up template have not yet been configured. The current application-side OTP UI is on the review branch; the corrected OTP build must be deployed and Staging tested before Production SMTP/template changes.
 
 ## Supabase references
 
