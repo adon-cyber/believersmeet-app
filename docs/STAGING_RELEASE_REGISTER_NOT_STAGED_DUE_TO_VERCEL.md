@@ -34,7 +34,7 @@ The READY Preview still includes Accounting Administration controls and the Lead
 
 ## 2. Vercel deployment boundary and previous quota blocker
 
-During the earlier Accounting review, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the Hobby daily deployment API allowance was reached. That restriction later cleared and Vercel published the Registration fix in deployment `dpl_JBuwDFqxxYC3RTPHsj6WFgUFPa8o` at commit `c0c084b`. The current `login.html` normalization/notice change at `7f5205d` and subsequent migration/test/docs commits do not yet have a newer READY deployment.
+During the earlier Accounting review and again on 11 December, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the team exceeded the free daily deployment API allowance. Vercel did publish an intermediate OTP UI Preview at commit `f7ee45d`, but that copy contains a validation-regex defect. The fixed application-code commit is `5b0c57b`; the request to deploy branch commit `e3ff77a` was rejected with a 24-hour retry window. Do not treat the currently READY OTP form as usable until the corrected application-code SHA is deployed.
 
 No plan, billing, project security or deployment setting was changed to obtain the READY Preview. The remaining deployment gap is recorded explicitly rather than describing branch-only login UI as deployed.
 
@@ -44,6 +44,7 @@ The following earlier branch work precedes the deployed commit and is therefore 
 
 - Church-owned public identity and church branding refinements across the workspace/profile/event-pass/receipt code.
 - Church Registration guest-session handling and duplicate-email response handling (deployed at `c0c084b`).
+- Initial Church Admin OTP verification panel (deployed at `f7ee45d`; **not ready for user testing** because its email/code validation patterns were subsequently corrected on the branch).
 - Church-first profile identity migration applied on **BelieversMeet-Staging**: `20261211130000_church_owned_public_profile_identity`.
 - Small Groups leader and Group Admin assignment UI, with the associated database migrations applied on Staging:
   - `20261211130844_group_leader_and_admin_membership_approval`
@@ -182,6 +183,7 @@ Read-only Staging validation confirmed:
 - Root cause: the public registration page called Supabase Auth getUser() for every visitor before checking whether a session existed. Supabase returns AuthSessionMissingError ("Auth session missing!") when the visitor is not signed in; the page incorrectly displayed that normal guest state as a fatal registration error.
 - Fix: the page now calls getSession() first, and only calls getUser() when a session is present. A stale missing session is cleared locally; other Auth/network errors still fail visibly.
 - The guest Church Registration page now opens without requiring a prior login. After signUp() with email confirmation enabled, it preserves non-sensitive church details and waits for verification/session before submitting the church application.
+- The current branch OTP code requires the Supabase Confirm sign up template to include `{{ .Token }}` and `{{ .RedirectTo }}`. That Auth template is not yet configured.
 - Duplicate signup response: where Supabase returns an obfuscated user with an empty identities array, the page stops, creates no second account, and offers sign-in, password recovery and verification resend.
 - READY Preview check: the deployed register-church.html returned HTTP 200 and its HTML includes the new getSession-first and duplicate-email logic. The new six-digit OTP entry flow is on the current review branch and awaits a newer READY Preview and real inbox/browser acceptance.
 
