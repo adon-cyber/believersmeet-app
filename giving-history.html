@@ -86,6 +86,28 @@
             border: 1px solid #e2e8f0;
             border-radius: 50%;
         }
+        #giving-receipt-modal .giving-receipt-brand-mark {
+            display: grid;
+            flex: 0 0 48px;
+            width: 48px;
+            height: 48px;
+            place-items: center;
+        }
+        #giving-receipt-modal .giving-receipt-brand-fallback {
+            display: inline-flex;
+            width: 48px;
+            height: 48px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #dbeafe;
+            border-radius: 50%;
+            color: #1e3a8a;
+            background: #eff6ff;
+            font-size: .75rem;
+            font-weight: 900;
+            letter-spacing: .04em;
+        }
+        #giving-receipt-modal .giving-receipt-brand-fallback.hidden { display: none !important; }
         #giving-receipt-modal .giving-receipt-row {
             display: grid;
             grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
@@ -232,9 +254,12 @@
         <section class="giving-receipt-paper w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl">
             <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
                 <div class="flex items-center gap-3">
-                    <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet" width="48" height="48" class="giving-receipt-brand-logo">
-                    <div>
-                        <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
+                    <div class="giving-receipt-brand-mark">
+                        <img id="giving-receipt-church-logo" src="" alt="Receiving church logo" width="48" height="48" class="giving-receipt-brand-logo hidden" referrerpolicy="no-referrer">
+                        <span id="giving-receipt-brand-fallback" class="giving-receipt-brand-fallback" aria-hidden="true">CH</span>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="giving-receipt-brand-name" class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">Receiving church</p>
                         <h2 id="giving-receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
                     </div>
                 </div>
@@ -293,7 +318,7 @@
         (() => {
             'use strict';
 
-            const state = { user: null, transactions: [], receivingChurchesById: Object.create(null), busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
+            const state = { user: null, transactions: [], receivingChurchesById: Object.create(null), receivingChurchLogosById: Object.create(null), busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
             const byId = (id) => document.getElementById(id);
 
             function escapeHtml(value) {
@@ -439,7 +464,36 @@
 
                 const receivingChurchId = String(row.church_id || '').trim();
                 const receivingChurchName = state.receivingChurchesById[receivingChurchId] || '';
+                const receivingChurchLogo = state.receivingChurchLogosById[receivingChurchId] || '';
                 byId('giving-receipt-church').textContent = receivingChurchName || 'Receiving church name unavailable';
+                byId('giving-receipt-brand-name').textContent = receivingChurchName || 'Receiving church';
+                const logoNode = byId('giving-receipt-church-logo');
+                const fallbackNode = byId('giving-receipt-brand-fallback');
+                let safeLogoUrl = '';
+                try {
+                    const parsedLogoUrl = new URL(receivingChurchLogo);
+                    if (parsedLogoUrl.protocol === 'https:' && !parsedLogoUrl.username && !parsedLogoUrl.password) {
+                        safeLogoUrl = parsedLogoUrl.toString();
+                    }
+                } catch (_) {}
+
+                if (safeLogoUrl) {
+                    logoNode.src = safeLogoUrl;
+                    logoNode.classList.remove('hidden');
+                    fallbackNode.classList.add('hidden');
+                    logoNode.onerror = () => {
+                        logoNode.classList.add('hidden');
+                        fallbackNode.classList.remove('hidden');
+                    };
+                } else {
+                    logoNode.removeAttribute('src');
+                    logoNode.classList.add('hidden');
+                    const initials = receivingChurchName
+                        ? receivingChurchName.trim().split(/\\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
+                        : 'CH';
+                    fallbackNode.textContent = initials || 'CH';
+                    fallbackNode.classList.remove('hidden');
+                }
                 const churchNote = byId('giving-receipt-church-note');
                 if (churchNote) {
                     churchNote.textContent = receivingChurchName
@@ -571,7 +625,7 @@
                 }
 
                 state.transactions = Array.isArray(data) ? data : [];
-                state.receivingChurchesById = Object.create(null);
+                state.receivingChurchesById = Object.create(null);\n                state.receivingChurchLogosById = Object.create(null);
 
                 const receivingChurchIds = [...new Set(
                     state.transactions
@@ -593,7 +647,10 @@
                         (churches || []).forEach(church => {
                             const churchId = String(church.id || '').trim();
                             const churchName = String(church.name || '').trim();
-                            if (churchId && churchName) state.receivingChurchesById[churchId] = churchName;
+                            if (churchId && churchName) {
+                                state.receivingChurchesById[churchId] = churchName;
+                                state.receivingChurchLogosById[churchId] = String(church.logo_url || '').trim();
+                            }
                         });
                     }
                 }
