@@ -177,8 +177,8 @@ BEGIN
     UPDATE public.profiles AS p
        SET full_name = NEW.name,
            avatar_url = NEW.logo_url
-     WHERE p.church_id = NEW.id
-       AND (p.role = 'church_admin' OR p.id = NEW.applicant_user_id);
+     WHERE p.id = NEW.applicant_user_id
+        OR (p.church_id = NEW.id AND p.role = 'church_admin');
 
     IF EXISTS (
         SELECT 1
@@ -188,7 +188,7 @@ BEGIN
            AND column_name = 'display_name'
     ) THEN
         EXECUTE
-            'UPDATE public.profiles SET display_name = $1 WHERE church_id = $2 AND (role = $3 OR id = $4)'
+            'UPDATE public.profiles SET display_name = $1 WHERE id = $4 OR (church_id = $2 AND role = $3)'
         USING NEW.name, NEW.id, 'church_admin', NEW.applicant_user_id;
     END IF;
 
@@ -199,8 +199,14 @@ $function$;
 REVOKE ALL ON FUNCTION public.sync_church_admin_public_identity()
 FROM PUBLIC, anon, authenticated, service_role;
 
-DROP TRIGGER IF EXISTS trg_sync_church_admin_public_identity ON public.churches;
-CREATE TRIGGER trg_sync_church_admin_public_identity
+DROP TRIGGER IF EXISTS trg_sync_church_admin_public_identity_insert ON public.churches;
+CREATE TRIGGER trg_sync_church_admin_public_identity_insert
+AFTER INSERT ON public.churches
+FOR EACH ROW
+EXECUTE FUNCTION public.sync_church_admin_public_identity();
+
+DROP TRIGGER IF EXISTS trg_sync_church_admin_public_identity_update ON public.churches;
+CREATE TRIGGER trg_sync_church_admin_public_identity_update
 AFTER UPDATE OF name, logo_url ON public.churches
 FOR EACH ROW
 WHEN (OLD.name IS DISTINCT FROM NEW.name OR OLD.logo_url IS DISTINCT FROM NEW.logo_url)
@@ -268,8 +274,8 @@ UPDATE public.profiles AS p
    SET full_name = c.name,
        avatar_url = c.logo_url
   FROM public.churches AS c
- WHERE p.church_id = c.id
-   AND (p.role = 'church_admin' OR p.id = c.applicant_user_id);
+ WHERE p.id = c.applicant_user_id
+    OR (p.church_id = c.id AND p.role = 'church_admin');
 
 DO $migration$
 BEGIN
@@ -284,8 +290,8 @@ BEGIN
             UPDATE public.profiles AS p
                SET display_name = c.name
               FROM public.churches AS c
-             WHERE p.church_id = c.id
-               AND (p.role = 'church_admin' OR p.id = c.applicant_user_id)
+             WHERE p.id = c.applicant_user_id
+                OR (p.church_id = c.id AND p.role = 'church_admin')
         $sql$;
     END IF;
 END;
