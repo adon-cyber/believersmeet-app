@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const sharedCss = 'css/admin-workspace-ui.css?v=20261211-admin-visual-v2';
+const sharedCss = 'css/admin-workspace-ui.css?v=20261211-admin-visual-v3';
 
 test('all administrative workspace pages load the shared visual system', () => {
   const pages = [
