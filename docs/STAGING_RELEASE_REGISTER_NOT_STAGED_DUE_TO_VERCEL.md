@@ -16,28 +16,27 @@ This file is the durable release handover. Update it whenever a new Preview beco
 
 The latest READY Preview observed during this review is:
 
-- **Deployment:** `dpl_EL6P7SphD5FahzCNszqUBpgk1JVQ`
+- **Deployment:** `dpl_fGa7KF44PgmJCfNsVGxWGpSyd97a`
 - **State:** READY, Preview
-- **Deployed commit:** `91b87853577738738ac7114811af8d58c89614dd`
-- **Preview URL:** https://believersmeet-cbab50s4a-adoniakasango-3522s-projects.vercel.app
+- **Deployed commit:** `42851ae840396b74c3b1c80b731ca87abd2e2782`
+- **Preview URL:** https://believersmeet-h3aoo9qhy-adoniakasango-3522s-projects.vercel.app
 - **Branch alias:** https://believersmeet-app-git-previ-0d217b-adoniakasango-3522s-projects.vercel.app
 
-The current Staging branch/PR head is:
+The current Staging branch/PR application-code head is:
 
-- **Head commit:** `76723218a737a94b2ce5590dd98ffff482e43656`
-- **Difference from READY deployment:** 7 commits ahead.
-- **GitHub Actions:** workflow #375 passed; 232 tests passed, 0 failed.
+- **Head commit:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`
+- **Difference from READY deployment:** 6 commits ahead.
+- **GitHub Actions:** workflow #385 passed; **236 tests passed, 0 failed**.
 
-A GitHub compare of `91b8785...7672321` identifies the following files changed after the deployed commit:
+A GitHub compare of `42851ae...e7cc3cc` identifies the following files changed after the deployed commit:
 
 | File | What the branch contains beyond the deployed Preview |
 |---|---|
-| `accounting.html` | Adds the Accounting Administration host and loads `js/accounting-admin-ui.js`. The READY deployment predates this wiring, so the new controls are not yet present in the deployed Accounting page. |
-| `js/accounting-admin-ui.js` | Follow-up permission handling and feedback fixes for settings management and period actions. |
-| `js/accounting.js` | Removes the implicit UGX fallback and paginates posted-journal and account lookups for monthly dashboard totals. |
-| `tests/accounting-management-ui.static.test.cjs` | Adds eight Accounting regression tests covering permissions, setup, periods, native-currency reconciliation, pagination and script syntax. |
+| `js/accounting-admin-ui.js` | Final permission-query fixes, restricts functional currency choices to the backend-supported UGX/USD set, uses a single refresh after writes so success messages remain visible, and adds the separate authorized fiscal-year finalization click handler with independent-preparer and posted-journal guards. |
+| `supabase/migrations/20261211142152_accounting_threshold_iso_4217_precision.sql` | Records the Staging-applied change making journal approval threshold precision use the ISO 4217 minor-unit catalogue instead of a hard-coded non-UGX decimal assumption. |
+| `tests/accounting-management-ui.static.test.cjs` | Adds coverage for the approval threshold, fund net-asset mapping and dual-control year-end close, plus the functional-currency limitation and script syntax. |
 
-**Conclusion:** the Accounting Administration module exists in the branch, but the READY Preview commit does not include the `accounting.html` script wiring. Do not treat the Accounting management controls or the newest monthly-total safeguards as deployed/Preview-verified yet. The latest application-code commit is `76723218`; the release-register document is an additional documentation-only commit after that code head.
+The READY Preview now includes the Accounting Administration host and loads `js/accounting-admin-ui.js`. It has the initial threshold/fund-mapping/fiscal-year controls, but it predates the finalization handler and last safety/refresh refinements. **Do not use the deployed fiscal-year Finalize button or treat the latest settings and finalization behavior as browser-verified.** The full corrected behavior is on branch head `e7cc3cc`, not yet on a READY deployment.
 
 ## 2. Why the latest branch head is not deployed
 
@@ -120,3 +119,17 @@ Read-only Staging validation confirmed:
 - After Vercel quota recovery, deploy/allow the Git integration to deploy the branch head including the Accounting code at `76723218a737a94b2ce5590dd98ffff482e43656` (and this documentation-only register update), or a later validated head. Then update this register with the new deployment ID, URL and commit.
 - Do not merge PR #31 to Staging or deploy Production as part of this release-register task.
 - Production Supabase and Production deployment have not been changed.
+
+
+### Accounting follow-up controls and current Staging readiness (11 December 2026)
+- Added a permission-gated Journal Approval Threshold control. The server-side `accounting_update_journal_approval_threshold` function was updated by migration `20261211142152_accounting_threshold_iso_4217_precision` to validate amounts using `accounting_currency_minor_unit(v_currency)`, preserving the permission check and append-only audit entry.
+- The threshold rule is **total debits greater than or equal to the configured threshold**. Staging currently has `0.0000` in both churches, so every submitted journal requires independent approval. No threshold value was changed.
+- Added a permission-gated Fund Net-Asset Mapping control backed by `accounting_set_fund_net_asset_mapping`. It only offers active, direct-posting, credit-normal net-asset accounts in the church functional currency and requires a reason.
+- Current Staging mapping coverage: **1 of 4 active funds mapped**. The first church's Unrestricted General Fund maps to account 3100, “Net Assets Without Donor Restrictions”. The second test church has three unmapped funds: Building Fund (donor restricted), Missions & Outreach Fund (donor restricted), and Unrestricted General Fund. No mapping was changed; Finance Admin must confirm the correct accounts for those funds.
+- Added the multi-step Fiscal-Year Close UI using `accounting_prepare_fiscal_year_close` and `accounting_finalize_fiscal_year_close`. Preparation is offered only when the fiscal year has elapsed and the first eleven monthly periods are closed while the final period remains open. The generated closing journal must go through the normal independent journal approval/posting workflow before a different authorized Finance Administrator finalizes.
+- Staging has **zero close runs**. Both churches have 12 monthly 2026 periods from 1 January to 31 December, and all 12 remain open. On 11 December 2026 the financial year had not elapsed, so no close preparation was attempted and no period was closed.
+- Role split confirmed in Staging: Accountant can prepare and create the closing journal; Financial Approver can approve journals; Finance Administrator can independently finalize and configure fund mappings. The same user cannot prepare and finalize a close.
+- The updated `accounting_update_journal_approval_threshold`, `accounting_set_fund_net_asset_mapping`, `accounting_prepare_fiscal_year_close`, and `accounting_finalize_fiscal_year_close` RPCs are executable by `authenticated` but not `anon`.
+- Current functional-currency support is still limited by the database guard to **UGX and USD**. The setup UI now offers only those two; the wider ISO catalogue remains available for separately enabled native-account/reporting use. Do not describe all ISO currencies as available functional currencies yet.
+- Native multicurrency journal feature gate remains **false** for both Staging churches. No FX or multicurrency activation was performed.
+- No approval threshold, fund mapping, fiscal period, journal, or fiscal-year close data was changed in this pass. The only Staging database change was the audited RPC precision replacement recorded in migration `20261211142152`.
