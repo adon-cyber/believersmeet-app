@@ -182,7 +182,7 @@ Read-only Staging validation confirmed:
 - Fix: the page now calls getSession() first, and only calls getUser() when a session is present. A stale missing session is cleared locally; other Auth/network errors still fail visibly.
 - The guest Church Registration page now opens without requiring a prior login. After signUp() with email confirmation enabled, it preserves non-sensitive church details and waits for verification/session before submitting the church application.
 - Duplicate signup response: where Supabase returns an obfuscated user with an empty identities array, the page stops, creates no second account, and offers sign-in, password recovery and verification resend.
-- READY Preview check: the deployed register-church.html returned HTTP 200 and its HTML includes the new getSession-first and duplicate-email logic. Interactive email confirmation still requires a real user-controlled browser test.
+- READY Preview check: the deployed register-church.html returned HTTP 200 and its HTML includes the new getSession-first and duplicate-email logic. The new six-digit OTP entry flow is on the current review branch and awaits a newer READY Preview and real inbox/browser acceptance.
 
 ### One email, one account
 
@@ -199,13 +199,15 @@ Read-only Staging validation confirmed:
 - Revoking the session row also cascades to its refresh tokens. An already-issued stateless access JWT may remain usable until its normal expiry unless a sensitive endpoint checks `session_id` against `auth.sessions`; this policy caps refreshable sessions, not instantaneous JWT revocation.
 - This is a two-session cap across all devices/IPs, not a geographic geofence. Auth stores the connection IP and user agent, but city/country determination needs a trusted server-side IP-geolocation provider and would only be approximate. Do not trust browser-supplied locality values for enforcement.
 
-### Email confirmation and delivery
+### Church Admin email confirmation and delivery
 
-- Supabase built-in email service is limited testing infrastructure. Current docs state it sends only to project-organization team addresses and allows two emails per hour while confirmations are enabled.
-- Recommended production path: configure custom SMTP on a verified BelieversMeet sender domain with SPF, DKIM and DMARC; keep the clickable confirmation link as primary, with a short-lived OTP code as fallback; rate-limit resend and monitor bounces.
-- Custom SMTP's documented default Auth email limit is higher (30 new users/hour) and configurable under Authentication > Rate Limits. It can be raised once a provider is verified and deliverability is established.
-- The Church Admin flow currently uses email confirmation. The member signup Edge Function currently sets email_confirm=true and does not send confirmation email. Making member email verification mandatory is a separate onboarding change: preserve the join code safely, create an unconfirmed account, and finish church joining only after verification/sign-in.
-- Provider credentials and DNS records have not been configured. The detailed plan is in docs/AUTH_SECURITY_AND_EMAIL_DELIVERY.md.
+- Ordinary member signup remains exactly as it is today: the member-signup Edge Function sets `email_confirm: true`, does not send a confirmation email, and signs in the new member as before. No member confirmation change is planned or included.
+- Church Admin signup remains subject to email verification. The review branch now contains a six-digit OTP input using Supabase `verifyOtp({ email, token, type: 'email' })`, a page-opening link target, saved-draft email matching and a 60-second resend cooldown.
+- The Supabase **Confirm sign up** template must be configured to include `{{ .Token }}` (six-digit code) and a button to `{{ .RedirectTo }}`. The button opens `register-church.html?verify=1`; the user enters the code there. The link is deliberately not a one-use confirmation URL, avoiding scanners consuming it.
+- Supabase's built-in email service is testing infrastructure: it sends only to project-organization team addresses and has a shared limit of two emails per hour while email confirmation is enabled.
+- Recommended initial provider candidate: Brevo custom SMTP. Its current Free plan includes transactional email and 300 sends/day; Starter is listed from $9/month with 5,000 monthly sends and no daily cap. Resend is a developer-oriented alternative with a free tier of 3,000/month but a 100/day limit. Final provider selection remains with the account owner.
+- Configure custom SMTP only after the sender domain is authenticated with SPF/DKIM and DMARC policy, and a verified sender is available. Store credentials in Supabase settings only. No credentials or DNS records have been supplied, so custom SMTP is not configured.
+- Full template, provider comparison and implementation notes are in docs/AUTH_SECURITY_AND_EMAIL_DELIVERY.md.
 
 ### Verification and release boundary
 
