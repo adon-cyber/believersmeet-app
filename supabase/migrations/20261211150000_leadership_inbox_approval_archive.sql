@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS public.church_request_action_history (
             'assignment_removed',
             'approved',
             'declined',
-            'request_status_changed'
+            'request_status_changed',
+            'legacy_state_imported'
         )),
     previous_assignment_status text,
     new_assignment_status text,
@@ -118,7 +119,7 @@ BEGIN
             action_type, previous_assignment_status
         ) VALUES (
             v_assignment.church_id, v_assignment.id, v_assignment.request_type,
-            v_assignment.request_id, v_actor_id, v_actor_id, v_actor_role,
+            v_assignment.request_id, v_assignment.recipient_profile_id, v_actor_id, v_actor_role,
             'assignment_removed', v_assignment.assignment_status
         );
         RETURN OLD;
@@ -152,6 +153,46 @@ CREATE TRIGGER church_request_assignment_history_delete
     AFTER DELETE ON public.church_request_assignments
     FOR EACH ROW
     EXECUTE FUNCTION public.audit_church_request_assignment_change();
+
+-- Backfill current assignment snapshots created before this archive existed.
+-- A legacy decision timestamp cannot be reconstructed; the import event makes
+-- that limitation explicit instead of inventing an approval date.
+INSERT INTO public.church_request_action_history (
+    church_id, assignment_id, request_type, request_id, recipient_profile_id,
+    actor_profile_id, actor_role, action_type, new_assignment_status,
+    new_request_status, occurred_at, metadata
+)
+SELECT
+    a.church_id,
+    a.id,
+    a.request_type,
+    a.request_id,
+    a.recipient_profile_id,
+    NULL,
+    NULL,
+    'legacy_state_imported',
+    a.assignment_status,
+    CASE
+        WHEN a.request_type IN ('new_believer', 'prayer_guidance')
+            THEN (SELECT cr.status FROM public.conversion_requests cr WHERE cr.id=a.request_id AND cr.church_id=a.church_id)
+        WHEN a.request_type='prayer_request'
+            THEN (SELECT pr.status FROM public.prayer_requests pr WHERE pr.id=a.request_id AND pr.church_id=a.church_id)
+        WHEN a.request_type='counseling'
+            THEN (SELECT ca.status FROM public.counseling_appointments ca WHERE ca.id=a.request_id AND ca.church_id=a.church_id)
+        ELSE NULL
+    END,
+    pg_catalog.clock_timestamp(),
+    pg_catalog.jsonb_build_object(
+        'record_origin', 'legacy_state_import',
+        'original_assigned_at', a.assigned_at,
+        'decision_timestamp_available', false
+    )
+FROM public.church_request_assignments AS a
+WHERE NOT EXISTS (
+    SELECT 1
+      FROM public.church_request_action_history AS h
+     WHERE h.assignment_id = a.id
+);
 
 CREATE OR REPLACE FUNCTION public.audit_church_request_source_status_change()
 RETURNS trigger
