@@ -158,7 +158,7 @@ Read-only Staging validation confirmed:
 - The scoped inbox counts RPC returns one archived record and zero open records for the existing Pastor test account.
 - A rollback-only test simulated a declined source status plus contacted/closed assignment transitions and confirmed that each event was recorded with the acting role. The transaction was rolled back; the real Staging source status remains Approved, the assignment remains closed and only the legacy backfill event remains.
 - Direct table grants for `church_request_action_history` are empty for anon, authenticated and service_role. The new inbox/count RPCs are executable by authenticated and not anon.
-- GitHub Actions workflow **#396 passed: 246 tests, 0 failures**. Tests cover the archive table, automatic event capture, pagination/filter RPC contract, privacy boundaries, archived action lockout and external controller syntax.
+- GitHub Actions workflows **#396 and #399 passed: 246 tests, 0 failures**. Workflow #399 validates the current branch after aligning the migration filename and static test paths. Tests cover the archive table, automatic event capture, pagination/filter RPC contract, privacy boundaries, archived action lockout and external controller syntax.
 
 ### Remaining acceptance
 
