@@ -26,7 +26,7 @@ The deployed commit contains the Church Registration guest-session and duplicate
 The current application-code head is `7f5205d` (login email normalization and the two-session notice); it is on the review branch but not in the latest READY Preview. Later commits add the Staging session migration, static tests and documentation. **A fresh READY Preview for the latest application-code head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
 
 - **GitHub Actions workflow #411:** passed on application/security test commit `3b4d046`; **252 tests passed, 0 failed**.
-- **GitHub Actions workflow #413:** passed on current branch head `30997b0`; **252 tests passed, 0 failed**.
+- **GitHub Actions workflow #415:** passed on current branch head `cbed4c5`; **252 tests passed, 0 failed**.
 - **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
 
 The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
