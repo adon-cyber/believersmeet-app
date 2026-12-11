@@ -106,7 +106,7 @@ test('event coupon passes use the event church logo and church name, not the Bel
 });
 
 test('modified inline registration, profile and settings JavaScript parses', () => {
-    for (const file of ['register-church.html', 'profile.html', 'settings.html', 'edit-profile.html', 'events.html']) {
+    for (const file of ['register-church.html', 'profile.html', 'settings.html', 'edit-profile.html', 'events.html', 'giving-history.html', 'admin.html']) {
         const html = read(file);
         const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
         assert.ok(scripts.length > 0, file + ' should contain inline scripts');
