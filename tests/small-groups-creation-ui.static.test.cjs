@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'groups.html'), 'utf8');
 
-test('Small Groups creation exposes the full group setup without adding schema fields', () => {
+test('Small Groups creation assigns leaders and Group Admins from church members', () => {
   assert.match(html, /id="group-name-input"[^>]*required/);
   assert.match(html, /id="group-location-input"/);
   assert.match(html, /id="group-meeting-time-input"/);
