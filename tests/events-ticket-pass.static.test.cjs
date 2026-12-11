@@ -35,6 +35,10 @@ test('only an issued Free-event coupon is rendered as an official admission pass
 
 test('event coupon pass prints only the selected issued record with proper print layout', () => {
   const html = read('events.html');
+  const rendererStart = html.indexOf('async function renderCouponCards(regList)');
+  const rendererEnd = html.indexOf('function escapeHtml(value)', rendererStart);
+  const renderer = html.slice(rendererStart, rendererEnd);
+  assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
   assert.ok(html.includes('function printEventCoupon(index)'));
   assert.ok(html.includes('onclick="printEventCoupon(${index})"'));
   assert.ok(html.includes("classList.add('bm-print-target')"));
