@@ -4,7 +4,6 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
 **Application-code head:** `7f5205d35b5c3468fbd45e8887a2862a2f999687`  
-**Current branch head:** `3b4d0467f5d19b21430461fd76ba90be2c4b04a0`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -24,24 +23,25 @@ The latest READY Preview observed during this review is:
 
 The deployed commit contains the Church Registration guest-session and duplicate-email fixes. I fetched `/register-church.html` from this exact deployment: HTTP 200, with the updated session-first logic and duplicate identity response.
 
-The current application-code head is `7f5205d` (login email normalization and the two-session notice). The current branch head is `3b4d046`; later commits add the two-session migration, static tests and documentation. **A fresh READY Preview for the latest branch head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
+The current application-code head is `7f5205d` (login email normalization and the two-session notice); it is on the review branch but not in the latest READY Preview. Later commits add the Staging session migration, static tests and documentation. **A fresh READY Preview for the latest application-code head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
 
 - **GitHub Actions workflow #411:** passed on branch commit `3b4d046`; **252 tests passed, 0 failed**.
 - **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
 
 The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
 
-## 2. Previous Vercel deployment blocker (resolved for the current branch head)
+## 2. Vercel deployment boundary and previous quota blocker
 
-During the earlier Accounting review, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the Hobby daily deployment API allowance was reached. That temporary blocker has cleared for the current branch: deployment `dpl_HPB5idFqhXJ7z8vg3tfCcEf6Bj1X` is now READY at application-code commit `b726952`.
+During the earlier Accounting review, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the Hobby daily deployment API allowance was reached. That restriction later cleared and Vercel published the Registration fix in deployment `dpl_JBuwDFqxxYC3RTPHsj6WFgUFPa8o` at commit `c0c084b`. The current `login.html` normalization/notice change at `7f5205d` and subsequent migration/test/docs commits do not yet have a newer READY deployment.
 
-No plan, billing, project security or deployment setting was changed to obtain this deployment.
+No plan, billing, project security or deployment setting was changed to obtain the READY Preview. The remaining deployment gap is recorded explicitly rather than describing branch-only login UI as deployed.
 
-## 3. Work already included in the READY Preview (through commit b726952)
+## 3. Work already included in the READY Preview (through commit c0c084b)
 
 The following earlier branch work precedes the deployed commit and is therefore included in its source baseline, subject to manual browser testing:
 
 - Church-owned public identity and church branding refinements across the workspace/profile/event-pass/receipt code.
+- Church Registration guest-session handling and duplicate-email response handling (deployed at `c0c084b`).
 - Church-first profile identity migration applied on **BelieversMeet-Staging**: `20261211130000_church_owned_public_profile_identity`.
 - Small Groups leader and Group Admin assignment UI, with the associated database migrations applied on Staging:
   - `20261211130844_group_leader_and_admin_membership_approval`
@@ -115,13 +115,15 @@ Read-only Staging validation confirmed:
 6. Test reconciliation V2 with an account whose native currency differs from the church functional currency, if an approved test setup exists. The active page loads `accounting-reconciliation-v2.js`; do not switch it to the stale `v4_2` file.
 7. Test Leadership Inbox as an active Pastor and an active Deacon: verify Open, Archived and All counts, page through more than 50 records if available, open each activity timeline, and confirm private prayer requests remain Pastor-only.
 8. Verify approved/declined counseling and Church Admin approval decisions move into Archived with actor role and timestamp, and that archived records no longer show decision buttons.
-9. Re-test Groups, YouTube search, registration, event passes and church-branded receipts in the same Preview.
+9. Test guest access to Church Registration without signing in. Confirm the page no longer displays Auth session missing, and verify the duplicate-email path offers sign-in/recovery without creating a second account.
+10. Test the two-session rule using two test devices, then a third. Confirm the oldest session is signed out while the two most recently active remain.
+11. Re-test Groups, YouTube search, event passes and church-branded receipts in the same Preview.
 
 ## 6. Deployment and merge discipline
 
 - Keep PR #31 open as a draft until the role-based manual acceptance checks pass on the current READY Preview.
 - Before calling work “staged”, compare the Vercel deployment's `gitSource.sha` to the current branch head.
-- Compare the next Vercel deployment SHA with the current branch head before describing any subsequent change as deployed. The current application-code head is already READY at `b726952`.
+- Compare the next Vercel deployment SHA with application-code head `7f5205d` before describing the login-page normalization/notice change as deployed. The guest Church Registration fix is already READY at `c0c084b`; the session cap is already active in Staging.
 - Do not merge PR #31 to Staging or deploy Production as part of this release-register task.
 - Production Supabase and Production deployment have not been changed.
 
@@ -160,7 +162,7 @@ Read-only Staging validation confirmed:
 - The scoped inbox counts RPC returns one archived record and zero open records for the existing Pastor test account.
 - A rollback-only test simulated a declined source status plus contacted/closed assignment transitions and confirmed that each event was recorded with the acting role. The transaction was rolled back; the real Staging source status remains Approved, the assignment remains closed and only the legacy backfill event remains.
 - Direct table grants for `church_request_action_history` are empty for anon, authenticated and service_role. The new inbox/count RPCs are executable by authenticated and not anon.
-- GitHub Actions workflows **#396 and #399 passed: 246 tests, 0 failures**. Workflow #399 validates the current branch after aligning the migration filename and static test paths. Tests cover the archive table, automatic event capture, pagination/filter RPC contract, privacy boundaries, archived action lockout and external controller syntax.
+- GitHub Actions workflows **#396 and #399 passed: 246 tests, 0 failures** for the earlier archive implementation. The current full branch workflow **#411 passed: 252 tests, 0 failures**, including Leadership Inbox and new registration/session regressions.
 
 ### Remaining acceptance
 
