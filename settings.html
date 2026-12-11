@@ -17,7 +17,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-<script src="js/church-branding.js?v=20261128-v2"></script>
+<script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+<script src="js/church-profile-settings.js?v=20261211-church-logo-v1"></script>
 </head>
 <body class="bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
@@ -29,7 +30,11 @@
             <h1 class="bm-page-heading mb-6 text-center justify-center">Edit Profile Settings</h1>
             
             <div class="flex flex-col items-center mb-6">
-                <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Avatar">
+                <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Profile photo">
+                <div id="church-admin-identity-note" class="hidden max-w-md text-center">
+                    <p class="text-xs font-extrabold uppercase tracking-widest text-blue-300">Church-owned profile</p>
+                    <p class="mt-2 text-sm text-slate-300">Your public profile uses your church's name and logo. Your personal name and photo are not used as the church identity.</p>
+                </div>
             </div>
 
             <form id="settings-form" onsubmit="updateProfile(event)">
@@ -38,8 +43,8 @@
                     <input type="text" id="edit-role" disabled readonly class="bm-form-control bg-slate-800 cursor-not-allowed text-slate-400">
                 </div>
 
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
+                <div class="mb-4" id="profile-name-field">
+                    <label id="profile-name-label" class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
                     <input type="text" id="edit-name" required class="bm-form-control">
                 </div>
                 
@@ -48,7 +53,7 @@
                     <select id="church-select" class="bm-form-control bg-slate-900"></select>
                 </div>
 
-                <div class="mb-6">
+                <div class="mb-6" id="profile-bio-field">
                     <label class="block text-sm font-medium text-slate-300 mb-2">Bio</label>
                     <textarea id="edit-bio" rows="4" class="bm-form-control resize-y" placeholder="Share a brief word about your walk..."></textarea>
                 </div>
@@ -56,10 +61,11 @@
                 <button type="submit" id="save-btn" class="bm-btn-primary w-full py-3">Save All Changes</button>
             </form>
             
-            <div class="mt-8 pt-6 border-t border-slate-700">
-                <h2 class="text-lg font-bold text-slate-100 mb-3">Update Profile Picture</h2>
-                <input type="file" id="image-upload" accept="image/*" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600/20 file:text-blue-400 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
-                <button onclick="uploadProfileImage()" id="upload-btn" class="bm-btn-secondary w-full py-2.5">Upload New Photo</button>
+            <div class="mt-8 pt-6 border-t border-slate-700" id="profile-picture-settings">
+                <h2 class="text-lg font-bold text-slate-100 mb-3" id="profile-picture-heading">Update Profile Picture</h2>
+                <input type="file" id="image-upload" accept="image/jpeg,image/png,image/webp" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600/20 file:text-blue-400 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
+                <button onclick="uploadProfileImage()" id="upload-btn" type="button" class="bm-btn-secondary w-full py-2.5">Upload New Photo</button>
+                <p id="profile-picture-help" class="mt-2 text-xs text-slate-400">JPG, PNG or WebP image up to 2 MB.</p>
             </div>
 
             <div class="mt-8 pt-6 border-t border-slate-700 flex justify-between items-center">
@@ -73,6 +79,8 @@
     </main>
 
     <script>
+        let loadedSettingsProfile = null;
+
         async function loadProfile() {
             let attempts = 0;
             while (!window.sbClient && attempts < 15) {
@@ -86,27 +94,66 @@
                 return;
             }
 
-            const { data: profile } = await window.sbClient.from('profiles').select('*').eq('id', user.id).single();
-            if (profile) {
-                document.getElementById('edit-name').value = profile.full_name || '';
-                document.getElementById('edit-role').value = profile.role || 'member';
-                document.getElementById('edit-bio').value = profile.bio || '';
-                if (profile.avatar_url) {
-                    document.getElementById('avatar-preview').src = profile.avatar_url;
-                } else if (profile.full_name) {
-                    document.getElementById('avatar-preview').src = `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name)}&background=10B981&color=fff`;
-                }
-                
-                loadChurches(profile.church_id);
+            const { data: profile, error } = await window.sbClient
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+            if (error) {
+                console.error('Profile settings could not be loaded:', error);
+                alert('We could not load your profile settings. Please refresh and try again.');
+                return;
             }
+            if (!profile) return;
+
+            loadedSettingsProfile = profile;
+            const isChurchAdmin = profile.role === 'church_admin';
+            const nameInput = document.getElementById('edit-name');
+            const nameLabel = document.getElementById('profile-name-label');
+            const bioField = document.getElementById('profile-bio-field');
+            const avatar = document.getElementById('avatar-preview');
+            const pictureHeading = document.getElementById('profile-picture-heading');
+            const uploadButton = document.getElementById('upload-btn');
+            const pictureHelp = document.getElementById('profile-picture-help');
+
+            nameInput.value = profile.full_name || '';
+            nameInput.readOnly = isChurchAdmin;
+            nameInput.required = !isChurchAdmin;
+            if (nameLabel && isChurchAdmin) nameLabel.textContent = 'Church Profile Name';
+            document.getElementById('edit-role').value = profile.role || 'member';
+            document.getElementById('edit-bio').value = profile.bio || '';
+
+            if (profile.avatar_url) {
+                avatar.src = profile.avatar_url;
+            } else if (profile.full_name) {
+                avatar.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name)}&background=10B981&color=fff`;
+            }
+
+            if (isChurchAdmin) {
+                document.getElementById('church-admin-identity-note')?.classList.remove('hidden');
+                bioField?.classList.add('hidden');
+                pictureHeading.textContent = 'Church Logo';
+                uploadButton.textContent = 'Update Church Logo';
+                pictureHelp.textContent = 'This logo becomes the church workspace, profile and event-pass identity. JPG, PNG or WebP · Maximum 2 MB.';
+                avatar.alt = 'Church logo';
+                const { data: church } = await window.sbClient
+                    .from('churches')
+                    .select('name, logo_url')
+                    .eq('id', profile.church_id)
+                    .maybeSingle();
+                if (church?.name) nameInput.value = church.name;
+                if (church?.logo_url) avatar.src = church.logo_url;
+            }
+
+            loadChurches(profile.church_id);
+            window.BelieversMeetChurchBranding?.refresh?.(profile.church_id || undefined);
         }
 
         async function loadChurches(selectedId) {
             const { data: churches } = await window.sbClient.from('churches').select('id, name');
             const select = document.getElementById('church-select');
-            
+
             if (selectedId) {
-                // If user is already linked, display current church and explain that changing membership requires an authorized process
                 select.innerHTML = '';
                 const matchedChurch = churches?.find(c => c.id === selectedId);
                 const opt = document.createElement('option');
@@ -116,8 +163,7 @@
                 select.appendChild(opt);
                 select.disabled = true;
                 select.classList.add('bg-slate-800', 'cursor-not-allowed', 'text-slate-400');
-                
-                // Add explanatory banner/note if not already present
+
                 let note = document.getElementById('church-locked-note');
                 if (!note) {
                     note = document.createElement('p');
@@ -145,68 +191,94 @@
             saveBtn.textContent = 'Saving...';
             saveBtn.disabled = true;
 
-            const { data: { user } } = await window.sbClient.auth.getUser();
+            try {
+                const { data: { user } } = await window.sbClient.auth.getUser();
+                if (!user) throw new Error('Please sign in again.');
 
-            // Fetch current profile to ensure we preserve church_id and never overwrite/nullify it from browser dropdown manipulation
-            const { data: currentProfile } = await window.sbClient.from('profiles').select('church_id').eq('id', user.id).single();
+                const isChurchAdmin = loadedSettingsProfile?.role === 'church_admin';
+                const updatePayload = {};
 
-            const updatePayload = {
-                full_name: document.getElementById('edit-name').value.trim(),
-                bio: document.getElementById('edit-bio').value.trim()
-            };
-
-            // Prevent ordinary profile-editing actions from changing an existing user's church_id or setting it to null
-            if (currentProfile && currentProfile.church_id) {
-                updatePayload.church_id = currentProfile.church_id;
-            } else {
-                const churchSelectVal = document.getElementById('church-select').value;
-                if (churchSelectVal) {
-                    updatePayload.church_id = churchSelectVal;
+                // A Church Admin's public profile name is managed by the church record.
+                if (!isChurchAdmin) {
+                    updatePayload.full_name = document.getElementById('edit-name').value.trim();
+                    updatePayload.bio = document.getElementById('edit-bio').value.trim();
                 }
-            }
 
-            const { error } = await window.sbClient.from('profiles').update(updatePayload).eq('id', user.id);
+                const { data: currentProfile, error: profileError } = await window.sbClient
+                    .from('profiles')
+                    .select('church_id')
+                    .eq('id', user.id)
+                    .single();
+                if (profileError) throw profileError;
 
-            saveBtn.textContent = 'Save All Changes';
-            saveBtn.disabled = false;
+                if (currentProfile?.church_id) {
+                    updatePayload.church_id = currentProfile.church_id;
+                } else {
+                    const selectedChurchId = document.getElementById('church-select').value;
+                    if (selectedChurchId) updatePayload.church_id = selectedChurchId;
+                }
 
-            if (error) {
-                alert('Error updating profile: ' + error.message);
-            } else {
+                if (Object.keys(updatePayload).length === 0) {
+                    saveBtn.textContent = 'Save All Changes';
+                    saveBtn.disabled = false;
+                    alert('Your church identity is controlled by the church name and logo. No personal profile-name change is needed.');
+                    return;
+                }
+
+                const { error } = await window.sbClient.from('profiles').update(updatePayload).eq('id', user.id);
+                if (error) throw error;
+
                 alert('Profile updated successfully!');
-                loadProfile();
+                await loadProfile();
+            } catch (error) {
+                alert('Error updating profile: ' + (error?.message || 'Please try again.'));
+            } finally {
+                saveBtn.textContent = 'Save All Changes';
+                saveBtn.disabled = false;
             }
         }
 
         async function uploadProfileImage() {
-            const file = document.getElementById('image-upload').files[0];
-            if (!file) return alert("Please select a file first.");
-            
+            const file = document.getElementById('image-upload').files?.[0];
+            if (!file) return alert('Please select an image first.');
+
             const uploadBtn = document.getElementById('upload-btn');
             uploadBtn.textContent = 'Uploading...';
             uploadBtn.disabled = true;
 
-            const { data: { user } } = await window.sbClient.auth.getUser();
-            const fileName = `${user.id}/profile_${Date.now()}.jpg`;
-            
-            const { error } = await window.sbClient.storage.from('avatars').upload(fileName, file, { upsert: true });
-            if (error) {
-                uploadBtn.textContent = 'Upload New Photo';
+            try {
+                if (loadedSettingsProfile?.role === 'church_admin') {
+                    const result = await window.BelieversMeetChurchProfile.uploadChurchLogo(file);
+                    document.getElementById('avatar-preview').src = result.publicUrl;
+                    window.BelieversMeetChurchBranding?.refresh?.(result.churchId);
+                    alert('Church logo updated. Your church profile and event passes will use this logo.');
+                } else {
+                    const { data: { user } } = await window.sbClient.auth.getUser();
+                    if (!user) throw new Error('Please sign in again.');
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                        throw new Error('Choose a JPG, PNG or WebP image up to 2 MB.');
+                    }
+                    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+                    const fileName = `${user.id}/profile-${Date.now()}.${extension}`;
+                    const { error } = await window.sbClient.storage.from('avatars').upload(fileName, file, {
+                        upsert: false, contentType: file.type, cacheControl: '3600'
+                    });
+                    if (error) throw error;
+                    const { data } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
+                    const { error: dbError } = await window.sbClient.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id);
+                    if (dbError) {
+                        await window.sbClient.storage.from('avatars').remove([fileName]);
+                        throw dbError;
+                    }
+                    document.getElementById('avatar-preview').src = data.publicUrl;
+                    alert('Profile picture updated successfully!');
+                }
+                document.getElementById('image-upload').value = '';
+            } catch (error) {
+                alert(error?.message || 'The image could not be uploaded.');
+            } finally {
+                uploadBtn.textContent = loadedSettingsProfile?.role === 'church_admin' ? 'Update Church Logo' : 'Upload New Photo';
                 uploadBtn.disabled = false;
-                return alert("Upload failed: " + error.message);
-            }
-            
-            const { data } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
-            const { error: dbError } = await window.sbClient.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id);
-            
-            uploadBtn.textContent = 'Upload New Photo';
-            uploadBtn.disabled = false;
-
-            if (dbError) {
-                alert("Error updating profile photo: " + dbError.message);
-            } else {
-                document.getElementById('avatar-preview').src = data.publicUrl;
-                alert("Profile picture updated successfully!");
             }
         }
 
