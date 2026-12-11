@@ -15,9 +15,9 @@ test('Admin donation receipt resolves the church from the transaction church_id'
     assert.ok(loader.includes(".from('transactions')"));
     assert.ok(loader.includes("select('id, church_id,"));
     assert.ok(loader.includes(".from('churches')"));
-    assert.ok(loader.includes(".select('id, name')"));
+    assert.ok(loader.includes(".select('id, name, logo_url')"));
     assert.ok(loader.includes(".in('id', transactionChurchIds)"));
-    assert.ok(loader.includes('receivingChurchesById'));
+    assert.ok(loader.includes('receivingChurchesById'));\n    assert.ok(loader.includes('receiving_church_logo_url: receivingChurch.logo_url'));
     assert.ok(loader.includes('receiving_church_name:'));
 
     const receiptStart = admin.indexOf('function populateAndShowReceipt(tx)');
