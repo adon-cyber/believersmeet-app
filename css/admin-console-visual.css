@@ -1064,3 +1064,28 @@ body.bm-receipt-open {
   }
 }
 
+
+
+#receipt-modal .receipt-brand-mark {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+}
+#receipt-modal .receipt-brand-fallback {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  color: #1e3a8a;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 50%;
+  font-size: .75rem;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+#receipt-modal .receipt-brand-fallback.hidden { display: none !important; }
+#receipt-modal .receipt-brand-logo.hidden { display: none !important; }
