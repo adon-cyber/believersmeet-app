@@ -141,7 +141,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     const passwordChecks = [
-      password.length >= 8 && password.length <= 128,
+      password.length === 8,
       /[a-z]/.test(password),
       /[A-Z]/.test(password),
       /[0-9]/.test(password),
@@ -153,7 +153,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         origin,
         {
           error:
-            "Your password must be 8–128 characters and include uppercase, lowercase, a number, and a special character.",
+            "Your password must be exactly 8 characters and include uppercase, lowercase, a number, and a special character.",
         },
         400,
       );
