@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('Leadership request history is append-only and unavailable for direct browser table access', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.church_request_action_history/);
     assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
     assert.match(migration, /REVOKE ALL ON TABLE public\.church_request_action_history[\s\S]*FROM PUBLIC, anon, authenticated, service_role/);
@@ -17,7 +17,7 @@ test('Leadership request history is append-only and unavailable for direct brows
 });
 
 test('Assignment and source-status triggers retain routing, contact, archive and approval outcomes', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     for (const action of [
         'assigned', 'marked_contacted', 'assignment_archived', 'assignment_removed',
         'approved', 'declined', 'request_status_changed'
@@ -34,7 +34,7 @@ test('Assignment and source-status triggers retain routing, contact, archive and
 });
 
 test('Existing completed assignments are backfilled without inventing historic decision dates', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     assert.match(migration, /legacy_state_imported/);
     assert.match(migration, /decision_timestamp_available', false/);
     assert.match(migration, /original_assigned_at/);
@@ -42,14 +42,14 @@ test('Existing completed assignments are backfilled without inventing historic d
 });
 
 test('Closed assignments remain readable by their original eligible leader but cannot be changed again', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     assert.match(migration, /assignment_status IN \('assigned', 'contacted', 'closed'\)/);
     assert.match(migration, /v_assignment\.assignment_status NOT IN \('assigned', 'contacted'\)/);
     assert.match(migration, /already archived or unavailable/);
 });
 
 test('Leadership Inbox RPC supports Open, Archived and All with stable pagination and activity history', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     assert.match(migration, /p_limit integer DEFAULT 50/);
     assert.match(migration, /p_offset integer DEFAULT 0/);
     assert.match(migration, /p_archive_filter text DEFAULT 'all'/);
@@ -65,7 +65,7 @@ test('Leadership Inbox RPC supports Open, Archived and All with stable paginatio
 });
 
 test('Archived counseling decisions are not filtered out merely because they are no longer Pending', () => {
-    const migration = read('supabase/migrations/20261211150000_leadership_inbox_approval_archive.sql');
+    const migration = read('supabase/migrations/20261211165151_leadership_inbox_approval_archive.sql');
     const inboxStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_my_leadership_inbox(');
     const inboxEnd = migration.indexOf('ALTER FUNCTION public.get_my_leadership_inbox', inboxStart);
     const inboxFunction = migration.slice(inboxStart, inboxEnd);
