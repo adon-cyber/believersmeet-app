@@ -43,7 +43,8 @@ test('event coupon pass prints only the selected issued record with proper print
   assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
   assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
   assert.ok(html.includes('@page { size: A4 portrait; margin: 12mm; }'));
-  assert.ok(html.includes('images/BELIEVERS.LOGO.png'));
+  assert.ok(html.includes('resolvedChurchLogoUrl'));
+  assert.ok(html.includes('bm-ticket-church-logo-fallback'));
 });
 
 test('printed coupon includes only actual event, attendee, venue, date and server-issued coupon details', () => {
