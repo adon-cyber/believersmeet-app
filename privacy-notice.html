@@ -3,35 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Draft privacy notice describing how BelieversMeet and participating churches handle personal information.">
-    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="How BelieversMeet collects, uses, protects, shares and retains personal information, and how to exercise your privacy rights.">
+    <meta name="robots" content="index, follow">
     <title>Privacy Notice | BelieversMeet</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-logo-privacy-v2">
     <style>
         body { font-family: Inter, sans-serif; }
-        .legal-copy h2 { margin-top: 2.1rem; margin-bottom: .7rem; color: #0f172a; font-size: 1.12rem; font-weight: 800; }
-        .legal-copy p, .legal-copy li { color: #475569; font-size: .92rem; line-height: 1.75; }
-        .legal-copy ul { margin: .6rem 0 1rem; padding-left: 1.35rem; list-style: disc; }
-        .legal-copy li { margin: .25rem 0; }
-        .draft-warning { border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; }
-        .placeholder { border-radius: .35rem; background: #fef3c7; color: #92400e; padding: 0 .2rem; font-weight: 700; }
-        .legal-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
-        .legal-table th, .legal-table td { padding: .7rem; border: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
-        .legal-table th { background: #f8fafc; color: #1e293b; }
+        .bm-privacy-copy h2 { margin: 2.1rem 0 .7rem; color: #0f172a; font-size: 1.12rem; font-weight: 800; letter-spacing: -.015em; }
+        .bm-privacy-copy h3 { margin: 1.2rem 0 .45rem; color: #1e293b; font-size: .98rem; font-weight: 750; }
+        .bm-privacy-copy p, .bm-privacy-copy li { color: #475569; font-size: .92rem; line-height: 1.78; }
+        .bm-privacy-copy ul { margin: .6rem 0 1rem; padding-left: 1.35rem; list-style: disc; }
+        .bm-privacy-copy ol { margin: .6rem 0 1rem; padding-left: 1.35rem; list-style: decimal; }
+        .bm-privacy-copy li { margin: .28rem 0; }
+        .bm-privacy-copy a { color: #1d4ed8; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+        .bm-privacy-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+        .bm-privacy-table th, .bm-privacy-table td { padding: .75rem; border: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+        .bm-privacy-table th { background: #f8fafc; color: #1e293b; font-weight: 750; }
+        .bm-privacy-contact { overflow-wrap: anywhere; }
     </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
     <header class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
-            <a href="index.html" class="flex items-center gap-3 font-extrabold text-slate-900">
-                <img src="images/BELIEVERS.LOGO.png" alt="" class="h-10 w-10 rounded-full object-cover">
+            <a href="index.html" class="flex items-center gap-3 font-extrabold text-slate-900" aria-label="BelieversMeet home">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" class="bm-platform-logo">
                 <span>BelieversMeet</span>
             </a>
-            <nav class="flex flex-wrap items-center justify-end gap-4 text-sm">
+            <nav class="flex flex-wrap items-center justify-end gap-4 text-sm" aria-label="Legal navigation">
                 <a href="terms-of-use.html" class="font-semibold text-blue-700 hover:text-blue-900">Terms of Use</a>
                 <a href="index.html" class="text-slate-600 hover:text-blue-700">Home</a>
             </nav>
@@ -39,164 +41,222 @@
     </header>
 
     <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <section class="mb-6">
-            <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-700">BelieversMeet · Privacy</p>
+        <section class="mb-7">
+            <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-700">BelieversMeet · Legal & privacy</p>
             <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Privacy Notice</h1>
-            <p class="mt-3 text-sm text-slate-500">Draft for legal and operational review · Prepared 9 December 2026</p>
+            <p class="mt-3 text-sm text-slate-500">Effective 11 December 2026 · Version 1.0</p>
+            <p class="mt-4 max-w-4xl text-sm leading-7 text-slate-600">
+                This Notice explains how personal information is handled when you visit or use BelieversMeet, contact us, register a church, participate in church activities, or use the platform's community, communication, event and payment features.
+            </p>
         </section>
 
-        <aside class="draft-warning mb-7 rounded-2xl p-4 text-sm leading-6" role="status">
-            <strong>Draft — not ready for Production publication.</strong>
-            This notice deliberately contains highlighted completion fields. The platform operator must insert its verified legal identity, physical address, Data Protection Officer/contact, recipient and processor details, lawful retention schedule, cross-border safeguards and applicable registration details. Qualified Ugandan counsel and the responsible data-protection officer must review and approve it before it is treated as the final notice.
-        </aside>
-
-        <article class="legal-copy rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-            <p>
-                This notice explains how personal information may be collected, used, stored and shared when people use the BelieversMeet website and services. It should be read together with the <a class="font-semibold text-blue-700 underline" href="terms-of-use.html">Terms of Use</a>. A participating church may also give you a separate notice for information it collects or handles for its own ministry and administration.
-            </p>
-
+        <article class="bm-privacy-copy rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
             <h2>1. Who is responsible for your information?</h2>
             <p>
-                The platform operator is <span class="placeholder">[INSERT THE FULL REGISTERED LEGAL NAME OF THE BELIEVERSMEET OPERATOR]</span>, with its registered or principal address at <span class="placeholder">[INSERT VERIFIED PHYSICAL/POSTAL ADDRESS]</span> (“BelieversMeet”, “we” or “us”). Do not rely on a trading name or personal contact as a substitute for the legal data-controller identity.
+                BelieversMeet is the name of the online platform and service. For platform account administration, authentication, platform security, support, platform operations and platform billing, the BelieversMeet platform operator determines the purposes and means of processing and is responsible for handling those activities in accordance with applicable data protection law.
             </p>
             <p>
-                A church, event organiser or other organisation using BelieversMeet may separately decide why and how it handles information about its members, visitors, donors, event participants and ministry contacts. The parties’ controller, joint-controller or processor roles must be confirmed in the applicable agreements and operational arrangements. This draft does not decide those roles for every workflow.
+                A church, event organiser or other organisation using BelieversMeet may separately determine why it collects and uses information about its members, visitors, donors, volunteers, leaders and participants. That organisation may be an independent data controller for those activities. In some workflows BelieversMeet may process information on that organisation's instructions. The role depends on the activity and the arrangements between the parties. The church or organiser should provide its own privacy information where it controls the processing.
             </p>
-
-            <h2>2. Data protection contact</h2>
+            <div class="bm-privacy-contact my-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                <h3 class="mt-0">BelieversMeet privacy contact</h3>
+                <p class="mb-1">For privacy questions or requests, contact the BelieversMeet support contact:</p>
+                <p class="mb-1"><strong>Email:</strong> <a href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20privacy%20request">adoniakasango@gmail.com</a></p>
+                <p class="mb-1"><strong>Telephone:</strong> <a href="tel:+256751522766">+256 751 522 766</a></p>
+                <p class="mb-0"><strong>WhatsApp:</strong> <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">+256 777 778 443</a></p>
+            </div>
             <p>
-                Data protection enquiries should be sent to <span class="placeholder">[INSERT THE APPOINTED DATA PROTECTION OFFICER OR RESPONSIBLE CONTACT NAME]</span> at <span class="placeholder">[INSERT A MONITORED PRIVACY EMAIL ADDRESS]</span> or <span class="placeholder">[INSERT POSTAL/PHYSICAL CONTACT ADDRESS]</span>. Confirm whether the operator is required to appoint a Data Protection Officer and complete the appointment/contact details before publication.
+                When you contact us, identify the account or church concerned and describe your request. Do not send your password, full payment-card number, security code or another person's sensitive information in an ordinary email or message.
             </p>
 
-            <h2>3. Information we may handle</h2>
-            <p>Depending on the features you use, information may include:</p>
+            <h2>2. Information we collect or receive</h2>
+            <p>The information handled depends on the features you use and the information you choose or are required to provide. It may include:</p>
             <ul>
-                <li><strong>Account and identity information:</strong> name, email address, phone number, account identifiers, profile image, country and account status.</li>
-                <li><strong>Church and role information:</strong> church affiliation, membership status, leadership or finance role, appointment history and church application or approval details.</li>
-                <li><strong>Content and communications:</strong> posts, comments, messages, group communications, documents, images, testimonies and information you submit to a church.</li>
-                <li><strong>Potentially sensitive ministry information:</strong> prayer requests, counselling requests, spiritual connection enquiries and other information that may reveal religious beliefs, health or personal circumstances. Share only what is necessary and appropriate.</li>
-                <li><strong>Events and participation:</strong> registrations, RSVP status, attendee details, ticket or coupon references, attendance and check-in records.</li>
-                <li><strong>Giving and subscription records:</strong> donation amount, currency, receiving church, payment status, provider references, donor contact details, subscription details, invoices and payment history. Payment-card or wallet credentials are handled through the payment provider’s checkout, subject to verification of the provider’s exact data flow and agreement.</li>
-                <li><strong>Technical and security information:</strong> IP/device/browser information, session and authentication events, diagnostic logs, security events and records needed to protect accounts and investigate misuse.</li>
-                <li><strong>Call and media information:</strong> call invitations, participant identifiers, connection/session metadata and media processed by the video service when you join a call. Confirm the exact recording, retention and provider behaviour before enabling any recording feature.</li>
+                <li><strong>Account and profile information:</strong> name, display name, username, email address, telephone number, profile photograph, biography, church affiliation, account status and authentication identifiers.</li>
+                <li><strong>Church and organisation information:</strong> church name, address, area, public contact details, church logo, church location coordinates, registration and approval information, applicant details, and information about authorised church administrators and appointed leaders.</li>
+                <li><strong>Membership and role information:</strong> membership requests, approval status, church roles, leadership appointments, finance permissions, group memberships and related audit or administrative records.</li>
+                <li><strong>Content and communications:</strong> posts, comments, messages, group conversations, documents, photographs, testimonies, prayer requests, counselling or ministry requests, and information you submit to a church or another user.</li>
+                <li><strong>Events and programmes:</strong> registrations, invitations, RSVPs, ticket and coupon references, payment status, attendee information, check-in and attendance records, programme schedules and venue details.</li>
+                <li><strong>Giving and financial records:</strong> donor name and contact details, donation amount and currency, receiving church, transaction references, payment status, subscription details, invoices, receipts and accounting records.</li>
+                <li><strong>Calls and media:</strong> call invitations, participant identifiers, connection details and audio/video streams processed when you use one-to-one or group calling features.</li>
+                <li><strong>Technical and security information:</strong> IP address, browser and device information, session and sign-in events, diagnostic information, security logs and records used to prevent abuse or investigate an incident.</li>
+                <li><strong>Location information:</strong> a church's address and map coordinates. When an authorised church administrator chooses the browser's GPS option, the browser supplies coordinates to save as that church's location. BelieversMeet does not need continuous background GPS tracking to provide that feature.</li>
+            </ul>
+
+            <h2>3. Sensitive and special personal data</h2>
+            <p>
+                Some information used in a faith-community service may be sensitive or special personal data under Ugandan law. This may include information revealing religious or philosophical beliefs, health information in a counselling or support request, or financial information in a giving record.
+            </p>
+            <p>
+                We handle such information only where a lawful basis applies, including freely given and informed consent or another applicable exception permitted by the Data Protection and Privacy Act. We use it for the purpose for which it was supplied, restrict access according to the relevant feature and role, and do not make it public merely because you have an account. A prayer request, counselling request or private ministry submission should be sent only through the feature intended for it. Do not post highly confidential details in a public profile, public feed or open group.
+            </p>
+
+            <h2>4. How information is collected</h2>
+            <ul>
+                <li><strong>Directly from you:</strong> when you create or update an account, register or join a church, publish content, submit a prayer or counselling request, register for an event, make a donation, join a group, contact support or use a call feature.</li>
+                <li><strong>From your church or organiser:</strong> where a church or event organiser submits or updates membership, leadership, registration, participation or transaction information in the course of providing its services.</li>
+                <li><strong>Automatically from the service:</strong> through authentication, security, diagnostic, session and technical logs generated when you use the website or connected services.</li>
+                <li><strong>From service providers:</strong> transaction status and reference information from payment providers, and technical or connection information from hosting, media, video and communications providers.</li>
+            </ul>
+
+            <h2>5. Why we use information and the legal basis</h2>
+            <p>We use information for specific platform and church-service purposes, including to:</p>
+            <ul>
+                <li>create and maintain accounts, verify sign-in, manage profiles and provide account support;</li>
+                <li>connect users with churches and provide church registration, membership, leadership, group and ministry workflows;</li>
+                <li>provide posts, messages, documents, programmes, events, video calls, church media and community features;</li>
+                <li>receive and reconcile donations, verify payments, manage event tickets, subscriptions, invoices and financial records;</li>
+                <li>respond to enquiries, send service notices and provide support;</li>
+                <li>protect users and the service, enforce access controls, prevent fraud and misuse, investigate security events and maintain reliable systems; and</li>
+                <li>meet legal, accounting, regulatory and recordkeeping obligations and establish, exercise or defend legal claims.</li>
             </ul>
             <p>
-                You should not submit another person’s personal or sensitive information unless you are authorised to do so and the information is necessary for the stated purpose. Do not place highly confidential information in a general post, public profile or group conversation.
+                Under the Uganda Data Protection and Privacy Act, processing generally requires prior consent unless a statutory basis or exception applies. Depending on the activity, processing may be necessary to provide a service or take steps requested before a service is provided, to comply with a legal obligation, or under another basis recognised by law. Where we rely on consent, we explain the relevant purpose and request an affirmative choice. You may withdraw consent for future processing that relies on it; withdrawal does not make earlier lawful processing unlawful.
+            </p>
+            <p>
+                Where a feature requires information, the form or workflow should explain whether providing it is required or optional and what may happen if it is not supplied. If you do not provide information required to open an account, verify a transaction or complete a requested service, we may be unable to provide that feature.
             </p>
 
-            <h2>4. Why information is used</h2>
-            <p>Subject to the relevant feature and lawful basis, information may be used to:</p>
+            <h2>6. Public content, church access and sharing choices</h2>
+            <p>
+                Information you choose to publish in a public church listing, public profile, public testimony, public event or public community area may be visible to people beyond your church. Information submitted to a private workflow is intended to be available only to authorised people who need it for that workflow, subject to the church's role and access settings.
+            </p>
+            <p>
+                Depending on the feature, authorised Church Administrators, appointed leaders, finance personnel, event organisers or group managers may access information needed to perform their assigned responsibilities. Members of a group may see information that is shared with that group. The permissions and visibility of each feature determine who can view a record. Do not publish information publicly unless you are comfortable with it being viewed, copied or shared by others.
+            </p>
+
+            <h2>7. Who we share information with</h2>
+            <p>We may disclose information where necessary for the purposes described in this Notice, including to:</p>
             <ul>
-                <li>create and administer accounts, verify identity and manage church membership or appointments;</li>
-                <li>provide church discovery, ministry requests, prayer/counselling workflows, messaging, events, groups, media and video calls;</li>
-                <li>process donations, payment verification, ticket purchases, subscriptions, invoices, receipts and accounting records;</li>
-                <li>deliver support, service notices, security alerts and responses to enquiries;</li>
-                <li>prevent fraud, spam, unauthorised access, abuse and duplicate or invalid transactions;</li>
-                <li>maintain service reliability, troubleshoot errors, protect users and comply with legal obligations; and</li>
-                <li>produce aggregated or de-identified service statistics where reasonably possible.</li>
+                <li>the church or organisation you select or are affiliated with, and its authorised administrators, appointed leaders, finance personnel or event organisers;</li>
+                <li>other users when you choose to publish content, send a message, join a group or participate in an event;</li>
+                <li>technology and service providers that help operate the platform, including hosting, database, authentication, storage, application delivery, video, media and support services;</li>
+                <li>payment providers, including Pesapal, to initiate and verify payment transactions. BelieversMeet receives transaction references, status and information needed for reconciliation and support. Payment credentials entered in a provider-hosted checkout are handled by that provider under its own terms and privacy notice;</li>
+                <li>media and communications providers, including Agora for real-time calling features and YouTube for supported video search or playback features;</li>
+                <li>map and direction providers when you open an embedded map or request directions;</li>
+                <li>professional advisers, auditors, regulators, law-enforcement agencies or courts where disclosure is required or permitted by law; and</li>
+                <li>a successor or transferee in connection with a lawful business or service transfer, subject to applicable safeguards and notice.</li>
             </ul>
             <p>
-                The lawful basis for each processing activity must be identified and recorded by the responsible controller. Depending on the activity, it may include consent, performance of a requested service or contract, compliance with a legal obligation, protection of vital interests, or another lawful basis permitted by applicable law. Where consent is used, it should be specific, informed, recorded and capable of withdrawal without affecting processing already lawfully carried out.
+                We do not sell personal information. Service providers may process information only for the services they provide and under the terms and safeguards applicable to their engagement. Their own privacy notices also apply to information they collect directly through their services.
             </p>
 
-            <h2>5. Sharing and recipients</h2>
-            <p>Information may be shared, on a need-to-know basis and subject to the relevant permissions, with:</p>
-            <ul>
-                <li>the church or organisation you selected or are affiliated with, and its authorised administrators, appointed leaders or finance personnel for the relevant workflow;</li>
-                <li>other users where you intentionally publish content, send a message, join a group or participate in an event;</li>
-                <li>service providers supporting hosting, database, authentication, storage, communications, video, analytics, support or payment processing;</li>
-                <li>professional advisers, auditors, regulators, law-enforcement bodies or courts where disclosure is lawful and appropriately required; and</li>
-                <li>a successor or transferee in a lawful organisational transaction, subject to appropriate safeguards and notice where required.</li>
-            </ul>
+            <h2>8. Processing or storage outside Uganda</h2>
             <p>
-                The current provider inventory, provider legal names, processing locations, contract terms, sub-processors and data categories must be confirmed before publication. Known integrations in the application include Supabase, Vercel, Pesapal, Agora and YouTube. Their involvement in a particular feature depends on the workflow. A provider name in this draft is not by itself proof that a required data-processing agreement or transfer safeguard is in place.
+                Some hosting, storage, payment, video, media or communications providers may process or store information outside Uganda. The country or service region may depend on the feature, provider and configured service. The Uganda Data Protection and Privacy Act and the Data Protection and Privacy Regulations regulate processing or storage outside Uganda. Where information is processed or stored outside Uganda, the responsible controller must use a transfer basis permitted by law, including an adequate level of protection or the data subject's consent where required. Further transfer to or processing in another country is subject to the additional consent requirement in the Regulations.
+            </p>
+            <p>
+                You may contact us using the details in section 1 to request information about the providers involved in a particular feature and the applicable processing location or transfer arrangement.
             </p>
 
-            <h2>6. Processing outside Uganda</h2>
+            <h2>9. How long information is kept</h2>
             <p>
-                Some hosting, storage, payment, media or communications providers may process information in countries outside Uganda. Before publication, the operator must document where relevant data is hosted or accessed, the applicable legal basis for any transfer, the recipient and sub-processor chain, and the safeguards required by Ugandan law. <span class="placeholder">[INSERT VERIFIED COUNTRIES/REGIONS, TRANSFER MECHANISM AND SAFEGUARDS]</span>.
-            </p>
-
-            <h2>7. How long information is kept</h2>
-            <p>
-                Information should be kept only for as long as reasonably necessary for the stated purpose, applicable legal obligations, dispute handling, security and legitimate recordkeeping. The responsible controller must approve and publish a specific retention schedule. Do not publish this notice until the placeholders below have been completed.
+                We keep personal information for no longer than is necessary for the purpose for which it was collected, subject to legal retention obligations, legitimate recordkeeping, security and dispute requirements. Retention is assessed by record type and the event that ends the relevant purpose:
             </p>
             <div class="my-4 overflow-x-auto">
-                <table class="legal-table">
-                    <thead><tr><th>Record category</th><th>Retention rule/period to be approved</th></tr></thead>
+                <table class="bm-privacy-table">
+                    <thead><tr><th>Information type</th><th>Retention approach</th></tr></thead>
                     <tbody>
-                        <tr><td>Account, profile and church membership records</td><td><span class="placeholder">[SET PERIOD OR EVENT-BASED RULE]</span></td></tr>
-                        <tr><td>Messages, prayer, counselling and spiritual connection submissions</td><td><span class="placeholder">[SET CATEGORY-SPECIFIC PERIOD AND ACCESS REVIEW]</span></td></tr>
-                        <tr><td>Donations, payment transactions, invoices and accounting records</td><td><span class="placeholder">[CONFIRM STATUTORY/FINANCIAL RETENTION REQUIREMENTS]</span></td></tr>
-                        <tr><td>Events, tickets, coupons and check-in records</td><td><span class="placeholder">[SET EVENT/FINANCIAL/DISPUTE RETENTION RULE]</span></td></tr>
-                        <tr><td>Security, audit and diagnostic logs</td><td><span class="placeholder">[SET SECURITY LOG RETENTION PERIOD]</span></td></tr>
-                        <tr><td>Backups and deleted-record recovery copies</td><td><span class="placeholder">[SET BACKUP ROTATION AND FINAL EXPIRY]</span></td></tr>
+                        <tr><td>Account and profile information</td><td>While the account is active and needed to provide the service; after closure, information is deleted or de-identified when no longer needed for legal, security or dispute purposes.</td></tr>
+                        <tr><td>Church applications, membership, leadership and role records</td><td>While the application, membership or appointment is being administered and for the period needed to keep an accurate approval, access-control and audit history or meet a legal obligation.</td></tr>
+                        <tr><td>Prayer, counselling, messages and group communications</td><td>For the period needed to deliver the requested communication or ministry workflow, subject to the controls available in that feature, safety requirements, disputes and lawful retention needs.</td></tr>
+                        <tr><td>Donations, payments, tickets, subscriptions, invoices and accounting records</td><td>For payment reconciliation, audit, tax, accounting, dispute and statutory recordkeeping periods that apply to the transaction and responsible organisation.</td></tr>
+                        <tr><td>Event registration, attendance and check-in</td><td>For event administration, attendance verification, refund or payment queries, safety and dispute handling, then deleted or de-identified when no longer required.</td></tr>
+                        <tr><td>Security, diagnostic and access logs</td><td>For the period needed to protect the service, investigate suspicious activity, troubleshoot issues and demonstrate security or access decisions.</td></tr>
+                        <tr><td>Backups and recovery copies</td><td>Until the relevant backup cycle expires or the data is securely overwritten, subject to restoration, security and legal requirements.</td></tr>
                     </tbody>
                 </table>
             </div>
             <p>
-                When the retention period expires, information should be securely deleted, anonymised or otherwise handled as required by law. Some records may need to be retained for a longer period where the law requires it or where they are necessary to establish, exercise or defend a legal claim.
+                Where a law requires a longer period, or information is needed to establish, exercise or defend a legal claim, it may be retained for that reason. At the end of the applicable period, information is securely deleted, destroyed or de-identified in accordance with the relevant process. A deletion from the live service may not immediately remove a record from a protected backup that is awaiting its normal expiry cycle.
             </p>
 
-            <h2>8. Your choices and data rights</h2>
+            <h2>10. Your privacy rights and choices</h2>
+            <p>Subject to the conditions and limits in applicable law, you may:</p>
+            <ul>
+                <li>ask whether a controller holds personal information about you, request a description of it and ask which third party or category of third party has received it;</li>
+                <li>request correction or deletion of information that is inaccurate, irrelevant, excessive, out of date, incomplete, misleading or unlawfully held;</li>
+                <li>request that processing causing or likely to cause unwarranted substantial damage or distress be stopped;</li>
+                <li>object in writing to use of your personal information for direct marketing;</li>
+                <li>request human reconsideration of a decision that significantly affects you where it is based solely on automated processing; and</li>
+                <li>withdraw consent where consent is the basis for processing, subject to the effect this may have on the feature or service.</li>
+            </ul>
             <p>
-                Subject to the requirements and limits of applicable law, you may have rights to be informed about processing, request access to personal information, seek correction of inaccurate or incomplete information, request deletion or destruction where permitted, object to or restrict certain processing, and withdraw consent where consent is the basis. You may also raise a complaint with the Personal Data Protection Office in Uganda.
+                To make a request, write to the privacy contact in section 1. We may ask for information reasonably needed to verify your identity and locate the relevant record. An access request is subject to the statutory process and must be handled within the period set by the Act, which is generally thirty days. The Act provides a fourteen-day response period for notices concerning damaging processing and direct marketing. A separate reconsideration process applies to qualifying solely automated decisions.
             </p>
             <p>
-                To exercise a right, contact the verified privacy contact in section 2. We may need to verify your identity and clarify which church or workflow holds the information. A church may need to respond as a separate controller for information it determines how to use. Requests will be handled within the time and conditions required by law.
-            </p>
-            <p>
-                Official reference: <a class="font-semibold text-blue-700 underline" href="https://ulii.org/akn/ug/act/2019/9/eng@2023-12-31" target="_blank" rel="noopener noreferrer">Uganda Data Protection and Privacy Act, 2019</a>. The controller should confirm the current complaint procedure and official PDPO contact details before publishing those details here.
-            </p>
-
-            <h2>9. Security</h2>
-            <p>
-                BelieversMeet uses technical and organisational measures intended to protect information, including authenticated access, role- and church-scoped authorisation, server-side handling of privileged credentials, access logging and controls around restricted records and storage. No internet service can promise absolute security. The operator must maintain a current security risk assessment, incident-response process, staff access rules, backup controls and processor oversight, and update this description to reflect verified operational controls.
-            </p>
-
-            <h2>10. Children and young people</h2>
-            <p>
-                Where a feature is intended for adults or requires an age condition, users must not bypass that condition. The platform operator and participating churches must confirm the lawful process, safeguards and any parent/guardian permissions required before collecting or processing children’s information. <span class="placeholder">[INSERT THE APPROVED CHILD DATA / PARENTAL CONSENT POLICY OR STATE THE SERVICE AGE RESTRICTION]</span>.
+                If the information is controlled by a church or event organiser, we may refer your request to that organisation or help identify the correct controller. A request will not automatically be granted where another person's rights, a legal duty or another lawful exception prevents it; where a request cannot be complied with, the applicable reasons will be provided.
             </p>
 
-            <h2>11. Cookies, sessions and technical logs</h2>
+            <h2>11. Children and young people</h2>
             <p>
-                The website and connected services may use essential session, authentication, security and preference technologies to operate the service. Any analytics, advertising or non-essential tracking technologies must be separately inventoried and disclosed, with consent obtained where required. <span class="placeholder">[CONFIRM COOKIE/ANALYTICS INVENTORY AND CONSENT CONTROLS]</span>.
+                Ugandan law restricts the collection and processing of a child's personal information. A child's information may be processed where the prior consent of a parent or guardian or another person authorised to make decisions for the child has been obtained, where processing is necessary to comply with the law, or for research or statistical purposes as provided by the Act. Churches and organisers must ensure they have the authority and consent required before submitting a child's information. Do not submit a child's photograph, contact details, prayer request or other personal information unless the required permission has been obtained.
             </p>
 
-            <h2>12. Updates and contact</h2>
+            <h2>12. Security and data incidents</h2>
             <p>
-                This notice may be updated when the service, providers or legal requirements change. Material changes should be communicated through an appropriate platform notice or other lawful channel. The final notice must display its effective date and version after approval.
+                BelieversMeet uses technical and organisational safeguards intended to protect information, including authenticated access, role- and church-scoped permissions, server-side handling of privileged credentials, access controls, security logging, protected storage arrangements and procedures for investigating errors or suspected misuse. Access should be limited to people and service providers who need it for an authorised purpose. No internet service can guarantee absolute security.
             </p>
             <p>
-                <strong>Effective date:</strong> <span class="placeholder">[INSERT APPROVED EFFECTIVE DATE]</span><br>
-                <strong>Notice version:</strong> <span class="placeholder">[INSERT APPROVED VERSION]</span><br>
-                <strong>Controller registration / DPO details:</strong> <span class="placeholder">[VERIFY AND INSERT WHERE APPLICABLE]</span>
+                If a data security breach occurs, the responsible controller or processor must follow the Act and Regulations. The Act requires notification to the Personal Data Protection Office immediately after the controller, collector or processor believes that personal information has been accessed or acquired by an unauthorised person. The Office determines whether affected data subjects must also be notified. We will provide notifications and take remedial action as required by law.
             </p>
 
-            <div class="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <h2 class="mt-0 text-base">Completion required before Production</h2>
-                <ul>
-                    <li>Confirm the legal platform operator and address.</li>
-                    <li>Appoint/identify the DPO or responsible privacy contact and publish a monitored email/address.</li>
-                    <li>Approve controller/processor roles with participating churches.</li>
-                    <li>Inventory service providers, sub-processors, processing locations and cross-border safeguards.</li>
-                    <li>Approve a retention schedule and child-data policy.</li>
-                    <li>Confirm PDPO registration and complaint-handling requirements.</li>
-                    <li>Obtain review and approval from qualified Ugandan counsel and the responsible privacy officer.</li>
-                </ul>
+            <h2>13. Cookies, sessions and connected services</h2>
+            <p>
+                The website uses essential session, authentication and browser-storage technologies to keep users signed in, protect accounts and remember service state. If you open an embedded map, video, payment page or another connected service, that provider may use its own cookies, local storage or similar technology under its own privacy notice. Browser settings can limit cookies or storage, but some login and service features may then stop working.
+            </p>
+
+            <h2>14. Changes to this Notice</h2>
+            <p>
+                We may update this Notice when the platform, the information handled, service providers or applicable law changes. The effective date and version will be updated on this page. Where a change materially affects how information is used, we will provide an appropriate notice or seek a new consent where the law requires it.
+            </p>
+
+            <h2>15. Ugandan law and regulatory complaints</h2>
+            <p>
+                This Notice is intended to explain the platform's handling of information under the Uganda Data Protection and Privacy Act, 2019 (Cap. 97) and the Data Protection and Privacy Regulations, 2021. It should be read with the <a href="terms-of-use.html">BelieversMeet Terms of Use</a> and any privacy notice supplied by your church or organiser.
+            </p>
+            <p>
+                You may first raise a privacy concern with BelieversMeet using the details in section 1 or with the church or organisation responsible for the relevant processing. You may also contact the Personal Data Protection Office (PDPO), which oversees the Act and receives complaints:
+            </p>
+            <div class="my-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p class="mb-1 font-bold text-slate-800">Personal Data Protection Office (Uganda)</p>
+                <p class="mb-1">Website: <a href="https://www.pdpo.go.ug/" target="_blank" rel="noopener noreferrer">www.pdpo.go.ug</a></p>
+                <p class="mb-1">Complaints: <a href="https://www.pdpo.go.ug/complaint/" target="_blank" rel="noopener noreferrer">PDPO complaints portal</a></p>
+                <p class="mb-0">Email: <a href="mailto:complaints@pdpo.go.ug">complaints@pdpo.go.ug</a></p>
             </div>
+            <p>
+                Official legal references: <a href="https://ulii.org/en/akn/ug/act/2019/9/eng@2023-12-31" target="_blank" rel="noopener noreferrer">Data Protection and Privacy Act, 2019 (Cap. 97)</a> and <a href="https://pdpo.go.ug/" target="_blank" rel="noopener noreferrer">Personal Data Protection Office</a>.
+            </p>
         </article>
+
+        <section class="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm leading-6 text-slate-700">
+            <h2 class="font-extrabold text-slate-900">Questions or privacy requests?</h2>
+            <p class="mt-1">Email <a class="font-semibold text-blue-700 underline" href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20privacy%20request">adoniakasango@gmail.com</a> or call <a class="font-semibold text-blue-700 underline" href="tel:+256751522766">+256 751 522 766</a>.</p>
+        </section>
     </main>
 
-    <footer class="mt-10 border-t border-slate-200 bg-white px-5 py-7">
-        <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
-            <span>&copy; <span id="year"></span> BelieversMeet. All rights reserved.</span>
-            <nav class="flex flex-wrap justify-center gap-5">
-                <a href="terms-of-use.html" class="hover:text-blue-700">Terms of Use</a>
-                <a href="index.html" class="hover:text-blue-700">Home</a>
-                <a href="mailto:adoniakasango@gmail.com" class="hover:text-blue-700">Support</a>
-            </nav>
+    <footer class="bm-site-footer" data-bm-footer-version="2" role="contentinfo">
+        <div class="bm-site-footer__inner">
+            <div class="bm-site-footer__top">
+                <div class="bm-site-footer__brand">
+                    <a class="bm-site-footer__brand-link" href="index.html" aria-label="BelieversMeet home">
+                        <img class="bm-site-footer__logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" loading="lazy">
+                        <span class="bm-site-footer__brand-name">BelieversMeet</span>
+                    </a>
+                    <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
+                </div>
+                <nav class="bm-site-footer__nav" aria-label="Footer navigation">
+                    <a href="terms-of-use.html">Terms of Use</a>
+                    <a href="privacy-notice.html" aria-current="page">Privacy Notice</a>
+                    <a href="index.html">Home</a>
+                    <a href="mailto:adoniakasango@gmail.com">Support</a>
+                    <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
+                </nav>
+            </div>
+            <div class="bm-site-footer__bottom">
+                <p>&copy; <span id="year"></span> BelieversMeet. All rights reserved.</p>
+                <p>Building and strengthening faith communities together.</p>
+            </div>
         </div>
     </footer>
     <script>document.getElementById('year').textContent = new Date().getFullYear();</script>

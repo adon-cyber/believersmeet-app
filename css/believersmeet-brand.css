@@ -990,3 +990,27 @@ input[type="radio"] {
   background: #eff6ff;
   border-color: #bfdbfe;
 }
+
+
+/* === Unified BelieversMeet platform logo (matches the footer mark) === */
+.bm-platform-logo,
+body > header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#church-logo):not(#logo-preview-img),
+.bm-workspace-brand-mark img[src*="images/BELIEVERS.LOGO.png"] {
+  display: block;
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  min-width: 2.75rem;
+  max-width: 2.75rem;
+  flex: 0 0 2.75rem;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 9999px;
+  object-fit: cover;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+}
+
+.bm-platform-logo {
+  vertical-align: middle;
+}
+
+/* A church's own logo in a public church profile remains church-specific;
+   only the BelieversMeet platform mark is standardised here. */

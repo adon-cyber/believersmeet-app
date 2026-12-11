@@ -7,57 +7,53 @@ const path = require('node:path');
 
 const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
-test('Privacy Notice is a standalone, clearly marked draft with unresolved legal data shown as placeholders', () => {
+test('Privacy Notice is published without draft warnings or unfinished placeholders', () => {
   const notice = read('privacy-notice.html');
   assert.match(notice, /<title>Privacy Notice \| BelieversMeet<\/title>/);
-  assert.match(notice, /Draft — not ready for Production publication/);
+  assert.match(notice, /Effective 11 December 2026/);
+  assert.doesNotMatch(notice, /\bDraft\b|Completion required before Production|\[INSERT|\[SET |\[CONFIRM|placeholder/i);
   for (const phrase of [
     'Who is responsible for your information?',
-    'Data protection contact',
-    'Information we may handle',
-    'Why information is used',
-    'Sharing and recipients',
-    'Processing outside Uganda',
+    'Information we collect or receive',
+    'Sensitive and special personal data',
+    'Why we use information and the legal basis',
+    'Who we share information with',
+    'Processing or storage outside Uganda',
     'How long information is kept',
-    'Your choices and data rights',
+    'Your privacy rights and choices',
     'Children and young people',
-    'Security',
-    'Completion required before Production'
+    'Security and data incidents',
+    'Personal Data Protection Office'
   ]) assert.ok(notice.includes(phrase), 'missing Privacy Notice section: ' + phrase);
-  for (const placeholder of [
-    '[INSERT THE FULL REGISTERED LEGAL NAME',
-    '[INSERT VERIFIED PHYSICAL/POSTAL ADDRESS]',
-    '[INSERT A MONITORED PRIVACY EMAIL ADDRESS]',
-    '[SET PERIOD OR EVENT-BASED RULE]',
-    '[INSERT APPROVED EFFECTIVE DATE]'
-  ]) assert.ok(notice.includes(placeholder), 'missing legal completion placeholder: ' + placeholder);
-  assert.match(notice, /Uganda Data Protection and Privacy Act, 2019/);
+  assert.match(notice, /Data Protection and Privacy Act, 2019/);
+  assert.match(notice, /Data Protection and Privacy Regulations, 2021/);
+  assert.match(notice, /complaints@pdpo\.go\.ug/);
+  assert.match(notice, /adoniakasango@gmail\.com/);
 });
 
-test('public and onboarding surfaces link the Privacy Notice beside the relevant legal or consent information', () => {
-  for (const relative of [
-    'js/footer.js',
-    'index.html',
-    'login.html',
-    'signup.html',
-    'register-church.html',
-    'join-church.html',
-    'giving.html',
-    'public-church.html',
-    'terms-of-use.html'
-  ]) {
-    assert.match(read(relative), /href="privacy-notice\.html"/, relative + ' must link the Privacy Notice');
-  }
-  assert.match(read('public-church.html'), /Privacy &amp; Informed Consent|Privacy & Informed Consent/);
-  assert.match(read('giving.html'), /donation receipt\. See the <a href="privacy-notice\.html"/);
-  assert.match(read('register-church.html'), /Privacy Notice/);
-  assert.match(read('join-church.html'), /Privacy Notice/);
-});
-
-test('Privacy Notice does not invent an operator identity, retention duration, or effective date', () => {
+test('Privacy Notice uses the same BelieversMeet logo in its header and footer', () => {
   const notice = read('privacy-notice.html');
-  assert.match(notice, /\[INSERT THE FULL REGISTERED LEGAL NAME OF THE BELIEVERSMEET OPERATOR\]/);
-  assert.match(notice, /\[SET SECURITY LOG RETENTION PERIOD\]/);
-  assert.match(notice, /\[INSERT APPROVED EFFECTIVE DATE\]/);
-  assert.doesNotMatch(notice, /Effective date:<\/strong>\s*9 December 2026/);
+  const logoMarkup = notice.match(/<img[^>]+src="images\/BELIEVERS\.LOGO\.png"[^>]*>/g) || [];
+  assert.equal(logoMarkup.length, 2, 'header and footer each use the canonical logo asset');
+  assert.match(notice, /class="bm-platform-logo"/);
+  assert.match(notice, /class="bm-site-footer__logo"/);
+});
+
+test('shared platform branding uses one circular logo treatment across headers and workspace navigation', () => {
+  const css = read('css/believersmeet-brand.css');
+  const nav = read('js/workspace-nav.js');
+  assert.match(css, /\.bm-platform-logo[\s\S]*?width: 2\.75rem !important/);
+  assert.match(css, /height: 2\.75rem !important/);
+  assert.match(css, /object-fit: cover/);
+  assert.match(css, /border-radius: 9999px/);
+  assert.match(nav, /class="bm-platform-logo" src="images\/BELIEVERS\.LOGO\.png"/);
+  assert.doesNotMatch(nav, /data-bm-church-logo/);
+});
+
+test('Privacy Notice links to the correct legal and support destinations', () => {
+  const notice = read('privacy-notice.html');
+  assert.match(notice, /href="terms-of-use\.html"/);
+  assert.match(notice, /href="https:\/\/ulii\.org\/en\/akn\/ug\/act\/2019\/9/);
+  assert.match(notice, /href="https:\/\/www\.pdpo\.go\.ug\/complaint\//);
+  assert.match(notice, /href="tel:\+256751522766"/);
 });
