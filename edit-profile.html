@@ -61,6 +61,7 @@
     </div>
 </main>
 
+
 <script>
     let loadedEditProfile = null;
 
@@ -75,14 +76,19 @@
             return;
         }
 
-        const { data: { user } } = await window.sbClient.auth.getUser();
+        const { data: authData, error: authError } = await window.sbClient.auth.getUser();
+        if (authError) throw authError;
+        const user = authData?.user;
         if (!user) {
             window.location.replace('login.html');
             return;
         }
 
         const { data: profile, error } = await window.sbClient
-            .from('profiles').select('*').eq('id', user.id).single();
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .single();
         if (error) {
             alert('Your profile could not be loaded: ' + error.message);
             return;
@@ -93,12 +99,14 @@
         const isChurchAdmin = profile.role === 'church_admin';
         const nameInput = document.getElementById('edit-name');
         const nameLabel = document.getElementById('profile-name-label');
+
         nameInput.value = profile.full_name || '';
         nameInput.readOnly = isChurchAdmin;
         if (isChurchAdmin && nameLabel) nameLabel.textContent = 'Church Profile Name';
         document.getElementById('edit-bio').value = profile.bio || '';
 
         if (profile.avatar_url) document.getElementById('avatar-preview').src = profile.avatar_url;
+
         if (isChurchAdmin) {
             document.getElementById('church-admin-identity-note')?.classList.remove('hidden');
             document.getElementById('save-btn')?.classList.add('hidden');
@@ -108,7 +116,10 @@
             document.getElementById('avatar-preview').alt = 'Church logo';
 
             const { data: church } = await window.sbClient
-                .from('churches').select('name, logo_url').eq('id', profile.church_id).maybeSingle();
+                .from('churches')
+                .select('name, logo_url')
+                .eq('id', profile.church_id)
+                .maybeSingle();
             if (church?.name) nameInput.value = church.name;
             if (church?.logo_url) document.getElementById('avatar-preview').src = church.logo_url;
         }
@@ -118,15 +129,18 @@
     }
 
     async function loadChurches(selectedId) {
-        const { data: churches } = await window.sbClient.from('churches').select('id, name');
+        const { data: churches, error } = await window.sbClient
+            .from('churches')
+            .select('id, name');
+        if (error) throw error;
         const select = document.getElementById('church-select');
 
         if (selectedId) {
             select.innerHTML = '';
-            const matchedChurch = churches?.find(church => church.id === selectedId);
+            const matchedChurch = (churches || []).find(church => church.id === selectedId);
             const option = document.createElement('option');
             option.value = selectedId;
-            option.textContent = matchedChurch ? `${matchedChurch.name} (Linked)` : 'Current Linked Church';
+            option.textContent = matchedChurch ? matchedChurch.name + ' (Linked)' : 'Current Linked Church';
             option.selected = true;
             select.appendChild(option);
             select.disabled = true;
@@ -151,12 +165,17 @@
     }
 
     async function updateProfile() {
-        const { data: { user } } = await window.sbClient.auth.getUser();
+        const { data: authData, error: authError } = await window.sbClient.auth.getUser();
+        if (authError) return alert(authError.message);
+        const user = authData?.user;
         if (!user) return alert('Please sign in again.');
 
-        const currentProfile = await window.sbClient.from('profiles')
-            .select('church_id').eq('id', user.id).single();
-        if (currentProfile.error) return alert(currentProfile.error.message);
+        const { data: currentProfile, error: profileError } = await window.sbClient
+            .from('profiles')
+            .select('church_id')
+            .eq('id', user.id)
+            .single();
+        if (profileError) return alert(profileError.message);
 
         const updatePayload = {};
         if (loadedEditProfile?.role !== 'church_admin') {
@@ -164,17 +183,21 @@
             updatePayload.bio = document.getElementById('edit-bio').value.trim();
         }
 
-        if (currentProfile.data?.church_id) {
-            updatePayload.church_id = currentProfile.data.church_id;
+        if (currentProfile?.church_id) {
+            updatePayload.church_id = currentProfile.church_id;
         } else if (document.getElementById('church-select').value) {
             updatePayload.church_id = document.getElementById('church-select').value;
         }
 
         if (!Object.keys(updatePayload).length) {
-            return alert('Your church profile name is managed by the church record. Update the church logo below to personalize the profile.');
+            alert('Your church profile name is managed by the church record. Update the church logo below to personalise the profile.');
+            return;
         }
 
-        const { error } = await window.sbClient.from('profiles').update(updatePayload).eq('id', user.id);
+        const { error } = await window.sbClient
+            .from('profiles')
+            .update(updatePayload)
+            .eq('id', user.id);
         if (error) {
             alert('Error updating profile: ' + error.message);
         } else {
@@ -198,19 +221,31 @@
                 window.BelieversMeetChurchBranding?.refresh?.(result.churchId);
                 alert('Church logo updated successfully.');
             } else {
-                const { data: { user } } = await window.sbClient.auth.getUser();
+                const { data: authData, error: authError } = await window.sbClient.auth.getUser();
+                if (authError) throw authError;
+                const user = authData?.user;
                 if (!user) throw new Error('Please sign in again.');
+
                 if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
                     throw new Error('Choose a JPG, PNG or WebP image up to 2 MB.');
                 }
                 const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
-                const fileName = `${user.id}/profile-${Date.now()}.${extension}`;
-                const { error: uploadError } = await window.sbClient.storage.from('avatars').upload(fileName, file, {
-                    upsert: false, contentType: file.type, cacheControl: '3600'
-                });
+                const fileName = user.id + '/profile-' + Date.now() + '.' + extension;
+
+                const { error: uploadError } = await window.sbClient.storage
+                    .from('avatars')
+                    .upload(fileName, file, {
+                        upsert: false,
+                        contentType: file.type,
+                        cacheControl: '3600'
+                    });
                 if (uploadError) throw uploadError;
+
                 const { data } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
-                const { error: updateError } = await window.sbClient.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id);
+                const { error: updateError } = await window.sbClient
+                    .from('profiles')
+                    .update({ avatar_url: data.publicUrl })
+                    .eq('id', user.id);
                 if (updateError) {
                     await window.sbClient.storage.from('avatars').remove([fileName]);
                     throw updateError;
@@ -223,29 +258,16 @@
             alert(error?.message || 'The image could not be uploaded.');
         } finally {
             uploadButton.disabled = false;
-            uploadButton.textContent = loadedEditProfile?.role === 'church_admin' ? 'Update Church Logo' : 'Upload New Photo';
+            uploadButton.textContent = loadedEditProfile?.role === 'church_admin'
+                ? 'Update Church Logo'
+                : 'Upload New Photo';
         }
     }
 
-    loadProfile();
-        }
-    }
-
-    async function uploadProfileImage() {
-        const file = document.getElementById('image-upload').files[0];
-        if (!file) return alert("Select a file!");
-        const { data: { user } } = await window.sbClient.auth.getUser();
-        
-        const { error } = await window.sbClient.storage.from('avatars').upload(`${user.id}/profile.jpg`, file, { upsert: true });
-        if (error) return alert(error.message);
-        
-        const { data } = window.sbClient.storage.from('avatars').getPublicUrl(`${user.id}/profile.jpg`);
-        await window.sbClient.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id);
-        document.getElementById('avatar-preview').src = data.publicUrl;
-        alert("Picture updated!");
-    }
-
-    loadProfile();
+    loadProfile().catch(error => {
+        console.error('Edit Profile initialization failed:', error);
+        alert('Your profile settings could not be initialized. Please reload the page.');
+    });
 </script>
   <script src="js/notifications.js"></script>
 </body>
