@@ -122,3 +122,5 @@ For BelieversMeet's early Church Admin confirmation volume, start with Brevo's f
 - Auth email rate limits: https://supabase.com/docs/guides/auth/rate-limits
 - Email confirmation templates and OTP: https://supabase.com/docs/guides/auth/auth-email-templates
 - Email testing restrictions: https://supabase.com/docs/guides/auth/testing-auth-flows
+- Brevo domain authentication: https://help.brevo.com/hc/en-us/articles/12163873383186-Authenticate-your-domain-with-Brevo-Brevo-code-DKIM-DMARC
+- Brevo SMTP relay settings: https://developers.brevo.com/docs/smtp-integration
