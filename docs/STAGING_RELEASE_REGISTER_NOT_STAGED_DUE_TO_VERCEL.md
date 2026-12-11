@@ -3,7 +3,8 @@
 **Recorded:** 11 December 2026  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
-**Application-code head:** `b7269529b59a82180ff498cd1bd0dd0e97b76a1b`  
+**Application-code head:** `7f5205d35b5c3468fbd45e8887a2862a2f999687`  
+**Current branch head:** `3b4d0467f5d19b21430461fd76ba90be2c4b04a0`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -16,18 +17,19 @@ This file is the durable release handover. Update it whenever a new Preview beco
 
 The latest READY Preview observed during this review is:
 
-- **Deployment:** `dpl_HPB5idFqhXJ7z8vg3tfCcEf6Bj1X`
+- **Deployment:** `dpl_JBuwDFqxxYC3RTPHsj6WFgUFPa8o`
 - **State:** READY, Preview
-- **Deployed commit:** `b7269529b59a82180ff498cd1bd0dd0e97b76a1b`
-- **Preview URL:** https://believersmeet-6u7mdvrve-adoniakasango-3522s-projects.vercel.app
+- **Deployed commit:** `c0c084b1faf34ba7b107973be2305e375dbccb71`
+- **Preview URL:** https://believersmeet-g5bs5gx1p-adoniakasango-3522s-projects.vercel.app
 
-The latest application-code head is `b7269529`; the current branch head is `31cb9939593ca9d84536c792fa168f29e60bb1b8`. Later commits align the Leadership Inbox migration filename with the already-applied Staging ledger, update its static test paths and refresh the release handover. They do not change browser application behavior.
+The deployed commit contains the Church Registration guest-session and duplicate-email fixes. I fetched `/register-church.html` from this exact deployment: HTTP 200, with the updated session-first logic and duplicate identity response.
 
-- **Application-code commits ahead of READY Preview:** 0.
-- **GitHub Actions workflow #396:** passed on `b7269529`; **246 tests passed, 0 failed**.
-- **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive`; the repository migration file now uses the same version prefix.
+The current application-code head is `7f5205d` (login email normalization and the two-session notice). The current branch head is `3b4d046`; later commits add the two-session migration, static tests and documentation. **A fresh READY Preview for the latest branch head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
 
-The current READY Preview includes the Accounting Administration controls and final dual-control fiscal-year finalization handler, plus the Leadership Inbox archive interface and external controller. A normal authenticated browser smoke test by a Pastor and Deacon is still required; automated tests and SQL/RPC checks do not replace that acceptance.
+- **GitHub Actions workflow #411:** passed on branch commit `3b4d046`; **252 tests passed, 0 failed**.
+- **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
+
+The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
 
 ## 2. Previous Vercel deployment blocker (resolved for the current branch head)
 
@@ -67,7 +69,7 @@ The READY Preview is a source/deployment fact, not proof of live browser accepta
 
 ### Application-code refinements now included in READY Preview
 
-The current READY Preview is at application-code commit `b726952`. It includes the final Accounting Admin permission/currency/refresh refinements and the separate fiscal-year finalization handler. A different authorized Finance Administrator must finalize, and a generated closing journal must be posted first.
+The Accounting application baseline at `b726952` is included in the earlier READY deployment. The later READY deployment at `c0c084b` also includes the Church Registration fix. The latest login copy/normalization change at `7f5205d` is on the current branch but awaits its next READY Preview. A different authorized Finance Administrator must finalize, and a generated closing journal must be posted first.
 
 The Leadership Inbox external controller and archive views are also included in this deployment. The migration filename was subsequently aligned to the Staging ledger version; that is migration-file housekeeping and does not change the deployed browser code.
 
@@ -166,4 +168,44 @@ Read-only Staging validation confirmed:
 - Confirm counseling decisions appear in Archived and that private prayer records remain inaccessible to Deacons.
 - Confirm Church Admin approval/status changes are reflected in the assigned leaders' archives.
 - Existing assignment records created before this migration only have a current-state backfill; their old decision dates/actor identities cannot be reconstructed. New events will have proper timestamps and actor-role snapshots.
+
+
+
+## 8. Account registration, duplicate email and session security (11 December 2026)
+
+### Church Registration error
+
+- Root cause: the public registration page called Supabase Auth getUser() for every visitor before checking whether a session existed. Supabase returns AuthSessionMissingError ("Auth session missing!") when the visitor is not signed in; the page incorrectly displayed that normal guest state as a fatal registration error.
+- Fix: the page now calls getSession() first, and only calls getUser() when a session is present. A stale missing session is cleared locally; other Auth/network errors still fail visibly.
+- The guest Church Registration page now opens without requiring a prior login. After signUp() with email confirmation enabled, it preserves non-sensitive church details and waits for verification/session before submitting the church application.
+- Duplicate signup response: where Supabase returns an obfuscated user with an empty identities array, the page stops, creates no second account, and offers sign-in, password recovery and verification resend.
+- READY Preview check: the deployed register-church.html returned HTTP 200 and its HTML includes the new getSession-first and duplicate-email logic. Interactive email confirmation still requires a real user-controlled browser test.
+
+### One email, one account
+
+- Staging Auth already has Supabase's unique users_email_partial_key index on auth.users.email. A read-only check found 6 Auth accounts, 6 distinct normalized email addresses and zero duplicate rows.
+- Church Admin registration, ordinary member signup and login normalize email addresses to lowercase before sending them to Auth.
+- The member signup Edge Function uses Auth admin.createUser and returns HTTP 409 when a duplicate account prevents creation. It does not create a second profiles row.
+- Static regression tests cover these paths. No existing Auth users were added, changed or deleted.
+
+### Two active sessions per account
+
+- Applied to BelieversMeet-Staging: migration `20261211172024_enforce_two_auth_sessions_per_user`.
+- The trigger on auth.sessions serializes concurrent logins per user and keeps at most two unexpired sessions, retaining the two most recently active. Older sessions are deleted and their refresh tokens cascade-delete with them.
+- Rollback-only database test inserted three synthetic sessions and observed active counts of **1, 2, 2**. The test transaction was rolled back; Staging returned to its original one real active session.
+- This is a two-session cap across all devices/IPs, not a geographic geofence. Auth stores the connection IP and user agent, but city/country determination needs a trusted server-side IP-geolocation provider and would only be approximate. Do not trust browser-supplied locality values for enforcement.
+
+### Email confirmation and delivery
+
+- Supabase built-in email service is limited testing infrastructure. Current docs state it sends only to project-organization team addresses and allows two emails per hour while confirmations are enabled.
+- Recommended production path: configure custom SMTP on a verified BelieversMeet sender domain with SPF, DKIM and DMARC; keep the clickable confirmation link as primary, with a short-lived OTP code as fallback; rate-limit resend and monitor bounces.
+- Custom SMTP's documented default Auth email limit is higher (30 new users/hour) and configurable under Authentication > Rate Limits. It can be raised once a provider is verified and deliverability is established.
+- The Church Admin flow currently uses email confirmation. The member signup Edge Function currently sets email_confirm=true and does not send confirmation email. Making member email verification mandatory is a separate onboarding change: preserve the join code safely, create an unconfirmed account, and finish church joining only after verification/sign-in.
+- Provider credentials and DNS records have not been configured. The detailed plan is in docs/AUTH_SECURITY_AND_EMAIL_DELIVERY.md.
+
+### Verification and release boundary
+
+- GitHub Actions workflow **#411 passed: 252 tests, 0 failures** on branch commit `3b4d046`.
+- Staging session count after rollback-only test: 1 active session; no real account was signed out.
+- No Production Auth settings, users, sessions, SMTP provider or database were changed.
 
