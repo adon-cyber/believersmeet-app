@@ -230,23 +230,23 @@
                 throw new Error('The Leadership Inbox is available only to active, appointed Pastors and Deacons.');
             }
 
-            const results = await Promise.all([
-                client.rpc('get_my_leadership_inbox_counts'),
-                client.rpc('get_my_leadership_inbox', {
-                    p_limit: pageSize, p_offset: state.offset, p_archive_filter: state.filter
-                })
-            ]);
-            if (results[0].error) throw results[0].error;
-            if (results[1].error) throw results[1].error;
-            const counts = Array.isArray(results[0].data) ? results[0].data[0] : results[0].data;
+            const countsResult = await client.rpc('get_my_leadership_inbox_counts');
+            if (countsResult.error) throw countsResult.error;
+            const counts = Array.isArray(countsResult.data) ? countsResult.data[0] : countsResult.data;
             state.counts = counts || { total_count: 0, open_count: 0, archived_count: 0 };
-            const rows = results[1].data || [];
             const total = Number(state.filter === 'open' ? state.counts.open_count
                 : state.filter === 'archived' ? state.counts.archived_count : state.counts.total_count) || 0;
-            if (!rows.length && state.offset > 0 && total > 0) {
-                state.loading = false;
-                return loadInbox(state.filter, Math.max(0, state.offset - pageSize));
-            }
+            let inboxResult;
+            let rows = [];
+            do {
+                inboxResult = await client.rpc('get_my_leadership_inbox', {
+                    p_limit: pageSize, p_offset: state.offset, p_archive_filter: state.filter
+                });
+                if (inboxResult.error) throw inboxResult.error;
+                rows = inboxResult.data || [];
+                if (rows.length || state.offset <= 0 || total <= 0) break;
+                state.offset = Math.max(0, state.offset - pageSize);
+            } while (true);
             renderAssignments(rows, total);
         } finally {
             state.loading = false;
