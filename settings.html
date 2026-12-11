@@ -28,7 +28,7 @@
         <div class="bm-card">
             <h1 class="bm-page-heading mb-6 text-center justify-center">Edit Profile Settings</h1>
             
-            <div class="flex flex-col items-center mb-6">
+            <div id="settings-account-avatar-container" class="flex flex-col items-center mb-6">
                 <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Avatar">
             </div>
 
@@ -111,7 +111,9 @@
                 const logoUrl = await window.BelieversMeetChurchBranding.uploadLogo(file, currentSettingsProfile.church_id);
                 currentSettingsProfile.churches = { ...(currentSettingsProfile.churches || {}), logo_url: logoUrl };
                 document.getElementById('settings-church-logo-image').src = logoUrl;
+                document.getElementById('settings-church-logo-image').classList.remove('hidden');
                 document.getElementById('avatar-preview').src = logoUrl;
+                document.getElementById('settings-account-avatar-container').classList.remove('hidden');
                 document.getElementById('settings-church-logo-file').value = '';
                 feedback.textContent = 'The church logo has been updated across the church workspace.';
                 alert('Church logo updated successfully.');
@@ -150,12 +152,14 @@
                     document.getElementById('settings-personal-photo-section').classList.add('hidden');
                     document.getElementById('settings-church-branding').classList.remove('hidden');
                     document.getElementById('settings-church-branding-title').textContent = churchName;
+                    document.getElementById('settings-account-avatar-container').classList.toggle('hidden', !profile.churches?.logo_url);
                     const logoUrl = profile.churches?.logo_url || '';
                     if (logoUrl) {
                         document.getElementById('settings-church-logo-image').src = logoUrl;
                         document.getElementById('avatar-preview').src = logoUrl;
                     } else {
                         document.getElementById('settings-church-logo-image').classList.add('hidden');
+                        document.getElementById('settings-account-avatar-container').classList.add('hidden');
                     }
                 } else {
                     if (profile.avatar_url) {
@@ -218,9 +222,11 @@
             const { data: currentProfile } = await window.sbClient.from('profiles').select('church_id').eq('id', user.id).single();
 
             const updatePayload = {
-                full_name: document.getElementById('edit-name').value.trim(),
                 bio: document.getElementById('edit-bio').value.trim()
             };
+            if (currentSettingsProfile?.role !== 'church_admin') {
+                updatePayload.full_name = document.getElementById('edit-name').value.trim();
+            }
 
             // Prevent ordinary profile-editing actions from changing an existing user's church_id or setting it to null
             if (currentProfile && currentProfile.church_id) {
