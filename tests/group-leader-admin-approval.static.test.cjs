@@ -31,6 +31,27 @@ test('Group Admin sees only the pending-request controls for groups assigned to 
     assert.match(page, /canViewRoster = canEnterGroup \|\| isGroupAdmin/);
 });
 
+test('Community group cards render before membership, roster and Group Admin detail requests finish', () => {
+    const page = read('groups.html');
+    const initStart = page.indexOf('async function initApp()');
+    const initEnd = page.indexOf('async function loadGroupAssignableMembers()', initStart);
+    const init = page.slice(initStart, initEnd);
+    assert.ok(init.indexOf('void loadGroups()') < init.indexOf('fetchUserMemberships()'));
+    assert.match(init, /loadGroupAssignableMembers\(\)\s*\.then/);
+    assert.match(init, /loadChurchGroups\(currentUserProfile\.church_id \|\| null\)\s*\.catch/);
+
+    const loadStart = page.indexOf('async function loadGroups()');
+    const loadEnd = page.indexOf('async function refreshGroupMemberships()', loadStart);
+    const loader = page.slice(loadStart, loadEnd);
+    assert.match(loader, /withTimeout\(query, 'The community groups request'\)/);
+    assert.match(loader, /container\.innerHTML = groups\.map\(group =>/);
+    assert.match(loader, /void loadGroupRoster\(group\.id\)/);
+    assert.match(loader, /void loadGroupAdminRequestsPanel\(group\.id\)/);
+    assert.doesNotMatch(loader, /await window\.sbClient\.rpc\('get_group_member_roster'/);
+    assert.match(loader, /renderGroupsLoadError\(error\.message/);
+    assert.match(page, /function withTimeout\(/);
+});
+
 test('Small Groups page inline controller parses successfully', () => {
     const page = read('groups.html');
     const match = page.match(/<script>\s*(let currentUserProfile[\s\S]*?)<\/script>/);
