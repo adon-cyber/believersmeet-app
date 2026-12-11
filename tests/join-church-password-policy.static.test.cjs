@@ -70,8 +70,8 @@ test('Change Password no longer accepts six- or seven-character passwords', () =
 test('Join Church, Change Password and Password Reset inline scripts parse', () => {
     for (const file of ['join-church.html', 'change-password.html', 'reset-password.html']) {
         const html = read(file);
-        const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-            .filter(([, attributes, body]) => !/\\bsrc\\s*=/.test(attributes) && body.trim());
+        const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
 
         assert.ok(inlineScripts.length > 0, `Expected inline JavaScript in ${file}`);
         for (const [, , source] of inlineScripts) {
