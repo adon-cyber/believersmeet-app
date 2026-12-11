@@ -91,7 +91,7 @@
             img.src = candidate;
         });
 
-        document.querySelectorAll('[data-bm-church-name]').forEach(node => {
+        document.querySelectorAll('[data-bm-church-name], .bm-site-footer__brand-name').forEach(node => {
             node.textContent = hasChurchIdentity ? linkedChurchName : 'BelieversMeet';
             node.setAttribute('aria-label', hasChurchIdentity ? linkedChurchName : 'BelieversMeet');
         });
