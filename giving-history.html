@@ -625,7 +625,8 @@
                 }
 
                 state.transactions = Array.isArray(data) ? data : [];
-                state.receivingChurchesById = Object.create(null);\n                state.receivingChurchLogosById = Object.create(null);
+                state.receivingChurchesById = Object.create(null);
+                state.receivingChurchLogosById = Object.create(null);
 
                 const receivingChurchIds = [...new Set(
                     state.transactions
@@ -638,7 +639,7 @@
                     // needed to label a donation receipt. Match by the transaction's church_id.
                     const { data: churches, error: churchError } = await window.sbClient
                         .from('church_directory')
-                        .select('id, name')
+                        .select('id, name, logo_url')
                         .in('id', receivingChurchIds);
 
                     if (churchError) {
