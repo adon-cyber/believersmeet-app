@@ -34,7 +34,7 @@ test('only an active Church Admin of an approved church can change the church lo
     assert.match(rpc, /p\.status IS DISTINCT FROM 'active'/);
     assert.match(rpc, /v_is_blocked IS TRUE/);
     assert.match(rpc, /c\.status IS DISTINCT FROM 'approved'/);
-    assert.match(rpc, /v_logo_url !~\* '\^https:\/\//);
+    assert.ok(rpc.includes("v_logo_url !~* '^https://'"));
     assert.match(rpc, /UPDATE public\.churches[\s\S]*?SET logo_url = v_logo_url/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.update_my_church_logo\(text\)\s*TO authenticated/);
 });
