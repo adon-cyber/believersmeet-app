@@ -78,7 +78,7 @@ test('legacy Settings page provides church-logo settings and prevents Church Adm
 
 test('legacy Edit Profile route redirects Church Admin accounts to the church-first Profile workspace', () => {
     const edit = read('edit-profile.html');
-    assert.match(edit, /select\\('full_name, bio, avatar_url, church_id, role'\\)/);
+    assert.ok(edit.includes("select('full_name, bio, avatar_url, church_id, role')"));
     assert.match(edit, /profile\?\.role === 'church_admin'/);
     assert.match(edit, /window\.location\.replace\('profile\.html'\)/);
 });
