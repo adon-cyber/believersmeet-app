@@ -535,7 +535,7 @@
                     /[^A-Za-z0-9]/.test(password)
                 ];
                 if (!passwordChecks.every(Boolean)) {
-                    throw new Error('Password must be Exactly 8 characters and include uppercase, lowercase, a number, and a special character.');
+                    throw new Error('Password must be exactly 8 characters and include uppercase, lowercase, a number, and a special character.');
                 }
                 if (password !== confirmPassword) {
                     throw new Error('Your passwords do not match.');
