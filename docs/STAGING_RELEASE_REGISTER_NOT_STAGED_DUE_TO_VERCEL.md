@@ -218,3 +218,19 @@ Read-only Staging validation confirmed:
 - Staging session count after rollback-only test: 1 active session; no real account was signed out.
 - No Production Auth settings, users, sessions, SMTP provider or database were changed.
 
+
+
+## 9. BelieversMeet domain and email sender plan (11 December 2026)
+
+- User-selected public domain: `believersmeet.com`.
+- Intended canonical website URL: `https://believersmeet.com`, after it is connected to the Vercel project and HTTPS is confirmed.
+- Planned transactional mail subdomain: `mail.believersmeet.com`.
+- Suggested sender identity: `BelieversMeet Accounts <no-reply@mail.believersmeet.com>`.
+- Suggested Reply-To: `support@believersmeet.com`, only after a monitored mailbox or forwarding route exists.
+- Initial provider recommendation: Brevo custom SMTP. This is a recommendation, not an account created or a service subscribed to.
+- Brevo SMTP relay host: `smtp-relay.brevo.com`; SMTP port 587 (or 2525 as an alternate), SMTP login from Brevo's SMTP page, and an SMTP key rather than a Brevo API key.
+- Brevo must generate the actual DNS values for the `mail.believersmeet.com` domain. Expected authentication includes a sender-domain ownership record, DKIM, and a single DMARC policy. Do not invent values. Inspect existing SPF/DMARC/MX records before changing anything; do not duplicate SPF or DMARC records or break any existing mailbox provider.
+- After the public domain is routed to Vercel and HTTPS is working, configure Supabase Site URL `https://believersmeet.com` and allow the exact Church Admin verification redirect `https://believersmeet.com/register-church.html?verify=1`. Keep the exact current Staging Preview/branch URL allow-listed for Staging tests; do not broadly allow every Vercel deployment.
+- Supabase Confirm sign up template should use six-digit `{{ .Token }}` and a button to `{{ .RedirectTo }}`. Supabase's current CLI config documents a default six-digit email OTP length (configurable from 6 to 10). Confirm Staging remains at six digits before relying on the current six-digit UI.
+- Outstanding prerequisites: confirm DNS-provider access, create/authorize the Brevo account, obtain its generated DNS records and SMTP key, authenticate the sending subdomain, configure the Staging SMTP/template/redirect settings, and pass real-inbox/browser tests. The current corrected OTP branch still needs a Vercel deployment; the earlier READY OTP commit has a known validation bug.
+- No DNS, registrar, Vercel custom-domain, SMTP-provider or Supabase Auth SMTP/template settings have been changed. Production remains untouched.
