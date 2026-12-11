@@ -11,6 +11,10 @@ test('Privacy Notice is published without draft warnings or unfinished placehold
   const notice = read('privacy-notice.html');
   assert.match(notice, /<title>Privacy Notice \| BelieversMeet<\/title>/);
   assert.match(notice, /Effective 11 December 2026/);
+  assert.match(notice, /BelieversMeet is built for churches and users worldwide/);
+  assert.match(notice, /Jinja, Uganda/);
+  assert.match(notice, /Kasango Adonia/);
+  assert.match(notice, /Mandatory privacy and consumer-protection laws in other countries may also apply/);
   assert.doesNotMatch(notice, /\bDraft\b|Completion required before Production|\[INSERT|\[SET |\[CONFIRM|placeholder/i);
   for (const phrase of [
     'Who is responsible for your information?',
