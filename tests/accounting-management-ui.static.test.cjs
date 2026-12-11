@@ -40,7 +40,7 @@ test('First-time accounting setup requires an explicit supported currency, timez
     assert.match(admin, /name="fiscal_year_start_month" required/);
     assert.match(admin, /accounting_currency_minor_unit/);
     assert.match(admin, /is_platform_supported/);
-    assert.match(admin, /A partial accounting configuration exists/);
+    assert.match(admin, /Partial accounting configuration/);
     assert.doesNotMatch(admin, /value="UGX"/);
     assert.doesNotMatch(admin, /value="Africa\/Kampala"/);
 });
