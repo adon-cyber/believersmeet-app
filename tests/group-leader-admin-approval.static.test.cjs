@@ -22,7 +22,7 @@ test('Group Leader and Group Admin are selected from the active church directory
 test('Group Admin sees only the pending-request controls for groups assigned to that account', () => {
     const page = read('groups.html');
     assert.match(page, /group\.group_admin_user_id === currentUser\?\.id/);
-    assert.match(page, /if \(isGroupAdmin && !isAdmin\)/);
+    assert.match(page, /const adminRequestsPanel = isGroupAdmin && !isAdmin/);
     assert.match(page, /get_pending_group_requests/);
     assert.ok(page.includes("const approveAction = 'reviewGroupRequest(&quot;'"));
     assert.ok(page.includes("const rejectAction = 'reviewGroupRequest(&quot;'"));
