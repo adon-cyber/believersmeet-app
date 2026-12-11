@@ -16,6 +16,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
     <script src="js/auth-guard.js"></script>
+    <script src="js/church-branding.js?v=20261211-church-brand-v1"></script>
     <link rel="stylesheet" href="css/all-features.css?v=20261109-v1">
 
 
@@ -96,7 +97,7 @@
                 return;
             }
 
-            const { data, error } = await window.sbClient.from('profiles').select('*, churches!profiles_church_id_fkey(name, id)').eq('id', targetUserId).maybeSingle();
+            const { data, error } = await window.sbClient.from('profiles').select('*, churches!profiles_church_id_fkey(name, id, logo_url, description)').eq('id', targetUserId).maybeSingle();
             if (error || !data) {
                 container.innerHTML = `<p class="text-red-500 py-8">Member profile not available or could not be found.</p>`;
                 return;
@@ -104,27 +105,39 @@
 
             const { data: { user: currentUser } } = await window.sbClient.auth.getUser();
             const isOwner = currentUser?.id === targetUserId;
-            const avatar = data.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.full_name || 'User')}`;
+            const isChurchAdmin = data.role === 'church_admin';
+            const profileTitle = isChurchAdmin
+                ? (data.churches?.name || data.full_name || 'Church account')
+                : (data.full_name || 'Anonymous Member');
+            const avatar = isChurchAdmin
+                ? (data.churches?.logo_url || '')
+                : (data.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileTitle)}`);
+            const aboutText = isChurchAdmin
+                ? (data.churches?.description || 'Official church account on BelieversMeet.')
+                : (data.bio || 'This member hasn\\'t written a bio yet.');
 
             container.innerHTML = `
                 <div class="flex flex-col items-center space-y-3">
-                    <img src="${avatar}" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover shadow-md border-4 border-white">
-                    <div class="flex items-center justify-center space-x-2">
-                        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">${escapeHTML(data.full_name || 'Anonymous Member')}</h1>
-                        <span id="member-presence-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                            <span class="w-2 h-2 mr-1.5 bg-gray-400 rounded-full inline-block"></span> Offline
-                        </span>
+                    ${avatar
+                        ? `<img src="${escapeHTML(avatar)}" alt="${escapeHTML(profileTitle)} logo" class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-contain bg-white shadow-md border border-blue-100 p-2">`
+                        : '<div class="w-28 h-28 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-4xl"><i class="fas fa-church"></i></div>'}
+                    <div class="flex flex-col items-center justify-center gap-1">
+                        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">${escapeHTML(profileTitle)}</h1>
+                        ${isChurchAdmin
+                            ? '<span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">Official Church Account · Church Admin</span>'
+                            : '<span id="member-presence-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800"><span class="w-2 h-2 mr-1.5 bg-gray-400 rounded-full inline-block"></span> Offline</span>'}
                     </div>
                 </div>
 
                 <div class="space-y-2 text-sm text-gray-600 pt-2 border-t border-gray-100">
-                    <p class="member-church"><strong>Church:</strong> <span id="memberChurch" class="font-medium text-gray-800">${escapeHTML(data.churches?.name || 'Not specified')}</span></p>
-                    ${data.home_cell ? `<p><strong>Home Cell Group:</strong> <span class="font-medium text-gray-800">${escapeHTML(data.home_cell)}</span></p>` : ''}
-                    ${data.favorite_scripture ? `<p class="italic text-blue-700">"${escapeHTML(data.favorite_scripture)}"</p>` : ''}
+                    ${isChurchAdmin
+                        ? '<p class="font-medium text-blue-800">Church profile and official contact account.</p>'
+                        : `<p class="member-church"><strong>Church:</strong> <span id="memberChurch" class="font-medium text-gray-800">${escapeHTML(data.churches?.name || 'Not specified')}</span></p>
+                           ${data.home_cell ? `<p><strong>Home Cell Group:</strong> <span class="font-medium text-gray-800">${escapeHTML(data.home_cell)}</span></p>` : ''}
+                           ${data.favorite_scripture ? `<p class="italic text-blue-700">"${escapeHTML(data.favorite_scripture)}"</p>` : ''}`}
                 </div>
 
-                <div class="text-sm text-gray-700 pt-2 pb-2 leading-relaxed whitespace-pre-wrap">${escapeHTML(data.bio || 'This member hasn\'t written a bio yet.')}</div>
-
+                <div class="text-sm text-gray-700 pt-2 pb-2 leading-relaxed whitespace-pre-wrap">${escapeHTML(aboutText)}</div>
                 <div class="flex flex-wrap justify-center gap-3 pt-4 border-t border-gray-100">
                     <button id="connect-btn" onclick="handleConnectClick()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow transition text-sm flex items-center gap-2">
                         <i class="fas fa-user-plus"></i> Connect
