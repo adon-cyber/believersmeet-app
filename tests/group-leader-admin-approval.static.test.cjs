@@ -24,7 +24,9 @@ test('Group Admin sees only the pending-request controls for groups assigned to 
     assert.match(page, /group\.group_admin_user_id === currentUser\?\.id/);
     assert.match(page, /if \(isGroupAdmin && !isAdmin\)/);
     assert.match(page, /get_pending_group_requests/);
-    assert.match(page, /reviewGroupRequest\('\$\{groupId\}', '\$\{request\.user_id\}', 'approved'\)/);
+    assert.match(page, /const approveAction = 'reviewGroupRequest\\(&quot;'/);
+    assert.match(page, /const rejectAction = 'reviewGroupRequest\\(&quot;'/);
+    assert.match(page, /onclick=\\"' \\+ approveAction \\+ '\\"/);
     assert.match(page, /!canManageChurchGroups && !groupAdminGroupIds\.has\(groupId\)/);
     assert.match(page, /canViewRoster = canEnterGroup \|\| isGroupAdmin/);
 });
