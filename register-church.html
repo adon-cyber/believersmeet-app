@@ -105,7 +105,7 @@ main > div {
     color: #a8b7cc !important; border-color: rgba(100,125,165,.22) !important;
 }
 #church-registration-form label { color: #d7e1ef !important; font-weight: 650 !important; letter-spacing: .005em; }
-#church-registration-form input:not([type="file"]),
+#church-registration-form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
 #church-registration-form select,
 #church-registration-form textarea {
     width: 100%; min-height: 46px; color: #f8fafc !important;
@@ -113,7 +113,7 @@ main > div {
     border-radius: 11px !important; box-shadow: inset 0 1px 2px rgba(0,0,0,.14);
     transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
-#church-registration-form input:not([type="file"]):focus,
+#church-registration-form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):focus,
 #church-registration-form select:focus,
 #church-registration-form textarea:focus {
     outline: none !important; border-color: #60a5fa !important;
@@ -412,7 +412,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     </div>
 
                     <label for="terms-acceptance" class="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs leading-5 text-slate-300">
-                        <input id="terms-acceptance" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-500 text-indigo-600 focus:ring-indigo-500">
+                        <input id="terms-acceptance" type="checkbox" class="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-500 text-indigo-600 focus:ring-indigo-500">
                         <span>I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">BelieversMeet Terms of Use</a> on behalf of the church or organisation submitting this application. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">Privacy Notice</a> to understand how applicant information is handled.</span>
                     </label>
 
