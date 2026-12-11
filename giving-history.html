@@ -43,6 +43,87 @@
             #giving-receipt-modal .no-print { display: none !important; visibility: hidden !important; }
         }
 
+
+        body.bm-giving-receipt-open { overflow: hidden !important; }
+        #giving-receipt-modal.bm-giving-receipt-modal {
+            position: fixed !important;
+            z-index: 1600 !important;
+            inset: 0 !important;
+            display: none;
+            align-items: flex-start !important;
+            justify-content: center !important;
+            box-sizing: border-box;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            padding: clamp(12px, 2vh, 24px) 12px;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            background: rgba(15, 23, 42, .72);
+            backdrop-filter: blur(5px);
+        }
+        #giving-receipt-modal.bm-giving-receipt-modal:not(.hidden) { display: flex !important; }
+        #giving-receipt-modal .giving-receipt-paper {
+            width: min(100%, 42rem);
+            max-height: calc(100dvh - 32px);
+            margin: auto;
+            padding: clamp(18px, 3vw, 30px);
+            overflow-y: auto;
+            box-sizing: border-box;
+            background: #ffffff;
+            border: 1px solid #dbe3ee;
+            border-radius: 18px;
+            box-shadow: 0 24px 80px rgba(2, 6, 23, .34);
+        }
+        #giving-receipt-modal .giving-receipt-brand-logo {
+            flex: 0 0 48px;
+            width: 48px;
+            height: 48px;
+            padding: 2px;
+            object-fit: contain;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 50%;
+        }
+        #giving-receipt-modal .giving-receipt-row {
+            display: grid;
+            grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+            align-items: start;
+            gap: 12px 20px;
+            padding: 12px 0;
+            border-color: #e9eef5;
+        }
+        #giving-receipt-modal .giving-receipt-row dt {
+            color: #64748b;
+            font-weight: 500;
+            line-height: 1.5;
+        }
+        #giving-receipt-modal .giving-receipt-row dd {
+            min-width: 0;
+            margin: 0;
+            color: #1f2937;
+            font-weight: 700;
+            text-align: right;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+        #giving-receipt-modal .giving-receipt-reference {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .78rem;
+            word-break: break-word;
+        }
+        @media (max-width: 520px) {
+            #giving-receipt-modal.bm-giving-receipt-modal { padding: 8px; }
+            #giving-receipt-modal .giving-receipt-paper {
+                max-height: calc(100dvh - 16px);
+                padding: 18px;
+                border-radius: 14px;
+            }
+            #giving-receipt-modal .giving-receipt-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+            #giving-receipt-modal .giving-receipt-row dd { text-align: left; }
+        }
+
     </style>
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
@@ -144,11 +225,11 @@
         </div>
     </main>
 
-    <div id="giving-receipt-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="giving-receipt-title">
+    <div id="giving-receipt-modal" class="bm-giving-receipt-modal hidden fixed inset-0" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="giving-receipt-title" tabindex="-1" onclick="if(event.target===this)closeGivingReceipt()">
         <section class="giving-receipt-paper w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl">
             <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
                 <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-full bg-blue-900 text-white flex items-center justify-center font-black text-lg">BM</div>
+                    <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet" width="48" height="48" class="giving-receipt-brand-logo">
                     <div>
                         <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
                         <h2 id="giving-receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
@@ -161,13 +242,15 @@
                 <p id="giving-receipt-amount" class="mt-1 text-3xl font-extrabold text-slate-900">—</p>
             </div>
             <dl class="space-y-0 text-sm">
-                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Donor</dt><dd id="giving-receipt-donor" class="text-right font-semibold text-slate-900">—</dd></div>
-                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Email</dt><dd id="giving-receipt-email" class="text-right font-semibold text-slate-900 break-all">—</dd></div>
-                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Giving category</dt><dd id="giving-receipt-type" class="text-right font-semibold text-slate-900">—</dd></div>
-                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Payment method</dt><dd id="giving-receipt-method" class="text-right font-semibold text-slate-900">—</dd></div>
-                <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction reference</dt><dd id="giving-receipt-ref" class="max-w-[65%] break-all text-right font-mono text-xs font-semibold text-slate-900">—</dd></div>
-                <div class="flex justify-between gap-5 py-3"><dt class="text-slate-500">Transaction date</dt><dd id="giving-receipt-date" class="text-right font-semibold text-slate-900">—</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Receiving church</dt><dd id="giving-receipt-church">Receiving church name unavailable</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Donor</dt><dd id="giving-receipt-donor">—</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Email</dt><dd id="giving-receipt-email">—</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Giving category</dt><dd id="giving-receipt-type">—</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Payment method</dt><dd id="giving-receipt-method">—</dd></div>
+                <div class="giving-receipt-row border-b border-slate-100"><dt>Transaction reference</dt><dd id="giving-receipt-ref" class="giving-receipt-reference">—</dd></div>
+                <div class="giving-receipt-row"><dt>Transaction date</dt><dd id="giving-receipt-date">—</dd></div>
             </dl>
+            <p id="giving-receipt-church-note" class="hidden mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"></p>
             <div class="mt-6 border-t border-slate-200 pt-4 text-center">
                 <p class="text-sm font-semibold text-slate-700">Thank you for your generosity.</p>
                 <p class="mt-1 text-[11px] leading-5 text-slate-500">This receipt is issued for a donation recorded as completed in BelieversMeet.</p>
@@ -207,7 +290,7 @@
         (() => {
             'use strict';
 
-            const state = { user: null, transactions: [], busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
+            const state = { user: null, transactions: [], receivingChurchesById: Object.create(null), busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
             const byId = (id) => document.getElementById(id);
 
             function escapeHtml(value) {
@@ -342,11 +425,24 @@
                 }).join('');
             }
 
+            let givingReceiptReturnFocus = null;
+
             function openGivingReceipt(transactionId) {
                 const row = state.transactions.find((item) => item.id === transactionId);
                 if (!row || normalizedStatus(row.status) !== 'COMPLETED') {
                     showNotice('A receipt is available only after the donation is confirmed as completed.', 'warning');
                     return;
+                }
+
+                const receivingChurchId = String(row.church_id || '').trim();
+                const receivingChurchName = state.receivingChurchesById[receivingChurchId] || '';
+                byId('giving-receipt-church').textContent = receivingChurchName || 'Receiving church name unavailable';
+                const churchNote = byId('giving-receipt-church-note');
+                if (churchNote) {
+                    churchNote.textContent = receivingChurchName
+                        ? ''
+                        : `This transaction is linked to receiving church ID ${receivingChurchId || 'not recorded'}, but its registered name could not be verified. Please refresh your giving history before relying on this document.`;
+                    churchNote.classList.toggle('hidden', Boolean(receivingChurchName));
                 }
 
                 byId('giving-receipt-amount').textContent = formatAmount(row.amount, row.currency);
@@ -356,11 +452,23 @@
                 byId('giving-receipt-method').textContent = row.payment_method || 'Not specified';
                 byId('giving-receipt-ref').textContent = row.merchant_reference || row.id;
                 byId('giving-receipt-date').textContent = formatDate(row.created_at);
-                byId('giving-receipt-modal').classList.remove('hidden');
+
+                const modal = byId('giving-receipt-modal');
+                givingReceiptReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                modal.classList.remove('hidden');
+                modal.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('bm-giving-receipt-open');
+                window.requestAnimationFrame(() => byId('giving-receipt-close')?.focus({ preventScroll: true }));
             }
 
             function closeGivingReceipt() {
-                byId('giving-receipt-modal').classList.add('hidden');
+                const modal = byId('giving-receipt-modal');
+                if (!modal || modal.classList.contains('hidden')) return;
+                modal.classList.add('hidden');
+                modal.setAttribute('aria-hidden', 'true');
+                document.body.classList.remove('bm-giving-receipt-open');
+                if (givingReceiptReturnFocus?.isConnected) givingReceiptReturnFocus.focus({ preventScroll: true });
+                givingReceiptReturnFocus = null;
             }
 
             function printGivingReceipt() {
@@ -432,7 +540,7 @@
 
                 let query = window.sbClient
                     .from('transactions')
-                    .select('id, amount, currency, payment_type, payment_method, status, created_at, merchant_reference, pesapal_tracking_id, payer_name, payer_email')
+                    .select('id, church_id, amount, currency, payment_type, payment_method, status, created_at, merchant_reference, pesapal_tracking_id, payer_name, payer_email')
                     .eq('user_id', state.user.id);
 
                 if (state.activeRange.from) {
@@ -460,6 +568,33 @@
                 }
 
                 state.transactions = Array.isArray(data) ? data : [];
+                state.receivingChurchesById = Object.create(null);
+
+                const receivingChurchIds = [...new Set(
+                    state.transactions
+                        .map(row => String(row.church_id || '').trim())
+                        .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+                )];
+
+                if (receivingChurchIds.length) {
+                    // The public directory exposes only the church identity fields
+                    // needed to label a donation receipt. Match by the transaction's church_id.
+                    const { data: churches, error: churchError } = await window.sbClient
+                        .from('church_directory')
+                        .select('id, name')
+                        .in('id', receivingChurchIds);
+
+                    if (churchError) {
+                        console.warn('Unable to resolve receiving church names for Giving History receipts:', churchError);
+                    } else {
+                        (churches || []).forEach(church => {
+                            const churchId = String(church.id || '').trim();
+                            const churchName = String(church.name || '').trim();
+                            if (churchId && churchName) state.receivingChurchesById[churchId] = churchName;
+                        });
+                    }
+                }
+
                 renderHistory(state.transactions);
             }
 
