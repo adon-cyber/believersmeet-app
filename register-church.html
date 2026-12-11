@@ -808,7 +808,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 password.length === 8,
                 /[a-z]/.test(password), /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)
             ];
-            if (!passwordChecks.every(Boolean)) throw new Error('Password must be Exactly 8 characters and include uppercase, lowercase, a number and a special character.');
+            if (!passwordChecks.every(Boolean)) throw new Error('Password must be exactly 8 characters and include uppercase, lowercase, a number and a special character.');
             if (password !== confirm) throw new Error('Your passwords do not match.');
         }
     }
