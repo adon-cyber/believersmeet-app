@@ -528,9 +528,12 @@ document.addEventListener('keydown', function (event) {
             <section class="receipt-print-sheet bg-white text-slate-900 border border-slate-200 rounded-2xl w-full p-5 sm:p-7 shadow-2xl relative" aria-describedby="receipt-note receipt-footer-message">
                 <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
                     <div class="flex items-center gap-3">
-                        <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" class="receipt-brand-logo" width="48" height="48">
-                        <div>
-                            <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
+                        <div class="receipt-brand-mark flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full">
+                            <img id="receipt-church-logo" src="" alt="Receiving church logo" class="receipt-brand-logo hidden" width="48" height="48" referrerpolicy="no-referrer">
+                            <span id="receipt-brand-fallback" class="receipt-brand-fallback" aria-hidden="true">CH</span>
+                        </div>
+                        <div class="min-w-0">
+                            <p id="receipt-brand-name" class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">Receiving church</p>
                             <h2 id="receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
                         </div>
                     </div>
@@ -3367,7 +3370,7 @@ try {
                 if (transactionChurchIds.length) {
                     const { data: receivingChurches, error: churchLookupError } = await window.sbClient
                         .from('churches')
-                        .select('id, name')
+                        .select('id, name, logo_url')
                         .in('id', transactionChurchIds);
 
                     if (churchLookupError) {
@@ -3376,16 +3379,23 @@ try {
                         (receivingChurches || []).forEach(church => {
                             const id = String(church.id || '').trim();
                             const name = String(church.name || '').trim();
-                            if (id && name) receivingChurchesById[id] = name;
+                            if (id && name) receivingChurchesById[id] = {
+                                name,
+                                logo_url: String(church.logo_url || '').trim()
+                            };
                         });
                     }
                 }
 
                 window._financeReceivingChurchesById = receivingChurchesById;
-                window._recentTransactions = transactions.map(tx => ({
-                    ...tx,
-                    receiving_church_name: receivingChurchesById[String(tx.church_id || '').trim()] || ''
-                }));
+                window._recentTransactions = transactions.map(tx => {
+                    const receivingChurch = receivingChurchesById[String(tx.church_id || '').trim()] || {};
+                    return {
+                        ...tx,
+                        receiving_church_name: receivingChurch.name || '',
+                        receiving_church_logo_url: receivingChurch.logo_url || ''
+                    };
+                });
 
                 tbody.innerHTML = transactions.map((tx, index) => {
                     const dateStr = tx.created_at
@@ -3476,10 +3486,9 @@ try {
             const title = completed ? 'Official Giving Receipt' : 'Giving Transaction Record';
             const amount = formatReceiptAmount(tx.amount, tx.currency);
             const transactionChurchId = String(tx.church_id || '').trim();
+            const mappedReceivingChurch = window._financeReceivingChurchesById?.[transactionChurchId] || {};
             const mappedChurchName = String(
-                tx.receiving_church_name ||
-                window._financeReceivingChurchesById?.[transactionChurchId] ||
-                ''
+                tx.receiving_church_name || mappedReceivingChurch.name || ''
             ).trim();
 
             // The receipt must identify the destination recorded on this transaction.
@@ -3496,6 +3505,37 @@ try {
             setReceiptValue('receipt-ref-id', tx.merchant_reference || tx.pesapal_tracking_id || tx.id || 'Unavailable');
             setReceiptValue('receipt-date', tx.created_at ? new Date(tx.created_at).toLocaleString() : 'Date unavailable');
             setReceiptValue('receipt-org', receivingChurchName);
+            setReceiptValue('receipt-brand-name', mappedChurchName || 'Receiving church');
+
+            const receiptLogo = document.getElementById('receipt-church-logo');
+            const receiptLogoFallback = document.getElementById('receipt-brand-fallback');
+            const logoValue = String(tx.receiving_church_logo_url || mappedReceivingChurch.logo_url || '').trim();
+            let verifiedLogoUrl = '';
+            try {
+                const parsedLogoUrl = new URL(logoValue);
+                if (parsedLogoUrl.protocol === 'https:' && !parsedLogoUrl.username && !parsedLogoUrl.password) {
+                    verifiedLogoUrl = parsedLogoUrl.toString();
+                }
+            } catch (_) {}
+
+            if (receiptLogo && receiptLogoFallback) {
+                if (verifiedLogoUrl) {
+                    receiptLogo.src = verifiedLogoUrl;
+                    receiptLogo.classList.remove('hidden');
+                    receiptLogoFallback.classList.add('hidden');
+                    receiptLogo.onerror = () => {
+                        receiptLogo.classList.add('hidden');
+                        receiptLogoFallback.classList.remove('hidden');
+                    };
+                } else {
+                    receiptLogo.removeAttribute('src');
+                    receiptLogo.classList.add('hidden');
+                    receiptLogoFallback.textContent = mappedChurchName
+                        ? mappedChurchName.trim().split(/\\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
+                        : 'CH';
+                    receiptLogoFallback.classList.remove('hidden');
+                }
+            }
             setReceiptValue('receipt-status-text', statusLabel);
             setReceiptValue('receipt-amount-label', completed ? 'Amount received' : 'Transaction amount');
             setReceiptValue('receipt-footer-message', completed ? 'Thank you for your generosity.' : 'This transaction record is not proof of a completed donation.');
