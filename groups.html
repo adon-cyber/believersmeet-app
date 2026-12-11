@@ -299,8 +299,38 @@
     let groupAdminGroupIds = new Set();
     let groupAssignableMembers = [];
     let editingGroupId = null;
-    // Set only after the database confirms church-wide group-management permission.
-    let canManageChurchGroups = false;
+    let membershipStateLoaded = false;
+    let membershipStateError = null;
+
+    function withTimeout(operation, label, timeoutMs = 12000) {
+        let timeoutId;
+        return Promise.race([
+            Promise.resolve(operation),
+            new Promise((_, reject) => {
+                timeoutId = window.setTimeout(
+                    () => reject(new Error(label + ' took too long. Please check your connection and retry.')),
+                    timeoutMs
+                );
+            })
+        ]).finally(() => window.clearTimeout(timeoutId));
+    }
+
+    function renderGroupsLoadError(message) {
+        const container = document.getElementById('groups-container');
+        if (!container) return;
+        container.innerHTML = `
+            <div class="col-span-full rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                </div>
+                <h3 class="mt-3 text-base font-extrabold text-slate-900">Community groups could not load</h3>
+                <p class="mx-auto mt-1 max-w-2xl text-sm leading-6 text-slate-600">${escapeHtml(message || 'A connection problem interrupted the request.')}</p>
+                <button type="button" onclick="loadGroups()" class="bm-btn-primary mt-4 justify-center">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i> Try again
+                </button>
+            </div>
+        `;
+    }
 
     async function initApp() {
         let attempts = 0;
@@ -310,38 +340,54 @@
         }
 
         if (!window.sbClient) {
-            document.getElementById('groups-container').innerHTML = '<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-red-500">Failed to initialize Supabase client.</div>';
+            renderGroupsLoadError('The BelieversMeet connection could not be initialized. Please refresh the page.');
             return;
         }
 
-        const { data: { user } } = await window.sbClient.auth.getUser();
-        if (!user) { window.location.replace('login.html'); return; }
+        const authResult = await withTimeout(
+            window.sbClient.auth.getUser(),
+            'Your sign-in check'
+        );
+        const user = authResult?.data?.user;
+        if (authResult?.error) throw authResult.error;
+        if (!user) {
+            window.location.replace('login.html');
+            return;
+        }
         currentUser = user;
 
-        const { data: profile } = await window.sbClient
-            .from('profiles')
-            .select('*')
-            .eq('id', user.id)
-            .maybeSingle();
-        
-        currentUserProfile = profile;
+        const profileResult = await withTimeout(
+            window.sbClient
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .maybeSingle(),
+            'Your church profile lookup'
+        );
+        if (profileResult.error) throw profileResult.error;
+        if (!profileResult.data) {
+            renderGroupsLoadError('Your account profile could not be found. Please sign in again or contact your church administrator.');
+            return;
+        }
+        currentUserProfile = profileResult.data;
 
-        // Keep the general Admin Console link behavior separate from group-management access.
-        if (profile && (profile.role === 'admin' || profile.role === 'church_admin' || profile.role === 'super_admin')) {
+        if (currentUserProfile.role === 'admin' ||
+            currentUserProfile.role === 'church_admin' ||
+            currentUserProfile.role === 'super_admin') {
             const adminLink = document.getElementById('admin-nav-link');
             if (adminLink) adminLink.classList.remove('hidden');
         }
 
-        // The database is authoritative for group management. A failed or unexpected
-        // permission response keeps management controls hidden (fail closed).
         let canManageError = null;
         try {
-            const { data: canManageResult, error } =
-                await window.sbClient.rpc('can_manage_church_content', {
-                    p_church_id: currentUserProfile?.church_id ?? null
-                });
-            canManageError = error;
-            canManageChurchGroups = !error && canManageResult === true;
+            const permissionResult = await withTimeout(
+                window.sbClient.rpc('can_manage_church_content', {
+                    p_church_id: currentUserProfile.church_id ?? null
+                }),
+                'Your group-management permission check'
+            );
+            canManageError = permissionResult.error;
+            canManageChurchGroups = !permissionResult.error && permissionResult.data === true;
         } catch (permissionCheckError) {
             canManageError = permissionCheckError;
             canManageChurchGroups = false;
@@ -350,17 +396,25 @@
         const adminPanel = document.getElementById('admin-panel');
         if (adminPanel) adminPanel.classList.toggle('hidden', !canManageChurchGroups);
 
+        // Start the public group list immediately. Optional management and membership
+        // requests must never hold the main page on its loading placeholder.
+        initRealtimeSync();
+        void loadGroups();
+
+        fetchUserMemberships().then(() => {
+            void loadGroups();
+        });
+
         if (canManageChurchGroups) {
-            await loadGroupAssignableMembers();
-            populateGroupMemberSelects();
-            await loadChurchGroups(currentUserProfile?.church_id || null);
+            loadGroupAssignableMembers()
+                .then(() => populateGroupMemberSelects())
+                .catch(error => console.error('Group assignment directory could not load:', error));
+
+            loadChurchGroups(currentUserProfile.church_id || null)
+                .catch(error => console.error('Church group management panel could not load:', error));
         } else if (canManageError) {
             console.warn('Group-management permission check failed; hiding management controls:', canManageError);
         }
-
-        await fetchUserMemberships();
-        loadGroups();
-        initRealtimeSync();
     }
 
     async function loadGroupAssignableMembers() {
@@ -426,26 +480,39 @@
             .subscribe();
     }
 
-        async function fetchUserMemberships() {
-        if (!currentUser) return;
+    async function fetchUserMemberships() {
+        membershipStateLoaded = false;
+        membershipStateError = null;
 
-        const { data, error } = await window.sbClient
-            .from('group_members')
-            .select('group_id,status')
-            .eq('user_id', currentUser.id);
-
-        if (error) {
-            console.error('Error fetching memberships:', error);
+        if (!currentUser) {
+            joinedGroupIds = new Set();
+            pendingGroupIds = new Set();
+            membershipStateLoaded = true;
             return;
         }
 
-        joinedGroupIds = new Set(
-            (data || []).filter(m => m.status === 'approved').map(m => m.group_id)
-        );
+        try {
+            const result = await withTimeout(
+                window.sbClient
+                    .from('group_members')
+                    .select('group_id,status')
+                    .eq('user_id', currentUser.id),
+                'Your group membership lookup'
+            );
+            if (result.error) throw result.error;
 
-        pendingGroupIds = new Set(
-            (data || []).filter(m => m.status === 'pending').map(m => m.group_id)
-        );
+            joinedGroupIds = new Set(
+                (result.data || []).filter(m => m.status === 'approved').map(m => m.group_id)
+            );
+            pendingGroupIds = new Set(
+                (result.data || []).filter(m => m.status === 'pending').map(m => m.group_id)
+            );
+        } catch (error) {
+            membershipStateError = error;
+            console.error('Error fetching memberships:', error);
+        } finally {
+            membershipStateLoaded = true;
+        }
     }
 
     async function joinGroup(groupId) {
@@ -494,7 +561,8 @@ async function leaveGroup(groupId) {
 
     async function loadGroups() {
         const container = document.getElementById('groups-container');
-        
+        if (!container) return;
+
         const query = window.sbClient
             .from('groups')
             .select('*')
@@ -502,145 +570,191 @@ async function leaveGroup(groupId) {
 
         if (currentUserProfile?.church_id) {
             query.eq('church_id', currentUserProfile.church_id);
-        }
-
-        const { data: groups, error } = await query;
-
-        if (error) {
-            container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-red-500">Error loading groups: ${escapeHtml(error.message)}</div>`;
+        } else {
+            renderGroupsLoadError('Your profile is not linked to a church. Join or contact your church before viewing its groups.');
             return;
         }
 
-        if (!groups || groups.length === 0) {
-            groupAdminGroupIds = new Set();
-            container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center"><p class="text-slate-600">No cell groups have been established for your church yet.</p></div>`;
-            return;
-        }
+        try {
+            const result = await withTimeout(query, 'The community groups request');
+            if (result.error) throw result.error;
 
-        const isAdmin = canManageChurchGroups;
-        groupAdminGroupIds = new Set(
-            groups
-                .filter(group => group.group_admin_user_id === currentUser?.id)
-                .map(group => group.id)
-        );
-
-        container.innerHTML = (await Promise.all(groups.map(async group => {
-            const statusBadge = group.allow_instant_join
-                ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">● Open (Instant Join)</span>`
-                : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">● Locked (Requires Approval)</span>`;
-
-            const isMember = joinedGroupIds.has(group.id);
-            const isPending = pendingGroupIds.has(group.id);
-            const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
-            const canManageGroup = isAdmin;
-            const canEnterGroup = isMember || canManageGroup;
-            const canViewRoster = canEnterGroup || isGroupAdmin;
-
-            let dynamicActionRow = "";
-
-            if (isAdmin) {
-                dynamicActionRow = `
-                    <div class="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                        <button onclick="openEditGroupModal('${group.id}')" class="bm-btn-secondary min-h-10 flex-1 text-xs">✏️ Edit</button>
-                        <button onclick="deleteGroup('${group.id}')" class="min-h-10 flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100">🗑️ Delete</button>
-                    </div>
-                `;
-            }
-
-            if (canEnterGroup) {
-                dynamicActionRow += `
-                    <div class="pt-3 flex flex-col gap-2 ${isAdmin ? '' : 'pt-4 border-t border-gray-100 mt-4'}">
-                        <a href="group-chat.html?groupId=${group.id}" class="bm-btn-primary w-full text-sm">
-                            <span>💬 Enter Group Chat</span>
-                        </a>
-                        ${isMember ? `
-                            <button onclick="leaveGroup('${group.id}')" class="bm-btn-secondary w-full text-xs">Leave Group</button>
-                        ` : ''}
-                    </div>
-                `;
-            } else if (isPending) {
-                dynamicActionRow += `
-                    <div class="pt-3 ${isAdmin ? '' : 'pt-4 border-t border-gray-100 mt-4'}">
-                        <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-sm font-bold text-amber-800">Request Pending</div>
-                        <button onclick="leaveGroup('${group.id}')" class="bm-btn-secondary mt-2 w-full text-xs">Cancel Request</button>
-                    </div>
-                `;
-            } else if (isGroupAdmin) {
-                dynamicActionRow += `
-                    <div class="pt-3 border-t border-blue-100 mt-4">
-                        <p class="text-xs font-semibold text-blue-800">You are the appointed Group Admin for this group.</p>
-                    </div>
-                `;
-            } else {
-                dynamicActionRow += `
-                    <div class="pt-3 ${isAdmin ? '' : 'pt-4 border-t border-gray-100 mt-4'}">
-                        <button onclick="joinGroup('${group.id}')" class="bm-btn-primary w-full text-sm">
-                            <span>✨ Join Group</span>
-                        </button>
-                    </div>
-                `;
-            }
-
-            if (isGroupAdmin && !isAdmin) {
-                dynamicActionRow += await renderGroupAdminRequests(group.id);
-            }
-
-            let membersHtml = '<p class="text-xs italic text-slate-500">Member list is available to approved members and group managers.</p>';
-
-            if (canViewRoster) {
-                const { data: roster, error: rosterError } =
-                    await window.sbClient.rpc('get_group_member_roster', {
-                        p_group_id: group.id
-                    });
-
-                if (rosterError) {
-                    console.error('Could not load group roster:', rosterError);
-                    membersHtml = '<p class="text-xs text-red-600">Unable to load group members.</p>';
-                } else if (roster && roster.length > 0) {
-                    membersHtml = roster.map(member => {
-                        const avatar = member.avatar_url || 'images/BELIEVERS.LOGO.png';
-                        const name = member.full_name || member.display_name || 'Fellowship Member';
-
-                        return `
-                            <div class="flex items-center justify-between text-xs py-1 px-2 bg-blue-50 rounded-lg">
-                                <div class="flex items-center space-x-2">
-                                    <img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" class="w-6 h-6 rounded-full object-cover">
-                                    <span class="font-semibold text-slate-800">${escapeHtml(name)}</span>
-                                </div>
-                                <span class="text-[10px] font-semibold text-blue-700">Member</span>
-                            </div>
-                        `;
-                    }).join('');
-                } else {
-                    membersHtml = '<p class="text-xs italic text-slate-500">No approved members in this group yet.</p>';
-                }
-            }
-
-            return `
-                <div class="bm-group-card flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
-                    <div class="space-y-3">
-                        <div>${statusBadge}</div>
-                        <h3 class="text-lg font-extrabold tracking-tight text-slate-900">${escapeHtml(group.name)}</h3>
-                        <div class="space-y-2 text-sm text-slate-600">
-                            <div class="flex items-center gap-2"><span>📍</span><span>${escapeHtml(group.location || 'Location not set')}</span></div>
-                            <div class="flex items-center gap-2"><span>🕒</span><span>${escapeHtml(group.meeting_time || 'Meeting time not set')}</span></div>
-                            <div class="flex items-center gap-2"><span>👤</span><span>Led by ${escapeHtml(group.leader_name || 'Not specified')}</span></div>
+            const groups = Array.isArray(result.data) ? result.data : [];
+            if (groups.length === 0) {
+                groupAdminGroupIds = new Set();
+                container.innerHTML = `
+                    <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center">
+                        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                            <i class="fas fa-people-group text-xl" aria-hidden="true"></i>
                         </div>
-                        ${canViewRoster ? `
-                            <div class="mt-4 border-t border-slate-100 pt-4">
-                                <h4 class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
-                                    <i class="fas fa-users text-blue-600"></i> Group Members
-                                </h4>
-                                <div class="space-y-2 max-h-40 overflow-y-auto pr-1">
-                                    ${membersHtml}
-                                </div>
-                            </div>
-                        ` : ''}
+                        <h3 class="mt-3 text-base font-extrabold text-slate-900">No groups yet</h3>
+                        <p class="mt-1 text-sm text-slate-600">Your church has not established any community groups yet.</p>
                     </div>
-                    ${dynamicActionRow}
-                </div>
-            `;
-        }))).join('');
+                `;
+                return;
+            }
+
+            const isAdmin = canManageChurchGroups;
+            groupAdminGroupIds = new Set(
+                groups
+                    .filter(group => group.group_admin_user_id === currentUser?.id)
+                    .map(group => group.id)
+            );
+
+            container.innerHTML = groups.map(group => {
+                const statusBadge = group.allow_instant_join
+                    ? '<span class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-800">● Open (Instant Join)</span>'
+                    : '<span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">● Locked (Requires Approval)</span>';
+
+                const isMember = joinedGroupIds.has(group.id);
+                const isPending = pendingGroupIds.has(group.id);
+                const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
+                const canEnterGroup = isMember || isAdmin;
+                const canViewRoster = canEnterGroup || isGroupAdmin;
+
+                let dynamicActionRow = '';
+
+                if (isAdmin) {
+                    dynamicActionRow = `
+                        <div class="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                            <button onclick="openEditGroupModal('${group.id}')" class="bm-btn-secondary min-h-10 flex-1 text-xs">✏️ Edit</button>
+                            <button onclick="deleteGroup('${group.id}')" class="min-h-10 flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100">🗑️ Delete</button>
+                        </div>
+                    `;
+                }
+
+                if (!membershipStateLoaded && !isAdmin && !isGroupAdmin) {
+                    dynamicActionRow += '<p class="mt-4 border-t border-slate-100 pt-3 text-center text-xs text-slate-500">Checking your membership status…</p>';
+                } else if (membershipStateError && !isAdmin && !isGroupAdmin) {
+                    dynamicActionRow += '<div class="mt-4 border-t border-slate-100 pt-3 text-xs text-amber-800">Membership status could not be checked. <button type="button" onclick="refreshGroupMemberships()" class="font-bold underline">Retry</button></div>';
+                } else if (canEnterGroup) {
+                    dynamicActionRow += `
+                        <div class="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
+                            <a href="group-chat.html?groupId=${group.id}" class="bm-btn-primary w-full text-sm">
+                                <span>💬 Enter Group Chat</span>
+                            </a>
+                            ${isMember ? `<button onclick="leaveGroup('${group.id}')" class="bm-btn-secondary w-full text-xs">Leave Group</button>` : ''}
+                        </div>
+                    `;
+                } else if (isPending) {
+                    dynamicActionRow += `
+                        <div class="mt-4 border-t border-slate-100 pt-3">
+                            <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-sm font-bold text-amber-800">Request Pending</div>
+                            <button onclick="leaveGroup('${group.id}')" class="bm-btn-secondary mt-2 w-full text-xs">Cancel Request</button>
+                        </div>
+                    `;
+                } else if (isGroupAdmin) {
+                    dynamicActionRow += '<div class="mt-4 border-t border-blue-100 pt-3"><p class="text-xs font-semibold text-blue-800">You are the appointed Group Admin for this group.</p></div>';
+                } else {
+                    dynamicActionRow += `
+                        <div class="mt-4 border-t border-slate-100 pt-3">
+                            <button onclick="joinGroup('${group.id}')" class="bm-btn-primary w-full text-sm"><span>✨ Join Group</span></button>
+                        </div>
+                    `;
+                }
+
+                const adminRequestsPanel = isGroupAdmin && !isAdmin
+                    ? `<div id="group-admin-requests-${group.id}" class="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs text-blue-800">Loading membership requests…</div>`
+                    : '';
+
+                const rosterPanel = canViewRoster
+                    ? `
+                        <div class="mt-4 border-t border-slate-100 pt-4">
+                            <h4 class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                                <i class="fas fa-users text-blue-600" aria-hidden="true"></i> Group Members
+                            </h4>
+                            <div id="group-roster-${group.id}" class="max-h-40 space-y-2 overflow-y-auto pr-1">
+                                <p class="text-xs italic text-slate-500">Loading approved members…</p>
+                            </div>
+                        </div>
+                    `
+                    : '';
+
+                return `
+                    <div class="bm-group-card flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+                        <div class="space-y-3">
+                            <div>${statusBadge}</div>
+                            <h3 class="text-lg font-extrabold tracking-tight text-slate-900">${escapeHtml(group.name)}</h3>
+                            <div class="space-y-2 text-sm text-slate-600">
+                                <div class="flex items-center gap-2"><span>📍</span><span>${escapeHtml(group.location || 'Location not set')}</span></div>
+                                <div class="flex items-center gap-2"><span>🕒</span><span>${escapeHtml(group.meeting_time || 'Meeting time not set')}</span></div>
+                                <div class="flex items-center gap-2"><span>👤</span><span>Led by ${escapeHtml(group.leader_name || 'Not specified')}</span></div>
+                            </div>
+                            ${rosterPanel}
+                        </div>
+                        ${dynamicActionRow}
+                        ${adminRequestsPanel}
+                    </div>
+                `;
+            }).join('');
+
+            // Secondary panels load after the group cards are already visible.
+            groups.forEach(group => {
+                const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
+                const canViewRoster = joinedGroupIds.has(group.id) || canManageChurchGroups || isGroupAdmin;
+                if (canViewRoster) void loadGroupRoster(group.id);
+                if (isGroupAdmin && !canManageChurchGroups) void loadGroupAdminRequestsPanel(group.id);
+            });
+        } catch (error) {
+            console.error('Community groups failed to load:', error);
+            renderGroupsLoadError(error.message || 'The community groups request failed.');
+        }
+    }
+
+    async function refreshGroupMemberships() {
+        await fetchUserMemberships();
+        await loadGroups();
+    }
+
+    async function loadGroupRoster(groupId) {
+        const target = document.getElementById('group-roster-' + groupId);
+        if (!target) return;
+
+        try {
+            const result = await withTimeout(
+                window.sbClient.rpc('get_group_member_roster', { p_group_id: groupId }),
+                'The group member list request'
+            );
+            if (result.error) throw result.error;
+
+            const roster = Array.isArray(result.data) ? result.data : [];
+            if (roster.length === 0) {
+                target.innerHTML = '<p class="text-xs italic text-slate-500">No approved members in this group yet.</p>';
+                return;
+            }
+
+            target.innerHTML = roster.map(member => {
+                const avatar = escapeHtml(member.avatar_url || 'images/BELIEVERS.LOGO.png');
+                const name = escapeHtml(member.full_name || member.display_name || 'Fellowship Member');
+                return `
+                    <div class="flex items-center justify-between rounded-lg bg-blue-50 px-2 py-1 text-xs">
+                        <div class="flex items-center space-x-2">
+                            <img src="${avatar}" alt="${name}" class="h-6 w-6 rounded-full object-cover">
+                            <span class="font-semibold text-slate-800">${name}</span>
+                        </div>
+                        <span class="text-[10px] font-semibold text-blue-700">Member</span>
+                    </div>
+                `;
+            }).join('');
+        } catch (error) {
+            console.error('Could not load group roster:', error);
+            target.innerHTML = '<p class="text-xs text-amber-700">The member list is temporarily unavailable. <button type="button" onclick="loadGroupRoster(\'' + groupId + '\')" class="font-bold underline">Retry</button></p>';
+        }
+    }
+
+    async function loadGroupAdminRequestsPanel(groupId) {
+        const target = document.getElementById('group-admin-requests-' + groupId);
+        if (!target) return;
+
+        try {
+            target.innerHTML = await withTimeout(
+                renderGroupAdminRequests(groupId),
+                'The Group Admin requests list'
+            );
+        } catch (error) {
+            console.error('Could not load Group Admin requests:', error);
+            target.innerHTML = '<p class="text-xs text-amber-800">Membership requests are temporarily unavailable. <button type="button" onclick="loadGroupAdminRequestsPanel(\'' + groupId + '\')" class="font-bold underline">Retry</button></p>';
+        }
     }
 
     async function renderGroupAdminRequests(groupId) {
@@ -1060,7 +1174,10 @@ async function leaveGroup(groupId) {
         window.location.replace('login.html'); 
     }
 
-    initApp();
+    initApp().catch(error => {
+        console.error('Small Groups initialization failed:', error);
+        renderGroupsLoadError(error.message || 'The Small Groups page could not initialize.');
+    });
 </script>
   <script src="js/notifications.js"></script>
 <script src="js/go-back.js"></script>
