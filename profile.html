@@ -337,7 +337,7 @@ document.addEventListener('keydown', function (event) {
             // Fetch logged in user profile
             const { data: profile, error: profError } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name)')
+                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
                 .eq('id', user.id)
                 .maybeSingle();
 
@@ -374,6 +374,13 @@ document.addEventListener('keydown', function (event) {
 
                 const nameLabel = document.getElementById('prof-name-label');
                 if (isChurchAdmin) {
+                    const linkedChurch = Array.isArray(loggedInUserProfile.churches)
+                        ? loggedInUserProfile.churches[0]
+                        : loggedInUserProfile.churches;
+                    // Prefer the authoritative church record even before the
+                    // profile backfill migration has run in the Preview database.
+                    if (linkedChurch?.name) nameInput.value = linkedChurch.name;
+                    if (linkedChurch?.logo_url) setProfileAvatarPreview(linkedChurch.logo_url);
                     if (nameLabel) nameLabel.textContent = 'Church Profile Name';
                     document.getElementById('profile-page-heading').textContent = 'Church Profile';
                     document.querySelector('#profile-settings-section h2').innerHTML = '<i class="fas fa-church text-blue-600"></i> Church Profile Settings';
