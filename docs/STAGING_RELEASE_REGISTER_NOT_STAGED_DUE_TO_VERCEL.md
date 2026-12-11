@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
 **Application-code head:** `5b0c57b35b7390b71154a20143b01afc5779fa5a`  
-**Current review branch head:** `5b4080f6d350b6c5e00dc46c260efd2c4d5bb2c6`  
+**Current review branch head:** `c68e7bdd5c7f67f041365ba9eb4cbe7f78bb5eab`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -26,7 +26,8 @@ This deployment includes the guest-session/duplicate-email corrections and the f
 
 The current application-code head is `5b0c57b` (six-digit OTP verification with corrected validation, login email normalization and the two-session notice). **A new Preview deployment was requested for branch commit `e3ff77a` and rejected with HTTP 402 `payment_required`, resource `api-deployments-free-per-day`; the API reported more than 100 deployments and a 24-hour retry window.** The current review branch head is `5b4080f`; its later commit updates the release register only. No billing, plan, project security or deployment settings were changed. The Staging database session-cap migration is already applied independently of the web deployment.
 
-- **GitHub Actions workflow #427:** passed on current branch head `5b4080f`; **254 tests passed, 0 failed**, including corrected OTP validation and the ordinary-member auto-confirmation assertion.
+- **GitHub Actions workflow #427:** passed on application-code commit `5b4080f`; **254 tests passed, 0 failed**, including corrected OTP validation and the ordinary-member auto-confirmation assertion.
+- **GitHub Actions workflow #430:** passed on current documentation branch head `c68e7bb`; **254 tests passed, 0 failed**.
 - **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
 
 The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
