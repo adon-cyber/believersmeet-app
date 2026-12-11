@@ -333,6 +333,8 @@
                 };
                 const result = await state.client.rpc('create_accounting_account', payload);
                 if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
                 message('Chart-of-accounts entry created and recorded in the accounting audit log.', 'success');
             } else if (action === 'fund') {
                 if (!can('accounting.funds.manage')) throw new Error('You do not have permission to manage church funds.');
@@ -353,6 +355,8 @@
                     p_designation_date: designationDate || null
                 });
                 if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
                 message('Accounting fund created and recorded in the accounting audit log.', 'success');
             } else if (action === 'initialize') {
                 if (!can('accounting.settings.manage')) throw new Error('Only a Finance Administrator with accounting.settings.manage can initialize this church.');
@@ -372,6 +376,8 @@
                     p_fiscal_year_start_month: month
                 });
                 if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
                 message('Accounting initialized. ' + Number(result.data?.accounts_created || 0) + ' starter accounts and ' + Number(result.data?.periods_created || 0) + ' monthly periods created.', 'success');
             } else if (action === 'timezone') {
                 if (!can('accounting.settings.manage') || !state.settings?.functional_currency) throw new Error('You do not have permission to update accounting settings.');
@@ -384,6 +390,8 @@
                     p_timezone_name: timezone
                 });
                 if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
                 message('Church accounting time zone updated and audited.', 'success');
             }
             form.reset();
