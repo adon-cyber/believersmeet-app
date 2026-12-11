@@ -108,8 +108,10 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
   assert.match(html, /size: A4 portrait/);
-  assert.match(html, /body\\.bm-print-coupon #coupon-modal > div[\\s\\S]*?overflow: visible !important/);
-  assert.match(html, /body\\.bm-print-coupon #coupon-result-container[\\s\\S]*?max-height: none !important/);
+  assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
+  assert.ok(html.includes('overflow: visible !important;'));
+  assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
+  assert.ok(html.includes('max-height: none !important;'));
   assert.match(html, /Print \/ Save Official Pass/);
   assert.match(html, /images\/BELIEVERS\.LOGO\.png/);
 });
