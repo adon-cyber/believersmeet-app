@@ -97,7 +97,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push(can('accounting.settings.read')
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled')
                 .eq('church_id', state.churchId).maybeSingle()
