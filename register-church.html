@@ -1146,10 +1146,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             validateLogoFile(file);
             const reader = new FileReader();
             reader.onload = (loadEvent) => {
-                updateChurchAdminIdentityPreview();
                 $('logo-preview-img').src = loadEvent.target.result;
                 $('logo-preview-img').classList.remove('hidden');
                 $('logo-placeholder').classList.add('hidden');
+                updateChurchAdminIdentityPreview();
             };
             reader.onerror = () => showError('The selected logo could not be read. Please choose the image again.');
             reader.readAsDataURL(file);
