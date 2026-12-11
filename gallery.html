@@ -190,7 +190,7 @@
                     <!-- Static Placeholder Item 2 -->
                     <div class="bg-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden border border-gray-200 flex flex-col group">
                         <div class="relative overflow-hidden w-full h-64 bg-gray-100">
-                            <img src="images/BELIEVERS.LOGO.png" alt="Believers Logo & Fellowship" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 bg-blue-50 p-8">
+                            <img data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="Church logo" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500 bg-blue-50 p-8">
 
                             <!-- Floating badge -->
                             <div class="absolute top-3 right-3 bg-blue-600/95 backdrop-blur-md text-white text-xs font-medium px-3 py-1 rounded-full shadow-lg flex items-center space-x-1 z-10">
@@ -200,7 +200,7 @@
 
                             <!-- Caption overlay on hover -->
                             <div class="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-10 flex items-end">
-                                <p class="text-white text-base font-semibold line-clamp-2 drop-shadow-md mb-1">BelieversMeet Identity</p>
+                                <p data-bm-church-name class="text-white text-base font-semibold line-clamp-2 drop-shadow-md mb-1">Church Identity</p>
                             </div>
                         </div>
                         <div class="p-5 flex items-center justify-between bg-white border-t border-gray-100">
@@ -209,7 +209,7 @@
                                     B
                                 </div>
                                 <div>
-                                    <h3 class="font-medium text-gray-900 text-sm">Believers Fellowship</h3>
+                                    <h3 data-bm-church-name class="font-medium text-gray-900 text-sm">Our Church</h3>
                                     <p class="text-xs text-gray-500 flex items-center mt-0.5">
                                         <i class="far fa-calendar-alt mr-1 text-blue-600"></i> United in Faith
                                     </p>
@@ -506,7 +506,7 @@
 
         document.addEventListener('DOMContentLoaded', initGallery);
     </script>
-    <script src="js/church-branding.js"></script>
+    <script src="js/church-branding.js?v=20261211-church-brand-v2"></script>
     <script src="js/notifications.js"></script>
 <script src="js/go-back.js"></script>
 </body>
