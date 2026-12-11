@@ -58,7 +58,7 @@ test('Giving History receipts resolve the church linked to the donation transact
 
     assert.ok(loader.includes("select('id, church_id, amount"));
     assert.ok(loader.includes(".from('church_directory')"));
-    assert.ok(loader.includes(".select('id, name')"));
+    assert.ok(loader.includes(".select('id, name, logo_url')"));
     assert.ok(loader.includes(".in('id', receivingChurchIds)"));
     assert.ok(history.includes('Receiving church</dt>'));
     assert.ok(history.includes('state.receivingChurchesById[receivingChurchId]'));
