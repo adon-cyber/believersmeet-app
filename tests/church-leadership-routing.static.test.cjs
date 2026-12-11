@@ -90,14 +90,17 @@ test('the public leadership board can list only verified appointed Pastors and D
 
 test('Pastor and Deacon inbox uses the scoped RPC, not broad request-table reads', () => {
   const page = read('leadership-inbox.html');
+  const controller = read('js/leadership-inbox.js');
   const migration = read('supabase/migrations/20261209080507_church_pastor_deacon_request_routing.sql');
-  assert.match(page, /get_my_leadership_inbox/);
-  assert.match(page, /update_my_leadership_request_status/);
-  assert.match(page, /only requests assigned to you within your own church/i);
+  assert.match(page, /js\/leadership-inbox\.js/);
+  assert.match(controller, /get_my_leadership_inbox/);
+  assert.match(controller, /get_my_leadership_inbox_counts/);
+  assert.match(controller, /update_my_leadership_request_status/);
+  assert.match(page, /only records assigned to your account within your own church/i);
   assert.match(migration, /RETURNS TABLE \([\s\S]*assignment_id uuid[\s\S]*is_private boolean/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_my_leadership_inbox/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_leadership_inbox/);
-  assert.doesNotMatch(page, /\.from\('conversion_requests'\)|\.from\('prayer_requests'\)|\.from\('counseling_appointments'\)/);
+  assert.doesNotMatch(controller, /\.from\('conversion_requests'\)|\.from\('prayer_requests'\)|\.from\('counseling_appointments'\)/);
 });
 
 test('assigned Pastors can approve or decline their own counseling appointments', () => {
@@ -125,14 +128,14 @@ test('routing changes are audited and newly assigned users receive a minimal not
   assert.match(migration, /Notification text intentionally\s+-- omits counseling\/prayer content/);
 });
 
-test('new leadership pages contain syntactically valid inline JavaScript', () => {
+test('leadership routing inline and Leadership Inbox external controllers parse', () => {
   const vm = require('node:vm');
-  for (const file of ['leadership-routing.html', 'leadership-inbox.html']) {
-    const html = read(file);
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
-    assert.ok(scripts.length > 0, file + ' should contain an inline page controller');
-    for (const match of scripts) assert.doesNotThrow(() => new vm.Script(match[1]), file + ' inline script should parse');
-  }
+  const routing = read('leadership-routing.html');
+  const scripts = [...routing.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length > 0, 'leadership-routing.html should contain its inline controller');
+  for (const match of scripts) assert.doesNotThrow(() => new vm.Script(match[1]), 'leadership-routing inline script should parse');
+  assert.match(read('leadership-inbox.html'), /js\/leadership-inbox\.js/);
+  assert.doesNotThrow(() => new vm.Script(read('js/leadership-inbox.js')), 'Leadership Inbox controller should parse');
 });
 
 test('workspace navigation exposes leadership tools only to the relevant roles', () => {
