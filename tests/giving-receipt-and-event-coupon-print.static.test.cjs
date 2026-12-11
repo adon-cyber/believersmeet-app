@@ -92,7 +92,9 @@ test('printed coupon uses BelieversMeet branding and only real event and admissi
     const renderer = events.slice(start, end);
 
     for (const field of [
-        'images/BELIEVERS.LOGO.png',
+        'safeCouponLogoUrl(evt.church_logo_url)',
+        'churchMark',
+        'OFFICIAL CHURCH EVENT',
         'const hasFreeCoupon = isFree && couponCode.length > 0',
         'OFFICIAL ENTRY PASS',
         'REGISTRATION ONLY',
@@ -108,6 +110,8 @@ test('printed coupon uses BelieversMeet branding and only real event and admissi
         assert.ok(renderer.includes(field), 'coupon renderer must include ' + field);
     }
 
+    assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
+    assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
     assert.ok(renderer.includes('Attendee name not recorded'));
     assert.ok(renderer.includes('Attendee email not recorded'));
     assert.ok(renderer.includes('Venue to be confirmed'));
