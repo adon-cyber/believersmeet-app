@@ -614,6 +614,19 @@
             background: linear-gradient(115deg, #0f172a 0%, #173777 60%, #1d4ed8 100%);
         }
         .bm-events-page .bm-ticket-brand { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+        .bm-events-page .bm-ticket-brand-fallback {
+            display: grid;
+            flex: 0 0 46px;
+            width: 46px;
+            height: 46px;
+            place-items: center;
+            color: #1e3a8a;
+            background: #ffffff;
+            border: 1px solid rgba(255,255,255,.65);
+            border-radius: 50%;
+            font-size: 1.1rem;
+        }
+
         .bm-events-page .bm-ticket-brand img {
             display: block; flex: 0 0 46px; width: 46px; height: 46px; padding: 2px;
             object-fit: contain; background: #ffffff; border: 1px solid rgba(255,255,255,.65); border-radius: 50%;
@@ -3251,11 +3264,96 @@ function printEventCoupon(index) {
     }
 }
 
+function safeCouponLogoUrl(value) {
+    const candidate = String(value || '').trim();
+    if (!candidate) return '';
+    try {
+        const parsed = new URL(candidate);
+        return parsed.protocol === 'https:' && !parsed.username && !parsed.password
+            ? parsed.toString()
+            : '';
+    } catch (_) {
+        return '';
+    }
+}
+
+async function enrichCouponChurchBranding(registrations) {
+    const records = Array.isArray(registrations) ? registrations : [];
+    if (!records.length || !window.sbClient) return records;
+
+    const eventIds = [...new Set(records.map(record =>
+        String(record?.events?.id || record?.event_id || '').trim()
+    ).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
+
+    const eventChurchIds = new Map();
+    const missingEventIds = eventIds.filter(eventId =>
+        !records.some(record =>
+            String(record?.events?.id || record?.event_id || '').trim() === eventId
+            && record?.events?.church_id
+        )
+    );
+
+    if (missingEventIds.length) {
+        const { data: eventRows, error: eventError } = await window.sbClient
+            .from('events')
+            .select('id, church_id')
+            .in('id', missingEventIds);
+        if (eventError) {
+            console.warn('[events] event church identity lookup was unavailable:', eventError);
+        } else {
+            (eventRows || []).forEach(eventRow => {
+                if (eventRow?.id && eventRow?.church_id) eventChurchIds.set(eventRow.id, eventRow.church_id);
+            });
+        }
+    }
+
+    const churchIds = [...new Set(records.map(record => {
+        const event = record?.events || {};
+        return String(event.church_id || eventChurchIds.get(event.id || record.event_id) || '').trim();
+    }).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
+
+    const churchesById = new Map();
+    if (churchIds.length) {
+        const { data: churches, error: churchError } = await window.sbClient
+            .from('church_directory')
+            .select('id, name, logo_url')
+            .in('id', churchIds);
+        if (churchError) {
+            console.warn('[events] church logo lookup was unavailable:', churchError);
+        } else {
+            (churches || []).forEach(church => churchesById.set(church.id, church));
+        }
+    }
+
+    return records.map(record => {
+        const event = record?.events || {};
+        const churchId = event.church_id || eventChurchIds.get(event.id || record.event_id) || '';
+        const church = churchesById.get(churchId) || {};
+        const churchName = String(event.church_name || event.churches?.name || church.name || '').trim();
+        const churchLogoUrl = safeCouponLogoUrl(
+            event.church_logo_url ||
+            event.churches?.logo_url ||
+            church.logo_url
+        );
+
+        return {
+            ...record,
+            events: {
+                ...event,
+                church_id: churchId,
+                church_name: churchName,
+                church_logo_url: churchLogoUrl
+            }
+        };
+    });
+}
+
 async function renderCouponCards(regList) {
     const container = document.getElementById('coupon-result-container');
     if (!container) return;
 
-    const records = await Promise.all((Array.isArray(regList) ? regList : []).map(async reg => ({
+    const brandedRecords = await enrichCouponChurchBranding(regList);
+    const records = await Promise.all(brandedRecords.map(async reg => ({
         ...reg,
         resolvedPhotoUrl: await resolveAttendeePhotoUrl(reg.photo_url)
     })));
@@ -3280,12 +3378,11 @@ async function renderCouponCards(regList) {
         const attendeeName = reg.attendee_name || 'Attendee name not recorded';
         const attendeeEmail = reg.attendee_email || 'Attendee email not recorded';
         const venue = evt.location || 'Venue to be confirmed';
-        const organizer = String(
-            evt.church_name ||
-            evt.churches?.name ||
-            (Array.isArray(evt.churches) ? evt.churches[0]?.name : '') ||
-            ''
-        ).trim();
+        const churchName = String(evt.church_name || '').trim() || 'Church organiser';
+        const churchLogoUrl = safeCouponLogoUrl(evt.church_logo_url);
+        const churchMark = churchLogoUrl
+            ? `<img src="${escapeHtml(churchLogoUrl)}" alt="${escapeHtml(churchName)} logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">`
+            : `<span class="bm-ticket-brand-fallback" aria-label="${escapeHtml(churchName)}"><i class="fas fa-church" aria-hidden="true"></i></span>`;
 
         return `
             <article
@@ -3296,10 +3393,10 @@ async function renderCouponCards(regList) {
             >
                 <header class="bm-ticket-header">
                     <div class="bm-ticket-brand">
-                        <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet" width="48" height="48">
+                        ${churchMark}
                         <div class="bm-ticket-brand-copy">
-                            <strong>BelieversMeet</strong>
-                            <span>Faith • Community • Connection</span>
+                            <strong>${escapeHtml(churchName)}</strong>
+                            <span>OFFICIAL CHURCH EVENT</span>
                         </div>
                     </div>
                     <div class="bm-ticket-header-status">
@@ -3313,7 +3410,6 @@ async function renderCouponCards(regList) {
                 <div class="bm-ticket-title-band">
                     <span class="bm-ticket-eyebrow">EVENT ADMISSION</span>
                     <h3>${escapeHtml(evt.title || 'Church Event')}</h3>
-                    ${organizer ? `<p class="bm-ticket-organizer">Presented by ${escapeHtml(organizer)}</p>` : ''}
                 </div>
 
                 <div class="bm-ticket-main">
@@ -3362,9 +3458,9 @@ async function renderCouponCards(regList) {
                 <footer class="bm-ticket-footer">
                     <div>
                         <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
-                        <span>${hasFreeCoupon ? 'One issued coupon is verified by the event team.' : 'This document is not valid for event entry.'}</span>
+                        <span>${hasFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : 'This document is not valid for event entry.'}</span>
                     </div>
-                    <span class="bm-ticket-footer-brand">BELIEVERSMEET EVENTS</span>
+                    <span class="bm-ticket-footer-brand">${escapeHtml(churchName)}</span>
                 </footer>
 
                 <div class="bm-ticket-print-actions no-print">
