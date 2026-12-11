@@ -481,3 +481,337 @@ body.bm-admin-workspace-page main :is(.bm-dashboard-card, .bm-card) button .text
 body.bm-admin-workspace-page main :is(.bg-slate-900, .bg-slate-900\/80, .bg-slate-900\/70) :is(button, a).text-white {
     color: #fff !important;
 }
+
+/* -------------------------------------------------------------------------
+   Event Registrations — explicit light-card treatment and readable actions.
+   ------------------------------------------------------------------------- */
+body.bm-admin-console #registrations-management-section {
+    gap: 1.5rem !important;
+}
+
+.bm-admin-console .bm-admin-event-panel {
+    min-width: 0;
+    padding: clamp(1.15rem, 2vw, 1.75rem) !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 1.15rem !important;
+    box-shadow: 0 5px 18px rgba(15, 23, 42, .055) !important;
+    backdrop-filter: none !important;
+}
+
+.bm-admin-console .bm-admin-event-panel h3,
+.bm-admin-console .bm-admin-event-panel h4 {
+    color: #1f2937 !important;
+    line-height: 1.35;
+}
+
+.bm-admin-console .bm-admin-event-panel h3 i {
+    color: #2563eb !important;
+}
+
+.bm-admin-console .bm-admin-event-panel > div > div > p,
+.bm-admin-console .bm-admin-event-panel .text-slate-400,
+.bm-admin-console .bm-admin-event-panel .text-slate-500 {
+    color: #64748b !important;
+}
+
+.bm-admin-console .bm-admin-section-action {
+    min-height: 40px;
+    padding: .6rem .9rem !important;
+    color: #1d4ed8 !important;
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: .75rem !important;
+    box-shadow: none !important;
+    font-size: .78rem !important;
+    font-weight: 750 !important;
+    white-space: nowrap;
+}
+
+.bm-admin-console .bm-admin-section-action:hover:not(:disabled) {
+    color: #1e40af !important;
+    background: #dbeafe !important;
+    border-color: #93c5fd !important;
+}
+
+.bm-admin-console .bm-admin-section-action:disabled,
+.bm-admin-console .bm-admin-section-action[aria-disabled="true"] {
+    color: #475569 !important;
+    background: #e2e8f0 !important;
+    border-color: #cbd5e1 !important;
+    opacity: 1 !important;
+    cursor: not-allowed;
+}
+
+.bm-admin-console .bm-admin-event-card {
+    display: flex;
+    min-width: 0;
+    min-height: 184px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.2rem;
+    color: #1f2937;
+    text-align: left;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .045);
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.bm-admin-console .bm-admin-event-card:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 10px 22px rgba(37, 99, 235, .09);
+    transform: translateY(-1px);
+}
+
+.bm-admin-console .bm-admin-event-card:focus-visible {
+    outline: 3px solid #2563eb !important;
+    outline-offset: 3px !important;
+}
+
+.bm-admin-console .bm-admin-event-card.is-selected {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12), 0 8px 20px rgba(37, 99, 235, .08);
+}
+
+.bm-admin-console .bm-admin-event-card-main,
+.bm-admin-console .bm-admin-event-card-heading {
+    min-width: 0;
+}
+
+.bm-admin-console .bm-admin-event-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .85rem;
+}
+
+.bm-admin-console .bm-admin-event-card-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    color: #1f2937 !important;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.4;
+    letter-spacing: -.015em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.bm-admin-console .bm-admin-event-status {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.bm-admin-console .bm-admin-event-status.is-upcoming {
+    color: #1e40af !important;
+    background: #dbeafe !important;
+    border-color: #93c5fd !important;
+}
+
+.bm-admin-console .bm-admin-event-status.is-past {
+    color: #475569 !important;
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+}
+
+.bm-admin-console .bm-admin-event-card-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    margin: .45rem 0;
+    color: #64748b !important;
+    font-size: .82rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.bm-admin-console .bm-admin-event-card-meta i {
+    width: 1rem;
+    flex: 0 0 1rem;
+    margin-top: .12rem;
+    color: #2563eb !important;
+    text-align: center;
+}
+
+.bm-admin-console .bm-admin-event-card-meta .fa-church {
+    color: #4f46e5 !important;
+}
+
+.bm-admin-console .bm-admin-event-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-width: 0;
+    padding-top: .85rem;
+    border-top: 1px solid #e2e8f0;
+    font-size: .8rem;
+    font-weight: 750;
+}
+
+.bm-admin-console .bm-admin-event-registered {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    min-width: 0;
+    color: #334155 !important;
+}
+
+.bm-admin-console .bm-admin-event-registered i {
+    color: #2563eb !important;
+}
+
+.bm-admin-console .bm-admin-event-roster-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    color: #1d4ed8 !important;
+    white-space: nowrap;
+}
+
+.bm-admin-console .bm-admin-event-card:hover .bm-admin-event-roster-link {
+    color: #1e40af !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Invitation event cards are generated in admin-events.js. */
+.bm-admin-console #admin-events-list {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.bm-admin-console #admin-events-list > .bm-admin-invite-event-card {
+    min-width: 0;
+    margin: 0 !important;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 1rem !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .045);
+}
+
+.bm-admin-console #admin-events-list h3,
+.bm-admin-console #admin-events-list h4 {
+    color: #1f2937 !important;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.bm-admin-console #admin-events-list p.text-gray-400 {
+    color: #64748b !important;
+}
+
+.bm-admin-console #admin-events-list input,
+.bm-admin-console #admin-events-list select {
+    min-height: 44px;
+    color: #1f2937 !important;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: .75rem !important;
+}
+
+.bm-admin-console #admin-events-list :is(button[type="submit"], button[data-event-id]) {
+    min-height: 40px;
+    border-radius: .75rem;
+    font-weight: 750;
+}
+
+.bm-admin-console #admin-event-roster-container {
+    border-color: #e2e8f0 !important;
+}
+
+.bm-admin-console #admin-event-roster-container h4 {
+    color: #1f2937 !important;
+}
+
+.bm-admin-console #admin-event-roster-container table {
+    min-width: 760px;
+}
+
+/* Admin navigation should begin at the viewport edge and keep its labels inside
+   the sidebar even when the workspace is rendered at browser zoom levels. */
+body.bm-admin-console #navbar,
+body.bm-admin-console .bm-workspace-topbar {
+    margin-left: 0 !important;
+    transform: none !important;
+}
+
+body.bm-admin-console .bm-workspace-topbar {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    padding-left: clamp(12px, 1.5vw, 24px) !important;
+}
+
+body.bm-admin-console .bm-workspace-sidebar {
+    left: 0 !important;
+    margin-left: 0 !important;
+}
+
+body.bm-admin-console .bm-workspace-sidebar-scroll {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding-left: 14px !important;
+    padding-right: 12px !important;
+}
+
+body.bm-admin-console .bm-workspace-section,
+body.bm-admin-console .bm-workspace-section-items,
+body.bm-admin-console .bm-workspace-section > summary,
+body.bm-admin-console .bm-workspace-link {
+    max-width: 100%;
+    min-width: 0;
+    margin-left: 0 !important;
+    transform: none !important;
+}
+
+body.bm-admin-console .bm-workspace-section > summary,
+body.bm-admin-console .bm-workspace-link {
+    padding-left: 12px;
+    padding-right: 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+body.bm-admin-console .bm-workspace-sidebar-footer {
+    min-width: 0;
+    padding-left: 14px;
+    padding-right: 8px;
+}
+
+@media (max-width: 767px) {
+    .bm-admin-console .bm-admin-event-card {
+        min-height: 170px;
+        padding: 1rem;
+    }
+
+    .bm-admin-console .bm-admin-event-card-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .bm-admin-console .bm-admin-section-action {
+        width: 100%;
+        justify-content: center;
+    }
+
+    body.bm-admin-console .bm-workspace-topbar {
+        padding-left: 10px !important;
+    }
+}
+
