@@ -547,11 +547,14 @@
         setBusy(true);
         const button = form.querySelector('button[type="submit"]');
         if (button) button.disabled = true;
+
+        let successMessage = '';
         try {
             const values = new FormData(form);
+
             if (action === 'account') {
                 if (!can('accounting.accounts.manage')) throw new Error('You do not have permission to manage the chart of accounts.');
-                const payload = {
+                const result = await state.client.rpc('create_accounting_account', {
                     p_church_id: state.churchId,
                     p_account_code: String(values.get('account_code') || '').trim(),
                     p_account_name: String(values.get('account_name') || '').trim(),
@@ -560,10 +563,9 @@
                     p_parent_account_id: String(values.get('parent_account_id') || '') || null,
                     p_description: String(values.get('description') || '').trim() || null,
                     p_allow_direct_posting: values.get('allow_direct_posting') === 'on'
-                };
-                const result = await state.client.rpc('create_accounting_account', payload);
+                });
                 if (result.error) throw result.error;
-                await showSuccessAfterRefresh('Chart-of-accounts entry created and recorded in the accounting audit log.');
+                successMessage = 'Chart-of-accounts entry created and recorded in the accounting audit log.';
             } else if (action === 'fund') {
                 if (!can('accounting.funds.manage')) throw new Error('You do not have permission to manage church funds.');
                 const type = String(values.get('fund_type') || '');
@@ -583,16 +585,22 @@
                     p_designation_date: designationDate || null
                 });
                 if (result.error) throw result.error;
-                await showSuccessAfterRefresh('Accounting fund created and recorded in the accounting audit log.');
+                successMessage = 'Accounting fund created and recorded in the accounting audit log.';
             } else if (action === 'initialize') {
                 if (!can('accounting.settings.manage')) throw new Error('Only a Finance Administrator with accounting.settings.manage can initialize this church.');
                 if (state.settings) throw new Error('Accounting settings already exist. Automatic initialization is disabled.');
                 const currency = String(values.get('functional_currency') || '').trim().toUpperCase();
                 const timezone = String(values.get('timezone_name') || '').trim();
                 const month = Number(values.get('fiscal_year_start_month'));
-                if (!['UGX', 'USD'].includes(currency) || !state.currencies.some((item) => item.currency_code === currency)) throw new Error('The current accounting core supports UGX and USD as functional currencies. Choose one of those supported currencies.');
-                if (!timezone || timezone.length > 100 || !Number.isInteger(month) || month < 1 || month > 12) throw new Error('Enter a valid IANA time zone and fiscal-year start month.');
-                const precision = await state.client.rpc('accounting_currency_minor_unit', { p_currency_code: currency });
+                if (!['UGX', 'USD'].includes(currency) || !state.currencies.some((item) => item.currency_code === currency)) {
+                    throw new Error('The current accounting core supports UGX and USD as functional currencies. Choose one of those supported currencies.');
+                }
+                if (!timezone || timezone.length > 100 || !Number.isInteger(month) || month < 1 || month > 12) {
+                    throw new Error('Enter a valid IANA time zone and fiscal-year start month.');
+                }
+                const precision = await state.client.rpc('accounting_currency_minor_unit', {
+                    p_currency_code: currency
+                });
                 if (precision.error) throw precision.error;
                 if (!window.confirm('Initialize accounting in ' + currency + ' with time zone ' + timezone + ' and fiscal-year start month ' + month + '? This creates a starter chart of accounts, default fund and twelve monthly periods.')) return;
                 const result = await state.client.rpc('initialize_church_accounting', {
@@ -602,7 +610,7 @@
                     p_fiscal_year_start_month: month
                 });
                 if (result.error) throw result.error;
-                await showSuccessAfterRefresh('Accounting initialized. ' + Number(result.data?.accounts_created || 0) + ' starter accounts and ' + Number(result.data?.periods_created || 0) + ' monthly periods created.');
+                successMessage = 'Accounting initialized. ' + Number(result.data?.accounts_created || 0) + ' starter accounts and ' + Number(result.data?.periods_created || 0) + ' monthly periods created.';
             } else if (action === 'approval-threshold') {
                 if (!can('accounting.approvals.rules.manage')) throw new Error('You do not have permission to manage journal approval rules.');
                 const raw = String(values.get('threshold') || '').trim();
@@ -612,7 +620,8 @@
                 const exponent = Number(meta?.minor_unit_exponent);
                 if (!raw || !Number.isFinite(threshold) || threshold < 0) throw new Error('Enter a finite, non-negative approval threshold.');
                 if (!Number.isInteger(exponent) || exponent < 0 || exponent > 4) throw new Error('The functional currency precision is unavailable.');
-                if (Math.round(threshold * Math.pow(10, exponent)) / Math.pow(10, exponent) !== threshold) {
+                const factor = Math.pow(10, exponent);
+                if (Math.round(threshold * factor) / factor !== threshold) {
                     throw new Error('The threshold has more decimal places than the current functional currency supports.');
                 }
                 const result = await state.client.rpc('accounting_update_journal_approval_threshold', {
@@ -620,9 +629,7 @@
                     p_threshold: threshold
                 });
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Journal approval threshold updated and recorded in the accounting audit log.', 'success');
+                successMessage = 'Journal approval threshold updated and recorded in the accounting audit log.';
             } else if (action === 'fund-mapping') {
                 if (!can('accounting.fiscal_year.configure')) throw new Error('You do not have permission to configure fund net-asset mappings.');
                 const fundId = String(form.dataset.fundId || '');
@@ -648,31 +655,29 @@
                     p_reason: reason
                 });
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Fund net-asset mapping saved and audited. Fiscal-year preparation will use this explicit mapping.', 'success');
+                successMessage = 'Fund net-asset mapping saved and audited. Fiscal-year preparation will use this explicit mapping.';
             } else if (action === 'prepare-fiscal-year') {
                 if (!can('accounting.fiscal_year.prepare') || !can('accounting.journals.create')) {
                     throw new Error('You do not have permission to prepare a fiscal-year close.');
                 }
-                const start = String(values.get('fiscal_year_start') || '');
+                const fiscalYearStart = String(values.get('fiscal_year_start') || '');
                 const reason = String(values.get('reason') || '').trim();
                 if (reason.length < 10 || reason.length > 500) throw new Error('The preparation reason must contain 10–500 characters.');
-                if (!eligibleFiscalYearStarts().includes(start)) {
+                if (!eligibleFiscalYearStarts().includes(fiscalYearStart)) {
                     throw new Error('This fiscal year is no longer eligible. Verify the date, twelve monthly periods and first-eleven-closed/final-open requirement.');
                 }
-                if (!window.confirm('Prepare fiscal-year closing entries for ' + start + '? The database will re-check all journals, source events, reconciliations, FX valuations, fund mappings and posting periods. It may create a standard manual draft journal for independent review.')) return;
+                if (!window.confirm('Prepare fiscal-year closing entries for ' + fiscalYearStart + '? The database will re-check all journals, source events, reconciliations, FX valuations, fund mappings and posting periods. It may create a standard manual draft journal for independent review.')) return;
                 const result = await state.client.rpc('accounting_prepare_fiscal_year_close', {
                     p_church_id: state.churchId,
-                    p_fiscal_year_start: start,
+                    p_fiscal_year_start: fiscalYearStart,
                     p_reason: reason
                 });
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Fiscal-year close prepared. Review the generated snapshot and post any closing journal through the normal independent journal approval workflow before a different Finance Administrator finalizes it.', 'success');
+                successMessage = 'Fiscal-year close prepared. Review the generated snapshot and post any closing journal through the normal independent journal approval workflow before a different Finance Administrator finalizes it.';
             } else if (action === 'timezone') {
-                if (!can('accounting.settings.manage') || !state.settings?.functional_currency) throw new Error('You do not have permission to update accounting settings.');
+                if (!can('accounting.settings.manage') || !state.settings?.functional_currency) {
+                    throw new Error('You do not have permission to update accounting settings.');
+                }
                 const timezone = String(values.get('timezone_name') || '').trim();
                 if (!timezone || timezone.length > 100) throw new Error('Enter an IANA time-zone name.');
                 if (!window.confirm('Update the church time zone to ' + timezone + '? Date-sensitive accounting checks will use this time zone.')) return;
@@ -682,10 +687,15 @@
                     p_timezone_name: timezone
                 });
                 if (result.error) throw result.error;
-                await showSuccessAfterRefresh('Church accounting time zone updated and audited.');
+                successMessage = 'Church accounting time zone updated and audited.';
+            } else {
+                return;
             }
+
             form.reset();
             await refresh();
+            document.getElementById('refresh-button')?.click();
+            message(successMessage, 'success');
         } catch (error) {
             message(error.message || 'Accounting administration action failed.', 'error');
         } finally {
