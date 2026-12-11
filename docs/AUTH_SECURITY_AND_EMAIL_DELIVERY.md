@@ -54,18 +54,56 @@ Suggested Supabase **Confirm sign up** template:
 
 Set the Confirm sign up template in Supabase Authentication > Email Templates. The OTP code is the proof of email ownership; the app link only opens the page where the code is entered. The confirmation page provides a six-digit input, a one-minute client-side resend cooldown and the server-side Supabase rate limit. The client cooldown improves usability; it is not a substitute for server enforcement.
 
-## Transactional email delivery
+## BelieversMeet domain and transactional email delivery
 
-Use a custom transactional SMTP provider on the verified BelieversMeet sending domain. The Supabase built-in email service is limited testing infrastructure: it only sends to project-organization team addresses and has a shared quota of two emails per hour while email confirmation is enabled. Custom SMTP allows delivery to normal user addresses and makes the project email rate configurable under Authentication > Rate Limits.
+The selected public domain is `believersmeet.com`. The intended canonical website address is `https://believersmeet.com`, once the domain is connected to the Vercel project and HTTPS is verified.
 
-Recommended rollout:
+Use a dedicated transactional sending subdomain to separate Auth email reputation from the main website:
 
-1. Verify a dedicated sender domain (for example, `mail.yourdomain`) with SPF and DKIM. Publish a DMARC policy and use a recognizable From address such as `BelieversMeet <no-reply@yourdomain>`. Keep support/reply-to separate.
-2. Configure custom SMTP in Supabase Authentication > Emails > SMTP Settings. Store provider credentials only in Supabase project settings, never in browser JavaScript or GitHub.
-3. Configure the Confirm sign up template above, test it with a project-team recipient, then test real external recipients after custom SMTP is configured.
-4. Keep the email confirmation requirement scoped to Church Admin signup. Do not change ordinary member signup.
-5. Add rate-limited resend, clear spam/junk-folder guidance, bounce monitoring and delivery alerts. Do not send multiple emails on every button click.
-6. Test delivery to Gmail, Outlook, Yahoo and commonly used regional providers before wider rollout.
+- **Sending domain to authenticate:** `mail.believersmeet.com`
+- **Suggested From name:** `BelieversMeet Accounts`
+- **Suggested From address:** `no-reply@mail.believersmeet.com`
+- **Suggested Reply-To:** `support@believersmeet.com`, but only after a monitored support mailbox or forwarding route exists. Do not publish an unmonitored reply address.
+- **Recommended initial provider:** Brevo custom SMTP, subject to the owner creating/authorizing the provider account.
+
+This keeps the public website and transactional sender distinct while keeping both under BelieversMeet's domain. Brevo requires control of the sending domain and supplies the exact verification/DKIM/DMARC records to publish. Do not invent DNS values or replace an existing mail configuration.
+
+### DNS and sender authentication sequence
+
+1. Confirm that the owner can manage DNS for `believersmeet.com` at its registrar/DNS host. The registrar and current DNS host have not yet been identified.
+2. Create or select a Brevo account, then open **Settings → Senders, Domains, IPs → Domains → Add a domain** and enter `mail.believersmeet.com`.
+3. Prefer Brevo's guided authentication only if it identifies the correct DNS provider and the owner is comfortable authorizing the change. Otherwise choose manual authentication and copy the records Brevo generates for this exact subdomain.
+4. Publish the provider-generated ownership TXT record, DKIM record(s) (Brevo may provide one TXT or two CNAME records), and one DMARC TXT policy as instructed by Brevo. The record names and values must come from the live Brevo account.
+5. Before changing SPF or DMARC, inspect the existing `believersmeet.com` zone. Keep only one SPF record per hostname and one DMARC record at `_dmarc`; merge or amend an existing record rather than adding a duplicate or overwriting unrelated mail services. Preserve current MX records and any existing Google/Microsoft/other mailbox configuration.
+6. Wait for Brevo to report the sending domain as authenticated and verify the sender address. Do not connect Supabase to SMTP before the provider reports authentication success.
+
+### Brevo SMTP values for Supabase
+
+Brevo's documented SMTP relay host is `smtp-relay.brevo.com`. Use port `587` (or `2525` where required by the network), the exact SMTP login shown on the Brevo SMTP page, and an **SMTP key** generated there. Do not use a Brevo API key as the SMTP password. Store the credential only in Supabase Authentication → Emails → SMTP Settings. Never put it in browser JavaScript, GitHub, a migration, or Vercel public environment variables.
+
+Supabase requires a custom SMTP host, port, user, password and default From address. Set the From name/address to the BelieversMeet values above. Keep transactional messages separate from marketing campaigns and disable link-tracking or URL-rewriting for authentication emails.
+
+### Supabase Auth URLs and Confirm sign up template
+
+After `believersmeet.com` is routed to the correct Vercel project and its HTTPS certificate is active:
+
+- Set the Supabase **Site URL** to `https://believersmeet.com`.
+- Add the exact confirmation redirect `https://believersmeet.com/register-church.html?verify=1` to the Auth redirect allow list. Add the `www` URL only if the website will actively serve it.
+- Keep the current Preview deployment/branch URL explicitly allow-listed for Staging tests. The registration code uses `window.location.origin`, so the redirect must match the host where that registration page is running. Do not use a broad wildcard for all Vercel deployments unless there is a reviewed need.
+- Configure **Authentication → Email Templates → Confirm sign up** with the OTP-first template above. Supabase's documented default `auth.email.otp_length` is six digits (configurable from 6 to 10); the current BelieversMeet form is six digits, so confirm the project's setting remains at six before enabling the template.
+- The template button uses `{{ .RedirectTo }}` to open the app code-entry page; the code itself comes from `{{ .Token }}`. The app link is not a single-use confirmation token.
+
+### SMTP rollout
+
+The Supabase built-in email service is limited testing infrastructure: it sends only to project-organization team addresses and has a shared quota of two emails per hour while email confirmation is enabled. Custom SMTP allows delivery to normal user addresses and makes the project email rate configurable under Authentication → Rate Limits.
+
+1. Authenticate `mail.believersmeet.com` and verify the From address in Brevo.
+2. Configure the Brevo SMTP fields in the **Staging** Supabase project first. Keep credentials only in Supabase project settings.
+3. Configure and test the Confirm sign up template with a Church Admin test address. Confirm that ordinary member signup still auto-confirms and sends no email.
+4. Test delivery to Gmail, Outlook, Yahoo and commonly used regional providers. Check inbox placement, spam placement, delivery/bounce events, and the code's expiry/resend behavior.
+5. Only after Staging tests pass, repeat the approved SMTP/template setup in Production. No Production setting is changed in this work.
+
+
 
 ### Provider comparison (checked 11 December 2026)
 
@@ -75,7 +113,7 @@ Recommended rollout:
 
 For BelieversMeet's early Church Admin confirmation volume, start with Brevo's free allowance and upgrade when sustained volume or delivery requirements justify it. Keep the integration on SMTP so the provider can be changed without rewriting the Auth client. This is a provider recommendation only; no provider account, paid subscription or DNS record has been created.
 
-**Configuration still outstanding:** no SMTP provider was selected or configured, and no sender-domain DNS records or credentials were supplied. The application-side OTP verification UI is on the review branch, but the Supabase Confirm sign up template must be changed to include `{{ .Token }}` and `{{ .RedirectTo }}` before code entry can work end-to-end.
+**Configuration still outstanding:** the intended domain is now `believersmeet.com`, with `mail.believersmeet.com` planned as the transactional sender domain. The DNS host, Brevo account, generated DNS records, SMTP key and Supabase Confirm sign up template have not yet been configured. The current application-side OTP UI is on the review branch; the corrected OTP build must be deployed and Staging tested before Production SMTP/template changes.
 
 ## Supabase references
 
