@@ -101,6 +101,7 @@
         if (profile.avatar_url) document.getElementById('avatar-preview').src = profile.avatar_url;
         if (isChurchAdmin) {
             document.getElementById('church-admin-identity-note')?.classList.remove('hidden');
+            document.getElementById('save-btn')?.classList.add('hidden');
             document.getElementById('profile-bio-field')?.classList.add('hidden');
             document.getElementById('profile-picture-label').textContent = 'Update Church Logo';
             document.getElementById('upload-btn').textContent = 'Update Church Logo';
