@@ -482,7 +482,7 @@
             expenses: Math.max(0, expenses),
             startDate,
             endDate,
-            currency: settings?.functional_currency || 'UGX'
+            currency: settings?.functional_currency || null
         };
     }
 
