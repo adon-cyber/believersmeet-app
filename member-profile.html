@@ -74,19 +74,10 @@
         const targetUserId = new URLSearchParams(window.location.search).get('id');
 
         async function loadChurchLogo() {
-            try {
-                const churchId = localStorage.getItem('church_id');
-                if (!churchId) return;
-                const { data: church } = await window.sbClient.from('churches').select('logo_url').eq('id', churchId).maybeSingle();
-                if (church && church.logo_url) {
-                    const img = document.getElementById('church-logo-img');
-                    const placeholder = document.getElementById('church-logo-placeholder');
-                    img.src = church.logo_url;
-                    img.classList.remove('hidden');
-                    placeholder.classList.add('hidden');
-                }
-            } catch (e) {
-                console.error("Error loading church logo:", e);
+            // Authenticated church identity is loaded from profiles.church_id by
+            // the shared branding module; do not trust a browser localStorage ID.
+            if (window.BelieversMeetChurchBranding?.refresh) {
+                await window.BelieversMeetChurchBranding.refresh();
             }
         }
 
