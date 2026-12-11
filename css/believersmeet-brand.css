@@ -994,7 +994,7 @@ input[type="radio"] {
 
 /* === Unified BelieversMeet platform logo (matches the footer mark) === */
 .bm-platform-logo,
-body > header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#church-logo):not(#logo-preview-img),
+header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#church-logo):not(#logo-preview-img),
 .bm-workspace-brand-mark img[src*="images/BELIEVERS.LOGO.png"] {
   display: block;
   width: 2.75rem !important;
