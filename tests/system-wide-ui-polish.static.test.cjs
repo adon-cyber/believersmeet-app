@@ -35,6 +35,7 @@ test('Legacy Admin, Chat, public payment status and church registration load the
         'admin.html',
         'chat.html',
         'event-payment-success.html',
+        'events.html',
         'register-church.html',
         'admin-bulletins.html'
     ]) {
@@ -44,6 +45,11 @@ test('Legacy Admin, Chat, public payment status and church registration load the
         } else {
             assert.match(html, /css\/believersmeet-brand\.css\?v=20261211-ui-polish-v1/);
         }
+    }
+    for (const file of ['admin.html', 'chat.html']) {
+        const html = read(file);
+        const links = html.match(/believersmeet-brand\\.css/g) || [];
+        assert.equal(links.length, 1, `${file} should load the shared stylesheet exactly once`);
     }
 });
 
