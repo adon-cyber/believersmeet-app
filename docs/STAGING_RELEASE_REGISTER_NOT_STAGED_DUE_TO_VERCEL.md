@@ -1,9 +1,9 @@
-# BelieversMeet Staging Release Register — work not yet on the READY Vercel Preview
+# BelieversMeet Staging Release Register — Preview status and outstanding verification
 
 **Recorded:** 11 December 2026  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
-**Application-code head:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`  
+**Application-code head:** `b7269529b59a82180ff498cd1bd0dd0e97b76a1b`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -16,39 +16,26 @@ This file is the durable release handover. Update it whenever a new Preview beco
 
 The latest READY Preview observed during this review is:
 
-- **Deployment:** `dpl_fGa7KF44PgmJCfNsVGxWGpSyd97a`
+- **Deployment:** `dpl_HPB5idFqhXJ7z8vg3tfCcEf6Bj1X`
 - **State:** READY, Preview
-- **Deployed commit:** `42851ae840396b74c3b1c80b731ca87abd2e2782`
-- **Preview URL:** https://believersmeet-h3aoo9qhy-adoniakasango-3522s-projects.vercel.app
-- **Branch alias:** https://believersmeet-app-git-previ-0d217b-adoniakasango-3522s-projects.vercel.app
+- **Deployed commit:** `b7269529b59a82180ff498cd1bd0dd0e97b76a1b`
+- **Preview URL:** https://believersmeet-6u7mdvrve-adoniakasango-3522s-projects.vercel.app
 
-The current Staging branch/PR application-code head is:
+The latest application-code head is `b7269529`; the current branch includes two later migration-file housekeeping commits that align the Leadership Inbox migration filename with the already-applied Staging ledger. Those commits do not change browser application behavior.
 
-- **Head commit:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`
-- **Difference from READY deployment:** 6 commits ahead.
-- **GitHub Actions:** workflow #385 passed on application-code head `e7cc3cc`; **236 tests passed, 0 failed**. Documentation-only release-register update workflow #386 also passed.
+- **Application-code commits ahead of READY Preview:** 0.
+- **GitHub Actions workflow #396:** passed on `b7269529`; **246 tests passed, 0 failed**.
+- **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive`; the repository migration file now uses the same version prefix.
 
-A GitHub compare of `42851ae...e7cc3cc` identifies the following files changed after the deployed commit:
+The current READY Preview includes the Accounting Administration controls and final dual-control fiscal-year finalization handler, plus the Leadership Inbox archive interface and external controller. A normal authenticated browser smoke test by a Pastor and Deacon is still required; automated tests and SQL/RPC checks do not replace that acceptance.
 
-| File | What the branch contains beyond the deployed Preview |
-|---|---|
-| `js/accounting-admin-ui.js` | Final permission-query fixes, restricts functional currency choices to the backend-supported UGX/USD set, uses a single refresh after writes so success messages remain visible, and adds the separate authorized fiscal-year finalization click handler with independent-preparer and posted-journal guards. |
-| `supabase/migrations/20261211142152_accounting_threshold_iso_4217_precision.sql` | Records the Staging-applied change making journal approval threshold precision use the ISO 4217 minor-unit catalogue instead of a hard-coded non-UGX decimal assumption. |
-| `tests/accounting-management-ui.static.test.cjs` | Adds coverage for the approval threshold, fund net-asset mapping and dual-control year-end close, plus the functional-currency limitation and script syntax. |
+## 2. Previous Vercel deployment blocker (resolved for the current branch head)
 
-The READY Preview now includes the Accounting Administration host and loads `js/accounting-admin-ui.js`. It has the initial threshold/fund-mapping/fiscal-year controls, but it predates the finalization handler and last safety/refresh refinements. **Do not use the deployed fiscal-year Finalize button or treat the latest settings and finalization behavior as browser-verified.** The full corrected behavior is on application-code head `e7cc3cc`, not yet on a READY deployment.
+During the earlier Accounting review, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the Hobby daily deployment API allowance was reached. That temporary blocker has cleared for the current branch: deployment `dpl_HPB5idFqhXJ7z8vg3tfCcEf6Bj1X` is now READY at application-code commit `b726952`.
 
-## 2. Why the latest branch head is not deployed
+No plan, billing, project security or deployment setting was changed to obtain this deployment.
 
-A direct Vercel deployment request was rejected with:
-
-- HTTP `402 payment_required`
-- Vercel code: `api-deployments-free-per-day`
-- Message: more than 100 deployments for the Hobby daily allowance; retry window 24 hours.
-
-No plan, billing, project security or deployment setting was changed to work around this restriction. The GitHub branch continues to receive code and CI checks, but a new READY Preview for application-code head `e7cc3cc` has not been confirmed.
-
-## 3. Work already included in the READY Preview (through commit 42851ae)
+## 3. Work already included in the READY Preview (through commit b726952)
 
 The following earlier branch work precedes the deployed commit and is therefore included in its source baseline, subject to manual browser testing:
 
@@ -60,8 +47,10 @@ The following earlier branch work precedes the deployed commit and is therefore 
 - The Groups page non-blocking list-loading fix and the explicit `canManageChurchGroups` state declaration.
 - YouTube search Edge Function v2 deployed on Staging; the browser invocation path now handles preflight and proxies through the SSO-exempt public project domain.
 - Existing Accounting dashboard, journal, budget, reconciliation V2, exchange-rate, FX-valuation and financial-report modules.
+- Accounting Administration module and the final permission, currency-scope, refresh and fiscal-year dual-control refinements.
+- Leadership Inbox Open, Archived and All records views, paginated approval listings, per-request activity history and the append-only history migration.
 
-The READY Preview is a source/deployment fact, not proof of live browser acceptance. The church account registration, coupons/receipts, Groups approvals and YouTube search still need the normal end-to-end browser smoke checks.
+The READY Preview is a source/deployment fact, not proof of live browser acceptance. Church registration, coupons/receipts, Groups approvals, YouTube search, Accounting workflows and the Leadership Inbox still need the normal role-based browser smoke checks.
 
 ## 4. Accounting review completed
 
@@ -76,17 +65,11 @@ The READY Preview is a source/deployment fact, not proof of live browser accepta
 - Removed the dashboard's implicit UGX fallback when functional currency is unavailable.
 - Replaced fixed monthly-total journal/account limits with stable, ordered pagination. Net contra-account movements are not clamped to zero.
 
-### Branch-only refinements not yet in a READY Preview
+### Application-code refinements now included in READY Preview
 
-The current application-code head is `e7cc3cc`, six commits after the READY Preview's `42851ae`. The precise delta is:
+The current READY Preview is at application-code commit `b726952`. It includes the final Accounting Admin permission/currency/refresh refinements and the separate fiscal-year finalization handler. A different authorized Finance Administrator must finalize, and a generated closing journal must be posted first.
 
-- Final accounting-admin permission reads include approval-rule-only settings access and role-scoped fiscal-year read behavior.
-- Functional-currency setup is restricted to the current backend-supported currencies, UGX and USD; wider ISO currencies are not presented as already-supported functional currencies.
-- Form submission now performs one refresh and leaves the success message visible.
-- The fiscal-year Finalize button has its final click handler and guards: only a different authorized Finance Administrator may finalize, and any generated closing journal must be posted first.
-- The matching ISO 4217 threshold-precision migration file and additional tests are on the branch. The same threshold RPC change is already applied to Staging.
-
-**Do not use the fiscal-year Finalize control in the current READY Preview.** The deployed build predates its final click handler and the last dual-control/safety refinements. Wait for a new READY Preview before manually testing finalization.
+The Leadership Inbox external controller and archive views are also included in this deployment. The migration filename was subsequently aligned to the Staging ledger version; that is migration-file housekeeping and does not change the deployed browser code.
 
 ### Database/security verification
 
@@ -120,7 +103,7 @@ Read-only Staging validation confirmed:
 - FX valuation and native-multicurrency journal workflows remain behind existing feature gates. Do not enable native-multicurrency journals until the complete journal/FX/reconciliation workflow is staged and tested.
 - `supabase/tests/accounting_trial_balance_behavior.sql` is for a fresh disposable database only; it was not run against Staging or Production.
 
-## 5. Manual Staging acceptance still required after the next READY Preview
+## 5. Manual Staging acceptance required on the current READY Preview
 
 1. Sign in as a Finance Administrator. Verify Accounting Administration appears, supported currency choices load, timezone/fiscal month are shown correctly, and create-account/create-fund forms are permission-gated. Use only agreed test records; do not introduce live financial entries during a smoke test.
 2. Verify a Budget Manager cannot see/use account, fund, settings or period management actions.
@@ -128,13 +111,15 @@ Read-only Staging validation confirmed:
 4. Verify close-period readiness checks and reason capture. Verify reopen is absent unless separately granted.
 5. Run Trial Balance, Income & Expenditure and Statement of Financial Position for a known Staging date range; compare against posted journal totals and fund balances.
 6. Test reconciliation V2 with an account whose native currency differs from the church functional currency, if an approved test setup exists. The active page loads `accounting-reconciliation-v2.js`; do not switch it to the stale `v4_2` file.
-7. Re-test Groups, YouTube search, registration, event passes and church-branded receipts after the same Preview deployment.
+7. Test Leadership Inbox as an active Pastor and an active Deacon: verify Open, Archived and All counts, page through more than 50 records if available, open each activity timeline, and confirm private prayer requests remain Pastor-only.
+8. Verify approved/declined counseling and Church Admin approval decisions move into Archived with actor role and timestamp, and that archived records no longer show decision buttons.
+9. Re-test Groups, YouTube search, registration, event passes and church-branded receipts in the same Preview.
 
 ## 6. Deployment and merge discipline
 
-- Keep PR #31 open as a draft until a READY Preview contains the current branch head and the manual acceptance checks pass.
+- Keep PR #31 open as a draft until the role-based manual acceptance checks pass on the current READY Preview.
 - Before calling work “staged”, compare the Vercel deployment's `gitSource.sha` to the current branch head.
-- After Vercel quota recovery, deploy/allow the Git integration to deploy the branch head including the Accounting code at `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb` (and the documentation-only release-register update `5d51936`), or a later validated head. Then update this register with the new deployment ID, URL and commit.
+- Compare the next Vercel deployment SHA with the current branch head before describing any subsequent change as deployed. The current application-code head is already READY at `b726952`.
 - Do not merge PR #31 to Staging or deploy Production as part of this release-register task.
 - Production Supabase and Production deployment have not been changed.
 
@@ -151,3 +136,34 @@ Read-only Staging validation confirmed:
 - Current functional-currency support is still limited by the database guard to **UGX and USD**. The setup UI now offers only those two; the wider ISO catalogue remains available for separately enabled native-account/reporting use. Do not describe all ISO currencies as available functional currencies yet.
 - Native multicurrency journal feature gate remains **false** for both Staging churches. No FX or multicurrency activation was performed.
 - No approval threshold, fund mapping, fiscal period, journal, or fiscal-year close data was changed in this pass. The only Staging database change was the audited RPC precision replacement recorded in migration `20261211142152`.
+
+
+## 7. Leadership Inbox approvals and archive (11 December 2026)
+
+### What is implemented
+
+- Replaced the previous “open assignments only” view with three filters: **Open**, **Archived** and **All records**.
+- Added server-side pagination (50 records per page) and separate open/archived/total counts so a long-running church can retain and navigate its full approval history.
+- Counseling appointments no longer disappear from the inbox merely because their source status is no longer `Pending`. Approved and declined appointments remain available in Archived and All records.
+- Closed assignments remain visible to their original assigned Pastor/Deacon while that leader remains active, appointed and in the same approved church. Archived cards are read-only; actions cannot be repeated.
+- Added per-request activity timelines showing assignment, contact, archive, approval, decline and source-status transitions, with event time and actor role.
+- Added database triggers to append history when assignments are created, contacted, closed or removed and when conversion, prayer or counseling request status changes.
+- The history table stores action metadata only; it does not duplicate prayer text, counseling reasons or requester contact details. The table has RLS enabled and no direct grants to anon, authenticated or service_role; leaders receive their scoped timeline through the SECURITY DEFINER inbox RPC.
+- Existing completed assignments were backfilled with a clearly labelled `legacy_state_imported` event. Where the old system did not record the original decision timestamp, the UI explicitly says that the earlier time was not retained; it does not invent a date.
+- The archive migration was applied to BelieversMeet-Staging and the repository file version was aligned to the recorded remote migration version: `20261211165151_leadership_inbox_approval_archive`.
+
+### Staging verification
+
+- The previous hidden approved counseling assignment is now returned by the Pastor-scoped Archived inbox RPC: `request_status=Approved`, `assignment_status=closed`, `is_archived=true`.
+- The scoped inbox counts RPC returns one archived record and zero open records for the existing Pastor test account.
+- A rollback-only test simulated a declined source status plus contacted/closed assignment transitions and confirmed that each event was recorded with the acting role. The transaction was rolled back; the real Staging source status remains Approved, the assignment remains closed and only the legacy backfill event remains.
+- Direct table grants for `church_request_action_history` are empty for anon, authenticated and service_role. The new inbox/count RPCs are executable by authenticated and not anon.
+- GitHub Actions workflow **#396 passed: 246 tests, 0 failures**. Tests cover the archive table, automatic event capture, pagination/filter RPC contract, privacy boundaries, archived action lockout and external controller syntax.
+
+### Remaining acceptance
+
+- Sign in as a Pastor and a Deacon and verify the inbox tabs, counts, pagination and history rendering in the current READY Preview.
+- Confirm counseling decisions appear in Archived and that private prayer records remain inaccessible to Deacons.
+- Confirm Church Admin approval/status changes are reflected in the assigned leaders' archives.
+- Existing assignment records created before this migration only have a current-state backfill; their old decision dates/actor identities cannot be reconstructed. New events will have proper timestamps and actor-role snapshots.
+
