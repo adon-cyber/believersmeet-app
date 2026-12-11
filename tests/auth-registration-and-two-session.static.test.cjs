@@ -68,6 +68,24 @@ test('Login page explains the two-session policy and does not log account identi
     assert.doesNotMatch(login, /console\.log\([^)]*userId/);
 });
 
+test('Church Admin email confirmation supports six-digit OTP verification and a safe app link', () => {
+    const html = read('register-church.html');
+    assert.match(html, /client\.auth\.verifyOtp\(\{/);
+    assert.match(html, /email:\s*verifyEmail/);
+    assert.match(html, /token,\s*type:\s*'email'/);
+    assert.match(html, /maxlength="6" pattern="\[0-9\]\{6\}"/);
+    assert.match(html, /register-church\.html\?verify=1/);
+    assert.match(html, /client\.auth\.resend\(\{/);
+    assert.match(html, /60000/);
+    assert.match(html, /auth\.signOut\(\{ scope: 'local' \}\)/);
+});
+
+test('Ordinary member signup remains auto-confirmed and does not add a confirmation-email step', () => {
+    const memberSignup = read('supabase/functions/member-signup/index.ts');
+    assert.match(memberSignup, /email_confirm:\s*true/);
+    assert.doesNotMatch(memberSignup, /auth\.admin\.generateLink|auth\.resend|emailRedirectTo/);
+});
+
 test('Church registration and login inline JavaScript parse', () => {
     for (const file of ['register-church.html', 'login.html']) {
         const html = read(file);
