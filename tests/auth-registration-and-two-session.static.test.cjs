@@ -99,3 +99,20 @@ test('Church registration and login inline JavaScript parse', () => {
         }
     }
 });
+
+test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
+    const html = read('register-church.html');
+    const start = html.indexOf('function showEmailVerification(email)');
+    const end = html.indexOf('\\n    function ', start + 20);
+    assert.ok(start >= 0 && end > start, 'email verification renderer must exist');
+    const renderer = html.slice(start, end);
+
+    assert.match(renderer, /\\$\\('success-screen'\\)\\?\\.querySelector\\('h3'\\)/);
+    assert.match(renderer, /\\$\\('success-screen'\\)\\?\\.querySelector\\('p'\\)/);
+    assert.match(renderer, /\\$\\('success-screen'\\)\\?\\.querySelector\\('\\.bg-amber-50'\\)/);
+    assert.match(renderer, /\\$\\('success-screen'\\)\\?\\.querySelector\\('\\.bg-indigo-50'\\)/);
+    assert.doesNotMatch(renderer, /\\$\\('success-screen[ .#:[>]/);
+    assert.match(renderer, /church-email-verification-panel/);
+    assert.match(renderer, /church-verify-code-btn/);
+    assert.match(renderer, /resend-verification-btn/);
+});
