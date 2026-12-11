@@ -113,6 +113,9 @@
             font-size: .78rem;
             word-break: break-word;
         }
+        @media print {
+            body.bm-giving-receipt-open { overflow: visible !important; }
+        }
         @media (max-width: 520px) {
             #giving-receipt-modal.bm-giving-receipt-modal { padding: 8px; }
             #giving-receipt-modal .giving-receipt-paper {
