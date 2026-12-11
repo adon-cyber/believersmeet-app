@@ -119,5 +119,6 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
   assert.ok(renderer.includes('churchMark'));
   assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
-  assert.doesNotMatch(renderer, /images\\/BELIEVERS\\.LOGO\\.png|<strong>BelieversMeet<\\/strong>/);
+  assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
+  assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
 });
