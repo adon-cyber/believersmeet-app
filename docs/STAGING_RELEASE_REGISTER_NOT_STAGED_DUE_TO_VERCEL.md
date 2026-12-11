@@ -3,7 +3,8 @@
 **Recorded:** 11 December 2026  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
-**Application-code head:** `7f5205d35b5c3468fbd45e8887a2862a2f999687`  
+**Application-code head:** `5b0c57b35b7390b71154a20143b01afc5779fa5a`  
+**Current review branch head:** `e3ff77a68bd2310b4070a58a00669f7394c179d1`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -23,7 +24,7 @@ The latest READY Preview observed during this review is:
 
 The deployed commit contains the Church Registration guest-session and duplicate-email fixes. I fetched `/register-church.html` from this exact deployment: HTTP 200, with the updated session-first logic and duplicate identity response.
 
-The current application-code head is `7f5205d` (login email normalization and the two-session notice); it is on the review branch but not in the latest READY Preview. Later commits add the Staging session migration, static tests and documentation. **A fresh READY Preview for the latest application-code head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
+The current application-code head is `5b0c57b` (login email normalization and the two-session notice, plus Church Admin six-digit OTP verification) and is on the review branch but not in the latest READY Preview. **A new Preview deployment was requested for branch commit `e3ff77a` and rejected with HTTP 402 `payment_required`, resource `api-deployments-free-per-day`; the API reported more than 100 deployments and a 24-hour retry window.** No billing, plan, project security or deployment settings were changed. The Staging database session-cap migration is already applied independently of the web deployment.
 
 - **GitHub Actions workflow #411:** passed on application/security test commit `3b4d046`; **252 tests passed, 0 failed**.
 - **GitHub Actions workflow #415:** passed on current branch head `cbed4c5`; **252 tests passed, 0 failed**.
@@ -207,6 +208,7 @@ Read-only Staging validation confirmed:
 - Supabase's built-in email service is testing infrastructure: it sends only to project-organization team addresses and has a shared limit of two emails per hour while email confirmation is enabled.
 - Recommended initial provider candidate: Brevo custom SMTP. Its current Free plan includes transactional email and 300 sends/day; Starter is listed from $9/month with 5,000 monthly sends and no daily cap. Resend is a developer-oriented alternative with a free tier of 3,000/month but a 100/day limit. Final provider selection remains with the account owner.
 - Configure custom SMTP only after the sender domain is authenticated with SPF/DKIM and DMARC policy, and a verified sender is available. Store credentials in Supabase settings only. No credentials or DNS records have been supplied, so custom SMTP is not configured.
+- Current web deployment boundary: the OTP UI and latest login-page copy are on the review branch but not in the latest READY Preview because Vercel rejected the current Preview request with the daily deployment API limit. The Confirm sign up template still needs to be updated in Supabase Dashboard before OTP email delivery can work end-to-end.
 - Full template, provider comparison and implementation notes are in docs/AUTH_SECURITY_AND_EMAIL_DELIVERY.md.
 
 ### Verification and release boundary
