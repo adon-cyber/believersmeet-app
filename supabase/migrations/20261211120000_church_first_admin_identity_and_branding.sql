@@ -178,7 +178,7 @@ BEGIN
        SET full_name = NEW.name,
            avatar_url = NEW.logo_url
      WHERE p.church_id = NEW.id
-       AND p.role = 'church_admin';
+       AND (p.role = 'church_admin' OR p.id = NEW.applicant_user_id);
 
     IF EXISTS (
         SELECT 1
@@ -188,8 +188,8 @@ BEGIN
            AND column_name = 'display_name'
     ) THEN
         EXECUTE
-            'UPDATE public.profiles SET display_name = $1 WHERE church_id = $2 AND role = $3'
-        USING NEW.name, NEW.id, 'church_admin';
+            'UPDATE public.profiles SET display_name = $1 WHERE church_id = $2 AND (role = $3 OR id = $4)'
+        USING NEW.name, NEW.id, 'church_admin', NEW.applicant_user_id;
     END IF;
 
     RETURN NEW;
@@ -269,8 +269,7 @@ UPDATE public.profiles AS p
        avatar_url = c.logo_url
   FROM public.churches AS c
  WHERE p.church_id = c.id
-   AND p.role = 'church_admin'
-   AND c.status = 'approved';
+   AND (p.role = 'church_admin' OR p.id = c.applicant_user_id);
 
 DO $migration$
 BEGIN
@@ -286,8 +285,7 @@ BEGIN
                SET display_name = c.name
               FROM public.churches AS c
              WHERE p.church_id = c.id
-               AND p.role = 'church_admin'
-               AND c.status = 'approved'
+               AND (p.role = 'church_admin' OR p.id = c.applicant_user_id)
         $sql$;
     END IF;
 END;
