@@ -905,7 +905,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     verifyStatus.className = 'text-xs text-rose-300';
                     return;
                 }
-                if (!/^\\d{6}$/.test(token)) {
+                if (!/^\d{6}$/.test(token)) {
                     verifyStatus.textContent = 'Enter the six-digit code from the BelieversMeet email.';
                     verifyStatus.className = 'text-xs text-rose-300';
                     panel.querySelector('#church-verify-code').focus();
