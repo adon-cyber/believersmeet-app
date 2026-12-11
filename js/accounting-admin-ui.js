@@ -107,7 +107,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push((can('accounting.settings.read') || can('accounting.settings.manage'))
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -284,7 +284,7 @@
     }
 
     function fundNetAssetMappingMarkup() {
-        if (!can('accounting.fiscal_year.read') && !can('accounting.fiscal_year.configure')) return '';
+        if ((!can('accounting.fiscal_year.read') && !can('accounting.fiscal_year.configure')) || !can('accounting.funds.read')) return '';
         const canConfigure = can('accounting.fiscal_year.configure');
         const functionalCurrency = state.settings?.functional_currency || '';
         const eligibleAccounts = state.accounts.filter((account) =>
@@ -470,7 +470,7 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage'))
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -590,7 +590,7 @@
                 const currency = String(values.get('functional_currency') || '').trim().toUpperCase();
                 const timezone = String(values.get('timezone_name') || '').trim();
                 const month = Number(values.get('fiscal_year_start_month'));
-                if (!state.currencies.some((item) => item.currency_code === currency)) throw new Error('Choose a current platform-supported ISO currency.');
+                if (!['UGX', 'USD'].includes(currency) || !state.currencies.some((item) => item.currency_code === currency)) throw new Error('The current accounting core supports UGX and USD as functional currencies. Choose one of those supported currencies.');
                 if (!timezone || timezone.length > 100 || !Number.isInteger(month) || month < 1 || month > 12) throw new Error('Enter a valid IANA time zone and fiscal-year start month.');
                 const precision = await state.client.rpc('accounting_currency_minor_unit', { p_currency_code: currency });
                 if (precision.error) throw precision.error;
