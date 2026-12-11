@@ -22,49 +22,71 @@ test('Join Church uses the BelieversMeet brand and a responsive, guided membersh
     assert.match(html, /id="submit-button"/);
 });
 
-test('Join Church member passwords require 8–128 characters and the displayed checks match', () => {
+test('Join Church light card keeps high-contrast text regardless of OS dark mode', () => {
     const html = read('join-church.html');
+    const start = html.indexOf('aria-labelledby="join-form-title"');
+    const end = html.indexOf('</section>', start);
+    assert.ok(start >= 0 && end > start, 'Join Church card must exist');
+    const card = html.slice(start, end);
 
-    assert.match(html, /id="password"[\s\S]*?minlength="8"[\s\S]*?maxlength="128"/);
-    assert.match(html, /id="confirm-password"[\s\S]*?minlength="8"[\s\S]*?maxlength="128"/);
-    assert.match(html, /value\.length >= 8 && value\.length <= 128/);
-    assert.match(html, /password\.length >= 8 && password\.length <= 128/);
-    assert.match(html, /8–128 characters/);
-    assert.doesNotMatch(html, /password\.length\s*>=\s*10|10–128 characters|minlength="10"/);
+    assert.match(card, /text-slate-900/);
+    assert.match(card, /text-slate-700/);
+    assert.match(card, /bg-slate-50/);
+    assert.match(card, /bg-white/);
+    assert.doesNotMatch(card, /dark:text-white|dark:text-slate|dark:text-gray|dark:bg-slate|dark:border-slate/);
+    assert.match(html, /items-start gap-8 lg:grid-cols-\[0\.9fr_1\.1fr\]/);
+    assert.match(html, /sm:grid-cols-2/);
 });
 
-test('Member signup Edge Function enforces the same eight-character minimum server-side', () => {
+test('Member signup accepts exactly eight characters and displays the same rule', () => {
+    const html = read('join-church.html');
+
+    assert.match(html, /id="password"[\s\S]*?minlength="8"[\s\S]*?maxlength="8"/);
+    assert.match(html, /id="confirm-password"[\s\S]*?minlength="8"[\s\S]*?maxlength="8"/);
+    assert.match(html, /value\.length === 8/);
+    assert.match(html, /password\.length === 8/);
+    assert.match(html, /Exactly 8 characters/);
+    assert.doesNotMatch(html, /maxlength="128"|8–128 characters|at least 8 characters/i);
+});
+
+test('Member signup Edge Function enforces exactly eight characters server-side', () => {
     const source = read('supabase/functions/member-signup/index.ts');
 
-    assert.match(source, /password\.length >= 8 && password\.length <= 128/);
-    assert.match(source, /password must be 8–128 characters/i);
-    assert.doesNotMatch(source, /password\.length\s*>=\s*10|10–128 characters/);
+    assert.match(source, /password\.length === 8/);
+    assert.match(source, /password must be exactly 8 characters/i);
+    assert.doesNotMatch(source, /password\.length\s*>=\s*8|password\.length\s*<=\s*128|8–128 characters/i);
     assert.match(source, /believersmeet-app-git-previ-3c1f29-adoniakasango-3522s-projects\.vercel\.app/);
 });
 
-test('Church Admin registration and password reset both use the eight-character minimum', () => {
+test('Church Admin registration requires exactly eight characters', () => {
     const registration = read('register-church.html');
-    const reset = read('reset-password.html');
 
-    assert.match(registration, /id="pastor-password" minlength="8" maxlength="128"/);
-    assert.match(registration, /password\.length >= 8 && password\.length <= 128/);
-    assert.match(registration, /value\.length >= 8 && value\.length <= 128/);
-    assert.match(registration, /Password must be 8–128 characters/);
-    assert.doesNotMatch(registration, /minlength="10"|password\.length\s*>=\s*10|10–128 characters/);
-
-    assert.match(reset, /id="new-password" minlength="8" maxlength="128"/);
-    assert.match(reset, /\.\{8,128\}/);
-    assert.match(reset, /at least 8 characters/i);
+    assert.match(registration, /id="pastor-password" minlength="8" maxlength="8"/);
+    assert.match(registration, /id="pastor-confirm-password" minlength="8" maxlength="8"/);
+    assert.match(registration, /password\.length === 8/);
+    assert.match(registration, /value\.length === 8/);
+    assert.match(registration, /Password must be exactly 8 characters/);
+    assert.doesNotMatch(registration, /maxlength="128"|password\.length\s*>=\s*8|8–128 characters/i);
 });
 
-test('Change Password no longer accepts six- or seven-character passwords', () => {
+test('Password reset requires exactly eight characters with mixed character classes', () => {
+    const reset = read('reset-password.html');
+
+    assert.match(reset, /id="new-password" minlength="8" maxlength="8"/);
+    assert.match(reset, /\(\?=\.\{8\}\$\)/);
+    assert.match(reset, /value\.length === 8/);
+    assert.match(reset, /Password must be exactly 8 characters/i);
+    assert.doesNotMatch(reset, /maxlength="128"|\{8,128\}|at least 8 characters/i);
+});
+
+test('Change Password rejects anything other than exactly eight characters', () => {
     const html = read('change-password.html');
 
-    assert.match(html, /id="new-password" minlength="8" maxlength="128"/);
-    assert.match(html, /id="confirm-password" minlength="8" maxlength="128"/);
-    assert.match(html, /newPassword\.length < 8 \|\| newPassword\.length > 128/);
-    assert.match(html, /Password must be 8–128 characters long/);
-    assert.doesNotMatch(html, /newPassword\.length\s*<\s*6|at least 6 characters/);
+    assert.match(html, /id="new-password" minlength="8" maxlength="8"/);
+    assert.match(html, /id="confirm-password" minlength="8" maxlength="8"/);
+    assert.match(html, /newPassword\.length !== 8/);
+    assert.match(html, /Password must be exactly 8 characters long/);
+    assert.doesNotMatch(html, /maxlength="128"|newPassword\.length\s*<\s*8|newPassword\.length\s*>\s*128/);
 });
 
 test('Join Church, Change Password and Password Reset inline scripts parse', () => {
