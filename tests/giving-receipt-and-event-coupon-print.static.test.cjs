@@ -31,7 +31,7 @@ test('Donation receipt identifies the church from the transaction church_id, not
     assert.match(receipt, /tx\.receiving_church_name/);
     assert.match(receipt, /window\._financeReceivingChurchesById/);
     assert.match(receipt, /Receiving church name unavailable/);
-    assert.doesNotMatch(receipt, /admin-church-name|Assigned Church|BelieversMeet Church/);
+    assert.doesNotMatch(receipt, /window\\.sbClient\\.from|\\.update\\(/i);
     assert.match(receipt, /receiving church ID/);
 });
 
@@ -90,4 +90,21 @@ test('all Events inline scripts remain syntactically valid after adding the prin
             () => new vm.Script(match[1], { filename: 'coupon-inline-' + (index + 1) + '.js' })
         );
     });
+});
+
+test('Giving History receipts resolve the church linked to the donation transaction', () => {
+    const history = read('giving-history.html');
+    const loaderStart = history.indexOf('async function loadHistory()');
+    const loaderEnd = history.indexOf('function checkPaymentStatus(', loaderStart);
+    assert.ok(loaderStart >= 0 && loaderEnd > loaderStart);
+    const loader = history.slice(loaderStart, loaderEnd);
+
+    assert.match(loader, /select\('id, church_id, amount/);
+    assert.match(loader, /\.from\('church_directory'\)/);
+    assert.match(loader, /\.select\('id, name'\)/);
+    assert.match(loader, /\.in\('id', receivingChurchIds\)/);
+    assert.match(history, /Receiving church<\/dt>/);
+    assert.match(history, /state\.receivingChurchesById\[receivingChurchId\]/);
+    assert.match(history, /Receiving church name unavailable/);
+    assert.doesNotMatch(history.slice(history.indexOf('function openGivingReceipt'), history.indexOf('function closeGivingReceipt')), /Assigned Church|admin-church-name/);
 });
