@@ -51,7 +51,7 @@ test('shared platform branding uses one circular logo treatment across headers a
   assert.match(css, /object-fit: cover/);
   assert.match(css, /border-radius: 9999px/);
   assert.match(nav, /class="bm-platform-logo" src="images\/BELIEVERS\.LOGO\.png"/);
-  assert.doesNotMatch(nav, /data-bm-church-logo/);
+  assert.match(nav, /data-bm-church-logo/); // Authenticated workspace logo is dynamically replaced with the church logo.
 });
 
 test('Privacy Notice links to the correct legal and support destinations', () => {
