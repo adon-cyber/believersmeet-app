@@ -74,6 +74,7 @@ test('Church Admin email confirmation supports six-digit OTP verification and a 
     assert.match(html, /email:\s*verifyEmail/);
     assert.match(html, /token,\s*type:\s*'email'/);
     assert.match(html, /maxlength="6" pattern="\[0-9\]\{6\}"/);
+    assert.match(html, /if \(!\/\^\\d\{6\}\$\/\.test\(token\)\)/);
     assert.match(html, /register-church\.html\?verify=1/);
     assert.match(html, /client\.auth\.resend\(\{/);
     assert.match(html, /60000/);
