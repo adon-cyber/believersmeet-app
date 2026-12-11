@@ -17,7 +17,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-<script src="js/church-branding.js?v=20261128-v2"></script>
+<script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+<script src="js/church-profile-settings.js?v=20261211-church-logo-v1"></script>
 </head>
 <body class="bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
@@ -28,12 +29,13 @@
     <div class="bm-card">
         <h1 class="bm-page-heading mb-6 text-center justify-center">Edit Profile</h1>
         <div class="flex flex-col items-center mb-6">
-            <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Avatar">
+            <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Profile photo">
+            <p id="church-admin-identity-note" class="hidden max-w-md text-center text-sm text-slate-300">This account represents your church. The church name and church logo are used as the public profile identity.</p>
         </div>
         
         <div class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
+                <label id="profile-name-label" class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
                 <input type="text" id="edit-name" class="bm-form-control">
             </div>
 
@@ -42,7 +44,7 @@
                 <select id="church-select" class="bm-form-control bg-slate-900"></select>
             </div>
 
-            <div>
+            <div id="profile-bio-field">
                 <label class="block text-sm font-medium text-slate-300 mb-2">Bio</label>
                 <textarea id="edit-bio" class="bm-form-control resize-y" rows="3"></textarea>
             </div>
@@ -51,48 +53,86 @@
         </div>
         
         <div class="mt-8 pt-6 border-t border-slate-700">
-            <label class="block text-sm font-medium text-slate-300 mb-2">Update Picture:</label>
-            <input type="file" id="image-upload" accept="image/*" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600/20 file:text-blue-400 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
-            <button onclick="uploadProfileImage()" id="upload-btn" class="bm-btn-secondary w-full py-2.5">Upload New Photo</button>
+            <label id="profile-picture-label" class="block text-sm font-medium text-slate-300 mb-2">Update Picture:</label>
+            <input type="file" id="image-upload" accept="image/jpeg,image/png,image/webp" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600/20 file:text-blue-400 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
+            <button onclick="uploadProfileImage()" id="upload-btn" type="button" class="bm-btn-secondary w-full py-2.5">Upload New Photo</button>
+            <p class="mt-2 text-xs text-slate-400">JPG, PNG or WebP image up to 2 MB.</p>
         </div>
     </div>
 </main>
 
 <script>
-    async function loadProfile() {
-        const { data: { user } } = await window.sbClient.auth.getUser();
-        if (!user) return;
+    let loadedEditProfile = null;
 
-        // Load profile data
-        const { data: profile } = await window.sbClient.from('profiles').select('*').eq('id', user.id).single();
-        if (profile) {
-            document.getElementById('edit-name').value = profile.full_name || '';
-            document.getElementById('edit-bio').value = profile.bio || '';
-            if (profile.avatar_url) document.getElementById('avatar-preview').src = profile.avatar_url;
-            
-            // Load churches and set existing one / lock if already linked
-            loadChurches(profile.church_id);
+    async function loadProfile() {
+        let attempts = 0;
+        while (!window.sbClient && attempts < 15) {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            attempts++;
         }
+        if (!window.sbClient) {
+            alert('BelieversMeet could not initialize. Please refresh the page.');
+            return;
+        }
+
+        const { data: { user } } = await window.sbClient.auth.getUser();
+        if (!user) {
+            window.location.replace('login.html');
+            return;
+        }
+
+        const { data: profile, error } = await window.sbClient
+            .from('profiles').select('*').eq('id', user.id).single();
+        if (error) {
+            alert('Your profile could not be loaded: ' + error.message);
+            return;
+        }
+        if (!profile) return;
+
+        loadedEditProfile = profile;
+        const isChurchAdmin = profile.role === 'church_admin';
+        const nameInput = document.getElementById('edit-name');
+        const nameLabel = document.getElementById('profile-name-label');
+        nameInput.value = profile.full_name || '';
+        nameInput.readOnly = isChurchAdmin;
+        if (isChurchAdmin && nameLabel) nameLabel.textContent = 'Church Profile Name';
+        document.getElementById('edit-bio').value = profile.bio || '';
+
+        if (profile.avatar_url) document.getElementById('avatar-preview').src = profile.avatar_url;
+        if (isChurchAdmin) {
+            document.getElementById('church-admin-identity-note')?.classList.remove('hidden');
+            document.getElementById('profile-bio-field')?.classList.add('hidden');
+            document.getElementById('profile-picture-label').textContent = 'Update Church Logo';
+            document.getElementById('upload-btn').textContent = 'Update Church Logo';
+            document.getElementById('avatar-preview').alt = 'Church logo';
+
+            const { data: church } = await window.sbClient
+                .from('churches').select('name, logo_url').eq('id', profile.church_id).maybeSingle();
+            if (church?.name) nameInput.value = church.name;
+            if (church?.logo_url) document.getElementById('avatar-preview').src = church.logo_url;
+        }
+
+        await loadChurches(profile.church_id);
+        window.BelieversMeetChurchBranding?.refresh?.(profile.church_id || undefined);
     }
 
     async function loadChurches(selectedId) {
         const { data: churches } = await window.sbClient.from('churches').select('id, name');
         const select = document.getElementById('church-select');
-        
+
         if (selectedId) {
             select.innerHTML = '';
-            const matchedChurch = churches?.find(c => c.id === selectedId);
-            const opt = document.createElement('option');
-            opt.value = selectedId;
-            opt.textContent = matchedChurch ? `${matchedChurch.name} (Linked)` : 'Current Linked Church';
-            opt.selected = true;
-            select.appendChild(opt);
+            const matchedChurch = churches?.find(church => church.id === selectedId);
+            const option = document.createElement('option');
+            option.value = selectedId;
+            option.textContent = matchedChurch ? `${matchedChurch.name} (Linked)` : 'Current Linked Church';
+            option.selected = true;
+            select.appendChild(option);
             select.disabled = true;
             select.classList.add('bg-slate-800', 'cursor-not-allowed', 'text-slate-400');
-            
-            let note = document.getElementById('church-locked-note');
-            if (!note) {
-                note = document.createElement('p');
+
+            if (!document.getElementById('church-locked-note')) {
+                const note = document.createElement('p');
                 note.id = 'church-locked-note';
                 note.className = 'text-xs text-amber-400 mt-1';
                 note.textContent = 'Church membership is locked. Changing church membership requires an authorized process.';
@@ -100,35 +140,37 @@
             }
         } else {
             select.innerHTML = '<option value="">Select a Church</option>';
-            if (churches) {
-                churches.forEach(church => {
-                    const opt = document.createElement('option');
-                    opt.value = church.id;
-                    opt.textContent = church.name;
-                    select.appendChild(opt);
-                });
-            }
+            (churches || []).forEach(church => {
+                const option = document.createElement('option');
+                option.value = church.id;
+                option.textContent = church.name;
+                select.appendChild(option);
+            });
         }
     }
 
     async function updateProfile() {
         const { data: { user } } = await window.sbClient.auth.getUser();
-        
-        // Fetch current profile to ensure church_id cannot be overwritten or changed arbitrarily
-        const { data: currentProfile } = await window.sbClient.from('profiles').select('church_id').eq('id', user.id).single();
+        if (!user) return alert('Please sign in again.');
 
-        const updatePayload = {
-            full_name: document.getElementById('edit-name').value.trim(),
-            bio: document.getElementById('edit-bio').value.trim()
-        };
+        const currentProfile = await window.sbClient.from('profiles')
+            .select('church_id').eq('id', user.id).single();
+        if (currentProfile.error) return alert(currentProfile.error.message);
 
-        if (currentProfile && currentProfile.church_id) {
-            updatePayload.church_id = currentProfile.church_id;
-        } else {
-            const churchSelectVal = document.getElementById('church-select').value;
-            if (churchSelectVal) {
-                updatePayload.church_id = churchSelectVal;
-            }
+        const updatePayload = {};
+        if (loadedEditProfile?.role !== 'church_admin') {
+            updatePayload.full_name = document.getElementById('edit-name').value.trim();
+            updatePayload.bio = document.getElementById('edit-bio').value.trim();
+        }
+
+        if (currentProfile.data?.church_id) {
+            updatePayload.church_id = currentProfile.data.church_id;
+        } else if (document.getElementById('church-select').value) {
+            updatePayload.church_id = document.getElementById('church-select').value;
+        }
+
+        if (!Object.keys(updatePayload).length) {
+            return alert('Your church profile name is managed by the church record. Update the church logo below to personalize the profile.');
         }
 
         const { error } = await window.sbClient.from('profiles').update(updatePayload).eq('id', user.id);
@@ -136,7 +178,55 @@
             alert('Error updating profile: ' + error.message);
         } else {
             alert('Profile updated!');
-            loadProfile();
+            await loadProfile();
+        }
+    }
+
+    async function uploadProfileImage() {
+        const file = document.getElementById('image-upload').files?.[0];
+        if (!file) return alert('Select a JPG, PNG or WebP image first.');
+
+        const uploadButton = document.getElementById('upload-btn');
+        uploadButton.disabled = true;
+        uploadButton.textContent = 'Uploading...';
+
+        try {
+            if (loadedEditProfile?.role === 'church_admin') {
+                const result = await window.BelieversMeetChurchProfile.uploadChurchLogo(file);
+                document.getElementById('avatar-preview').src = result.publicUrl;
+                window.BelieversMeetChurchBranding?.refresh?.(result.churchId);
+                alert('Church logo updated successfully.');
+            } else {
+                const { data: { user } } = await window.sbClient.auth.getUser();
+                if (!user) throw new Error('Please sign in again.');
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                    throw new Error('Choose a JPG, PNG or WebP image up to 2 MB.');
+                }
+                const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+                const fileName = `${user.id}/profile-${Date.now()}.${extension}`;
+                const { error: uploadError } = await window.sbClient.storage.from('avatars').upload(fileName, file, {
+                    upsert: false, contentType: file.type, cacheControl: '3600'
+                });
+                if (uploadError) throw uploadError;
+                const { data } = window.sbClient.storage.from('avatars').getPublicUrl(fileName);
+                const { error: updateError } = await window.sbClient.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id);
+                if (updateError) {
+                    await window.sbClient.storage.from('avatars').remove([fileName]);
+                    throw updateError;
+                }
+                document.getElementById('avatar-preview').src = data.publicUrl;
+                alert('Profile picture updated successfully.');
+            }
+            document.getElementById('image-upload').value = '';
+        } catch (error) {
+            alert(error?.message || 'The image could not be uploaded.');
+        } finally {
+            uploadButton.disabled = false;
+            uploadButton.textContent = loadedEditProfile?.role === 'church_admin' ? 'Update Church Logo' : 'Upload New Photo';
+        }
+    }
+
+    loadProfile();
         }
     }
 
