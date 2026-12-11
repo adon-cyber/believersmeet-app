@@ -43,7 +43,11 @@ test('event coupon pass prints only the selected issued record with proper print
   assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
   assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
   assert.ok(html.includes('@page { size: A4 portrait; margin: 12mm; }'));
-  assert.ok(html.includes('images/BELIEVERS.LOGO.png'));
+  assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
+  assert.ok(renderer.includes('churchMark'));
+  assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
+  assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
+  assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
 });
 
 test('printed coupon includes only actual event, attendee, venue, date and server-issued coupon details', () => {
