@@ -1118,7 +1118,7 @@ document.addEventListener('keydown', function (event) {
 
                     eventsHtml += `
                         <div onclick="selectEventForRoster('${evt.id}', '${escapeHTML(evt.title)}', '${escapeHTML(eventDate)}', '${escapeHTML(churchName)}', ${attendeeCount})"
-                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" aria-label="View roster for ${escapeHTML(evt.title)}">
+                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" aria-label="View roster for ${escapeHTML(evt.title)}">
                             <div class="bm-admin-event-card-main">
                                 <div class="bm-admin-event-card-heading">
                                     <h4 class="bm-admin-event-card-title">${escapeHTML(evt.title)}</h4>
