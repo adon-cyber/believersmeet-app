@@ -152,11 +152,11 @@ document.addEventListener('keydown', function (event) {
         <div class="grid gap-8 md:grid-cols-1 lg:grid-cols-3 mt-8">
             <div class="lg:col-span-1 space-y-8" id="profile-settings-section">
                 <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <h2 id="profile-settings-heading" class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                         <i class="fas fa-user-cog text-blue-600"></i> My Profile Settings
                     </h2>
                     <form id="profile-edit-form" class="space-y-4">
-                        <div>
+                        <div id="member-personal-name-setting">
                             <label for="prof-name" class="block text-xs font-semibold text-gray-700 uppercase mb-1">Full Name</label>
                             <input type="text" id="prof-name" required class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500">
                         </div>
@@ -185,8 +185,26 @@ document.addEventListener('keydown', function (event) {
                             Save Profile Updates
                         </button>
                     </form>
-                    
-                    <div class="mt-8 pt-6 border-t border-gray-200">
+
+                    <section id="church-admin-profile-branding" class="hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-5" aria-labelledby="church-admin-profile-branding-heading">
+                        <div class="flex items-center gap-3 mb-4">
+                            <img id="church-admin-profile-logo" src="" alt="Church logo" class="w-16 h-16 rounded-2xl border border-blue-100 bg-white object-contain p-1">
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-extrabold uppercase tracking-widest text-blue-700">Official church account</p>
+                                <h3 id="church-admin-profile-branding-heading" class="mt-1 text-lg font-extrabold text-slate-900 break-words">Church profile</h3>
+                                <p class="text-xs text-slate-600">Your church name and logo are your public identity.</p>
+                            </div>
+                        </div>
+                        <p class="text-xs leading-5 text-slate-600 mb-4">The Church Admin's personal name and personal photo are not shown as this church profile. Update the church logo below to personalize the workspace, church profile and event admission passes.</p>
+                        <label for="church-admin-logo-upload" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-2">Church logo (JPG, PNG or WebP · max 2 MB)</label>
+                        <input id="church-admin-logo-upload" type="file" accept="image/jpeg,image/png,image/webp" class="w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:font-bold file:text-white">
+                        <button id="church-admin-logo-save" type="button" onclick="updateChurchAdminLogo()" class="mt-3 w-full rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 transition">
+                            <i class="fas fa-image mr-2"></i> Update Church Logo
+                        </button>
+                        <p id="church-admin-logo-feedback" class="mt-2 text-xs text-slate-600" role="status" aria-live="polite"></p>
+                    </section>
+
+                    <div id="member-profile-photo-section" class="mt-8 pt-6 border-t border-gray-200">
                 <div class="flex flex-col items-center mb-5">
                     <div class="relative">
                         <div id="profile-avatar-placeholder" class="w-32 h-32 rounded-full border-4 border-blue-100 bg-blue-50 text-blue-400 shadow-md flex items-center justify-center">
@@ -336,7 +354,7 @@ document.addEventListener('keydown', function (event) {
             // Fetch logged in user profile
             const { data: profile, error: profError } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name)')
+                .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url, description)')
                 .eq('id', user.id)
                 .maybeSingle();
 
@@ -345,7 +363,9 @@ document.addEventListener('keydown', function (event) {
             }
 
             loggedInUserProfile = profile || {};
-            setProfileAvatarPreview(loggedInUserProfile.avatar_url || '');
+            const isChurchAdminAccount = loggedInUserProfile.role === 'church_admin';
+            const ownChurchLogo = loggedInUserProfile.churches?.logo_url || '';
+            setProfileAvatarPreview(isChurchAdminAccount ? ownChurchLogo : (loggedInUserProfile.avatar_url || ''));
 
             const avatarInput = document.getElementById('file-upload');
             if (avatarInput && !avatarInput.dataset.previewBound) {
@@ -362,13 +382,34 @@ document.addEventListener('keydown', function (event) {
                 }
             }
 
-            // Populate personal settings form
+            // Church Admin accounts use the church's name and logo as their public identity.
+            // Personal name and personal photo controls are hidden for this organization profile.
             if (loggedInUserProfile.full_name !== undefined) {
                 document.getElementById('prof-name').value = loggedInUserProfile.full_name || '';
                 document.getElementById('prof-role').value = loggedInUserProfile.role || 'member';
                 document.getElementById('prof-cell').value = loggedInUserProfile.home_cell || '';
                 document.getElementById('prof-scripture').value = loggedInUserProfile.favorite_scripture || '';
                 document.getElementById('prof-bio').value = loggedInUserProfile.bio || '';
+            }
+
+            if (isChurchAdminAccount) {
+                const churchName = loggedInUserProfile.churches?.name || loggedInUserProfile.full_name || 'Church account';
+                document.getElementById('profile-settings-heading').innerHTML = '<i class="fas fa-church text-blue-600"></i> Church Profile & Branding';
+                document.getElementById('profile-edit-form').classList.add('hidden');
+                document.getElementById('church-admin-profile-branding').classList.remove('hidden');
+                document.getElementById('church-admin-profile-branding-heading').textContent = churchName;
+                const churchLogo = document.getElementById('church-admin-profile-logo');
+                if (loggedInUserProfile.churches?.logo_url) {
+                    churchLogo.src = loggedInUserProfile.churches.logo_url;
+                    churchLogo.classList.remove('hidden');
+                } else {
+                    churchLogo.classList.add('hidden');
+                }
+                document.getElementById('member-profile-photo-section')?.classList.add('hidden');
+                const viewOption = document.querySelector('#profile-view-switcher option[value="settings"]');
+                if (viewOption) viewOption.textContent = 'Church Profile & Branding';
+                const viewHeading = document.querySelector('#profile-view-switcher')?.parentElement?.querySelector('span');
+                if (viewHeading) viewHeading.innerHTML = '⛪ Church Workspace:';
             }
 
             await fetchDirectoryRecords();
@@ -510,6 +551,46 @@ document.addEventListener('keydown', function (event) {
                 alert("Failed to decline request: " + err.message);
             }
         }
+        async function updateChurchAdminLogo() {
+            const fileInput = document.getElementById('church-admin-logo-upload');
+            const saveButton = document.getElementById('church-admin-logo-save');
+            const feedback = document.getElementById('church-admin-logo-feedback');
+            const file = fileInput?.files?.[0];
+            if (!file) {
+                if (feedback) feedback.textContent = 'Choose your church logo first.';
+                return;
+            }
+            if (!loggedInUserProfile?.church_id || !window.BelieversMeetChurchBranding?.uploadLogo) {
+                if (feedback) feedback.textContent = 'The church branding service is not available. Refresh and try again.';
+                return;
+            }
+
+            saveButton.disabled = true;
+            saveButton.textContent = 'Updating church logo…';
+            if (feedback) feedback.textContent = '';
+            try {
+                const logoUrl = await window.BelieversMeetChurchBranding.uploadLogo(file, loggedInUserProfile.church_id);
+                const churchName = loggedInUserProfile.churches?.name || 'Church';
+                loggedInUserProfile.churches = { ...(loggedInUserProfile.churches || {}), logo_url: logoUrl };
+                loggedInUserProfile.avatar_url = logoUrl;
+                const logo = document.getElementById('church-admin-profile-logo');
+                if (logo) {
+                    logo.src = logoUrl;
+                    logo.classList.remove('hidden');
+                }
+                setProfileAvatarPreview(logoUrl);
+                if (feedback) feedback.textContent = `${churchName} logo updated across the church workspace.`;
+                fileInput.value = '';
+                showSuccessToast('Church logo updated successfully.');
+            } catch (error) {
+                console.error('Church logo update failed:', error);
+                if (feedback) feedback.textContent = error?.message || 'The church logo could not be updated.';
+            } finally {
+                saveButton.disabled = false;
+                saveButton.innerHTML = '<i class="fas fa-image mr-2"></i> Update Church Logo';
+            }
+        }
+
         async function uploadAvatar() {
             const fileInput = document.getElementById('file-upload');
             const file = fileInput && fileInput.files ? fileInput.files[0] : null;
@@ -553,14 +634,14 @@ document.addEventListener('keydown', function (event) {
         async function fetchDirectoryRecords() {
             const { data: records, error } = await window.sbClient
                 .from('profiles')
-                .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, churches:church_id(name)')
+                .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
                 .order('full_name', { ascending: true });
 
             if (error) {
                 console.warn("Directory query with foreign key failed, retrying without explicit embedding constraint:", error.message);
                 const fallbackRes = await window.sbClient
                     .from('profiles')
-                    .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id')
+                    .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, avatar_url')
                     .order('full_name', { ascending: true });
 
                 if (fallbackRes.error) {
@@ -641,14 +722,20 @@ document.addEventListener('keydown', function (event) {
             }
 
             targetContainer.innerHTML = dataset.map(m => {
-                const isAdmin = m.role === 'admin' || m.role === 'super_admin' || m.role === 'finance';
+                const churchAdmin = m.role === 'church_admin';
+                const isAdmin = ['admin', 'super_admin', 'finance', 'church_admin'].includes(m.role);
                 const isMe = m.id === loggedInUser.id;
                 const churchName = m.churches?.name || (m.church_id ? 'Assigned Church' : 'Independent / General');
-                
+                const displayName = churchAdmin ? (m.churches?.name || 'Church account') : m.full_name;
+                const displayLogo = churchAdmin ? (m.churches?.logo_url || '') : (m.avatar_url || '');
+
                 return `
                     <div class="member-card p-5 border border-gray-200 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all cursor-pointer" onclick="window.location.href='member-profile.html?id=${m.id}'">
-                        <div class="flex items-center justify-between mb-3">
-                            <strong class="text-lg font-bold text-gray-900">${escapeHTML(m.full_name)}</strong>
+                        <div class="flex items-center justify-between mb-3 gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                ${churchAdmin ? (displayLogo ? `<img src="${escapeHTML(displayLogo)}" alt="${escapeHTML(displayName)} logo" class="h-11 w-11 rounded-xl border border-slate-200 bg-white object-contain p-1">` : '<span class="h-11 w-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center"><i class="fas fa-church"></i></span>') : ''}
+                                <strong class="text-lg font-bold text-gray-900">${escapeHTML(displayName)}</strong>
+                            </div>
                             <div class="flex items-center space-x-2">
                                 ${isMe ? '<span class="px-2.5 py-1 text-xs font-semibold bg-blue-100 text-blue-800 rounded-full">You</span>' : ''}
                                 <span class="px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full"><i class="fas fa-church mr-1"></i> ${escapeHTML(churchName)}</span>
@@ -668,7 +755,7 @@ document.addEventListener('keydown', function (event) {
                         '</div>' : ''}
 
                         <div class="flex justify-end pt-2 border-t border-gray-100">
-                            ${!isMe ? `<button onclick="event.stopPropagation(); openDirectoryReportModal('${m.id}', '${escapeHTML(m.full_name).replace(/'/g, "\\'")}')" class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
+                            ${!isMe ? `<button onclick="event.stopPropagation(); openDirectoryReportModal('${m.id}', '${escapeHTML(displayName).replace(/'/g, "\\'")}')" class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
                                 <i class="fas fa-flag"></i> Report Violation
                             </button>` : ''}
                         </div>
@@ -699,14 +786,18 @@ document.addEventListener('keydown', function (event) {
             submitBtn.innerText = "Saving...";
             submitBtn.disabled = true;
 
+            const profileUpdate = {
+                home_cell: document.getElementById('prof-cell').value.trim(),
+                favorite_scripture: document.getElementById('prof-scripture').value.trim(),
+                bio: document.getElementById('prof-bio').value.trim()
+            };
+            if (loggedInUserProfile?.role !== 'church_admin') {
+                profileUpdate.full_name = document.getElementById('prof-name').value.trim();
+            }
+
             const { error } = await window.sbClient
                 .from('profiles')
-                .update({
-                    full_name: document.getElementById('prof-name').value.trim(),
-                    home_cell: document.getElementById('prof-cell').value.trim(),
-                    favorite_scripture: document.getElementById('prof-scripture').value.trim(),
-                    bio: document.getElementById('prof-bio').value.trim()
-                })
+                .update(profileUpdate)
                 .eq('id', loggedInUser.id);
 
             submitBtn.innerText = originalText;
