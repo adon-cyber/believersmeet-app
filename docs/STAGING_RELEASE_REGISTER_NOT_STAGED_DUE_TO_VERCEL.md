@@ -3,6 +3,8 @@
 **Recorded:** 11 December 2026  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
+**Application-code head:** `76723218a737a94b2ce5590dd98ffff482e43656`  
+**This register commit:** documentation-only update on the same branch.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
 **Staging Supabase project:** `namosoubpvwbspuczzqj`  
@@ -35,7 +37,7 @@ A GitHub compare of `91b8785...7672321` identifies the following files changed a
 | `js/accounting.js` | Removes the implicit UGX fallback and paginates posted-journal and account lookups for monthly dashboard totals. |
 | `tests/accounting-management-ui.static.test.cjs` | Adds eight Accounting regression tests covering permissions, setup, periods, native-currency reconciliation, pagination and script syntax. |
 
-**Conclusion:** the Accounting Administration module exists in the branch, but the READY Preview commit does not include the `accounting.html` script wiring. Do not treat the Accounting management controls or the newest monthly-total safeguards as deployed/Preview-verified yet.
+**Conclusion:** the Accounting Administration module exists in the branch, but the READY Preview commit does not include the `accounting.html` script wiring. Do not treat the Accounting management controls or the newest monthly-total safeguards as deployed/Preview-verified yet. The latest application-code commit is `76723218`; the release-register document is an additional documentation-only commit after that code head.
 
 ## 2. Why the latest branch head is not deployed
 
@@ -115,6 +117,6 @@ Read-only Staging validation confirmed:
 
 - Keep PR #31 open as a draft until a READY Preview contains the current branch head and the manual acceptance checks pass.
 - Before calling work “staged”, compare the Vercel deployment's `gitSource.sha` to the current branch head.
-- After Vercel quota recovery, deploy/allow the Git integration to deploy `76723218a737a94b2ce5590dd98ffff482e43656` (or a later validated head), then update this register with the new deployment ID, URL and commit.
+- After Vercel quota recovery, deploy/allow the Git integration to deploy the branch head including the Accounting code at `76723218a737a94b2ce5590dd98ffff482e43656` (and this documentation-only register update), or a later validated head. Then update this register with the new deployment ID, URL and commit.
 - Do not merge PR #31 to Staging or deploy Production as part of this release-register task.
 - Production Supabase and Production deployment have not been changed.
