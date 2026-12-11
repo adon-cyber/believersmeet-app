@@ -47,6 +47,7 @@ test('Church Admin can publish a programme venue using the granted location colu
 
 test('Church location details and GPS coordinates are saved through the authorized server endpoint', () => {
   const dashboard = read('church-dashboard.html');
+  const admin = read('admin.html');
   const api = read('api/pesapal-settings.js');
 
   assert.match(dashboard, /id="church-location-text"/);
@@ -58,6 +59,16 @@ test('Church location details and GPS coordinates are saved through the authoriz
   assert.match(api, /body\.address/);
   assert.match(api, /latitudeProvided !== longitudeProvided/);
   assert.match(api, /\.update\(updates\)/);
+
+  // Both the Church Dashboard and Super Admin / Admin workspace must use
+  // the server-authorized location route; authenticated browsers must not
+  // write directly to the sensitive churches table.
+  assert.match(admin, /async function saveActiveChurchGpsCoordinates\(latitude, longitude\)/);
+  assert.match(admin, /fetch\(['"]\/api\/pesapal-settings['"]/);
+  assert.match(admin, /action:\s*['"]update_location['"]/);
+  assert.match(admin, /church_id:\s*activeDashboardChurchId/);
+  assert.match(admin, /Authorization:\s*`Bearer \$\{accessToken\}`/);
+  assert.doesNotMatch(admin, /window\.sbClient\.from\(['"]churches['"]\)\.update/);
 });
 
 test('Public Church maps use the selected church coordinates or address, never a placeholder map', () => {
