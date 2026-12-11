@@ -120,3 +120,38 @@ test('modified inline registration, profile and settings JavaScript parses', () 
         });
     }
 });
+
+test('Admin Finance receipt uses the transaction receiving church name and logo', () => {
+    const admin = read('admin.html');
+    const start = admin.indexOf('async function loadFinanceTransactions()');
+    const end = admin.indexOf('function formatReceiptAmount', start);
+    const loader = admin.slice(start, end);
+    assert.ok(loader.includes(".select('id, name, logo_url')"));
+    assert.ok(loader.includes('receiving_church_logo_url'));
+    assert.ok(loader.includes('receiving_church_name: receivingChurch.name'));
+
+    const receipt = admin.slice(admin.indexOf('function populateAndShowReceipt(tx)'), admin.indexOf('function closeGivingReceipt()'));
+    assert.ok(receipt.includes("setReceiptValue('receipt-brand-name', mappedChurchName"));
+    assert.ok(receipt.includes("document.getElementById('receipt-church-logo')"));
+    assert.ok(receipt.includes('tx.receiving_church_logo_url'));
+    assert.ok(receipt.includes('receipt-brand-fallback'));
+    assert.ok(!receipt.includes('images/BELIEVERS.LOGO.png'));
+});
+
+test('Giving History receipt uses the destination church logo from church_directory', () => {
+    const history = read('giving-history.html');
+    const start = history.indexOf('async function loadHistory()');
+    const end = history.indexOf('async function checkPaymentStatus(', start);
+    const loader = history.slice(start, end);
+    assert.ok(loader.includes(".select('id, name, logo_url')"));
+    assert.ok(loader.includes('state.receivingChurchLogosById[churchId]'));
+
+    const receiptStart = history.indexOf('function openGivingReceipt');
+    const receiptEnd = history.indexOf('function closeGivingReceipt', receiptStart);
+    const receipt = history.slice(receiptStart, receiptEnd);
+    assert.ok(receipt.includes('receivingChurchLogo'));
+    assert.ok(receipt.includes("byId('giving-receipt-church-logo')"));
+    assert.ok(receipt.includes("byId('giving-receipt-brand-name')"));
+    assert.ok(receipt.includes('giving-receipt-brand-fallback'));
+    assert.ok(!receipt.includes('images/BELIEVERS.LOGO.png'));
+});
