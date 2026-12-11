@@ -43,7 +43,8 @@ test('Church registration and ordinary member signup normalize email before Auth
     assert.match(registration, /\$\('pastor-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
     assert.match(memberSignup, /body\.email\.trim\(\)\.toLowerCase\(\)/);
     assert.match(memberSignup, /adminClient\.auth\.admin\.createUser/);
-    assert.match(memberSignup, /Unable to create this account\. If you already have an account, please sign in instead/);\n    assert.match(memberSignup, /\},\s*409\s*\)/);
+    assert.match(memberSignup, /Unable to create this account\. If you already have an account, please sign in instead/);
+    assert.match(memberSignup, /\},\s*409\s*\)/);
     assert.match(login, /login-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
 });
 
