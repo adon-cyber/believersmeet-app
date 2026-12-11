@@ -105,14 +105,14 @@ test('Pastor and Deacon inbox uses the scoped RPC, not broad request-table reads
 
 test('assigned Pastors can approve or decline their own counseling appointments', () => {
   const migration = read('supabase/migrations/20261209080507_church_pastor_deacon_request_routing.sql');
-  const page = read('leadership-inbox.html');
+  const controller = read('js/leadership-inbox.js');
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_counseling_appointment_status/);
   assert.match(migration, /v_is_assigned_pastor := public\.can_view_assigned_church_request/);
   assert.match(migration, /Only this church''s Church Admin or the Pastor assigned to this appointment may respond/);
   assert.match(migration, /AND ca\.status = 'Pending'/);
-  assert.match(page, /Approve appointment/);
-  assert.match(page, /Decline appointment/);
-  assert.match(page, /update_counseling_appointment_status/);
+  assert.match(controller, /Approve appointment/);
+  assert.match(controller, /Decline appointment/);
+  assert.match(controller, /update_counseling_appointment_status/);
 });
 
 test('counseling submission confirmation describes the pastoral and Admin recipients', () => {
