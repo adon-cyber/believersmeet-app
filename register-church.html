@@ -900,7 +900,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             verifyButton.addEventListener('click', async () => {
                 const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
                 const token = panel.querySelector('#church-verify-code').value.trim();
-                if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(verifyEmail)) {
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifyEmail)) {
                     verifyStatus.textContent = 'Enter the email address used to create the Church Admin account.';
                     verifyStatus.className = 'text-xs text-rose-300';
                     return;
@@ -990,7 +990,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 panel.querySelector('#church-verify-email').addEventListener('input', updateCooldown);
                 resendButton.addEventListener('click', async () => {
                     const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
-                    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(verifyEmail)) {
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifyEmail)) {
                         resendStatus.textContent = 'Enter the email address before requesting another code.';
                         resendStatus.className = 'mt-2 text-xs text-rose-300';
                         return;
