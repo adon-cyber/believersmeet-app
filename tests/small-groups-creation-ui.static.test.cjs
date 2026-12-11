@@ -40,7 +40,7 @@ test('Small Groups creation assigns leaders and Group Admins from church members
 
 test('Small Groups controls remain protected by the database group-management check', () => {
   assert.match(html, /rpc\('can_manage_church_content'/);
-  assert.match(html, /canManageChurchGroups = !error && canManageResult === true/);
+  assert.match(html, /canManageChurchGroups = !permissionResult\.error && permissionResult\.data === true/);
   assert.match(html, /if \(!canManageChurchGroups\)/);
   assert.match(html, /group-creation-form/);
 });
