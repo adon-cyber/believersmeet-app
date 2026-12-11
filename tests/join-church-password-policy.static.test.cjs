@@ -25,7 +25,7 @@ test('Join Church uses the BelieversMeet brand and a responsive, guided membersh
 test('Join Church light card keeps high-contrast text regardless of OS dark mode', () => {
     const html = read('join-church.html');
     const start = html.indexOf('aria-labelledby="join-form-title"');
-    const end = html.indexOf('</section>', start);
+    const end = html.indexOf('</main>', start);
     assert.ok(start >= 0 && end > start, 'Join Church card must exist');
     const card = html.slice(start, end);
 
