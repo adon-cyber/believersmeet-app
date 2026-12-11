@@ -291,7 +291,7 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push(can('accounting.settings.read')
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage'))
             ? state.client.from('accounting_settings').select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled').eq('church_id', state.churchId).maybeSingle()
             : Promise.resolve({ data: null, error: null }));
         tasks.push(can('accounting.accounts.read')
@@ -434,10 +434,12 @@
             else if (action === 'create-next-year') result = await state.client.rpc('create_next_church_accounting_fiscal_year', { p_church_id: state.churchId });
             else return;
             if (result.error) throw result.error;
-            message(action === 'close' ? 'Accounting period closed after readiness checks passed.'
+            const successMessage = action === 'close' ? 'Accounting period closed after readiness checks passed.'
                 : action === 'reopen' ? 'Accounting period reopened with an independent authorization and audit record.'
-                    : 'The next fiscal year and its monthly periods were generated.', 'success');
+                    : 'The next fiscal year and its monthly periods were generated.';
             await refresh();
+            document.getElementById('refresh-button')?.click();
+            message(successMessage, 'success');
         } finally {
             setBusy(false);
             if (button.isConnected) button.disabled = false;
