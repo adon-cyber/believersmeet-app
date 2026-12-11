@@ -1023,6 +1023,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         const emailInput = panel.querySelector('#church-verify-email');
         if (email && email !== 'your email address') emailInput.value = email;
         emailInput.readOnly = Boolean(email && email !== 'your email address');
+        emailInput.dispatchEvent(new Event('input', { bubbles: true }));
         $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -1036,7 +1037,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('success-screen').querySelector('p').textContent =
             'An account is already associated with ' + email +
             '. BelieversMeet did not create another account. Sign in with this email to resume your saved church application. ' +
-            'Use the resend button only if you still need to verify this email address.';
+            'If the account is not yet verified, you can request a fresh one-time code above. If you cannot access the account, use password recovery.';
         const loginLink = $('success-screen').querySelector('a[href="login.html?resumeChurchRegistration=1"]');
         if (loginLink) loginLink.textContent = 'Sign in and continue registration';
 
