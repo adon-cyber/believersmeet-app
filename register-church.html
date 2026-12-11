@@ -849,13 +849,17 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('success-screen').classList.remove('hidden');
         $('page-title').textContent = 'Verify Your Email';
         $('page-subtitle').textContent = 'One more step before your church application can be submitted.';
-        $('success-screen h3').textContent = 'Check Your Email to Continue';
-        const message = $('success-screen').querySelector('p');
-        message.textContent = email
-            ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. Your saved church details will resume after verification. Passwords and file bytes are never stored in the browser draft.`
-            : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
-        $('success-screen .bg-amber-50')?.classList.add('hidden');
-        $('success-screen .bg-indigo-50')?.classList.add('hidden');
+        const successHeading = $('success-screen')?.querySelector('h3');
+        if (successHeading) successHeading.textContent = 'Check Your Email to Continue';
+        const message = $('success-screen')?.querySelector('p');
+        if (message) {
+            message.textContent = email
+                ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. Your saved church details will resume after verification. Passwords and file bytes are never stored in the browser draft.`
+                : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
+        }
+        // These are class selectors inside the success screen, not element IDs.
+        $('success-screen')?.querySelector('.bg-amber-50')?.classList.add('hidden');
+        $('success-screen')?.querySelector('.bg-indigo-50')?.classList.add('hidden');
         $('check-status-link').classList.add('hidden');
         $('copy-code-btn').classList.add('hidden');
         $('member-signup-prompt').classList.add('hidden');
