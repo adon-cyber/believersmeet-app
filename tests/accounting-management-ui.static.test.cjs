@@ -40,6 +40,7 @@ test('First-time accounting setup requires an explicit supported currency, timez
     assert.match(admin, /name="fiscal_year_start_month" required/);
     assert.match(admin, /accounting_currency_minor_unit/);
     assert.match(admin, /is_platform_supported/);
+    assert.match(admin, /\\['UGX', 'USD'\\]\\.includes/);
     assert.match(admin, /Partial accounting configuration/);
     assert.doesNotMatch(admin, /value="UGX"/);
     assert.doesNotMatch(admin, /value="Africa\/Kampala"/);
@@ -75,6 +76,53 @@ test('Active reconciliation uses each ledger/reconciliation account native curre
     assert.match(reconciliation, /accounting_create_reconciliation_account_v2/);
     assert.match(reconciliation, /accounting_import_reconciliation_statement_v2/);
     assert.match(reconciliation, /p_currency:\s*currency/);
+});
+
+
+test('Journal approval threshold uses the church currency precision, exact approval semantics and audited RPC', () => {
+    const admin = read('js/accounting-admin-ui.js');
+    const migration = read('supabase/migrations/20261211142152_accounting_threshold_iso_4217_precision.sql');
+    assert.match(admin, /Journal approval threshold/);
+    assert.match(admin, /total debits are equal to or greater than this amount/);
+    assert.match(admin, /A value of zero requires approval for every submitted journal/);
+    assert.match(admin, /accounting_update_journal_approval_threshold/);
+    assert.match(admin, /minor_unit_exponent/);
+    assert.match(migration, /accounting_currency_minor_unit\\(v_currency\\)/);
+    assert.match(migration, /journal_approval_threshold_updated/);
+    assert.doesNotMatch(migration, /CASE\\s+v_currency\\s+WHEN\\s+'UGX'/);
+});
+
+test('Fund net-asset mapping is permission-gated and validates active credit-normal functional-currency accounts', () => {
+    const admin = read('js/accounting-admin-ui.js');
+    assert.match(admin, /accounting\\.fiscal_year\\.configure/);
+    assert.match(admin, /accounting_set_fund_net_asset_mapping/);
+    assert.match(admin, /account_type === 'net_assets'/);
+    assert.match(admin, /normal_balance === 'credit'/);
+    assert.match(admin, /allow_direct_posting === true/);
+    assert.match(admin, /currency_code === state\\.settings\\?\\.functional_currency/);
+    assert.match(admin, /reason\\.length < 10 \\|\\| reason\\.length > 500/);
+    assert.doesNotMatch(admin, /from\\(['"]accounting_fund_net_asset_mappings['"]\\)\\s*\\.(insert|update|upsert|delete)\\s*\\(/i);
+});
+
+test('Fiscal-year close requires elapsed year, first eleven periods closed, final open and independent finalizer', () => {
+    const admin = read('js/accounting-admin-ui.js');
+    assert.match(admin, /function eligibleFiscalYearStarts\\(\\)/);
+    assert.match(admin, /end >= today/);
+    assert.match(admin, /month === 11 \\? 'open' : 'closed'/);
+    assert.match(admin, /accounting_prepare_fiscal_year_close/);
+    assert.match(admin, /accounting_finalize_fiscal_year_close/);
+    assert.match(admin, /run\\.prepared_by !== state\\.user\\?\\.id/);
+    assert.match(admin, /run\\.prepared_by === state\\.user\\?\\.id/);
+    assert.match(admin, /state\\.closeJournalStatuses\\[run\\.journal_id\\] !== 'posted'/);
+    assert.match(admin, /different authorized Finance Administrator must finalize/);
+    assert.match(admin, /normal independent journal approval workflow/);
+});
+
+test('Only the current functional-currency scope supported by the accounting trigger is offered at setup', () => {
+    const admin = read('js/accounting-admin-ui.js');
+    assert.match(admin, /functionalCurrencies = state\\.currencies\\.filter\\(\\(item\\) => \\['UGX', 'USD'\\]\\.includes\\(item\\.currency_code\\)\\)/);
+    assert.match(admin, /supports UGX and USD as functional currencies/);
+    assert.match(admin, /!\\['UGX', 'USD'\\]\\.includes\\(currency\\)/);
 });
 
 test('Accounting Admin does not activate the staged native-multicurrency journal feature gate', () => {
