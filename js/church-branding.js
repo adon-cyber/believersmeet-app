@@ -39,6 +39,7 @@
 
         logoTargets().forEach((img) => {
             img.classList.remove('bm-logo-image-failed');
+            img.classList.toggle('bm-church-logo-active', !!logoUrl);
             img.dataset.bmOriginalSrc = candidate;
             img.dataset.bmFallbackAttempted = 'false';
             setFallbackVisible(img, false);
