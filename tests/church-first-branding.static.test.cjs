@@ -18,7 +18,7 @@ test('Church registration asks for no personal administrator name and uses the c
 });
 
 test('approval and church branding migration synchronizes applicant and Church Admin profiles to church name/logo', () => {
-    const sql = read('supabase/migrations/20261211120000_church_first_admin_identity_and_branding.sql');
+    const sql = read('supabase/migrations/20261211092845_church_first_admin_identity_and_branding.sql');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.approve_church_application/);
     assert.match(sql, /full_name = v_church_name/);
     assert.match(sql, /avatar_url = v_church_logo_url/);
