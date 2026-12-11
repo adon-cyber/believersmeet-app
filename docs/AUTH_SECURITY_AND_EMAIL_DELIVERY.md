@@ -20,7 +20,11 @@ Migration 20261211172024_enforce_two_auth_sessions_per_user is applied to Believ
 
 This is a two-session cap across all devices and IP addresses, not a geofence. Auth stores the connection IP and user-agent, but IP address alone is not a reliable or privacy-safe determination of a person's exact locality. If the product later needs country/city display or alerts for unfamiliar locations, use a trusted server-side IP-geolocation provider, disclose that processing in the Privacy Notice, and label the result approximate. Never trust a browser-supplied city/country field for security enforcement.
 
-When a third device signs in, the least recently active of the existing sessions is removed. The new session and the most recently active existing session remain. This policy does not prevent password sharing; use MFA and sign-in notification for stronger account protection.
+When a third device signs in, the least recently active of the existing sessions is removed. The new session and the most recently active existing session remain. A rollback-only test used three synthetic sessions and verified that the oldest synthetic session was removed while the middle and newest were retained; the database transaction was rolled back.
+
+**Access-token nuance:** deleting an Auth session immediately removes its refresh-token chain, so that device cannot refresh its session. A JWT access token already issued to that device is stateless and may remain accepted until its configured expiry unless a protected endpoint explicitly checks the JWT session_id against auth.sessions. Therefore this enforces a maximum of two refreshable Auth sessions; it is not a zero-second kill switch for every already-issued access token. Keep access-token expiry at a short, supported interval and add session_id validation to especially sensitive server-side operations when immediate revocation is required.
+
+This policy does not prevent password sharing; use MFA and sign-in notification for stronger account protection.
 
 ## Confirmation email recommendation
 
