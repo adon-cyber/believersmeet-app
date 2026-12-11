@@ -41,5 +41,5 @@ test('final application submission rechecks pricing before validating church det
 test('registration form sizing excludes checkboxes and radio controls from full-width text input styles', () => {
     assert.match(html, /input:not\(\[type="file"\]\):not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/);
     assert.match(html, /input:not\(\[type="file"\]\):not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):focus/);
-    assert.match(html, /id="terms-acceptance" type="checkbox" class="[^"]*flex-shrink-0[^"]*h-4 w-4/);
+    assert.match(html, /id="terms-acceptance" type="checkbox" class="[^"]*h-4 w-4[^"]*flex-shrink-0/);
 });
