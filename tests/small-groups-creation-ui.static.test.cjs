@@ -11,7 +11,10 @@ test('Small Groups creation exposes the full group setup without adding schema f
   assert.match(html, /id="group-name-input"[^>]*required/);
   assert.match(html, /id="group-location-input"/);
   assert.match(html, /id="group-meeting-time-input"/);
-  assert.match(html, /id="group-leader-input"/);
+  assert.match(html, /<select id="group-leader-input" required/);
+  assert.match(html, /<select id="group-admin-input" required/);
+  assert.match(html, /<select id="edit-group-leader" required/);
+  assert.match(html, /<select id="edit-group-admin" required/);
   assert.match(html, /id="group-join-policy"/);
   assert.match(html, /value="approval" selected/);
   assert.match(html, /value="open"/);
