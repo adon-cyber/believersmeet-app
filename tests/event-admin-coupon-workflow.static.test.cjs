@@ -113,5 +113,11 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
   assert.ok(html.includes('max-height: none !important;'));
   assert.match(html, /Print \/ Save Official Pass/);
-  assert.match(html, /images\/BELIEVERS\.LOGO\.png/);
+  const rendererStart = html.indexOf('async function renderCouponCards(regList)');
+  const rendererEnd = html.indexOf('function escapeHtml(value)', rendererStart);
+  const renderer = html.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
+  assert.ok(renderer.includes('churchMark'));
+  assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
+  assert.doesNotMatch(renderer, /images\\/BELIEVERS\\.LOGO\\.png|<strong>BelieversMeet<\\/strong>/);
 });
