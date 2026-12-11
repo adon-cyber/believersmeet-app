@@ -420,28 +420,6 @@ body.bm-finance-team-page main > section:first-child {
     box-shadow: 0 12px 28px rgba(15, 23, 42, .10);
 }
 
-body.bm-accounting-page main .bm-accounting-dashboard-heading h1 {
-    color: #111827 !important;
-}
-
-body.bm-accounting-page main .bm-card {
-    border: 1px solid #e5e7eb;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, .045);
-}
-
-body.bm-accounting-page main .bm-card .text-white {
-    color: #111827 !important;
-}
-
-body.bm-accounting-page main .bm-card .text-slate-400,
-body.bm-accounting-page main .bm-card .text-slate-500 {
-    color: #64748b !important;
-}
-
-body.bm-accounting-page main .bm-kicker {
-    color: #4f46e5;
-}
-
 body.bm-admin-workspace-page .bm-site-footer {
     margin-top: auto;
 }
