@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
 **Application-code head:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`  
-**This register commit:** `5d51936bf26524a486b71df2e448d506538ed4d0` (documentation-only update on the same branch).  
+The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
 **Staging Supabase project:** `namosoubpvwbspuczzqj`  
@@ -63,44 +63,62 @@ The following earlier branch work precedes the deployed commit and is therefore 
 
 The READY Preview is a source/deployment fact, not proof of live browser acceptance. The church account registration, coupons/receipts, Groups approvals and YouTube search still need the normal end-to-end browser smoke checks.
 
-## 4. Accounting review completed on the branch
+## 4. Accounting review completed
 
-### Implemented in the branch; pending a newer READY Preview
+### Implemented and present in the current READY Preview
 
-- Added `js/accounting-admin-ui.js` and wired it from `accounting.html`.
-- Added permission-gated chart-of-account creation using `create_accounting_account`.
-- Added permission-gated fund creation using `create_accounting_fund`.
-- Added first-time accounting initialization using `initialize_church_accounting`; currency, IANA time zone and fiscal-year start month are explicit user selections. The UI does not silently default a church to UGX or Africa/Kampala.
-- Added a time-zone settings workflow using `update_church_accounting_settings`. Functional currency and fiscal-year start month are shown as locked after setup, consistent with the database transition safeguards.
-- Added period calendar controls for generating the next fiscal year, closing an elapsed period with a reason, and reopening a closed period only where the separate `accounting.periods.reopen` permission is granted.
-- Management writes call the existing permission-checked database RPCs; the browser does not write accounting tables directly.
+- Added `js/accounting-admin-ui.js` and wired it from `accounting.html`. The host and module are included in READY deployment commit `42851ae`.
+- Added Finance-permission-gated chart-of-account creation using `create_accounting_account` and fund creation using `create_accounting_fund`.
+- Added first-time accounting initialization using `initialize_church_accounting`; functional currency, IANA time zone and fiscal-year start month are explicit selections, with no implicit UGX/Africa/Kampala selection.
+- Added a time-zone settings workflow using `update_church_accounting_settings`. Functional currency and fiscal-year start month remain locked after setup.
+- Added period calendar controls for next fiscal-year generation, elapsed-period close with a reason, and separately permissioned reopen.
+- Added the journal approval-threshold panel, the fund-to-net-asset mapping panel, and the initial fiscal-year preparation/close-run panels. These call existing server-side, permission-checked RPCs; the browser does not write accounting tables directly.
 - Removed the dashboard's implicit UGX fallback when functional currency is unavailable.
-- Replaced the fixed 5,000-journal and 500-account monthly-total limits with stable, ordered pagination. Net contra-account movements are no longer clamped to zero.
-- Added `tests/accounting-management-ui.static.test.cjs`.
+- Replaced fixed monthly-total journal/account limits with stable, ordered pagination. Net contra-account movements are not clamped to zero.
+
+### Branch-only refinements not yet in a READY Preview
+
+The current application-code head is `e7cc3cc`, six commits after the READY Preview's `42851ae`. The precise delta is:
+
+- Final accounting-admin permission reads include approval-rule-only settings access and role-scoped fiscal-year read behavior.
+- Functional-currency setup is restricted to the current backend-supported currencies, UGX and USD; wider ISO currencies are not presented as already-supported functional currencies.
+- Form submission now performs one refresh and leaves the success message visible.
+- The fiscal-year Finalize button has its final click handler and guards: only a different authorized Finance Administrator may finalize, and any generated closing journal must be posted first.
+- The matching ISO 4217 threshold-precision migration file and additional tests are on the branch. The same threshold RPC change is already applied to Staging.
+
+**Do not use the fiscal-year Finalize control in the current READY Preview.** The deployed build predates its final click handler and the last dual-control/safety refinements. Wait for a new READY Preview before manually testing finalization.
 
 ### Database/security verification
 
-The Accounting schema and existing RPCs are already present in BelieversMeet-Staging. No new Accounting DDL migration was required for these UI changes.
+The Accounting schema and existing RPCs are already present in BelieversMeet-Staging. The only new Accounting database migration in this review is the Staging-applied journal approval threshold precision replacement: `20261211142152_accounting_threshold_iso_4217_precision`.
 
 Read-only Staging validation confirmed:
 
 - Accounting account, fund, period, settings and ISO currency-catalogue tables grant authenticated **SELECT** only, with church-scoped RLS on church data and a platform-supported/current-currency policy on the global catalogue.
-- The checked account/fund/setup/period RPCs are executable by `authenticated`; the corresponding table privileges do not expose direct browser writes.
-- Finance Administrator has the account, fund, period, settings and currency permissions needed for the new controls.
-- Accountant has account management but not fund/settings/period management.
+- The checked account/fund/setup/period, approval-threshold, fund-mapping and fiscal-year close RPCs are executable by `authenticated`, not `anon`. The corresponding table privileges do not expose direct browser writes.
+- Finance Administrator has account, fund, settings, period, approval-rule, fund-mapping and fiscal-year close permissions.
+- Accountant has account management and can prepare a fiscal-year close, but cannot finalize it.
+- Financial Approver can independently approve journals; Finance Administrator finalizes a prepared close as a different actor.
 - Budget Manager has budget management but not account/fund/settings/period write permission.
-- Financial Approver and Financial Viewer remain read-focused; Treasurer has reconciliation management but not general account/fund/settings management.
-- The current Staging churches have UGX functional currency, Africa/Kampala time zone, January fiscal-year start and completed setup. This is existing Staging data, not a global default for new churches.
-- `native_multicurrency_journals_enabled` remains **false** for both Staging accounting setups. It was deliberately not enabled.
-- Journal header totals matched line totals; posted/reversed journals balanced within each fund; reconciliation statements matched their linked reconciliation-account currencies; period date ranges were valid.
+- Financial Approver and Financial Viewer remain read/approval focused; Treasurer has reconciliation management but not general account/fund/settings management.
+- Both current Staging churches have UGX functional currency, Africa/Kampala time zone, January fiscal-year start and completed setup. This is existing Staging data, not a global default for new churches. The current database guard supports UGX and USD functional currencies only.
+- `native_multicurrency_journals_enabled` remains **false** for both Staging accounting setups.
+- Journal header totals matched line totals; posted/reversed journals balanced within each fund; reconciliation statement currencies matched their linked reconciliation-account currencies; period date ranges were valid.
+
+### Staging decisions and close readiness (no financial data altered)
+
+- Both churches currently have a journal approval threshold of `0.0000`. The server rule is total debits greater than or equal to threshold, so every submitted journal currently requires independent approval. No threshold was changed.
+- One of four active funds is mapped: the first church's Unrestricted General Fund maps to account 3100, Net Assets Without Donor Restrictions.
+- The second test church's Building Fund, Missions & Outreach Fund and Unrestricted General Fund remain unmapped. No mappings were changed; Finance must confirm the proper net-asset accounts.
+- Both churches have twelve monthly 2026 periods, all open from 1 January through 31 December. As of 11 December 2026 the year had not elapsed; no fiscal-year preparation or close was attempted. No periods or journals were modified.
+- No fiscal-year close runs exist in Staging. Preparation remains unavailable until the year has elapsed, the first eleven monthly periods are closed and the final month is open.
 
 ### Accounting gaps intentionally left open
 
-- The deployed Preview does not yet include the new Accounting Administration host/script wiring.
-- The existing RPC inventory exposes account/fund creation, but no reviewed account/fund rename or archive/deactivation RPC. No direct table update was added; lifecycle changes need separately designed, audited RPCs with ledger-history safeguards.
-- Existing built-in finance roles do not expose a default `accounting.periods.reopen` permission. Reopen controls remain hidden unless that sensitive permission is explicitly granted.
-- FX valuation and native-multicurrency journal workflows remain subject to their existing feature gates. Do not turn on native-multicurrency journals until the full journal/FX/reconciliation end-to-end workflow has been staged and tested.
-- `supabase/tests/accounting_trial_balance_behavior.sql` is marked for a fresh disposable database only. It was not run against Staging or Production.
+- The existing RPC inventory provides account/fund creation but no reviewed rename or archive/deactivation RPC. No direct table updates were added; lifecycle operations need dedicated audited RPCs and ledger-history safeguards.
+- No built-in finance role has the default `accounting.periods.reopen` grant. Reopen remains hidden until that sensitive permission is separately assigned.
+- FX valuation and native-multicurrency journal workflows remain behind existing feature gates. Do not enable native-multicurrency journals until the complete journal/FX/reconciliation workflow is staged and tested.
+- `supabase/tests/accounting_trial_balance_behavior.sql` is for a fresh disposable database only; it was not run against Staging or Production.
 
 ## 5. Manual Staging acceptance still required after the next READY Preview
 
