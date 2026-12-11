@@ -2504,28 +2504,65 @@ const church = churchDetails?.[0] || null;
             `;
         }
 
+        async function saveActiveChurchGpsCoordinates(latitude, longitude) {
+            const { data: sessionData, error: sessionError } = await window.sbClient.auth.getSession();
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                throw new Error('Your session has expired. Sign in again and retry.');
+            }
+
+            const response = await fetch('/api/pesapal-settings', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                    Accept: 'application/json'
+                },
+                body: JSON.stringify({
+                    action: 'update_location',
+                    church_id: activeDashboardChurchId,
+                    latitude,
+                    longitude
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) {
+                throw new Error(result.error || 'Unable to save church GPS coordinates.');
+            }
+
+            return result;
+        }
+
         async function updateLocation() {
             if (!activeDashboardChurchId) {
                 alert("Please select a church first.");
                 return;
             }
-            const lat = document.getElementById('lat').value;
-            const lng = document.getElementById('lng').value;
 
-            if (!lat || !lng) {
+            const latitudeValue = document.getElementById('lat').value.trim();
+            const longitudeValue = document.getElementById('lng').value.trim();
+            if (!latitudeValue || !longitudeValue) {
                 alert("Please enter both latitude and longitude.");
                 return;
             }
 
-            const { error } = await window.sbClient.from('churches').update({
-                latitude: parseFloat(lat),
-                longitude: parseFloat(lng)
-            }).eq('id', activeDashboardChurchId);
+            const latitude = Number(latitudeValue);
+            const longitude = Number(longitudeValue);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+                latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                alert("Please enter valid latitude and longitude coordinates.");
+                return;
+            }
 
-            if (error) {
-                alert("Error updating location: " + error.message);
-            } else {
+            try {
+                await saveActiveChurchGpsCoordinates(latitude, longitude);
                 showNotification("Church coordinates updated successfully!", "success");
+            } catch (error) {
+                console.error("Church location update failed:", error);
+                alert("Error updating location: " + (error.message || "Please retry."));
             }
         }
 
@@ -2534,36 +2571,36 @@ const church = churchDetails?.[0] || null;
                 alert("Please select a church first.");
                 return;
             }
+
             const status = document.getElementById('gps-status');
             if (!navigator.geolocation) {
                 alert("Geolocation is not supported by your browser.");
                 return;
             }
+
             status.innerText = "Detecting current position...";
-            navigator.geolocation.getCurrentPosition(async (pos) => {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                status.innerText = "Saving GPS coordinates...";
 
-                document.getElementById('lat').value = lat;
-                document.getElementById('lng').value = lng;
-
-                const { error } = await window.sbClient.from('churches').update({
-                    latitude: lat,
-                    longitude: lng
-                }).eq('id', activeDashboardChurchId);
-
-                if (error) {
-                    status.innerText = "Error saving GPS location.";
-                    alert("Error saving GPS location: " + error.message);
-                } else {
-                    status.innerText = `Saved! Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+                try {
+                    await saveActiveChurchGpsCoordinates(latitude, longitude);
+                    document.getElementById('lat').value = latitude;
+                    document.getElementById('lng').value = longitude;
+                    status.innerText = `Saved! Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
                     showNotification("GPS location saved successfully!", "success");
+                } catch (error) {
+                    console.error("GPS location save failed:", error);
+                    status.innerText = "Error saving GPS location.";
+                    alert("Error saving GPS location: " + (error.message || "Please retry."));
                 }
-            }, (err) => {
+            }, (error) => {
                 status.innerText = "Unable to retrieve your location.";
-                alert("Geolocation error: " + err.message);
-            });
+                alert("Geolocation error: " + error.message);
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
         }
+
         function toLocalAnnouncementDateTime(date) {
     const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return localDate.toISOString().slice(0, 16);
