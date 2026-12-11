@@ -7,6 +7,7 @@ const RATE_LIMIT_SALT = Deno.env.get("MEMBER_SIGNUP_RATE_LIMIT_SALT") ?? "";
 const ALLOWED_ORIGINS = new Set<string>([
   "https://believersmeet-app.vercel.app",
   "https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app",
+  "https://believersmeet-app-git-previ-3c1f29-adoniakasango-3522s-projects.vercel.app",
   "https://believersmeet-1w17pvh9q-adoniakasango-3522s-projects.vercel.app",
   "http://127.0.0.1:5500",
   "http://localhost:5500",
@@ -140,7 +141,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     const passwordChecks = [
-      password.length >= 10 && password.length <= 128,
+      password.length >= 8 && password.length <= 128,
       /[a-z]/.test(password),
       /[A-Z]/.test(password),
       /[0-9]/.test(password),
@@ -152,7 +153,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         origin,
         {
           error:
-            "Your password must be 10–128 characters and include uppercase, lowercase, a number, and a special character.",
+            "Your password must be 8–128 characters and include uppercase, lowercase, a number, and a special character.",
         },
         400,
       );
