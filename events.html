@@ -506,6 +506,51 @@
 
             body.bm-print-coupon * { visibility: hidden !important; }
 
+            /* Uncap the scrollable My Tickets modal and its inner card while printing. */
+            body.bm-print-coupon #coupon-modal {
+                display: block !important;
+                position: static !important;
+                inset: auto !important;
+                width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                background: transparent !important;
+                backdrop-filter: none !important;
+                visibility: visible !important;
+            }
+
+            body.bm-print-coupon #coupon-modal > div {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: none !important;
+                height: auto !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: transparent !important;
+                visibility: visible !important;
+            }
+
+            body.bm-print-coupon #coupon-result-container {
+                display: block !important;
+                width: 100% !important;
+                max-width: none !important;
+                height: auto !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                visibility: visible !important;
+            }
+
             body.bm-print-coupon .bm-ticket-coupon.bm-print-target,
             body.bm-print-coupon .bm-ticket-coupon.bm-print-target * {
                 visibility: visible !important;
