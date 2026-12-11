@@ -30,26 +30,33 @@ test('Control polish preserves intentional pill, icon, video-call and page-scope
     assert.match(css, /not\(\[style\*="border-radius"\]\)/);
 });
 
-test('Legacy Admin, Chat, public payment status and church registration load the shared design system', () => {
-    for (const file of [
-        'admin.html',
-        'chat.html',
-        'event-payment-success.html',
-        'events.html',
-        'register-church.html',
-        'admin-bulletins.html'
-    ]) {
+test('Every active application page loads the current shared BelieversMeet design system exactly once', () => {
+    const activePages = [
+        'about-developer.html', 'accounting-team.html', 'accounting.html', 'activate-trial.html',
+        'admin.html', 'change-password.html', 'chat.html', 'church-dashboard.html',
+        'church-status.html', 'counseling.html', 'directory.html', 'documents.html',
+        'edit-profile.html', 'event-payment-success.html', 'events.html', 'feed.html',
+        'forgot-password.html', 'gallery.html', 'giving-history.html', 'giving.html',
+        'group-chat.html', 'group-video-call.html', 'groups.html', 'index.html',
+        'join-church.html', 'leadership-inbox.html', 'leadership-routing.html', 'login.html',
+        'member-menu.html', 'member-profile.html', 'payment-success.html', 'prayer-wall.html',
+        'privacy-notice.html', 'profile.html', 'programmes.html', 'public-church.html',
+        'public-profile.html', 'register-church.html', 'reset-password.html', 'sermons.html',
+        'settings.html', 'signup.html', 'subscription-expired.html', 'super-admin.html',
+        'system-flow.html', 'terms-of-use.html', 'testimonies.html', 'video-call.html',
+        'volunteer.html'
+    ];
+
+    for (const file of activePages) {
         const html = read(file);
-        if (file === 'admin-bulletins.html') {
-            assert.match(html, /admin\.html\?tab=dashboard/);
-        } else {
-            assert.match(html, /css\/believersmeet-brand\.css\?v=20261211-ui-polish-v1/);
-        }
-    }
-    for (const file of ['admin.html', 'chat.html']) {
-        const html = read(file);
-        const links = html.match(/believersmeet-brand\\.css/g) || [];
+        const links = html.match(/believersmeet-brand\.css/g) || [];
         assert.equal(links.length, 1, `${file} should load the shared stylesheet exactly once`);
+        assert.match(html, /css\/believersmeet-brand\.css\?v=20261211-ui-polish-v1/, `${file} must use the refreshed cache key`);
+    }
+
+    // These legacy routes intentionally redirect into the Admin Console.
+    for (const file of ['admin-bulletins.html', 'admin-counseling.html', 'admin-events.html']) {
+        assert.match(read(file), /admin\.html\?tab=/);
     }
 });
 
