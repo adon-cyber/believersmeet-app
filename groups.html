@@ -156,8 +156,18 @@
                     <input type="text" id="group-meeting-time-input" maxlength="120" placeholder="e.g. Saturdays, 4:00 PM" class="bm-form-control">
                 </div>
                 <div class="min-w-0">
-                    <label for="group-leader-input" class="mb-1.5 block text-sm font-semibold text-slate-700">Group leader</label>
-                    <input type="text" id="group-leader-input" maxlength="100" placeholder="Leader's name (optional)" class="bm-form-control">
+                    <label for="group-leader-input" class="mb-1.5 block text-sm font-semibold text-slate-700">Group Leader <span class="text-red-600">*</span></label>
+                    <select id="group-leader-input" required class="bm-form-control">
+                        <option value="">Choose an active church member...</option>
+                    </select>
+                    <p class="mt-1.5 text-xs text-slate-500">The leader must be an active member of this church.</p>
+                </div>
+                <div class="min-w-0">
+                    <label for="group-admin-input" class="mb-1.5 block text-sm font-semibold text-slate-700">Group Admin <span class="text-red-600">*</span></label>
+                    <select id="group-admin-input" required class="bm-form-control">
+                        <option value="">Choose an active church member...</option>
+                    </select>
+                    <p class="mt-1.5 text-xs text-slate-500">This person can approve or reject requests for this group only.</p>
                 </div>
                 <div class="min-w-0">
                     <label for="group-join-policy" class="mb-1.5 block text-sm font-semibold text-slate-700">Membership access</label>
@@ -232,8 +242,17 @@
                 <input type="text" id="edit-group-time" class="bm-form-control">
             </div>
             <div>
-                <label class="mb-1 block text-sm font-semibold text-slate-700">Leader Name</label>
-                <input type="text" id="edit-group-leader" class="bm-form-control">
+                <label for="edit-group-leader" class="mb-1 block text-sm font-semibold text-slate-700">Group Leader <span class="text-red-600">*</span></label>
+                <select id="edit-group-leader" required class="bm-form-control">
+                    <option value="">Choose an active church member...</option>
+                </select>
+            </div>
+            <div>
+                <label for="edit-group-admin" class="mb-1 block text-sm font-semibold text-slate-700">Group Admin <span class="text-red-600">*</span></label>
+                <select id="edit-group-admin" required class="bm-form-control">
+                    <option value="">Choose an active church member...</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500">Can approve or reject requests for this group only.</p>
             </div>
             <div class="flex items-center gap-2">
                 <input type="checkbox" id="edit-group-instant-join" class="h-4 w-4 rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500">
@@ -277,8 +296,10 @@
     let currentUser = null;
     let joinedGroupIds = new Set();
     let pendingGroupIds = new Set();
+    let groupAdminGroupIds = new Set();
+    let groupAssignableMembers = [];
     let editingGroupId = null;
-    // Set only after the database confirms group-management permission.
+    // Set only after the database confirms church-wide group-management permission.
     let canManageChurchGroups = false;
 
     async function initApp() {
@@ -330,6 +351,8 @@
         if (adminPanel) adminPanel.classList.toggle('hidden', !canManageChurchGroups);
 
         if (canManageChurchGroups) {
+            await loadGroupAssignableMembers();
+            populateGroupMemberSelects();
             await loadChurchGroups(currentUserProfile?.church_id || null);
         } else if (canManageError) {
             console.warn('Group-management permission check failed; hiding management controls:', canManageError);
@@ -338,6 +361,53 @@
         await fetchUserMemberships();
         loadGroups();
         initRealtimeSync();
+    }
+
+    async function loadGroupAssignableMembers() {
+        if (!canManageChurchGroups || !currentUserProfile?.church_id) {
+            groupAssignableMembers = [];
+            return;
+        }
+
+        const { data, error } = await window.sbClient.rpc('get_church_group_members', {
+            p_church_id: currentUserProfile.church_id
+        });
+
+        if (error) {
+            console.error('Unable to load active church members for group assignments:', error);
+            groupAssignableMembers = [];
+            return;
+        }
+
+        groupAssignableMembers = Array.isArray(data) ? data : [];
+    }
+
+    function renderGroupMemberOptions(selectedUserId = '') {
+        const options = ['<option value="">Choose an active church member...</option>'];
+        groupAssignableMembers.forEach(member => {
+            const name = member.display_name || member.full_name || 'Church Member';
+            const selected = member.user_id === selectedUserId ? ' selected' : '';
+            options.push(
+                `<option value="${escapeHtml(member.user_id)}"${selected}>${escapeHtml(name)}</option>`
+            );
+        });
+        return options.join('');
+    }
+
+    function populateGroupMemberSelects(leaderUserId = '', groupAdminUserId = '') {
+        const mappings = [
+            ['group-leader-input', leaderUserId],
+            ['group-admin-input', groupAdminUserId],
+            ['edit-group-leader', leaderUserId],
+            ['edit-group-admin', groupAdminUserId]
+        ];
+
+        mappings.forEach(([id, selectedUserId]) => {
+            const select = document.getElementById(id);
+            if (!select) return;
+            select.innerHTML = renderGroupMemberOptions(selectedUserId);
+            select.disabled = groupAssignableMembers.length === 0;
+        });
     }
 
     function initRealtimeSync() {
@@ -444,6 +514,11 @@ async function leaveGroup(groupId) {
         }
 
         const isAdmin = canManageChurchGroups;
+        groupAdminGroupIds = new Set(
+            groups
+                .filter(group => group.group_admin_user_id === currentUser?.id)
+                .map(group => group.id)
+        );
 
         container.innerHTML = (await Promise.all(groups.map(async group => {
             const statusBadge = group.allow_instant_join
@@ -452,8 +527,9 @@ async function leaveGroup(groupId) {
 
             const isMember = joinedGroupIds.has(group.id);
             const isPending = pendingGroupIds.has(group.id);
+            const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
             const canManageGroup = isAdmin;
-            const canAccessGroup = isMember || canManageGroup;
+            const canAccessGroup = isMember || canManageGroup || isGroupAdmin;
 
             let dynamicActionRow = "";
 
@@ -492,6 +568,10 @@ async function leaveGroup(groupId) {
                         </button>
                     </div>
                 `;
+            }
+
+            if (isGroupAdmin && !isAdmin) {
+                dynamicActionRow += await renderGroupAdminRequests(group.id);
             }
 
             let membersHtml = '<p class="text-xs italic text-slate-500">Member list is available to approved members and group managers.</p>';
@@ -552,6 +632,57 @@ async function leaveGroup(groupId) {
         }))).join('');
     }
 
+    async function renderGroupAdminRequests(groupId) {
+        const { data, error } = await window.sbClient.rpc('get_pending_group_requests', {
+            p_group_id: groupId
+        });
+
+        if (error) {
+            console.error('Could not load this group's pending requests:', error);
+            return `
+                <div class="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                    Unable to load membership requests.
+                </div>
+            `;
+        }
+
+        const requests = Array.isArray(data) ? data : [];
+        if (requests.length === 0) {
+            return `
+                <div class="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs text-blue-800">
+                    <strong>Group Admin</strong>
+                    <p class="mt-1">No pending membership requests for this group.</p>
+                </div>
+            `;
+        }
+
+        return `
+            <section class="mt-3 rounded-xl border border-blue-200 bg-blue-50/70 p-3" aria-label="Group membership approvals">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wide text-blue-900">Group Admin · Requests</h4>
+                    <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-blue-800">${requests.length} pending</span>
+                </div>
+                <div class="space-y-2">
+                    ${requests.map(request => {
+                        const name = request.full_name || request.display_name || 'Member';
+                        return `
+                            <div class="flex flex-col justify-between gap-2 rounded-lg border border-blue-100 bg-white p-2 sm:flex-row sm:items-center">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <img src="${escapeHtml(request.avatar_url || 'images/BELIEVERS.LOGO.png')}" alt="" class="h-8 w-8 rounded-full object-cover">
+                                    <span class="min-w-0 text-xs font-semibold text-slate-800">${escapeHtml(name)}</span>
+                                </div>
+                                <div class="flex shrink-0 gap-2">
+                                    <button type="button" onclick="reviewGroupRequest('${groupId}', '${request.user_id}', 'approved')" class="rounded-lg bg-blue-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-blue-700">Approve</button>
+                                    <button type="button" onclick="reviewGroupRequest('${groupId}', '${request.user_id}', 'rejected')" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700 hover:bg-red-100">Reject</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </section>
+        `;
+    }
+
     async function loadPendingGroupRequests(groups) {
         const container = document.getElementById('group-pending-requests-list');
         if (!container) return;
@@ -604,8 +735,8 @@ async function leaveGroup(groupId) {
     }
 
     async function reviewGroupRequest(groupId, userId, decision) {
-        if (!canManageChurchGroups) {
-            alert('You do not have permission to review group membership requests.');
+        if (!canManageChurchGroups && !groupAdminGroupIds.has(groupId)) {
+            alert('You are not the assigned Group Admin for this group.');
             return;
         }
         const action = decision === 'approved' ? 'approve' : 'reject';
@@ -722,7 +853,8 @@ async function leaveGroup(groupId) {
         const groupName = document.getElementById('group-name-input').value.trim();
         const location = document.getElementById('group-location-input').value.trim();
         const meetingTime = document.getElementById('group-meeting-time-input').value.trim();
-        const leaderName = document.getElementById('group-leader-input').value.trim();
+        const leaderUserId = document.getElementById('group-leader-input').value;
+        const groupAdminUserId = document.getElementById('group-admin-input').value;
         const joinPolicy = document.getElementById('group-join-policy').value;
         const churchId = currentUserProfile?.church_id || null;
 
@@ -733,6 +865,10 @@ async function leaveGroup(groupId) {
         if (!groupName) {
             showFeedback('Enter a name for this small group.', false);
             document.getElementById('group-name-input').focus();
+            return;
+        }
+        if (!leaderUserId || !groupAdminUserId) {
+            showFeedback('Choose both a Group Leader and a Group Admin from the active church members.', false);
             return;
         }
         if (joinPolicy !== 'open' && joinPolicy !== 'approval') {
@@ -761,7 +897,8 @@ async function leaveGroup(groupId) {
             // Meeting time, leader and access policy use the existing authorized UPDATE columns.
             const groupDetails = {
                 meeting_time: meetingTime || null,
-                leader_name: leaderName || null,
+                leader_user_id: leaderUserId,
+                group_admin_user_id: groupAdminUserId,
                 allow_instant_join: joinPolicy === 'open'
             };
             const { error: detailsError } = await window.sbClient
@@ -839,7 +976,10 @@ async function leaveGroup(groupId) {
         document.getElementById('edit-group-name').value = group.name || '';
         document.getElementById('edit-group-location').value = group.location || '';
         document.getElementById('edit-group-time').value = group.meeting_time || '';
-        document.getElementById('edit-group-leader').value = group.leader_name || '';
+        if (!groupAssignableMembers.length) {
+            await loadGroupAssignableMembers();
+        }
+        populateGroupMemberSelects(group.leader_user_id || '', group.group_admin_user_id || '');
         document.getElementById('edit-group-instant-join').checked = !!group.allow_instant_join;
 
         modal.classList.remove('hidden');
@@ -869,9 +1009,14 @@ async function leaveGroup(groupId) {
                 name: document.getElementById('edit-group-name').value.trim(),
                 location: document.getElementById('edit-group-location').value.trim(),
                 meeting_time: document.getElementById('edit-group-time').value.trim(),
-                leader_name: document.getElementById('edit-group-leader').value.trim(),
+                leader_user_id: document.getElementById('edit-group-leader').value,
+                group_admin_user_id: document.getElementById('edit-group-admin').value,
                 allow_instant_join: document.getElementById('edit-group-instant-join').checked
             };
+
+            if (!updatedData.leader_user_id || !updatedData.group_admin_user_id) {
+                throw new Error('Choose both a Group Leader and a Group Admin from the active church members.');
+            }
 
             const { error } = await window.sbClient
                 .from('groups')
