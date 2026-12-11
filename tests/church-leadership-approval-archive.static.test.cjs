@@ -55,7 +55,7 @@ test('Leadership Inbox RPC supports Open, Archived and All with stable paginatio
     assert.match(migration, /p_archive_filter text DEFAULT 'all'/);
     assert.match(migration, /v_filter NOT IN \('all', 'open', 'archived'\)/);
     assert.match(migration, /assignment_status = 'closed'/);
-    assert.match(migration, /'action_history', h\.action_type/);
+    assert.match(migration, /'action_type', h\.action_type/);
     assert.match(migration, /LIMIT v_limit\s+OFFSET v_offset/);
     assert.match(migration, /get_my_leadership_inbox_counts/);
     assert.match(migration, /open_count bigint,[\s\S]*archived_count bigint/);
