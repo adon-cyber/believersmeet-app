@@ -736,6 +736,45 @@
         }
     }
 
+    async function handleFiscalYearFinalize(button) {
+        if (!button || state.busy) return;
+        if (!can('accounting.fiscal_year.close')) {
+            throw new Error('You do not have permission to finalize a fiscal-year close.');
+        }
+        const runId = String(button.dataset.closeRunId || '');
+        const run = state.closeRuns.find((item) => item.id === runId);
+        if (!run || run.status !== 'prepared') throw new Error('This fiscal-year close is no longer in the prepared state.');
+        if (run.prepared_by === state.user?.id) {
+            throw new Error('The user who prepared a fiscal-year close cannot independently finalize it. A different authorized Finance Administrator must complete this step.');
+        }
+        if (run.journal_id && state.closeJournalStatuses[run.journal_id] !== 'posted') {
+            throw new Error('The generated closing journal must be approved and posted through the normal journal workflow before finalization.');
+        }
+
+        const reason = String(window.prompt('Enter the reason for finalizing this fiscal-year close (10–500 characters):') || '').trim();
+        if (reason.length < 10 || reason.length > 500) {
+            if (reason) message('The finalization reason must contain 10–500 characters.', 'error');
+            return;
+        }
+        if (!window.confirm('Finalize the prepared fiscal-year close? The server will repeat the year-end checks, verify the independently approved closing journal, close the final accounting period and write the audit record.')) return;
+
+        setBusy(true);
+        button.disabled = true;
+        try {
+            const result = await state.client.rpc('accounting_finalize_fiscal_year_close', {
+                p_close_run_id: runId,
+                p_reason: reason
+            });
+            if (result.error) throw result.error;
+            await refresh();
+            document.getElementById('refresh-button')?.click();
+            message('Fiscal-year close finalized. The final accounting period and close run are now closed and audited.', 'success');
+        } finally {
+            setBusy(false);
+            if (button.isConnected) button.disabled = false;
+        }
+    }
+
     function bindEvents() {
         const host = document.getElementById('accounting-admin-tools');
         if (!host || host.dataset.bound === 'true') return;
@@ -751,6 +790,12 @@
             else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }
         });
         host.addEventListener('click', async (event) => {
+            const closeButton = event.target.closest('button[data-fiscal-year-action="finalize"]');
+            if (closeButton) {
+                try { await handleFiscalYearFinalize(closeButton); }
+                catch (error) { message(error.message || 'The fiscal-year close could not be finalized.', 'error'); setBusy(false); }
+                return;
+            }
             const button = event.target.closest('button[data-period-action]');
             if (!button) return;
             try { await handlePeriodAction(button); }
