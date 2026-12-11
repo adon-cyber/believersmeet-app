@@ -113,5 +113,6 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
   assert.ok(html.includes('max-height: none !important;'));
   assert.match(html, /Print \/ Save Official Pass/);
-  assert.match(html, /images\/BELIEVERS\.LOGO\.png/);
+  assert.ok(html.includes('resolvedChurchLogoUrl'));
+  assert.ok(html.includes('bm-ticket-church-logo-fallback'));
 });
