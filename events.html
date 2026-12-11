@@ -3048,11 +3048,27 @@ async function handleCreateEvent(e) {
 
         const eventIds = [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))];
         const eventsResult = eventIds.length
-            ? await window.sbClient.from('events').select('id,title,event_date,location,coupon_color').in('id', eventIds)
+            ? await window.sbClient.from('events').select('id,title,event_date,location,coupon_color,church_id').in('id', eventIds)
             : { data: [], error: null };
 
         if (eventsResult.error) console.warn('[events] ticket event details unavailable:', eventsResult.error);
-        const eventMap = new Map((eventsResult.data || []).map(event => [event.id, event]));
+        const paidEvents = Array.isArray(eventsResult.data) ? eventsResult.data : [];
+        const paidChurchIds = [...new Set(paidEvents.map(event => event.church_id).filter(Boolean))];
+        const paidChurchesResult = paidChurchIds.length
+            ? await window.sbClient.from('church_directory').select('id,name,logo_url').in('id', paidChurchIds)
+            : { data: [], error: null };
+        if (paidChurchesResult.error) {
+            console.warn('[events] church branding for paid tickets is unavailable:', paidChurchesResult.error);
+        }
+        const paidChurchMap = new Map((paidChurchesResult.data || []).map(church => [church.id, church]));
+        const eventMap = new Map(paidEvents.map(event => {
+            const church = paidChurchMap.get(event.church_id) || {};
+            return [event.id, {
+                ...event,
+                churchName: church.name || 'Church event',
+                churchLogoUrl: church.logo_url || ''
+            }];
+        }));
 
         // Transactions are intentionally not directly readable by ordinary members.
         // Request only the tracking ID for each still-pending order through a narrow
@@ -3140,7 +3156,15 @@ async function handleCreateEvent(e) {
                         ? '<p class="mt-3 text-xs text-amber-900">No ticket has been issued yet. Check the existing payment status above; do not start another checkout.</p>'
                         : '<p class="mt-3 text-xs text-slate-500">This order does not currently provide a valid admission ticket.</p>';
 
+            const churchIdentity = `
+                <div class="mb-3 flex items-center gap-3 border-b border-slate-100 pb-3">
+                    ${event.churchLogoUrl
+                        ? `<img src="${escapeHtml(event.churchLogoUrl)}" alt="${escapeHtml(event.churchName)} logo" class="h-10 w-10 rounded-xl border border-slate-200 bg-white object-contain p-1">`
+                        : '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fas fa-church"></i></span>'}
+                    <strong class="text-sm font-extrabold text-slate-800">${escapeHtml(event.churchName)}</strong>
+                </div>`;
             return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                ${churchIdentity}
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h5 class="font-bold text-slate-900">${escapeHtml(eventTitle)}</h5>
@@ -3255,10 +3279,41 @@ async function renderCouponCards(regList) {
     const container = document.getElementById('coupon-result-container');
     if (!container) return;
 
-    const records = await Promise.all((Array.isArray(regList) ? regList : []).map(async reg => ({
+    const photoRecords = await Promise.all((Array.isArray(regList) ? regList : []).map(async reg => ({
         ...reg,
         resolvedPhotoUrl: await resolveAttendeePhotoUrl(reg.photo_url)
     })));
+
+    const eventIds = [...new Set(photoRecords.map(reg => reg.event_id || reg.events?.id).filter(Boolean))];
+    const eventChurchesResult = eventIds.length
+        ? await window.sbClient.from('events').select('id,church_id').in('id', eventIds)
+        : { data: [], error: null };
+    if (eventChurchesResult.error) {
+        console.warn('[events] could not resolve hosting churches for free coupons:', eventChurchesResult.error);
+    }
+    const churchIdByEvent = new Map((eventChurchesResult.data || []).map(event => [event.id, event.church_id]));
+    const churchIds = [...new Set(
+        [...churchIdByEvent.values()].filter(Boolean)
+    )];
+    const churchDirectoryResult = churchIds.length
+        ? await window.sbClient.from('church_directory').select('id,name,logo_url').in('id', churchIds)
+        : { data: [], error: null };
+    if (churchDirectoryResult.error) {
+        console.warn('[events] church logo lookup for free coupons is unavailable:', churchDirectoryResult.error);
+    }
+    const churchById = new Map((churchDirectoryResult.data || []).map(church => [church.id, church]));
+    const records = photoRecords.map(reg => {
+        const evt = reg.events || {};
+        const eventId = reg.event_id || evt.id;
+        const churchId = churchIdByEvent.get(eventId) || evt.church_id || '';
+        const church = churchById.get(churchId) || evt.churches || {};
+        return {
+            ...reg,
+            resolvedChurchName: church.name || evt.church_name || 'Church event',
+            resolvedChurchLogoUrl: church.logo_url || evt.church_logo_url || '',
+            resolvedChurchId: churchId
+        };
+    });
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
@@ -3280,12 +3335,8 @@ async function renderCouponCards(regList) {
         const attendeeName = reg.attendee_name || 'Attendee name not recorded';
         const attendeeEmail = reg.attendee_email || 'Attendee email not recorded';
         const venue = evt.location || 'Venue to be confirmed';
-        const organizer = String(
-            evt.church_name ||
-            evt.churches?.name ||
-            (Array.isArray(evt.churches) ? evt.churches[0]?.name : '') ||
-            ''
-        ).trim();
+        const churchName = String(reg.resolvedChurchName || 'Church event').trim();
+        const churchLogoUrl = String(reg.resolvedChurchLogoUrl || '').trim();
 
         return `
             <article
@@ -3296,10 +3347,12 @@ async function renderCouponCards(regList) {
             >
                 <header class="bm-ticket-header">
                     <div class="bm-ticket-brand">
-                        <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet" width="48" height="48">
+                        ${churchLogoUrl
+                            ? `<img src="${escapeHtml(churchLogoUrl)}" alt="${escapeHtml(churchName)} logo" width="48" height="48">`
+                            : '<span class="bm-ticket-church-logo-fallback" aria-hidden="true"><i class="fas fa-church"></i></span>'}
                         <div class="bm-ticket-brand-copy">
-                            <strong>BelieversMeet</strong>
-                            <span>Faith • Community • Connection</span>
+                            <strong>${escapeHtml(churchName)}</strong>
+                            <span>Official Church Event Admission</span>
                         </div>
                     </div>
                     <div class="bm-ticket-header-status">
@@ -3313,7 +3366,7 @@ async function renderCouponCards(regList) {
                 <div class="bm-ticket-title-band">
                     <span class="bm-ticket-eyebrow">EVENT ADMISSION</span>
                     <h3>${escapeHtml(evt.title || 'Church Event')}</h3>
-                    ${organizer ? `<p class="bm-ticket-organizer">Presented by ${escapeHtml(organizer)}</p>` : ''}
+                    <p class="bm-ticket-organizer">Presented by ${escapeHtml(churchName)}</p>
                 </div>
 
                 <div class="bm-ticket-main">
@@ -3364,7 +3417,7 @@ async function renderCouponCards(regList) {
                         <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
                         <span>${hasFreeCoupon ? 'One issued coupon is verified by the event team.' : 'This document is not valid for event entry.'}</span>
                     </div>
-                    <span class="bm-ticket-footer-brand">BELIEVERSMEET EVENTS</span>
+                    <span class="bm-ticket-footer-brand">${escapeHtml(churchName.toUpperCase())} · CHURCH EVENTS</span>
                 </footer>
 
                 <div class="bm-ticket-print-actions no-print">
