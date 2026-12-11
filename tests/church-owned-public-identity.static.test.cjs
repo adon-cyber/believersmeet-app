@@ -30,10 +30,10 @@ test('only an active Church Admin of an approved church can change the church lo
     assert.ok(start >= 0 && end > start);
     const rpc = migration.slice(start, end);
 
-    assert.match(rpc, /p\.role IS DISTINCT FROM 'church_admin'/);
-    assert.match(rpc, /p\.status IS DISTINCT FROM 'active'/);
+    assert.ok(rpc.includes("v_role IS DISTINCT FROM 'church_admin'"));
+    assert.ok(rpc.includes("v_profile_status IS DISTINCT FROM 'active'"));
     assert.match(rpc, /v_is_blocked IS TRUE/);
-    assert.match(rpc, /c\.status IS DISTINCT FROM 'approved'/);
+    assert.ok(rpc.includes("v_church_status IS DISTINCT FROM 'approved'"));
     assert.ok(rpc.includes("v_logo_url !~* '^https://'"));
     assert.match(rpc, /UPDATE public\.churches[\s\S]*?SET logo_url = v_logo_url/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.update_my_church_logo\(text\)\s*TO authenticated/);
