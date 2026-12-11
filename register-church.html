@@ -851,58 +851,179 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('page-subtitle').textContent = 'One more step before your church application can be submitted.';
         $('success-screen h3').textContent = 'Check Your Email to Continue';
         const message = $('success-screen').querySelector('p');
-        message.textContent = `We sent a verification link to ${email}. Open it in this browser to return to BelieversMeet and continue your saved church application. Your password, logo file and supporting document are not stored in the browser draft. If you open the link on another device, sign in and re-enter the church details.`;
+        message.textContent = email
+            ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. Your saved church details will resume after verification. Passwords and file bytes are never stored in the browser draft.`
+            : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
         $('success-screen .bg-amber-50')?.classList.add('hidden');
         $('success-screen .bg-indigo-50')?.classList.add('hidden');
         $('check-status-link').classList.add('hidden');
         $('copy-code-btn').classList.add('hidden');
         $('member-signup-prompt').classList.add('hidden');
+
         const loginLink = $('success-screen').querySelector('a[href="login.html"]');
-        if (loginLink) {
-            loginLink.href = 'login.html?resumeChurchRegistration=1';
-            loginLink.textContent = 'Already verified? Sign in to continue';
+        if (!loginLink) return;
+
+        loginLink.href = 'login.html?resumeChurchRegistration=1';
+        loginLink.textContent = 'Already verified? Sign in to continue';
+        const actionsHost = loginLink.parentElement;
+
+        let panel = $('church-email-verification-panel');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.id = 'church-email-verification-panel';
+            panel.className = 'mt-5 rounded-xl border border-blue-400/25 bg-blue-500/10 p-4 text-left space-y-3';
+            panel.innerHTML = `
+                <div>
+                    <label for="church-verify-email" class="block text-sm font-semibold text-slate-200 mb-1">Email address</label>
+                    <input id="church-verify-email" type="email" autocomplete="email" required
+                        class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-white placeholder-slate-400"
+                        placeholder="you@example.com">
+                </div>
+                <div>
+                    <label for="church-verify-code" class="block text-sm font-semibold text-slate-200 mb-1">Six-digit email code</label>
+                    <input id="church-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                        maxlength="6" pattern="[0-9]{6}" required
+                        class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-3 text-center text-xl font-bold tracking-[0.5em] text-white placeholder-slate-500"
+                        placeholder="000000">
+                    <p class="mt-1 text-xs text-slate-400">The code is single-use and expires. Do not share it with anyone.</p>
+                </div>
+                <button id="church-verify-code-btn" type="button"
+                    class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">
+                    Verify email and continue
+                </button>
+                <p id="church-verify-status" class="text-xs text-slate-300" role="status" aria-live="polite"></p>
+            `;
+            actionsHost.insertBefore(panel, loginLink);
+
+            const verifyButton = panel.querySelector('#church-verify-code-btn');
+            const verifyStatus = panel.querySelector('#church-verify-status');
+            verifyButton.addEventListener('click', async () => {
+                const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                const token = panel.querySelector('#church-verify-code').value.trim();
+                if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(verifyEmail)) {
+                    verifyStatus.textContent = 'Enter the email address used to create the Church Admin account.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    return;
+                }
+                if (!/^\\d{6}$/.test(token)) {
+                    verifyStatus.textContent = 'Enter the six-digit code from the BelieversMeet email.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    panel.querySelector('#church-verify-code').focus();
+                    return;
+                }
+                verifyButton.disabled = true;
+                verifyButton.textContent = 'Verifying securely…';
+                verifyStatus.textContent = '';
+                try {
+                    const client = await waitForSupabase();
+                    const { data, error } = await client.auth.verifyOtp({
+                        email: verifyEmail,
+                        token,
+                        type: 'email'
+                    });
+                    if (error) throw error;
+                    if (!data?.session || !data?.user) {
+                        throw new Error('The email was verified, but BelieversMeet did not receive a sign-in session. Sign in and resume your registration.');
+                    }
+                    if (savedDraft?.adminEmail && !sameEmail(savedDraft.adminEmail, data.user.email)) {
+                        await client.auth.signOut({ scope: 'local' });
+                        throw new Error('This code belongs to a different email address than the saved church application. Use the email that owns the saved draft.');
+                    }
+                    verifyStatus.textContent = 'Email verified. Returning to your saved church application…';
+                    verifyStatus.className = 'text-xs text-emerald-300';
+                    window.location.replace('register-church.html?resume=1');
+                } catch (verifyError) {
+                    verifyStatus.textContent = verifyError?.message || 'The code could not be verified. Check it and try again, or request a new code.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    verifyButton.disabled = false;
+                    verifyButton.textContent = 'Verify email and continue';
+                }
+            });
+
+            const codeInput = panel.querySelector('#church-verify-code');
+            codeInput.addEventListener('input', () => {
+                codeInput.value = codeInput.value.replace(/[^0-9]/g, '').slice(0, 6);
+            });
 
             let resendButton = $('resend-verification-btn');
             if (!resendButton) {
                 resendButton = document.createElement('button');
                 resendButton.type = 'button';
                 resendButton.id = 'resend-verification-btn';
-                resendButton.className = 'w-full mt-3 flex justify-center py-2.5 px-4 rounded-xl text-sm font-semibold text-blue-200 bg-blue-500/10 border border-blue-400/30 hover:bg-blue-500/20 transition';
-                resendButton.textContent = 'Resend verification email';
-                loginLink.parentElement.insertBefore(resendButton, loginLink);
+                resendButton.className = 'w-full mt-3 flex justify-center py-2.5 px-4 rounded-xl text-sm font-semibold text-blue-200 bg-blue-500/10 border border-blue-400/30 hover:bg-blue-500/20 transition disabled:opacity-50';
+                resendButton.textContent = 'Resend verification code';
+                actionsHost.insertBefore(resendButton, loginLink);
 
                 const resendStatus = document.createElement('p');
                 resendStatus.id = 'resend-verification-status';
                 resendStatus.className = 'mt-2 text-xs text-slate-300';
                 resendStatus.setAttribute('role', 'status');
                 resendStatus.setAttribute('aria-live', 'polite');
-                loginLink.parentElement.insertBefore(resendStatus, loginLink);
+                actionsHost.insertBefore(resendStatus, loginLink);
 
+                let cooldownTimer = null;
+                const cooldownKey = verifyAddress => 'bm_church_verification_resend_at:' + encodeURIComponent(verifyAddress);
+                const updateCooldown = () => {
+                    const address = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                    let availableAt = 0;
+                    try {
+                        availableAt = Number(localStorage.getItem(cooldownKey(address)) || 0);
+                    } catch (_) {}
+                    const remaining = Math.max(0, Math.ceil((availableAt - Date.now()) / 1000));
+                    resendButton.disabled = remaining > 0;
+                    resendButton.textContent = remaining > 0
+                        ? `Resend available in ${remaining}s`
+                        : 'Resend verification code';
+                    if (!remaining && cooldownTimer) {
+                        window.clearInterval(cooldownTimer);
+                        cooldownTimer = null;
+                    }
+                };
+                const startCooldown = address => {
+                    try {
+                        localStorage.setItem(cooldownKey(address), String(Date.now() + 60000));
+                    } catch (_) {}
+                    if (!cooldownTimer) cooldownTimer = window.setInterval(updateCooldown, 1000);
+                    updateCooldown();
+                };
+
+                panel.querySelector('#church-verify-email').addEventListener('input', updateCooldown);
                 resendButton.addEventListener('click', async () => {
+                    const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(verifyEmail)) {
+                        resendStatus.textContent = 'Enter the email address before requesting another code.';
+                        resendStatus.className = 'mt-2 text-xs text-rose-300';
+                        return;
+                    }
                     resendButton.disabled = true;
-                    resendButton.textContent = 'Sending verification email…';
+                    resendButton.textContent = 'Sending verification code…';
                     resendStatus.textContent = '';
                     try {
                         const client = await waitForSupabase();
-                        const redirectUrl = `${window.location.origin}/register-church.html?resume=1`;
+                        const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                         const { error } = await client.auth.resend({
                             type: 'signup',
-                            email,
+                            email: verifyEmail,
                             options: { emailRedirectTo: redirectUrl }
                         });
                         if (error) throw error;
-                        resendStatus.textContent = 'A new verification email has been sent. Check your inbox and spam folder.';
+                        startCooldown(verifyEmail);
+                        resendStatus.textContent = 'A new code has been requested. Check your inbox and spam folder.';
                         resendStatus.className = 'mt-2 text-xs text-emerald-300';
                     } catch (resendError) {
-                        resendStatus.textContent = resendError?.message || 'The verification email could not be resent. Please try again later.';
+                        resendStatus.textContent = String(resendError?.message || 'The code could not be resent. Please try again later.');
                         resendStatus.className = 'mt-2 text-xs text-rose-300';
-                    } finally {
-                        resendButton.disabled = false;
-                        resendButton.textContent = 'Resend verification email';
+                        updateCooldown();
                     }
                 });
+                updateCooldown();
             }
         }
+
+        const emailInput = panel.querySelector('#church-verify-email');
+        if (email && email !== 'your email address') emailInput.value = email;
+        emailInput.readOnly = Boolean(email && email !== 'your email address');
+        $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function showExistingAccount(email) {
@@ -1112,10 +1233,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             } else if (savedDraft) {
                 restoreDraft(savedDraft);
                 if (savedDraft.verificationPending) {
-                    showEmailVerification(savedDraft.adminEmail || 'your email address');
+                    showEmailVerification(savedDraft.adminEmail || '');
                 } else {
                     showNotice('A saved registration draft was restored. Sign in after verifying your account, or continue with the administrator account details below.');
                 }
+            } else if (urlParams.get('verify') === '1') {
+                showEmailVerification('');
             }
 
             const draftBelongsToCurrentUser = !currentUser || sameEmail(savedDraft?.adminEmail, currentUser.email);
@@ -1302,7 +1425,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (!saveDraft(true)) {
                     throw new Error('We could not safely save your church details for the email-verification step. Enable site storage in your browser and try again. No account was created.');
                 }
-                const redirectUrl = `${window.location.origin}/register-church.html?resume=1`;
+                const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                 const { data, error } = await client.auth.signUp({
                     email,
                     password: $('pastor-password').value,
