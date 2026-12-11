@@ -29,7 +29,9 @@ test('Small Groups creation assigns leaders and Group Admins from church members
   assert.match(createHandler, /const newGroup = \{ name: groupName, church_id: churchId, location: location \|\| null \}/);
   assert.match(createHandler, /\.from\('groups'\)[\s\S]*?\.insert\(\[newGroup\]\)[\s\S]*?\.select\('id'\)/);
   assert.match(createHandler, /meeting_time: meetingTime \|\| null/);
-  assert.match(createHandler, /leader_name: leaderName \|\| null/);
+  assert.match(createHandler, /leader_user_id: leaderUserId/);
+  assert.match(createHandler, /group_admin_user_id: groupAdminUserId/);
+  assert.match(html, /get_church_group_members/);
   assert.match(createHandler, /allow_instant_join: joinPolicy === 'open'/);
   assert.match(createHandler, /\.update\(groupDetails\)/);
   assert.match(createHandler, /\.delete\(\)/);
