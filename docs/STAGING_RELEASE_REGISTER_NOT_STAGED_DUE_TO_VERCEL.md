@@ -3,8 +3,8 @@
 **Recorded:** 11 December 2026  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
-**Application-code head:** `76723218a737a94b2ce5590dd98ffff482e43656`  
-**This register commit:** documentation-only update on the same branch.  
+**Application-code head:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`  
+**This register commit:** `5d51936bf26524a486b71df2e448d506538ed4d0` (documentation-only update on the same branch).  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
 **Staging Supabase project:** `namosoubpvwbspuczzqj`  
@@ -26,7 +26,7 @@ The current Staging branch/PR application-code head is:
 
 - **Head commit:** `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb`
 - **Difference from READY deployment:** 6 commits ahead.
-- **GitHub Actions:** workflow #385 passed; **236 tests passed, 0 failed**.
+- **GitHub Actions:** workflow #385 passed on application-code head `e7cc3cc`; **236 tests passed, 0 failed**. Documentation-only release-register update workflow #386 also passed.
 
 A GitHub compare of `42851ae...e7cc3cc` identifies the following files changed after the deployed commit:
 
@@ -36,7 +36,7 @@ A GitHub compare of `42851ae...e7cc3cc` identifies the following files changed a
 | `supabase/migrations/20261211142152_accounting_threshold_iso_4217_precision.sql` | Records the Staging-applied change making journal approval threshold precision use the ISO 4217 minor-unit catalogue instead of a hard-coded non-UGX decimal assumption. |
 | `tests/accounting-management-ui.static.test.cjs` | Adds coverage for the approval threshold, fund net-asset mapping and dual-control year-end close, plus the functional-currency limitation and script syntax. |
 
-The READY Preview now includes the Accounting Administration host and loads `js/accounting-admin-ui.js`. It has the initial threshold/fund-mapping/fiscal-year controls, but it predates the finalization handler and last safety/refresh refinements. **Do not use the deployed fiscal-year Finalize button or treat the latest settings and finalization behavior as browser-verified.** The full corrected behavior is on branch head `e7cc3cc`, not yet on a READY deployment.
+The READY Preview now includes the Accounting Administration host and loads `js/accounting-admin-ui.js`. It has the initial threshold/fund-mapping/fiscal-year controls, but it predates the finalization handler and last safety/refresh refinements. **Do not use the deployed fiscal-year Finalize button or treat the latest settings and finalization behavior as browser-verified.** The full corrected behavior is on application-code head `e7cc3cc`, not yet on a READY deployment.
 
 ## 2. Why the latest branch head is not deployed
 
@@ -46,9 +46,9 @@ A direct Vercel deployment request was rejected with:
 - Vercel code: `api-deployments-free-per-day`
 - Message: more than 100 deployments for the Hobby daily allowance; retry window 24 hours.
 
-No plan, billing, project security or deployment setting was changed to work around this restriction. The GitHub branch continues to receive code and CI checks, but a new READY Preview for head `7672321` has not been confirmed.
+No plan, billing, project security or deployment setting was changed to work around this restriction. The GitHub branch continues to receive code and CI checks, but a new READY Preview for application-code head `e7cc3cc` has not been confirmed.
 
-## 3. Work already included in the READY Preview (through commit 91b8785)
+## 3. Work already included in the READY Preview (through commit 42851ae)
 
 The following earlier branch work precedes the deployed commit and is therefore included in its source baseline, subject to manual browser testing:
 
@@ -116,7 +116,7 @@ Read-only Staging validation confirmed:
 
 - Keep PR #31 open as a draft until a READY Preview contains the current branch head and the manual acceptance checks pass.
 - Before calling work “staged”, compare the Vercel deployment's `gitSource.sha` to the current branch head.
-- After Vercel quota recovery, deploy/allow the Git integration to deploy the branch head including the Accounting code at `76723218a737a94b2ce5590dd98ffff482e43656` (and this documentation-only register update), or a later validated head. Then update this register with the new deployment ID, URL and commit.
+- After Vercel quota recovery, deploy/allow the Git integration to deploy the branch head including the Accounting code at `e7cc3cc503d283d0d517139fd32e39c90c7ed8eb` (and the documentation-only release-register update `5d51936`), or a later validated head. Then update this register with the new deployment ID, URL and commit.
 - Do not merge PR #31 to Staging or deploy Production as part of this release-register task.
 - Production Supabase and Production deployment have not been changed.
 
