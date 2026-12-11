@@ -5,8 +5,11 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
 };
 
+// Preview deployments require an interactive Vercel SSO session. This read-only
+// search proxy uses the verified public project domain, which is excluded from
+// deployment SSO protection. No church data or payment operation is sent here.
 const YOUTUBE_SEARCH_API =
-  "https://believersmeet-app-git-previ-0d217b-adoniakasango-3522s-projects.vercel.app/api/youtube-search";
+  "https://believersmeet-app.vercel.app/api/youtube-search";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -64,7 +67,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
           ? payload.error
           : "The YouTube search service could not complete the request.";
       console.error("YouTube search upstream returned HTTP", upstream.status);
-      return jsonResponse({ error: message }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502);
+      return jsonResponse(
+        { error: message },
+        upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502,
+      );
     }
 
     if (!Array.isArray(payload)) {
