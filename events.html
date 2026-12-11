@@ -618,6 +618,11 @@
             display: block; flex: 0 0 46px; width: 46px; height: 46px; padding: 2px;
             object-fit: contain; background: #ffffff; border: 1px solid rgba(255,255,255,.65); border-radius: 50%;
         }
+        .bm-events-page .bm-ticket-brand .bm-ticket-church-logo-fallback {
+            display: grid; flex: 0 0 46px; width: 46px; height: 46px;
+            place-items: center; color: #1e40af; background: #ffffff;
+            border: 1px solid rgba(255,255,255,.65); border-radius: 12px; font-size: 1.2rem;
+        }
         .bm-events-page .bm-ticket-brand-copy { display: grid; gap: .15rem; min-width: 0; }
         .bm-events-page .bm-ticket-brand-copy strong { color: #ffffff; font-size: .98rem; font-weight: 900; letter-spacing: -.02em; }
         .bm-events-page .bm-ticket-brand-copy span { color: #dbeafe; font-size: .65rem; font-weight: 600; letter-spacing: .06em; }
@@ -3306,7 +3311,8 @@ async function renderCouponCards(regList) {
         const evt = reg.events || {};
         const eventId = reg.event_id || evt.id;
         const churchId = churchIdByEvent.get(eventId) || evt.church_id || '';
-        const church = churchById.get(churchId) || evt.churches || {};
+        const nestedChurch = Array.isArray(evt.churches) ? (evt.churches[0] || {}) : (evt.churches || {});
+        const church = churchById.get(churchId) || nestedChurch;
         return {
             ...reg,
             resolvedChurchName: church.name || evt.church_name || 'Church event',
