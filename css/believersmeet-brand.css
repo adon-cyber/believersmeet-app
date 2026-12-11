@@ -1295,3 +1295,12 @@ header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#chu
   border-radius: 0.75rem !important;
 }
 
+/* Keep uploaded church wordmarks and wide logo compositions fully visible.
+   The BelieversMeet fallback retains the existing circular platform mark. */
+.bm-platform-logo.bm-church-logo-active,
+.bm-site-footer__logo.bm-church-logo-active {
+  object-fit: contain !important;
+  padding: 3px;
+  background: #ffffff;
+  border-color: rgba(148,163,184,.35);
+}
