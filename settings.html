@@ -26,7 +26,7 @@
 
     <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full">
         <div class="bm-card">
-            <h1 class="bm-page-heading mb-6 text-center justify-center">Edit Profile Settings</h1>
+            <h1 id="settings-page-heading" class="bm-page-heading mb-6 text-center justify-center">Edit Profile Settings</h1>
             
             <div id="settings-account-avatar-container" class="flex flex-col items-center mb-6">
                 <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Avatar">
@@ -154,6 +154,7 @@
                     document.getElementById('settings-personal-photo-section').classList.add('hidden');
                     document.getElementById('settings-church-branding').classList.remove('hidden');
                     document.getElementById('settings-church-branding-title').textContent = churchName;
+                    document.getElementById('settings-page-heading').textContent = 'Church Profile & Branding';
                     document.getElementById('settings-account-avatar-container').classList.toggle('hidden', !profile.churches?.logo_url);
                     const logoUrl = profile.churches?.logo_url || '';
                     if (logoUrl) {
