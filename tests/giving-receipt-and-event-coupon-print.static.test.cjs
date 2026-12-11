@@ -92,7 +92,9 @@ test('printed coupon uses BelieversMeet branding and only real event and admissi
     const renderer = events.slice(start, end);
 
     for (const field of [
-        'images/BELIEVERS.LOGO.png',
+        'resolvedChurchLogoUrl',
+        'bm-ticket-church-logo-fallback',
+        'churchName',
         'const hasFreeCoupon = isFree && couponCode.length > 0',
         'OFFICIAL ENTRY PASS',
         'REGISTRATION ONLY',
