@@ -656,7 +656,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
-    <link rel="stylesheet" href="css/event-coupon-pass.css?v=20261211-pass-v1">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
@@ -3181,7 +3180,7 @@ async function resolveAttendeePhotoUrl(photoValue) {
 }
 
 function printEventCoupon(index) {
-    const card = document.getElementById(\`couponCard-\${index}\`);
+    const card = document.getElementById(`couponCard-${index}`);
     if (!card || !card.classList.contains('bm-ticket-coupon')) return;
 
     document.querySelectorAll('.bm-ticket-coupon.bm-print-target').forEach(item => {
@@ -3243,12 +3242,12 @@ async function renderCouponCards(regList) {
             ''
         ).trim();
 
-        return \`
+        return `
             <article
-                id="couponCard-\${index}"
-                class="bm-ticket-coupon \${hasFreeCoupon ? 'is-official-pass' : 'is-registration-confirmation'}"
-                style="--bm-ticket-accent: \${couponBgColor};"
-                aria-label="\${hasFreeCoupon ? 'Official event admission pass' : 'Event registration confirmation'} for \${escapeHtml(evt.title || 'Church Event')}"
+                id="couponCard-${index}"
+                class="bm-ticket-coupon ${hasFreeCoupon ? 'is-official-pass' : 'is-registration-confirmation'}"
+                style="--bm-ticket-accent: ${couponBgColor};"
+                aria-label="${hasFreeCoupon ? 'Official event admission pass' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
             >
                 <header class="bm-ticket-header">
                     <div class="bm-ticket-brand">
@@ -3259,55 +3258,55 @@ async function renderCouponCards(regList) {
                         </div>
                     </div>
                     <div class="bm-ticket-header-status">
-                        <span class="bm-ticket-status \${hasFreeCoupon ? 'is-valid' : 'is-confirmation'}">
-                            \${hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'}
+                        <span class="bm-ticket-status ${hasFreeCoupon ? 'is-valid' : 'is-confirmation'}">
+                            ${hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'}
                         </span>
-                        <span class="bm-ticket-event-type">\${hasFreeCoupon ? 'FREE ADMISSION' : 'NOT AN ADMISSION PASS'}</span>
+                        <span class="bm-ticket-event-type">${hasFreeCoupon ? 'FREE ADMISSION' : 'NOT AN ADMISSION PASS'}</span>
                     </div>
                 </header>
 
                 <div class="bm-ticket-title-band">
                     <span class="bm-ticket-eyebrow">EVENT ADMISSION</span>
-                    <h3>\${escapeHtml(evt.title || 'Church Event')}</h3>
-                    \${organizer ? \`<p class="bm-ticket-organizer">Presented by \${escapeHtml(organizer)}</p>\` : ''}
+                    <h3>${escapeHtml(evt.title || 'Church Event')}</h3>
+                    ${organizer ? `<p class="bm-ticket-organizer">Presented by ${escapeHtml(organizer)}</p>` : ''}
                 </div>
 
                 <div class="bm-ticket-main">
                     <section class="bm-ticket-attendee" aria-label="Attendee details">
                         <div class="bm-ticket-attendee-photo">
-                            \${reg.resolvedPhotoUrl
-                                ? \`<img src="\${escapeHtml(reg.resolvedPhotoUrl)}" alt="Attendee photo">\`
+                            ${reg.resolvedPhotoUrl
+                                ? `<img src="${escapeHtml(reg.resolvedPhotoUrl)}" alt="Attendee photo">`
                                 : '<span aria-hidden="true"><i class="fas fa-user"></i></span>'}
                         </div>
                         <div class="bm-ticket-attendee-copy">
                             <span class="bm-ticket-field-label">ADMITTED ATTENDEE</span>
-                            <strong>\${escapeHtml(attendeeName)}</strong>
-                            <span>\${escapeHtml(attendeeEmail)}</span>
+                            <strong>${escapeHtml(attendeeName)}</strong>
+                            <span>${escapeHtml(attendeeEmail)}</span>
                         </div>
                     </section>
 
                     <div class="bm-ticket-detail-grid">
                         <div class="bm-ticket-detail">
                             <span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span>
-                            <strong>\${escapeHtml(eventDate)}</strong>
+                            <strong>${escapeHtml(eventDate)}</strong>
                         </div>
                         <div class="bm-ticket-detail">
                             <span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span>
-                            <strong>\${escapeHtml(venue)}</strong>
+                            <strong>${escapeHtml(venue)}</strong>
                         </div>
                         <div class="bm-ticket-detail bm-ticket-detail-wide">
                             <span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> ADMISSION TYPE</span>
-                            <strong>\${escapeHtml(ticketTypeLabel)} · \${escapeHtml(amountDisplay)}</strong>
+                            <strong>${escapeHtml(ticketTypeLabel)} · ${escapeHtml(amountDisplay)}</strong>
                         </div>
                     </div>
 
                     <aside class="bm-ticket-code-panel" aria-label="Event coupon code">
                         <div class="bm-ticket-code-heading">
-                            <span class="bm-ticket-field-label">\${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
-                            <span class="bm-ticket-code-flag">\${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
+                            <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
+                            <span class="bm-ticket-code-flag">${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
                         </div>
-                        <strong class="bm-ticket-code">\${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon not issued')}</strong>
-                        <p>\${hasFreeCoupon
+                        <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon not issued')}</strong>
+                        <p>${hasFreeCoupon
                             ? 'Present this exact code to the event check-in team. It will be verified against your registration.'
                             : pricingType === 'paid'
                                 ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
@@ -3317,20 +3316,20 @@ async function renderCouponCards(regList) {
 
                 <footer class="bm-ticket-footer">
                     <div>
-                        <strong>\${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
-                        <span>\${hasFreeCoupon ? 'One issued coupon is verified by the event team.' : 'This document is not valid for event entry.'}</span>
+                        <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
+                        <span>${hasFreeCoupon ? 'One issued coupon is verified by the event team.' : 'This document is not valid for event entry.'}</span>
                     </div>
                     <span class="bm-ticket-footer-brand">BELIEVERSMEET EVENTS</span>
                 </footer>
 
                 <div class="bm-ticket-print-actions no-print">
-                    <button type="button" onclick="printEventCoupon(\${index})">
+                    <button type="button" onclick="printEventCoupon(${index})">
                         <i class="fas fa-print" aria-hidden="true"></i>
-                        \${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}
+                        ${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}
                     </button>
                 </div>
             </article>
-        \`;
+        `;
     }).join('');
 }
 
