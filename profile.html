@@ -123,10 +123,10 @@ document.addEventListener('keydown', function (event) {
 <!-- Banner & Upload Button Header -->
         <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+                <h1 id="profile-workspace-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
                     <i class="fas fa-user-circle"></i> My Profile
                 </h1>
-                <p class="text-blue-100 mt-1 text-sm sm:text-base">Manage your account information, church membership, and preferences.</p>
+                <p id="profile-workspace-subtitle" class="text-blue-100 mt-1 text-sm sm:text-base">Manage your account information, church membership, and preferences.</p>
             </div>
         </div>
 
@@ -395,6 +395,8 @@ document.addEventListener('keydown', function (event) {
             if (isChurchAdminAccount) {
                 const churchName = loggedInUserProfile.churches?.name || loggedInUserProfile.full_name || 'Church account';
                 document.getElementById('profile-settings-heading').innerHTML = '<i class="fas fa-church text-blue-600"></i> Church Profile & Branding';
+                document.getElementById('profile-workspace-title').innerHTML = '<i class="fas fa-church"></i> Church Workspace';
+                document.getElementById('profile-workspace-subtitle').textContent = 'Manage your church identity and public brand.';
                 document.getElementById('profile-edit-form').classList.add('hidden');
                 document.getElementById('church-admin-profile-branding').classList.remove('hidden');
                 document.getElementById('church-admin-profile-branding-heading').textContent = churchName;
