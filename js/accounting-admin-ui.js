@@ -449,6 +449,7 @@
         host.innerHTML = '<div data-accounting-admin-root class="space-y-4">' +
             '<div class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="bm-kicker">Accounting administration</p><h2 class="mt-1 text-lg font-bold text-white">Setup and controls</h2><p class="mt-2 text-sm text-slate-400">Create chart and fund records, manage posting periods and maintain the church accounting configuration using permission-checked database workflows.</p></div><span class="rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">Church-scoped</span></div><div data-accounting-admin-message hidden class="mt-4 rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></div></div>' +
             settingsMarkup() +
+            approvalThresholdMarkup() +
             '<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">' +
             (can('accounting.accounts.read') || can('accounting.accounts.manage')
                 ? '<section class="bm-card rounded-2xl p-5"><p class="bm-kicker">Ledger structure</p><h3 class="mt-1 text-base font-bold text-white">Chart of accounts</h3>' + accountForm() + (can('accounting.accounts.read') ? '<div class="mt-3 text-xs text-slate-500">Active accounts available in the dashboard list: ' + state.accounts.length + '</div>' : '') + '</section>'
@@ -457,6 +458,8 @@
                 ? '<section class="bm-card rounded-2xl p-5"><p class="bm-kicker">Fund accounting</p><h3 class="mt-1 text-base font-bold text-white">Church funds</h3>' + fundForm() + (can('accounting.funds.read') ? '<div class="mt-3 text-xs text-slate-500">Active funds available in the dashboard list: ' + state.funds.length + '</div>' : '') + '</section>'
                 : '') +
             '</div>' +
+            fundNetAssetMappingMarkup() +
+            fiscalYearCloseMarkup() +
             (can('accounting.periods.read') || can('accounting.periods.manage') || can('accounting.periods.reopen')
                 ? '<section class="bm-card rounded-2xl p-5"><p class="bm-kicker">Posting controls</p><h3 class="mt-1 text-base font-bold text-white">Accounting periods</h3><p class="mt-2 text-sm text-slate-400">Close only elapsed periods after server-side readiness checks. Reopening is separately permissioned and independently audited.</p>' + renderPeriodManagement() + '</section>'
                 : '') +
@@ -468,24 +471,75 @@
     async function refresh() {
         const tasks = [];
         tasks.push((can('accounting.settings.read') || can('accounting.settings.manage'))
-            ? state.client.from('accounting_settings').select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled').eq('church_id', state.churchId).maybeSingle()
+            ? state.client.from('accounting_settings')
+                .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
+                .eq('church_id', state.churchId).maybeSingle()
             : Promise.resolve({ data: null, error: null }));
         tasks.push(can('accounting.accounts.read')
-            ? state.client.from('accounting_accounts').select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active').eq('church_id', state.churchId).eq('is_active', true).order('account_code').limit(1000)
+            ? state.client.from('accounting_accounts')
+                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code')
+                .eq('church_id', state.churchId).eq('is_active', true).order('account_code').limit(1000)
             : Promise.resolve({ data: [], error: null }));
         tasks.push(can('accounting.funds.read')
-            ? state.client.from('accounting_funds').select('id,fund_code,fund_name,fund_type,is_default,is_active').eq('church_id', state.churchId).eq('is_active', true).order('fund_code').limit(500)
+            ? state.client.from('accounting_funds')
+                .select('id,fund_code,fund_name,fund_type,is_default,is_active')
+                .eq('church_id', state.churchId).eq('is_active', true).order('fund_code').limit(500)
             : Promise.resolve({ data: [], error: null }));
         tasks.push(can('accounting.periods.read')
-            ? state.client.from('accounting_periods').select('id,period_code,period_name,start_date,end_date,status').eq('church_id', state.churchId).order('start_date', { ascending: false }).limit(60)
+            ? state.client.from('accounting_periods')
+                .select('id,period_code,period_name,period_type,start_date,end_date,status')
+                .eq('church_id', state.churchId).order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
-        const [settings, accounts, funds, periods] = await Promise.all(tasks);
-        for (const item of [settings, accounts, funds, periods]) if (item.error) throw item.error;
+        tasks.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
+            ? state.client.from('accounting_currency_catalog')
+                .select('currency_code,currency_name,minor_unit_exponent')
+                .eq('is_current', true).eq('is_platform_supported', true)
+                .order('currency_code', { ascending: true }).limit(300)
+            : Promise.resolve({ data: [], error: null }));
+        tasks.push(can('accounting.fiscal_year.read')
+            ? state.client.from('accounting_fund_net_asset_mappings')
+                .select('id,fund_id,net_asset_account_id,change_reason')
+                .eq('church_id', state.churchId)
+            : Promise.resolve({ data: [], error: null }));
+        tasks.push(can('accounting.fiscal_year.read')
+            ? state.client.from('accounting_fiscal_year_close_runs')
+                .select('id,fiscal_year_start,fiscal_year_end,final_period_id,status,reason,journal_id,prepared_by,prepared_at,closed_by,closed_at')
+                .eq('church_id', state.churchId)
+                .order('fiscal_year_start', { ascending: false }).limit(20)
+            : Promise.resolve({ data: [], error: null }));
+
+        const [settings, accounts, funds, periods, currencies, fundMappings, closeRuns] = await Promise.all(tasks);
+        for (const item of [settings, accounts, funds, periods, currencies, fundMappings, closeRuns]) {
+            if (item.error) throw item.error;
+        }
+
         state.settings = settings.data || null;
         state.accounts = accounts.data || [];
         state.funds = funds.data || [];
         state.periods = periods.data || [];
+        state.currencies = currencies.data || [];
+        state.fundMappings = fundMappings.data || [];
+        state.closeRuns = closeRuns.data || [];
+        state.closeJournalStatuses = {};
+
+        const closeJournalIds = [...new Set(state.closeRuns.map((run) => run.journal_id).filter(Boolean))];
+        if (can('accounting.journals.read') && closeJournalIds.length) {
+            const journals = await state.client.from('accounting_journals')
+                .select('id,status')
+                .eq('church_id', state.churchId)
+                .in('id', closeJournalIds);
+            if (journals.error) throw journals.error;
+            state.closeJournalStatuses = Object.fromEntries((journals.data || []).map((journal) => [journal.id, journal.status]));
+        }
+
         render();
+    }
+
+    function showSuccessAfterRefresh(text) {
+        return refresh().then(() => {
+            document.getElementById('refresh-button')?.click();
+            message(text, 'success');
+        });
     }
 
     async function runForm(form, action) {
@@ -509,9 +563,7 @@
                 };
                 const result = await state.client.rpc('create_accounting_account', payload);
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Chart-of-accounts entry created and recorded in the accounting audit log.', 'success');
+                await showSuccessAfterRefresh('Chart-of-accounts entry created and recorded in the accounting audit log.');
             } else if (action === 'fund') {
                 if (!can('accounting.funds.manage')) throw new Error('You do not have permission to manage church funds.');
                 const type = String(values.get('fund_type') || '');
@@ -531,9 +583,7 @@
                     p_designation_date: designationDate || null
                 });
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Accounting fund created and recorded in the accounting audit log.', 'success');
+                await showSuccessAfterRefresh('Accounting fund created and recorded in the accounting audit log.');
             } else if (action === 'initialize') {
                 if (!can('accounting.settings.manage')) throw new Error('Only a Finance Administrator with accounting.settings.manage can initialize this church.');
                 if (state.settings) throw new Error('Accounting settings already exist. Automatic initialization is disabled.');
@@ -552,9 +602,75 @@
                     p_fiscal_year_start_month: month
                 });
                 if (result.error) throw result.error;
+                await showSuccessAfterRefresh('Accounting initialized. ' + Number(result.data?.accounts_created || 0) + ' starter accounts and ' + Number(result.data?.periods_created || 0) + ' monthly periods created.');
+            } else if (action === 'approval-threshold') {
+                if (!can('accounting.approvals.rules.manage')) throw new Error('You do not have permission to manage journal approval rules.');
+                const raw = String(values.get('threshold') || '').trim();
+                const threshold = Number(raw);
+                const currency = state.settings?.functional_currency;
+                const meta = state.currencies.find((item) => item.currency_code === currency);
+                const exponent = Number(meta?.minor_unit_exponent);
+                if (!raw || !Number.isFinite(threshold) || threshold < 0) throw new Error('Enter a finite, non-negative approval threshold.');
+                if (!Number.isInteger(exponent) || exponent < 0 || exponent > 4) throw new Error('The functional currency precision is unavailable.');
+                if (Math.round(threshold * Math.pow(10, exponent)) / Math.pow(10, exponent) !== threshold) {
+                    throw new Error('The threshold has more decimal places than the current functional currency supports.');
+                }
+                const result = await state.client.rpc('accounting_update_journal_approval_threshold', {
+                    p_church_id: state.churchId,
+                    p_threshold: threshold
+                });
+                if (result.error) throw result.error;
                 await refresh();
                 document.getElementById('refresh-button')?.click();
-                message('Accounting initialized. ' + Number(result.data?.accounts_created || 0) + ' starter accounts and ' + Number(result.data?.periods_created || 0) + ' monthly periods created.', 'success');
+                message('Journal approval threshold updated and recorded in the accounting audit log.', 'success');
+            } else if (action === 'fund-mapping') {
+                if (!can('accounting.fiscal_year.configure')) throw new Error('You do not have permission to configure fund net-asset mappings.');
+                const fundId = String(form.dataset.fundId || '');
+                const accountId = String(values.get('net_asset_account_id') || '');
+                const reason = String(values.get('reason') || '').trim();
+                if (!fundId || !accountId) throw new Error('Choose a fund and a net-asset account.');
+                if (reason.length < 10 || reason.length > 500) throw new Error('The mapping reason must contain 10–500 characters.');
+                const target = state.accounts.find((account) =>
+                    account.id === accountId &&
+                    account.account_type === 'net_assets' &&
+                    account.normal_balance === 'credit' &&
+                    account.allow_direct_posting === true &&
+                    account.is_active === true &&
+                    account.currency_code === state.settings?.functional_currency
+                );
+                if (!target) throw new Error('The selected target must be an active, direct-posting net-asset account in the church functional currency.');
+                const existing = state.fundMappings.find((mapping) => mapping.fund_id === fundId);
+                if (existing?.net_asset_account_id === accountId) throw new Error('This fund already uses the selected net-asset account.');
+                const result = await state.client.rpc('accounting_set_fund_net_asset_mapping', {
+                    p_church_id: state.churchId,
+                    p_fund_id: fundId,
+                    p_net_asset_account_id: accountId,
+                    p_reason: reason
+                });
+                if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
+                message('Fund net-asset mapping saved and audited. Fiscal-year preparation will use this explicit mapping.', 'success');
+            } else if (action === 'prepare-fiscal-year') {
+                if (!can('accounting.fiscal_year.prepare') || !can('accounting.journals.create')) {
+                    throw new Error('You do not have permission to prepare a fiscal-year close.');
+                }
+                const start = String(values.get('fiscal_year_start') || '');
+                const reason = String(values.get('reason') || '').trim();
+                if (reason.length < 10 || reason.length > 500) throw new Error('The preparation reason must contain 10–500 characters.');
+                if (!eligibleFiscalYearStarts().includes(start)) {
+                    throw new Error('This fiscal year is no longer eligible. Verify the date, twelve monthly periods and first-eleven-closed/final-open requirement.');
+                }
+                if (!window.confirm('Prepare fiscal-year closing entries for ' + start + '? The database will re-check all journals, source events, reconciliations, FX valuations, fund mappings and posting periods. It may create a standard manual draft journal for independent review.')) return;
+                const result = await state.client.rpc('accounting_prepare_fiscal_year_close', {
+                    p_church_id: state.churchId,
+                    p_fiscal_year_start: start,
+                    p_reason: reason
+                });
+                if (result.error) throw result.error;
+                await refresh();
+                document.getElementById('refresh-button')?.click();
+                message('Fiscal-year close prepared. Review the generated snapshot and post any closing journal through the normal independent journal approval workflow before a different Finance Administrator finalizes it.', 'success');
             } else if (action === 'timezone') {
                 if (!can('accounting.settings.manage') || !state.settings?.functional_currency) throw new Error('You do not have permission to update accounting settings.');
                 const timezone = String(values.get('timezone_name') || '').trim();
@@ -566,9 +682,7 @@
                     p_timezone_name: timezone
                 });
                 if (result.error) throw result.error;
-                await refresh();
-                document.getElementById('refresh-button')?.click();
-                message('Church accounting time zone updated and audited.', 'success');
+                await showSuccessAfterRefresh('Church accounting time zone updated and audited.');
             }
             form.reset();
             await refresh();
@@ -632,6 +746,9 @@
             else if (form.matches('[data-fund-form]')) { event.preventDefault(); await runForm(form, 'fund'); }
             else if (form.matches('[data-initialize-form]')) { event.preventDefault(); await runForm(form, 'initialize'); }
             else if (form.matches('[data-timezone-form]')) { event.preventDefault(); await runForm(form, 'timezone'); }
+            else if (form.matches('[data-approval-threshold-form]')) { event.preventDefault(); await runForm(form, 'approval-threshold'); }
+            else if (form.matches('[data-fund-mapping-form]')) { event.preventDefault(); await runForm(form, 'fund-mapping'); }
+            else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }
         });
         host.addEventListener('click', async (event) => {
             const button = event.target.closest('button[data-period-action]');
