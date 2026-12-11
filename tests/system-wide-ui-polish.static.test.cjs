@@ -51,7 +51,7 @@ test('Every active application page loads the current shared BelieversMeet desig
         const html = read(file);
         const links = html.match(/believersmeet-brand\.css/g) || [];
         assert.equal(links.length, 1, `${file} should load the shared stylesheet exactly once`);
-        assert.match(html, /css\/believersmeet-brand\.css\?v=20261211-ui-polish-v1/, `${file} must use the refreshed cache key`);
+        assert.match(html, /css\\/believersmeet-brand\\.css\\?v=20261211-(?:ui-polish-v1|church-owned-brand-v2)/, `${file} must use a current shared-brand cache key`);
     }
 
     // These legacy routes intentionally redirect into the Admin Console.
