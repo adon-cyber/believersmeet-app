@@ -383,7 +383,10 @@
     }
 
     function renderGroupMemberOptions(selectedUserId = '') {
-        const options = ['<option value="">Choose an active church member...</option>'];
+        const placeholder = groupAssignableMembers.length
+            ? 'Choose an active church member...'
+            : 'No active church members are available yet';
+        const options = [`<option value="">${placeholder}</option>`];
         groupAssignableMembers.forEach(member => {
             const name = member.display_name || member.full_name || 'Church Member';
             const selected = member.user_id === selectedUserId ? ' selected' : '';
@@ -509,6 +512,7 @@ async function leaveGroup(groupId) {
         }
 
         if (!groups || groups.length === 0) {
+            groupAdminGroupIds = new Set();
             container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center"><p class="text-slate-600">No cell groups have been established for your church yet.</p></div>`;
             return;
         }
@@ -529,7 +533,8 @@ async function leaveGroup(groupId) {
             const isPending = pendingGroupIds.has(group.id);
             const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
             const canManageGroup = isAdmin;
-            const canAccessGroup = isMember || canManageGroup || isGroupAdmin;
+            const canEnterGroup = isMember || canManageGroup;
+            const canViewRoster = canEnterGroup || isGroupAdmin;
 
             let dynamicActionRow = "";
 
@@ -542,7 +547,7 @@ async function leaveGroup(groupId) {
                 `;
             }
 
-            if (canAccessGroup) {
+            if (canEnterGroup) {
                 dynamicActionRow += `
                     <div class="pt-3 flex flex-col gap-2 ${isAdmin ? '' : 'pt-4 border-t border-gray-100 mt-4'}">
                         <a href="group-chat.html?groupId=${group.id}" class="bm-btn-primary w-full text-sm">
@@ -558,6 +563,12 @@ async function leaveGroup(groupId) {
                     <div class="pt-3 ${isAdmin ? '' : 'pt-4 border-t border-gray-100 mt-4'}">
                         <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-sm font-bold text-amber-800">Request Pending</div>
                         <button onclick="leaveGroup('${group.id}')" class="bm-btn-secondary mt-2 w-full text-xs">Cancel Request</button>
+                    </div>
+                `;
+            } else if (isGroupAdmin) {
+                dynamicActionRow += `
+                    <div class="pt-3 border-t border-blue-100 mt-4">
+                        <p class="text-xs font-semibold text-blue-800">You are the appointed Group Admin for this group.</p>
                     </div>
                 `;
             } else {
@@ -576,7 +587,7 @@ async function leaveGroup(groupId) {
 
             let membersHtml = '<p class="text-xs italic text-slate-500">Member list is available to approved members and group managers.</p>';
 
-            if (canAccessGroup) {
+            if (canViewRoster) {
                 const { data: roster, error: rosterError } =
                     await window.sbClient.rpc('get_group_member_roster', {
                         p_group_id: group.id
