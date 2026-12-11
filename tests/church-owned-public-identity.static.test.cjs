@@ -46,7 +46,7 @@ test('Church registration creates a church-named account and never requests an a
     assert.match(page, /display_name: church\.name/);
     assert.match(page, /account_identity_type: 'church'/);
     assert.match(page, /admin-church-name-preview/);
-    assert.match(page, /Church Profile Name|church's name and church logo/);
+    assert.ok(page.includes("The church name and church logo—not an administrator's personal name or photo—will identify this account"));
 });
 
 test('Settings and Edit Profile show church identity rather than personal name and photo for Church Admin', () => {
