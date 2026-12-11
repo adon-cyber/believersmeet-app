@@ -42,6 +42,9 @@
                 <p class="mt-2 text-center text-sm text-slate-400">
                     Log in to access your dashboard.
                 </p>
+                <p class="mt-3 text-center text-xs leading-5 text-slate-500">
+                    For account security, up to two devices can stay signed in. Signing in on a third device will end the least recently active session.
+                </p>
             </div>
 
             <div id="error-message" class="hidden rounded-xl bg-red-950/50 p-4 text-sm text-red-300 border border-red-800/60"></div>
@@ -153,21 +156,14 @@
                     throw new Error('Connection error. Please refresh and try again.');
                 }
     
-                const email = document.getElementById('login-email').value.trim();
+                const email = document.getElementById('login-email').value.trim().toLowerCase();
                 const password = document.getElementById('login-password').value;
     
                 const { data, error } = await sb.auth.signInWithPassword({
                     email,
                     password
                 });
-                console.log("LOGIN SESSION CHECK:", {
-    hasSession: !!data?.session,
-    hasUser: !!data?.user,
-    email: data?.user?.email || null,
-    userId: data?.user?.id || null,
-    error: error?.message || null
-});
-    
+
                 if (error) throw error;
     
                 if (!data.user) {
