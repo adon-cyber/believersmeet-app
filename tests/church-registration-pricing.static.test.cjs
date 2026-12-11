@@ -38,3 +38,8 @@ test('final application submission rechecks pricing before validating church det
         /const client = await waitForSupabase\(\);\s*await ensurePricingCatalogueReady\(client\);\s*const church = validateChurchDetails\(\);/
     );
 });
+test('registration form sizing excludes checkboxes and radio controls from full-width text input styles', () => {
+    assert.match(html, /input:not\(\[type="file"\]\):not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/);
+    assert.match(html, /input:not\(\[type="file"\]\):not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):focus/);
+    assert.match(html, /id="terms-acceptance" type="checkbox" class="[^"]*flex-shrink-0[^"]*h-4 w-4/);
+});
