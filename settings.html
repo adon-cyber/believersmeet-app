@@ -58,7 +58,8 @@
             
             <section id="settings-church-branding" class="hidden mt-6 rounded-2xl border border-blue-300/20 bg-blue-900/20 p-5" aria-labelledby="settings-church-branding-title">
                 <div class="flex items-center gap-4 mb-4">
-                    <img id="settings-church-logo-image" src="" alt="Church logo" class="h-16 w-16 rounded-2xl border border-blue-300/30 bg-white object-contain p-1">
+                    <img id="settings-church-logo-image" src="" alt="Church logo" class="hidden h-16 w-16 rounded-2xl border border-blue-300/30 bg-white object-contain p-1">
+                    <span id="settings-church-logo-placeholder" class="grid h-16 w-16 place-items-center rounded-2xl border border-blue-300/30 bg-white text-2xl text-blue-700"><i class="fas fa-church" aria-hidden="true"></i></span>
                     <div class="min-w-0">
                         <p class="text-[10px] uppercase tracking-widest font-extrabold text-blue-300">Official church profile</p>
                         <h2 id="settings-church-branding-title" class="text-lg font-extrabold text-white">Church identity</h2>
@@ -112,6 +113,7 @@
                 currentSettingsProfile.churches = { ...(currentSettingsProfile.churches || {}), logo_url: logoUrl };
                 document.getElementById('settings-church-logo-image').src = logoUrl;
                 document.getElementById('settings-church-logo-image').classList.remove('hidden');
+                document.getElementById('settings-church-logo-placeholder')?.classList.add('hidden');
                 document.getElementById('avatar-preview').src = logoUrl;
                 document.getElementById('settings-account-avatar-container').classList.remove('hidden');
                 document.getElementById('settings-church-logo-file').value = '';
@@ -156,9 +158,12 @@
                     const logoUrl = profile.churches?.logo_url || '';
                     if (logoUrl) {
                         document.getElementById('settings-church-logo-image').src = logoUrl;
+                        document.getElementById('settings-church-logo-image').classList.remove('hidden');
+                        document.getElementById('settings-church-logo-placeholder')?.classList.add('hidden');
                         document.getElementById('avatar-preview').src = logoUrl;
                     } else {
                         document.getElementById('settings-church-logo-image').classList.add('hidden');
+                        document.getElementById('settings-church-logo-placeholder')?.classList.remove('hidden');
                         document.getElementById('settings-account-avatar-container').classList.add('hidden');
                     }
                 } else {
