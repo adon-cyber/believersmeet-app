@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('Admin page loads the final page-scoped visual layer after the shared workspace CSS', () => {
     const admin = read('admin.html');
     const sharedIndex = admin.indexOf('css/admin-workspace-ui.css?v=20261211-admin-visual-v3');
-    const finalIndex = admin.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v3');
+    const finalIndex = admin.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v4');
 
     assert.ok(sharedIndex >= 0, 'shared Admin workspace CSS must be loaded');
     assert.ok(finalIndex > sharedIndex, 'Admin-specific visual layer must load after shared workspace CSS');
