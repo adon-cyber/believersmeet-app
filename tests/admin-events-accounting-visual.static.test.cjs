@@ -8,12 +8,13 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Admin page loads the final page-scoped visual layer after the shared workspace CSS', () => {
     const admin = read('admin.html');
-    const sharedIndex = admin.indexOf('css/admin-workspace-ui.css?v=20261211-admin-visual-v2');
+    const sharedIndex = admin.indexOf('css/admin-workspace-ui.css?v=20261211-admin-visual-v3');
     const finalIndex = admin.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v1');
 
     assert.ok(sharedIndex >= 0, 'shared Admin workspace CSS must be loaded');
     assert.ok(finalIndex > sharedIndex, 'Admin-specific visual layer must load after shared workspace CSS');
     assert.equal((admin.match(/css\/admin-console-visual\.css/g) || []).length, 1);
+    assert.doesNotMatch(admin, /select#admin-view-switcher/);
 });
 
 test('Admin page layout protects the top bar, sidebar and main content from horizontal clipping', () => {
@@ -71,7 +72,7 @@ test('Accounting removes competing inline dark styles and loads one authoritativ
 
     assert.doesNotMatch(html, /<html[^>]*class="[^"]*\bdark\b/);
     assert.equal((html.match(/<style>/g) || []).length, 0, 'Accounting should not retain competing inline styles');
-    assert.match(html, /css\/accounting-workspace-ui\.css\?v=20261211-accounting-ui-v2/);
+    assert.match(html, /css\/accounting-workspace-ui\.css\?v=20261211-accounting-ui-v3/);
     assert.equal((html.match(/css\/accounting-workspace-ui\.css/g) || []).length, 1);
     assert.doesNotMatch(adminCss, /body\.bm-accounting-page/, 'Accounting page-specific styling must stay in its own stylesheet');
     assert.match(html, /aria-label="Financial summary"/);
@@ -90,7 +91,12 @@ test('Accounting KPIs, dynamic workflow states, filters, report tables and disab
     assert.match(css, /button:disabled[\s\S]*?opacity:\s*1 !important/);
     assert.match(css, /\.text-amber-200 \{ color:\s*#92400e !important/);
     assert.match(css, /\.bg-emerald-950/);
+    assert.match(css, /\.bg-violet-950/);
     assert.match(css, /button\.text-blue-200/);
+    assert.match(css, /button\.border-amber-800/);
+    assert.match(css, /button\.border-rose-800/);
+    assert.match(css, /#page-alert:not\(\.hidden\)/);
+    assert.match(css, /#access-denied:not\(\.hidden\)/);
     assert.match(css, /\.bm-wide-period/);
     assert.match(css, /prefers-reduced-motion/);
 });
