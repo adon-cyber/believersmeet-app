@@ -67,7 +67,15 @@ Recommended rollout:
 5. Add rate-limited resend, clear spam/junk-folder guidance, bounce monitoring and delivery alerts. Do not send multiple emails on every button click.
 6. Test delivery to Gmail, Outlook, Yahoo and commonly used regional providers before wider rollout.
 
-**Configuration still outstanding:** no SMTP provider was selected or configured, and no sender-domain DNS records or credentials were supplied. The application-side OTP verification UI is on the review branch, but the Supabase confirmation template must be changed to include `{{ .Token }}` and `{{ .RedirectTo }}` before code entry can work end-to-end.
+### Provider comparison (checked 11 December 2026)
+
+- **Brevo — recommended starting candidate:** Its Free plan includes transactional email and 300 sends/day. Starter is listed from $9/month with 5,000 monthly emails and no daily sending limit. Brevo provides an SMTP relay at `smtp-relay.brevo.com`; its SMTP login and SMTP key are retrieved from its SMTP page. Authenticate the sender domain and verify a sender before connecting it to Supabase.
+- **Resend — developer-focused alternative:** Its Free plan lists 3,000 emails/month with a 100/day limit; Pro is $20/month for 50,000/month with no daily limit. SMTP uses `smtp.resend.com`, username `resend`, and an API key as the password.
+- **Postmark — transactional-focused paid alternative:** Basic is listed at $15/month for 10,000 emails, and the Developer plan includes 100/month for testing. It is a sensible later option if transactional deliverability/diagnostics become a higher priority than keeping early costs minimal.
+
+For BelieversMeet's early Church Admin confirmation volume, start with Brevo's free allowance and upgrade when sustained volume or delivery requirements justify it. Keep the integration on SMTP so the provider can be changed without rewriting the Auth client. This is a provider recommendation only; no provider account, paid subscription or DNS record has been created.
+
+**Configuration still outstanding:** no SMTP provider was selected or configured, and no sender-domain DNS records or credentials were supplied. The application-side OTP verification UI is on the review branch, but the Supabase Confirm sign up template must be changed to include `{{ .Token }}` and `{{ .RedirectTo }}` before code entry can work end-to-end.
 
 ## Supabase references
 
