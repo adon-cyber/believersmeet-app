@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('Admin page loads the final page-scoped visual layer after the shared workspace CSS', () => {
     const admin = read('admin.html');
     const sharedIndex = admin.indexOf('css/admin-workspace-ui.css?v=20261211-admin-visual-v3');
-    const finalIndex = admin.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v1');
+    const finalIndex = admin.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v2');
 
     assert.ok(sharedIndex >= 0, 'shared Admin workspace CSS must be loaded');
     assert.ok(finalIndex > sharedIndex, 'Admin-specific visual layer must load after shared workspace CSS');
@@ -118,3 +118,37 @@ test('Accounting calculations and backend scripts remain included without source
         assert.ok(html.includes(script), script + ' must remain loaded');
     }
 });
+
+test('Giving receipt sits above the workspace shell and remains fully accessible', () => {
+    const admin = read('admin.html');
+    const css = read('css/admin-console-visual.css');
+
+    assert.match(admin, /id="receipt-modal" class="bm-receipt-modal fixed inset-0 hidden"/);
+    assert.match(admin, /aria-hidden="true" role="dialog"/);
+    assert.match(admin, /onclick="if \(event\.target === this\) closeGivingReceipt\(\)"/);
+    assert.match(admin, /id="receipt-close-button"/);
+    assert.match(admin, /aria-describedby="receipt-note receipt-footer-message"/);
+    assert.match(admin, /images\/BELIEVERS\.LOGO\.png/);
+    assert.match(admin, /receiptReturnFocus/);
+    assert.match(admin, /event\.key === 'Escape'/);
+
+    assert.match(css, /#receipt-modal\.bm-receipt-modal[\s\S]*?z-index:\s*1600 !important/);
+    assert.match(css, /#receipt-modal\.bm-receipt-modal:not\(\.hidden\)[\s\S]*?display:\s*flex !important/);
+    assert.match(css, /align-items:\s*flex-start !important/);
+    assert.match(css, /overflow-y:\s*auto !important/);
+    assert.match(css, /max-height:\s*calc\(100dvh - 32px\)/);
+});
+
+test('Giving receipt details wrap long references and adapt to small screens and print', () => {
+    const css = read('css/admin-console-visual.css');
+
+    assert.match(css, /#receipt-modal \.receipt-detail-row[\s\S]*?grid-template-columns:\s*minmax\(0, \.85fr\) minmax\(0, 1\.15fr\)/);
+    assert.match(css, /#receipt-modal #receipt-ref-id[\s\S]*?overflow-wrap:\s*anywhere !important/);
+    assert.match(css, /#receipt-modal #receipt-ref-id[\s\S]*?word-break:\s*break-word !important/);
+    assert.match(css, /#receipt-modal \.receipt-brand-logo[\s\S]*?object-fit:\s*contain/);
+    assert.match(css, /#receipt-modal #receipt-status-text\.text-emerald-700/);
+    assert.match(css, /#receipt-modal #receipt-status-text\.text-amber-800/);
+    assert.match(css, /@media \(max-width:\s*520px\)/);
+    assert.match(css, /@media print[\s\S]*?break-inside:\s*avoid/);
+});
+
