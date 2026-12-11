@@ -905,6 +905,31 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
+    function showExistingAccount(email) {
+        // Reuse the safe verification screen and its resend control, but clearly
+        // explain that no new account was created.
+        showEmailVerification(email);
+        $('page-title').textContent = 'Email Already Registered';
+        $('page-subtitle').textContent = 'Sign in to continue with your saved church application.';
+        $('success-screen h3').textContent = 'This Email Already Has an Account';
+        $('success-screen').querySelector('p').textContent =
+            'An account is already associated with ' + email +
+            '. BelieversMeet did not create another account. Sign in with this email to resume your saved church application. ' +
+            'Use the resend button only if you still need to verify this email address.';
+        const loginLink = $('success-screen').querySelector('a[href="login.html?resumeChurchRegistration=1"]');
+        if (loginLink) loginLink.textContent = 'Sign in and continue registration';
+
+        const linksHost = loginLink?.parentElement;
+        if (linksHost && !$('existing-account-forgot-link')) {
+            const forgotLink = document.createElement('a');
+            forgotLink.id = 'existing-account-forgot-link';
+            forgotLink.href = 'forgot-password.html';
+            forgotLink.className = 'mt-3 block text-center text-sm font-semibold text-blue-300 hover:text-blue-200 underline';
+            forgotLink.textContent = 'Forgot your password? Reset it here';
+            linksHost.insertBefore(forgotLink, loginLink);
+        }
+    }
+
     function showPendingSuccess(result, wasResubmission, documentUploadWarning = '') {
         $('step-1-container').classList.add('hidden');
         $('step-2-container').classList.add('hidden');
@@ -1022,9 +1047,25 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     async function initializeRegistration() {
         try {
             const client = await waitForSupabase();
-            const { data: userResult, error: userError } = await client.auth.getUser();
-            if (userError) throw userError;
-            currentUser = userResult?.user || null;
+
+            // A visitor is allowed to open Church Registration without signing in.
+            // getUser() raises AuthSessionMissingError when there is no session, so
+            // only call it after getSession() confirms that a session exists.
+            const { data: sessionData, error: sessionError } = await client.auth.getSession();
+            if (sessionError) throw sessionError;
+
+            currentUser = null;
+            if (sessionData?.session) {
+                const { data: userResult, error: userError } = await client.auth.getUser();
+                if (userError) {
+                    const missingSession = userError.name === 'AuthSessionMissingError'
+                        || userError.message === 'Auth session missing!';
+                    if (!missingSession) throw userError;
+                    await client.auth.signOut({ scope: 'local' });
+                } else {
+                    currentUser = userResult?.user || sessionData.session.user || null;
+                }
+            }
             savedDraft = readDraft();
 
             await loadEnabledCurrencies(client);
@@ -1281,6 +1322,17 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     throw error;
                 }
                 if (!data?.user) throw new Error('Supabase did not return an administrator account. Please try again.');
+
+                // Supabase deliberately obfuscates duplicate-email signups when
+                // email confirmation is enabled. An empty identities array means
+                // this email already belongs to an Auth account; never continue as
+                // if a second account had been created.
+                if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+                    saveDraft(true);
+                    showExistingAccount(email);
+                    return;
+                }
+
                 currentUser = data.user;
                 session = data.session;
                 if (!session) {
