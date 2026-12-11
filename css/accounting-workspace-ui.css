@@ -365,3 +365,108 @@ body.bm-accounting-page main {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Dynamic report layouts retained from the former inline sheet. */
+.bm-accounting-page .bm-wide-metric {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.bm-accounting-page .bm-wide-metric > * { margin: 0 !important; }
+.bm-accounting-page .bm-wide-metric > :nth-child(2) { text-align: center; }
+.bm-accounting-page .bm-wide-metric > :nth-child(3) { text-align: right; }
+
+.bm-accounting-page .bm-wide-period {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.bm-accounting-page .bm-wide-period > :nth-child(1) { grid-column: 1; grid-row: 1; }
+.bm-accounting-page .bm-wide-period > :nth-child(2) { grid-column: 1; grid-row: 2; margin: 0; }
+.bm-accounting-page .bm-wide-period > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.bm-accounting-page .bm-wide-period > :nth-child(4) { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+
+/* Status text and secondary actions in dynamic budget, journal and FX panels. */
+.bm-accounting-page main .bm-card .text-rose-200,
+.bm-accounting-page main .bm-card .text-red-200 { color: #be123c !important; }
+.bm-accounting-page main .bm-card .text-amber-200 { color: #92400e !important; }
+.bm-accounting-page main .bm-card .text-emerald-200,
+.bm-accounting-page main .bm-card .text-green-200 { color: #047857 !important; }
+.bm-accounting-page main .bm-card .text-blue-200 { color: #1d4ed8 !important; }
+.bm-accounting-page main .bm-card .text-indigo-200 { color: #4338ca !important; }
+
+.bm-accounting-page main .bm-card :is(.bg-rose-950\/25, .bg-red-950\/25) {
+  color: #9f1239 !important;
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+}
+.bm-accounting-page main .bm-card .bg-amber-950\/25 {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+.bm-accounting-page main .bm-card .bg-emerald-950\/40,
+.bm-accounting-page main .bm-card .bg-emerald-950\/25 {
+  color: #065f46 !important;
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
+.bm-accounting-page main .bm-card .bg-blue-950\/40,
+.bm-accounting-page main .bm-card .bg-blue-950\/25 {
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+
+.bm-accounting-page main .bm-card button:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-red-600) {
+  color: #334155;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+.bm-accounting-page main .bm-card button:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-red-600):hover:not(:disabled) {
+  color: #1e40af;
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+}
+.bm-accounting-page main .bm-card button.text-blue-200,
+.bm-accounting-page main .bm-card button.text-blue-300 {
+  color: #1d4ed8 !important;
+}
+.bm-accounting-page main .bm-card button.text-amber-200,
+.bm-accounting-page main .bm-card button.text-amber-300 {
+  color: #92400e !important;
+}
+.bm-accounting-page main .bm-card button.text-rose-200,
+.bm-accounting-page main .bm-card button.text-rose-300 {
+  color: #be123c !important;
+}
+
+.bm-accounting-page main :is(#account-list, #fund-list, #review-list) > * {
+  min-width: 0;
+}
+.bm-accounting-page main :is(#account-list, #fund-list, #review-list) > div {
+  border-color: #e2e8f0;
+}
+.bm-accounting-page main #review-list .text-amber-200\/80 {
+  color: #92400e !important;
+}
+
+/* The page is designed in light mode; keep focus and hover effects calm and clear. */
+@media (max-width: 768px) {
+  .bm-accounting-page .bm-wide-metric,
+  .bm-accounting-page .bm-wide-period {
+    display: block !important;
+  }
+  .bm-accounting-page .bm-wide-metric > *,
+  .bm-accounting-page .bm-wide-period > * {
+    margin: .5rem 0 !important;
+    text-align: left !important;
+  }
+  .bm-accounting-page .bm-wide-period > * {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+}
+
