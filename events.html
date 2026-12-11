@@ -3305,7 +3305,7 @@ async function renderCouponCards(regList) {
                             <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
                             <span class="bm-ticket-code-flag">${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
                         </div>
-                        <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon not issued')}</strong>
+                        <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon code not issued')}</strong>
                         <p>${hasFreeCoupon
                             ? 'Present this exact code to the event check-in team. It will be verified against your registration.'
                             : pricingType === 'paid'
