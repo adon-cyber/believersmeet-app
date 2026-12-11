@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Staging review branch:** `preview/receiving-church-and-coupon-print-20261211`  
 **Application-code head:** `5b0c57b35b7390b71154a20143b01afc5779fa5a`  
-**Current review branch head:** `e3ff77a68bd2310b4070a58a00669f7394c179d1`  
+**Current review branch head:** `5b4080f6d350b6c5e00dc46c260efd2c4d5bb2c6`  
 The register is maintained on the same Staging review branch; later commits may update this handover without changing application code.  
 **Review PR:** [#31 — Church-owned identity and branded event admission passes](https://github.com/adon-cyber/believersmeet-app/pull/31)  
 **PR target:** `staging` (draft; not merged)  
@@ -17,28 +17,27 @@ This file is the durable release handover. Update it whenever a new Preview beco
 
 The latest READY Preview observed during this review is:
 
-- **Deployment:** `dpl_JBuwDFqxxYC3RTPHsj6WFgUFPa8o`
+- **Deployment:** `dpl_CTfc2jEYEyWnhmpZDcJBWeUjLw2x`
 - **State:** READY, Preview
-- **Deployed commit:** `c0c084b1faf34ba7b107973be2305e375dbccb71`
-- **Preview URL:** https://believersmeet-g5bs5gx1p-adoniakasango-3522s-projects.vercel.app
+- **Deployed commit:** `f7ee45d32115d02bee6a2168efedbd063327ca1c`
+- **Preview URL:** https://believersmeet-lz1hoxjvg-adoniakasango-3522s-projects.vercel.app
 
-The deployed commit contains the Church Registration guest-session and duplicate-email fixes. I fetched `/register-church.html` from this exact deployment: HTTP 200, with the updated session-first logic and duplicate identity response.
+This deployment includes the guest-session/duplicate-email corrections and the first Church Admin OTP panel. I fetched `/register-church.html`: HTTP 200 and the OTP panel is present. **The deployed version's email and digit validation patterns are incorrectly escaped and reject valid inputs. Do not use its OTP form.** The corrected patterns are on the current branch in application-code commit `5b0c57b`, but that code is not in the deployed version.
 
-The current application-code head is `5b0c57b` (login email normalization and the two-session notice, plus Church Admin six-digit OTP verification) and is on the review branch but not in the latest READY Preview. **A new Preview deployment was requested for branch commit `e3ff77a` and rejected with HTTP 402 `payment_required`, resource `api-deployments-free-per-day`; the API reported more than 100 deployments and a 24-hour retry window.** No billing, plan, project security or deployment settings were changed. The Staging database session-cap migration is already applied independently of the web deployment.
+The current application-code head is `5b0c57b` (six-digit OTP verification with corrected validation, login email normalization and the two-session notice). **A new Preview deployment was requested for branch commit `e3ff77a` and rejected with HTTP 402 `payment_required`, resource `api-deployments-free-per-day`; the API reported more than 100 deployments and a 24-hour retry window.** The current review branch head is `5b4080f`; its later commit updates the release register only. No billing, plan, project security or deployment settings were changed. The Staging database session-cap migration is already applied independently of the web deployment.
 
-- **GitHub Actions workflow #411:** passed on application/security test commit `3b4d046`; **252 tests passed, 0 failed**.
-- **GitHub Actions workflow #415:** passed on current branch head `cbed4c5`; **252 tests passed, 0 failed**.
+- **GitHub Actions workflow #427:** passed on current branch head `5b4080f`; **254 tests passed, 0 failed**, including corrected OTP validation and the ordinary-member auto-confirmation assertion.
 - **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
 
 The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
 
 ## 2. Vercel deployment boundary and previous quota blocker
 
-During the earlier Accounting review and again on 11 December, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the team exceeded the free daily deployment API allowance. Vercel did publish an intermediate OTP UI Preview at commit `f7ee45d`, but that copy contains a validation-regex defect. The fixed application-code commit is `5b0c57b`; the request to deploy branch commit `e3ff77a` was rejected with a 24-hour retry window. Do not treat the currently READY OTP form as usable until the corrected application-code SHA is deployed.
+During the earlier Accounting review and again on 11 December, Vercel temporarily rejected deployments with HTTP `402 payment_required`, code `api-deployments-free-per-day`, after the team exceeded the free daily deployment API allowance. An intermediate OTP UI deployment at commit `f7ee45d` did become READY, but that copy contains a validation-regex defect. The fixed application-code commit is `5b0c57b`; the request to deploy branch commit `e3ff77a` was rejected with a 24-hour retry window. Do not treat the currently READY OTP form as usable until the corrected application-code SHA is deployed.
 
 No plan, billing, project security or deployment setting was changed to obtain the READY Preview. The remaining deployment gap is recorded explicitly rather than describing branch-only login UI as deployed.
 
-## 3. Work already included in the READY Preview (through commit c0c084b)
+## 3. Work already included in the READY Preview (through commit f7ee45d)
 
 The following earlier branch work precedes the deployed commit and is therefore included in its source baseline, subject to manual browser testing:
 
