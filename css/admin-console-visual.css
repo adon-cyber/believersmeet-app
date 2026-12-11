@@ -887,8 +887,7 @@ body.bm-receipt-open {
 }
 
 #receipt-modal .receipt-detail-value,
-#receipt-modal #receipt-email,
-#receipt-modal #receipt-status-text {
+#receipt-modal #receipt-email {
   display: block;
   min-width: 0;
   max-width: 100% !important;
@@ -917,7 +916,31 @@ body.bm-receipt-open {
 }
 
 #receipt-modal #receipt-status-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  text-align: right;
+  font-size: .92rem;
   font-weight: 800;
+  line-height: 1.5;
+}
+#receipt-modal #receipt-status-text.text-emerald-700 {
+  color: #047857 !important;
+}
+#receipt-modal #receipt-status-text.text-amber-800 {
+  color: #92400e !important;
+}
+#receipt-modal .receipt-brand-logo {
+  display: block;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  padding: 3px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
 }
 
 #receipt-modal .receipt-amount-panel {
