@@ -25,7 +25,8 @@ The deployed commit contains the Church Registration guest-session and duplicate
 
 The current application-code head is `7f5205d` (login email normalization and the two-session notice); it is on the review branch but not in the latest READY Preview. Later commits add the Staging session migration, static tests and documentation. **A fresh READY Preview for the latest application-code head has not yet been confirmed.** The Staging database session-cap migration is already applied independently of the web deployment.
 
-- **GitHub Actions workflow #411:** passed on branch commit `3b4d046`; **252 tests passed, 0 failed**.
+- **GitHub Actions workflow #411:** passed on application/security test commit `3b4d046`; **252 tests passed, 0 failed**.
+- **GitHub Actions workflow #413:** passed on current branch head `30997b0`; **252 tests passed, 0 failed**.
 - **Supabase Staging migration ledger:** records `20261211165151_leadership_inbox_approval_archive` and `20261211172024_enforce_two_auth_sessions_per_user`; both repository migration filenames now match the ledger.
 
 The READY Preview still includes Accounting Administration controls and the Leadership Inbox archive interface. Role-based browser acceptance of Accounting and Leadership Inbox remains required; the Church Registration source has been fetched from the Preview but not manually submitted with a real email.
@@ -194,7 +195,8 @@ Read-only Staging validation confirmed:
 
 - Applied to BelieversMeet-Staging: migration `20261211172024_enforce_two_auth_sessions_per_user`.
 - The trigger on auth.sessions serializes concurrent logins per user and keeps at most two unexpired sessions, retaining the two most recently active. Older sessions are deleted and their refresh tokens cascade-delete with them.
-- Rollback-only database test inserted three synthetic sessions and observed active counts of **1, 2, 2**. The test transaction was rolled back; Staging returned to its original one real active session.
+- Rollback-only database test inserted three synthetic sessions and observed active counts of **1, 2, 2**. A second assertion verified the oldest synthetic session was deleted and the middle/newest sessions remained. Both test transactions were rolled back; Staging returned to its original one real active session.
+- Revoking the session row also cascades to its refresh tokens. An already-issued stateless access JWT may remain usable until its normal expiry unless a sensitive endpoint checks `session_id` against `auth.sessions`; this policy caps refreshable sessions, not instantaneous JWT revocation.
 - This is a two-session cap across all devices/IPs, not a geographic geofence. Auth stores the connection IP and user agent, but city/country determination needs a trusted server-side IP-geolocation provider and would only be approximate. Do not trust browser-supplied locality values for enforcement.
 
 ### Email confirmation and delivery
