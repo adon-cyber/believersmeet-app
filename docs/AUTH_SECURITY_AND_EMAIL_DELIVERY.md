@@ -26,24 +26,53 @@ When a third device signs in, the least recently active of the existing sessions
 
 This policy does not prevent password sharing; use MFA and sign-in notification for stronger account protection.
 
-## Confirmation email recommendation
+## Church Admin confirmation: OTP code plus an app link
 
-Use a custom transactional SMTP provider on the verified BelieversMeet sending domain. The Supabase built-in email service is for limited testing: it only sends to project-organization team addresses and has a low shared hourly quota (currently documented as two emails per hour while email confirmation is enabled). Supabase documentation says custom SMTP allows mail to any recipient; its default Auth email limit is higher and configurable in Authentication > Rate Limits.
+The Church Admin signup flow uses email confirmation. Ordinary member signup intentionally remains unchanged: member accounts are created with `email_confirm: true`, no confirmation email is sent, and the existing sign-in flow continues. Do not enable global email confirmation for all members or change the member-signup Edge Function as part of this work.
+
+The recommended Church Admin email is OTP-first:
+
+- The email contains Supabase's six-digit `{{ .Token }}` code.
+- Its button uses `{{ .RedirectTo }}` to open `register-church.html?verify=1`. This is an app navigation link, not a single-use confirmation token.
+- The Church Admin enters the code on the BelieversMeet page. The page calls `supabase.auth.verifyOtp({ email, token, type: 'email' })`, checks that the verified email matches any saved registration draft, then resumes the registration using the authenticated session.
+- This avoids a one-use confirmation URL being consumed by email security scanners. Do not add link-tracking/rewrite services to Auth emails.
+
+Suggested Supabase **Confirm sign up** template:
+
+**Subject**
+`Verify your BelieversMeet Church Admin account`
+
+**HTML body**
+```html
+<h2>Verify your Church Admin email</h2>
+<p>Use this one-time code to verify the email address for your BelieversMeet Church Admin account:</p>
+<p style="font-size: 28px; font-weight: 700; letter-spacing: 8px;">{{ .Token }}</p>
+<p>This code expires and can only be used once. Do not share it with anyone.</p>
+<p><a href="{{ .RedirectTo }}">Open BelieversMeet to enter your code</a></p>
+<p>If you did not start a church registration, you can ignore this email.</p>
+```
+
+Set the Confirm sign up template in Supabase Authentication > Email Templates. The OTP code is the proof of email ownership; the app link only opens the page where the code is entered. The confirmation page provides a six-digit input, a one-minute client-side resend cooldown and the server-side Supabase rate limit. The client cooldown improves usability; it is not a substitute for server enforcement.
+
+## Transactional email delivery
+
+Use a custom transactional SMTP provider on the verified BelieversMeet sending domain. The Supabase built-in email service is limited testing infrastructure: it only sends to project-organization team addresses and has a shared quota of two emails per hour while email confirmation is enabled. Custom SMTP allows delivery to normal user addresses and makes the project email rate configurable under Authentication > Rate Limits.
 
 Recommended rollout:
 
-1. Verify a dedicated sender domain (for example, mail.believersmeet.example) with SPF and DKIM. Publish a DMARC policy and use a recognizable From address such as BelieversMeet <no-reply@yourdomain>. Keep support/reply-to separate.
-2. Configure custom SMTP in Supabase Authentication > Emails > SMTP Settings. Use provider credentials stored only in Supabase settings, never in browser JavaScript or GitHub.
-3. Keep a clickable confirmation link as the primary experience. Configure the Supabase confirmation template to use the supported confirmation URL/token variables and redirect to the appropriate hosted BelieversMeet page. Use a short-lived one-time code as a fallback for users whose email app opens links in a different browser or whose link scanner consumes the link.
-4. Keep confirmation enabled for Church Admin accounts. After the link/code is verified, return the user to the saved registration draft and require an authenticated session before submitting the church application.
-5. Add rate-limited resend with a visible cooldown, generic responses that do not disclose account existence, and clear spam/junk-folder guidance. Do not send multiple emails on every button click.
-6. Add email delivery/bounce monitoring and test delivery to Gmail, Outlook, Yahoo and common regional providers before wider rollout.
+1. Verify a dedicated sender domain (for example, `mail.yourdomain`) with SPF and DKIM. Publish a DMARC policy and use a recognizable From address such as `BelieversMeet <no-reply@yourdomain>`. Keep support/reply-to separate.
+2. Configure custom SMTP in Supabase Authentication > Emails > SMTP Settings. Store provider credentials only in Supabase project settings, never in browser JavaScript or GitHub.
+3. Configure the Confirm sign up template above, test it with a project-team recipient, then test real external recipients after custom SMTP is configured.
+4. Keep the email confirmation requirement scoped to Church Admin signup. Do not change ordinary member signup.
+5. Add rate-limited resend, clear spam/junk-folder guidance, bounce monitoring and delivery alerts. Do not send multiple emails on every button click.
+6. Test delivery to Gmail, Outlook, Yahoo and commonly used regional providers before wider rollout.
 
-Important current-flow note: Church Admin registration uses Supabase email confirmation. The ordinary member member-signup Edge Function currently creates a confirmed Auth user (email_confirm: true) and then signs the user in. Making email verification mandatory for members is a separate onboarding change: create an unconfirmed account, send the confirmation, retain the church join code safely, and complete church joining only after the verified user signs in. Do not simply turn on a global setting without updating that member flow.
+**Configuration still outstanding:** no SMTP provider was selected or configured, and no sender-domain DNS records or credentials were supplied. The application-side OTP verification UI is on the review branch, but the Supabase confirmation template must be changed to include `{{ .Token }}` and `{{ .RedirectTo }}` before code entry can work end-to-end.
 
 ## Supabase references
 
 - User sessions: https://supabase.com/docs/guides/auth/sessions
 - Email sending and SMTP: https://supabase.com/docs/guides/auth/auth-smtp
 - Auth email rate limits: https://supabase.com/docs/guides/auth/rate-limits
-- Email confirmation and templates: https://supabase.com/docs/guides/auth/auth-email
+- Email confirmation templates and OTP: https://supabase.com/docs/guides/auth/auth-email-templates
+- Email testing restrictions: https://supabase.com/docs/guides/auth/testing-auth-flows
