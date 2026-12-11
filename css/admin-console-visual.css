@@ -776,3 +776,268 @@ body.bm-admin-console main tbody tr:hover td {
     scroll-behavior: auto !important;
   }
 }
+
+/* Giving receipt dialog: always above the workspace shell, fully scrollable,
+   centered when it fits and top-aligned when the receipt is taller than the viewport. */
+body.bm-receipt-open {
+  overflow: hidden !important;
+}
+
+#receipt-modal.bm-receipt-modal {
+  position: fixed !important;
+  z-index: 1600 !important;
+  inset: 0 !important;
+  display: none !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: clamp(12px, 2vh, 24px) 12px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(15, 23, 42, .72) !important;
+  backdrop-filter: blur(5px);
+}
+
+#receipt-modal.bm-receipt-modal:not(.hidden) {
+  display: flex !important;
+}
+
+#receipt-modal .receipt-print-sheet {
+  position: relative !important;
+  flex: 0 0 auto !important;
+  width: min(100%, 42rem) !important;
+  max-width: 42rem !important;
+  min-width: 0 !important;
+  max-height: calc(100dvh - 32px) !important;
+  margin: auto !important;
+  padding: clamp(18px, 3vw, 30px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  box-sizing: border-box !important;
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border: 1px solid #dbe3ee !important;
+  border-radius: 18px !important;
+  box-shadow: 0 24px 80px rgba(2, 6, 23, .34) !important;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+#receipt-modal .receipt-print-sheet::-webkit-scrollbar {
+  width: 8px;
+}
+#receipt-modal .receipt-print-sheet::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+#receipt-modal .receipt-print-sheet > div:first-child {
+  align-items: center;
+  min-width: 0;
+}
+
+#receipt-modal #receipt-title {
+  color: #111827 !important;
+  font-size: clamp(1.15rem, 2.2vw, 1.4rem);
+  line-height: 1.25;
+}
+
+#receipt-modal #receipt-amount {
+  color: #111827 !important;
+  font-size: clamp(1.75rem, 4vw, 2.2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+#receipt-modal #receipt-note:not(.hidden) {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  border-left: 4px solid #d97706 !important;
+  line-height: 1.55;
+}
+
+#receipt-modal .receipt-detail-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 12px 20px;
+  min-width: 0;
+  padding: 13px 0;
+  border-color: #e9eef5 !important;
+}
+
+#receipt-modal .receipt-detail-label {
+  display: block;
+  min-width: 0;
+  color: #64748b !important;
+  text-align: left;
+  font-size: .9rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#receipt-modal .receipt-detail-value,
+#receipt-modal #receipt-email,
+#receipt-modal #receipt-status-text {
+  display: block;
+  min-width: 0;
+  max-width: 100% !important;
+  margin: 0;
+  color: #1f2937 !important;
+  text-align: right;
+  font-size: .92rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+#receipt-modal #receipt-ref-id,
+#receipt-modal .receipt-reference-value {
+  color: #334155 !important;
+  font-size: .78rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+}
+
+#receipt-modal #receipt-email {
+  word-break: break-word;
+}
+
+#receipt-modal #receipt-status-text {
+  font-weight: 800;
+}
+
+#receipt-modal .receipt-amount-panel {
+  color: #1f2937 !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+#receipt-modal .receipt-status-badge {
+  flex: 0 0 auto;
+  max-width: 45%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+}
+
+#receipt-modal .no-print {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px !important;
+  padding: 15px 0 0 !important;
+  background: #ffffff;
+}
+
+#receipt-modal .no-print button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  font-size: .82rem;
+  font-weight: 750;
+}
+
+#receipt-modal .no-print button:focus-visible {
+  outline: 3px solid #2563eb !important;
+  outline-offset: 3px !important;
+}
+
+@media (max-width: 520px) {
+  #receipt-modal.bm-receipt-modal {
+    padding: 8px !important;
+  }
+
+  #receipt-modal .receipt-print-sheet {
+    width: 100% !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 18px !important;
+    border-radius: 14px !important;
+  }
+
+  #receipt-modal .receipt-print-sheet > div:first-child {
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  #receipt-modal .receipt-detail-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 11px 0;
+  }
+
+  #receipt-modal .receipt-detail-value,
+  #receipt-modal #receipt-email,
+  #receipt-modal #receipt-status-text {
+    text-align: left;
+  }
+
+  #receipt-modal .receipt-status-badge {
+    max-width: 42%;
+  }
+
+  #receipt-modal .no-print {
+    flex-direction: column-reverse;
+  }
+
+  #receipt-modal .no-print button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media print {
+  body.bm-receipt-open { overflow: visible !important; }
+  #receipt-modal.bm-receipt-modal,
+  #receipt-modal.bm-receipt-modal:not(.hidden) {
+    position: absolute !important;
+    z-index: 999999 !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+
+  #receipt-modal .receipt-print-sheet {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  #receipt-modal .receipt-detail-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
