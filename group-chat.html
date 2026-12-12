@@ -35,6 +35,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+<link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v1">
+<script src="js/voice-message-recorder.js?v=20261212-voice-v2"></script>
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col">
@@ -91,7 +93,20 @@
 
             <!-- Message Input Area -->
             <div class="p-4 border-t border-gray-200 bg-gray-50/50">
+                <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div class="mb-2 flex justify-end">
+                    <button id="group-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
+                </div>
                 <form id="message-form" class="w-full flex gap-3 items-center" onsubmit="sendGroupMessage(event)">
+                    <button
+                        id="group-voice-record"
+                        type="button"
+                        class="bm-voice-record-button"
+                        disabled
+                        aria-label="Record a group voice message"
+                        aria-pressed="false"
+                        title="Waiting for approved group access"
+                    ><i class="fas fa-microphone" aria-hidden="true"></i></button>
                     <input
                         type="text"
                         id="message-input"
@@ -124,6 +139,8 @@
         let canJoinGroupCall = false;
         const GROUP_MESSAGE_PAGE_SIZE = 40;
         let groupRosterMap = new Map();
+        let groupVoiceRecorder = null;
+        let groupChatReady = false;
         let loadedMessageIds = new Set();
         let oldestLoadedMessageCursor = null;
         let hasMoreGroupMessages = true;
@@ -219,6 +236,8 @@
                     avatar_url: safeGroupImageUrl(member.avatar_url)
                 }
             ]));
+            groupChatReady = true;
+            setupGroupVoiceRecorder();
 
             document.getElementById('group-name').textContent = groupData.name || 'Cell Group';const { data: canAccessCall, error: callAccessError } = await window.sbClient.rpc(
                 'can_access_group_video_call', { p_group_id: groupId }
@@ -293,7 +312,8 @@
                     }
                 }
 
-                const html = unique.map(buildGroupMessageMarkup).join('');
+                const renderedMessages = await Promise.all(unique.map(buildGroupMessageMarkup));
+                const html = renderedMessages.join('');
                 if (initial) {
                     list.innerHTML = html;
                     container.scrollTop = container.scrollHeight;
@@ -341,7 +361,7 @@
             } catch (_) { return ''; }
         }
 
-        function buildGroupMessageMarkup(msg) {
+        async function buildGroupMessageMarkup(msg) {
             const isMe = msg.sender_id === currentUser?.id;
             const sender = groupRosterMap.get(msg.sender_id) || {};
             const senderName = sender.full_name || 'Group Member';
@@ -354,6 +374,7 @@
             const alignment = isMe ? 'items-end' : 'items-start';
             const rowAlignment = isMe ? 'justify-end' : 'justify-start';
             const avatar = `<img src="${escapeHTML(avatarUrl)}" class="w-9 h-9 rounded-full flex-shrink-0 object-cover shadow-sm border border-gray-100" alt="${escapeHTML(senderName)}" loading="lazy" onerror="this.onerror=null;this.src='images/BELIEVERS.LOGO.png'">`;
+            const contentHtml = await window.BelieversMeetVoiceMessages.renderMessageContent(window.sbClient, msg.content || '');
             return `
                 <article class="group-message flex flex-col ${alignment} w-full" data-message-id="${escapeHTML(msg.id)}">
                     <div class="flex items-end ${rowAlignment} gap-2 max-w-[92%] sm:max-w-[78%]">
@@ -363,14 +384,14 @@
                                 <span class="text-xs font-bold ${nameClass}">${escapeHTML(senderName)}</span>
                                 <time class="text-[10px] text-gray-400" datetime="${escapeHTML(msg.created_at || '')}">${escapeHTML(timeStr)}</time>
                             </div>
-                            <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">${escapeHTML(msg.content || '')}</div>
+                            <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">${contentHtml}</div>
                         </div>
                         ${isMe ? avatar : ''}
                     </div>
                 </article>`;
         }
 
-        function appendMessageToUI(message, { forceScroll = false } = {}) {
+        async function appendMessageToUI(message, { forceScroll = false } = {}) {
             if (!message || message.group_id !== groupId || !message.id || loadedMessageIds.has(message.id)) return;
             const list = document.getElementById('messages-list');
             const container = document.getElementById('messages-container');
@@ -379,8 +400,10 @@
             const shouldScroll = forceScroll || distanceFromBottom < 120;
             const empty = list.querySelector('.text-center.text-gray-400');
             if (empty) list.innerHTML = '';
+            const markup = await buildGroupMessageMarkup(message);
+            if (groupId !== message.group_id || loadedMessageIds.has(message.id)) return;
             loadedMessageIds.add(message.id);
-            list.insertAdjacentHTML('beforeend', buildGroupMessageMarkup(message));
+            list.insertAdjacentHTML('beforeend', markup);
             if (shouldScroll) container.scrollTop = container.scrollHeight;
             else document.getElementById('new-messages-button')?.classList.remove('hidden');
         }
@@ -410,7 +433,7 @@
                     .single();
                 if (error) throw error;
                 if (input) input.value = '';
-                appendMessageToUI(data, { forceScroll: true });
+                await appendMessageToUI(data, { forceScroll: true });
             } catch (error) {
                 console.error('Error sending group message:', error);
                 if (typeof window.showToast === 'function') window.showToast(error.message || 'Message could not be sent.', 'error');
@@ -421,13 +444,59 @@
             }
         }
 
+        async function sendGroupVoiceMessage(blob, mime, duration, context) {
+            if (!currentUser || !groupChatReady || !context ||
+                context.senderId !== currentUser.id ||
+                context.groupId !== groupId) {
+                throw new Error('The group chat changed. Please record your voice message again.');
+            }
+            const helper = window.BelieversMeetVoiceMessages;
+            const path = `groups/${groupId}/${currentUser.id}/${crypto.randomUUID()}.${helper.extensionForMime(mime)}`;
+            const uploaded = await helper.upload(window.sbClient, path, blob, mime);
+            try {
+                const { data, error } = await window.sbClient
+                    .from('messages')
+                    .insert({
+                        sender_id: currentUser.id,
+                        group_id: groupId,
+                        content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime)
+                    })
+                    .select('id, group_id, sender_id, content, created_at')
+                    .single();
+                if (error) throw error;
+                await appendMessageToUI(data, { forceScroll: true });
+            } catch (error) {
+                await helper.remove(window.sbClient, uploaded.path);
+                throw error;
+            }
+        }
+
+        function setupGroupVoiceRecorder() {
+            if (groupVoiceRecorder || !window.BelieversMeetVoiceMessages) return;
+            const button = document.getElementById('group-voice-record');
+            if (!button) return;
+            groupVoiceRecorder = window.BelieversMeetVoiceMessages.createRecorder({
+                button,
+                status: document.getElementById('group-voice-status'),
+                cancelButton: document.getElementById('group-voice-cancel'),
+                maxDuration: 120,
+                canRecord: () => Boolean(currentUser && groupData && groupChatReady && window.sbClient),
+                getContext: () => currentUser && groupData ? ({
+                    senderId: currentUser.id,
+                    groupId
+                }) : null,
+                onComplete: sendGroupVoiceMessage
+            });
+            groupVoiceRecorder.refresh();
+        }
+
         function setupGroupRealtimeSubscription() {
             if (groupMessagesChannel) void window.sbClient.removeChannel(groupMessagesChannel);
             groupMessagesChannel = window.sbClient
                 .channel(`group-${groupId}`)
                 .on('postgres_changes', {
                     event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
-                }, payload => appendMessageToUI(payload.new))
+                }, payload => { void appendMessageToUI(payload.new); })
                 .on('postgres_changes', {
                     event: '*', schema: 'public', table: 'group_video_call_sessions', filter: `group_id=eq.${groupId}`
                 }, () => { void loadActiveGroupCall(); })
@@ -520,6 +589,7 @@
             }
         }, { passive: true });
         window.addEventListener('beforeunload', () => {
+            groupVoiceRecorder?.cancel();
             if (groupCallPollTimer) window.clearInterval(groupCallPollTimer);
             if (groupMessagesChannel && window.sbClient) void window.sbClient.removeChannel(groupMessagesChannel);
         });
