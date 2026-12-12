@@ -1,0 +1,612 @@
+/* BelieversMeet Accounting Workspace — clear reporting UI
+   Presentation only: no accounting calculations, permissions or data queries changed.
+*/
+:root {
+  --bm-accounting-ink: #1f2937;
+  --bm-accounting-muted: #64748b;
+  --bm-accounting-border: #e2e8f0;
+  --bm-accounting-surface: #ffffff;
+  --bm-accounting-surface-soft: #f8fafc;
+  --bm-accounting-brand: #1d4ed8;
+}
+
+html:has(body.bm-accounting-page) {
+  color-scheme: light;
+}
+
+body.bm-accounting-page {
+  color: var(--bm-accounting-ink) !important;
+  background: #f1f3f8 !important;
+  background-image: none !important;
+  line-height: 1.6;
+}
+
+body.bm-accounting-page main {
+  width: 100%;
+  max-width: 1600px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.bm-accounting-page .bm-accounting-dashboard-heading {
+  border: 1px solid #1e3a8a;
+  border-radius: 1.25rem;
+  background: linear-gradient(118deg, #172554 0%, #1e3a8a 54%, #312e81 100%) !important;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, .14);
+}
+
+.bm-accounting-page .bm-accounting-dashboard-heading h1 {
+  color: #ffffff !important;
+  letter-spacing: -.035em;
+}
+
+.bm-accounting-page .bm-accounting-dashboard-heading .bm-kicker {
+  color: #bfdbfe !important;
+}
+
+.bm-accounting-page .bm-accounting-dashboard-heading #church-context,
+.bm-accounting-page .bm-accounting-dashboard-heading #last-updated {
+  color: #dbeafe !important;
+}
+
+/* Report panels use the same clean surface as other administration modules. */
+.bm-accounting-page main .bm-card {
+  color: var(--bm-accounting-ink) !important;
+  background: var(--bm-accounting-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--bm-accounting-border) !important;
+  border-radius: 1rem;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, .055);
+}
+
+.bm-accounting-page main .bm-card:hover {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .075);
+}
+
+.bm-accounting-page main .bm-card :is(h1, h2, h3, h4, h5, h6) {
+  color: #1f2937 !important;
+  letter-spacing: -.018em;
+  line-height: 1.35;
+}
+
+.bm-accounting-page main .bm-card .bm-kicker {
+  color: #4338ca !important;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .11em;
+  line-height: 1.45;
+}
+
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-white,
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-100,
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-200,
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-300 {
+  color: #334155 !important;
+}
+
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-400,
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-500,
+.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li).text-slate-600 {
+  color: #64748b !important;
+}
+
+.bm-accounting-page main .bm-card .text-blue-400,
+.bm-accounting-page main .bm-card .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+.bm-accounting-page main .bm-card .text-indigo-400,
+.bm-accounting-page main .bm-card .text-indigo-300 {
+  color: #4338ca !important;
+}
+.bm-accounting-page main .bm-card .text-emerald-300,
+.bm-accounting-page main .bm-card .text-green-300 {
+  color: #047857 !important;
+}
+.bm-accounting-page main .bm-card .text-amber-300 {
+  color: #92400e !important;
+}
+.bm-accounting-page main .bm-card .text-rose-300,
+.bm-accounting-page main .bm-card .text-red-300 {
+  color: #be123c !important;
+}
+
+/* Convert old dark inset panels to soft-neutral surfaces; semantic status
+   banners outside the accounting cards keep their original success/warning/error tones. */
+.bm-accounting-page main .bm-card :is(.bg-slate-950, .bg-slate-900, .bg-slate-800),
+.bm-accounting-page main .bm-card :is(.bg-slate-900\/40, .bg-slate-900\/50, .bg-slate-900\/60, .bg-slate-900\/70, .bg-slate-800\/50, .bg-slate-800\/60, .bg-slate-800\/70) {
+  color: #334155 !important;
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+.bm-accounting-page main .bm-card :is(.border-slate-800, .border-slate-700, .border-slate-700\/70, .border-slate-600) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Form labels, filters and date controls. */
+.bm-accounting-page main .bm-card form label {
+  display: block;
+  min-width: 0;
+  color: #475569 !important;
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.bm-accounting-page main .bm-card form label > span {
+  color: #475569 !important;
+}
+
+.bm-accounting-page main .bm-card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.bm-accounting-page main .bm-card select,
+.bm-accounting-page main .bm-card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .7rem .85rem;
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: .75rem;
+  font: inherit;
+  font-size: .9375rem;
+  line-height: 1.45;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .025);
+}
+
+.bm-accounting-page main .bm-card textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.bm-accounting-page main .bm-card input::placeholder,
+.bm-accounting-page main .bm-card textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+.bm-accounting-page main .bm-card input:focus,
+.bm-accounting-page main .bm-card select:focus,
+.bm-accounting-page main .bm-card textarea:focus {
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border-color: #2563eb !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .14) !important;
+}
+
+.bm-accounting-page main .bm-card input:disabled,
+.bm-accounting-page main .bm-card select:disabled,
+.bm-accounting-page main .bm-card textarea:disabled {
+  color: #64748b !important;
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* Buttons maintain strong primary actions and visible disabled exports. */
+.bm-accounting-page main .bm-card button {
+  min-height: 42px;
+  border-radius: .75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.bm-accounting-page main .bm-card button.bg-blue-600,
+.bm-accounting-page main .bm-card button.bm-btn-primary {
+  color: #ffffff !important;
+  background: #2563eb !important;
+  border: 1px solid #2563eb !important;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, .16);
+}
+
+.bm-accounting-page main .bm-card button.bg-blue-600:hover:not(:disabled),
+.bm-accounting-page main .bm-card button.bm-btn-primary:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+
+.bm-accounting-page main .bm-card button:disabled,
+.bm-accounting-page #refresh-button:disabled {
+  color: #475569 !important;
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 1 !important;
+}
+
+.bm-accounting-page main .bm-card button:focus-visible,
+.bm-accounting-page main .bm-card a:focus-visible,
+.bm-accounting-page #refresh-button:focus-visible {
+  outline: 3px solid #2563eb !important;
+  outline-offset: 3px !important;
+}
+
+/* Ledger/report tables: crisp headings, readable row values and contained scroll. */
+.bm-accounting-page main .bm-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  background: #ffffff;
+  scrollbar-color: #94a3b8 #f1f5f9;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bm-accounting-page main .bm-table {
+  min-width: 36rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #334155 !important;
+  background: #ffffff;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.bm-accounting-page main .bm-table th {
+  color: #475569 !important;
+  background: #f1f5f9 !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .045em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.bm-accounting-page main .bm-table td {
+  color: #334155 !important;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0 !important;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.bm-accounting-page main .bm-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.bm-accounting-page main .bm-table tbody tr:hover td {
+  background: #eff6ff;
+}
+
+.bm-accounting-page main .bm-table tfoot td {
+  color: #1f2937 !important;
+  background: #eaf0f8 !important;
+  border-top: 2px solid #cbd5e1 !important;
+  font-weight: 800;
+}
+
+.bm-accounting-page main .bm-card :is(.rounded-xl, .rounded-lg).border {
+  border-color: #e2e8f0 !important;
+}
+
+/* KPI numbers and reporting summaries stay prominent and tabular. */
+.bm-accounting-page [aria-label="Financial summary"] article {
+  min-width: 0;
+  padding: 1.35rem;
+}
+.bm-accounting-page [aria-label="Financial summary"] article > p:nth-child(2) {
+  color: #111827 !important;
+  font-size: clamp(1.45rem, 2.3vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.bm-accounting-page [aria-label="Financial summary"] article > p:last-child {
+  color: #64748b !important;
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.bm-accounting-page main .bm-card :is(#trial-balance-summary, #income-expenditure-summary, #financial-position-summary) {
+  min-width: 0;
+  color: #334155 !important;
+}
+.bm-accounting-page main .bm-card :is(#trial-balance-message, #income-expenditure-message, #financial-position-message):not(.hidden) {
+  margin-top: 1rem;
+  padding: .8rem 1rem;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: .8rem;
+  line-height: 1.55;
+}
+
+/* Keep the financial activity tracks soft while preserving the semantic bars. */
+.bm-accounting-page main .bm-card .bg-slate-800 {
+  background: #e2e8f0 !important;
+}
+
+@media (max-width: 767px) {
+  .bm-accounting-page main {
+    padding: 1.25rem .85rem 2rem !important;
+  }
+  .bm-accounting-page .bm-accounting-dashboard-heading {
+    align-items: stretch;
+    border-radius: 1rem;
+  }
+  .bm-accounting-page .bm-accounting-dashboard-heading > div:last-child {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .bm-accounting-page #refresh-button {
+    width: 100%;
+    justify-content: center;
+  }
+  .bm-accounting-page main .bm-card {
+    border-radius: .9rem;
+  }
+  .bm-accounting-page main .bm-card > .p-5,
+  .bm-accounting-page main .bm-card > .px-5.py-4 {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .bm-accounting-page main .bm-table th,
+  .bm-accounting-page main .bm-table td {
+    padding: .7rem .75rem;
+    font-size: .8125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-accounting-page *,
+  .bm-accounting-page *::before,
+  .bm-accounting-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Dynamic report layouts retained from the former inline sheet. */
+.bm-accounting-page .bm-wide-metric {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.bm-accounting-page .bm-wide-metric > * { margin: 0 !important; }
+.bm-accounting-page .bm-wide-metric > :nth-child(2) { text-align: center; }
+.bm-accounting-page .bm-wide-metric > :nth-child(3) { text-align: right; }
+
+.bm-accounting-page .bm-wide-period {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.bm-accounting-page .bm-wide-period > :nth-child(1) { grid-column: 1; grid-row: 1; }
+.bm-accounting-page .bm-wide-period > :nth-child(2) { grid-column: 1; grid-row: 2; margin: 0; }
+.bm-accounting-page .bm-wide-period > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.bm-accounting-page .bm-wide-period > :nth-child(4) { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+
+/* Status text and secondary actions in dynamic budget, journal and FX panels. */
+.bm-accounting-page main .bm-card .text-rose-200,
+.bm-accounting-page main .bm-card .text-red-200 { color: #be123c !important; }
+.bm-accounting-page main .bm-card .text-amber-200 { color: #92400e !important; }
+.bm-accounting-page main .bm-card .text-emerald-200,
+.bm-accounting-page main .bm-card .text-green-200 { color: #047857 !important; }
+.bm-accounting-page main .bm-card .text-blue-200 { color: #1d4ed8 !important; }
+.bm-accounting-page main .bm-card .text-indigo-200 { color: #4338ca !important; }
+
+.bm-accounting-page main .bm-card :is(.bg-rose-950\/25, .bg-red-950\/25) {
+  color: #9f1239 !important;
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+}
+.bm-accounting-page main .bm-card .bg-amber-950\/25 {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+.bm-accounting-page main .bm-card .bg-emerald-950\/40,
+.bm-accounting-page main .bm-card .bg-emerald-950\/25 {
+  color: #065f46 !important;
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
+.bm-accounting-page main .bm-card .bg-blue-950\/40,
+.bm-accounting-page main .bm-card .bg-blue-950\/25 {
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+
+.bm-accounting-page main .bm-card button:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-red-600) {
+  color: #334155;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+.bm-accounting-page main .bm-card button:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-red-600):hover:not(:disabled) {
+  color: #1e40af;
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+}
+.bm-accounting-page main .bm-card button.text-blue-200,
+.bm-accounting-page main .bm-card button.text-blue-300 {
+  color: #1d4ed8 !important;
+}
+.bm-accounting-page main .bm-card button.text-amber-200,
+.bm-accounting-page main .bm-card button.text-amber-300 {
+  color: #92400e !important;
+}
+.bm-accounting-page main .bm-card button.text-rose-200,
+.bm-accounting-page main .bm-card button.text-rose-300 {
+  color: #be123c !important;
+}
+
+.bm-accounting-page main :is(#account-list, #fund-list, #review-list) > * {
+  min-width: 0;
+}
+.bm-accounting-page main :is(#account-list, #fund-list, #review-list) > div {
+  border-color: #e2e8f0;
+}
+.bm-accounting-page main #review-list .text-amber-200\/80 {
+  color: #92400e !important;
+}
+
+/* The page is designed in light mode; keep focus and hover effects calm and clear. */
+@media (max-width: 768px) {
+  .bm-accounting-page .bm-wide-metric,
+  .bm-accounting-page .bm-wide-period {
+    display: block !important;
+  }
+  .bm-accounting-page .bm-wide-metric > *,
+  .bm-accounting-page .bm-wide-period > * {
+    margin: .5rem 0 !important;
+    text-align: left !important;
+  }
+  .bm-accounting-page .bm-wide-period > * {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+}
+
+/* High-contrast semantic alerts, status chips and workflow actions generated by JS. */
+.bm-accounting-page #page-alert:not(.hidden) {
+  margin: 0 0 1.25rem;
+  padding: .85rem 1rem;
+  border-radius: .85rem;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.bm-accounting-page #page-alert.text-rose-100,
+.bm-accounting-page #page-alert[class*="text-rose-"] {
+  color: #9f1239 !important;
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-left: 4px solid #e11d48 !important;
+}
+.bm-accounting-page #page-alert[class*="text-amber-"] {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  border-left: 4px solid #d97706 !important;
+}
+.bm-accounting-page #page-alert[class*="text-blue-"] {
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border: 1px solid #bfdbfe !important;
+  border-left: 4px solid #2563eb !important;
+}
+
+.bm-accounting-page #access-denied:not(.hidden) {
+  color: #9f1239 !important;
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-left: 4px solid #e11d48 !important;
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgba(190, 24, 93, .06);
+}
+.bm-accounting-page #access-denied :is(h2, p) {
+  color: #9f1239 !important;
+}
+.bm-accounting-page #access-denied a {
+  color: #ffffff !important;
+  background: #1d4ed8 !important;
+}
+
+/* Transform dark status-chip backgrounds to pale semantic tints. */
+.bm-accounting-page main .bm-card .bg-emerald-950\/50,
+.bm-accounting-page main .bm-card .bg-emerald-950\/40,
+.bm-accounting-page main .bm-card .bg-emerald-950\/30,
+.bm-accounting-page main .bm-card .bg-emerald-950\/25 {
+  color: #065f46 !important;
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
+.bm-accounting-page main .bm-card .bg-amber-950\/50,
+.bm-accounting-page main .bm-card .bg-amber-950\/40,
+.bm-accounting-page main .bm-card .bg-amber-950\/30,
+.bm-accounting-page main .bm-card .bg-amber-950\/25,
+.bm-accounting-page main .bm-card .bg-amber-950\/20 {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+.bm-accounting-page main .bm-card .bg-rose-950\/50,
+.bm-accounting-page main .bm-card .bg-rose-950\/40,
+.bm-accounting-page main .bm-card .bg-rose-950\/30,
+.bm-accounting-page main .bm-card .bg-rose-950\/25,
+.bm-accounting-page main .bm-card .bg-red-950\/40,
+.bm-accounting-page main .bm-card .bg-red-950\/25 {
+  color: #9f1239 !important;
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+}
+.bm-accounting-page main .bm-card .bg-blue-950\/50,
+.bm-accounting-page main .bm-card .bg-blue-950\/40,
+.bm-accounting-page main .bm-card .bg-blue-950\/30,
+.bm-accounting-page main .bm-card .bg-blue-950\/25 {
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+.bm-accounting-page main .bm-card .bg-sky-950\/40 {
+  color: #075985 !important;
+  background: #f0f9ff !important;
+  border-color: #bae6fd !important;
+}
+.bm-accounting-page main .bm-card .bg-violet-950\/40 {
+  color: #5b21b6 !important;
+  background: #f5f3ff !important;
+  border-color: #ddd6fe !important;
+}
+.bm-accounting-page main .bm-card .bg-orange-950\/40 {
+  color: #9a3412 !important;
+  background: #fff7ed !important;
+  border-color: #fed7aa !important;
+}
+
+.bm-accounting-page main .bm-card .text-orange-200,
+.bm-accounting-page main .bm-card .text-orange-300 { color: #9a3412 !important; }
+.bm-accounting-page main .bm-card .text-violet-200,
+.bm-accounting-page main .bm-card .text-violet-300 { color: #6d28d9 !important; }
+.bm-accounting-page main .bm-card .text-sky-200,
+.bm-accounting-page main .bm-card .text-sky-300 { color: #0369a1 !important; }
+
+.bm-accounting-page main .bm-card button.border-blue-700,
+.bm-accounting-page main .bm-card button.border-blue-800 {
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+.bm-accounting-page main .bm-card button.border-amber-700,
+.bm-accounting-page main .bm-card button.border-amber-800 {
+  color: #92400e !important;
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+.bm-accounting-page main .bm-card button.border-rose-800,
+.bm-accounting-page main .bm-card button.border-rose-900 {
+  color: #be123c !important;
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+}
+.bm-accounting-page main .bm-card button.border-emerald-800 {
+  color: #047857 !important;
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
+.bm-accounting-page main .bm-card button.border-slate-700,
+.bm-accounting-page main .bm-card button.border-slate-600 {
+  color: #334155 !important;
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+.bm-accounting-page main .bm-card button.border-slate-700:hover:not(:disabled),
+.bm-accounting-page main .bm-card button.border-slate-600:hover:not(:disabled) {
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+}
+

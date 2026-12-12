@@ -474,7 +474,7 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
                 'Primary Church';
 
             htmlParts.push(`
-                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm mb-6">
+                <div class="bm-admin-invite-event-card bg-white rounded-2xl border border-gray-200 p-6 shadow-sm mb-6">
                     <div class="flex flex-col md:flex-row justify-between items-start gap-4 mb-4 border-b pb-4">
                         <div>
                             <h3 class="text-xl font-bold text-gray-900">

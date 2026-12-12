@@ -7,6 +7,8 @@ const RATE_LIMIT_SALT = Deno.env.get("MEMBER_SIGNUP_RATE_LIMIT_SALT") ?? "";
 const ALLOWED_ORIGINS = new Set<string>([
   "https://believersmeet-app.vercel.app",
   "https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app",
+  "https://believersmeet-app-git-previ-3c1f29-adoniakasango-3522s-projects.vercel.app",
+  "https://believersmeet-app-git-previ-0d217b-adoniakasango-3522s-projects.vercel.app",
   "https://believersmeet-1w17pvh9q-adoniakasango-3522s-projects.vercel.app",
   "http://127.0.0.1:5500",
   "http://localhost:5500",
@@ -39,6 +41,20 @@ function jsonResponse(
   });
 }
 
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+
+  try {
+    const parsed = new URL(origin);
+    const hostname = parsed.hostname.toLowerCase();
+    return parsed.protocol === "https:" &&
+      hostname.startsWith("believersmeet-") &&
+      hostname.endsWith("-adoniakasango-3522s-projects.vercel.app");
+  } catch {
+    return false;
+  }
+}
+
 async function createIpFingerprint(ip: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -63,7 +79,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get("origin") ?? "";
 
   // Only explicitly allowlisted application origins may call this public signup endpoint.
-  if (!ALLOWED_ORIGINS.has(origin)) {
+  if (!isAllowedOrigin(origin)) {
     return new Response("Origin not allowed.", { status: 403 });
   }
 
@@ -140,7 +156,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     const passwordChecks = [
-      password.length >= 10 && password.length <= 128,
+      password.length === 8,
       /[a-z]/.test(password),
       /[A-Z]/.test(password),
       /[0-9]/.test(password),
@@ -152,7 +168,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         origin,
         {
           error:
-            "Your password must be 10–128 characters and include uppercase, lowercase, a number, and a special character.",
+            "Your password must be exactly 8 characters and include uppercase, lowercase, a number, and a special character.",
         },
         400,
       );
@@ -177,7 +193,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     // The church join code is the membership proof. Keep server-side IP rate limiting
-    // and database validation; do not require a separate CAPTCHA or email OTP.
+    // and database validation before Supabase Auth creates the unconfirmed account.
 
     // This client is server-side only and uses the service-role credential.
     const adminClient = createClient(
@@ -230,8 +246,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    // Create a confirmed Auth account.
-    // handle_new_user() creates the ordinary member profile automatically.
+    // The approved church join code is the membership security check.
+    // Create the ordinary member account as confirmed so this flow does not require
+    // an email confirmation step. This privileged operation stays server-side.
     const { data: created, error: createError } =
       await adminClient.auth.admin.createUser({
         email,

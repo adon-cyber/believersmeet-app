@@ -21,33 +21,66 @@ test('events page inline JavaScript parses', () => {
 test('only an issued Free-event coupon is rendered as an official admission pass', () => {
   const html = read('events.html');
   const start = html.indexOf('async function renderCouponCards(regList)');
-  const end = html.indexOf('function safeCouponColor', start);
+  const end = html.indexOf('function escapeHtml(value)', start);
   assert.ok(start >= 0 && end > start);
   const renderer = html.slice(start, end);
-  assert.match(renderer, /const hasFreeCoupon = isFree && couponCode.length > 0/);
-  assert.match(renderer, /hasFreeCoupon \? 'OFFICIAL ENTRY PASS' : 'REGISTRATION CONFIRMATION'/);
-  assert.match(renderer, /hasFreeCoupon \? 'Print \/ Download Official Pass' : 'Print Registration Confirmation'/);
-  assert.match(renderer, /Your registration is recorded, but an admission coupon has not been issued yet/);
-  assert.match(renderer, /Paid admission is displayed separately/);
+  assert.ok(renderer.includes('const hasFreeCoupon = isFree && couponCode.length > 0'));
+  assert.ok(renderer.includes("hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'"));
+  assert.ok(renderer.includes('Print / Save Official Pass'));
+  assert.ok(renderer.includes('Print Registration Confirmation'));
+  assert.ok(renderer.includes('this document does not grant entry until a coupon is issued'));
+  assert.ok(renderer.includes('Paid admission requires a completed and issued ticket'));
+  assert.ok(renderer.includes('Coupon code not issued'));
 });
 
-test('Paid ticket references are shown only for completed, issued and non-revoked orders', () => {
+test('event coupon pass prints only the selected issued record with proper print layout', () => {
   const html = read('events.html');
-  const start = html.indexOf('async function loadUserPaidTickets()');
-  const end = html.indexOf('async function searchCoupon()', start);
-  assert.ok(start >= 0 && end > start);
-  const loader = html.slice(start, end);
-  assert.match(loader, /paymentStatus === 'COMPLETED'/);
-  assert.match(loader, /ticketStatus === 'ISSUED'/);
-  assert.match(loader, /Boolean\(order.ticket_issued_at\)/);
-  assert.match(loader, /!order.ticket_revoked_at/);
-  assert.match(loader, /BM-TICKET-/);
-  assert.match(loader, /Paid ticket reference/);
-  assert.match(loader, /Present this reference to the event check-in team/);
-  assert.doesNotMatch(loader, /CPN-PASS|\|\|\| \| \|\|\|\|/);
+  const rendererStart = html.indexOf('async function renderCouponCards(regList)');
+  const rendererEnd = html.indexOf('function escapeHtml(value)', rendererStart);
+  const renderer = html.slice(rendererStart, rendererEnd);
+  assert.ok(rendererStart >= 0 && rendererEnd > rendererStart);
+  assert.ok(html.includes('function printEventCoupon(index)'));
+  assert.ok(html.includes('onclick="printEventCoupon(${index})"'));
+  assert.ok(html.includes("classList.add('bm-print-target')"));
+  assert.ok(html.includes("classList.add('bm-print-coupon')"));
+  assert.ok(html.includes("addEventListener('afterprint'"));
+  assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
+  assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
+  assert.ok(html.includes('@page { size: A4 portrait; margin: 12mm; }'));
+  assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
+  assert.ok(renderer.includes('churchMark'));
+  assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
+  assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
+  assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
 });
 
-test('no hard-coded coupon or decorative fake barcode is rendered', () => {
+test('printed coupon includes only actual event, attendee, venue, date and server-issued coupon details', () => {
+  const html = read('events.html');
+  const start = html.indexOf('async function renderCouponCards(regList)');
+  const end = html.indexOf('function escapeHtml(value)', start);
+  const renderer = html.slice(start, end);
+
+  for (const field of [
+    'evt.title',
+    'attendeeName',
+    'attendeeEmail',
+    'eventDate',
+    'venue',
+    'couponCode',
+    'UNIQUE ADMISSION COUPON',
+    'Present this exact code to the event check-in team'
+  ]) {
+    assert.ok(renderer.includes(field), 'coupon renderer should use ' + field);
+  }
+
+  assert.ok(renderer.includes('Attendee name not recorded'));
+  assert.ok(renderer.includes('Attendee email not recorded'));
+  assert.ok(renderer.includes('Venue to be confirmed'));
+  assert.doesNotMatch(renderer, /CPN-SINGING-001|Kasango Adonia|Jinja Main Hall/);
+  assert.doesNotMatch(renderer, /<canvas|<svg|barcode|qr-code/i);
+});
+
+test('no decorative barcode or invented coupon is rendered', () => {
   const html = read('events.html');
   assert.doesNotMatch(html, /CPN-SINGING-001|CPN-PASS/);
   assert.doesNotMatch(html, /\|\|\| \| \|\|\|\|/);

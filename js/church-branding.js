@@ -1,11 +1,12 @@
-/* BelieversMeet shared church branding.
- * Reads the church_id from the authenticated user's profile (never localStorage).
- * Public homepage and public-church.html intentionally use their own branding.
+/* Shared church-first branding for authenticated workspace pages.
+ * A linked church controls the workspace and public church profile identity.
+ * Public homepage and public-church.html intentionally keep platform branding.
  */
 (function () {
     'use strict';
 
     const DEFAULT_LOGO = 'images/BELIEVERS.LOGO.png';
+    const LOGO_SELECTOR = 'img[data-bm-church-logo], img.bm-platform-logo, img.bm-site-footer__logo';
     let refreshPromise = null;
 
     function safeHttpUrl(value) {
@@ -20,47 +21,88 @@
         }
     }
 
-    function setFallbackVisible(img, visible) {
-        const fallback = img?.parentElement?.querySelector('.bm-workspace-logo-fallback');
-        if (fallback) fallback.classList.toggle('is-visible', !!visible);
+    function initialsFor(name) {
+        const words = String(name || 'Church').trim().split(/\s+/).filter(Boolean);
+        return words.slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || 'CH';
+    }
+
+    function getFallback(img) {
+        const parent = img?.parentElement;
+        if (!parent) return null;
+        let fallback = parent.querySelector(':scope > .bm-church-logo-fallback');
+        if (!fallback) {
+            fallback = document.createElement('span');
+            fallback.className = 'bm-church-logo-fallback';
+            fallback.setAttribute('aria-hidden', 'true');
+            img.insertAdjacentElement('afterend', fallback);
+        }
+        return fallback;
     }
 
     function setImages(url, churchName) {
-        document.querySelectorAll('img[data-bm-church-logo]').forEach((img) => {
-            const candidate = safeHttpUrl(url) || DEFAULT_LOGO;
+        const linkedChurchName = String(churchName || '').trim();
+        const candidate = safeHttpUrl(url);
+        const hasChurchIdentity = Boolean(linkedChurchName);
+
+        document.querySelectorAll(LOGO_SELECTOR).forEach(img => {
+            const fallback = getFallback(img);
+
+            if (!hasChurchIdentity) {
+                img.style.display = '';
+                img.classList.remove('bm-logo-image-failed');
+                if (fallback) fallback.hidden = true;
+                img.alt = 'BelieversMeet logo';
+                img.src = DEFAULT_LOGO;
+                img.onerror = function () {
+                    this.classList.add('bm-logo-image-failed');
+                };
+                return;
+            }
+
+            if (!candidate) {
+                img.removeAttribute('src');
+                img.style.display = 'none';
+                img.classList.add('bm-logo-image-failed');
+                img.alt = '';
+                if (fallback) {
+                    fallback.textContent = initialsFor(linkedChurchName);
+                    fallback.hidden = false;
+                }
+                return;
+            }
+
+            img.style.display = '';
             img.classList.remove('bm-logo-image-failed');
             img.dataset.bmOriginalSrc = candidate;
-            img.dataset.bmFallbackAttempted = 'false';
-            setFallbackVisible(img, false);
-
+            if (fallback) fallback.hidden = true;
+            img.alt = `${linkedChurchName} logo`;
             img.onload = function () {
                 this.classList.remove('bm-logo-image-failed');
-                setFallbackVisible(this, false);
+                if (fallback) fallback.hidden = true;
             };
             img.onerror = function () {
-                if (this.dataset.bmFallbackAttempted !== 'true' && this.dataset.bmOriginalSrc !== DEFAULT_LOGO) {
-                    this.dataset.bmFallbackAttempted = 'true';
-                    this.alt = 'BelieversMeet logo';
-                    this.src = DEFAULT_LOGO;
-                    return;
-                }
+                this.style.display = 'none';
                 this.classList.add('bm-logo-image-failed');
-                this.alt = '';
-                setFallbackVisible(this, true);
+                if (fallback) {
+                    fallback.textContent = initialsFor(linkedChurchName);
+                    fallback.hidden = false;
+                }
             };
-
-            img.alt = churchName ? `${churchName} logo` : 'BelieversMeet logo';
             img.src = candidate;
+        });
+
+        document.querySelectorAll('[data-bm-church-name], .bm-site-footer__brand-name').forEach(node => {
+            node.textContent = hasChurchIdentity ? linkedChurchName : 'BelieversMeet';
+            node.setAttribute('aria-label', hasChurchIdentity ? linkedChurchName : 'BelieversMeet');
         });
     }
 
     async function refresh(explicitChurchId) {
         if (refreshPromise) return refreshPromise;
         refreshPromise = (async () => {
-            const images = document.querySelectorAll('img[data-bm-church-logo]');
-            if (!images.length) return;
-            setImages(DEFAULT_LOGO, null);
+            if (!document.querySelector(LOGO_SELECTOR)) return;
 
+            setImages(null, null);
             const client = window.sbClient || window.supabaseClient;
             if (!client?.auth) return;
 
@@ -83,10 +125,12 @@
                 .eq('id', churchId)
                 .maybeSingle();
             if (error || !church) return;
-            const logoUrl = safeHttpUrl(church.logo_url);
-            if (logoUrl) setImages(logoUrl, church.name || null);
-        })().catch((error) => {
-            console.warn('Church branding could not be loaded; using BelieversMeet fallback.', error);
+
+            // A linked church without an uploaded logo gets its own initials,
+            // never the BelieversMeet logo as a false church identity.
+            setImages(church.logo_url, church.name || 'Church');
+        })().catch(error => {
+            console.warn('Church branding could not be loaded; using the platform fallback.', error);
         }).finally(() => {
             refreshPromise = null;
         });

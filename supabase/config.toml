@@ -18,3 +18,7 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/group-agora-token/deno.json"
 entrypoint = "./functions/group-agora-token/index.ts"
+[functions.youtube-search]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/youtube-search/index.ts"

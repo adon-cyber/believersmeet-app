@@ -105,7 +105,7 @@ main > div {
     color: #a8b7cc !important; border-color: rgba(100,125,165,.22) !important;
 }
 #church-registration-form label { color: #d7e1ef !important; font-weight: 650 !important; letter-spacing: .005em; }
-#church-registration-form input:not([type="file"]),
+#church-registration-form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
 #church-registration-form select,
 #church-registration-form textarea {
     width: 100%; min-height: 46px; color: #f8fafc !important;
@@ -113,7 +113,7 @@ main > div {
     border-radius: 11px !important; box-shadow: inset 0 1px 2px rgba(0,0,0,.14);
     transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
-#church-registration-form input:not([type="file"]):focus,
+#church-registration-form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):focus,
 #church-registration-form select:focus,
 #church-registration-form textarea:focus {
     outline: none !important; border-color: #60a5fa !important;
@@ -203,6 +203,11 @@ body > footer {
     backdrop-filter: blur(14px);
 }
 body > footer .text-gray-500 { color: #8494ad !important; }
+/* The registration page uses dark mode globally, but this identity card is intentionally light. */
+.bm-registration-church-identity #admin-church-name-preview {
+    color: #0f172a !important;
+}
+
 @media (max-width: 640px) {
     body > header > div { min-height: 68px; }
     .bm-registration-brand { gap: .55rem; }
@@ -229,7 +234,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
 </head>
 <body class="bg-slate-950 bg-cover bg-center bg-no-repeat bg-fixed min-h-screen flex flex-col justify-between font-sans antialiased text-slate-100 relative">
 
@@ -328,15 +333,25 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                         <strong>Automatic role assignment:</strong> The account submitting this church application will become the church's first <strong>Church Admin</strong> only after a Super Admin approves the church. No pastor, deacon or administrator role is selected during registration. The Church Admin can appoint Pastors and Deacons after approval.
                     </div>
 
+                    <div class="bm-registration-church-identity rounded-xl border border-blue-200 bg-blue-50 p-4">
+                        <p class="text-xs font-extrabold uppercase tracking-widest text-blue-800">Your church-owned public identity</p>
+                        <div class="mt-3 flex items-center gap-3">
+                            <div class="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-blue-200 bg-white text-blue-700">
+                                <img id="admin-church-logo-preview" class="hidden h-full w-full object-contain" alt="Church logo">
+                                <span id="admin-church-logo-fallback" class="text-xl"><i class="fas fa-church" aria-hidden="true"></i></span>
+                            </div>
+                            <div class="min-w-0">
+                                <strong id="admin-church-name-preview" class="block break-words text-base font-extrabold text-slate-900">Your church name</strong>
+                                <span class="text-xs text-slate-600">Church profile name and logo</span>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs leading-5 text-slate-600">The church name and church logo—not an administrator's personal name or photo—will identify this account on church profiles, the workspace and event passes. We only request the account email and a private verification contact number here.</p>
+                    </div>
+
                     <div id="auth-credentials-section">
-                        <div class="border-t border-gray-200 my-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">Admin Account Credentials</div>
+                        <div class="border-t border-gray-200 my-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">Secure Church Admin Login</div>
                         
                         <div class="space-y-3">
-                            <div>
-                                <label for="pastor-name" class="block text-sm font-medium text-gray-700 mb-1">Church Admin Full Name</label>
-                                <input type="text" id="pastor-name" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="John Doe">
-                            </div>
-
                             <div>
                                 <label for="pastor-email" class="block text-sm font-medium text-gray-700 mb-1">Church Admin Email Address</label>
                                 <input type="email" id="pastor-email" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="pastor@church.com">
@@ -345,7 +360,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                                                         <div>
                                 <label for="pastor-password" class="block text-sm font-medium text-gray-700 mb-1">Create Secure Password</label>
                                 <div class="relative">
-                                    <input type="password" id="pastor-password" minlength="10" maxlength="128" autocomplete="new-password" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-16" placeholder="10+ characters with mixed characters">
+                                    <input type="password" id="pastor-password" minlength="8" maxlength="8" autocomplete="new-password" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-16" placeholder="Exactly 8 characters">
                                     <button type="button" onclick="togglePasswordVisibility('pastor-password', this)" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-r-lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
                                 </div>
 
@@ -358,7 +373,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                                         <div id="pastor-password-strength-bar" class="h-2 w-0 rounded-full bg-rose-500 transition-all duration-200"></div>
                                     </div>
                                     <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-gray-500">
-                                        <li id="pastor-check-length">○ 10–128 characters</li>
+                                        <li id="pastor-check-length">○ Exactly 8 characters</li>
                                         <li id="pastor-check-lower">○ Lowercase letter (a–z)</li>
                                         <li id="pastor-check-upper">○ Uppercase letter (A–Z)</li>
                                         <li id="pastor-check-number">○ At least one number</li>
@@ -369,7 +384,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
                             <div>
                                 <label for="pastor-confirm-password" class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-                                <div class="relative"><input type="password" id="pastor-confirm-password" maxlength="128" autocomplete="new-password" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-12" placeholder="Re-enter your password"><button type="button" onclick="togglePasswordVisibility('pastor-confirm-password', this)" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-r-lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+                                <div class="relative"><input type="password" id="pastor-confirm-password" minlength="8" maxlength="8" autocomplete="new-password" class="appearance-none rounded-lg relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-12" placeholder="Re-enter your password"><button type="button" onclick="togglePasswordVisibility('pastor-confirm-password', this)" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-r-lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
                                 <p id="pastor-confirm-password-message" class="hidden mt-1 text-xs" aria-live="polite"></p>
                             </div>
                         </div>
@@ -402,7 +417,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     </div>
 
                     <label for="terms-acceptance" class="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 text-xs leading-5 text-slate-300">
-                        <input id="terms-acceptance" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-500 text-indigo-600 focus:ring-indigo-500">
+                        <input id="terms-acceptance" type="checkbox" class="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-slate-500 text-indigo-600 focus:ring-indigo-500">
                         <span>I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">BelieversMeet Terms of Use</a> on behalf of the church or organisation submitting this application. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-300 underline">Privacy Notice</a> to understand how applicant information is handled.</span>
                     </label>
 
@@ -594,13 +609,37 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
+    function updateChurchAdminIdentityPreview() {
+        const name = $('church-name')?.value?.trim() || 'Your church name';
+        const nameNode = $('admin-church-name-preview');
+        const imageNode = $('admin-church-logo-preview');
+        const fallbackNode = $('admin-church-logo-fallback');
+        if (nameNode) nameNode.textContent = name;
+
+        const uploadedPreview = $('logo-preview-img');
+        const imageUrl = uploadedPreview && !uploadedPreview.classList.contains('hidden')
+            ? uploadedPreview.src
+            : $('church-logo-url')?.value?.trim();
+
+        if (imageNode && imageUrl) {
+            imageNode.src = imageUrl;
+            imageNode.classList.remove('hidden');
+            fallbackNode?.classList.add('hidden');
+        } else {
+            if (imageNode) {
+                imageNode.removeAttribute('src');
+                imageNode.classList.add('hidden');
+            }
+            fallbackNode?.classList.remove('hidden');
+        }
+    }
+
     function collectDraft(verificationPending = false) {
         return {
             version: 1,
             savedAt: Date.now(),
             verificationPending: Boolean(verificationPending),
             adminEmail: ($('pastor-email').value || currentUser?.email || '').trim().toLowerCase(),
-            adminName: $('pastor-name').value.trim(),
             churchName: $('church-name').value.trim(),
             churchLocation: $('church-location').value.trim(),
             churchAddress: $('church-address').value.trim(),
@@ -611,13 +650,15 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             countrySelection: $('church-country').value,
             otherCountryCode: $('other-country-code').value.trim().toUpperCase(),
             billingCurrency: $('church-billing-currency').value.trim().toUpperCase(),
+            termsAccepted: $('terms-acceptance')?.checked === true,
             // The first administrator is set by the approval RPC; no applicant role is selected.
         };
     }
 
     function saveDraft(verificationPending = false) {
         try {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft(verificationPending)));
+            savedDraft = collectDraft(verificationPending);
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(savedDraft));
             return true;
         } catch (error) {
             console.warn('Church registration draft could not be saved:', error);
@@ -633,11 +674,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('church-address').value = draft.churchAddress || '';
         $('church-logo-url').value = draft.churchLogoUrl || '';
         $('pastor-phone').value = draft.adminPhone || '';
-        $('pastor-name').value = draft.adminName || '';
         $('pastor-email').value = draft.adminEmail || '';
+        $('terms-acceptance').checked = draft.termsAccepted === true;
          $('church-country').value = draft.countrySelection || '';
         $('other-country-code').value = draft.otherCountryCode || '';
         updateChurchBillingCurrency();
+        updateChurchAdminIdentityPreview();
         if (draft.hadLogoFile && !$('church-logo-file').files?.[0]) {
             showNotice('Your details were restored. For privacy and security, the logo file itself was not saved during email verification; please select the logo again if you still want to upload it.');
         }
@@ -653,11 +695,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     function setCredentialsForSignedInUser(user) {
         currentUser = user;
         $('auth-credentials-section').classList.add('hidden');
-        $('pastor-name').removeAttribute('required');
         $('pastor-email').removeAttribute('required');
         $('pastor-password').removeAttribute('required');
         $('pastor-confirm-password').removeAttribute('required');
-        $('pastor-name').value = $('pastor-name').value || user.user_metadata?.full_name || '';
         $('pastor-email').value = user.email || '';
         const header = $('auth-header-action');
         header.textContent = `Signed in as ${user.email || 'your account'}`;
@@ -670,7 +710,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         step2.classList.toggle('hidden', step !== 2);
         $('page-subtitle').textContent = step === 1
             ? 'Step 1 of 2: Review your church information.'
-            : 'Step 2 of 2: Confirm the first Church Admin account details and submit your application.';
+            : 'Step 2 of 2: Set up the church-owned account identity and secure login details.';
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -798,17 +838,15 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         const supportingDocument = $('church-application-document').files?.[0];
         if (supportingDocument) validateApplicationDocument(supportingDocument);
         if (!currentUser) {
-            const name = $('pastor-name').value.trim();
             const email = $('pastor-email').value.trim();
             const password = $('pastor-password').value;
             const confirm = $('pastor-confirm-password').value;
-            if (!name || name.length > 120) throw new Error('Enter the administrator’s full name (maximum 120 characters).');
             if (!email || !$('pastor-email').checkValidity()) throw new Error('Enter a valid administrator email address.');
             const passwordChecks = [
-                password.length >= 10 && password.length <= 128,
+                password.length === 8,
                 /[a-z]/.test(password), /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)
             ];
-            if (!passwordChecks.every(Boolean)) throw new Error('Password must be 10–128 characters and include uppercase, lowercase, a number and a special character.');
+            if (!passwordChecks.every(Boolean)) throw new Error('Password must be exactly 8 characters and include uppercase, lowercase, a number and a special character.');
             if (password !== confirm) throw new Error('Your passwords do not match.');
         }
     }
@@ -818,84 +856,302 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('step-2-container').classList.add('hidden');
         $('success-screen').classList.remove('hidden');
         $('page-title').textContent = 'Verify Your Email';
-        $('page-subtitle').textContent = 'One more step before your church application can be submitted.';
-        $('success-screen h3').textContent = 'Check Your Email to Continue';
-        const message = $('success-screen').querySelector('p');
-        message.textContent = `We sent a verification link to ${email}. Open it in this browser to return to BelieversMeet and continue your saved church application. Your password, logo file and supporting document are not stored in the browser draft. If you open the link on another device, sign in and re-enter the church details.`;
-        $('success-screen .bg-amber-50')?.classList.add('hidden');
-        $('success-screen .bg-indigo-50')?.classList.add('hidden');
+        $('page-subtitle').textContent = 'Verify your email once. Your completed church application will then be sent automatically for Super Admin review.';
+        const successHeading = $('success-screen')?.querySelector('h3');
+        if (successHeading) successHeading.textContent = 'Check Your Email to Continue';
+        const message = $('success-screen')?.querySelector('p');
+        if (message) {
+            message.textContent = email
+                ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. After verification, your saved church application will be submitted automatically for Super Admin review. Passwords and file bytes are never stored in the browser draft.`
+                : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
+        }
+        // These are class selectors inside the success screen, not element IDs.
+        $('success-screen')?.querySelector('.bg-amber-50')?.classList.add('hidden');
+        $('success-screen')?.querySelector('.bg-indigo-50')?.classList.add('hidden');
         $('check-status-link').classList.add('hidden');
         $('copy-code-btn').classList.add('hidden');
         $('member-signup-prompt').classList.add('hidden');
+
         const loginLink = $('success-screen').querySelector('a[href="login.html"]');
-        if (loginLink) {
-            loginLink.href = 'login.html?resumeChurchRegistration=1';
-            loginLink.textContent = 'Already verified? Sign in to continue';
+        if (!loginLink) return;
+
+        loginLink.href = 'login.html?resumeChurchRegistration=1';
+        loginLink.textContent = 'Already verified? Sign in to continue';
+        const actionsHost = loginLink.parentElement;
+
+        let panel = $('church-email-verification-panel');
+        if (!panel) {
+            panel = document.createElement('div');
+            panel.id = 'church-email-verification-panel';
+            panel.className = 'mt-5 rounded-xl border border-blue-400/25 bg-blue-500/10 p-4 text-left space-y-3';
+            panel.innerHTML = `
+                <div>
+                    <label for="church-verify-email" class="block text-sm font-semibold text-slate-200 mb-1">Email address</label>
+                    <input id="church-verify-email" type="email" autocomplete="email" required
+                        class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2.5 text-white placeholder-slate-400"
+                        placeholder="you@example.com">
+                </div>
+                <div>
+                    <label for="church-verify-code" class="block text-sm font-semibold text-slate-200 mb-1">Six-digit email code</label>
+                    <input id="church-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                        maxlength="6" pattern="[0-9]{6}" required
+                        class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-3 text-center text-xl font-bold tracking-[0.5em] text-white placeholder-slate-500"
+                        placeholder="000000">
+                    <p class="mt-1 text-xs text-slate-400">The code is single-use and expires. Do not share it with anyone.</p>
+                </div>
+                <button id="church-verify-code-btn" type="button"
+                    class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">
+                    Verify email & submit application
+                </button>
+                <p id="church-verify-status" class="text-xs text-slate-300" role="status" aria-live="polite"></p>
+            `;
+            actionsHost.insertBefore(panel, loginLink);
+
+            const verifyButton = panel.querySelector('#church-verify-code-btn');
+            const verifyStatus = panel.querySelector('#church-verify-status');
+            verifyButton.addEventListener('click', async () => {
+                const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                const token = panel.querySelector('#church-verify-code').value.trim();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifyEmail)) {
+                    verifyStatus.textContent = 'Enter the email address used to create the Church Admin account.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    return;
+                }
+                if (!/^\d{6}$/.test(token)) {
+                    verifyStatus.textContent = 'Enter the six-digit code from the BelieversMeet email.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    panel.querySelector('#church-verify-code').focus();
+                    return;
+                }
+                verifyButton.disabled = true;
+                verifyButton.textContent = 'Verifying securely…';
+                verifyStatus.textContent = '';
+                try {
+                    const client = await waitForSupabase();
+                    const { data, error } = await client.auth.verifyOtp({
+                        email: verifyEmail,
+                        token,
+                        type: 'email'
+                    });
+                    if (error) throw error;
+                    if (!data?.session || !data?.user) {
+                        throw new Error('The email was verified, but BelieversMeet did not receive a sign-in session. Sign in and resume your registration.');
+                    }
+                    const verifiedDraft = savedDraft || readDraft();
+                    if (!verifiedDraft) {
+                        await client.auth.signOut({ scope: 'local' });
+                        throw new Error('Your email is verified, but the saved church application could not be found. Please reopen Church Registration and complete the form again.');
+                    }
+                    if (verifiedDraft.adminEmail && !sameEmail(verifiedDraft.adminEmail, data.user.email)) {
+                        await client.auth.signOut({ scope: 'local' });
+                        throw new Error('This code belongs to a different email address than the saved church application. Use the email that owns the saved draft.');
+                    }
+
+                    // Restore the non-sensitive form data in case the email's app link
+                    // opened a fresh tab. Passwords are never saved or restored.
+                    savedDraft = verifiedDraft;
+                    restoreDraft(verifiedDraft);
+                    currentUser = data.user;
+                    setCredentialsForSignedInUser(data.user);
+
+                    // The initial submit was paused while the OTP was pending; release
+                    // its in-flight guard immediately after verification. This also
+                    // leaves the button usable if an older saved draft lacks Terms metadata.
+                    const registrationSubmitButton = $('submit-btn');
+                    registrationSubmitButton.disabled = false;
+                    registrationSubmitButton.dataset.submitting = 'false';
+                    registrationSubmitButton.textContent = registrationMode === 'resubmit'
+                        ? 'Resubmit Updated Application'
+                        : 'Submit Church Application';
+
+                    if (verifiedDraft.termsAccepted !== true) {
+                        $('success-screen').classList.add('hidden');
+                        $('step-1-container').classList.add('hidden');
+                        $('step-2-container').classList.remove('hidden');
+                        $('page-title').textContent = 'Email Verified';
+                        $('page-subtitle').textContent = 'Please confirm the Terms of Use to complete your church application.';
+                        verifyStatus.textContent = 'Email verified. Accept the Terms of Use below, then submit your application.';
+                        verifyStatus.className = 'text-xs text-amber-300';
+                        showError('Your email is verified. Please accept the Terms of Use to submit your church application.');
+                        $('terms-acceptance').focus();
+                        return;
+                    }
+
+                    // The OTP is the final confirmation: invoke the existing guarded
+                    // form submission, which performs server validation, uploads any
+                    // selected files and calls the application RPC.
+                    $('step-1-container').classList.add('hidden');
+                    $('step-2-container').classList.remove('hidden');
+                    $('success-screen').classList.add('hidden');
+                    $('page-title').textContent = 'Submitting Your Church Application';
+                    $('page-subtitle').textContent = 'Email verified. We are submitting your application for Super Admin review…';
+                    verifyStatus.textContent = 'Email verified. Submitting your church application securely…';
+                    verifyStatus.className = 'text-xs text-emerald-300';
+
+                    const registrationForm = $('church-registration-form');
+                    if (typeof registrationForm.requestSubmit === 'function') {
+                        registrationForm.requestSubmit();
+                    } else {
+                        registrationForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    }
+                } catch (verifyError) {
+                    verifyStatus.textContent = verifyError?.message || 'The code could not be verified. Check it and try again, or request a new code.';
+                    verifyStatus.className = 'text-xs text-rose-300';
+                    verifyButton.disabled = false;
+                    verifyButton.textContent = 'Verify email & submit application';
+                }
+            });
+
+            const codeInput = panel.querySelector('#church-verify-code');
+            codeInput.addEventListener('input', () => {
+                codeInput.value = codeInput.value.replace(/[^0-9]/g, '').slice(0, 6);
+            });
 
             let resendButton = $('resend-verification-btn');
             if (!resendButton) {
                 resendButton = document.createElement('button');
                 resendButton.type = 'button';
                 resendButton.id = 'resend-verification-btn';
-                resendButton.className = 'w-full mt-3 flex justify-center py-2.5 px-4 rounded-xl text-sm font-semibold text-blue-200 bg-blue-500/10 border border-blue-400/30 hover:bg-blue-500/20 transition';
-                resendButton.textContent = 'Resend verification email';
-                loginLink.parentElement.insertBefore(resendButton, loginLink);
+                resendButton.className = 'w-full mt-3 flex justify-center py-2.5 px-4 rounded-xl text-sm font-semibold text-blue-200 bg-blue-500/10 border border-blue-400/30 hover:bg-blue-500/20 transition disabled:opacity-50';
+                resendButton.textContent = 'Resend verification code';
+                actionsHost.insertBefore(resendButton, loginLink);
 
                 const resendStatus = document.createElement('p');
                 resendStatus.id = 'resend-verification-status';
                 resendStatus.className = 'mt-2 text-xs text-slate-300';
                 resendStatus.setAttribute('role', 'status');
                 resendStatus.setAttribute('aria-live', 'polite');
-                loginLink.parentElement.insertBefore(resendStatus, loginLink);
+                actionsHost.insertBefore(resendStatus, loginLink);
 
+                let cooldownTimer = null;
+                const cooldownKey = verifyAddress => 'bm_church_verification_resend_at:' + encodeURIComponent(verifyAddress);
+                const updateCooldown = () => {
+                    const address = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                    let availableAt = 0;
+                    try {
+                        availableAt = Number(localStorage.getItem(cooldownKey(address)) || 0);
+                    } catch (_) {}
+                    const remaining = Math.max(0, Math.ceil((availableAt - Date.now()) / 1000));
+                    resendButton.disabled = remaining > 0;
+                    resendButton.textContent = remaining > 0
+                        ? `Resend available in ${remaining}s`
+                        : 'Resend verification code';
+                    if (!remaining && cooldownTimer) {
+                        window.clearInterval(cooldownTimer);
+                        cooldownTimer = null;
+                    }
+                };
+                const startCooldown = address => {
+                    try {
+                        localStorage.setItem(cooldownKey(address), String(Date.now() + 60000));
+                    } catch (_) {}
+                    if (!cooldownTimer) cooldownTimer = window.setInterval(updateCooldown, 1000);
+                    updateCooldown();
+                };
+
+                panel.querySelector('#church-verify-email').addEventListener('input', updateCooldown);
                 resendButton.addEventListener('click', async () => {
+                    const verifyEmail = panel.querySelector('#church-verify-email').value.trim().toLowerCase();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifyEmail)) {
+                        resendStatus.textContent = 'Enter the email address before requesting another code.';
+                        resendStatus.className = 'mt-2 text-xs text-rose-300';
+                        return;
+                    }
                     resendButton.disabled = true;
-                    resendButton.textContent = 'Sending verification email…';
+                    resendButton.textContent = 'Sending verification code…';
                     resendStatus.textContent = '';
                     try {
                         const client = await waitForSupabase();
-                        const redirectUrl = `${window.location.origin}/register-church.html?resume=1`;
+                        const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                         const { error } = await client.auth.resend({
                             type: 'signup',
-                            email,
+                            email: verifyEmail,
                             options: { emailRedirectTo: redirectUrl }
                         });
                         if (error) throw error;
-                        resendStatus.textContent = 'A new verification email has been sent. Check your inbox and spam folder.';
+                        startCooldown(verifyEmail);
+                        resendStatus.textContent = 'A new code has been requested. Check your inbox and spam folder.';
                         resendStatus.className = 'mt-2 text-xs text-emerald-300';
                     } catch (resendError) {
-                        resendStatus.textContent = resendError?.message || 'The verification email could not be resent. Please try again later.';
+                        resendStatus.textContent = String(resendError?.message || 'The code could not be resent. Please try again later.');
                         resendStatus.className = 'mt-2 text-xs text-rose-300';
-                    } finally {
-                        resendButton.disabled = false;
-                        resendButton.textContent = 'Resend verification email';
+                        updateCooldown();
                     }
                 });
+                updateCooldown();
             }
+        }
+
+        const emailInput = panel.querySelector('#church-verify-email');
+        if (email && email !== 'your email address') emailInput.value = email;
+        emailInput.readOnly = Boolean(email && email !== 'your email address');
+        emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+        $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function showExistingAccount(email) {
+        // Reuse the safe verification screen and its resend control, but clearly
+        // explain that no new account was created.
+        showEmailVerification(email);
+        $('page-title').textContent = 'Email Already Registered';
+        $('page-subtitle').textContent = 'Sign in to continue with your saved church application.';
+        const existingAccountHeading = $('success-screen')?.querySelector('h3');
+        if (existingAccountHeading) existingAccountHeading.textContent = 'This Email Already Has an Account';
+        $('success-screen').querySelector('p').textContent =
+            'An account is already associated with ' + email +
+            '. BelieversMeet did not create another account. Sign in with this email to resume your saved church application. ' +
+            'If the account is not yet verified, you can request a fresh one-time code above. If you cannot access the account, use password recovery.';
+        const loginLink = $('success-screen').querySelector('a[href="login.html?resumeChurchRegistration=1"]');
+        if (loginLink) loginLink.textContent = 'Sign in and continue registration';
+
+        const linksHost = loginLink?.parentElement;
+        if (linksHost && !$('existing-account-forgot-link')) {
+            const forgotLink = document.createElement('a');
+            forgotLink.id = 'existing-account-forgot-link';
+            forgotLink.href = 'forgot-password.html';
+            forgotLink.className = 'mt-3 block text-center text-sm font-semibold text-blue-300 hover:text-blue-200 underline';
+            forgotLink.textContent = 'Forgot your password? Reset it here';
+            linksHost.insertBefore(forgotLink, loginLink);
         }
     }
 
     function showPendingSuccess(result, wasResubmission, documentUploadWarning = '') {
         $('step-1-container').classList.add('hidden');
         $('step-2-container').classList.add('hidden');
-        $('success-screen').classList.remove('hidden');
+
+        const successScreen = $('success-screen');
+        successScreen.classList.remove('hidden');
+        $('church-email-verification-panel')?.classList.add('hidden');
+        $('resend-verification-btn')?.classList.add('hidden');
+        $('resend-verification-status')?.classList.add('hidden');
         $('page-title').textContent = wasResubmission ? 'Application Resubmitted' : 'Application Submitted';
         $('page-subtitle').textContent = 'Your church application is now in the review queue.';
-        $('success-screen h3').textContent = wasResubmission
-            ? 'Your Updated Application Is Pending Review'
-            : 'Church Registration Pending Review';
-        const message = $('success-screen').querySelector('p');
-        message.textContent = (wasResubmission
-            ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
-            : 'Your church application has been submitted successfully and is awaiting Super Admin review. You will be able to access church administration after approval.')
-            + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
+
+        // The $ helper is intentionally ID-only. Resolve nested success-screen
+        // elements from their parent instead of passing CSS selectors to getElementById.
+        const successHeading = successScreen.querySelector('h3');
+        if (successHeading) {
+            successHeading.textContent = wasResubmission
+                ? 'Your Updated Application Is Pending Review'
+                : 'Church Registration Pending Review';
+        }
+
+        const message = successScreen.querySelector('div > p');
+        if (message) {
+            message.textContent = (wasResubmission
+                ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
+                : 'Your church application has been successfully submitted and is awaiting Super Admin review. You will be able to access church administration after approval.')
+                + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
+        }
+
         // Join codes are only released by the status RPC after Super Admin approval.
         $('display-join-code').textContent = 'Released after approval';
         $('member-signup-prompt').classList.add('hidden');
         $('check-status-link').href = 'church-status.html';
         $('check-status-link').classList.remove('hidden');
-        $('success-screen .bg-amber-50')?.classList.remove('hidden');
-        $('success-screen .bg-indigo-50')?.classList.remove('hidden');
+        successScreen.querySelector('.bg-amber-50')?.classList.remove('hidden');
+        successScreen.querySelector('.bg-indigo-50')?.classList.remove('hidden');
+
         const copyButton = $('copy-code-btn');
         copyButton.classList.add('hidden');
         $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -974,6 +1230,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('church-location').value = details.church_location || '';
         $('church-address').value = details.church_address || '';
         $('church-logo-url').value = details.church_logo_url || '';
+        updateChurchAdminIdentityPreview();
         $('church-country').value = details.country_code === 'UG' ? 'UG'
             : details.country_code === 'KE' ? 'KE'
             : details.country_code === 'TZ' ? 'TZ' : 'OTHER';
@@ -989,11 +1246,37 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     }
 
     async function initializeRegistration() {
+        let clearedOrphanedSession = false;
         try {
             const client = await waitForSupabase();
-            const { data: userResult, error: userError } = await client.auth.getUser();
-            if (userError) throw userError;
-            currentUser = userResult?.user || null;
+
+            // A visitor is allowed to open Church Registration without signing in.
+            // getUser() is called only after getSession() confirms a stored session.
+            // A stale local JWT can outlive its Auth user (for example, after that
+            // Staging account is deleted). Treat this specific orphaned-subject
+            // response as a guest session, clear it locally, and keep registration
+            // available. Do not suppress unrelated Auth/network errors.
+            const { data: sessionData, error: sessionError } = await client.auth.getSession();
+            if (sessionError) throw sessionError;
+
+            currentUser = null;
+            if (sessionData?.session) {
+                const { data: userResult, error: userError } = await client.auth.getUser();
+                if (userError) {
+                    const missingSession = userError.name === 'AuthSessionMissingError'
+                        || userError.message === 'Auth session missing!';
+                    const orphanedUserSession = /user from sub claim in jwt does not exist/i.test(
+                        String(userError.message || '')
+                    );
+                    if (!missingSession && !orphanedUserSession) throw userError;
+
+                    const { error: clearSessionError } = await client.auth.signOut({ scope: 'local' });
+                    if (clearSessionError) throw clearSessionError;
+                    clearedOrphanedSession = orphanedUserSession;
+                } else {
+                    currentUser = userResult?.user || sessionData.session.user || null;
+                }
+            }
             savedDraft = readDraft();
 
             await loadEnabledCurrencies(client);
@@ -1040,15 +1323,20 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             } else if (savedDraft) {
                 restoreDraft(savedDraft);
                 if (savedDraft.verificationPending) {
-                    showEmailVerification(savedDraft.adminEmail || 'your email address');
+                    showEmailVerification(savedDraft.adminEmail || '');
                 } else {
                     showNotice('A saved registration draft was restored. Sign in after verifying your account, or continue with the administrator account details below.');
                 }
+            } else if (urlParams.get('verify') === '1') {
+                showEmailVerification('');
             }
 
             const draftBelongsToCurrentUser = !currentUser || sameEmail(savedDraft?.adminEmail, currentUser.email);
             if (draftBelongsToCurrentUser && savedDraft?.hadLogoFile && !savedDraft?.verificationPending && !$('church-logo-file').files?.[0]) {
                 showNotice('Your registration details were restored, but the selected logo file was not retained. Select the JPG, PNG or WebP logo again before submitting if you want it uploaded.');
+            }
+            if (clearedOrphanedSession && !savedDraft) {
+                showNotice('A previous sign-in session belonged to an account that is no longer available in this Staging project. We cleared that stale session. You can now continue as a visitor or sign in with an active account.');
             }
         } catch (error) {
             console.error('Church registration initialization failed:', error);
@@ -1072,7 +1360,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     function updatePasswordFeedback() {
         const value = $('pastor-password').value;
         const checks = [
-            ['pastor-check-length', value.length >= 10 && value.length <= 128, '10–128 characters'],
+            ['pastor-check-length', value.length === 8, 'Exactly 8 characters'],
             ['pastor-check-lower', /[a-z]/.test(value), 'Lowercase letter (a–z)'],
             ['pastor-check-upper', /[A-Z]/.test(value), 'Uppercase letter (A–Z)'],
             ['pastor-check-number', /[0-9]/.test(value), 'At least one number'],
@@ -1118,6 +1406,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 $('logo-preview-img').src = loadEvent.target.result;
                 $('logo-preview-img').classList.remove('hidden');
                 $('logo-placeholder').classList.add('hidden');
+                updateChurchAdminIdentityPreview();
             };
             reader.onerror = () => showError('The selected logo could not be read. Please choose the image again.');
             reader.readAsDataURL(file);
@@ -1130,6 +1419,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         saveDraft(false);
     });
 
+    // Keep the public Church Admin identity preview aligned with the church record.
+    ['church-name', 'church-logo-url'].forEach(id => {
+        $(id).addEventListener('input', updateChurchAdminIdentityPreview);
+        $(id).addEventListener('change', updateChurchAdminIdentityPreview);
+    });
+
     $('church-country').addEventListener('change', () => {
         updateChurchBillingCurrency();
         saveDraft(false);
@@ -1137,10 +1432,11 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     $('other-country-code').addEventListener('input', () => saveDraft(false));
 
     // Save non-sensitive registration details as the applicant types. Passwords and file bytes are never stored.
-    ['church-name', 'church-location', 'church-address', 'church-logo-url', 'pastor-name', 'pastor-email', 'pastor-phone'].forEach(id => {
+    ['church-name', 'church-location', 'church-address', 'church-logo-url', 'pastor-email', 'pastor-phone'].forEach(id => {
         $(id).addEventListener('input', () => saveDraft(false));
         $(id).addEventListener('change', () => saveDraft(false));
     });
+    $('terms-acceptance').addEventListener('change', () => saveDraft(false));
 
     $('next-to-step-2').addEventListener('click', async () => {
         const button = $('next-to-step-2');
@@ -1154,6 +1450,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             await ensurePricingCatalogueReady(client);
             validateChurchDetails();
             saveDraft(false);
+            updateChurchAdminIdentityPreview();
             setStep(2);
         } catch (error) {
             showError(error.message || 'Church pricing could not be verified. Please try again.');
@@ -1222,12 +1519,16 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (!saveDraft(true)) {
                     throw new Error('We could not safely save your church details for the email-verification step. Enable site storage in your browser and try again. No account was created.');
                 }
-                const redirectUrl = `${window.location.origin}/register-church.html?resume=1`;
+                const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                 const { data, error } = await client.auth.signUp({
                     email,
                     password: $('pastor-password').value,
                     options: {
-                        data: { full_name: $('pastor-name').value.trim() },
+                        data: {
+                            full_name: church.name,
+                            display_name: church.name,
+                            account_identity_type: 'church'
+                        },
                         emailRedirectTo: redirectUrl
                     }
                 });
@@ -1238,6 +1539,17 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     throw error;
                 }
                 if (!data?.user) throw new Error('Supabase did not return an administrator account. Please try again.');
+
+                // Supabase deliberately obfuscates duplicate-email signups when
+                // email confirmation is enabled. An empty identities array means
+                // this email already belongs to an Auth account; never continue as
+                // if a second account had been created.
+                if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+                    saveDraft(true);
+                    showExistingAccount(email);
+                    return;
+                }
+
                 currentUser = data.user;
                 session = data.session;
                 if (!session) {
@@ -1330,6 +1642,21 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         } catch (error) {
             console.error('Church registration submission failed:', error);
             const message = error?.message || 'An unexpected error occurred. Please check your details and try again.';
+
+            // Email verification has already succeeded at this point. Return the
+            // applicant to the final review step so a correctable issue can be fixed
+            // and submitted without requesting or entering another OTP.
+            if (currentUser) {
+                $('success-screen').classList.add('hidden');
+                $('step-1-container').classList.add('hidden');
+                $('step-2-container').classList.remove('hidden');
+                $('page-title').textContent = 'Complete Your Church Application';
+                $('page-subtitle').textContent = 'Your email is verified. Correct the issue below and submit your application.';
+                $('church-email-verification-panel')?.classList.add('hidden');
+                $('resend-verification-btn')?.classList.add('hidden');
+                $('resend-verification-status')?.classList.add('hidden');
+            }
+
             showError(message);
             button.disabled = false;
             button.dataset.submitting = 'false';
@@ -1350,6 +1677,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     });
 
     updateChurchBillingCurrency();
+    updateChurchAdminIdentityPreview();
     initializeRegistration();
 })();
 </script>

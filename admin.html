@@ -14,14 +14,6 @@
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        select#admin-view-switcher, select#admin-view-switcher option {
-            background-color: #0f172a !important;
-            color: #f8fafc !important;
-        }
-        select#admin-view-switcher option:checked, select#admin-view-switcher option:hover {
-            background-color: #1e40af !important;
-            color: #ffffff !important;
-        }
             .admin-features-menu {
             display: none;
             position: absolute;
@@ -124,14 +116,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261128-ui-v1">
-<link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-<link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261210-admin-v2">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+<link rel="stylesheet" href="css/workspace-nav.css?v=20261211-church-owned-brand-v2">
+<link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
+<link rel="stylesheet" href="css/admin-console-visual.css?v=20261211-admin-console-v5">
 </head>
 <body class="bm-admin-workspace-page bm-admin-console bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261209-leadership"></script>
+<script src="js/workspace-nav.js?v=20261211-church-owned-brand-v2"></script>
 <script>
 function toggleAdminFeaturesDropdown(event) {
     if (event) event.stopPropagation();
@@ -449,7 +442,7 @@ document.addEventListener('keydown', function (event) {
 
         <!-- EVENT REGISTRATIONS SECTION -->
         <div id="registrations-management-section" class="hidden space-y-8">
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -457,7 +450,7 @@ document.addEventListener('keydown', function (event) {
                         </h3>
                         <p class="text-slate-400 text-sm mt-1">Review upcoming and past church events, select an event to view attendees, search roster, and export CSV.</p>
                     </div>
-                    <button onclick="loadAdminEventRegistrationsSection()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
+                    <button onclick="loadAdminEventRegistrationsSection()" class="bm-admin-section-action px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
                         <i class="fas fa-sync-alt"></i> Refresh Events
                     </button>
                 </div>
@@ -512,7 +505,7 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
             </div>
-            <div class="bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-8 shadow-xl">
+            <div class="bm-admin-event-panel bg-slate-800/60 backdrop-blur-md border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-xl">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                     <div>
                         <h3 class="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -520,7 +513,7 @@ document.addEventListener('keydown', function (event) {
                         </h3>
                         <p class="text-slate-400 text-sm mt-1">Invite other churches or specific members, review existing invitations, and manage attendee access.</p>
                     </div>
-                    <button type="button" onclick="refreshAdminEventInvitations()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
+                    <button type="button" onclick="refreshAdminEventInvitations()" class="bm-admin-section-action px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
                         <i class="fas fa-sync-alt"></i> Refresh Invitations
                     </button>
                 </div>
@@ -531,13 +524,16 @@ document.addEventListener('keydown', function (event) {
         </div>
 
         <!-- Receipt Modal Container & Elements -->
-        <div id="receipt-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden p-4" aria-modal="true" role="dialog" aria-labelledby="receipt-title">
-            <section class="receipt-print-sheet bg-white text-slate-900 border border-slate-200 rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
+        <div id="receipt-modal" class="bm-receipt-modal fixed inset-0 hidden" aria-modal="true" aria-hidden="true" role="dialog" aria-labelledby="receipt-title" tabindex="-1" onclick="if (event.target === this) closeGivingReceipt()">
+            <section class="receipt-print-sheet bg-white text-slate-900 border border-slate-200 rounded-2xl w-full p-5 sm:p-7 shadow-2xl relative" aria-describedby="receipt-note receipt-footer-message">
                 <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-5">
                     <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-full bg-blue-900 text-white flex items-center justify-center font-black text-lg">BM</div>
-                        <div>
-                            <p class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">BelieversMeet</p>
+                        <div class="receipt-brand-mark flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full">
+                            <img id="receipt-church-logo" src="" alt="Receiving church logo" class="receipt-brand-logo hidden" width="48" height="48" referrerpolicy="no-referrer">
+                            <span id="receipt-brand-fallback" class="receipt-brand-fallback" aria-hidden="true">CH</span>
+                        </div>
+                        <div class="min-w-0">
+                            <p id="receipt-brand-name" class="text-xs font-bold tracking-[.18em] uppercase text-blue-800">Receiving church</p>
                             <h2 id="receipt-title" class="text-xl font-extrabold text-slate-900 mt-1">Official Giving Receipt</h2>
                         </div>
                     </div>
@@ -552,14 +548,14 @@ document.addEventListener('keydown', function (event) {
                 </div>
 
                 <dl class="space-y-0 text-sm">
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Organization</dt><dd id="receipt-org" class="text-right font-semibold text-slate-900">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Donor</dt><dd id="receipt-donor" class="text-right font-semibold text-slate-900">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Email</dt><dd id="receipt-email" class="text-right font-semibold text-slate-900 break-all">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Giving category</dt><dd id="receipt-type" class="text-right font-semibold text-slate-900">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Payment method</dt><dd id="receipt-method" class="text-right font-semibold text-slate-900">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction reference</dt><dd id="receipt-ref-id" class="max-w-[65%] text-right font-mono text-xs font-semibold text-slate-900 break-all">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3 border-b border-slate-100"><dt class="text-slate-500">Transaction date</dt><dd id="receipt-date" class="text-right font-semibold text-slate-900">—</dd></div>
-                    <div class="flex justify-between gap-5 py-3"><dt class="text-slate-500">Payment status</dt><dd id="receipt-status-text" class="text-right font-bold text-emerald-700">Completed</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Receiving church</dt><dd id="receipt-org" class="receipt-detail-value text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Donor</dt><dd id="receipt-donor" class="receipt-detail-value text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Email</dt><dd id="receipt-email" class="text-right font-semibold text-slate-900 break-all">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Giving category</dt><dd id="receipt-type" class="receipt-detail-value text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Payment method</dt><dd id="receipt-method" class="receipt-detail-value text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Transaction reference</dt><dd id="receipt-ref-id" class="receipt-detail-value receipt-reference-value text-right font-mono text-xs font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row border-b border-slate-100"><dt class="receipt-detail-label text-slate-500">Transaction date</dt><dd id="receipt-date" class="receipt-detail-value text-right font-semibold text-slate-900">—</dd></div>
+                    <div class="receipt-detail-row"><dt class="receipt-detail-label text-slate-500">Payment status</dt><dd id="receipt-status-text" class="text-right font-bold text-emerald-700">Completed</dd></div>
                 </dl>
 
                 <div class="mt-6 border-t border-slate-200 pt-4 text-center">
@@ -569,7 +565,7 @@ document.addEventListener('keydown', function (event) {
 
                 <div class="no-print mt-7 flex justify-end gap-3 border-t border-slate-200 pt-4">
                     <button type="button" onclick="printGivingReceipt()" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl text-xs transition"><i class="fas fa-print mr-1"></i> Print / Save PDF</button>
-                    <button type="button" onclick="closeGivingReceipt()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition">Close</button>
+                    <button id="receipt-close-button" type="button" onclick="closeGivingReceipt()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition">Close</button>
                 </div>
             </section>
         </div>
@@ -1113,34 +1109,33 @@ document.addEventListener('keydown', function (event) {
                         new Date(evt.event_date || Date.now()) >= new Date();
 
                     const statusBadge = isUpcoming
-                        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">Upcoming</span>'
-                        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-700 text-slate-300 border border-slate-600">Past</span>';
+                        ? '<span class="bm-admin-event-status is-upcoming px-2.5 py-0.5 rounded-full text-xs font-semibold border">Upcoming</span>'
+                        : '<span class="bm-admin-event-status is-past px-2.5 py-0.5 rounded-full text-xs font-semibold border">Past</span>';
 
                     eventsHtml += `
                         <div onclick="selectEventForRoster('${evt.id}', '${escapeHTML(evt.title)}', '${escapeHTML(eventDate)}', '${escapeHTML(churchName)}', ${attendeeCount})"
-                             class="bg-slate-900/80 border ${currentSelectedEventId === evt.id ? 'border-blue-500 ring-2 ring-blue-500/30 shadow-blue-500/10' : 'border-slate-700/80 hover:border-slate-600'} rounded-2xl p-5 shadow-lg cursor-pointer transition-all flex flex-col justify-between">
-                            <div>
-                                <div class="flex justify-between items-start gap-2 mb-2">
-                                    <h4 class="font-bold text-slate-100 text-base line-clamp-1">${escapeHTML(evt.title)}</h4>
+                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" aria-label="View roster for ${escapeHTML(evt.title)}">
+                            <div class="bm-admin-event-card-main">
+                                <div class="bm-admin-event-card-heading">
+                                    <h4 class="bm-admin-event-card-title">${escapeHTML(evt.title)}</h4>
                                     ${statusBadge}
                                 </div>
-                                <p class="text-xs text-slate-400 mb-1">
-                                    <i class="fas fa-calendar-alt text-blue-400 mr-1.5"></i>
-                                    ${escapeHTML(eventDate)}
+                                <p class="bm-admin-event-card-meta">
+                                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                                    <span>${escapeHTML(eventDate)}</span>
                                 </p>
-                                <p class="text-xs text-slate-400 mb-3">
-                                    <i class="fas fa-church text-indigo-400 mr-1.5"></i>
-                                    ${escapeHTML(churchName)}
+                                <p class="bm-admin-event-card-meta">
+                                    <i class="fas fa-church" aria-hidden="true"></i>
+                                    <span>${escapeHTML(churchName)}</span>
                                 </p>
                             </div>
-
-                            <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-xs font-semibold">
-                                <span class="text-slate-300 flex items-center gap-1.5">
-                                    <i class="fas fa-users text-blue-400"></i>
+                            <div class="bm-admin-event-card-footer">
+                                <span class="bm-admin-event-registered">
+                                    <i class="fas fa-users" aria-hidden="true"></i>
                                     ${attendeeCount} Registered
                                 </span>
-                                <span class="text-blue-400 hover:text-blue-300">
-                                    View Roster &rarr;
+                                <span class="bm-admin-event-roster-link">
+                                    View Roster <span aria-hidden="true">&rarr;</span>
                                 </span>
                             </div>
                         </div>
@@ -2504,28 +2499,65 @@ const church = churchDetails?.[0] || null;
             `;
         }
 
+        async function saveActiveChurchGpsCoordinates(latitude, longitude) {
+            const { data: sessionData, error: sessionError } = await window.sbClient.auth.getSession();
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) {
+                throw new Error('Your session has expired. Sign in again and retry.');
+            }
+
+            const response = await fetch('/api/pesapal-settings', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`,
+                    Accept: 'application/json'
+                },
+                body: JSON.stringify({
+                    action: 'update_location',
+                    church_id: activeDashboardChurchId,
+                    latitude,
+                    longitude
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) {
+                throw new Error(result.error || 'Unable to save church GPS coordinates.');
+            }
+
+            return result;
+        }
+
         async function updateLocation() {
             if (!activeDashboardChurchId) {
                 alert("Please select a church first.");
                 return;
             }
-            const lat = document.getElementById('lat').value;
-            const lng = document.getElementById('lng').value;
 
-            if (!lat || !lng) {
+            const latitudeValue = document.getElementById('lat').value.trim();
+            const longitudeValue = document.getElementById('lng').value.trim();
+            if (!latitudeValue || !longitudeValue) {
                 alert("Please enter both latitude and longitude.");
                 return;
             }
 
-            const { error } = await window.sbClient.from('churches').update({
-                latitude: parseFloat(lat),
-                longitude: parseFloat(lng)
-            }).eq('id', activeDashboardChurchId);
+            const latitude = Number(latitudeValue);
+            const longitude = Number(longitudeValue);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+                latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                alert("Please enter valid latitude and longitude coordinates.");
+                return;
+            }
 
-            if (error) {
-                alert("Error updating location: " + error.message);
-            } else {
+            try {
+                await saveActiveChurchGpsCoordinates(latitude, longitude);
                 showNotification("Church coordinates updated successfully!", "success");
+            } catch (error) {
+                console.error("Church location update failed:", error);
+                alert("Error updating location: " + (error.message || "Please retry."));
             }
         }
 
@@ -2534,36 +2566,36 @@ const church = churchDetails?.[0] || null;
                 alert("Please select a church first.");
                 return;
             }
+
             const status = document.getElementById('gps-status');
             if (!navigator.geolocation) {
                 alert("Geolocation is not supported by your browser.");
                 return;
             }
+
             status.innerText = "Detecting current position...";
-            navigator.geolocation.getCurrentPosition(async (pos) => {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                status.innerText = "Saving GPS coordinates...";
 
-                document.getElementById('lat').value = lat;
-                document.getElementById('lng').value = lng;
-
-                const { error } = await window.sbClient.from('churches').update({
-                    latitude: lat,
-                    longitude: lng
-                }).eq('id', activeDashboardChurchId);
-
-                if (error) {
-                    status.innerText = "Error saving GPS location.";
-                    alert("Error saving GPS location: " + error.message);
-                } else {
-                    status.innerText = `Saved! Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+                try {
+                    await saveActiveChurchGpsCoordinates(latitude, longitude);
+                    document.getElementById('lat').value = latitude;
+                    document.getElementById('lng').value = longitude;
+                    status.innerText = `Saved! Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
                     showNotification("GPS location saved successfully!", "success");
+                } catch (error) {
+                    console.error("GPS location save failed:", error);
+                    status.innerText = "Error saving GPS location.";
+                    alert("Error saving GPS location: " + (error.message || "Please retry."));
                 }
-            }, (err) => {
+            }, (error) => {
                 status.innerText = "Unable to retrieve your location.";
-                alert("Geolocation error: " + err.message);
-            });
+                alert("Geolocation error: " + error.message);
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
         }
+
         function toLocalAnnouncementDateTime(date) {
     const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return localDate.toISOString().slice(0, 16);
@@ -3321,11 +3353,49 @@ try {
                 const transactions = data || [];
 
                 if (transactions.length === 0) {
+                    window._financeReceivingChurchesById = Object.create(null);
                     tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500 text-sm">No recent transactions found.</td></tr>`;
                     return;
                 }
 
-                window._recentTransactions = transactions;
+                // Resolve the church name from each transaction's own church_id.
+                // Never use the signed-in administrator's generic "Assigned Church" label.
+                const transactionChurchIds = [...new Set(
+                    transactions
+                        .map(tx => String(tx.church_id || '').trim())
+                        .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+                )];
+
+                const receivingChurchesById = Object.create(null);
+                if (transactionChurchIds.length) {
+                    const { data: receivingChurches, error: churchLookupError } = await window.sbClient
+                        .from('churches')
+                        .select('id, name, logo_url')
+                        .in('id', transactionChurchIds);
+
+                    if (churchLookupError) {
+                        console.warn('Unable to resolve receiving church names for transaction receipts:', churchLookupError);
+                    } else {
+                        (receivingChurches || []).forEach(church => {
+                            const id = String(church.id || '').trim();
+                            const name = String(church.name || '').trim();
+                            if (id && name) receivingChurchesById[id] = {
+                                name,
+                                logo_url: String(church.logo_url || '').trim()
+                            };
+                        });
+                    }
+                }
+
+                window._financeReceivingChurchesById = receivingChurchesById;
+                window._recentTransactions = transactions.map(tx => {
+                    const receivingChurch = receivingChurchesById[String(tx.church_id || '').trim()] || {};
+                    return {
+                        ...tx,
+                        receiving_church_name: receivingChurch.name || '',
+                        receiving_church_logo_url: receivingChurch.logo_url || ''
+                    };
+                });
 
                 tbody.innerHTML = transactions.map((tx, index) => {
                     const dateStr = tx.created_at
@@ -3400,6 +3470,8 @@ try {
             if (element) element.textContent = String(value ?? '—') || '—';
         }
 
+        let receiptReturnFocus = null;
+
         function populateAndShowReceipt(tx) {
             if (!tx || typeof tx !== 'object') return;
 
@@ -3413,11 +3485,16 @@ try {
             const statusLabel = statusLabels[rawStatus] || 'Under review';
             const title = completed ? 'Official Giving Receipt' : 'Giving Transaction Record';
             const amount = formatReceiptAmount(tx.amount, tx.currency);
-            const churchNameNode = document.getElementById('admin-church-name');
-            const churchName = String(tx.church_name || tx.organization || churchNameNode?.textContent || '').trim();
-            const organization = churchName && !/^(loading|select church|—)$/i.test(churchName)
-                ? churchName
-                : 'BelieversMeet Church';
+            const transactionChurchId = String(tx.church_id || '').trim();
+            const mappedReceivingChurch = window._financeReceivingChurchesById?.[transactionChurchId] || {};
+            const mappedChurchName = String(
+                tx.receiving_church_name || mappedReceivingChurch.name || ''
+            ).trim();
+
+            // The receipt must identify the destination recorded on this transaction.
+            // If its church name could not be resolved, say so explicitly instead of
+            // printing a misleading administrator-assignment label.
+            const receivingChurchName = mappedChurchName || 'Receiving church name unavailable';
 
             setReceiptValue('receipt-title', title);
             setReceiptValue('receipt-amount', amount);
@@ -3427,17 +3504,52 @@ try {
             setReceiptValue('receipt-method', tx.payment_method || 'Not specified');
             setReceiptValue('receipt-ref-id', tx.merchant_reference || tx.pesapal_tracking_id || tx.id || 'Unavailable');
             setReceiptValue('receipt-date', tx.created_at ? new Date(tx.created_at).toLocaleString() : 'Date unavailable');
-            setReceiptValue('receipt-org', organization);
+            setReceiptValue('receipt-org', receivingChurchName);
+            setReceiptValue('receipt-brand-name', mappedChurchName || 'Receiving church');
+
+            const receiptLogo = document.getElementById('receipt-church-logo');
+            const receiptLogoFallback = document.getElementById('receipt-brand-fallback');
+            const logoValue = String(tx.receiving_church_logo_url || mappedReceivingChurch.logo_url || '').trim();
+            let verifiedLogoUrl = '';
+            try {
+                const parsedLogoUrl = new URL(logoValue);
+                if (parsedLogoUrl.protocol === 'https:' && !parsedLogoUrl.username && !parsedLogoUrl.password) {
+                    verifiedLogoUrl = parsedLogoUrl.toString();
+                }
+            } catch (_) {}
+
+            if (receiptLogo && receiptLogoFallback) {
+                if (verifiedLogoUrl) {
+                    receiptLogo.src = verifiedLogoUrl;
+                    receiptLogo.classList.remove('hidden');
+                    receiptLogoFallback.classList.add('hidden');
+                    receiptLogo.onerror = () => {
+                        receiptLogo.classList.add('hidden');
+                        receiptLogoFallback.classList.remove('hidden');
+                    };
+                } else {
+                    receiptLogo.removeAttribute('src');
+                    receiptLogo.classList.add('hidden');
+                    receiptLogoFallback.textContent = mappedChurchName
+                        ? mappedChurchName.trim().split(/\\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
+                        : 'CH';
+                    receiptLogoFallback.classList.remove('hidden');
+                }
+            }
             setReceiptValue('receipt-status-text', statusLabel);
             setReceiptValue('receipt-amount-label', completed ? 'Amount received' : 'Transaction amount');
             setReceiptValue('receipt-footer-message', completed ? 'Thank you for your generosity.' : 'This transaction record is not proof of a completed donation.');
 
             const note = document.getElementById('receipt-note');
             if (note) {
-                note.textContent = completed
+                const statusNotice = completed
                     ? 'Payment status is recorded as completed.'
                     : `This is a transaction record only. The payment is ${statusLabel.toLowerCase()} and must not be treated as a completed donation receipt.`;
-                note.classList.toggle('hidden', completed);
+                const churchNotice = receivingChurchName === 'Receiving church name unavailable'
+                    ? `The transaction is linked to receiving church ID ${transactionChurchId || 'not recorded'}, but its registered name could not be verified. Refresh the finance records before issuing this document.`
+                    : '';
+                note.textContent = [statusNotice, churchNotice].filter(Boolean).join(' ');
+                note.classList.toggle('hidden', completed && !churchNotice);
             }
 
             const badge = document.getElementById('receipt-badge');
@@ -3452,13 +3564,36 @@ try {
             if (statusText) statusText.className = `text-right font-bold ${completed ? 'text-emerald-700' : 'text-amber-800'}`;
 
             const modalContainer = document.getElementById('receipt-modal');
-            if (modalContainer) modalContainer.classList.remove('hidden');
+            if (modalContainer) {
+                receiptReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                modalContainer.classList.remove('hidden');
+                modalContainer.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('bm-receipt-open');
+                window.requestAnimationFrame(() => {
+                    document.getElementById('receipt-close-button')?.focus({ preventScroll: true });
+                });
+            }
         }
 
         function closeGivingReceipt() {
             const modal = document.getElementById('receipt-modal');
-            if (modal) modal.classList.add('hidden');
+            if (!modal || modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('bm-receipt-open');
+            if (receiptReturnFocus?.isConnected) {
+                receiptReturnFocus.focus({ preventScroll: true });
+            }
+            receiptReturnFocus = null;
         }
+
+        document.addEventListener('keydown', (event) => {
+            const modal = document.getElementById('receipt-modal');
+            if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                event.preventDefault();
+                closeGivingReceipt();
+            }
+        });
 
         function printGivingReceipt() {
             const modal = document.getElementById('receipt-modal');
@@ -4474,7 +4609,7 @@ function renderVolunteerList(signups, container) {
         initPage();
     </script>
     <script src="js/admin-events.js"></script>
-    <script src="js/church-branding.js"></script>
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
     <script src="js/notifications.js"></script>
 <script src="js/go-back.js"></script>
 </body>

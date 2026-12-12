@@ -420,51 +420,94 @@
         return Number(count || 0);
     }
 
-    async function calculatePostedMonthTotals(accounts, settings) {
+    async function calculatePostedMonthTotals(settings) {
         const churchDates = churchToday(settings?.timezone_name);
         const startDate = churchDates.monthStart;
         const endDate = churchDates.iso;
+        const pageSize = 500;
+        const journalIds = [];
 
-        const journalResult = await state.client
-            .from('accounting_journals')
-            .select('id')
-            .eq('church_id', state.churchId)
-            .eq('status', 'posted')
-            .gte('journal_date', startDate)
-            .lte('journal_date', endDate)
-            .limit(5000);
+        // Page journal headers instead of applying a fixed limit. A large church
+        // must not have its dashboard totals silently truncated at 5,000 rows
+        // (or the project's PostgREST max-row setting).
+        for (let offset = 0; ; offset += pageSize) {
+            const page = await state.client
+                .from('accounting_journals')
+                .select('id')
+                .eq('church_id', state.churchId)
+                .eq('status', 'posted')
+                .gte('journal_date', startDate)
+                .lte('journal_date', endDate)
+                .order('journal_date', { ascending: true })
+                .order('id', { ascending: true })
+                .range(offset, offset + pageSize - 1);
 
-        if (journalResult.error) {
-            state.errors.push(`Posted journals: ${journalResult.error.message}`);
+            if (page.error) {
+                state.errors.push('Posted journals: ' + page.error.message);
+                return { income: null, expenses: null };
+            }
+
+            const rows = page.data || [];
+            journalIds.push(...rows.map((row) => row.id).filter(Boolean));
+            if (rows.length < pageSize) break;
+        }
+
+        if (!journalIds.length) {
+            return {
+                income: 0,
+                expenses: 0,
+                startDate,
+                endDate,
+                currency: settings?.functional_currency || null
+            };
+        }
+
+        // Build the complete active-account lookup independently of the
+        // dashboard's display limit, so account 501+ is not omitted from totals.
+        const accountMap = new Map();
+        for (let offset = 0; ; offset += pageSize) {
+            const page = await state.client
+                .from('accounting_accounts')
+                .select('id, account_type, normal_balance')
+                .eq('church_id', state.churchId)
+                .eq('is_active', true)
+                .order('account_code', { ascending: true })
+                .order('id', { ascending: true })
+                .range(offset, offset + pageSize - 1);
+
+            if (page.error) {
+                state.errors.push('Account metadata for posted totals: ' + page.error.message);
+                return { income: null, expenses: null };
+            }
+
+            const rows = page.data || [];
+            rows.forEach((account) => accountMap.set(account.id, account));
+            if (rows.length < pageSize) break;
+        }
+
+        if (!accountMap.size) {
+            state.errors.push('Income/expense totals: no active account records were returned.');
             return { income: null, expenses: null };
         }
 
-        const journalIds = (journalResult.data || []).map((row) => row.id).filter(Boolean);
-        if (!journalIds.length) return { income: 0, expenses: 0 };
-        if (!accounts.length) {
-            state.errors.push('Income/expense totals: no account records are visible to this user.');
-            return { income: null, expenses: null };
-        }
-
-        const accountMap = new Map(accounts.map((account) => [account.id, account]));
         let income = 0;
         let expenses = 0;
 
         // Keep each IN request modest; large churches may have many journals.
         for (let offset = 0; offset < journalIds.length; offset += 100) {
             const batch = journalIds.slice(offset, offset + 100);
-            const { data: lines, error } = await state.client
+            const result = await state.client
                 .from('accounting_journal_lines')
                 .select('journal_id, account_id, debit_amount, credit_amount')
                 .eq('church_id', state.churchId)
                 .in('journal_id', batch);
 
-            if (error) {
-                state.errors.push(`Posted journal lines: ${error.message}`);
+            if (result.error) {
+                state.errors.push('Posted journal lines: ' + result.error.message);
                 return { income: null, expenses: null };
             }
 
-            for (const line of lines || []) {
+            for (const line of result.data || []) {
                 const account = accountMap.get(line.account_id);
                 if (!account) continue;
                 const debit = Number(line.debit_amount || 0);
@@ -478,11 +521,13 @@
         }
 
         return {
-            income: Math.max(0, income),
-            expenses: Math.max(0, expenses),
+            // Keep net contra-account movements visible; clamping a net negative
+            // income/expense result to zero would hide real posted activity.
+            income,
+            expenses,
             startDate,
             endDate,
-            currency: settings?.functional_currency || 'UGX'
+            currency: settings?.functional_currency || null
         };
     }
 
@@ -752,7 +797,7 @@
 
             // Posted ledger totals require both journal and account read access.
             const totals = canReadLedger
-                ? await calculatePostedMonthTotals(state.accounts, state.settings)
+                ? await calculatePostedMonthTotals(state.settings)
                 : { income: null, expenses: null };
 
             renderActivity(totals, currency);

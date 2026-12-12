@@ -7,11 +7,14 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'groups.html'), 'utf8');
 
-test('Small Groups creation exposes the full group setup without adding schema fields', () => {
+test('Small Groups creation assigns leaders and Group Admins from church members', () => {
   assert.match(html, /id="group-name-input"[^>]*required/);
   assert.match(html, /id="group-location-input"/);
   assert.match(html, /id="group-meeting-time-input"/);
-  assert.match(html, /id="group-leader-input"/);
+  assert.match(html, /<select id="group-leader-input" required/);
+  assert.match(html, /<select id="group-admin-input" required/);
+  assert.match(html, /<select id="edit-group-leader" required/);
+  assert.match(html, /<select id="edit-group-admin" required/);
   assert.match(html, /id="group-join-policy"/);
   assert.match(html, /value="approval" selected/);
   assert.match(html, /value="open"/);
@@ -26,7 +29,9 @@ test('Small Groups creation exposes the full group setup without adding schema f
   assert.match(createHandler, /const newGroup = \{ name: groupName, church_id: churchId, location: location \|\| null \}/);
   assert.match(createHandler, /\.from\('groups'\)[\s\S]*?\.insert\(\[newGroup\]\)[\s\S]*?\.select\('id'\)/);
   assert.match(createHandler, /meeting_time: meetingTime \|\| null/);
-  assert.match(createHandler, /leader_name: leaderName \|\| null/);
+  assert.match(createHandler, /leader_user_id: leaderUserId/);
+  assert.match(createHandler, /group_admin_user_id: groupAdminUserId/);
+  assert.match(html, /get_church_group_members/);
   assert.match(createHandler, /allow_instant_join: joinPolicy === 'open'/);
   assert.match(createHandler, /\.update\(groupDetails\)/);
   assert.match(createHandler, /\.delete\(\)/);
@@ -35,7 +40,7 @@ test('Small Groups creation exposes the full group setup without adding schema f
 
 test('Small Groups controls remain protected by the database group-management check', () => {
   assert.match(html, /rpc\('can_manage_church_content'/);
-  assert.match(html, /canManageChurchGroups = !error && canManageResult === true/);
+  assert.match(html, /canManageChurchGroups = !permissionResult\.error && permissionResult\.data === true/);
   assert.match(html, /if \(!canManageChurchGroups\)/);
   assert.match(html, /group-creation-form/);
 });

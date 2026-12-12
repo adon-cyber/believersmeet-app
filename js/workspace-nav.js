@@ -232,12 +232,11 @@ if (canManageLeadershipRouting) {
                             id="bm-workspace-sidebar-toggle" aria-label="Toggle navigation" aria-expanded="true" title="Hide navigation">
                         <i class="fas fa-bars" aria-hidden="true"></i>
                     </button>
-                    <a class="bm-workspace-brand" href="feed.html" aria-label="BelieversMeet home">
+                    <a class="bm-workspace-brand" href="feed.html" aria-label="Open church workspace">
                         <span class="bm-workspace-brand-mark">
-                            <img id="church-logo-img" data-bm-church-logo src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
-                            <span id="church-logo-placeholder" class="bm-workspace-logo-fallback" aria-hidden="true">BM</span>
+                            <img class="bm-platform-logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
                         </span>
-                        <span>BelieversMeet</span>
+                        <span data-bm-church-name>BelieversMeet</span>
                     </a>
                 </div>
 
