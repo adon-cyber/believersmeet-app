@@ -134,6 +134,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
 
+    const password =
+      typeof body.password === "string" ? body.password : "";
+
     const joinCode =
       typeof body.joinCode === "string" ? body.joinCode.trim() : "";
 
@@ -150,6 +153,25 @@ Deno.serve(async (request: Request): Promise<Response> => {
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
       return jsonResponse(origin, { error: "Enter a valid email address." }, 400);
+    }
+
+    const passwordChecks = [
+      password.length === 8,
+      /[a-z]/.test(password),
+      /[A-Z]/.test(password),
+      /[0-9]/.test(password),
+      /[^A-Za-z0-9]/.test(password),
+    ];
+
+    if (!passwordChecks.every(Boolean)) {
+      return jsonResponse(
+        origin,
+        {
+          error:
+            "Your password must be exactly 8 characters and include uppercase, lowercase, a number, and a special character.",
+        },
+        400,
+      );
     }
 
     if (joinCode.length < 3 || joinCode.length > 64) {
@@ -224,15 +246,33 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    // This endpoint only validates the join code and rate-limits signup attempts.
-    // The browser then calls Supabase Auth signUp() with the publishable key.
-    // Auth owns account creation and sends the signup confirmation email; never
-    // create an email-confirmed account through the service-role Admin API here.
-    return jsonResponse(
-      origin,
-      { success: true, emailVerificationRequired: true },
-      200,
-    );
+    // The approved church join code is the membership security check.
+    // Create the ordinary member account as confirmed so this flow does not require
+    // an email confirmation step. This privileged operation stays server-side.
+    const { data: created, error: createError } =
+      await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName,
+        },
+      });
+
+    if (createError || !created.user) {
+      // Do not disclose whether an email address already has an account.
+      console.warn("Member account creation was not completed.");
+      return jsonResponse(
+        origin,
+        {
+          error:
+            "Unable to create this account. If you already have an account, please sign in instead.",
+        },
+        409,
+      );
+    }
+
+    return jsonResponse(origin, { success: true }, 201);
   } catch (error) {
     console.error("Member signup failed:", error);
     return jsonResponse(
