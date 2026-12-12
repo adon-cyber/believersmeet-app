@@ -273,6 +273,11 @@ test('Group-chat identity separates Church Admin personal identity from church b
     assert.match(group, /bm-chat-person-avatar/);
     assert.match(group, /function refreshGroupIdentityGate\(\)/);
     assert.match(group, /groupIdentityReady/);
+    assert.match(group, /let groupIdentityReady = false;/, 'composer starts locked until the authorized roster has loaded');
+    assert.match(group, /id="message-input"[^>]*disabled/);
+    assert.match(group, /id="send-btn"[^>]*disabled/);
+    assert.match(group, /const canCompose = groupChatReady && groupIdentityReady/);
+    assert.match(group, /if \(!groupChatReady\)/, 'text send handler must not run before group authorization completes');
     assert.match(group, /message-input/);
     assert.match(group, /profile\.html#chat-identity-settings/);
     assert.match(group, /sendGroupAttachment/);
