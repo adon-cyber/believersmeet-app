@@ -431,7 +431,7 @@ function renderUsersTable(users) {
         const roleControls = isProtectedAccount
             ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800"><i class="fas fa-lock" aria-hidden="true"></i> Protected</span>`
             : `
-                <select id="role-select-${escapeHTML(user.id)}" aria-label="Assign role for ${escapeHTML(user.full_name || user.email || 'user')}" class="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <select id="role-select-${escapeHTML(user.id)}" data-current-role="${escapeHTML(currentRole)}" aria-label="Assign role for ${escapeHTML(user.full_name || user.email || 'user')}" onchange="toggleUserRoleUpdate('${escapeHTML(user.id)}', this.value)" class="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     ${legacyRoleOption}
                     <option value="member" ${currentRole === 'member' ? 'selected' : ''}>Member</option>
                     <option value="pastor" ${currentRole === 'pastor' ? 'selected' : ''}>Pastor</option>
@@ -439,7 +439,7 @@ function renderUsersTable(users) {
                     <option value="finance" ${currentRole === 'finance' ? 'selected' : ''}>Finance</option>
                     <option value="church_admin" ${currentRole === 'church_admin' ? 'selected' : ''}>Church Admin</option>
                 </select>
-                <button type="button" onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>`;
+                <button id="role-update-btn-${escapeHTML(user.id)}" type="button" disabled onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>`;
         const deletionState = `<button type="button" disabled aria-label="Account deletion unavailable" title="Account deletion is disabled until a secure Auth-user deletion workflow with audit logging is implemented" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed"><i class="fas fa-lock" aria-hidden="true"></i><span>Unavailable</span></button>`;
 
         return `
@@ -500,12 +500,26 @@ function filterAndRenderUsers(query) {
 }
 
 
+function toggleUserRoleUpdate(userId, selectedRole) {
+    const select = document.getElementById(`role-select-${userId}`);
+    const button = document.getElementById(`role-update-btn-${userId}`);
+    if (!select || !button) return;
+
+    const assignableRoles = ['member', 'pastor', 'deacon', 'finance', 'church_admin'];
+    const changed = String(selectedRole || '') !== String(select.dataset.currentRole || '');
+    button.disabled = !assignableRoles.includes(selectedRole) || !changed;
+}
+
 async function updateUserRole(userId) {
     const selectEl = document.getElementById(`role-select-${userId}`);
     if (!selectEl) return;
 
     const newRole = selectEl.value;
-    console.log("ROLE VALUE BEING SENT:", JSON.stringify(newRole));
+    const assignableRoles = new Set(['member', 'pastor', 'deacon', 'finance', 'church_admin']);
+    if (!assignableRoles.has(newRole) || newRole === selectEl.dataset.currentRole) {
+        showNotification('Choose a supported role that is different from the current role.', 'error');
+        return;
+    }
 
     if (!confirm(`Are you sure you want to update this user's role to "${newRole}"?`)) {
         return;
