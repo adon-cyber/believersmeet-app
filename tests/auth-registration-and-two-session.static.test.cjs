@@ -125,6 +125,23 @@ test('Church registration and login inline JavaScript parse', () => {
     }
 });
 
+test('Church registration pending-success renderer uses valid nested DOM selectors', () => {
+    const html = read('register-church.html');
+    const start = html.indexOf('function showPendingSuccess(');
+    const end = html.indexOf('function validateApplicationDocument', start);
+    assert.ok(start >= 0 && end > start, 'pending-success renderer must exist');
+    const renderer = html.slice(start, end);
+
+    assert.match(renderer, /const successScreen = \$\('success-screen'\)/);
+    assert.match(renderer, /successScreen\.querySelector\('h3'\)/);
+    assert.match(renderer, /successScreen\.querySelector\('div > p'\)/);
+    assert.match(renderer, /successScreen\.querySelector\('\.bg-amber-50'\)/);
+    assert.match(renderer, /successScreen\.querySelector\('\.bg-indigo-50'\)/);
+    assert.doesNotMatch(renderer, /\$\(['"]success-screen[ .#:[>]/);
+    assert.match(renderer, /display-join-code/);
+    assert.match(renderer, /check-status-link/);
+});
+
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
     const html = read('register-church.html');
     const start = html.indexOf('function showEmailVerification(email)');
