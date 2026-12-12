@@ -271,6 +271,12 @@ test('Group-chat identity separates Church Admin personal identity from church b
     assert.match(group, /createSignedUrl\(member\.chat_avatar_path, 3600\)/);
     assert.match(group, /member\.role/);
     assert.match(group, /bm-chat-person-avatar/);
+    assert.match(group, /function refreshGroupIdentityGate\(\)/);
+    assert.match(group, /groupIdentityReady/);
+    assert.match(group, /message-input/);
+    assert.match(group, /profile\.html#chat-identity-settings/);
+    assert.match(group, /sendGroupAttachment/);
+    assert.match(group, /sendGroupVoiceMessage/);
 
     assert.match(profile, /id="chat-identity-form"/);
     assert.match(profile, /rpc\('get_my_chat_identity'\)/);
