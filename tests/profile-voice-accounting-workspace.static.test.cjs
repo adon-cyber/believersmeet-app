@@ -259,12 +259,119 @@ test('Messaging UI has a consistent responsive composer, bubbles and attachment 
     assert.match(css, /@media \(max-width: 767px\)/);
 });
 
+test('Group-chat identity separates Church Admin personal identity from church branding and includes group creators', () => {
+    const profile = read('profile.html');
+    const group = read('group-chat.html');
+    const baseMigration = read('supabase/migrations/20261212143812_private_chat_identity_and_message_replies.sql');
+    const photoFix = read('supabase/migrations/20261212144455_fix_private_chat_identity_photo_validation_and_read_scope.sql');
+    const rosterFix = read('supabase/migrations/20261212145131_include_group_creators_and_leaders_in_chat_identity_roster.sql');
+
+    assert.match(group, /rpc\('get_group_member_roster_v2'/);
+    assert.match(group, /from\('chat-identity-photos'\)/);
+    assert.match(group, /createSignedUrl\(member\.chat_avatar_path, 3600\)/);
+    assert.match(group, /member\.role/);
+    assert.match(group, /bm-chat-person-avatar/);
+
+    assert.match(profile, /id="chat-identity-form"/);
+    assert.match(profile, /rpc\('get_my_chat_identity'\)/);
+    assert.match(profile, /rpc\('update_my_chat_identity'/);
+    assert.match(profile, /does not change your public profile, church name, church logo or event passes/i);
+    assert.match(profile, /Required for your first personal chat identity/);
+
+    assert.match(baseMigration, /CREATE TABLE IF NOT EXISTS private\.chat_identities/);
+    assert.match(baseMigration, /'chat-identity-photos'[\s\S]*?false[\s\S]*?2097152/);
+    assert.match(baseMigration, /p\.role='church_admin'[\s\S]*?ci\.display_name/);
+    assert.match(baseMigration, /reply_to_message_id uuid/);
+    assert.match(baseMigration, /messages_validate_reply_scope/);
+    assert.match(photoFix, /chat-identity-\[A-Za-z0-9-\]\+\[\.\]\(jpg\|png\|webp\)/);
+    assert.match(photoFix, /owner_membership|owner_profile/);
+    assert.match(rosterFix, /VALUES \(g\.created_by\),\(g\.leader_user_id\),\(g\.group_admin_user_id\)/);
+    assert.match(rosterFix, /owner_profile\.id IN \(g\.created_by,g\.leader_user_id,g\.group_admin_user_id\)/);
+});
+
+test('Message replies are rendered and persisted for text, voice and file messages in the same conversation', () => {
+    const direct = read('chat.html');
+    const group = read('group-chat.html');
+    const css = read('css/chat-messaging.css');
+    const replyBase = read('supabase/migrations/20261212143812_private_chat_identity_and_message_replies.sql');
+    const replyFix = read('supabase/migrations/20261212145206_allow_reversed_direct_conversation_reply_scope.sql');
+
+    assert.match(direct, /id="direct-reply-preview"/);
+    assert.match(direct, /function setDirectReplyTarget\(messageId\)/);
+    assert.match(direct, /reply_to_message_id: directReplyTarget\?\.id \|\| null/);
+    assert.match(direct, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(direct, /replyToMessageId: directReplyTarget\?\.id \|\| null/);
+    assert.match(direct, /reply_to_message_id: context\.replyToMessageId \|\| null/);
+
+    assert.match(group, /id="group-reply-preview"/);
+    assert.match(group, /function setGroupReplyTarget\(messageId\)/);
+    assert.match(group, /reply_to_message_id: groupReplyTarget\?\.id \|\| null/);
+    assert.match(group, /reply_to_message_id: context\.replyToMessageId \|\| null/);
+    assert.match(group, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(group, /reply_html|replyHtml/);
+    assert.match(css, /\.bm-chat-reply-preview/);
+    assert.match(css, /\.bm-chat-inline-reply/);
+    assert.match(css, /\.bm-chat-reply-button/);
+
+    assert.match(replyBase, /FOREIGN KEY\(reply_to_message_id\) REFERENCES public\.messages\(id\)/);
+    assert.match(replyBase, /v_parent\.group_id IS DISTINCT FROM NEW\.group_id/);
+    assert.match(replyFix, /v_parent\.sender_id=NEW\.receiver_id/);
+    assert.match(replyFix, /COALESCE\(v_parent\.department,'general'\)/);
+    assert.doesNotMatch(replyFix, /COALESCE\(v_parent\.recipient_id,v_parent\.receiver_id\)/);
+});
+
+test('Super Admin can manage platform announcements with an audit reason and read role history', () => {
+    const html = read('super-admin.html');
+    const script = read('js/super-admin.js');
+    const migration = read('supabase/migrations/20261212144638_secure_super_admin_announcement_management_and_audit.sql');
+    const audienceFix = read('supabase/migrations/20261212144936_reject_null_super_admin_announcement_audiences.sql');
+    const feed = read('js/feed.js');
+
+    assert.match(html, /Feed → Official Announcements & Church Bulletins/);
+    assert.match(html, /id="platform-announcements-tbody"/);
+    assert.match(html, /id="super-admin-role-audit-tbody"/);
+    assert.match(html, /id="platform-announcement-audit-tbody"/);
+    assert.match(html, /id="broadcast-announcement-id"/);
+    assert.match(html, /id="broadcast-pinned"/);
+    assert.match(html, /#super-admin-audit-section/);
+
+    assert.match(script, /rpc\('super_admin_create_platform_announcement'/);
+    assert.match(script, /rpc\('super_admin_update_platform_announcement'/);
+    assert.match(script, /rpc\('super_admin_expire_platform_announcement'/);
+    assert.match(script, /rpc\('super_admin_delete_platform_announcement'/);
+    assert.match(script, /rpc\('super_admin_list_platform_announcements'/);
+    assert.match(script, /rpc\('super_admin_list_platform_announcement_audit'/);
+    assert.match(script, /rpc\('super_admin_list_role_audit_log'/);
+    assert.match(script, /function loadPlatformAnnouncements\(\)/);
+    assert.match(script, /function loadSuperAdminRoleAudit\(\)/);
+    assert.match(script, /function loadPlatformAnnouncementAudit\(\)/);
+    assert.doesNotMatch(script, /from\('announcements'\)\s*\.insert\(/,
+        'new broadcasts must use the Super Admin-only audited RPC');
+    assert.match(script, /Account deletion is temporarily disabled/);
+
+    assert.match(migration, /CREATE TABLE IF NOT EXISTS private\.platform_announcement_audit_log/);
+    assert.match(migration, /ALTER TABLE private\.platform_announcement_audit_log ENABLE ROW LEVEL SECURITY/);
+    assert.match(migration, /church_id IS NULL/);
+    assert.match(migration, /public\.is_super_admin\(\)/);
+    assert.match(migration, /before_data/);
+    assert.match(migration, /after_data/);
+    assert.match(migration, /p_reason/);
+    assert.match(audienceFix, /p_target_type IS NULL OR p_target_type NOT IN/);
+
+    assert.match(feed, /async function loadAnnouncements\(\)/);
+    assert.match(feed, /from\('announcements'\)/);
+    assert.match(feed, /starts_at/);
+    assert.match(feed, /expires_at/);
+    assert.match(feed, /church_id/);
+});
+
 test('Voice, direct-chat and group-chat JavaScript parse without syntax errors', () => {
     for (const file of [
         'js/voice-message-recorder.js',
         'profile.html',
         'chat.html',
-        'group-chat.html'
+        'group-chat.html',
+        'js/super-admin.js'
     ]) {
         const content = read(file);
         const scripts = file.endsWith('.html')
