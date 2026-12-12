@@ -42,7 +42,7 @@
         return MARKER + JSON.stringify({
             version: 1,
             path: String(path),
-            duration: Math.max(1, Math.min(MAX_DURATION_SECONDS, Math.round(Number(duration) || 1)),
+            duration: Math.max(1, Math.min(MAX_DURATION_SECONDS, Math.round(Number(duration) || 1))),
             mime: baseMimeType(mime)
         });
     }
