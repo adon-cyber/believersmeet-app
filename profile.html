@@ -127,7 +127,7 @@ document.addEventListener('keydown', function (event) {
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
                     <i class="fas fa-user-circle"></i> <span id="profile-page-heading">My Profile</span>
                 </h1>
-                <p class="text-blue-100 mt-1 text-sm sm:text-base">Manage your account information, church membership, and preferences.</p>
+                <p class="text-blue-100 mt-1 text-sm sm:text-base">Manage your personal profile, connect with believers across churches, and control your account identity.</p>
             </div>
         </div>
 
@@ -211,7 +211,7 @@ document.addEventListener('keydown', function (event) {
                         <span class="flex items-center gap-2"><i class="fas fa-user-clock text-blue-600"></i> Pending Requests</span>
                         <span id="pending-count-badge" class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-full">0</span>
                     </h2>
-                    <p class="text-xs text-gray-500 mb-4">Manage incoming connection requests from fellow believers.</p>
+                    <p class="text-xs text-gray-500 mb-4">Accept or decline requests from members in your church and other approved churches.</p>
                     <div id="pending-requests-container" class="space-y-3">
                         <p class="text-xs text-gray-400 italic text-center py-4">Checking for pending requests...</p>
                     </div>
@@ -230,7 +230,7 @@ document.addEventListener('keydown', function (event) {
                             <i class="fas fa-church"></i> Fellow Church Members <span id="count-fellow" class="ml-1 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full">0</span>
                         </button>
                         <button id="tab-other" onclick="switchDirectoryTab('other')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-globe"></i> Other Churches / Members <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                            <i class="fas fa-globe"></i> Other Churches <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
                         </button>
                     </div>
                     
@@ -238,7 +238,7 @@ document.addEventListener('keydown', function (event) {
                         <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                             <i class="fas fa-search"></i>
                         </span>
-                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search members by name or cell group..." autocomplete="off">
+                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search by member or church name..." autocomplete="off">
                     </div>
                     
                     <div id="directory-container" class="space-y-4">
@@ -411,133 +411,109 @@ document.addEventListener('keydown', function (event) {
         async function fetchPendingRequests() {
             const container = document.getElementById('pending-requests-container');
             const badge = document.getElementById('pending-count-badge');
-            
-            try {
-                const { data: requests, error } = await window.sbClient
-                    .from('connections')
-                    .select('id, requester_id, recipient_id, status, created_at, profiles:profiles!connections_requester_id_fkey(id, full_name, avatar_url, home_cell)')
-                    .eq('recipient_id', loggedInUser.id)
-                    .eq('status', 'pending')
-                    .order('created_at', { ascending: false });
+            const allMembers = [...fellowMembersDataset, ...otherMembersDataset];
+            const incoming = allMembers.filter(member =>
+                member.connection_status === 'pending' &&
+                member.connection_requester_id === member.id &&
+                Boolean(member.connection_id)
+            );
 
-                if (error) {
-                    // Fallback if foreign key reference query format needs adjustment
-                    console.warn("Retrying query without explicit constraint name:", error.message);
-                    const fallbackRes = await window.sbClient
-                        .from('connections')
-                        .select('id, requester_id, recipient_id, status, created_at, profiles:requester_id(id, full_name, avatar_url, home_cell)')
-                        .eq('recipient_id', loggedInUser.id)
-                        .eq('status', 'pending');
-                    
-                    if (fallbackRes.error) throw fallbackRes.error;
-                    processPendingRequestsList(fallbackRes.data || [], container, badge);
-                    return;
-                }
-
-                processPendingRequestsList(requests || [], container, badge);
-            } catch (err) {
-                console.error("Error fetching pending requests:", err);
-                container.innerHTML = `<p class="text-xs text-red-500 text-center py-2">Failed to load requests.</p>`;
-            }
-        }
-
-        function processPendingRequestsList(requests, container, badge) {
-            badge.innerText = requests.length;
-
-            if (requests.length === 0) {
+            badge.textContent = String(incoming.length);
+            if (!incoming.length) {
                 container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
                 return;
             }
 
-            container.innerHTML = requests.map(req => {
-                const sender = req.profiles || {};
+            container.innerHTML = incoming.map(sender => {
                 const name = escapeHTML(sender.full_name || 'Believer');
-                const avatar = sender.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff`;
-                const cell = sender.home_cell ? `<span class="text-[10px] text-gray-500 block">🏡 ${escapeHTML(sender.home_cell)}</span>` : '';
-
+                const churchName = escapeHTML(sender.churches?.name || 'Approved church member');
+                const avatar = safeDirectoryImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
                 return `
-                    <div id="request-card-${req.id}" class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 hover:border-blue-200 transition-all">
-                        <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='member-profile.html?id=${sender.id}'">
-                            <img src="${avatar}" class="w-10 h-10 rounded-full object-cover border border-blue-200 flex-shrink-0" alt="${name}">
-                            <div>
-                                <h4 class="text-xs font-bold text-gray-900 hover:text-blue-600 transition">${name}</h4>
-                                ${cell}
-                            </div>
+                    <article id="request-card-${sender.connection_id}" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-200 transition">
+                        <a href="member-profile.html?id=${sender.id}" class="flex min-w-0 items-center gap-3 text-inherit no-underline">
+                            <img src="${escapeHTML(avatar)}" class="h-11 w-11 rounded-full object-cover border border-slate-200 bg-white" alt="${name}" loading="lazy">
+                            <span class="min-w-0">
+                                <strong class="block truncate text-sm font-bold text-slate-900">${name}</strong>
+                                <span class="block truncate text-xs text-slate-500">${churchName}</span>
+                            </span>
+                        </a>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" onclick="acceptRequest('${sender.connection_id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">Accept</button>
+                            <button type="button" onclick="declineRequest('${sender.connection_id}')" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-red-200 hover:text-red-700">Decline</button>
                         </div>
-                        <div class="flex items-center gap-1.5 flex-shrink-0">
-                            <button onclick="acceptRequest('${req.id}')" title="Accept Request" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold shadow-sm transition flex items-center gap-1">
-                                <i class="fas fa-check"></i> Accept
-                            </button>
-                            <button onclick="declineRequest('${req.id}')" title="Decline Request" class="px-3 py-1.5 bg-gray-200 hover:bg-red-600 hover:text-white text-gray-700 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fas fa-times"></i> Decline
-                            </button>
-                        </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
         }
 
+        async function refreshConnectionViews() {
+            await fetchDirectoryRecords();
+            await fetchPendingRequests();
+        }
+
+        async function sendConnectionRequest(recipientId) {
+            if (!recipientId || recipientId === loggedInUser?.id) return;
+            const button = document.querySelector(`[data-connect-user="${recipientId}"]`);
+            if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+            try {
+                const { data, error } = await window.sbClient.rpc('request_connection', {
+                    p_recipient_id: recipientId
+                });
+                if (error) throw error;
+                if (data?.status === 'accepted') {
+                    showSuccessToast('You are already connected.');
+                } else if (data?.request_sent === true) {
+                    showSuccessToast(data?.resent ? 'Connection request sent again.' : 'Connection request sent.');
+                } else if (data?.status === 'pending') {
+                    showSuccessToast('A connection request is already pending.');
+                } else {
+                    showSuccessToast('This connection request is not available.');
+                }
+                await refreshConnectionViews();
+            } catch (error) {
+                alert(error?.message || 'The connection request could not be sent.');
+                if (button) { button.disabled = false; button.textContent = 'Connect'; }
+            }
+        }
+
         async function acceptRequest(requestId) {
             try {
-                const { data, error } = await window.sbClient.rpc(
-                    'respond_to_connection',
-                    {
-                        p_connection_id: requestId,
-                        p_response: 'accepted'
-                    }
-                );
-
+                const { data, error } = await window.sbClient.rpc('respond_to_connection', {
+                    p_connection_id: requestId,
+                    p_response: 'accepted'
+                });
                 if (error) throw error;
-                if (data?.status !== 'accepted') {
-                    throw new Error('The connection request was not accepted.');
-                }
-
-                showSuccessToast("Praise God! Connection request accepted.");
-                const card = document.getElementById(`request-card-${requestId}`);
-                if (card) card.remove();
-
-                // Update badge count
-                const badge = document.getElementById('pending-count-badge');
-                const currentCount = parseInt(badge.innerText) || 1;
-                const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
-                if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
-                }
+                if (data?.status !== 'accepted') throw new Error('The connection request was not accepted.');
+                showSuccessToast('Connection request accepted.');
+                await refreshConnectionViews();
             } catch (err) {
-                alert("Failed to accept request: " + err.message);
+                alert('Failed to accept request: ' + (err?.message || 'Please try again.'));
             }
         }
 
         async function declineRequest(requestId) {
             try {
-                const { data, error } = await window.sbClient.rpc(
-                    'respond_to_connection',
-                    {
-                        p_connection_id: requestId,
-                        p_response: 'rejected'
-                    }
-                );
-
+                const { data, error } = await window.sbClient.rpc('respond_to_connection', {
+                    p_connection_id: requestId,
+                    p_response: 'rejected'
+                });
                 if (error) throw error;
-                if (data?.status !== 'rejected') {
-                    throw new Error('The connection request was not declined.');
-                }
-
-                showSuccessToast("Connection request declined.");
-                const card = document.getElementById(`request-card-${requestId}`);
-                if (card) card.remove();
-
-                // Update badge count
-                const badge = document.getElementById('pending-count-badge');
-                const currentCount = parseInt(badge.innerText) || 1;
-                const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
-                if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
-                }
+                if (data?.status !== 'rejected') throw new Error('The connection request was not declined.');
+                showSuccessToast('Connection request declined.');
+                await refreshConnectionViews();
             } catch (err) {
-                alert("Failed to decline request: " + err.message);
+                alert('Failed to decline request: ' + (err?.message || 'Please try again.'));
+            }
+        }
+
+        function safeDirectoryImageUrl(value) {
+            if (typeof value !== 'string' || !value.trim()) return '';
+            try {
+                const parsed = new URL(value, window.location.href);
+                if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return '';
+                return parsed.href;
+            } catch (_) {
+                return '';
             }
         }
         async function uploadAvatar() {
@@ -599,62 +575,49 @@ document.addEventListener('keydown', function (event) {
         }
 
         async function fetchDirectoryRecords() {
-            const { data: records, error } = await window.sbClient
-                .from('profiles')
-                .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, churches:church_id(name)')
-                .order('full_name', { ascending: true });
+            const target = document.getElementById('directory-container');
+            target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
+            try {
+                // This RPC is the approved, limited directory projection. Do not
+                // query public.profiles directly: its RLS intentionally exposes only
+                // the signed-in user's own profile row.
+                const [sameChurchResult, otherChurchResult, churchesResult] = await Promise.all([
+                    window.sbClient.rpc('get_chat_directory', { p_same_church: true }),
+                    window.sbClient.rpc('get_chat_directory', { p_same_church: false }),
+                    window.sbClient.from('church_directory').select('id, name, logo_url')
+                ]);
+                const failure = sameChurchResult.error || otherChurchResult.error || churchesResult.error;
+                if (failure) throw failure;
 
-            if (error) {
-                console.warn("Directory query with foreign key failed, retrying without explicit embedding constraint:", error.message);
-                const fallbackRes = await window.sbClient
-                    .from('profiles')
-                    .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id')
-                    .order('full_name', { ascending: true });
+                const churchMap = new Map((churchesResult.data || []).map(church => [church.id, {
+                    name: church.name || 'Approved church',
+                    logo_url: safeDirectoryImageUrl(church.logo_url)
+                }]));
+                const decorate = rows => (rows || []).map(member => ({
+                    ...member,
+                    churches: churchMap.get(member.church_id) || { name: 'Approved church', logo_url: '' }
+                }));
 
-                if (fallbackRes.error) {
-                    console.error("Directory fetch error:", fallbackRes.error);
-                    document.getElementById('directory-container').innerHTML = `
-                        <div class="text-center py-8 px-4 bg-red-50/50 rounded-2xl border border-red-100">
-                            <i class="fas fa-exclamation-circle text-red-500 text-2xl mb-2"></i>
-                            <p class="text-sm font-bold text-gray-900">Unable to load fellowship directory</p>
-                            <p class="text-xs text-gray-500 mt-1">${escapeHTML(fallbackRes.error.message || 'Please check your connection and try again.')}</p>
-                            <button onclick="fetchDirectoryRecords()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 transition">Retry Loading</button>
-                        </div>
-                    `;
-                    return;
-                }
-
-                processDirectoryRecords(fallbackRes.data || []);
-                return;
+                processDirectoryRecords(decorate(sameChurchResult.data), decorate(otherChurchResult.data));
+            } catch (error) {
+                console.error('Fellowship directory could not be loaded:', error);
+                target.innerHTML = `
+                    <div class="rounded-2xl border border-red-100 bg-red-50 p-5 text-center">
+                        <i class="fas fa-exclamation-circle text-xl text-red-500"></i>
+                        <p class="mt-2 text-sm font-bold text-slate-900">Directory unavailable</p>
+                        <p class="mt-1 text-xs text-slate-600">Approved church members could not be loaded. Please retry.</p>
+                        <button type="button" onclick="fetchDirectoryRecords()" class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700">Retry</button>
+                    </div>`;
             }
-
-            processDirectoryRecords(records || []);
         }
 
-        function processDirectoryRecords(allProfiles) {
-            const myChurchId = loggedInUserProfile.church_id || null;
-
-            fellowMembersDataset = [];
-            otherMembersDataset = [];
-
-            allProfiles.forEach(m => {
-                if (myChurchId && m.church_id === myChurchId) {
-                    fellowMembersDataset.push(m);
-                } else if (!myChurchId && !m.church_id) {
-                    // If neither has a church assigned, group them together or treat as fellow/unassigned
-                    fellowMembersDataset.push(m);
-                } else {
-                    otherMembersDataset.push(m);
-                }
-            });
-
-            // Update tab badges
-            document.getElementById('count-fellow').innerText = fellowMembersDataset.length;
-            document.getElementById('count-other').innerText = otherMembersDataset.length;
-
+        function processDirectoryRecords(sameChurchMembers, otherChurchMembers) {
+            fellowMembersDataset = Array.isArray(sameChurchMembers) ? sameChurchMembers : [];
+            otherMembersDataset = Array.isArray(otherChurchMembers) ? otherChurchMembers : [];
+            document.getElementById('count-fellow').textContent = String(fellowMembersDataset.length);
+            document.getElementById('count-other').textContent = String(otherMembersDataset.length);
             renderActiveDirectoryView();
         }
-
         function switchDirectoryTab(tabName) {
             currentActiveTab = tabName;
             const btnFellow = document.getElementById('tab-fellow');
@@ -677,68 +640,71 @@ document.addEventListener('keydown', function (event) {
             renderDirectoryCards(activeDataset);
         }
 
+        function connectionActionMarkup(member) {
+            const status = String(member.connection_status || '').toLowerCase();
+            const requesterId = member.connection_requester_id || '';
+            if (status === 'accepted') {
+                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>`;
+            }
+            if (status === 'pending' && requesterId === loggedInUser.id) {
+                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700"><i class="fas fa-clock"></i> Request sent</span>`;
+            }
+            if (status === 'pending') {
+                return `<button type="button" onclick="event.stopPropagation(); document.getElementById('pending-requests-section').scrollIntoView({behavior:'smooth',block:'start'});" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">Review request</button>`;
+            }
+            if (status === 'rejected' && requesterId !== loggedInUser.id) {
+                return `<span class="text-xs font-semibold text-slate-500">Request declined</span>`;
+            }
+            const label = status === 'rejected' ? 'Send again' : 'Connect';
+            return `<button type="button" data-connect-user="${member.id}" onclick="event.stopPropagation(); sendConnectionRequest('${member.id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                <i class="fas fa-user-plus mr-1"></i> ${label}
+            </button>`;
+        }
+
         function renderDirectoryCards(dataset) {
             const targetContainer = document.getElementById('directory-container');
-
-            if (dataset.length === 0) {
-                const emptyMsg = currentActiveTab === 'fellow' 
-                    ? "No fellow church members found in your congregation yet." 
-                    : "No members from other churches found at this time.";
-                targetContainer.innerHTML = `<p class="text-center text-gray-500 py-8">${emptyMsg}</p>`;
+            if (!dataset.length) {
+                const empty = currentActiveTab === 'fellow'
+                    ? 'No other active members from your approved church are available in the directory yet.'
+                    : 'No active members from other approved churches are available right now.';
+                targetContainer.innerHTML = `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center"><i class="fas fa-users text-2xl text-slate-300"></i><p class="mt-3 text-sm font-semibold text-slate-600">${empty}</p></div>`;
                 return;
             }
 
-            targetContainer.innerHTML = dataset.map(m => {
-                const isAdmin = m.role === 'admin' || m.role === 'super_admin' || m.role === 'finance';
-                const isMe = m.id === loggedInUser.id;
-                const churchName = m.churches?.name || (m.church_id ? 'Assigned Church' : 'Independent / General');
-                
+            targetContainer.innerHTML = dataset.map(member => {
+                const name = escapeHTML(member.full_name || 'Believer');
+                const churchName = escapeHTML(member.churches?.name || 'Approved church');
+                const avatar = safeDirectoryImageUrl(member.avatar_url) || 'images/BELIEVERS.LOGO.png';
+                const verified = member.is_verified === true
+                    ? `<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700"><i class="fas fa-check-circle mr-1"></i>Verified</span>`
+                    : '';
+                const connectionAction = connectionActionMarkup(member);
                 return `
-                    <div class="member-card p-5 border border-gray-200 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all cursor-pointer" onclick="window.location.href='member-profile.html?id=${m.id}'">
-                        <div class="flex items-center justify-between mb-3">
-                            <strong class="text-lg font-bold text-gray-900">${escapeHTML(m.full_name)}</strong>
-                            <div class="flex items-center space-x-2">
-                                ${isMe ? '<span class="px-2.5 py-1 text-xs font-semibold bg-blue-100 text-blue-800 rounded-full">You</span>' : ''}
-                                <span class="px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full"><i class="fas fa-church mr-1"></i> ${escapeHTML(churchName)}</span>
-                                <span class="px-2.5 py-1 text-xs font-semibold ${isAdmin ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-800'} rounded-full">${isAdmin ? 'Leadership' : 'Member'}</span>
-                            </div>
+                    <article class="member-card flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:flex-row sm:items-center">
+                        <a href="member-profile.html?id=${member.id}" class="flex min-w-0 flex-1 items-center gap-3 text-inherit no-underline">
+                            <img src="${escapeHTML(avatar)}" alt="${name}" loading="lazy" class="h-14 w-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
+                            <span class="min-w-0">
+                                <strong class="block truncate text-sm font-extrabold text-slate-900">${name}</strong>
+                                <span class="mt-1 block truncate text-xs text-slate-500"><i class="fas fa-church mr-1 text-blue-600"></i>${churchName}</span>
+                                <span class="mt-1 flex flex-wrap items-center gap-2">${verified}</span>
+                            </span>
+                        </a>
+                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            ${connectionAction}
+                            <button type="button" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', '${name.replace(/'/g, "&#39;")}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700" title="Report this profile"><i class="fas fa-flag"></i></button>
                         </div>
-                        
-                        <div class="flex items-center space-x-4 text-sm text-gray-600 mb-3">
-                            ${m.home_cell ? '<span class="flex items-center"><i class="fas fa-home text-blue-600 mr-1.5"></i> Cell: <strong class="ml-1 text-gray-900">' + escapeHTML(m.home_cell) + '</strong></span>' : ''}
-                        </div>
-
-                        ${m.bio ? '<p class="text-gray-700 text-sm mb-3 whitespace-pre-wrap">' + escapeHTML(m.bio) + '</p>' : ''}
-                        
-                        ${m.favorite_scripture ? '<div class="mt-3 pl-3 border-l-4 border-blue-600 bg-blue-50 p-3 rounded-r-xl mb-3">' +
-                            '<div class="text-xs font-bold text-blue-900 mb-1 flex items-center gap-1.5"><i class="fas fa-book-open"></i> Favorite Scripture</div>' +
-                            '<div class="text-sm text-gray-700 italic">"' + escapeHTML(m.favorite_scripture) + '"</div>' +
-                        '</div>' : ''}
-
-                        <div class="flex justify-end pt-2 border-t border-gray-100">
-                            ${!isMe ? `<button onclick="event.stopPropagation(); openDirectoryReportModal('${m.id}', '${escapeHTML(m.full_name).replace(/'/g, "\\'")}')" class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
-                                <i class="fas fa-flag"></i> Report Violation
-                            </button>` : ''}
-                        </div>
-                    </div>
-                `;
+                    </article>`;
             }).join('');
         }
-
         function runDirectoryFilter(e) {
-            const query = e.target.value.toLowerCase().trim();
+            const query = String(e.target.value || '').toLowerCase().trim();
             const baseDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            
-            const filtered = baseDataset.filter(p => {
-                const nameMatch = p.full_name?.toLowerCase().includes(query);
-                const cellMatch = p.home_cell?.toLowerCase().includes(query);
-                const scriptureMatch = p.favorite_scripture?.toLowerCase().includes(query);
-                const churchMatch = p.churches?.name?.toLowerCase().includes(query);
-                return nameMatch || cellMatch || scriptureMatch || churchMatch;
-            });
+            const filtered = baseDataset.filter(member =>
+                String(member.full_name || '').toLowerCase().includes(query) ||
+                String(member.churches?.name || '').toLowerCase().includes(query)
+            );
             renderDirectoryCards(filtered);
         }
-
         async function handleProfileUpdateSubmission(e) {
             e.preventDefault();
             
