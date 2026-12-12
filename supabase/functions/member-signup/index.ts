@@ -41,6 +41,20 @@ function jsonResponse(
   });
 }
 
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+
+  try {
+    const parsed = new URL(origin);
+    const hostname = parsed.hostname.toLowerCase();
+    return parsed.protocol === "https:" &&
+      hostname.startsWith("believersmeet-") &&
+      hostname.endsWith("-adoniakasango-3522s-projects.vercel.app");
+  } catch {
+    return false;
+  }
+}
+
 async function createIpFingerprint(ip: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -65,7 +79,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get("origin") ?? "";
 
   // Only explicitly allowlisted application origins may call this public signup endpoint.
-  if (!ALLOWED_ORIGINS.has(origin)) {
+  if (!isAllowedOrigin(origin)) {
     return new Response("Origin not allowed.", { status: 403 });
   }
 
