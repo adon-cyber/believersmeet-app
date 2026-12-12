@@ -15,7 +15,7 @@
 
     function baseMimeType(value) {
         const mime = String(value || '').split(';')[0].trim().toLowerCase();
-        return ALLOWED_MIME_TYPES.has(mime) ? mime : 'audio/webm';
+        return ALLOWED_MIME_TYPES.has(mime) ? mime : '';
     }
 
     function extensionForMime(value) {
@@ -45,6 +45,7 @@
             duration: Math.max(1, Math.min(MAX_DURATION_SECONDS, Math.round(Number(duration) || 1))),
             mime: baseMimeType(mime)
         });
+        if (!baseMimeType(mime)) throw new Error('This browser audio format is not supported.');
     }
 
     function parseVoiceContent(content) {
@@ -61,7 +62,7 @@
                 (segments[0] === 'direct'
                     ? segments.length === 5 && validUuid(segments[1]) && validUuid(segments[2]) && ['general', 'finance'].includes(segments[3])
                     : segments.length === 4 && validUuid(segments[1]) && validUuid(segments[2]));
-            if (payload.version !== 1 || !validPath || !Number.isFinite(duration) || duration < 1 || duration > MAX_DURATION_SECONDS) return null;
+            if (payload.version !== 1 || !validPath || !mime || !Number.isFinite(duration) || duration < 1 || duration > MAX_DURATION_SECONDS) return null;
             return { path, duration: Math.round(duration), mime };
         } catch (_) {
             return null;
