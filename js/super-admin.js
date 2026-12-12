@@ -77,6 +77,7 @@ async function initSuperAdmin() {
     await loadPlatformAnnouncements();
     await loadPlatformAnnouncementAudit();
     await loadSuperAdminRoleAudit();
+    await loadSuperAdminModerationAudit();
 
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
@@ -412,6 +413,47 @@ async function loadPlatformAnnouncementAudit() {
             </tr>`).join('');
     } catch (error) {
         tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load announcement audit.')}</td></tr>`;
+    }
+}
+
+async function loadSuperAdminModerationAudit() {
+    const tbody = document.getElementById('super-admin-moderation-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_list_moderation_audit_log',
+            { p_limit: 100 }
+        );
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No moderation actions have been recorded yet.</td></tr>';
+            return;
+        }
+
+        const actionLabel = action => ({
+            block_account: 'Account blocked',
+            unblock_account: 'Account unblocked',
+            update_violation_status: 'Violation status changed'
+        }[action] || action || 'Moderation action');
+
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold text-slate-800">${escapeHTML(actionLabel(row.action_type))}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">By: ${escapeHTML(row.actor_name || 'Platform Admin')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">
+                    <span class="block">${escapeHTML(row.target_name || '—')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">Report: ${escapeHTML(row.violation_id || '—')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">
+                    <span class="block">${escapeHTML(row.previous_value || '—')} <i class="fas fa-arrow-right mx-1 text-slate-400"></i> <strong class="text-slate-800">${escapeHTML(row.new_value || '—')}</strong></span>
+                </td>
+            </tr>`).join('');
+    } catch (error) {
+        console.error('Moderation audit history could not be loaded:', error);
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load moderation history.')}</td></tr>`;
     }
 }
 
