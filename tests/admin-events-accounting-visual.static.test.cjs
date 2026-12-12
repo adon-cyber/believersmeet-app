@@ -72,7 +72,7 @@ test('Accounting removes competing inline dark styles and loads one authoritativ
 
     assert.doesNotMatch(html, /<html[^>]*class="[^"]*\bdark\b/);
     assert.equal((html.match(/<style>/g) || []).length, 0, 'Accounting should not retain competing inline styles');
-    assert.match(html, /css\/accounting-workspace-ui\.css\?v=20261211-accounting-ui-v3/);
+    assert.match(html, /css\/accounting-workspace-ui\.css\?v=20261212-accounting-ui-v4/);
     assert.equal((html.match(/css\/accounting-workspace-ui\.css/g) || []).length, 1);
     assert.doesNotMatch(adminCss, /body\.bm-accounting-page/, 'Accounting page-specific styling must stay in its own stylesheet');
     assert.match(html, /aria-label="Financial summary"/);

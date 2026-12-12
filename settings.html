@@ -20,58 +20,60 @@
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 <script src="js/church-profile-settings.js?v=20261211-church-logo-v1"></script>
 </head>
-<body class="bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
+<body class="bg-slate-50 min-h-screen text-slate-900 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
     <div id="navbar"></div>
 <script src="js/workspace-nav.js?v=20261211-church-owned-brand-v2"></script>
 
     <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full">
         <div class="bm-card">
-            <h1 class="bm-page-heading mb-6 text-center justify-center">Edit Profile Settings</h1>
+            <h1 class="bm-page-heading mb-6 text-center justify-center">Account & Profile Settings</h1>
             
             <div class="flex flex-col items-center mb-6">
                 <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Profile photo">
                 <div id="church-admin-identity-note" class="hidden max-w-md text-center">
-                    <p class="text-xs font-extrabold uppercase tracking-widest text-blue-300">Church-owned profile</p>
-                    <p class="mt-2 text-sm text-slate-300">Your public profile uses your church's name and logo. Your personal name and photo are not used as the church identity.</p>
+                    <p class="text-xs font-extrabold uppercase tracking-widest text-blue-700">Church-owned profile</p>
+                    <p id="church-admin-identity-name" class="mt-2 text-lg font-extrabold text-slate-900">Your church profile</p>
+                    <p class="mt-2 text-sm text-slate-600">Your church name and logo represent the church publicly. Your personal account name and contact details remain private.</p>
                 </div>
             </div>
 
             <form id="settings-form" onsubmit="updateProfile(event)">
                 <div class="mb-4">
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Account Role</label>
-                    <input type="text" id="edit-role" disabled readonly class="bm-form-control bg-slate-800 cursor-not-allowed text-slate-400">
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Account Role</label>
+                    <input type="text" id="edit-role" disabled readonly class="bm-form-control bg-slate-100 cursor-not-allowed text-slate-500">
                 </div>
 
                 <div class="mb-4" id="profile-name-field">
-                    <label id="profile-name-label" class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
+                    <label id="profile-name-label" class="block text-sm font-medium text-slate-600 mb-2">Full Name</label>
                     <input type="text" id="edit-name" required class="bm-form-control">
                 </div>
                 
                 <div class="mb-4">
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Church Affiliation</label>
-                    <select id="church-select" class="bm-form-control bg-slate-900"></select>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Church Affiliation</label>
+                    <select id="church-select" class="bm-form-control bg-slate-100" disabled aria-describedby="church-affiliation-note"></select>
+                    <p id="church-affiliation-note" class="mt-2 text-xs text-slate-500">Church affiliation is managed through the secure join-code process.</p>
                 </div>
 
                 <div class="mb-6" id="profile-bio-field">
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Bio</label>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Bio</label>
                     <textarea id="edit-bio" rows="4" class="bm-form-control resize-y" placeholder="Share a brief word about your walk..."></textarea>
                 </div>
                 
                 <button type="submit" id="save-btn" class="bm-btn-primary w-full py-3">Save All Changes</button>
             </form>
             
-            <div class="mt-8 pt-6 border-t border-slate-700" id="profile-picture-settings">
-                <h2 class="text-lg font-bold text-slate-100 mb-3" id="profile-picture-heading">Update Profile Picture</h2>
-                <input type="file" id="image-upload" accept="image/jpeg,image/png,image/webp" class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-600/20 file:text-blue-400 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
+            <div class="mt-8 pt-6 border-t border-slate-200" id="profile-picture-settings">
+                <h2 class="text-lg font-bold text-slate-900 mb-3" id="profile-picture-heading">Update Profile Picture</h2>
+                <input type="file" id="image-upload" accept="image/jpeg,image/png,image/webp" class="w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-600/30 file:cursor-pointer transition mb-4">
                 <button onclick="uploadProfileImage()" id="upload-btn" type="button" class="bm-btn-secondary w-full py-2.5">Upload New Photo</button>
-                <p id="profile-picture-help" class="mt-2 text-xs text-slate-400">JPG, PNG or WebP image up to 2 MB.</p>
+                <p id="profile-picture-help" class="mt-2 text-xs text-slate-500">JPG, PNG or WebP image up to 2 MB.</p>
             </div>
 
-            <div class="mt-8 pt-6 border-t border-slate-700 flex justify-between items-center">
+            <div class="mt-8 pt-6 border-t border-slate-200 flex justify-between items-center">
                 <div>
-                    <h2 class="text-lg font-bold text-slate-100">Platform Guidelines & Standards</h2>
-                    <p class="text-sm text-slate-400">Read our community terms and rules.</p>
+                    <h2 class="text-lg font-bold text-slate-900">Platform Guidelines & Standards</h2>
+                    <p class="text-sm text-slate-500">Read our community terms and rules.</p>
                 </div>
                 <button onclick="openTermsModal(event)" class="bm-btn-secondary">View Terms & Rules</button>
             </div>
@@ -131,18 +133,23 @@
 
             if (isChurchAdmin) {
                 document.getElementById('church-admin-identity-note')?.classList.remove('hidden');
+                document.getElementById('profile-name-field')?.classList.add('hidden');
                 document.getElementById('save-btn')?.classList.add('hidden');
                 bioField?.classList.add('hidden');
-                pictureHeading.textContent = 'Church Logo';
+                pictureHeading.textContent = 'Official Church Logo';
                 uploadButton.textContent = 'Update Church Logo';
-                pictureHelp.textContent = 'This logo becomes the church workspace, profile and event-pass identity. JPG, PNG or WebP · Maximum 2 MB.';
+                pictureHelp.textContent = 'This logo identifies the church workspace, public church profile and event passes. JPG, PNG or WebP · Maximum 2 MB.';
                 avatar.alt = 'Church logo';
-                const { data: church } = await window.sbClient
-                    .from('churches')
+                const { data: church, error: churchError } = await window.sbClient
+                    .from('church_directory')
                     .select('name, logo_url')
                     .eq('id', profile.church_id)
                     .maybeSingle();
-                if (church?.name) nameInput.value = church.name;
+                if (churchError) console.warn('Church identity could not be loaded:', churchError);
+                if (church?.name) {
+                    document.getElementById('church-admin-identity-name').textContent = church.name;
+                    document.title = church.name + ' · Church Settings | BelieversMeet';
+                }
                 if (church?.logo_url) avatar.src = church.logo_url;
             }
 
@@ -151,41 +158,36 @@
         }
 
         async function loadChurches(selectedId) {
-            const { data: churches } = await window.sbClient.from('churches').select('id, name');
             const select = document.getElementById('church-select');
-
+            const note = document.getElementById('church-affiliation-note');
+            select.replaceChildren();
+            select.disabled = true;
+            const option = document.createElement('option');
+            option.value = selectedId || '';
+            option.selected = true;
             if (selectedId) {
-                select.innerHTML = '';
-                const matchedChurch = churches?.find(c => c.id === selectedId);
-                const opt = document.createElement('option');
-                opt.value = selectedId;
-                opt.textContent = matchedChurch ? `${matchedChurch.name} (Linked)` : 'Current Linked Church';
-                opt.selected = true;
-                select.appendChild(opt);
-                select.disabled = true;
-                select.classList.add('bg-slate-800', 'cursor-not-allowed', 'text-slate-400');
-
-                let note = document.getElementById('church-locked-note');
-                if (!note) {
-                    note = document.createElement('p');
-                    note.id = 'church-locked-note';
-                    note.className = 'text-xs text-amber-400 mt-1';
-                    note.textContent = 'Church membership is locked. Changing church membership requires an authorized process.';
-                    select.parentNode.appendChild(note);
-                }
+                const { data: church, error } = await window.sbClient
+                    .from('church_directory')
+                    .select('id, name')
+                    .eq('id', selectedId)
+                    .maybeSingle();
+                if (error) console.warn('Church affiliation label could not be loaded:', error);
+                option.textContent = church?.name ? church.name + ' · Linked' : 'Linked church';
+                note.textContent = 'Your account is linked to this approved church. Reassignment requires the authorised membership process.';
+                note.className = 'mt-2 text-xs text-slate-500';
             } else {
-                select.innerHTML = '<option value="">Select a Church</option>';
-                if (churches) {
-                    churches.forEach(church => {
-                        const opt = document.createElement('option');
-                        opt.value = church.id;
-                        opt.textContent = church.name;
-                        select.appendChild(opt);
-                    });
-                }
+                option.textContent = 'Not linked to a church';
+                note.replaceChildren();
+                note.append('To join a church, use its approved church join code. ');
+                const joinLink = document.createElement('a');
+                joinLink.href = 'join-church.html';
+                joinLink.textContent = 'Open Join Church';
+                joinLink.className = 'font-bold text-blue-700 underline underline-offset-2 hover:text-blue-900';
+                note.appendChild(joinLink);
+                note.className = 'mt-2 text-xs text-slate-600';
             }
+            select.appendChild(option);
         }
-
         async function updateProfile(e) {
             e.preventDefault();
             const saveBtn = document.getElementById('save-btn');
@@ -205,19 +207,8 @@
                     updatePayload.bio = document.getElementById('edit-bio').value.trim();
                 }
 
-                const { data: currentProfile, error: profileError } = await window.sbClient
-                    .from('profiles')
-                    .select('church_id')
-                    .eq('id', user.id)
-                    .single();
-                if (profileError) throw profileError;
-
-                if (currentProfile?.church_id) {
-                    updatePayload.church_id = currentProfile.church_id;
-                } else {
-                    const selectedChurchId = document.getElementById('church-select').value;
-                    if (selectedChurchId) updatePayload.church_id = selectedChurchId;
-                }
+                // Church membership is established only through join_church_by_code.
+                // This settings form never writes profiles.church_id.
 
                 if (Object.keys(updatePayload).length === 0) {
                     saveBtn.textContent = 'Save All Changes';
