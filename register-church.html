@@ -978,6 +978,15 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     verifyStatus.textContent = 'Email verified. Submitting your church application securely…';
                     verifyStatus.className = 'text-xs text-emerald-300';
 
+                    const registrationSubmitButton = $('submit-btn');
+                    // The initial submit was paused while the OTP was pending; release
+                    // its in-flight guard so the verified submission can proceed.
+                    registrationSubmitButton.disabled = false;
+                    registrationSubmitButton.dataset.submitting = 'false';
+                    registrationSubmitButton.textContent = registrationMode === 'resubmit'
+                        ? 'Resubmit Updated Application'
+                        : 'Submit Church Application';
+
                     const registrationForm = $('church-registration-form');
                     if (typeof registrationForm.requestSubmit === 'function') {
                         registrationForm.requestSubmit();
