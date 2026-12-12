@@ -118,6 +118,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
     <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+    <link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v1">
+    <script src="js/voice-message-recorder.js?v=20261212-voice-v2"></script>
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col overflow-x-hidden text-gray-800 bm-workspace-shell">
@@ -201,22 +203,33 @@
 
             <!-- Message Input Area -->
             <div class="bg-white shadow p-3 border-t flex-shrink-0">
+                <div id="direct-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div class="mb-2 flex justify-end">
+                    <button id="direct-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
+                </div>
                 <form id="message-form" class="w-full flex gap-2 items-center" onsubmit="sendMessage(event)">
-                    <input 
-                        type="text" 
-                        id="message-input" 
-                        placeholder="Type a message..." 
-                        required 
+                    <button
+                        id="direct-voice-record"
+                        type="button"
+                        class="bm-voice-record-button"
+                        disabled
+                        aria-label="Record a voice message"
+                        aria-pressed="false"
+                        title="Select a conversation to record a voice message"
+                    ><i class="fas fa-microphone" aria-hidden="true"></i></button>
+                    <input
+                        type="text"
+                        id="message-input"
+                        placeholder="Type a message..."
+                        required
                         autocomplete="off"
                         class="flex-grow min-w-0 border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                     >
-                    <button 
-                        type="submit" 
+                    <button
+                        type="submit"
                         id="send-btn"
                         class="bg-blue-600 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-blue-700 transition-colors text-sm shadow-sm"
-                    >
-                        Send
-                    </button>
+                    >Send</button>
                 </form>
             </div>
         </div>
@@ -254,6 +267,7 @@
     let activeDepartment = 'general';
     let conversationSelectionVersion = 0;
     let activeChannel = null;
+    let directVoiceRecorder = null;
 
     async function loadChurchLogo() {
         let img = document.getElementById('church-logo-img');
@@ -530,6 +544,7 @@
     }
     async function selectUser(userId, departmentOverride = null, eventFinanceContext = null) {
         if (!userId || !currentUser || !window.sbClient) return;
+        directVoiceRecorder?.cancel();
         const selectionVersion = ++conversationSelectionVersion;
 
         // Retrieve the contact through the secure directory RPC.
@@ -588,6 +603,7 @@
         // A finance conversation is selected explicitly; do not inherit a stale URL value.
         const dept = departmentOverride === 'finance' ? 'finance' : 'general';
         activeDepartment = dept;
+        directVoiceRecorder?.refresh();
         
         if (dept === 'finance') {
             const route = new URLSearchParams({
@@ -716,10 +732,12 @@
     }
 
     function clearSelectedUser() {
+        directVoiceRecorder?.cancel();
         conversationSelectionVersion++;
         void removeActiveChannel();
         targetUser = null;
         activeDepartment = 'general';
+        directVoiceRecorder?.refresh();
 
         const nextUrl = new URL(window.location.href);
         ['user', 'department', 'prefill', 'event_id', 'ticket_ref'].forEach(key => nextUrl.searchParams.delete(key));
@@ -758,6 +776,7 @@
     window.addEventListener('resize', () => {
         applyResponsiveLayout();
     });
+    window.addEventListener('beforeunload', () => directVoiceRecorder?.cancel());
 
     async function markMessagesAsRead(senderId) {
         if (!currentUser || !senderId) return;
@@ -799,7 +818,7 @@
             if (error) throw error;
             if (targetUser?.id !== conversationUserId || currentUser?.id !== currentUserId) return;
 
-            renderMessages(messages || []);
+            await renderMessages(messages || []);
             await markMessagesAsRead(conversationUserId);
 
         } catch (e) {
@@ -808,26 +827,28 @@
             container.innerHTML = `<div class="text-center text-red-500 py-4">Error loading messages.</div>`;
         }
     }
-    function renderMessages(messages) {
+    async function renderMessages(messages) {
         const container = document.getElementById('messages-container');
+        if (!container) return;
         if (messages.length === 0) {
             container.innerHTML = `<div class="text-center text-gray-400 py-8">No messages yet. Start the conversation!</div>`;
             return;
         }
 
-        container.innerHTML = messages.map(msg => {
+        const rendered = await Promise.all(messages.map(async msg => {
             const isMe = msg.sender_id === currentUser.id;
             const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const contentHtml = await window.BelieversMeetVoiceMessages.renderMessageContent(window.sbClient, msg.content);
             return `
-                <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-content="${escapeHTML(msg.content)}">
+                <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}">
                     <div class="max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words ${isMe ? 'bg-blue-600 text-white rounded-br-none shadow-sm' : 'bg-white text-gray-900 border border-gray-200 rounded-bl-none shadow-sm'}">
-                        ${escapeHTML(msg.content)}
+                        ${contentHtml}
                     </div>
                     <span class="text-xs text-gray-400 mt-1 px-1">${timeStr}</span>
                 </div>
             `;
-        }).join('');
-
+        }));
+        container.innerHTML = rendered.join('');
         container.scrollTop = container.scrollHeight;
     }
 
@@ -867,6 +888,59 @@
             alert("Failed to send message: " + (e.message || 'Please try again.'));
         }
     }
+    async function sendDirectVoiceMessage(blob, mime, duration, context) {
+        if (!currentUser || !targetUser || !context ||
+            context.senderId !== currentUser.id ||
+            context.receiverId !== targetUser.id ||
+            context.department !== activeDepartment) {
+            throw new Error('The selected conversation changed. Please record your voice message again.');
+        }
+
+        const helper = window.BelieversMeetVoiceMessages;
+        if (!helper) throw new Error('Voice messaging is not available. Refresh the page and try again.');
+
+        const extension = helper.extensionForMime(mime);
+        const path = `direct/${currentUser.id}/${targetUser.id}/${activeDepartment}/${crypto.randomUUID()}.${extension}`;
+        const uploaded = await helper.upload(window.sbClient, path, blob, mime);
+        try {
+            const recipientId = activeDepartment === 'finance' ? targetUser.id : null;
+            const { error } = await window.sbClient
+                .from('messages')
+                .insert([{
+                    sender_id: currentUser.id,
+                    receiver_id: targetUser.id,
+                    recipient_id: recipientId,
+                    content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime),
+                    department: activeDepartment
+                }]);
+            if (error) throw error;
+        } catch (error) {
+            await helper.remove(window.sbClient, uploaded.path);
+            throw error;
+        }
+        await fetchMessages();
+    }
+
+    function setupDirectVoiceRecorder() {
+        if (directVoiceRecorder || !window.BelieversMeetVoiceMessages) return;
+        const button = document.getElementById('direct-voice-record');
+        if (!button) return;
+        directVoiceRecorder = window.BelieversMeetVoiceMessages.createRecorder({
+            button,
+            status: document.getElementById('direct-voice-status'),
+            cancelButton: document.getElementById('direct-voice-cancel'),
+            maxDuration: 120,
+            canRecord: () => Boolean(currentUser && targetUser && window.sbClient),
+            getContext: () => targetUser ? ({
+                senderId: currentUser?.id,
+                receiverId: targetUser.id,
+                department: activeDepartment
+            }) : null,
+            onComplete: sendDirectVoiceMessage
+        });
+        directVoiceRecorder.refresh();
+    }
+
     function setupRealtimeSubscription() {
         if (!targetUser || !currentUser || !window.sbClient) return;
 
@@ -952,6 +1026,7 @@
         const { data: profile } = await window.sbClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
         currentUser = { ...user, role: profile?.role, church_id: profile?.church_id };
         window.believersMeetCurrentUser = currentUser;
+        setupDirectVoiceRecorder();
 
         // Legacy Finance profiles keep their existing inbox access. New finance
         // staff receive access through an active church financial-role assignment.
