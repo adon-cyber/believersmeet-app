@@ -42,7 +42,8 @@ test('Church registration and ordinary member signup normalize email before Auth
 
     assert.match(registration, /\$\('pastor-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
     assert.match(memberSignup, /body\.email\.trim\(\)\.toLowerCase\(\)/);
-    assert.match(memberSignup, /adminClient\.auth\.admin\.createUser/);
+    assert.doesNotMatch(memberSignup, /auth\\.admin\\.createUser|email_confirm:\\s*true/);
+    assert.match(read('join-church.html'), /client\\.auth\\.signUp\\(\\{/);
     assert.match(memberSignup, /Unable to create this account\. If you already have an account, please sign in instead/);
     assert.match(memberSignup, /Unable to create this account[\s\S]*?409,/);
     assert.match(login, /login-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
@@ -81,10 +82,24 @@ test('Church Admin email confirmation supports six-digit OTP verification and a 
     assert.match(html, /auth\.signOut\(\{ scope: 'local' \}\)/);
 });
 
-test('Ordinary member signup remains auto-confirmed and does not add a confirmation-email step', () => {
+test('Ordinary member signup requires Supabase Auth email confirmation before church joining', () => {
     const memberSignup = read('supabase/functions/member-signup/index.ts');
-    assert.match(memberSignup, /email_confirm:\s*true/);
-    assert.doesNotMatch(memberSignup, /auth\.admin\.generateLink|auth\.resend|emailRedirectTo/);
+    const joinPage = read('join-church.html');
+
+    assert.match(memberSignup, /emailVerificationRequired:\s*true/);
+    assert.match(memberSignup, /check_member_signup_request/);
+    assert.match(memberSignup, /church_code_valid/);
+    assert.doesNotMatch(memberSignup, /auth\.admin\.createUser|email_confirm:\s*true/);
+
+    assert.match(joinPage, /client\.auth\.signUp\(\{/);
+    assert.match(joinPage, /emailRedirectTo:\s*redirectUrl/);
+    assert.match(joinPage, /client\.auth\.verifyOtp\(/);
+    assert.match(joinPage, /client\.auth\.resend\(/);
+    assert.match(joinPage, /if \(signupData\.session\)/);
+    assert.match(joinPage, /member-email-verification-panel/);
+    assert.match(joinPage, /completeVerifiedMemberSignup/);
+    assert.match(joinPage, /join_church_by_code/);
+    assert.match(joinPage, /bm_pending_member_signup_v1/);
 });
 
 test('Church registration and login inline JavaScript parse', () => {
