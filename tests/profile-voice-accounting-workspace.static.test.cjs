@@ -363,6 +363,11 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(feed, /starts_at/);
     assert.match(feed, /expires_at/);
     assert.match(feed, /church_id/);
+    assert.match(feed, /const churchQuery = currentUserProfile\.church_id/);
+    assert.match(feed, /Promise\.resolve\(\{ data: \[\], error: null \}\)/);
+    assert.match(feed, /const platformQuery = window\.sbClient\.from\('announcements'\)/);
+    assert.doesNotMatch(feed, /!currentUserProfile \\|\\| !currentUserProfile\.church_id[\\s\\S]{0,120}return;/,
+        'platform recipients without a church assignment must not be excluded by the Feed loader');
 });
 
 test('Voice, direct-chat and group-chat JavaScript parse without syntax errors', () => {
