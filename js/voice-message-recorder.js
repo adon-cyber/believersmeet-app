@@ -39,13 +39,14 @@
     }
 
     function createVoiceContent(path, duration, mime) {
+        const normalizedMime = baseMimeType(mime);
+        if (!normalizedMime) throw new Error('This browser audio format is not supported.');
         return MARKER + JSON.stringify({
             version: 1,
             path: String(path),
             duration: Math.max(1, Math.min(MAX_DURATION_SECONDS, Math.round(Number(duration) || 1))),
-            mime: baseMimeType(mime)
+            mime: normalizedMime
         });
-        if (!baseMimeType(mime)) throw new Error('This browser audio format is not supported.');
     }
 
     function parseVoiceContent(content) {
