@@ -79,7 +79,7 @@ test('Church Status uses the shared workspace shell and preserves secure applica
 });
 
 test('Connection request RPC migration requires both parties to belong to active approved churches', () => {
-    const sql = read('supabase/migrations/20261212110000_secure_approved_church_connections.sql');
+    const sql = read('supabase/migrations/20261212105820_secure_approved_church_connections.sql');
     assert.match(sql, /actor_church\.status = 'approved'/);
     assert.match(sql, /recipient_church\.status = 'approved'/);
     assert.match(sql, /actor\.status = 'active'/);
