@@ -612,6 +612,7 @@
         const dept = departmentOverride === 'finance' ? 'finance' : 'general';
         activeDepartment = dept;
         directVoiceRecorder?.refresh();
+        refreshDirectAttachmentUi();
         
         if (dept === 'finance') {
             const route = new URLSearchParams({
@@ -992,7 +993,10 @@
 
     async function sendDirectAttachment(file, context) {
         const helper = window.BelieversMeetChatMedia;
-        if (!helper) throw new Error('Chat attachments are not available. Refresh the page and try again.');
+        if (!helper) {
+            setDirectAttachmentStatus('Chat attachments are unavailable. Refresh the page and try again.', 'error');
+            return;
+        }
         if (!currentUser || !targetUser || !context ||
             context.senderId !== currentUser.id ||
             context.receiverId !== targetUser.id ||
