@@ -96,6 +96,11 @@ test('Ordinary member signup requires Supabase Auth email confirmation before ch
     assert.match(joinPage, /if \(signupData\.session\)/);
     assert.match(joinPage, /member-email-verification-panel/);
     assert.match(joinPage, /completeVerifiedMemberSignup/);
+    assert.match(joinPage, /member-email-verification-message/);
+    assert.match(joinPage, /identities\.length === 0/);
+    assert.match(joinPage, /showMemberEmailVerification\(email\)/);
+    assert.match(joinPage, /Your church join code is kept in this browser for up to 24 hours/);
+
     assert.match(joinPage, /join_church_by_code/);
     assert.match(joinPage, /bm_pending_member_signup_v1/);
 });
