@@ -325,12 +325,14 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     const script = read('js/super-admin.js');
     const migration = read('supabase/migrations/20261212144638_secure_super_admin_announcement_management_and_audit.sql');
     const audienceFix = read('supabase/migrations/20261212144936_reject_null_super_admin_announcement_audiences.sql');
+    const moderationAudit = read('supabase/migrations/20261212145500_add_super_admin_moderation_audit_history_reader.sql');
     const feed = read('js/feed.js');
 
     assert.match(html, /Feed → Official Announcements & Church Bulletins/);
     assert.match(html, /id="platform-announcements-tbody"/);
     assert.match(html, /id="super-admin-role-audit-tbody"/);
     assert.match(html, /id="platform-announcement-audit-tbody"/);
+    assert.match(html, /id="super-admin-moderation-audit-tbody"/);
     assert.match(html, /id="broadcast-announcement-id"/);
     assert.match(html, /id="broadcast-pinned"/);
     assert.match(html, /#super-admin-audit-section/);
@@ -345,6 +347,8 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(script, /function loadPlatformAnnouncements\(\)/);
     assert.match(script, /function loadSuperAdminRoleAudit\(\)/);
     assert.match(script, /function loadPlatformAnnouncementAudit\(\)/);
+    assert.match(script, /function loadSuperAdminModerationAudit\(\)/);
+    assert.match(script, /rpc\('super_admin_list_moderation_audit_log'/);
     assert.doesNotMatch(script, /from\('announcements'\)\s*\.insert\(/,
         'new broadcasts must use the Super Admin-only audited RPC');
     assert.match(script, /Account deletion is temporarily disabled/);
@@ -357,6 +361,10 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(migration, /after_data/);
     assert.match(migration, /p_reason/);
     assert.match(audienceFix, /p_target_type IS NULL OR p_target_type NOT IN/);
+    assert.match(moderationAudit, /public\.is_super_admin\(\)/);
+    assert.match(moderationAudit, /FROM private\.moderation_audit_log/);
+    assert.match(moderationAudit, /REVOKE ALL ON FUNCTION public\.super_admin_list_moderation_audit_log/);
+    assert.match(moderationAudit, /GRANT EXECUTE ON FUNCTION public\.super_admin_list_moderation_audit_log[^;]*TO authenticated/);
 
     assert.match(feed, /async function loadAnnouncements\(\)/);
     assert.match(feed, /from\('announcements'\)/);
@@ -366,6 +374,7 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(feed, /const churchQuery = currentUserProfile\.church_id/);
     assert.match(feed, /Promise\.resolve\(\{ data: \[\], error: null \}\)/);
     assert.match(feed, /const platformQuery = window\.sbClient\.from\('announcements'\)/);
+    assert.match(feed, /churchQuery = currentUserProfile\.church_id/);
     assert.doesNotMatch(feed, /!currentUserProfile \\|\\| !currentUserProfile\.church_id[\\s\\S]{0,120}return;/,
         'platform recipients without a church assignment must not be excluded by the Feed loader');
 });
@@ -376,6 +385,7 @@ test('Voice, direct-chat and group-chat JavaScript parse without syntax errors',
         'profile.html',
         'chat.html',
         'group-chat.html',
+        'js/feed.js',
         'js/super-admin.js'
     ]) {
         const content = read(file);
