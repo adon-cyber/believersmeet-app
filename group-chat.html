@@ -540,7 +540,7 @@
                         sender_id: currentUser.id,
                         group_id: groupId,
                         content,
-                        reply_to_message_id: context.replyToMessageId || null
+                        reply_to_message_id: groupReplyTarget?.id || null
                     })
                     .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
                     .single();
