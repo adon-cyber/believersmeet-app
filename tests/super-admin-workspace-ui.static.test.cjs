@@ -41,6 +41,7 @@ test('Platform-only management links live in the shared workspace sidebar', () =
         assert.ok(nav.includes(`super-admin.html#super-admin-${id}-section`), `sidebar must link to ${id}`);
     }
     assert.doesNotMatch(nav, /label: 'Super Admin', icon: 'fa-shield-halved'/, 'the old one-link Administration entry is replaced by the platform section');
+    assert.match(nav, /window\.addEventListener\('hashchange', updateCurrentWorkspaceLink\)/, 'the selected section remains highlighted after an in-page jump');
 });
 
 test('Super Admin access badge reflects the database allowlist check instead of claiming verification up front', () => {
