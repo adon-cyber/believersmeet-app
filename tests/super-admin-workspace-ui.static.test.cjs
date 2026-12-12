@@ -18,12 +18,16 @@ test('Super Admin page uses the shared workspace navigation only once', () => {
     assert.match(html, /<title>Super Admin Control Center \| BelieversMeet<\/title>/);
 });
 
-test('Super Admin console overview shortcuts lead to valid management panels', () => {
+test('Super Admin management panels are navigated from the shared sidebar, not a second hero nav', () => {
     const html = read('super-admin.html');
+    const nav = read('js/workspace-nav.js');
     const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
-    const shortcuts = [...html.matchAll(/href="#(super-admin-[^"]+)"/g)].map(match => match[1]);
-    assert.ok(shortcuts.length >= 5, 'overview must provide section shortcuts');
-    for (const target of shortcuts) assert.ok(ids.has(target), `shortcut target #${target} must exist`);
+    const heroStart = html.indexOf('<section class="bm-super-admin-hero"');
+    const heroEnd = html.indexOf('</section>', heroStart);
+    assert.ok(heroStart >= 0 && heroEnd > heroStart, 'the Super Admin hero must exist');
+    const hero = html.slice(heroStart, heroEnd);
+    assert.doesNotMatch(hero, /<a\b/, 'the hero must not introduce another navigation row');
+    assert.doesNotMatch(html, /bm-super-admin-shortcuts/);
     assert.equal([...ids].length, [...html.matchAll(/\bid="([^"]+)"/g)].length, 'HTML IDs must be unique');
     for (const id of [
         'super-admin-billing-section',
@@ -31,7 +35,11 @@ test('Super Admin console overview shortcuts lead to valid management panels', (
         'super-admin-users-section',
         'super-admin-announcements-section',
         'super-admin-moderation-section'
-    ]) assert.ok(ids.has(id), `management section ${id} must exist`);
+    ]) {
+        assert.ok(ids.has(id), `management section ${id} must exist`);
+        const sectionKey = id.replace('super-admin-', '').replace('-section', '');
+        assert.ok(nav.includes(`super-admin.html#${id}`), `shared sidebar must link to ${sectionKey}`);
+    }
 });
 
 test('Platform-only management links live in the shared workspace sidebar', () => {
@@ -73,7 +81,6 @@ test('Super Admin user actions reflect server-side protections and supported rol
 test('Super Admin console styles adapt the hero, section shortcuts and overview cards to mobile', () => {
     const css = read('css/super-admin-console.css');
     assert.match(css, /\.bm-super-admin-hero/);
-    assert.match(css, /\.bm-super-admin-shortcuts/);
     assert.match(css, /\.bm-super-admin-stat-grid/);
     assert.match(css, /\.bm-super-admin-panel/);
     assert.match(css, /@media \(max-width: 720px\)/);
