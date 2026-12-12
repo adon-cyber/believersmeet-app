@@ -205,6 +205,38 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
 
+                <section id="chat-identity-settings" class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/60 p-6 shadow-sm">
+                    <div class="mb-4 flex items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><i class="fas fa-comments"></i></span>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Group Chat Identity</h2>
+                            <p class="mt-1 text-xs leading-5 text-slate-600">Choose the personal name and photo people see when you speak in an approved fellowship group. This does not change your public profile, church name, church logo or event passes.</p>
+                        </div>
+                    </div>
+                    <form id="chat-identity-form" class="space-y-4">
+                        <div>
+                            <label for="chat-identity-name" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">Your name in group chats</label>
+                            <input id="chat-identity-name" type="text" minlength="2" maxlength="80" required autocomplete="name" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100" placeholder="Enter your personal name">
+                            <p class="mt-1 text-[11px] text-slate-500">Visible only to members who share an approved group with you.</p>
+                        </div>
+                        <div class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-3">
+                            <div class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border border-blue-100 bg-blue-50 text-2xl text-blue-500">
+                                <span id="chat-identity-photo-placeholder"><i class="fas fa-user"></i></span>
+                                <img id="chat-identity-photo-preview" src="" alt="Group chat profile photo" class="hidden h-full w-full object-cover">
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <label for="chat-identity-photo" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">Personal group-chat photo</label>
+                                <input id="chat-identity-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full min-w-0 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue-700">
+                                <p class="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP · up to 2 MB. Kept private to your approved groups.</p>
+                            </div>
+                        </div>
+                        <div id="chat-identity-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <button id="chat-identity-save" type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+                            <i class="fas fa-save"></i> Save Group Chat Identity
+                        </button>
+                    </form>
+                </section>
+
                 <!-- Pending Requests Widget -->
                 <div id="pending-requests-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
                     <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center justify-between">
@@ -317,6 +349,172 @@ document.addEventListener('keydown', function (event) {
         }
         let currentActiveTab = 'fellow'; // 'fellow' or 'other'
 
+        function setChatIdentityStatus(message, type = 'info') {
+            const node = document.getElementById('chat-identity-status');
+            if (!node) return;
+            node.textContent = message || '';
+            node.className = 'rounded-lg border px-3 py-2 text-xs';
+            node.classList.add(type === 'success'
+                ? 'border-emerald-200' : type === 'error'
+                    ? 'border-rose-200' : 'border-blue-100');
+            node.classList.add(type === 'success'
+                ? 'bg-emerald-50' : type === 'error'
+                    ? 'bg-rose-50' : 'bg-blue-50');
+            node.classList.add(type === 'success'
+                ? 'text-emerald-800' : type === 'error'
+                    ? 'text-rose-800' : 'text-blue-800');
+            node.classList.remove('hidden');
+        }
+
+        function setChatIdentityPhotoPreview(url) {
+            const image = document.getElementById('chat-identity-photo-preview');
+            const placeholder = document.getElementById('chat-identity-photo-placeholder');
+            if (!image || !placeholder) return;
+            if (url) {
+                image.src = url;
+                image.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                image.removeAttribute('src');
+                image.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        let savedChatIdentityPath = null;
+
+        async function loadChatIdentitySettings() {
+            const nameInput = document.getElementById('chat-identity-name');
+            if (!nameInput || !window.sbClient || !loggedInUserProfile) return;
+
+            try {
+                const { data, error } = await window.sbClient.rpc('get_my_chat_identity');
+                if (error) throw error;
+                const identity = data && typeof data === 'object' ? data : {};
+                savedChatIdentityPath = identity.avatar_path || null;
+                nameInput.value = identity.display_name ||
+                    (loggedInUserProfile.role === 'church_admin'
+                        ? ''
+                        : (loggedInUserProfile.display_name || loggedInUserProfile.full_name || ''));
+
+                let previewUrl = '';
+                if (savedChatIdentityPath) {
+                    const { data: signed, error: signedError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .createSignedUrl(savedChatIdentityPath, 3600);
+                    if (signedError) throw signedError;
+                    previewUrl = signed?.signedUrl || '';
+                } else if (loggedInUserProfile.role !== 'church_admin') {
+                    previewUrl = safeDirectoryImageUrl(loggedInUserProfile.avatar_url || '');
+                }
+                setChatIdentityPhotoPreview(previewUrl);
+            } catch (error) {
+                console.warn('Group-chat identity settings could not be loaded:', error?.message || error);
+                setChatIdentityStatus('Your group-chat identity could not be loaded. Refresh this page and try again.', 'error');
+            }
+
+            const form = document.getElementById('chat-identity-form');
+            if (form && form.dataset.bound !== 'true') {
+                form.dataset.bound = 'true';
+                form.addEventListener('submit', saveChatIdentitySettings);
+            }
+            const photo = document.getElementById('chat-identity-photo');
+            if (photo && photo.dataset.bound !== 'true') {
+                photo.dataset.bound = 'true';
+                photo.addEventListener('change', () => {
+                    const file = photo.files?.[0];
+                    if (!file) {
+                        void loadChatIdentitySettings();
+                        return;
+                    }
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                        photo.value = '';
+                        setChatIdentityStatus('Choose a JPG, PNG or WebP image up to 2 MB.', 'error');
+                        return;
+                    }
+                    setChatIdentityPhotoPreview(URL.createObjectURL(file));
+                });
+            }
+        }
+
+        async function saveChatIdentitySettings(event) {
+            event.preventDefault();
+            if (!loggedInUser?.id || !window.sbClient) return;
+            const nameInput = document.getElementById('chat-identity-name');
+            const photoInput = document.getElementById('chat-identity-photo');
+            const saveButton = document.getElementById('chat-identity-save');
+            const displayName = String(nameInput?.value || '').trim();
+            const file = photoInput?.files?.[0] || null;
+            if (displayName.length < 2 || displayName.length > 80) {
+                setChatIdentityStatus('Enter a name between 2 and 80 characters.', 'error');
+                return;
+            }
+            if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)) {
+                setChatIdentityStatus('Choose a JPG, PNG or WebP image up to 2 MB.', 'error');
+                return;
+            }
+
+            const oldPath = savedChatIdentityPath;
+            let nextPath = oldPath;
+            let uploadedPath = null;
+            if (saveButton) {
+                saveButton.disabled = true;
+                saveButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+            }
+            try {
+                if (file) {
+                    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+                    uploadedPath = `${loggedInUser.id}/chat-identity-${crypto.randomUUID()}.${extension}`;
+                    const { error: uploadError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .upload(uploadedPath, file, {
+                            contentType: file.type,
+                            cacheControl: '3600',
+                            upsert: false
+                        });
+                    if (uploadError) throw uploadError;
+                    nextPath = uploadedPath;
+                }
+
+                const { data, error } = await window.sbClient.rpc('update_my_chat_identity', {
+                    p_display_name: displayName,
+                    p_avatar_path: nextPath
+                });
+                if (error) throw error;
+                if (!data || data.display_name !== displayName) {
+                    throw new Error('The server did not confirm your group-chat identity.');
+                }
+
+                savedChatIdentityPath = nextPath || null;
+                if (oldPath && oldPath !== nextPath) {
+                    const { error: removeError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .remove([oldPath]);
+                    if (removeError) console.warn('Old private chat photo could not be removed:', removeError.message);
+                }
+                if (nextPath) {
+                    const { data: signed, error: signedError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .createSignedUrl(nextPath, 3600);
+                    if (signedError) throw signedError;
+                    setChatIdentityPhotoPreview(signed?.signedUrl || '');
+                }
+                if (photoInput) photoInput.value = '';
+                showSuccessToast('Your group-chat identity has been saved. Your church profile and logo are unchanged.');
+                setChatIdentityStatus('Saved. Your personal name and photo will appear inside groups you are approved to join.', 'success');
+            } catch (error) {
+                if (uploadedPath) {
+                    await window.sbClient.storage.from('chat-identity-photos').remove([uploadedPath]);
+                }
+                setChatIdentityStatus(error?.message || 'Your group-chat identity could not be saved.', 'error');
+            } finally {
+                if (saveButton) {
+                    saveButton.disabled = false;
+                    saveButton.innerHTML = '<i class="fas fa-save"></i> Save Group Chat Identity';
+                }
+            }
+        }
+
         async function initializeProfileWorkspace() {
             let attempts = 0;
             while (!window.sbClient && attempts < 15) {
@@ -349,6 +547,7 @@ document.addEventListener('keydown', function (event) {
 
             loggedInUserProfile = profile || {};
             setProfileAvatarPreview(loggedInUserProfile.avatar_url || '');
+            await loadChatIdentitySettings();
 
             const avatarInput = document.getElementById('file-upload');
             if (avatarInput && !avatarInput.dataset.previewBound) {
