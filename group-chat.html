@@ -35,18 +35,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-<link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v1">
+<link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v2">
+<link rel="stylesheet" href="css/chat-messaging.css?v=20261212-chat-v1">
 <script src="js/voice-message-recorder.js?v=20261212-voice-v3"></script>
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col">
+<body class="bg-gray-50 min-h-screen flex flex-col bm-chat-page bm-chat-group-page">
 
     <!-- Navigation Header -->
     <div id="navbar"></div>
 <script src="js/workspace-nav.js?v=20261211-church-owned-brand-v2"></script>
 
     <!-- Main Group Chat Container -->
-    <main class="flex-grow w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col py-6 space-y-4">
+    <main class="bm-chat-group-layout flex-grow w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col py-6 space-y-4">
         <!-- Chat Header Card -->
         <div id="chat-header" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex items-center justify-between">
             <div class="flex items-center space-x-4">
@@ -92,12 +93,17 @@
             </div>
 
             <!-- Message Input Area -->
-            <div class="p-4 border-t border-gray-200 bg-gray-50/50">
+            <div class="bm-chat-composer">
                 <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
-                <div class="mb-2 flex justify-end">
+                <div id="group-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
+                <div class="bm-chat-recording-actions">
                     <button id="group-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
                 </div>
-                <form id="message-form" class="w-full flex gap-3 items-center" onsubmit="sendGroupMessage(event)">
+                <form id="message-form" class="bm-chat-composer-row" onsubmit="sendGroupMessage(event)">
+                    <input id="group-attachment-input" type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,application/pdf,image/jpeg,image/png,image/webp,image/gif,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip">
+                    <button id="group-attachment-button" type="button" class="bm-chat-action-button" disabled title="Attach a file" aria-label="Attach a file">
+                        <i class="fas fa-paperclip" aria-hidden="true"></i><span class="bm-chat-action-label">Attach</span>
+                    </button>
                     <button
                         id="group-voice-record"
                         type="button"
@@ -107,22 +113,12 @@
                         aria-pressed="false"
                         title="Waiting for approved group access"
                     ><i class="fas fa-microphone" aria-hidden="true"></i></button>
-                    <input
-                        type="text"
-                        id="message-input"
-                        placeholder="Type a message to the group..."
-                        required
-                        autocomplete="off"
-                        class="flex-grow min-w-0 bg-white border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm text-gray-800 shadow-sm"
-                    >
-                    <button
-                        type="submit"
-                        id="send-btn"
-                        class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow transition transform hover:-translate-y-0.5 text-sm shrink-0 flex items-center gap-2"
-                    >
-                        <span>Send</span> <i class="fas fa-paper-plane text-xs"></i>
+                    <input type="text" id="message-input" placeholder="Write a message to the group…" required autocomplete="off" class="bm-chat-message-input">
+                    <button type="submit" id="send-btn" class="bm-chat-send-button" aria-label="Send group message">
+                        <span>Send</span><i class="fas fa-paper-plane" aria-hidden="true"></i>
                     </button>
                 </form>
+                <p class="bm-chat-composer-hint">Share a message, voice note or attachment. Files up to 15 MB.</p>
             </div>
         </div>
     </main>
@@ -141,6 +137,8 @@
         let groupRosterMap = new Map();
         let groupVoiceRecorder = null;
         let groupChatReady = false;
+        let groupAttachmentContext = null;
+        let groupAttachmentBusy = false;
         let loadedMessageIds = new Set();
         let oldestLoadedMessageCursor = null;
         let hasMoreGroupMessages = true;
@@ -238,6 +236,7 @@
             ]));
             groupChatReady = true;
             setupGroupVoiceRecorder();
+            setupGroupAttachmentPicker();
 
             document.getElementById('group-name').textContent = groupData.name || 'Cell Group';const { data: canAccessCall, error: callAccessError } = await window.sbClient.rpc(
                 'can_access_group_video_call', { p_group_id: groupId }
@@ -368,8 +367,8 @@
             const avatarUrl = safeGroupImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
             const timeStr = formatMessageDate(msg.created_at);
             const bubbleClass = isMe
-                ? 'bg-blue-600 text-white rounded-br-none border border-blue-600'
-                : 'bg-white text-gray-900 rounded-bl-none border border-gray-200';
+                ? 'bm-chat-message-bubble bm-chat-message-bubble--own rounded-br-none'
+                : 'bm-chat-message-bubble bm-chat-message-bubble--other rounded-bl-none';
             const nameClass = isMe ? 'text-gray-700' : 'text-gray-900';
             const alignment = isMe ? 'items-end' : 'items-start';
             const rowAlignment = isMe ? 'justify-end' : 'justify-start';
@@ -495,6 +494,93 @@
             groupVoiceRecorder.refresh();
         }
 
+        function setGroupAttachmentStatus(message, kind = 'info') {
+            const status = document.getElementById('group-attachment-status');
+            if (!status) return;
+            status.textContent = message || '';
+            status.dataset.state = kind;
+            status.classList.toggle('hidden', !message);
+        }
+
+        function refreshGroupAttachmentUi() {
+            const button = document.getElementById('group-attachment-button');
+            if (button) button.disabled = groupAttachmentBusy || !Boolean(currentUser && groupData && groupChatReady);
+        }
+
+        function setupGroupAttachmentPicker() {
+            const button = document.getElementById('group-attachment-button');
+            const picker = document.getElementById('group-attachment-input');
+            if (!button || !picker || button.dataset.bound === 'true') return;
+            button.dataset.bound = 'true';
+            button.addEventListener('click', () => {
+                if (!currentUser || !groupData || !groupChatReady || groupAttachmentBusy) return;
+                groupAttachmentContext = { senderId: currentUser.id, groupId };
+                picker.click();
+            });
+            picker.addEventListener('change', async () => {
+                const file = picker.files?.[0] || null;
+                picker.value = '';
+                if (!file) return;
+                await sendGroupAttachment(file, groupAttachmentContext);
+            });
+            refreshGroupAttachmentUi();
+        }
+
+        async function sendGroupAttachment(file, context) {
+            const helper = window.BelieversMeetChatMedia;
+            if (!helper) {
+                setGroupAttachmentStatus('Chat attachments are unavailable. Refresh the page and try again.', 'error');
+                return;
+            }
+            if (!currentUser || !groupData || !groupChatReady || !context ||
+                context.senderId !== currentUser.id ||
+                context.groupId !== groupId) {
+                setGroupAttachmentStatus('The group changed. Choose the file again in the correct chat.', 'error');
+                return;
+            }
+
+            groupAttachmentBusy = true;
+            refreshGroupAttachmentUi();
+            setGroupAttachmentStatus(`Uploading ${file.name}…`, 'info');
+            const extension = helper.extensionForAttachment(file);
+            if (!extension) {
+                groupAttachmentBusy = false;
+                refreshGroupAttachmentUi();
+                setGroupAttachmentStatus('Choose a supported PDF, image, Office document, CSV, text or ZIP file.', 'error');
+                return;
+            }
+
+            const path = `groups/${groupId}/${currentUser.id}/${crypto.randomUUID()}.${extension}`;
+            let uploaded = null;
+            try {
+                uploaded = await helper.uploadAttachment(window.sbClient, path, file);
+                if (!currentUser || !groupData || !groupChatReady ||
+                    currentUser.id !== context.senderId || groupId !== context.groupId) {
+                    throw new Error('The group chat changed during upload. The file was not sent.');
+                }
+                const { data, error } = await window.sbClient
+                    .from('messages')
+                    .insert({
+                        sender_id: context.senderId,
+                        group_id: context.groupId,
+                        content: helper.createAttachmentContent(uploaded.path, uploaded.filename, uploaded.size, uploaded.mime)
+                    })
+                    .select('id, group_id, sender_id, content, created_at')
+                    .single();
+                if (error) throw error;
+                await appendMessageToUI(data, { forceScroll: true });
+                setGroupAttachmentStatus('Attachment sent.', 'success');
+                window.setTimeout(() => setGroupAttachmentStatus('', 'info'), 2400);
+            } catch (error) {
+                if (uploaded?.path) await helper.removeAttachment(window.sbClient, uploaded.path);
+                setGroupAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+            } finally {
+                groupAttachmentBusy = false;
+                groupAttachmentContext = null;
+                refreshGroupAttachmentUi();
+            }
+        }
+
         function setupGroupRealtimeSubscription() {
             if (groupMessagesChannel) void window.sbClient.removeChannel(groupMessagesChannel);
             groupMessagesChannel = window.sbClient
@@ -595,6 +681,7 @@
         }, { passive: true });
         window.addEventListener('beforeunload', () => {
             groupVoiceRecorder?.cancel();
+            groupAttachmentContext = null;
             if (groupCallPollTimer) window.clearInterval(groupCallPollTimer);
             if (groupMessagesChannel && window.sbClient) void window.sbClient.removeChannel(groupMessagesChannel);
         });
