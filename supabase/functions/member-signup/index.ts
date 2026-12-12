@@ -157,7 +157,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
 
     // The church join code is the membership proof. Keep server-side IP rate limiting
-    // and database validation; do not require a separate CAPTCHA or email OTP.
+    // and database validation before Supabase Auth creates the unconfirmed account.
 
     // This client is server-side only and uses the service-role credential.
     const adminClient = createClient(
