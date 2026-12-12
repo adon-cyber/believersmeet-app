@@ -699,8 +699,15 @@
                 }
 
                 if (Array.isArray(signupData.user.identities) && signupData.user.identities.length === 0) {
-                    clearPendingMemberSignup();
-                    throw new Error('An account may already exist for this email address. Sign in with that email to continue, or use password recovery if needed.');
+                    // Do not discard the pending join code. If this is an unconfirmed
+                    // account, the visitor can resend the signup email and complete it.
+                    showMemberEmailVerification(email);
+                    const verificationMessage = document.getElementById('member-email-verification-message');
+                    if (verificationMessage) {
+                        verificationMessage.textContent = 'An account may already exist for this email address. If you registered earlier and have not confirmed it, request a new confirmation email below. If you have already verified it, sign in with this email and your saved church join code will be ready.';
+                    }
+                    verificationStatus.textContent = 'Your church join code is kept in this browser for up to 24 hours. Your password is never saved.';
+                    return;
                 }
 
                 // Require confirmation: an immediate session means Auth is not enforcing it.
