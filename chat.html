@@ -118,11 +118,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
     <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
-    <link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v1">
+    <link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v2">
+    <link rel="stylesheet" href="css/chat-messaging.css?v=20261212-chat-v1">
     <script src="js/voice-message-recorder.js?v=20261212-voice-v3"></script>
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col overflow-x-hidden text-gray-800 bm-workspace-shell">
+<body class="bg-gray-50 min-h-screen flex flex-col overflow-x-hidden text-gray-800 bm-workspace-shell bm-chat-page">
 
 <!-- Shared BelieversMeet workspace navigation -->
 <div id="navbar"></div>
@@ -202,12 +203,17 @@
             </div>
 
             <!-- Message Input Area -->
-            <div class="bg-white shadow p-3 border-t flex-shrink-0">
+            <div class="bm-chat-composer">
                 <div id="direct-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
-                <div class="mb-2 flex justify-end">
+                <div id="direct-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
+                <div class="bm-chat-recording-actions">
                     <button id="direct-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
                 </div>
-                <form id="message-form" class="w-full flex gap-2 items-center" onsubmit="sendMessage(event)">
+                <form id="message-form" class="bm-chat-composer-row" onsubmit="sendMessage(event)">
+                    <input id="direct-attachment-input" type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,application/pdf,image/jpeg,image/png,image/webp,image/gif,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip">
+                    <button id="direct-attachment-button" type="button" class="bm-chat-action-button" disabled title="Attach a file" aria-label="Attach a file">
+                        <i class="fas fa-paperclip" aria-hidden="true"></i><span class="bm-chat-action-label">Attach</span>
+                    </button>
                     <button
                         id="direct-voice-record"
                         type="button"
@@ -220,17 +226,16 @@
                     <input
                         type="text"
                         id="message-input"
-                        placeholder="Type a message..."
+                        placeholder="Write a message…"
                         required
                         autocomplete="off"
-                        class="flex-grow min-w-0 border border-gray-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        class="bm-chat-message-input"
                     >
-                    <button
-                        type="submit"
-                        id="send-btn"
-                        class="bg-blue-600 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-blue-700 transition-colors text-sm shadow-sm"
-                    >Send</button>
+                    <button type="submit" id="send-btn" class="bm-chat-send-button" aria-label="Send message">
+                        <span>Send</span><i class="fas fa-paper-plane" aria-hidden="true"></i>
+                    </button>
                 </form>
+                <p class="bm-chat-composer-hint">Share a message, voice note or attachment. Files up to 15 MB.</p>
             </div>
         </div>
 
@@ -268,6 +273,8 @@
     let conversationSelectionVersion = 0;
     let activeChannel = null;
     let directVoiceRecorder = null;
+    let directAttachmentContext = null;
+    let directAttachmentBusy = false;
 
     async function loadChurchLogo() {
         let img = document.getElementById('church-logo-img');
@@ -545,6 +552,7 @@
     async function selectUser(userId, departmentOverride = null, eventFinanceContext = null) {
         if (!userId || !currentUser || !window.sbClient) return;
         directVoiceRecorder?.cancel();
+        directAttachmentContext = null;
         const selectionVersion = ++conversationSelectionVersion;
 
         // Retrieve the contact through the secure directory RPC.
@@ -737,7 +745,9 @@
         void removeActiveChannel();
         targetUser = null;
         activeDepartment = 'general';
+        directAttachmentContext = null;
         directVoiceRecorder?.refresh();
+        refreshDirectAttachmentUi();
 
         const nextUrl = new URL(window.location.href);
         ['user', 'department', 'prefill', 'event_id', 'ticket_ref'].forEach(key => nextUrl.searchParams.delete(key));
@@ -840,11 +850,11 @@
             const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             const contentHtml = await window.BelieversMeetVoiceMessages.renderMessageContent(window.sbClient, msg.content);
             return `
-                <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}">
-                    <div class="max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words ${isMe ? 'bg-blue-600 text-white rounded-br-none shadow-sm' : 'bg-white text-gray-900 border border-gray-200 rounded-bl-none shadow-sm'}">
+                <div class="bm-chat-message flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}" data-own-message="${isMe ? 'true' : 'false'}">
+                    <div class="bm-chat-message-bubble ${isMe ? 'bm-chat-message-bubble--own' : 'bm-chat-message-bubble--other'} max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words">
                         ${contentHtml}
                     </div>
-                    <span class="text-xs text-gray-400 mt-1 px-1">${timeStr}</span>
+                    <span class="bm-chat-message-time">${timeStr}</span>
                 </div>
             `;
         }));
@@ -942,6 +952,99 @@
         directVoiceRecorder.refresh();
     }
 
+    function setDirectAttachmentStatus(message, kind = 'info') {
+        const status = document.getElementById('direct-attachment-status');
+        if (!status) return;
+        status.textContent = message || '';
+        status.dataset.state = kind;
+        status.classList.toggle('hidden', !message);
+    }
+
+    function refreshDirectAttachmentUi() {
+        const button = document.getElementById('direct-attachment-button');
+        if (button) button.disabled = directAttachmentBusy || !Boolean(currentUser && targetUser);
+    }
+
+    function setupDirectAttachmentPicker() {
+        const button = document.getElementById('direct-attachment-button');
+        const picker = document.getElementById('direct-attachment-input');
+        if (!button || !picker || button.dataset.bound === 'true') return;
+        button.dataset.bound = 'true';
+
+        button.addEventListener('click', () => {
+            if (!currentUser || !targetUser || directAttachmentBusy) return;
+            directAttachmentContext = {
+                senderId: currentUser.id,
+                receiverId: targetUser.id,
+                department: activeDepartment
+            };
+            picker.click();
+        });
+
+        picker.addEventListener('change', async () => {
+            const file = picker.files?.[0] || null;
+            picker.value = '';
+            if (!file) return;
+            await sendDirectAttachment(file, directAttachmentContext);
+        });
+        refreshDirectAttachmentUi();
+    }
+
+    async function sendDirectAttachment(file, context) {
+        const helper = window.BelieversMeetChatMedia;
+        if (!helper) throw new Error('Chat attachments are not available. Refresh the page and try again.');
+        if (!currentUser || !targetUser || !context ||
+            context.senderId !== currentUser.id ||
+            context.receiverId !== targetUser.id ||
+            context.department !== activeDepartment) {
+            setDirectAttachmentStatus('The conversation changed. Choose the file again in the correct chat.', 'error');
+            return;
+        }
+
+        directAttachmentBusy = true;
+        refreshDirectAttachmentUi();
+        setDirectAttachmentStatus(`Uploading ${file.name}…`, 'info');
+        const extension = helper.extensionForAttachment(file);
+        if (!extension) {
+            directAttachmentBusy = false;
+            refreshDirectAttachmentUi();
+            setDirectAttachmentStatus('Choose a supported PDF, image, Office document, CSV, text or ZIP file.', 'error');
+            return;
+        }
+
+        const path = `direct/${currentUser.id}/${targetUser.id}/${activeDepartment}/${crypto.randomUUID()}.${extension}`;
+        let uploaded = null;
+        try {
+            uploaded = await helper.uploadAttachment(window.sbClient, path, file);
+            if (!currentUser || !targetUser ||
+                currentUser.id !== context.senderId ||
+                targetUser.id !== context.receiverId ||
+                activeDepartment !== context.department) {
+                throw new Error('The selected conversation changed during upload. The file was not sent.');
+            }
+
+            const recipientId = context.department === 'finance' ? context.receiverId : null;
+            const { error } = await window.sbClient.from('messages').insert([{
+                sender_id: context.senderId,
+                receiver_id: context.receiverId,
+                recipient_id: recipientId,
+                content: helper.createAttachmentContent(uploaded.path, uploaded.filename, uploaded.size, uploaded.mime),
+                department: context.department
+            }]);
+            if (error) throw error;
+            await fetchMessages();
+            setDirectAttachmentStatus('Attachment sent.', 'success');
+            window.setTimeout(() => setDirectAttachmentStatus('', 'info'), 2400);
+        } catch (error) {
+            if (uploaded?.path) await helper.removeAttachment(window.sbClient, uploaded.path);
+            setDirectAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+        } finally {
+            directAttachmentBusy = false;
+            directAttachmentContext = null;
+            refreshDirectAttachmentUi();
+        }
+    }
+
     function setupRealtimeSubscription() {
         if (!targetUser || !currentUser || !window.sbClient) return;
 
@@ -1028,6 +1131,7 @@
         currentUser = { ...user, role: profile?.role, church_id: profile?.church_id };
         window.believersMeetCurrentUser = currentUser;
         setupDirectVoiceRecorder();
+        setupDirectAttachmentPicker();
 
         // Legacy Finance profiles keep their existing inbox access. New finance
         // staff receive access through an active church financial-role assignment.
