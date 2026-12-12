@@ -49,6 +49,14 @@ test('Church registration creates a church-named account and never requests an a
     assert.ok(page.includes("The church name and church logo—not an administrator's personal name or photo—will identify this account"));
 });
 
+
+test('Church registration identity preview keeps its church name readable on the light card in dark mode', () => {
+    const page = read('register-church.html');
+
+    assert.match(page, /bm-registration-church-identity rounded-xl border border-blue-200 bg-blue-50/);
+    assert.match(page, /\.bm-registration-church-identity #admin-church-name-preview\s*\{\s*color:\s*#0f172a\s*!important;/);
+});
+
 test('Settings and Edit Profile show church identity rather than personal name and photo for Church Admin', () => {
     for (const file of ['settings.html', 'edit-profile.html']) {
         const page = read(file);
