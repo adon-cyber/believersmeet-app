@@ -331,7 +331,7 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     const script = read('js/super-admin.js');
     const migration = read('supabase/migrations/20261212144638_secure_super_admin_announcement_management_and_audit.sql');
     const audienceFix = read('supabase/migrations/20261212144936_reject_null_super_admin_announcement_audiences.sql');
-    const moderationAudit = read('supabase/migrations/20261212145500_add_super_admin_moderation_audit_history_reader.sql');
+    const moderationAudit = read('supabase/migrations/20261212145841_add_super_admin_moderation_audit_history_reader.sql');
     const feed = read('js/feed.js');
 
     assert.match(html, /Feed → Official Announcements & Church Bulletins/);
