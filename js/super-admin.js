@@ -14,6 +14,7 @@ function escapeHTML(str) {
 let currentUserProfile = null;
 let allUsersData = [];
 let allChurchesMap = {}; // Maps church_id -> { name, trial_ends_at }
+let platformAnnouncementsCache = [];
 
 async function initSuperAdmin() {
     console.log("Initializing Developer Control Center...");
@@ -73,6 +74,9 @@ async function initSuperAdmin() {
     await loadViolationReports();
     populateChurchDropdowns();
     initializeBroadcastScheduleFields();
+    await loadPlatformAnnouncements();
+    await loadPlatformAnnouncementAudit();
+    await loadSuperAdminRoleAudit();
 
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
@@ -145,12 +149,14 @@ function getBroadcastSchedule() {
 
 async function handleSendBroadcast(event) {
     event.preventDefault();
+    const announcementId = document.getElementById('broadcast-announcement-id')?.value || '';
     const targetType = document.getElementById('broadcast-target-type').value;
-    const selectedTargetId = document.getElementById('broadcast-church-id').value;
-    const title = document.getElementById('broadcast-title').value;
+    const selectedTargetId = document.getElementById('broadcast-church-id').value || null;
+    const title = document.getElementById('broadcast-title').value.trim();
     const content = document.getElementById('broadcast-content').value.trim();
-    let schedule;
+    const pinned = document.getElementById('broadcast-pinned')?.checked === true;
 
+    let schedule;
     try {
         schedule = getBroadcastSchedule();
     } catch (scheduleError) {
@@ -158,47 +164,285 @@ async function handleSendBroadcast(event) {
         return;
     }
 
-    if (!title.trim() || !content) {
-        showNotification('Enter an announcement title and message.', 'error');
+    if (title.length < 2 || title.length > 160 || !content || content.length > 10000) {
+        showNotification('Enter a title (2–160 characters) and message (up to 10,000 characters).', 'error');
+        return;
+    }
+    if (targetType === 'church' && !selectedTargetId) {
+        showNotification('Choose an approved church for this announcement.', 'error');
         return;
     }
 
-    if (targetType === 'church' && !selectedTargetId) {
-        alert("Please select a target church.");
-        return;
+    let reason = '';
+    if (announcementId) {
+        reason = prompt('Why are you changing this platform announcement? (10–500 characters)', '');
+        if (reason === null) return;
+        reason = reason.trim();
+        if (reason.length < 10 || reason.length > 500) {
+            showNotification('The change reason must contain 10 to 500 characters.', 'error');
+            return;
+        }
     }
 
     const submitButton = document.getElementById('send-broadcast-btn');
-    if (submitButton) submitButton.disabled = true;
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+    }
 
     try {
-        const { error } = await window.sbClient
-            .from('announcements')
-            .insert({
-                title: title.trim(),
-                content,
-                sender_id: currentUserProfile.id,
-                target_type: targetType,
-                target_id: targetType === 'church' ? selectedTargetId : null,
-                created_at: new Date().toISOString(),
-                starts_at: schedule.starts_at,
-                expires_at: schedule.expires_at
+        let error = null;
+        if (announcementId) {
+            ({ error } = await window.sbClient.rpc('super_admin_update_platform_announcement', {
+                p_announcement_id: announcementId,
+                p_title: title,
+                p_content: content,
+                p_target_type: targetType,
+                p_target_id: targetType === 'church' ? selectedTargetId : null,
+                p_starts_at: schedule.starts_at,
+                p_expires_at: schedule.expires_at,
+                p_pinned: pinned,
+                p_reason: reason
+            }));
+        } else {
+            const { error: createError } = await window.sbClient.rpc('super_admin_create_platform_announcement', {
+                p_title: title,
+                p_content: content,
+                p_target_type: targetType,
+                p_target_id: targetType === 'church' ? selectedTargetId : null,
+                p_starts_at: schedule.starts_at,
+                p_expires_at: schedule.expires_at,
+                p_pinned: pinned
             });
-
+            error = createError;
+        }
         if (error) throw error;
 
-        showNotification("Announcement scheduled successfully. It will stop appearing automatically at its expiry time.", "success");
-        const form = document.getElementById('broadcast-form');
-        if (form) form.reset();
-        initializeBroadcastScheduleFields();
-        toggleChurchSelect('all');
+        showNotification(
+            announcementId ? 'Platform announcement updated and recorded in the audit history.' :
+                'Platform announcement published/scheduled. It will appear in the recipient Feed during its active date range.',
+            'success'
+        );
+        resetBroadcastEditor();
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
     } catch (err) {
-        showNotification("Failed to schedule announcement: " + err.message, "error");
+        showNotification('Failed to save platform announcement: ' + (err?.message || 'Please try again.'), 'error');
     } finally {
         if (submitButton) submitButton.disabled = false;
+        if (!document.getElementById('broadcast-announcement-id')?.value && submitButton) {
+            submitButton.innerHTML = '<i class="fas fa-paper-plane"></i> Publish / Schedule Announcement';
+        }
     }
 }
 
+function formatSuperAdminDateTime(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date unavailable';
+    return date.toLocaleString('en-UG', {
+        timeZone: 'Africa/Kampala',
+        dateStyle: 'medium',
+        timeStyle: 'short'
+    });
+}
+
+function getPlatformAnnouncementStatus(row) {
+    const now = Date.now();
+    const starts = new Date(row.starts_at || row.created_at).getTime();
+    const expires = row.expires_at ? new Date(row.expires_at).getTime() : Infinity;
+    if (!Number.isFinite(starts) || expires <= now) return 'Expired';
+    return starts > now ? 'Scheduled' : 'Active';
+}
+
+function platformAudienceLabel(row) {
+    if (row.target_type === 'admins') return 'Administrators only';
+    if (row.target_type === 'church') return row.target_church_name || allChurchesMap[row.target_id]?.name || 'Selected church';
+    return 'All registered members';
+}
+
+function resetBroadcastEditor() {
+    const form = document.getElementById('broadcast-form');
+    form?.reset();
+    const idInput = document.getElementById('broadcast-announcement-id');
+    if (idInput) idInput.value = '';
+    toggleChurchSelect('all');
+    const button = document.getElementById('send-broadcast-btn');
+    if (button) button.innerHTML = '<i class="fas fa-paper-plane"></i> Publish / Schedule Announcement';
+    document.getElementById('broadcast-cancel-edit')?.classList.add('hidden');
+    initializeBroadcastScheduleFields();
+}
+
+function editPlatformAnnouncement(announcementId) {
+    const row = platformAnnouncementsCache.find(item => item.announcement_id === announcementId);
+    if (!row) {
+        showNotification('This announcement is no longer in the current list. Refresh and try again.', 'error');
+        return;
+    }
+    const idInput = document.getElementById('broadcast-announcement-id');
+    if (idInput) idInput.value = row.announcement_id;
+    document.getElementById('broadcast-title').value = row.title || '';
+    document.getElementById('broadcast-content').value = row.content || '';
+    document.getElementById('broadcast-target-type').value = row.target_type || 'all';
+    document.getElementById('broadcast-church-id').value = row.target_id || '';
+    document.getElementById('broadcast-pinned').checked = row.pinned === true;
+    document.getElementById('broadcast-starts-at').value = row.starts_at
+        ? formatBroadcastLocalDateTime(new Date(row.starts_at)) : '';
+    document.getElementById('broadcast-expires-at').value = row.expires_at
+        ? formatBroadcastLocalDateTime(new Date(row.expires_at)) : '';
+    toggleChurchSelect(row.target_type);
+    const submit = document.getElementById('send-broadcast-btn');
+    if (submit) submit.innerHTML = '<i class="fas fa-save"></i> Save Announcement Changes';
+    document.getElementById('broadcast-cancel-edit')?.classList.remove('hidden');
+    document.getElementById('super-admin-announcements-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('broadcast-title')?.focus();
+}
+
+async function loadPlatformAnnouncements() {
+    const tbody = document.getElementById('platform-announcements-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading announcements…</td></tr>';
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_platform_announcements', { p_limit: 100 });
+        if (error) throw error;
+        platformAnnouncementsCache = Array.isArray(data) ? data : [];
+        if (!platformAnnouncementsCache.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No platform announcements have been created.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = platformAnnouncementsCache.map(row => {
+            const status = getPlatformAnnouncementStatus(row);
+            const statusClass = status === 'Active' ? 'bg-emerald-50 text-emerald-700'
+                : status === 'Scheduled' ? 'bg-blue-50 text-blue-700'
+                    : 'bg-slate-100 text-slate-500';
+            const expiry = formatSuperAdminDateTime(row.expires_at);
+            const canExpire = status !== 'Expired';
+            return `
+                <tr class="align-top hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-slate-900">${escapeHTML(row.title || 'Untitled')}</span>
+                            ${row.pinned ? '<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Pinned</span>' : ''}
+                        </div>
+                        <p class="mt-1 max-w-md text-xs text-slate-500">${escapeHTML(String(row.content || '').slice(0, 140))}${String(row.content || '').length > 140 ? '…' : ''}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHTML(platformAudienceLabel(row))}</td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ${statusClass}">${status}</span>
+                        <p class="mt-1 text-[10px] text-slate-500">From: ${escapeHTML(formatSuperAdminDateTime(row.starts_at))}</p>
+                        <p class="text-[10px] text-slate-500">Until: ${escapeHTML(expiry)}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap justify-end gap-1.5">
+                            <button type="button" onclick="editPlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100">Edit</button>
+                            <button type="button" ${canExpire ? '' : 'disabled'} onclick="expirePlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-40">Expire now</button>
+                            <button type="button" onclick="deletePlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>
+                        </div>
+                    </td>
+                </tr>`;
+        }).join('');
+    } catch (error) {
+        console.error('Platform announcement management could not load:', error);
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load platform announcements.')}</td></tr>`;
+    }
+}
+
+async function expirePlatformAnnouncement(announcementId) {
+    const reason = prompt('Why should this platform announcement expire now? (10–500 characters)', '');
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 500) {
+        showNotification('The expiry reason must contain 10 to 500 characters.', 'error');
+        return;
+    }
+    try {
+        const { error } = await window.sbClient.rpc('super_admin_expire_platform_announcement', {
+            p_announcement_id: announcementId,
+            p_reason: reason.trim()
+        });
+        if (error) throw error;
+        showNotification('Announcement expired. It will no longer appear in recipient feeds.', 'success');
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
+    } catch (error) {
+        showNotification('Could not expire announcement: ' + (error?.message || 'Please try again.'), 'error');
+    }
+}
+
+async function deletePlatformAnnouncement(announcementId) {
+    const reason = prompt('Why should this platform announcement be permanently deleted? The action will be retained in the audit log. (10–500 characters)', '');
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 500) {
+        showNotification('The deletion reason must contain 10 to 500 characters.', 'error');
+        return;
+    }
+    if (!confirm('Delete this platform announcement permanently? The audit record will remain.')) return;
+    try {
+        const { error } = await window.sbClient.rpc('super_admin_delete_platform_announcement', {
+            p_announcement_id: announcementId,
+            p_reason: reason.trim()
+        });
+        if (error) throw error;
+        if (document.getElementById('broadcast-announcement-id')?.value === announcementId) resetBroadcastEditor();
+        showNotification('Platform announcement deleted and audited.', 'success');
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
+    } catch (error) {
+        showNotification('Could not delete announcement: ' + (error?.message || 'Please try again.'), 'error');
+    }
+}
+
+async function loadPlatformAnnouncementAudit() {
+    const tbody = document.getElementById('platform-announcement-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_platform_announcement_audit', { p_limit: 100 });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-slate-500">No platform announcement changes recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold uppercase text-slate-700">${escapeHTML(row.action)}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold text-slate-900">${escapeHTML(row.announcement_title || 'Announcement')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(row.actor_name || 'Super Admin')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(row.reason || '—')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load announcement audit.')}</td></tr>`;
+    }
+}
+
+async function loadSuperAdminRoleAudit() {
+    const tbody = document.getElementById('super-admin-role-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_role_audit_log', { p_limit: 100 });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No role-change history is recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.changed_at))}</td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-semibold text-slate-800">${escapeHTML(row.actor_name || 'Platform Admin')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">For: ${escapeHTML(row.target_name || 'Unknown account')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs">
+                    <span class="font-semibold text-slate-500">${escapeHTML(row.old_role || '—')}</span>
+                    <i class="fas fa-arrow-right mx-1 text-slate-400"></i>
+                    <span class="font-bold text-indigo-700">${escapeHTML(row.new_role || '—')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(row.church_name || 'Platform')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
+    }
+}
 async function loadViolationReports() {
     const container = document.getElementById('violations-list-container');
     const tableTbody = document.getElementById('violations-table-tbody');
