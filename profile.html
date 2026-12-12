@@ -755,7 +755,8 @@ document.addEventListener('keydown', function (event) {
             }).join('');
         }
         function runDirectoryFilter(e) {
-            const query = String(e.target.value || '').toLowerCase().trim();
+            const searchInput = document.getElementById('directory-search');
+            const query = String(e?.target?.value ?? searchInput?.value ?? '').toLowerCase().trim();
             const baseDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
             const filtered = baseDataset.filter(member =>
                 (!activeDirectoryChurchFilter || member.church_id === activeDirectoryChurchFilter) &&
