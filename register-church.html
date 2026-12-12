@@ -203,6 +203,11 @@ body > footer {
     backdrop-filter: blur(14px);
 }
 body > footer .text-gray-500 { color: #8494ad !important; }
+/* The registration page uses dark mode globally, but this identity card is intentionally light. */
+.bm-registration-church-identity #admin-church-name-preview {
+    color: #0f172a !important;
+}
+
 @media (max-width: 640px) {
     body > header > div { min-height: 68px; }
     .bm-registration-brand { gap: .55rem; }
@@ -328,7 +333,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                         <strong>Automatic role assignment:</strong> The account submitting this church application will become the church's first <strong>Church Admin</strong> only after a Super Admin approves the church. No pastor, deacon or administrator role is selected during registration. The Church Admin can appoint Pastors and Deacons after approval.
                     </div>
 
-                    <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                    <div class="bm-registration-church-identity rounded-xl border border-blue-200 bg-blue-50 p-4">
                         <p class="text-xs font-extrabold uppercase tracking-widest text-blue-800">Your church-owned public identity</p>
                         <div class="mt-3 flex items-center gap-3">
                             <div class="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-blue-200 bg-white text-blue-700">
