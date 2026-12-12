@@ -94,6 +94,14 @@
 
             <!-- Message Input Area -->
             <div class="bm-chat-composer">
+                <div id="group-identity-required" class="bm-chat-identity-required hidden" role="alert">
+                    <i class="fas fa-user-circle" aria-hidden="true"></i>
+                    <div>
+                        <strong>Complete your personal group-chat identity</strong>
+                        <span>Church Admins need a personal name and photo before sending messages, voice notes or attachments. Your church name and logo remain unchanged.</span>
+                    </div>
+                    <a href="profile.html#chat-identity-settings">Set up identity</a>
+                </div>
                 <div id="group-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
                 <div id="group-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
@@ -138,6 +146,7 @@
         let groupRosterMap = new Map();
         let groupVoiceRecorder = null;
         let groupChatReady = false;
+        let groupIdentityReady = true;
         let groupAttachmentContext = null;
         let groupAttachmentBusy = false;
         let loadedMessageIds = new Set();
@@ -248,6 +257,7 @@
                 }];
             })));
             groupChatReady = true;
+            refreshGroupIdentityGate();
             setupGroupVoiceRecorder();
             setupGroupAttachmentPicker();
 
@@ -532,6 +542,10 @@
             const sendButton = document.getElementById('send-btn');
             const content = input?.value.trim();
             if (!content || !currentUser || !groupId || !window.sbClient) return;
+            if (!groupIdentityReady) {
+                if (typeof window.showToast === 'function') window.showToast('Complete your personal group-chat identity in Profile first.', 'error');
+                return;
+            }
             if (sendButton) { sendButton.disabled = true; sendButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending'; }
             try {
                 const { data, error } = await window.sbClient
@@ -559,7 +573,7 @@
         }
 
         async function sendGroupVoiceMessage(blob, mime, duration, context) {
-            if (!currentUser || !groupChatReady || !context ||
+            if (!currentUser || !groupChatReady || !groupIdentityReady || !context ||
                 context.senderId !== currentUser.id ||
                 context.groupId !== groupId ||
                 context.replyToMessageId !== (groupReplyTarget?.id || null)) {
@@ -606,7 +620,7 @@
                 status: document.getElementById('group-voice-status'),
                 cancelButton: document.getElementById('group-voice-cancel'),
                 maxDuration: 120,
-                canRecord: () => Boolean(currentUser && groupData && groupChatReady && window.sbClient),
+                canRecord: () => Boolean(currentUser && groupData && groupChatReady && groupIdentityReady && window.sbClient),
                 getContext: () => currentUser && groupData ? ({
                     senderId: currentUser.id,
                     groupId,
@@ -625,9 +639,41 @@
             status.classList.toggle('hidden', !message);
         }
 
+        function refreshGroupIdentityGate() {
+            const ownIdentity = groupRosterMap.get(currentUser?.id);
+            const isChurchAdmin = currentProfile?.role === 'church_admin';
+            groupIdentityReady = !isChurchAdmin || Boolean(
+                ownIdentity &&
+                ownIdentity.full_name &&
+                ownIdentity.full_name !== 'Church Admin' &&
+                ownIdentity.avatar_url
+            );
+
+            const gate = document.getElementById('group-identity-required');
+            gate?.classList.toggle('hidden', groupIdentityReady);
+
+            const input = document.getElementById('message-input');
+            const sendButton = document.getElementById('send-btn');
+            const voiceButton = document.getElementById('group-voice-record');
+            if (input) {
+                input.disabled = !groupIdentityReady;
+                input.placeholder = groupIdentityReady
+                    ? 'Write a message to the group…'
+                    : 'Set up your group-chat identity to send messages';
+            }
+            if (sendButton) sendButton.disabled = !groupIdentityReady;
+            if (voiceButton) {
+                voiceButton.disabled = !groupIdentityReady;
+                voiceButton.title = groupIdentityReady
+                    ? 'Record a group voice message'
+                    : 'Complete your personal group-chat identity first';
+            }
+            refreshGroupAttachmentUi();
+        }
+
         function refreshGroupAttachmentUi() {
             const button = document.getElementById('group-attachment-button');
-            if (button) button.disabled = groupAttachmentBusy || !Boolean(currentUser && groupData && groupChatReady);
+            if (button) button.disabled = groupAttachmentBusy || !Boolean(currentUser && groupData && groupChatReady && groupIdentityReady);
         }
 
         function setupGroupAttachmentPicker() {
@@ -636,7 +682,7 @@
             if (!button || !picker || button.dataset.bound === 'true') return;
             button.dataset.bound = 'true';
             button.addEventListener('click', () => {
-                if (!currentUser || !groupData || !groupChatReady || groupAttachmentBusy) return;
+                if (!currentUser || !groupData || !groupChatReady || !groupIdentityReady || groupAttachmentBusy) return;
                 groupAttachmentContext = {
                 senderId: currentUser.id,
                 groupId,
@@ -659,7 +705,7 @@
                 setGroupAttachmentStatus('Chat attachments are unavailable. Refresh the page and try again.', 'error');
                 return;
             }
-            if (!currentUser || !groupData || !groupChatReady || !context ||
+            if (!currentUser || !groupData || !groupChatReady || !groupIdentityReady || !context ||
                 context.senderId !== currentUser.id ||
                 context.groupId !== groupId) {
                 setGroupAttachmentStatus('The group changed. Choose the file again in the correct chat.', 'error');
