@@ -15,71 +15,97 @@ let currentUserProfile = null;
 let allUsersData = [];
 let allChurchesMap = {}; // Maps church_id -> { name, trial_ends_at }
 
+function setSuperAdminAccessState(state, label) {
+    const badge = document.getElementById('super-admin-badge');
+    if (!badge) return;
+    badge.dataset.state = state;
+    badge.textContent = label;
+}
+
 async function initSuperAdmin() {
-    console.log("Initializing Developer Control Center...");
+    console.log("Initializing Super Admin Control Center...");
+    setSuperAdminAccessState('checking', 'Verifying Super Admin access…');
 
-    // Wait for Supabase client initialization
-    let attempts = 0;
-    while (!window.sbClient && attempts < 20) {
-        await new Promise(r => setTimeout(r, 200));
-        attempts++;
-    }
+    try {
+        // Wait for Supabase client initialization.
+        let attempts = 0;
+        while (!window.sbClient && attempts < 20) {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            attempts++;
+        }
 
-    if (!window.sbClient) {
-        console.error("Supabase client engine initialization timed out.");
-        alert("Failed to connect to Supabase backend configuration.");
-        window.location.replace('login.html');
-        return;
-    }
+        if (!window.sbClient) {
+            setSuperAdminAccessState('error', 'Backend connection unavailable');
+            console.error("Supabase client initialization timed out.");
+            alert("BelieversMeet could not connect to the backend. Please sign in again.");
+            window.location.replace('login.html');
+            return;
+        }
 
-    // Require an authenticated session first.
-    const { data: { session }, error: sessionError } = await window.sbClient.auth.getSession();
-    if (sessionError || !session?.user) {
-        console.warn("Unauthorized access or invalid session. Redirecting to login.");
-        window.location.replace('login.html');
-        return;
-    }
+        // Require an authenticated session first.
+        const { data: sessionData, error: sessionError } = await window.sbClient.auth.getSession();
+        const session = sessionData?.session || null;
+        if (sessionError || !session?.user) {
+            setSuperAdminAccessState('error', 'Sign-in required');
+            console.warn("Unauthorized access or invalid session. Redirecting to login.", sessionError);
+            window.location.replace('login.html');
+            return;
+        }
 
-    const user = session.user;
+        const user = session.user;
 
-    // Platform-wide authority is determined only by the private database allowlist.
-    const { data: platformAdmin, error: platformAdminError } =
-        await window.sbClient.rpc('is_super_admin');
-    if (platformAdminError || platformAdmin !== true) {
-        console.warn("Platform Admin allowlist check failed. Redirecting.", platformAdminError);
-        window.location.replace('login.html');
-        return;
-    }
+        // Platform-wide authority is determined only by the private database allowlist.
+        const { data: platformAdmin, error: platformAdminError } =
+            await window.sbClient.rpc('is_super_admin');
+        if (platformAdminError || platformAdmin !== true) {
+            setSuperAdminAccessState('error', 'Access not verified');
+            console.warn("Platform Admin allowlist check failed. Redirecting.", platformAdminError);
+            window.location.replace('login.html');
+            return;
+        }
 
-    // The Foundation requires the allowlisted account to have its canonical profile.
-    const { data: profile, error: profileError } = await window.sbClient
-        .from('profiles')
-        .select('id,email,role,church_id,full_name')
-        .eq('id', user.id)
-        .maybeSingle();
+        // The allowlisted account must also have its canonical profile.
+        const { data: profile, error: profileError } = await window.sbClient
+            .from('profiles')
+            .select('id,email,role,church_id,full_name')
+            .eq('id', user.id)
+            .maybeSingle();
 
-    if (profileError || !profile || profile.role !== 'super_admin') {
-        console.error("Platform Admin profile is missing or not provisioned with the canonical role.", profileError);
-        alert("Your Platform Admin identity is allowlisted, but its profile is not correctly provisioned. Contact the system administrator.");
-        window.location.replace('login.html');
-        return;
-    }
+        if (profileError || !profile || profile.role !== 'super_admin') {
+            setSuperAdminAccessState('error', 'Profile setup required');
+            console.error("Platform Admin profile is missing or not provisioned with the canonical role.", profileError);
+            alert("Your Platform Admin identity is allowlisted, but its profile is not correctly provisioned. Contact the system administrator.");
+            window.location.replace('login.html');
+            return;
+        }
 
-    currentUserProfile = profile;
-    console.log("Platform Admin verified by database allowlist.");
-    // If verified as super_admin, load all users and churches
-    await loadAllUsersAndChurches();
-    await loadPendingChurches();
-    await loadViolationReports();
-    populateChurchDropdowns();
-    initializeBroadcastScheduleFields();
+        currentUserProfile = profile;
+        setSuperAdminAccessState('verified', 'Super Admin Verified');
+        console.log("Platform Admin verified by the database allowlist.");
 
-    // Wire up search input filter
-    const searchInput = document.getElementById('user-search-input');
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            filterAndRenderUsers(e.target.value);
-        });
+        // Load each panel through its existing secured data path.
+        await Promise.all([
+            loadAllUsersAndChurches(),
+            loadPendingChurches(),
+            loadViolationReports()
+        ]);
+        populateChurchDropdowns();
+        initializeBroadcastScheduleFields();
+
+        const searchInput = document.getElementById('user-search-input');
+        if (searchInput && searchInput.dataset.superAdminBound !== 'true') {
+            searchInput.addEventListener('input', event => {
+                filterAndRenderUsers(event.target.value);
+            });
+            searchInput.dataset.superAdminBound = 'true';
+        }
+    } catch (error) {
+        console.error("Super Admin initialization failed:", error);
+        setSuperAdminAccessState('error', 'Control center unavailable');
+        showNotification(
+            'The Super Admin control center could not initialize. Refresh the page and try again.',
+            'error'
+        );
     }
 }
 
@@ -292,30 +318,36 @@ async function toggleBlockUser(targetUserId, blockStatus) {
 }
 
 async function loadAllUsersAndChurches() {
-    try {
-        const tbody = document.getElementById('super-admin-users-tbody');
-        if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">Loading database records securely...</td></tr>`;
-        }
+    const tbody = document.getElementById('super-admin-users-tbody');
+    const totalUsers = document.getElementById('stat-total-users');
+    const totalAdmins = document.getElementById('stat-total-admins');
+    const totalChurches = document.getElementById('stat-total-churches');
 
-        // 1. Fetch all churches including trial information via Super Admin RPC
+    if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">Loading platform records securely…</td></tr>`;
+    }
+
+    try {
+        // Church reporting is isolated from profile loading so a temporary church
+        // statistics failure never gets displayed as a genuine zero.
         const { data: churches, error: churchError } = await window.sbClient
             .rpc('super_admin_list_churches');
 
-        if (!churchError && churches) {
+        if (churchError) {
             allChurchesMap = {};
-            churches.forEach(c => {
-                allChurchesMap[c.id] = {
-                    name: c.name,
-                    trial_ends_at: c.trial_ends_at
+            if (totalChurches) totalChurches.textContent = '—';
+            console.warn('Super Admin church list unavailable:', churchError);
+        } else {
+            allChurchesMap = {};
+            (churches || []).forEach(church => {
+                allChurchesMap[church.id] = {
+                    name: church.name,
+                    trial_ends_at: church.trial_ends_at
                 };
             });
-            document.getElementById('stat-total-churches').innerText = churches.length;
-        } else {
-            document.getElementById('stat-total-churches').innerText = '0';
+            if (totalChurches) totalChurches.textContent = String((churches || []).length);
         }
 
-        // 2. Fetch all profiles from the database
         const { data: profiles, error: profilesError } = await window.sbClient
             .from('profiles')
             .select('id,church_id,role,email,full_name')
@@ -324,14 +356,29 @@ async function loadAllUsersAndChurches() {
         if (profilesError) throw profilesError;
 
         allUsersData = profiles || [];
-        document.getElementById('stat-total-users').innerText = allUsersData.length;
-        const adminCount = allUsersData.filter(p => p.role === 'admin' || p.role === 'super_admin' || p.role === 'super-admin').length;
-        document.getElementById('stat-total-admins').innerText = adminCount;
+        const adminRoles = new Set(['admin', 'church_admin', 'super_admin', 'super-admin']);
+        const adminCount = allUsersData.filter(profile => adminRoles.has(profile.role)).length;
+
+        if (totalUsers) totalUsers.textContent = String(allUsersData.length);
+        if (totalAdmins) totalAdmins.textContent = String(adminCount);
 
         renderUsersTable(allUsersData);
-
-    } catch (err) {
-        console.error("Error loading super admin data:", err);
+    } catch (error) {
+        console.error('Error loading Super Admin user records:', error);
+        allUsersData = [];
+        if (totalUsers) totalUsers.textContent = '—';
+        if (totalAdmins) totalAdmins.textContent = '—';
+        if (tbody) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="px-6 py-8 text-center">
+                        <p class="text-sm font-semibold text-red-700">Platform user records could not be loaded.</p>
+                        <p class="mt-1 text-xs text-gray-500">${escapeHTML(error?.message || 'Please try again.')}</p>
+                        <button type="button" onclick="loadAllUsersAndChurches()" class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700">Retry loading users</button>
+                    </td>
+                </tr>`;
+        }
+        showNotification('Platform user records could not be loaded. Check the connection and retry.', 'error');
     }
 }
 
@@ -372,6 +419,29 @@ function renderUsersTable(users) {
 
         const roleBadgeColor = (user.role === 'super_admin' || user.role === 'super-admin') ? 'bg-red-100 text-red-800 border border-red-300' : (user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800');
         
+        const isProtectedAccount =
+            user.id === currentUserProfile?.id ||
+            user.role === 'super_admin' ||
+            user.role === 'super-admin';
+        const allowedRoles = new Set(['member', 'pastor', 'deacon', 'finance', 'church_admin']);
+        const currentRole = String(user.role || 'member');
+        const legacyRoleOption = allowedRoles.has(currentRole)
+            ? ''
+            : `<option value="${escapeHTML(currentRole)}" selected disabled>${escapeHTML(currentRole)} · Current role</option>`;
+        const roleControls = isProtectedAccount
+            ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800"><i class="fas fa-lock" aria-hidden="true"></i> Protected</span>`
+            : `
+                <select id="role-select-${escapeHTML(user.id)}" data-current-role="${escapeHTML(currentRole)}" aria-label="Assign role for ${escapeHTML(user.full_name || user.email || 'user')}" onchange="toggleUserRoleUpdate('${escapeHTML(user.id)}', this.value)" class="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    ${legacyRoleOption}
+                    <option value="member" ${currentRole === 'member' ? 'selected' : ''}>Member</option>
+                    <option value="pastor" ${currentRole === 'pastor' ? 'selected' : ''}>Pastor</option>
+                    <option value="deacon" ${currentRole === 'deacon' ? 'selected' : ''}>Deacon</option>
+                    <option value="finance" ${currentRole === 'finance' ? 'selected' : ''}>Finance</option>
+                    <option value="church_admin" ${currentRole === 'church_admin' ? 'selected' : ''}>Church Admin</option>
+                </select>
+                <button id="role-update-btn-${escapeHTML(user.id)}" type="button" disabled onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>`;
+        const deletionState = `<button type="button" disabled aria-label="Account deletion unavailable" title="Account deletion is disabled until a secure Auth-user deletion workflow with audit logging is implemented" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed"><i class="fas fa-lock" aria-hidden="true"></i><span>Unavailable</span></button>`;
+
         return `
             <tr class="hover:bg-gray-50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -386,32 +456,17 @@ function renderUsersTable(users) {
                     </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${escapeHTML(user.email || 'No email stored')}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                    <span class="px-2.5 py-1 bg-gray-100 text-gray-800 rounded-lg text-xs font-medium inline-block">
-                        ${escapeHTML(churchName)}
-                    </span>
+                <td class="px-6 py-4 text-sm text-gray-600">
+                    <span class="px-2.5 py-1 bg-gray-100 text-gray-800 rounded-lg text-xs font-medium inline-block">${escapeHTML(churchName)}</span>
                     ${trialHtml}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${roleBadgeColor}">
-                        ${escapeHTML(user.role || 'user')}
-                    </span>
+                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${roleBadgeColor}">${escapeHTML(user.role || 'user')}</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div class="flex items-center justify-end space-x-2">
-                        <select id="role-select-${user.id}" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                           
-<option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
-<option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
-<option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
-<option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
-<option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
-
-                        </select>
-                        <button onclick="updateUserRole('${user.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>
-                        <button type="button" disabled title="Account deletion is unavailable until secure Auth-user deletion is implemented" class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white text-xs px-3 py-2 rounded-lg font-semibold border border-red-200 transition" title="Delete Account">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
+                <td class="px-6 py-4 text-right text-sm font-medium">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        ${roleControls}
+                        ${deletionState}
                     </div>
                 </td>
             </tr>
@@ -445,12 +500,26 @@ function filterAndRenderUsers(query) {
 }
 
 
+function toggleUserRoleUpdate(userId, selectedRole) {
+    const select = document.getElementById(`role-select-${userId}`);
+    const button = document.getElementById(`role-update-btn-${userId}`);
+    if (!select || !button) return;
+
+    const assignableRoles = ['member', 'pastor', 'deacon', 'finance', 'church_admin'];
+    const changed = String(selectedRole || '') !== String(select.dataset.currentRole || '');
+    button.disabled = !assignableRoles.includes(selectedRole) || !changed;
+}
+
 async function updateUserRole(userId) {
     const selectEl = document.getElementById(`role-select-${userId}`);
     if (!selectEl) return;
 
     const newRole = selectEl.value;
-    console.log("ROLE VALUE BEING SENT:", JSON.stringify(newRole));
+    const assignableRoles = new Set(['member', 'pastor', 'deacon', 'finance', 'church_admin']);
+    if (!assignableRoles.has(newRole) || newRole === selectEl.dataset.currentRole) {
+        showNotification('Choose a supported role that is different from the current role.', 'error');
+        return;
+    }
 
     if (!confirm(`Are you sure you want to update this user's role to "${newRole}"?`)) {
         return;

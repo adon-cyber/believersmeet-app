@@ -3,191 +3,56 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Developer Control Center | BelieversMeet</title>
+    <title>Super Admin Control Center | BelieversMeet</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    <style id="super-admin-nav-style">
 
-        .super-admin-nav-dropdown > summary {
-            list-style: none;
-            cursor: pointer;
-        }
-
-        .super-admin-nav-dropdown > summary::-webkit-details-marker {
-            display: none;
-        }
-
-        .super-admin-dropdown-menu {
-            z-index: 1100;
-            min-width: 15rem;
-            max-height: 70vh;
-            overflow-y: auto;
-        }
-
-        .super-admin-dropdown-menu a {
-            display: block;
-            padding: 0.7rem 1rem;
-            color: #1f2937;
-            font-size: 0.875rem;
-            text-decoration: none;
-        }
-
-        .super-admin-dropdown-menu a:hover,
-        .super-admin-dropdown-menu a:focus {
-            background: #eef2ff;
-            color: #3730a3;
-        }
-
-        #super-admin-dashboard,
-        #super-admin-billing-section,
-        #super-admin-churches-section,
-        #super-admin-users-section,
-        #super-admin-announcements-section,
-        #super-admin-moderation-section {
-            scroll-margin-top: 7rem;
-        }
-
-    </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
-<link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+<link rel="stylesheet" href="css/workspace-nav.css?v=20261212-platform-admin-sidebar-v1">
 <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
+<link rel="stylesheet" href="css/super-admin-console.css?v=20261212-super-admin-polish-v1">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
-<body class="bm-admin-workspace-page bm-super-admin-console bg-slate-900 bg-cover bg-center bg-fixed min-h-screen text-slate-200" 
-      style="background-image: linear-gradient(to bottom, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.95)), url('https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1920&q=80');">
+<body class="bm-admin-workspace-page bm-super-admin-console bg-slate-50 min-h-screen text-slate-900">
         <!-- Super Admin navigation: public website navigation intentionally hidden -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261211-unified-brand-v1"></script>
-<nav class="bg-blue-600 sticky top-0 z-50 shadow-md"
-         aria-label="Super Admin navigation"
-         style="background-color: #2563eb !important; border-bottom: 1px solid #1d4ed8 !important; position: sticky; top: 0; z-index: 1000;">
-
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-            <div class="flex flex-wrap items-center justify-between min-h-16 py-2 gap-3">
-
-                <!-- Brand -->
-                <a href="#super-admin-dashboard"
-                   class="text-xl font-bold text-white hover:text-blue-200 flex-shrink-0">
-                    BelieversMeet
-                </a>
-
-                <!-- Main Super Admin Navigation -->
-                <div class="flex flex-wrap items-center gap-2 sm:gap-4">
-
-                    <!-- Dashboard -->
-                    <a href="#super-admin-dashboard"
-                       id="super-admin-nav-link"
-                       class="text-sm font-semibold text-white hover:text-blue-200 px-3 py-2 rounded-lg transition-colors">
-
-                        Dashboard
-                    </a>
-
-                    <!-- Administration Dropdown -->
-                    <details class="super-admin-nav-dropdown relative">
-
-                        <summary
-                            class="text-sm font-semibold text-white bg-indigo-700 hover:bg-indigo-800 px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-2">
-
-                            Administration
-
-                            <i class="fas fa-chevron-down text-xs"
-                               aria-hidden="true"></i>
-                        </summary>
-
-                        <div class="super-admin-dropdown-menu absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-gray-200 py-2">
-
-                            <!-- Billing -->
-                            <a href="#super-admin-billing-section"
-                               onclick="this.closest('details').open = false">
-
-                                <i class="fas fa-file-invoice-dollar mr-2 text-indigo-600"></i>
-                                Subscription & Billing
-                            </a>
-
-                            <!-- Church Approvals -->
-                            <a href="#super-admin-churches-section"
-                               onclick="this.closest('details').open = false">
-
-                                <i class="fas fa-church mr-2 text-indigo-600"></i>
-                                Church Approvals
-                            </a>
-
-                            <!-- Platform Users -->
-                            <a href="#super-admin-users-section"
-                               onclick="this.closest('details').open = false">
-
-                                <i class="fas fa-users mr-2 text-indigo-600"></i>
-                                Platform Users
-                            </a>
-
-                            <!-- Announcements -->
-                            <a href="#super-admin-announcements-section"
-                               onclick="this.closest('details').open = false">
-
-                                <i class="fas fa-bullhorn mr-2 text-indigo-600"></i>
-                                Announcements
-                            </a>
-
-                            <!-- Moderation -->
-                            <a href="#super-admin-moderation-section"
-                               onclick="this.closest('details').open = false">
-
-                                <i class="fas fa-shield-alt mr-2 text-indigo-600"></i>
-                                Moderation
-                            </a>
-
-                        </div>
-                    </details>
-
-                    <!-- Logout -->
-                    <a href="#"
-                       onclick="logoutSuperAdmin(event)"
-                       class="text-sm font-semibold text-red-100 hover:text-white px-3 py-2 rounded-lg transition-colors">
-
-                        Logout
-                    </a>
-
-                </div>
-
-                <!-- Retained for existing notification-script compatibility.
-                     It is intentionally not displayed in this navbar. -->
-                <span id="inbox-count-badge"
+<script src="js/workspace-nav.js?v=20261212-platform-admin-sidebar-v1"></script>
+<span id="inbox-count-badge"
                       class="hidden"
                       style="display: none !important;"
                       aria-hidden="true">0</span>
 
-            </div>
-        </div>
-    </nav>
+
 
     <!-- Main Content Area -->
     <main id="super-admin-dashboard" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 flex-grow w-full">
-        <!-- Page Header -->
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-indigo-700 text-white p-8 rounded-xl shadow-md my-6 gap-4">
-            <div>
-                <h1 class="text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                    <i class="fas fa-shield-alt text-yellow-300"></i> Developer Control Center
-                </h1>
-                <p class="text-indigo-100 text-base">Master administration panel to manage all platform users, standard administrators, fellowship associations, and system security roles.</p>
+        <!-- Super Admin Control Center -->
+        <section class="bm-super-admin-hero" aria-labelledby="super-admin-heading">
+            <div class="bm-super-admin-hero-main">
+                <div class="bm-super-admin-hero-copy">
+                    <span class="bm-super-admin-eyebrow"><i class="fas fa-shield-halved" aria-hidden="true"></i> Platform Operations</span>
+                    <h1 id="super-admin-heading">Super Admin Control Center</h1>
+                    <p>Oversee church onboarding, platform users, subscriptions, communications and community safety from one secure workspace.</p>
+                </div>
+                <div class="bm-super-admin-hero-status">
+                    <span id="super-admin-badge" class="bm-super-admin-access-badge" data-state="checking" role="status" aria-live="polite">
+                        <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Verifying access…
+                    </span>
+                    <span class="bm-super-admin-hero-meta">Platform-wide access · Permission-checked administration</span>
+                </div>
             </div>
-            <div class="flex items-center gap-3">
-                <span id="super-admin-badge" class="bg-yellow-400 text-gray-900 font-bold px-4 py-1.5 rounded-full text-sm shadow">
-                    Super Admin Verified
-                </span>
-            </div>
-        </div>
+        </section>
 
         <!-- Quick Stats Overview -->
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-8">
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
+        <div class="bm-super-admin-stat-grid grid grid-cols-1 sm:grid-cols-4 gap-6 mb-8" aria-label="Platform overview">
+            <div class="bm-super-admin-stat-card bm-super-admin-stat-card--users bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-500">Total Users</p>
                     <h3 id="stat-total-users" class="text-3xl font-bold text-gray-900 mt-1">-</h3>
@@ -196,7 +61,7 @@
                     <i class="fas fa-users"></i>
                 </div>
             </div>
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <div class="bm-super-admin-stat-card bm-super-admin-stat-card--admins bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-500">Administrators</p>
                     <h3 id="stat-total-admins" class="text-3xl font-bold text-gray-900 mt-1">-</h3>
@@ -205,7 +70,7 @@
                     <i class="fas fa-user-shield"></i>
                 </div>
             </div>
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <div class="bm-super-admin-stat-card bm-super-admin-stat-card--churches bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-500">Churches / Fellowships</p>
                     <h3 id="stat-total-churches" class="text-3xl font-bold text-gray-900 mt-1">-</h3>
@@ -214,7 +79,7 @@
                     <i class="fas fa-church"></i>
                 </div>
             </div>
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <div class="bm-super-admin-stat-card bm-super-admin-stat-card--pending bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-500">Pending Approvals</p>
                     <h3 id="stat-pending-churches" class="text-3xl font-bold text-amber-600 mt-1">-</h3>
@@ -226,7 +91,7 @@
         </div>
 
         <!-- Super Admin Billing and Subscription Reporting -->
-        <section id="super-admin-billing-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
+        <section id="super-admin-billing-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
 
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -462,7 +327,7 @@
             </div>
         </section>
         <!-- Church Registrations & Approvals Section -->
-        <div id="super-admin-churches-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
+        <div id="super-admin-churches-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
@@ -501,7 +366,7 @@
         </div>
 
         <!-- User Management Table Section -->
-        <div id="super-admin-users-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
+        <div id="super-admin-users-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
@@ -548,7 +413,7 @@
         <!-- Super Admin Messaging Center & Violation Reports Sections -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
             <!-- Messaging Center Broadcast Panel -->
-            <div id="super-admin-announcements-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+            <div id="super-admin-announcements-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                 <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2 mb-4">
                     <i class="fas fa-bullhorn text-blue-600"></i> Super Admin Messaging & Broadcast Center
                 </h3>
@@ -620,7 +485,7 @@
         </div>
 
         <!-- Super Admin Violations Table Section -->
-        <div id="super-admin-moderation-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
+        <div id="super-admin-moderation-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex justify-between items-center">
                 <div>
                     <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
@@ -658,7 +523,7 @@
             <!-- Super Admin Manual Trial Extension Dialog -->
         <div id="trial-extension-modal"
              class="hidden fixed inset-0 bg-slate-900 bg-opacity-75 flex items-center justify-center p-4"
-             style="z-index: 1200;"
+             style="z-index: 1500;"
              aria-hidden="true">
 
             <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-screen overflow-y-auto"
@@ -798,7 +663,7 @@
                     <span class="bm-site-footer__brand-name">BelieversMeet</span>
                 </a>
                 <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
-                    <p class="bm-site-footer__note">BelieversMeet Developer Control Center - Secured Super Administrator Portal.</p>            </div>
+                    <p class="bm-site-footer__note">BelieversMeet Super Admin Control Center - Secured Platform Operations.</p>            </div>
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
                 <a href="about-developer.html">About the Developer</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
@@ -814,7 +679,7 @@
 </footer>
 
     <!-- Script Logic -->
-    <script src="js/super-admin.js?v=20261210-admin-v2"></script>
+    <script src="js/super-admin.js?v=20261212-super-admin-polish-v1"></script>
     <script src="js/super-admin-billing.js"></script>
   <script src="js/notifications.js"></script>
 </body>
