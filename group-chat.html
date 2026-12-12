@@ -575,7 +575,7 @@
                         sender_id: currentUser.id,
                         group_id: groupId,
                         content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime),
-                        reply_to_message_id: groupReplyTarget?.id || null
+                        reply_to_message_id: context.replyToMessageId || null
                     })
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
