@@ -116,12 +116,28 @@
 if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
             }
-            if (isPlatformAdmin) {
-                adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
-            }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
             }
+        }
+
+        // Platform-only section links replace the old second Super Admin navbar.
+        // They live inside the shared responsive workspace sidebar and appear only
+        // after the server-backed Super Admin allowlist check succeeds.
+        if (isPlatformAdmin) {
+            sections.push({
+                label: 'Platform Administration',
+                icon: 'fa-shield-halved',
+                open: true,
+                items: [
+                    { href: 'super-admin.html', label: 'Control Center', icon: 'fa-gauge-high' },
+                    { href: 'super-admin.html#super-admin-billing-section', label: 'Subscriptions & Billing', icon: 'fa-file-invoice-dollar' },
+                    { href: 'super-admin.html#super-admin-churches-section', label: 'Church Approvals', icon: 'fa-church' },
+                    { href: 'super-admin.html#super-admin-users-section', label: 'Platform Users', icon: 'fa-users' },
+                    { href: 'super-admin.html#super-admin-announcements-section', label: 'Announcements', icon: 'fa-bullhorn' },
+                    { href: 'super-admin.html#super-admin-moderation-section', label: 'Moderation', icon: 'fa-shield-halved' }
+                ]
+            });
         }
 
         return sections;
