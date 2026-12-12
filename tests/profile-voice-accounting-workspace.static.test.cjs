@@ -348,7 +348,7 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(script, /function loadSuperAdminRoleAudit\(\)/);
     assert.match(script, /function loadPlatformAnnouncementAudit\(\)/);
     assert.match(script, /function loadSuperAdminModerationAudit\(\)/);
-    assert.match(script, /rpc\('super_admin_list_moderation_audit_log'/);
+    assert.match(script, /rpc\(\s*['"]super_admin_list_moderation_audit_log['"]/);
     assert.doesNotMatch(script, /from\('announcements'\)\s*\.insert\(/,
         'new broadcasts must use the Super Admin-only audited RPC');
     assert.match(script, /Account deletion is temporarily disabled/);
