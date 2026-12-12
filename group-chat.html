@@ -94,6 +94,7 @@
 
             <!-- Message Input Area -->
             <div class="bm-chat-composer">
+                <div id="group-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
                 <div id="group-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
@@ -140,6 +141,8 @@
         let groupAttachmentContext = null;
         let groupAttachmentBusy = false;
         let loadedMessageIds = new Set();
+        let loadedGroupMessages = new Map();
+        let groupReplyTarget = null;
         let oldestLoadedMessageCursor = null;
         let hasMoreGroupMessages = true;
         let loadingOlderGroupMessages = false;
@@ -216,9 +219,7 @@
             await loadChurchLogo(currentProfile?.church_id === groupData.church_id ? groupData.church_id : null);
 
             const { data: groupRoster, error: rosterAccessError } =
-                await window.sbClient.rpc('get_group_member_roster', {
-                    p_group_id: groupId
-                });
+                await window.sbClient.rpc('get_group_member_roster_v2', { p_group_id: groupId });
 
             if (rosterAccessError || !Array.isArray(groupRoster)) {
                 document.getElementById('group-name').textContent = groupData.name || 'Group Chat';
@@ -227,13 +228,25 @@
                 return;
             }
 
-            groupRosterMap = new Map(groupRoster.map(member => [
-                member.user_id,
-                {
-                    full_name: member.full_name || member.display_name || 'Group Member',
-                    avatar_url: safeGroupImageUrl(member.avatar_url)
+            groupRosterMap = new Map(await Promise.all(groupRoster.map(async member => {
+                let avatarUrl = safeGroupImageUrl(member.avatar_url);
+                if (member.chat_avatar_path) {
+                    try {
+                        const { data, error } = await window.sbClient.storage
+                            .from('chat-identity-photos')
+                            .createSignedUrl(member.chat_avatar_path, 3600);
+                        if (error) throw error;
+                        if (data?.signedUrl) avatarUrl = data.signedUrl;
+                    } catch (error) {
+                        console.warn('A private group-chat photo could not be opened:', error?.message || error);
+                    }
                 }
-            ]));
+                return [member.user_id, {
+                    full_name: member.full_name || member.display_name || 'Group Member',
+                    avatar_url: avatarUrl,
+                    role: member.role || 'member'
+                }];
+            })));
             groupChatReady = true;
             setupGroupVoiceRecorder();
             setupGroupAttachmentPicker();
@@ -264,6 +277,9 @@
             if (!container || !list || !window.sbClient || !groupId) return;
             if (initial) {
                 loadedMessageIds = new Set();
+                loadedGroupMessages = new Map();
+                groupReplyTarget = null;
+                clearGroupReplyTarget();
                 oldestLoadedMessageCursor = null;
                 hasMoreGroupMessages = true;
                 list.innerHTML = '<div class="text-center text-gray-400 py-8">Loading group messages...</div>';
@@ -273,7 +289,7 @@
             try {
                 let query = window.sbClient
                     .from('messages')
-                    .select('id, group_id, sender_id, content, created_at')
+                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
                     .eq('group_id', groupId)
                     .order('created_at', { ascending: false })
                     .order('id', { ascending: false })
@@ -300,7 +316,10 @@
 
                 const ordered = page.slice().reverse();
                 const unique = ordered.filter(message => message?.id && !loadedMessageIds.has(message.id));
-                unique.forEach(message => loadedMessageIds.add(message.id));
+                unique.forEach(message => {
+                    loadedMessageIds.add(message.id);
+                    loadedGroupMessages.set(message.id, message);
+                });
                 if (page.length) {
                     const oldestInPage = page[page.length - 1];
                     if (oldestInPage?.created_at && oldestInPage?.id) {
@@ -360,38 +379,123 @@
             } catch (_) { return ''; }
         }
 
+        function getReplyMessageSummary(content) {
+            const value = String(content || '').trim();
+            const helper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+            if (helper?.parseVoiceContent?.(value)) return 'Voice message';
+            const attachment = helper?.parseAttachmentContent?.(value);
+            if (attachment) return `Attachment: ${attachment.filename}`;
+            return value.length > 120 ? value.slice(0, 117) + '…' : (value || 'Message');
+        }
+
+        async function hydrateGroupReply(message) {
+            if (!message?.reply_to_message_id || message.reply_to_message) return message;
+            try {
+                const { data, error } = await window.sbClient
+                    .from('messages')
+                    .select('id, group_id, sender_id, content, created_at')
+                    .eq('id', message.reply_to_message_id)
+                    .eq('group_id', groupId)
+                    .maybeSingle();
+                if (!error && data) message.reply_to_message = data;
+            } catch (error) {
+                console.warn('Could not load the referenced group message:', error?.message || error);
+            }
+            return message;
+        }
+
+        function setGroupReplyTarget(messageId) {
+            const message = loadedGroupMessages.get(messageId);
+            if (!message) {
+                setGroupReplyStatus('That message is no longer loaded. Refresh the conversation and try again.', 'error');
+                return;
+            }
+            groupReplyTarget = message;
+            const sender = groupRosterMap.get(message.sender_id) || {};
+            const senderName = message.sender_id === currentUser?.id ? 'You' : (sender.full_name || 'Group Member');
+            const preview = document.getElementById('group-reply-preview');
+            if (!preview) return;
+            preview.innerHTML = `
+                <div class="bm-chat-reply-preview-copy">
+                    <strong>Replying to ${escapeHTML(senderName)}</strong>
+                    <span>${escapeHTML(getReplyMessageSummary(message.content))}</span>
+                </div>
+                <button type="button" class="bm-chat-reply-cancel" onclick="clearGroupReplyTarget()" aria-label="Cancel reply"><i class="fas fa-times"></i></button>`;
+            preview.classList.remove('hidden');
+            document.getElementById('message-input')?.focus();
+        }
+
+        function clearGroupReplyTarget() {
+            groupReplyTarget = null;
+            const preview = document.getElementById('group-reply-preview');
+            if (preview) {
+                preview.innerHTML = '';
+                preview.classList.add('hidden');
+            }
+        }
+
+        function setGroupReplyStatus(message, state = 'info') {
+            const preview = document.getElementById('group-reply-preview');
+            if (!preview) return;
+            preview.dataset.state = state;
+            preview.textContent = message || '';
+            preview.classList.toggle('hidden', !message);
+        }
+
         async function buildGroupMessageMarkup(msg) {
             const isMe = msg.sender_id === currentUser?.id;
             const sender = groupRosterMap.get(msg.sender_id) || {};
             const senderName = sender.full_name || 'Group Member';
-            const avatarUrl = safeGroupImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
+            const avatarUrl = safeGroupImageUrl(sender.avatar_url);
+            const initials = senderName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'G';
             const timeStr = formatMessageDate(msg.created_at);
             const bubbleClass = isMe
                 ? 'bm-chat-message-bubble bm-chat-message-bubble--own rounded-br-none'
                 : 'bm-chat-message-bubble bm-chat-message-bubble--other rounded-bl-none';
-            const nameClass = isMe ? 'text-gray-700' : 'text-gray-900';
             const alignment = isMe ? 'items-end' : 'items-start';
             const rowAlignment = isMe ? 'justify-end' : 'justify-start';
-            const avatar = `<img src="${escapeHTML(avatarUrl)}" class="w-9 h-9 rounded-full flex-shrink-0 object-cover shadow-sm border border-gray-100" alt="${escapeHTML(senderName)}" loading="lazy" onerror="this.onerror=null;this.src='images/BELIEVERS.LOGO.png'">`;
-            const contentHtml = await window.BelieversMeetVoiceMessages.renderMessageContent(window.sbClient, msg.content || '');
+            const avatar = avatarUrl
+                ? `<img src="${escapeHTML(avatarUrl)}" class="w-9 h-9 rounded-full flex-shrink-0 object-cover shadow-sm border border-gray-100" alt="${escapeHTML(senderName)}" loading="lazy">`
+                : `<span class="bm-chat-person-avatar" aria-label="${escapeHTML(senderName)}">${escapeHTML(initials)}</span>`;
+            const contentHtml = await window.BelieversMeetChatMedia.renderMessageContent(window.sbClient, msg.content || '');
+            const reply = msg.reply_to_message;
+            let replyHtml = '';
+            if (reply) {
+                const replySender = groupRosterMap.get(reply.sender_id) || {};
+                const replyName = reply.sender_id === currentUser?.id ? 'You' : (replySender.full_name || 'Group Member');
+                replyHtml = `<div class="bm-chat-inline-reply"><strong>${escapeHTML(replyName)}</strong><span>${escapeHTML(getReplyMessageSummary(reply.content))}</span></div>`;
+            }
+            const roleBadge = sender.role === 'church_admin'
+                ? '<span class="bm-chat-member-role">Church Admin</span>'
+                : '';
             return `
                 <article class="group-message flex flex-col ${alignment} w-full" data-message-id="${escapeHTML(msg.id)}">
-                    <div class="flex items-end ${rowAlignment} gap-2 max-w-[92%] sm:max-w-[78%]">
+                    <div class="flex items-end ${rowAlignment} gap-2 max-w-[94%] sm:max-w-[82%]">
                         ${isMe ? '' : avatar}
                         <div class="flex min-w-0 flex-col ${alignment}">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1 ${alignment}">
-                                <span class="text-xs font-bold ${nameClass}">${escapeHTML(senderName)}</span>
+                                <span class="text-xs font-bold text-gray-900">${escapeHTML(senderName)}</span>
+                                ${roleBadge}
                                 <time class="text-[10px] text-gray-400" datetime="${escapeHTML(msg.created_at || '')}">${escapeHTML(timeStr)}</time>
                             </div>
-                            <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">${contentHtml}</div>
+                            <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">
+                                ${replyHtml}
+                                ${contentHtml}
+                            </div>
+                            <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
+                                <button type="button" onclick="setGroupReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to ${escapeHTML(senderName)}'s message">
+                                    <i class="fas fa-reply" aria-hidden="true"></i> Reply
+                                </button>
+                            </div>
                         </div>
-                        ${isMe ? avatar : ''}
+                        ${isMe ? '' : avatar}
                     </div>
                 </article>`;
         }
-
         async function appendMessageToUI(message, { forceScroll = false } = {}) {
             if (!message || message.group_id !== groupId || !message.id || loadedMessageIds.has(message.id)) return;
+            message = await hydrateGroupReply(message);
+            loadedGroupMessages.set(message.id, message);
             const list = document.getElementById('messages-list');
             const container = document.getElementById('messages-container');
             if (!list || !container) return;
@@ -432,12 +536,18 @@
             try {
                 const { data, error } = await window.sbClient
                     .from('messages')
-                    .insert({ sender_id: currentUser.id, group_id: groupId, content })
-                    .select('id, group_id, sender_id, content, created_at')
+                    .insert({
+                        sender_id: currentUser.id,
+                        group_id: groupId,
+                        content,
+                        reply_to_message_id: groupReplyTarget?.id || null
+                    })
+                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
                     .single();
                 if (error) throw error;
                 if (input) input.value = '';
                 await appendMessageToUI(data, { forceScroll: true });
+                clearGroupReplyTarget();
             } catch (error) {
                 console.error('Error sending group message:', error);
                 if (typeof window.showToast === 'function') window.showToast(error.message || 'Message could not be sent.', 'error');
@@ -463,12 +573,22 @@
                     .insert({
                         sender_id: currentUser.id,
                         group_id: groupId,
-                        content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime)
+                        content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime),
+                        reply_to_message_id: groupReplyTarget?.id || null
                     })
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
+                if (groupReplyTarget) {
+                    data.reply_to_message = {
+                        id: groupReplyTarget.id,
+                        sender_id: groupReplyTarget.sender_id,
+                        content: groupReplyTarget.content,
+                        created_at: groupReplyTarget.created_at
+                    };
+                }
                 await appendMessageToUI(data, { forceScroll: true });
+                clearGroupReplyTarget();
             } catch (error) {
                 await helper.remove(window.sbClient, uploaded.path);
                 throw error;
@@ -568,7 +688,16 @@
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
+                if (groupReplyTarget) {
+                    data.reply_to_message = {
+                        id: groupReplyTarget.id,
+                        sender_id: groupReplyTarget.sender_id,
+                        content: groupReplyTarget.content,
+                        created_at: groupReplyTarget.created_at
+                    };
+                }
                 await appendMessageToUI(data, { forceScroll: true });
+                clearGroupReplyTarget();
                 setGroupAttachmentStatus('Attachment sent.', 'success');
                 window.setTimeout(() => setGroupAttachmentStatus('', 'info'), 2400);
             } catch (error) {
@@ -682,6 +811,7 @@
         window.addEventListener('beforeunload', () => {
             groupVoiceRecorder?.cancel();
             groupAttachmentContext = null;
+            clearGroupReplyTarget();
             if (groupCallPollTimer) window.clearInterval(groupCallPollTimer);
             if (groupMessagesChannel && window.sbClient) void window.sbClient.removeChannel(groupMessagesChannel);
         });
