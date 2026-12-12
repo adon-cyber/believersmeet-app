@@ -650,13 +650,15 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             countrySelection: $('church-country').value,
             otherCountryCode: $('other-country-code').value.trim().toUpperCase(),
             billingCurrency: $('church-billing-currency').value.trim().toUpperCase(),
+            termsAccepted: $('terms-acceptance')?.checked === true,
             // The first administrator is set by the approval RPC; no applicant role is selected.
         };
     }
 
     function saveDraft(verificationPending = false) {
         try {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft(verificationPending)));
+            savedDraft = collectDraft(verificationPending);
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(savedDraft));
             return true;
         } catch (error) {
             console.warn('Church registration draft could not be saved:', error);
@@ -673,6 +675,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('church-logo-url').value = draft.churchLogoUrl || '';
         $('pastor-phone').value = draft.adminPhone || '';
         $('pastor-email').value = draft.adminEmail || '';
+        $('terms-acceptance').checked = draft.termsAccepted === true;
          $('church-country').value = draft.countrySelection || '';
         $('other-country-code').value = draft.otherCountryCode || '';
         updateChurchBillingCurrency();
@@ -853,13 +856,13 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $('step-2-container').classList.add('hidden');
         $('success-screen').classList.remove('hidden');
         $('page-title').textContent = 'Verify Your Email';
-        $('page-subtitle').textContent = 'One more step before your church application can be submitted.';
+        $('page-subtitle').textContent = 'Verify your email once. Your completed church application will then be sent automatically for Super Admin review.';
         const successHeading = $('success-screen')?.querySelector('h3');
         if (successHeading) successHeading.textContent = 'Check Your Email to Continue';
         const message = $('success-screen')?.querySelector('p');
         if (message) {
             message.textContent = email
-                ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. Your saved church details will resume after verification. Passwords and file bytes are never stored in the browser draft.`
+                ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. After verification, your saved church application will be submitted automatically for Super Admin review. Passwords and file bytes are never stored in the browser draft.`
                 : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
         }
         // These are class selectors inside the success screen, not element IDs.
@@ -898,7 +901,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 </div>
                 <button id="church-verify-code-btn" type="button"
                     class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">
-                    Verify email and continue
+                    Verify email & submit application
                 </button>
                 <p id="church-verify-status" class="text-xs text-slate-300" role="status" aria-live="polite"></p>
             `;
@@ -934,13 +937,53 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     if (!data?.session || !data?.user) {
                         throw new Error('The email was verified, but BelieversMeet did not receive a sign-in session. Sign in and resume your registration.');
                     }
-                    if (savedDraft?.adminEmail && !sameEmail(savedDraft.adminEmail, data.user.email)) {
+                    const verifiedDraft = savedDraft || readDraft();
+                    if (!verifiedDraft) {
+                        await client.auth.signOut({ scope: 'local' });
+                        throw new Error('Your email is verified, but the saved church application could not be found. Please reopen Church Registration and complete the form again.');
+                    }
+                    if (verifiedDraft.adminEmail && !sameEmail(verifiedDraft.adminEmail, data.user.email)) {
                         await client.auth.signOut({ scope: 'local' });
                         throw new Error('This code belongs to a different email address than the saved church application. Use the email that owns the saved draft.');
                     }
-                    verifyStatus.textContent = 'Email verified. Returning to your saved church application…';
+
+                    // Restore the non-sensitive form data in case the email's app link
+                    // opened a fresh tab. Passwords are never saved or restored.
+                    savedDraft = verifiedDraft;
+                    restoreDraft(verifiedDraft);
+                    currentUser = data.user;
+                    setCredentialsForSignedInUser(data.user);
+
+                    if (verifiedDraft.termsAccepted !== true) {
+                        $('success-screen').classList.add('hidden');
+                        $('step-1-container').classList.add('hidden');
+                        $('step-2-container').classList.remove('hidden');
+                        $('page-title').textContent = 'Email Verified';
+                        $('page-subtitle').textContent = 'Please confirm the Terms of Use to complete your church application.';
+                        verifyStatus.textContent = 'Email verified. Accept the Terms of Use below, then submit your application.';
+                        verifyStatus.className = 'text-xs text-amber-300';
+                        showError('Your email is verified. Please accept the Terms of Use to submit your church application.');
+                        $('terms-acceptance').focus();
+                        return;
+                    }
+
+                    // The OTP is the final confirmation: invoke the existing guarded
+                    // form submission, which performs server validation, uploads any
+                    // selected files and calls the application RPC.
+                    $('step-1-container').classList.add('hidden');
+                    $('step-2-container').classList.remove('hidden');
+                    $('success-screen').classList.add('hidden');
+                    $('page-title').textContent = 'Submitting Your Church Application';
+                    $('page-subtitle').textContent = 'Email verified. We are submitting your application for Super Admin review…';
+                    verifyStatus.textContent = 'Email verified. Submitting your church application securely…';
                     verifyStatus.className = 'text-xs text-emerald-300';
-                    window.location.replace('register-church.html?resume=1');
+
+                    const registrationForm = $('church-registration-form');
+                    if (typeof registrationForm.requestSubmit === 'function') {
+                        registrationForm.requestSubmit();
+                    } else {
+                        registrationForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    }
                 } catch (verifyError) {
                     verifyStatus.textContent = verifyError?.message || 'The code could not be verified. Check it and try again, or request a new code.';
                     verifyStatus.className = 'text-xs text-rose-300';
@@ -1068,6 +1111,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
         const successScreen = $('success-screen');
         successScreen.classList.remove('hidden');
+        $('church-email-verification-panel')?.classList.add('hidden');
+        $('resend-verification-btn')?.classList.add('hidden');
+        $('resend-verification-status')?.classList.add('hidden');
         $('page-title').textContent = wasResubmission ? 'Application Resubmitted' : 'Application Submitted';
         $('page-subtitle').textContent = 'Your church application is now in the review queue.';
 
@@ -1380,6 +1426,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         $(id).addEventListener('input', () => saveDraft(false));
         $(id).addEventListener('change', () => saveDraft(false));
     });
+    $('terms-acceptance').addEventListener('change', () => saveDraft(false));
 
     $('next-to-step-2').addEventListener('click', async () => {
         const button = $('next-to-step-2');
@@ -1585,6 +1632,21 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         } catch (error) {
             console.error('Church registration submission failed:', error);
             const message = error?.message || 'An unexpected error occurred. Please check your details and try again.';
+
+            // Email verification has already succeeded at this point. Return the
+            // applicant to the final review step so a correctable issue can be fixed
+            // and submitted without requesting or entering another OTP.
+            if (currentUser) {
+                $('success-screen').classList.add('hidden');
+                $('step-1-container').classList.add('hidden');
+                $('step-2-container').classList.remove('hidden');
+                $('page-title').textContent = 'Complete Your Church Application';
+                $('page-subtitle').textContent = 'Your email is verified. Correct the issue below and submit your application.';
+                $('church-email-verification-panel')?.classList.add('hidden');
+                $('resend-verification-btn')?.classList.add('hidden');
+                $('resend-verification-status')?.classList.add('hidden');
+            }
+
             showError(message);
             button.disabled = false;
             button.dataset.submitting = 'false';
