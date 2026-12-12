@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <link rel="stylesheet" href="css/voice-messages.css?v=20261212-voice-v2">
-<link rel="stylesheet" href="css/chat-messaging.css?v=20261212-chat-v1">
+<link rel="stylesheet" href="css/chat-messaging.css?v=20261212-chat-v2">
 <script src="js/voice-message-recorder.js?v=20261212-voice-v3"></script>
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
@@ -540,7 +540,7 @@
                         sender_id: currentUser.id,
                         group_id: groupId,
                         content,
-                        reply_to_message_id: groupReplyTarget?.id || null
+                        reply_to_message_id: context.replyToMessageId || null
                     })
                     .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
                     .single();
@@ -561,8 +561,9 @@
         async function sendGroupVoiceMessage(blob, mime, duration, context) {
             if (!currentUser || !groupChatReady || !context ||
                 context.senderId !== currentUser.id ||
-                context.groupId !== groupId) {
-                throw new Error('The group chat changed. Please record your voice message again.');
+                context.groupId !== groupId ||
+                context.replyToMessageId !== (groupReplyTarget?.id || null)) {
+                throw new Error('The group chat or reply target changed. Please record your voice message again.');
             }
             const helper = window.BelieversMeetVoiceMessages;
             const path = `groups/${groupId}/${currentUser.id}/${crypto.randomUUID()}.${helper.extensionForMime(mime)}`;
@@ -579,16 +580,17 @@
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
-                if (groupReplyTarget) {
+                const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
+                if (replyTarget) {
                     data.reply_to_message = {
-                        id: groupReplyTarget.id,
-                        sender_id: groupReplyTarget.sender_id,
-                        content: groupReplyTarget.content,
-                        created_at: groupReplyTarget.created_at
+                        id: replyTarget.id,
+                        sender_id: replyTarget.sender_id,
+                        content: replyTarget.content,
+                        created_at: replyTarget.created_at
                     };
                 }
                 await appendMessageToUI(data, { forceScroll: true });
-                clearGroupReplyTarget();
+                if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
             } catch (error) {
                 await helper.remove(window.sbClient, uploaded.path);
                 throw error;
@@ -607,7 +609,8 @@
                 canRecord: () => Boolean(currentUser && groupData && groupChatReady && window.sbClient),
                 getContext: () => currentUser && groupData ? ({
                     senderId: currentUser.id,
-                    groupId
+                    groupId,
+                    replyToMessageId: groupReplyTarget?.id || null
                 }) : null,
                 onComplete: sendGroupVoiceMessage
             });
@@ -634,7 +637,11 @@
             button.dataset.bound = 'true';
             button.addEventListener('click', () => {
                 if (!currentUser || !groupData || !groupChatReady || groupAttachmentBusy) return;
-                groupAttachmentContext = { senderId: currentUser.id, groupId };
+                groupAttachmentContext = {
+                senderId: currentUser.id,
+                groupId,
+                replyToMessageId: groupReplyTarget?.id || null
+            };
                 picker.click();
             });
             picker.addEventListener('change', async () => {
@@ -683,21 +690,23 @@
                     .insert({
                         sender_id: context.senderId,
                         group_id: context.groupId,
-                        content: helper.createAttachmentContent(uploaded.path, uploaded.filename, uploaded.size, uploaded.mime)
+                        content: helper.createAttachmentContent(uploaded.path, uploaded.filename, uploaded.size, uploaded.mime),
+                        reply_to_message_id: context.replyToMessageId || null
                     })
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
-                if (groupReplyTarget) {
+                const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
+                if (replyTarget) {
                     data.reply_to_message = {
-                        id: groupReplyTarget.id,
-                        sender_id: groupReplyTarget.sender_id,
-                        content: groupReplyTarget.content,
-                        created_at: groupReplyTarget.created_at
+                        id: replyTarget.id,
+                        sender_id: replyTarget.sender_id,
+                        content: replyTarget.content,
+                        created_at: replyTarget.created_at
                     };
                 }
                 await appendMessageToUI(data, { forceScroll: true });
-                clearGroupReplyTarget();
+                if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
                 setGroupAttachmentStatus('Attachment sent.', 'success');
                 window.setTimeout(() => setGroupAttachmentStatus('', 'info'), 2400);
             } catch (error) {
