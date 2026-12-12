@@ -42,8 +42,9 @@ test('Church registration and ordinary member signup normalize email before Auth
 
     assert.match(registration, /\$\('pastor-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
     assert.match(memberSignup, /body\.email\.trim\(\)\.toLowerCase\(\)/);
-    assert.doesNotMatch(memberSignup, /auth\.admin\.createUser|email_confirm:\s*true/);
-    assert.match(read('join-church.html'), /client\.auth\.signUp\(\{/);
+    assert.match(memberSignup, /auth\.admin\.createUser/);
+    assert.match(memberSignup, /email_confirm:\s*true/);
+    assert.match(read('join-church.html'), /functions\.invoke\('member-signup'/);
     assert.match(login, /login-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
 });
 
