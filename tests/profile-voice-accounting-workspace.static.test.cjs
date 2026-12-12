@@ -89,7 +89,7 @@ test('Group chat supports voice messages only after an authorized group roster i
     assert.match(html, /id="group-voice-record"/);
     assert.match(html, /id="group-voice-cancel"/);
     assert.match(html, /groupChatReady = true/);
-    assert.match(html, /canRecord:\s*\(\) => Boolean\(currentUser && groupData && groupChatReady && window\.sbClient\)/);
+    assert.match(html, /canRecord:\s*\(\) => Boolean\(currentUser && groupData && groupChatReady && groupIdentityReady && window\.sbClient\)/);
     assert.match(html, /groups\/\$\{groupId\}\/\$\{currentUser\.id\}/);
     assert.match(html, /async function buildGroupMessageMarkup\(msg\)/);
     assert.match(html, /await appendMessageToUI\(data, \{ forceScroll: true \}\)/);
@@ -246,8 +246,8 @@ test('Messaging UI has a consistent responsive composer, bubbles and attachment 
     const direct = read('chat.html');
     const group = read('group-chat.html');
     const css = read('css/chat-messaging.css');
-    assert.match(direct, /css\/chat-messaging\.css\?v=20261212-chat-v2/);
-    assert.match(group, /css\/chat-messaging\.css\?v=20261212-chat-v2/);
+    assert.match(direct, /css\/chat-messaging\.css\?v=20261212-chat-v3/);
+    assert.match(group, /css\/chat-messaging\.css\?v=20261212-chat-v3/);
     assert.match(direct, /bm-chat-composer-row/);
     assert.match(group, /bm-chat-composer-row/);
     assert.match(direct, /bm-chat-message-bubble--own/);
