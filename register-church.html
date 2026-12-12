@@ -1064,24 +1064,37 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     function showPendingSuccess(result, wasResubmission, documentUploadWarning = '') {
         $('step-1-container').classList.add('hidden');
         $('step-2-container').classList.add('hidden');
-        $('success-screen').classList.remove('hidden');
+
+        const successScreen = $('success-screen');
+        successScreen.classList.remove('hidden');
         $('page-title').textContent = wasResubmission ? 'Application Resubmitted' : 'Application Submitted';
         $('page-subtitle').textContent = 'Your church application is now in the review queue.';
-        $('success-screen h3').textContent = wasResubmission
-            ? 'Your Updated Application Is Pending Review'
-            : 'Church Registration Pending Review';
-        const message = $('success-screen').querySelector('p');
-        message.textContent = (wasResubmission
-            ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
-            : 'Your church application has been submitted successfully and is awaiting Super Admin review. You will be able to access church administration after approval.')
-            + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
+
+        // The $ helper is intentionally ID-only. Resolve nested success-screen
+        // elements from their parent instead of passing CSS selectors to getElementById.
+        const successHeading = successScreen.querySelector('h3');
+        if (successHeading) {
+            successHeading.textContent = wasResubmission
+                ? 'Your Updated Application Is Pending Review'
+                : 'Church Registration Pending Review';
+        }
+
+        const message = successScreen.querySelector('div > p');
+        if (message) {
+            message.textContent = (wasResubmission
+                ? 'Your revised church application has been submitted successfully. The BelieversMeet review team will review the updated details.'
+                : 'Your church application has been successfully submitted and is awaiting Super Admin review. You will be able to access church administration after approval.')
+                + (documentUploadWarning ? ` ${documentUploadWarning}` : ' You can also add supporting evidence later from the application status page.');
+        }
+
         // Join codes are only released by the status RPC after Super Admin approval.
         $('display-join-code').textContent = 'Released after approval';
         $('member-signup-prompt').classList.add('hidden');
         $('check-status-link').href = 'church-status.html';
         $('check-status-link').classList.remove('hidden');
-        $('success-screen .bg-amber-50')?.classList.remove('hidden');
-        $('success-screen .bg-indigo-50')?.classList.remove('hidden');
+        successScreen.querySelector('.bg-amber-50')?.classList.remove('hidden');
+        successScreen.querySelector('.bg-indigo-50')?.classList.remove('hidden');
+
         const copyButton = $('copy-code-btn');
         copyButton.classList.add('hidden');
         $('page-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
