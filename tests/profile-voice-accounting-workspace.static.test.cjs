@@ -56,8 +56,12 @@ test('Voice message helper rejects unsupported MIME and unsafe paths', () => {
     assert.equal(parsed.mime, 'audio/webm');
 
     assert.equal(helper.parseVoiceContent(helper.createVoiceContent('groups/not-a-uuid/user/voice.webm', 10, 'audio/webm')), null);
-    assert.equal(helper.parseVoiceContent(helper.createVoiceContent(directPath, 10, 'audio/x-unknown')), null);
-    assert.equal(helper.parseVoiceContent(helper.createVoiceContent(directPath, 121, 'audio/webm')), null);
+    const unsupportedMime = helper.marker + JSON.stringify({
+        version: 1, path: directPath, duration: 10, mime: 'audio/x-unknown'
+    });
+    assert.equal(helper.parseVoiceContent(unsupportedMime), null);
+    assert.equal(helper.parseVoiceContent(helper.createVoiceContent(directPath, 121, 'audio/webm')).duration, 120);
+    assert.throws(() => helper.createVoiceContent(directPath, 10, 'audio/x-unknown'), /format is not supported/);
 });
 
 test('Direct chat records only in the selected authorized conversation and uses private signed playback URLs', () => {
