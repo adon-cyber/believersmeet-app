@@ -14,31 +14,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261212-church-status-workspace-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
 </head>
-<body class="bg-[url('images/meet2.jpg')] bg-cover bg-center bg-no-repeat bg-fixed min-h-screen flex flex-col justify-between font-sans antialiased text-gray-900 relative">
+<body class="bg-slate-50 min-h-screen flex flex-col font-sans antialiased text-slate-900">
 
-    <!-- Header / Navbar -->
-    <header class="bg-white/90 backdrop-blur-md border-b border-gray-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <a href="index.html" class="text-xl font-bold text-indigo-600 hover:text-indigo-500 flex items-center gap-2">
-                <i class="fas fa-church"></i> BelieversMeet
-            </a>
-            <div class="text-sm flex items-center gap-4">
-                <a href="register-church.html" class="font-medium text-gray-600 hover:text-indigo-600 transition">Register Church</a>
-                <a href="login.html" class="font-medium text-indigo-600 hover:text-indigo-500">Log In</a>
-            </div>
-        </div>
-    </header>
+    <!-- Shared authenticated BelieversMeet workspace navigation -->
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261212-church-status-workspace-v1"></script>
 
     <!-- Main Content -->
-    <main class="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-        <div class="max-w-lg w-full space-y-6 backdrop-blur-md bg-white/95 dark:bg-slate-900/95 p-8 shadow-2xl rounded-2xl border border-white/20">
+    <main class="flex-grow w-full px-4 sm:px-6 lg:px-8 py-8">
+        <div class="max-w-5xl mx-auto w-full space-y-6 bg-white p-5 sm:p-8 shadow-sm rounded-2xl border border-slate-200">
             <div>
-                <h2 class="text-center text-3xl font-extrabold text-gray-900 dark:text-white">Church Registration Status</h2>
-                <p class="mt-2 text-center text-sm text-gray-600 dark:text-gray-300">
-                    Sign in with the account you used to register your church. Your application status will appear here.
-                </p>
-            </div>
+                <div class="mb-2"><p class="text-xs font-extrabold uppercase tracking-[.16em] text-blue-700">Church onboarding</p><h1 class="mt-2 text-left text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Church Registration Status</h1>
+                <p class="mt-2 text-left text-sm leading-6 text-slate-600 max-w-3xl">
+                    Track your church application, read the review team feedback, manage private supporting documents and access your membership join code after approval.
+                </p></div>
 
             <div id="error-message" class="hidden rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-200"></div>
             <div id="success-message" class="hidden rounded-xl bg-green-50 p-4 text-sm text-green-700 border border-green-200"></div>
@@ -46,7 +38,7 @@
             <!-- Authenticated Application Status -->
 <div id="auth-status-panel" class="space-y-3">
     <p id="auth-status-message"
-       class="text-sm text-gray-600 dark:text-gray-300 text-center">
+       class="text-sm text-slate-600 text-center">
         Checking your signed-in account...
     </p>
 
@@ -66,60 +58,60 @@
 </div>
 
             <!-- Application Status Result Card (Hidden Initially) -->
-            <div id="status-result-card" class="hidden space-y-6 pt-4 border-t border-gray-200 dark:border-slate-700">
-                <div class="flex items-center space-x-4 bg-gray-50 dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700">
+            <div id="status-result-card" class="hidden space-y-6 pt-4 border-t border-slate-200">
+                <div class="flex items-center space-x-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <div id="status-icon-container" class="w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold flex-shrink-0">
                         ⏳
                     </div>
                     <div>
-                        <h4 id="result-church-name" class="text-lg font-bold text-gray-900 dark:text-white">--</h4>
-                        <p id="result-church-location" class="text-xs text-gray-500 dark:text-gray-400">--</p>
+                        <h4 id="result-church-name" class="text-lg font-bold text-slate-900">--</h4>
+                        <p id="result-church-location" class="text-xs text-slate-500">--</p>
                     </div>
                 </div>
 
-                <div class="space-y-3 bg-white dark:bg-slate-800/80 p-4 rounded-xl border border-gray-200 dark:border-slate-700 text-sm">
-                    <div class="flex justify-between items-center pb-2 border-b border-gray-100 dark:border-slate-700">
+                <div class="space-y-3 bg-white p-4 rounded-xl border border-slate-200 text-sm">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-200">
                         <span class="text-gray-500 font-medium">Application Status:</span>
                         <span id="result-status-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">Pending</span>
                     </div>
                     <div class="flex justify-between items-center">
                         <span class="text-gray-500 font-medium">Date Submitted:</span>
-                        <span id="result-date" class="text-gray-700 dark:text-gray-300 font-medium">--</span>
+                        <span id="result-date" class="text-slate-700 font-medium">--</span>
                     </div>
 
-                    <div id="approved-join-code-panel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30 p-4 space-y-2">
-                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Church Join Code · Released after approval</p>
+                    <div id="approved-join-code-panel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800 text-emerald-800">Church Join Code · Released after approval</p>
                         <div class="flex items-center justify-between gap-3">
-                            <code id="approved-join-code" class="font-mono text-lg font-extrabold tracking-wider text-emerald-900 dark:text-emerald-200"></code>
+                            <code id="approved-join-code" class="font-mono text-lg font-extrabold tracking-wider text-emerald-900 text-emerald-900"></code>
                             <button id="copy-approved-join-code" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Copy code</button>
                         </div>
                     </div>
 
-                    <div id="application-documents-panel" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                    <div id="application-documents-panel" class="hidden rounded-xl border border-slate-200 border-slate-200 p-4 space-y-3">
                         <div>
-                            <h5 class="font-bold text-gray-900 dark:text-white">Supporting Documents</h5>
-                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Private files attached to this church application. Only the applicant and authorised Super Admin reviewers can access them.</p>
+                            <h5 class="font-bold text-slate-900">Supporting Documents</h5>
+                            <p class="mt-1 text-xs text-slate-500">Private files attached to this church application. Only the applicant and authorised Super Admin reviewers can access them.</p>
                         </div>
                         <div id="application-documents-list" class="space-y-2 text-sm"></div>
-                        <div id="application-document-upload-panel" class="hidden border-t border-slate-200 dark:border-slate-700 pt-3 space-y-2">
-                            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">Add or replace supporting evidence</p>
-                            <select id="status-document-type" class="w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-800 dark:text-white">
+                        <div id="application-document-upload-panel" class="hidden border-t border-slate-200 border-slate-200 pt-3 space-y-2">
+                            <p class="text-xs font-semibold text-slate-700">Add or replace supporting evidence</p>
+                            <select id="status-document-type" class="w-full rounded-lg border border-gray-300 dark:border-slate-600 bg-white bg-slate-50 px-3 py-2 text-sm text-gray-800 text-slate-900">
                                 <option value="registration_certificate">Church registration certificate</option>
                                 <option value="authorization_letter">Authorisation / leadership letter</option>
                                 <option value="other">Other supporting evidence</option>
                             </select>
-                            <input id="status-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="w-full text-xs text-gray-600 dark:text-gray-300">
-                            <p class="text-xs text-gray-500 dark:text-gray-400">PDF, JPG, PNG or WebP · Maximum 5 MB.</p>
+                            <input id="status-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="w-full text-xs text-slate-600">
+                            <p class="text-xs text-slate-500">PDF, JPG, PNG or WebP · Maximum 5 MB.</p>
                             <button id="upload-status-document" type="button" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Upload supporting document</button>
                         </div>
                     </div>
 
                 <!-- Superadmin Feedback / Next Steps Box -->
-                <div id="feedback-box" class="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 rounded-xl p-4 text-sm space-y-2">
-                    <h5 class="font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                <div id="feedback-box" class="bg-indigo-50 bg-indigo-50 border border-indigo-200 border-indigo-200 rounded-xl p-4 text-sm space-y-2">
+                    <h5 class="font-bold text-indigo-900 text-indigo-900 flex items-center gap-1.5">
                         <i class="fas fa-info-circle"></i> Superadmin Feedback & Next Steps
                     </h5>
-                    <p id="result-feedback" class="text-indigo-700 dark:text-indigo-200 text-xs leading-relaxed">
+                    <p id="result-feedback" class="text-indigo-700 text-indigo-700 text-xs leading-relaxed">
                         Your application is currently under review. Our superadmin team will verify your credentials within 48 hours.
                     </p>
                 </div>
@@ -320,7 +312,7 @@
 
                 const refreshNote = document.createElement('p');
                 refreshNote.className =
-                    'text-xs text-gray-600 dark:text-gray-300';
+                    'text-xs text-slate-600';
                 refreshNote.textContent =
                     'Your application details remain linked to your account.';
                 actionContainer.appendChild(refreshNote);
@@ -354,7 +346,7 @@
             list.replaceChildren();
             if (!data?.length) {
                 const empty = document.createElement('p');
-                empty.className = 'text-xs text-gray-500 dark:text-gray-400';
+                empty.className = 'text-xs text-slate-500';
                 empty.textContent = 'No supporting documents have been attached yet.';
                 list.appendChild(empty);
                 return;
@@ -362,14 +354,14 @@
 
             for (const documentRecord of data) {
                 const row = document.createElement('div');
-                row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2';
+                row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-slate-50 bg-slate-50 px-3 py-2';
                 const details = document.createElement('div');
                 details.className = 'min-w-0';
                 const filename = document.createElement('p');
                 filename.className = 'truncate text-sm font-semibold text-gray-800 dark:text-gray-100';
                 filename.textContent = documentRecord.original_filename;
                 const metadata = document.createElement('p');
-                metadata.className = 'text-xs text-gray-500 dark:text-gray-400';
+                metadata.className = 'text-xs text-slate-500';
                 const typeLabel = {
                     registration_certificate: 'Registration certificate',
                     authorization_letter: 'Authorisation letter',
@@ -380,7 +372,7 @@
 
                 const openButton = document.createElement('button');
                 openButton.type = 'button';
-                openButton.className = 'shrink-0 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:text-indigo-300';
+                openButton.className = 'shrink-0 rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 border-indigo-200 text-indigo-900';
                 openButton.textContent = 'Open securely';
                 openButton.addEventListener('click', async () => {
                     // Preserve the user's click gesture so the browser allows the
