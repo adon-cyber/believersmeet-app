@@ -22,6 +22,10 @@ test('Church registration treats a visitor without an Auth session as a normal g
         'getUser must only run after an existing session is confirmed'
     );
     assert.match(initializer, /AuthSessionMissingError/);
+    assert.match(initializer, /user from sub claim in jwt does not exist/i);
+    assert.match(initializer, /orphanedUserSession/);
+    assert.match(initializer, /if \(!missingSession && !orphanedUserSession\) throw userError/);
+    assert.match(initializer, /clearedOrphanedSession = orphanedUserSession/);
     assert.match(initializer, /client\.auth\.signOut\(\{ scope: 'local' \}\)/);
 });
 
