@@ -76,6 +76,9 @@ test('Direct chat records only in the selected authorized conversation and uses 
     assert.match(html, /context\.department !== activeDepartment/);
     assert.match(html, /direct\/\$\{currentUser\.id\}\/\$\{targetUser\.id\}\/\$\{activeDepartment\}/);
     assert.match(html, /directVoiceRecorder\?\.cancel\(\)/);
+    assert.match(helper, /latestContext = typeof getContext === 'function' \? getContext\(\) : null/);
+    assert.match(helper, /contextChanged/);
+    assert.match(helper, /selected conversation changed before recording started/i);
     assert.match(html, /async function renderMessages\(messages\)/);
     assert.match(helper, /createSignedUrl\(voice\.path, 3600\)/);
     assert.doesNotMatch(helper, /getPublicUrl\(/, 'voice files must never use public URLs');
