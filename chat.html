@@ -204,6 +204,7 @@
 
             <!-- Message Input Area -->
             <div class="bm-chat-composer">
+                <div id="direct-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="direct-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
                 <div id="direct-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
@@ -275,6 +276,8 @@
     let directVoiceRecorder = null;
     let directAttachmentContext = null;
     let directAttachmentBusy = false;
+    let directReplyTarget = null;
+    let directMessagesById = new Map();
 
     async function loadChurchLogo() {
         let img = document.getElementById('church-logo-img');
@@ -608,6 +611,8 @@
 
         profile.church_name = churchNameVal;
         targetUser = profile;
+        clearDirectReplyTarget();
+        directMessagesById = new Map();
         // A finance conversation is selected explicitly; do not inherit a stale URL value.
         const dept = departmentOverride === 'finance' ? 'finance' : 'general';
         activeDepartment = dept;
@@ -747,6 +752,8 @@
         targetUser = null;
         activeDepartment = 'general';
         directAttachmentContext = null;
+        clearDirectReplyTarget();
+        directMessagesById = new Map();
         directVoiceRecorder?.refresh();
         refreshDirectAttachmentUi();
 
@@ -821,7 +828,7 @@
 
             const { data: messages, error } = await window.sbClient
                 .from('messages')
-                .select('*')
+                .select('*, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
                 .is('group_id', null)
                 .or(pairFilter)
                 .order('created_at', { ascending: true });
@@ -838,9 +845,56 @@
             container.innerHTML = `<div class="text-center text-red-500 py-4">Error loading messages.</div>`;
         }
     }
+    function getDirectReplySummary(content) {
+        const value = String(content || '').trim();
+        const helper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+        if (helper?.parseVoiceContent?.(value)) return 'Voice message';
+        const attachment = helper?.parseAttachmentContent?.(value);
+        if (attachment) return `Attachment: ${attachment.filename}`;
+        return value.length > 120 ? value.slice(0, 117) + '…' : (value || 'Message');
+    }
+
+    function setDirectReplyTarget(messageId) {
+        const message = directMessagesById.get(messageId);
+        if (!message) {
+            setDirectReplyStatus('That message is no longer loaded. Refresh the conversation and try again.', 'error');
+            return;
+        }
+        directReplyTarget = message;
+        const senderName = message.sender_id === currentUser?.id ? 'You' : (targetUser?.full_name || 'Member');
+        const preview = document.getElementById('direct-reply-preview');
+        if (!preview) return;
+        preview.innerHTML = `
+            <div class="bm-chat-reply-preview-copy">
+                <strong>Replying to ${escapeHTML(senderName)}</strong>
+                <span>${escapeHTML(getDirectReplySummary(message.content))}</span>
+            </div>
+            <button type="button" class="bm-chat-reply-cancel" onclick="clearDirectReplyTarget()" aria-label="Cancel reply"><i class="fas fa-times"></i></button>`;
+        preview.classList.remove('hidden');
+        document.getElementById('message-input')?.focus();
+    }
+
+    function clearDirectReplyTarget() {
+        directReplyTarget = null;
+        const preview = document.getElementById('direct-reply-preview');
+        if (preview) {
+            preview.innerHTML = '';
+            preview.classList.add('hidden');
+        }
+    }
+
+    function setDirectReplyStatus(message, state = 'info') {
+        const preview = document.getElementById('direct-reply-preview');
+        if (!preview) return;
+        preview.dataset.state = state;
+        preview.textContent = message || '';
+        preview.classList.toggle('hidden', !message);
+    }
+
     async function renderMessages(messages) {
         const container = document.getElementById('messages-container');
         if (!container) return;
+        directMessagesById = new Map((messages || []).filter(message => message?.id).map(message => [message.id, message]));
         if (messages.length === 0) {
             container.innerHTML = `<div class="text-center text-gray-400 py-8">No messages yet. Start the conversation!</div>`;
             return;
@@ -849,13 +903,24 @@
         const rendered = await Promise.all(messages.map(async msg => {
             const isMe = msg.sender_id === currentUser.id;
             const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const contentHtml = await window.BelieversMeetVoiceMessages.renderMessageContent(window.sbClient, msg.content);
+            const contentHtml = await window.BelieversMeetChatMedia.renderMessageContent(window.sbClient, msg.content);
+            let replyHtml = '';
+            if (msg.reply_to_message) {
+                const replyName = msg.reply_to_message.sender_id === currentUser.id ? 'You' : (targetUser?.full_name || 'Member');
+                replyHtml = `<div class="bm-chat-inline-reply"><strong>${escapeHTML(replyName)}</strong><span>${escapeHTML(getDirectReplySummary(msg.reply_to_message.content))}</span></div>`;
+            }
             return `
                 <div class="bm-chat-message flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}" data-own-message="${isMe ? 'true' : 'false'}">
                     <div class="bm-chat-message-bubble ${isMe ? 'bm-chat-message-bubble--own' : 'bm-chat-message-bubble--other'} max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words">
+                        ${replyHtml}
                         ${contentHtml}
                     </div>
-                    <span class="bm-chat-message-time">${timeStr}</span>
+                    <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
+                        <span class="bm-chat-message-time">${escapeHTML(timeStr)}</span>
+                        <button type="button" onclick="setDirectReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to this message">
+                            <i class="fas fa-reply" aria-hidden="true"></i> Reply
+                        </button>
+                    </div>
                 </div>
             `;
         }));
@@ -863,7 +928,6 @@
         container.innerHTML = rendered.join('');
         container.scrollTop = container.scrollHeight;
     }
-
     async function sendMessage(e) {
         e.preventDefault();
 
@@ -880,7 +944,8 @@
                 receiver_id: targetUser.id,
                 recipient_id: dept === 'finance' ? targetUser.id : null,
                 content: content,
-                department: dept
+                department: dept,
+                reply_to_message_id: directReplyTarget?.id || null
             };
 
             const { error } = await window.sbClient
@@ -890,6 +955,7 @@
             if (error) throw error;
 
             input.value = '';
+            clearDirectReplyTarget();
 
             // Refresh from the database after a successful insert.
             await fetchMessages();
@@ -923,13 +989,15 @@
                     receiver_id: targetUser.id,
                     recipient_id: recipientId,
                     content: helper.createVoiceContent(uploaded.path, duration, uploaded.mime),
-                    department: activeDepartment
+                    department: activeDepartment,
+                    reply_to_message_id: directReplyTarget?.id || null
                 }]);
             if (error) throw error;
         } catch (error) {
             await helper.remove(window.sbClient, uploaded.path);
             throw error;
         }
+        clearDirectReplyTarget();
         await fetchMessages();
     }
 
@@ -946,7 +1014,8 @@
             getContext: () => targetUser ? ({
                 senderId: currentUser?.id,
                 receiverId: targetUser.id,
-                department: activeDepartment
+                department: activeDepartment,
+                replyToMessageId: directReplyTarget?.id || null
             }) : null,
             onComplete: sendDirectVoiceMessage
         });
@@ -977,7 +1046,8 @@
             directAttachmentContext = {
                 senderId: currentUser.id,
                 receiverId: targetUser.id,
-                department: activeDepartment
+                department: activeDepartment,
+                replyToMessageId: directReplyTarget?.id || null
             };
             picker.click();
         });
@@ -1033,9 +1103,11 @@
                 receiver_id: context.receiverId,
                 recipient_id: recipientId,
                 content: helper.createAttachmentContent(uploaded.path, uploaded.filename, uploaded.size, uploaded.mime),
-                department: context.department
+                department: context.department,
+                reply_to_message_id: context.replyToMessageId || null
             }]);
             if (error) throw error;
+            clearDirectReplyTarget();
             await fetchMessages();
             setDirectAttachmentStatus('Attachment sent.', 'success');
             window.setTimeout(() => setDirectAttachmentStatus('', 'info'), 2400);
