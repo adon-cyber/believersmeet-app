@@ -117,6 +117,7 @@
         const cancelButton = options?.cancelButton;
         const onComplete = options?.onComplete;
         const getContext = options?.getContext;
+        const canRecord = typeof options?.canRecord === 'function' ? options.canRecord : () => true;
         const maxDuration = Math.max(10, Math.min(MAX_DURATION_SECONDS, Number(options?.maxDuration) || MAX_DURATION_SECONDS));
         let recorder = null;
         let stream = null;
@@ -143,7 +144,7 @@
 
         function setRecordingUi(recording) {
             if (button) {
-                button.disabled = busy;
+                button.disabled = busy || !canRecord();
                 button.setAttribute('aria-pressed', String(recording));
                 button.title = recording ? 'Stop recording' : 'Record a voice message';
                 button.innerHTML = recording
@@ -181,6 +182,10 @@
 
         async function startRecording() {
             if (busy || recorder?.state === 'recording') return;
+            if (!canRecord()) {
+                setStatus('Select an available conversation before recording a voice message.', 'info');
+                return;
+            }
             if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
                 setStatus('Voice recording requires a supported browser on a secure HTTPS connection.', 'error');
                 return;
@@ -275,7 +280,8 @@
             cancel: () => {
                 if (recorder?.state === 'recording') { cancelled = true; stopRecording(); }
             },
-            isRecording: () => recorder?.state === 'recording'
+            isRecording: () => recorder?.state === 'recording',
+            refresh: () => setRecordingUi(recorder?.state === 'recording')
         };
     }
 
