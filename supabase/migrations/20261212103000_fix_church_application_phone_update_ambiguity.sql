@@ -32,7 +32,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    IF v_phone !~ '^\\+?[0-9]{7,15}$' THEN
+    IF v_phone !~ '^\+?[0-9]{7,15}$' THEN
         RAISE EXCEPTION 'Enter a valid administrator contact number with 7 to 15 digits. Include the country code where possible.'
             USING ERRCODE = '22023';
     END IF;
@@ -101,7 +101,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    IF v_phone !~ '^\\+?[0-9]{7,15}$' THEN
+    IF v_phone !~ '^\+?[0-9]{7,15}$' THEN
         RAISE EXCEPTION 'Enter a valid administrator contact number with 7 to 15 digits. Include the country code where possible.'
             USING ERRCODE = '22023';
     END IF;
