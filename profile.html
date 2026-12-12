@@ -227,7 +227,7 @@ document.addEventListener('keydown', function (event) {
                             <div class="min-w-0 flex-1">
                                 <label for="chat-identity-photo" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">Personal group-chat photo</label>
                                 <input id="chat-identity-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full min-w-0 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue-700">
-                                <p class="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP · up to 2 MB. Kept private to your approved groups.</p>
+                                <p id="chat-identity-photo-help" class="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP · up to 2 MB. Kept private to your approved groups.</p>
                             </div>
                         </div>
                         <div id="chat-identity-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
@@ -367,6 +367,13 @@ document.addEventListener('keydown', function (event) {
         }
 
         function setChatIdentityPhotoPreview(url) {
+            if (chatIdentityPreviewObjectUrl && chatIdentityPreviewObjectUrl !== url) {
+                URL.revokeObjectURL(chatIdentityPreviewObjectUrl);
+                chatIdentityPreviewObjectUrl = null;
+            }
+            if (typeof url === 'string' && url.startsWith('blob:')) {
+                chatIdentityPreviewObjectUrl = url;
+            }
             const image = document.getElementById('chat-identity-photo-preview');
             const placeholder = document.getElementById('chat-identity-photo-placeholder');
             if (!image || !placeholder) return;
@@ -382,6 +389,7 @@ document.addEventListener('keydown', function (event) {
         }
 
         let savedChatIdentityPath = null;
+        let chatIdentityPreviewObjectUrl = null;
 
         async function loadChatIdentitySettings() {
             const nameInput = document.getElementById('chat-identity-name');
@@ -419,6 +427,10 @@ document.addEventListener('keydown', function (event) {
                 form.addEventListener('submit', saveChatIdentitySettings);
             }
             const photo = document.getElementById('chat-identity-photo');
+            const photoHelp = document.getElementById('chat-identity-photo-help');
+            if (photoHelp && loggedInUserProfile.role === 'church_admin') {
+                photoHelp.textContent = 'Required for your first personal chat identity. JPG, PNG or WebP · up to 2 MB. Your church logo remains unchanged.';
+            }
             if (photo && photo.dataset.bound !== 'true') {
                 photo.dataset.bound = 'true';
                 photo.addEventListener('change', () => {
