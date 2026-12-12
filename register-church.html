@@ -1176,12 +1176,16 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     }
 
     async function initializeRegistration() {
+        let clearedOrphanedSession = false;
         try {
             const client = await waitForSupabase();
 
             // A visitor is allowed to open Church Registration without signing in.
-            // getUser() raises AuthSessionMissingError when there is no session, so
-            // only call it after getSession() confirms that a session exists.
+            // getUser() is called only after getSession() confirms a stored session.
+            // A stale local JWT can outlive its Auth user (for example, after that
+            // Staging account is deleted). Treat this specific orphaned-subject
+            // response as a guest session, clear it locally, and keep registration
+            // available. Do not suppress unrelated Auth/network errors.
             const { data: sessionData, error: sessionError } = await client.auth.getSession();
             if (sessionError) throw sessionError;
 
@@ -1191,8 +1195,14 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (userError) {
                     const missingSession = userError.name === 'AuthSessionMissingError'
                         || userError.message === 'Auth session missing!';
-                    if (!missingSession) throw userError;
-                    await client.auth.signOut({ scope: 'local' });
+                    const orphanedUserSession = /user from sub claim in jwt does not exist/i.test(
+                        String(userError.message || '')
+                    );
+                    if (!missingSession && !orphanedUserSession) throw userError;
+
+                    const { error: clearSessionError } = await client.auth.signOut({ scope: 'local' });
+                    if (clearSessionError) throw clearSessionError;
+                    clearedOrphanedSession = orphanedUserSession;
                 } else {
                     currentUser = userResult?.user || sessionData.session.user || null;
                 }
@@ -1254,6 +1264,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             const draftBelongsToCurrentUser = !currentUser || sameEmail(savedDraft?.adminEmail, currentUser.email);
             if (draftBelongsToCurrentUser && savedDraft?.hadLogoFile && !savedDraft?.verificationPending && !$('church-logo-file').files?.[0]) {
                 showNotice('Your registration details were restored, but the selected logo file was not retained. Select the JPG, PNG or WebP logo again before submitting if you want it uploaded.');
+            }
+            if (clearedOrphanedSession && !savedDraft) {
+                showNotice('A previous sign-in session belonged to an account that is no longer available in this Staging project. We cleared that stale session. You can now continue as a visitor or sign in with an active account.');
             }
         } catch (error) {
             console.error('Church registration initialization failed:', error);
