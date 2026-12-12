@@ -848,6 +848,7 @@
                 </div>
             `;
         }));
+        if (!targetUser || !currentUser) return;
         container.innerHTML = rendered.join('');
         container.scrollTop = container.scrollHeight;
     }
