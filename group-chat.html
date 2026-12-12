@@ -122,8 +122,8 @@
                         aria-pressed="false"
                         title="Waiting for approved group access"
                     ><i class="fas fa-microphone" aria-hidden="true"></i></button>
-                    <input type="text" id="message-input" placeholder="Write a message to the group…" required autocomplete="off" class="bm-chat-message-input">
-                    <button type="submit" id="send-btn" class="bm-chat-send-button" aria-label="Send group message">
+                    <input type="text" id="message-input" placeholder="Checking group access…" required autocomplete="off" disabled class="bm-chat-message-input">
+                    <button type="submit" id="send-btn" class="bm-chat-send-button" disabled aria-label="Send group message">
                         <span>Send</span><i class="fas fa-paper-plane" aria-hidden="true"></i>
                     </button>
                 </form>
@@ -146,7 +146,7 @@
         let groupRosterMap = new Map();
         let groupVoiceRecorder = null;
         let groupChatReady = false;
-        let groupIdentityReady = true;
+        let groupIdentityReady = false;
         let groupAttachmentContext = null;
         let groupAttachmentBusy = false;
         let loadedMessageIds = new Set();
@@ -542,6 +542,10 @@
             const sendButton = document.getElementById('send-btn');
             const content = input?.value.trim();
             if (!content || !currentUser || !groupId || !window.sbClient) return;
+            if (!groupChatReady) {
+                if (typeof window.showToast === 'function') window.showToast('Group access is still being verified. Please try again.', 'error');
+                return;
+            }
             if (!groupIdentityReady) {
                 if (typeof window.showToast === 'function') window.showToast('Complete your personal group-chat identity in Profile first.', 'error');
                 return;
@@ -652,21 +656,26 @@
             const gate = document.getElementById('group-identity-required');
             gate?.classList.toggle('hidden', groupIdentityReady);
 
+            const canCompose = groupChatReady && groupIdentityReady;
             const input = document.getElementById('message-input');
             const sendButton = document.getElementById('send-btn');
             const voiceButton = document.getElementById('group-voice-record');
             if (input) {
-                input.disabled = !groupIdentityReady;
-                input.placeholder = groupIdentityReady
-                    ? 'Write a message to the group…'
-                    : 'Set up your group-chat identity to send messages';
+                input.disabled = !canCompose;
+                input.placeholder = !groupChatReady
+                    ? 'Checking authorized group access…'
+                    : groupIdentityReady
+                        ? 'Write a message to the group…'
+                        : 'Set up your group-chat identity to send messages';
             }
-            if (sendButton) sendButton.disabled = !groupIdentityReady;
+            if (sendButton) sendButton.disabled = !canCompose;
             if (voiceButton) {
-                voiceButton.disabled = !groupIdentityReady;
-                voiceButton.title = groupIdentityReady
-                    ? 'Record a group voice message'
-                    : 'Complete your personal group-chat identity first';
+                voiceButton.disabled = !canCompose;
+                voiceButton.title = !groupChatReady
+                    ? 'Waiting for approved group access'
+                    : groupIdentityReady
+                        ? 'Record a group voice message'
+                        : 'Complete your personal group-chat identity first';
             }
             refreshGroupAttachmentUi();
         }
