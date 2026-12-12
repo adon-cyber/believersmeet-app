@@ -153,6 +153,27 @@ test('Church registration pending-success renderer uses valid nested DOM selecto
     assert.match(renderer, /check-status-link/);
 });
 
+test('Church Admin OTP verification automatically submits the completed church application', () => {
+    const html = read('register-church.html');
+    const start = html.indexOf("verifyButton.addEventListener('click'");
+    const end = html.indexOf("const codeInput", start);
+    assert.ok(start >= 0 && end > start, 'OTP verification click handler must exist');
+    const handler = html.slice(start, end);
+
+    assert.match(handler, /client\.auth\.verifyOtp\(/);
+    assert.match(handler, /const verifiedDraft = savedDraft \|\| readDraft\(\)/);
+    assert.match(handler, /verifiedDraft\.termsAccepted !== true/);
+    assert.match(handler, /restoreDraft\(verifiedDraft\)/);
+    assert.match(handler, /setCredentialsForSignedInUser\(data\.user\)/);
+    assert.match(handler, /registrationForm\.requestSubmit\(\)/);
+    assert.doesNotMatch(handler, /window\.location\.replace\('register-church\.html\?resume=1'\)/);
+
+    const draft = html.slice(html.indexOf('function collectDraft'), html.indexOf('function saveDraft'));
+    assert.match(draft, /termsAccepted: \$\('terms-acceptance'\)\?\.checked === true/);
+    assert.match(html, /terms-acceptance'\)\.checked = draft\.termsAccepted === true/);
+    assert.match(html, /Your completed church application will be sent automatically/);
+});
+
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
     const html = read('register-church.html');
     const start = html.indexOf('function showEmailVerification(email)');
