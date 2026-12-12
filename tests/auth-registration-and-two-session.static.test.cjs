@@ -125,6 +125,17 @@ test('Church registration and login inline JavaScript parse', () => {
     }
 });
 
+test('Church registration duplicate-email screen uses a nested DOM query for its heading', () => {
+    const html = read('register-church.html');
+    const start = html.indexOf('function showExistingAccount(');
+    const end = html.indexOf('function showPendingSuccess(', start);
+    assert.ok(start >= 0 && end > start, 'existing-account renderer must exist');
+    const renderer = html.slice(start, end);
+
+    assert.match(renderer, /\$\('success-screen'\)\?\.querySelector\('h3'\)/);
+    assert.doesNotMatch(renderer, /\$\(['"]success-screen[ .#:[>]/);
+});
+
 test('Church registration pending-success renderer uses valid nested DOM selectors', () => {
     const html = read('register-church.html');
     const start = html.indexOf('function showPendingSuccess(');
