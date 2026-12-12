@@ -60,6 +60,9 @@ test('Member signup Edge Function validates the join code and rate limit but nev
     assert.match(source, /emailVerificationRequired:\s*true/);
     assert.doesNotMatch(source, /auth\.admin\.createUser|email_confirm:\s*true/);
     assert.match(source, /believersmeet-app-git-previ-0d217b-adoniakasango-3522s-projects\.vercel\.app/);
+    assert.match(source, /isAllowedOrigin\(origin\)/);
+    assert.match(source, /hostname\.startsWith\("believersmeet-"\)/);
+    assert.match(source, /hostname\.endsWith\("-adoniakasango-3522s-projects\.vercel\.app"\)/);
 });
 
 test('Church Admin registration requires exactly eight characters', () => {
