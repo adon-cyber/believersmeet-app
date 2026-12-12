@@ -80,31 +80,33 @@ test('Church Admin email confirmation supports six-digit OTP verification and a 
     assert.match(html, /auth\.signOut\(\{ scope: 'local' \}\)/);
 });
 
-test('Ordinary member signup requires Supabase Auth email confirmation before church joining', () => {
+test('Ordinary member signup uses the approved church join code instead of email confirmation', () => {
     const memberSignup = read('supabase/functions/member-signup/index.ts');
     const joinPage = read('join-church.html');
+    const churchRegistration = read('register-church.html');
 
-    assert.match(memberSignup, /emailVerificationRequired:\s*true/);
-    assert.match(memberSignup, /check_member_signup_request/);
-    assert.match(memberSignup, /church_code_valid/);
-    assert.doesNotMatch(memberSignup, /auth\.admin\.createUser|email_confirm:\s*true/);
+    assert.ok(memberSignup.includes('check_member_signup_request'));
+    assert.ok(memberSignup.includes('p_join_code: joinCode'));
+    assert.ok(memberSignup.includes('check?.request_allowed'));
+    assert.ok(memberSignup.includes('check.church_code_valid'));
+    assert.ok(memberSignup.includes('adminClient.auth.admin.createUser'));
+    assert.ok(memberSignup.includes('email_confirm: true'));
+    assert.ok(!memberSignup.includes('emailVerificationRequired'));
 
-    assert.match(joinPage, /client\.auth\.signUp\(\{/);
-    assert.match(joinPage, /emailRedirectTo:\s*redirectUrl/);
-    assert.match(joinPage, /client\.auth\.verifyOtp\(/);
-    assert.match(joinPage, /client\.auth\.resend\(/);
-    assert.match(joinPage, /if \(signupData\.session\)/);
-    assert.match(joinPage, /member-email-verification-panel/);
-    assert.match(joinPage, /completeVerifiedMemberSignup/);
-    assert.match(joinPage, /member-email-verification-message/);
-    assert.match(joinPage, /identities\.length === 0/);
-    assert.match(joinPage, /showMemberEmailVerification\(email\)/);
-    assert.match(joinPage, /Your church join code is kept in this browser for up to 24 hours/);
+    assert.ok(joinPage.includes("functions.invoke('member-signup'"));
+    assert.ok(joinPage.includes('body: { fullName, email, password, joinCode: churchCode }'));
+    assert.ok(joinPage.includes('client.auth.signInWithPassword'));
+    assert.ok(joinPage.includes('join_church_by_code'));
+    assert.ok(!joinPage.includes('client.auth.signUp'));
+    assert.ok(!joinPage.includes('verifyOtp'));
+    assert.ok(!joinPage.includes('auth.resend'));
+    assert.ok(!joinPage.includes('member-email-verification-panel'));
 
-    assert.match(joinPage, /join_church_by_code/);
-    assert.match(joinPage, /bm_pending_member_signup_v1/);
+    // Church Admin registration remains the email-verified account-creation flow.
+    assert.ok(churchRegistration.includes('client.auth.signUp'));
+    assert.ok(churchRegistration.includes('client.auth.verifyOtp'));
+    assert.ok(churchRegistration.includes('church-email-verification-panel'));
 });
-
 test('Church registration and login inline JavaScript parse', () => {
     for (const file of ['register-church.html', 'login.html']) {
         const html = read(file);
