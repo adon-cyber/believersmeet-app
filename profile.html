@@ -707,52 +707,79 @@ document.addEventListener('keydown', function (event) {
         }
         async function handleProfileUpdateSubmission(e) {
             e.preventDefault();
-            
+
             const submitBtn = e.target.querySelector('button[type="submit"]');
-            const originalText = submitBtn.innerText;
-            submitBtn.innerText = "Saving...";
-            submitBtn.disabled = true;
+            if (!submitBtn || !window.sbClient || !loggedInUser?.id) return;
 
-            const updatePayload = loggedInUserProfile?.role === 'church_admin'
-                ? {}
-                : {
-                    full_name: document.getElementById('prof-name').value.trim(),
-                    home_cell: document.getElementById('prof-cell').value.trim(),
-                    favorite_scripture: document.getElementById('prof-scripture').value.trim(),
-                    bio: document.getElementById('prof-bio').value.trim()
-                };
-
-            if (!Object.keys(updatePayload).length) {
-                submitBtn.innerText = originalText;
-                submitBtn.disabled = false;
-                showSuccessToast('Your public name is controlled by the church profile. Update the church logo above to personalize your identity.');
+            if (loggedInUserProfile?.role === 'church_admin') {
+                showSuccessToast('Your public identity is managed by your church profile.');
                 return;
             }
 
-            const { error } = await window.sbClient
-                .from('profiles')
-                .update(updatePayload)
-                .eq('id', loggedInUser.id);
+            const originalText = submitBtn.textContent;
+            const updatePayload = {
+                p_full_name: document.getElementById('prof-name')?.value.trim() || '',
+                p_home_cell: document.getElementById('prof-cell')?.value.trim() || '',
+                p_favorite_scripture: document.getElementById('prof-scripture')?.value.trim() || '',
+                p_bio: document.getElementById('prof-bio')?.value.trim() || ''
+            };
 
-            submitBtn.innerText = originalText;
-            submitBtn.disabled = false;
+            submitBtn.textContent = 'Saving…';
+            submitBtn.disabled = true;
 
-            if (error) {
-                alert("Profile sync failure: " + error.message);
-            } else {
-                showSuccessToast("Praise God! Your profile parameters have been updated.");
-                await fetchDirectoryRecords(); 
+            try {
+                // profiles intentionally has no general authenticated UPDATE grant.
+                // The owner-only RPC can edit only these four member fields.
+                const { data, error } = await window.sbClient.rpc('update_my_profile', updatePayload);
+                if (error) throw error;
+                if (data !== true) throw new Error('The profile update was not confirmed by the server.');
+
+                // Re-read our own row through the existing self-only SELECT policy.
+                const { data: refreshedProfile, error: refreshError } = await window.sbClient
+                    .from('profiles')
+                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                    .eq('id', loggedInUser.id)
+                    .maybeSingle();
+
+                if (refreshError) {
+                    console.warn('Profile saved, but refreshed values could not be loaded:', refreshError.message);
+                } else if (refreshedProfile) {
+                    loggedInUserProfile = refreshedProfile;
+                    const nameInput = document.getElementById('prof-name');
+                    const cellInput = document.getElementById('prof-cell');
+                    const scriptureInput = document.getElementById('prof-scripture');
+                    const bioInput = document.getElementById('prof-bio');
+                    if (nameInput) nameInput.value = refreshedProfile.full_name || '';
+                    if (cellInput) cellInput.value = refreshedProfile.home_cell || '';
+                    if (scriptureInput) scriptureInput.value = refreshedProfile.favorite_scripture || '';
+                    if (bioInput) bioInput.value = refreshedProfile.bio || '';
+                }
+
+                showSuccessToast('Your profile details have been saved successfully.');
+                await fetchDirectoryRecords();
+            } catch (error) {
+                console.error('Profile update failed:', error);
+                alert('Profile sync failure: ' + (error?.message || 'Please try again.'));
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
             }
         }
 
         function showSuccessToast(message) {
             const toast = document.getElementById('success-toast');
             const msgEl = document.getElementById('success-toast-msg');
-            if (msgEl) msgEl.innerText = message;
+            if (!toast || !msgEl) {
+                console.info(message);
+                return;
+            }
+            msgEl.textContent = String(message || 'Profile updated successfully.');
             toast.classList.remove('hidden');
-            setTimeout(() => {
+            if (toast.dataset.hideTimer) window.clearTimeout(Number(toast.dataset.hideTimer));
+            toast.dataset.hideTimer = String(window.setTimeout(() => {
                 toast.classList.add('hidden');
-            }, 3000);
+                delete toast.dataset.hideTimer;
+            }, 3000));
         }
 
         function escapeHTML(str) {
