@@ -400,10 +400,15 @@
             const shouldScroll = forceScroll || distanceFromBottom < 120;
             const empty = list.querySelector('.text-center.text-gray-400');
             if (empty) list.innerHTML = '';
-            const markup = await buildGroupMessageMarkup(message);
-            if (groupId !== message.group_id || loadedMessageIds.has(message.id)) return;
-            loadedMessageIds.add(message.id);
-            list.insertAdjacentHTML('beforeend', markup);
+            try {
+                const markup = await buildGroupMessageMarkup(message);
+                if (groupId !== message.group_id || loadedMessageIds.has(message.id)) return;
+                loadedMessageIds.add(message.id);
+                list.insertAdjacentHTML('beforeend', markup);
+            } catch (error) {
+                console.error('Could not render new group message:', error);
+                return;
+            }
             if (shouldScroll) container.scrollTop = container.scrollHeight;
             else document.getElementById('new-messages-button')?.classList.remove('hidden');
         }
