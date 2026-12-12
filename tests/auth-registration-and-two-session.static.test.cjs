@@ -165,6 +165,7 @@ test('Church Admin OTP verification automatically submits the completed church a
     assert.match(handler, /verifiedDraft\.termsAccepted !== true/);
     assert.match(handler, /restoreDraft\(verifiedDraft\)/);
     assert.match(handler, /setCredentialsForSignedInUser\(data\.user\)/);
+    assert.match(handler, /registrationSubmitButton\.dataset\.submitting = 'false'/);
     assert.match(handler, /registrationForm\.requestSubmit\(\)/);
     assert.doesNotMatch(handler, /window\.location\.replace\('register-church\.html\?resume=1'\)/);
 
