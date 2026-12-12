@@ -246,8 +246,8 @@ test('Messaging UI has a consistent responsive composer, bubbles and attachment 
     const direct = read('chat.html');
     const group = read('group-chat.html');
     const css = read('css/chat-messaging.css');
-    assert.match(direct, /css\/chat-messaging\.css\?v=20261212-chat-v1/);
-    assert.match(group, /css\/chat-messaging\.css\?v=20261212-chat-v1/);
+    assert.match(direct, /css\/chat-messaging\.css\?v=20261212-chat-v2/);
+    assert.match(group, /css\/chat-messaging\.css\?v=20261212-chat-v2/);
     assert.match(direct, /bm-chat-composer-row/);
     assert.match(group, /bm-chat-composer-row/);
     assert.match(direct, /bm-chat-message-bubble--own/);
