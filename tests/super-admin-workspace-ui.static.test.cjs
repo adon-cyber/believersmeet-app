@@ -60,6 +60,9 @@ test('Super Admin user actions reflect server-side protections and supported rol
     assert.match(js, /const isProtectedAccount =[\s\S]{0,180}user\.role === 'super_admin'/);
     assert.match(js, /const allowedRoles = new Set\(\['member', 'pastor', 'deacon', 'finance', 'church_admin'\]\)/);
     assert.match(js, /const legacyRoleOption/);
+    assert.match(js, /function toggleUserRoleUpdate/);
+    assert.match(js, /newRole === selectEl\.dataset\.currentRole/);
+    assert.match(js, /role-update-btn-/);
     assert.match(js, /Protected/);
     assert.match(js, /Account deletion is disabled until a secure Auth-user deletion workflow/);
     assert.match(js, /'admin', 'church_admin', 'super_admin', 'super-admin'/, 'administrator metrics include Church Admin accounts');
