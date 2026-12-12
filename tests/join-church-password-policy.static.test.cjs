@@ -53,9 +53,9 @@ test('Member signup accepts exactly eight characters and displays the same rule'
 test('Member signup Edge Function validates the join code and rate limit but never creates or confirms an Auth account', () => {
     const source = read('supabase/functions/member-signup/index.ts');
 
-        assert.match(source, /check\?\.request_allowed/);
+    assert.match(source, /check_member_signup_request/);
     assert.match(source, /p_join_code: joinCode/);
-    assert.match(source, /check\.request_allowed/);
+    assert.match(source, /check\?\.request_allowed/);
     assert.match(source, /check\.church_code_valid/);
     assert.match(source, /emailVerificationRequired:\s*true/);
     assert.doesNotMatch(source, /auth\.admin\.createUser|email_confirm:\s*true/);
