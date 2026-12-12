@@ -137,50 +137,6 @@ body.bm-super-admin-console #super-admin-moderation-section {
     text-align: right;
 }
 
-.bm-super-admin-shortcuts {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 26px;
-    padding-top: 20px;
-    border-top: 1px solid rgba(255, 255, 255, .18);
-}
-
-.bm-super-admin-shortcuts a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    min-height: 44px;
-    padding: 10px 12px;
-    color: #eff6ff !important;
-    background: rgba(255, 255, 255, .09);
-    border: 1px solid rgba(255, 255, 255, .14);
-    border-radius: 12px;
-    font-size: .78rem;
-    font-weight: 750;
-    text-decoration: none !important;
-    transition: background .16s ease, border-color .16s ease, transform .16s ease;
-}
-
-.bm-super-admin-shortcuts a:hover {
-    color: #ffffff !important;
-    background: rgba(255, 255, 255, .17);
-    border-color: rgba(255, 255, 255, .35);
-    transform: translateY(-1px);
-}
-
-.bm-super-admin-shortcuts a i {
-    flex: 0 0 18px;
-    color: #bfdbfe;
-    text-align: center;
-}
-
-.bm-super-admin-shortcuts a span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
 .bm-super-admin-stat-grid {
     gap: 16px !important;
     margin-bottom: 28px !important;
@@ -269,7 +225,6 @@ body.bm-super-admin-console #super-admin-moderation-section {
 .bm-super-admin-console .bm-site-footer { margin-top: 24px; }
 
 @media (max-width: 1050px) {
-    .bm-super-admin-shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .bm-super-admin-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 
@@ -277,14 +232,10 @@ body.bm-super-admin-console #super-admin-moderation-section {
     .bm-super-admin-hero-main { flex-direction: column; gap: 18px; }
     .bm-super-admin-hero-status { align-items: flex-start; }
     .bm-super-admin-hero-meta { text-align: left; }
-    .bm-super-admin-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
-    .bm-super-admin-shortcuts a { min-height: 42px; padding: 9px 10px; }
     .bm-super-admin-stat-grid { grid-template-columns: minmax(0, 1fr) !important; }
     .bm-super-admin-stat-card { min-height: 102px; }
 }
 
 @media (max-width: 420px) {
     .bm-super-admin-hero { padding: 20px 16px; border-radius: 18px; }
-    .bm-super-admin-shortcuts { grid-template-columns: minmax(0, 1fr); }
-    .bm-super-admin-shortcuts a { width: 100%; }
 }
