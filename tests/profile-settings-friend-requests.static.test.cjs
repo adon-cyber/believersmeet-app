@@ -17,7 +17,7 @@ test('Profile fellowship directory uses the approved, limited directory RPC for 
     assert.match(loader, /rpc\('get_chat_directory',\s*\{\s*p_same_church:\s*false\s*\}\)/);
     assert.match(loader, /from\('church_directory'\)/);
     assert.doesNotMatch(loader, /from\('profiles'\)/, 'the directory must not bypass profiles RLS');
-    assert.match(html, /function processDirectoryRecords\(sameChurchMembers, otherChurchMembers\)/);
+    assert.match(html, /function processDirectoryRecords\(sameChurchMembers, otherChurchMembers, churches/);
 });
 
 test('Profile exposes all approved church communities and keeps member lookup independent of church-logo lookup', () => {
