@@ -97,6 +97,7 @@ test('Voice storage is private and enforces same-church, accepted cross-church, 
     const initial = read('supabase/migrations/20261212134427_secure_chat_voice_message_storage.sql');
     const policyFix = read('supabase/migrations/20261212134526_fix_chat_voice_group_storage_policy_scope.sql');
     const finalPolicy = read('supabase/migrations/20261212135656_restrict_chat_voice_storage_to_connection_members.sql');
+    const outerStorageScopeFix = read('supabase/migrations/20261212140517_fix_chat_voice_group_manager_storage_reference.sql');
 
     assert.match(initial, /'chat-voice-messages'[\s\S]*?false[\s\S]*?8388608/);
     assert.match(initial, /CREATE POLICY chat_voice_messages_upload_authorized/);
@@ -109,6 +110,9 @@ test('Voice storage is private and enforces same-church, accepted cross-church, 
     assert.match(finalPolicy, /public\.can_access_event_finance_message/);
     assert.match(finalPolicy, /public\.is_approved_group_member/);
     assert.match(finalPolicy, /public\.can_manage_church_content/);
+    assert.match(outerStorageScopeFix, /storage\.foldername\(storage\.objects\.name\)/);
+    assert.doesNotMatch(outerStorageScopeFix, /storage\.foldername\(g\.name\)/);
+    assert.match(outerStorageScopeFix, /g\.id = \(storage\.foldername\(storage\.objects\.name\)\)\[2\]::uuid/);
     assert.match(finalPolicy, /GRANT EXECUTE ON FUNCTION private\.can_access_chat_voice_direct_message[^;]*TO authenticated/);
 });
 
