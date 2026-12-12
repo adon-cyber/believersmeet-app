@@ -198,6 +198,18 @@
             try {
                 captureContext = typeof getContext === 'function' ? getContext() : null;
                 stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+                const latestContext = typeof getContext === 'function' ? getContext() : null;
+                const contextChanged = captureContext && (
+                    !latestContext ||
+                    Object.keys(captureContext).some(key =>
+                        String(latestContext[key] ?? '') !== String(captureContext[key] ?? '')
+                    )
+                );
+                if (!canRecord() || contextChanged) {
+                    resetRecorder();
+                    setStatus('The selected conversation changed before recording started. Please try again.', 'info');
+                    return;
+                }
                 const mime = chooseRecorderMime();
                 recorder = mime
                     ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 })
