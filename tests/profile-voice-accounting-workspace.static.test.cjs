@@ -137,6 +137,128 @@ test('Budgeting uses the shared white accounting surfaces, form controls and res
     assert.match(css, /@media \(max-width: 767px\)/);
 });
 
+test('Same-church members are automatically connected while cross-church messaging requires acceptance', () => {
+    const sql = read('supabase/migrations/20261212141308_same_church_auto_connection_and_cross_church_message_gate.sql');
+    assert.match(sql, /target\.church_id = actor\.church_id THEN 'accepted'/);
+    assert.match(sql, /THEN NULL::uuid/);
+    assert.match(sql, /'same_church', true/);
+    assert.match(sql, /IF v_actor_church_id = v_recipient_church_id THEN/);
+    assert.match(sql, /OR EXISTS \([\s\S]*?accepted_connection\.status = 'accepted'/);
+    assert.match(sql, /NOT EXISTS \([\s\S]*?public\.blocks/);
+    assert.match(sql, /REVOKE ALL ON FUNCTION public\.request_connection\(uuid\) FROM PUBLIC, anon, authenticated/);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.request_connection\(uuid\) TO authenticated/);
+    assert.match(sql, /COMMENT ON FUNCTION public\.get_chat_directory/);
+});
+
+test('Chat attachment metadata validates paths, filenames, size and MIME type and uses private signed URLs', async () => {
+    const source = read('js/voice-message-recorder.js');
+    const sandbox = { window: {}, Blob };
+    vm.runInNewContext(source, sandbox);
+    const helper = sandbox.window.BelieversMeetChatMedia;
+
+    assert.ok(helper, 'shared chat media helper should be exported');
+    assert.equal(helper.attachmentBucket, 'chat-attachments');
+    assert.equal(helper.maxAttachmentBytes, 15 * 1024 * 1024);
+    assert.ok(helper.allowedAttachmentMimeTypes.includes('application/pdf'));
+    assert.ok(helper.allowedAttachmentMimeTypes.includes('image/png'));
+
+    const directPath = 'direct/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/general/report.pdf';
+    const groupPath = 'groups/33333333-3333-4333-8333-333333333333/11111111-1111-4111-8111-111111111111/image.png';
+    const encoded = helper.createAttachmentContent(directPath, 'Quarterly report.pdf', 2048, 'application/pdf');
+    const parsed = helper.parseAttachmentContent(encoded);
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed)), {
+        path: directPath,
+        filename: 'Quarterly report.pdf',
+        size: 2048,
+        mime: 'application/pdf'
+    });
+    assert.equal(helper.parseAttachmentContent(helper.createAttachmentContent(groupPath, 'image.png', 128, 'image/png')).path, groupPath);
+    assert.equal(helper.parseAttachmentContent(helper.attachmentMarker + JSON.stringify({
+        version: 1, path: 'direct/not-a-uuid/22222222-2222-4222-8222-222222222222/general/file.pdf',
+        filename: 'file.pdf', size: 200, mime: 'application/pdf'
+    })), null);
+    assert.equal(helper.parseAttachmentContent(helper.attachmentMarker + JSON.stringify({
+        version: 1, path: directPath, filename: 'file.pdf', size: 200, mime: 'application/x-unknown'
+    })), null);
+    assert.throws(() => helper.createAttachmentContent(directPath, '../secrets.pdf', 200, 'application/pdf'), /filename is invalid/);
+    assert.throws(() => helper.createAttachmentContent(directPath, 'report.pdf', 200, 'application/x-unknown'), /not supported/);
+    assert.throws(() => helper.createAttachmentContent(directPath, 'report.pdf', helper.maxAttachmentBytes + 1, 'application/pdf'), /15 MB/);
+
+    let requestedBucket = '';
+    let requestedPath = '';
+    let requestedExpiry = 0;
+    const client = {
+        storage: {
+            from(bucket) {
+                requestedBucket = bucket;
+                return {
+                    async createSignedUrl(path, expiresIn) {
+                        requestedPath = path;
+                        requestedExpiry = expiresIn;
+                        return { data: { signedUrl: 'https://storage.example/signed-file?token=temporary' }, error: null };
+                    }
+                };
+            }
+        }
+    };
+    const rendered = await helper.renderMessageContent(client, encoded);
+    assert.equal(requestedBucket, 'chat-attachments');
+    assert.equal(requestedPath, directPath);
+    assert.equal(requestedExpiry, 3600);
+    assert.match(rendered, /Quarterly report\.pdf/);
+    assert.match(rendered, /storage\.example\/signed-file/);
+    assert.doesNotMatch(rendered, /getPublicUrl/);
+});
+
+test('Direct and group chats attach files only to their selected authorized conversations', () => {
+    const direct = read('chat.html');
+    const group = read('group-chat.html');
+    const helper = read('js/voice-message-recorder.js');
+    const storage = read('supabase/migrations/20261212141326_secure_private_chat_file_attachments.sql');
+
+    assert.match(direct, /id="direct-attachment-input"/);
+    assert.match(direct, /id="direct-attachment-button"/);
+    assert.match(direct, /async function sendDirectAttachment\(file, context\)/);
+    assert.match(direct, /context\.senderId !== currentUser\.id/);
+    assert.match(direct, /context\.receiverId !== targetUser\.id/);
+    assert.match(direct, /context\.department !== activeDepartment/);
+    assert.match(direct, /helper\.removeAttachment\(window\.sbClient, uploaded\.path\)/);
+
+    assert.match(group, /id="group-attachment-input"/);
+    assert.match(group, /id="group-attachment-button"/);
+    assert.match(group, /async function sendGroupAttachment\(file, context\)/);
+    assert.match(group, /context\.senderId !== currentUser\.id/);
+    assert.match(group, /context\.groupId !== groupId/);
+    assert.match(group, /helper\.removeAttachment\(window\.sbClient, uploaded\.path\)/);
+
+    assert.match(helper, /createSignedUrl\(attachment\.path, 3600\)/);
+    assert.match(helper, /ATTACHMENT_BUCKET = 'chat-attachments'/);
+    assert.match(storage, /'chat-attachments'[\s\S]*?false[\s\S]*?15728640/);
+    assert.match(storage, /CREATE POLICY chat_attachments_upload_authorized/);
+    assert.match(storage, /CREATE POLICY chat_attachments_read_authorized/);
+    assert.match(storage, /private\.can_access_chat_voice_direct_message/);
+    assert.match(storage, /public\.is_approved_group_member/);
+    assert.match(storage, /public\.can_manage_church_content/);
+    assert.match(storage, /storage\.foldername\(storage\.objects\.name\)/);
+});
+
+test('Messaging UI has a consistent responsive composer, bubbles and attachment cards', () => {
+    const direct = read('chat.html');
+    const group = read('group-chat.html');
+    const css = read('css/chat-messaging.css');
+    assert.match(direct, /css\/chat-messaging\.css\?v=20261212-chat-v1/);
+    assert.match(group, /css\/chat-messaging\.css\?v=20261212-chat-v1/);
+    assert.match(direct, /bm-chat-composer-row/);
+    assert.match(group, /bm-chat-composer-row/);
+    assert.match(direct, /bm-chat-message-bubble--own/);
+    assert.match(group, /bm-chat-message-bubble--other/);
+    assert.match(css, /\.bm-chat-composer/);
+    assert.match(css, /\.bm-chat-attachment-file/);
+    assert.match(css, /\.bm-chat-message-bubble--own/);
+    assert.match(css, /\.bm-chat-message-bubble--other/);
+    assert.match(css, /@media \(max-width: 767px\)/);
+});
+
 test('Voice, direct-chat and group-chat JavaScript parse without syntax errors', () => {
     for (const file of [
         'js/voice-message-recorder.js',
