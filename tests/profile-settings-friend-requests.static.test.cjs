@@ -47,7 +47,7 @@ test('Cross-church connection requests use server RPCs and render request state'
     assert.match(renderer, /Send again/);
     assert.match(html, /connection_requester_id === member\.id/);
     assert.match(html, /sender\.churches\?\.name/);
-    assert.doesNotMatch(html, /member-profile\\.html\\?id=\\$\\{(?:sender|member)\\.id\\}/, 'limited directory projections must not link to full private profiles');
+    assert.doesNotMatch(html, /member-profile\.html\?id=\$\{(?:sender|member)\.id\}/, 'limited directory projections must not link to full private profiles');
 });
 
 test('Settings keeps church membership read-only and directs unlinked members to Join Church', () => {
