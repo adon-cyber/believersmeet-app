@@ -430,13 +430,13 @@ document.addEventListener('keydown', function (event) {
                 const avatar = safeDirectoryImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
                 return `
                     <article id="request-card-${sender.connection_id}" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-200 transition">
-                        <a href="member-profile.html?id=${sender.id}" class="flex min-w-0 items-center gap-3 text-inherit no-underline">
+                        <div class="flex min-w-0 items-center gap-3">
                             <img src="${escapeHTML(avatar)}" class="h-11 w-11 rounded-full object-cover border border-slate-200 bg-white" alt="${name}" loading="lazy">
                             <span class="min-w-0">
                                 <strong class="block truncate text-sm font-bold text-slate-900">${name}</strong>
                                 <span class="block truncate text-xs text-slate-500">${churchName}</span>
                             </span>
-                        </a>
+                        </div>
                         <div class="flex shrink-0 items-center gap-2">
                             <button type="button" onclick="acceptRequest('${sender.connection_id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">Accept</button>
                             <button type="button" onclick="declineRequest('${sender.connection_id}')" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-red-200 hover:text-red-700">Decline</button>
@@ -681,14 +681,14 @@ document.addEventListener('keydown', function (event) {
                 const connectionAction = connectionActionMarkup(member);
                 return `
                     <article class="member-card flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:flex-row sm:items-center">
-                        <a href="member-profile.html?id=${member.id}" class="flex min-w-0 flex-1 items-center gap-3 text-inherit no-underline">
+                        <div class="flex min-w-0 flex-1 items-center gap-3">
                             <img src="${escapeHTML(avatar)}" alt="${name}" loading="lazy" class="h-14 w-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
                             <span class="min-w-0">
                                 <strong class="block truncate text-sm font-extrabold text-slate-900">${name}</strong>
                                 <span class="mt-1 block truncate text-xs text-slate-500"><i class="fas fa-church mr-1 text-blue-600"></i>${churchName}</span>
                                 <span class="mt-1 flex flex-wrap items-center gap-2">${verified}</span>
                             </span>
-                        </a>
+                        </div>
                         <div class="flex shrink-0 flex-wrap items-center gap-2">
                             ${connectionAction}
                             <button type="button" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', '${name.replace(/'/g, "&#39;")}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700" title="Report this profile"><i class="fas fa-flag"></i></button>
