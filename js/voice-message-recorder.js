@@ -133,7 +133,7 @@
         const fileSize = Number(size);
         const contentType = String(mime || '').split(';')[0].trim().toLowerCase();
         if (!isValidChatStoragePath(safePath)) throw new Error('The attachment storage path is invalid.');
-        if (!safeName || safeName.length > 240 || /[\\/\\u0000-\\u001f]/.test(safeName)) {
+        if (!safeName || safeName.length > 240 || /[\/\\\x00-\x1f]/.test(safeName)) {
             throw new Error('The attachment filename is invalid.');
         }
         if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > MAX_ATTACHMENT_BYTES) {
@@ -163,7 +163,7 @@
                 || !isValidChatStoragePath(path)
                 || !filename
                 || filename.length > 240
-                || /[\\/\\u0000-\\u001f]/.test(filename)
+                || /[\/\\\x00-\x1f]/.test(filename)
                 || !Number.isSafeInteger(size)
                 || size < 1
                 || size > MAX_ATTACHMENT_BYTES
