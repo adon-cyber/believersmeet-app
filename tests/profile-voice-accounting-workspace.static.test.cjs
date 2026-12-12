@@ -375,7 +375,11 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(feed, /Promise\.resolve\(\{ data: \[\], error: null \}\)/);
     assert.match(feed, /const platformQuery = window\.sbClient\.from\('announcements'\)/);
     assert.match(feed, /churchQuery = currentUserProfile\.church_id/);
-    assert.doesNotMatch(feed, /!currentUserProfile\\s*\\|\\|\\s*!currentUserProfile\\.church_id/,
+    const announcementLoaderStart = feed.indexOf('async function loadAnnouncements()');
+    const announcementLoaderEnd = feed.indexOf('async function fetchAndRenderWallTimeline()', announcementLoaderStart);
+    assert.ok(announcementLoaderStart >= 0 && announcementLoaderEnd > announcementLoaderStart);
+    const announcementLoader = feed.slice(announcementLoaderStart, announcementLoaderEnd);
+    assert.doesNotMatch(announcementLoader, /!currentUserProfile\s*\|\|\s*!currentUserProfile\.church_id/,
         'platform recipients without a church assignment must not be excluded by the Feed loader');
 });
 
