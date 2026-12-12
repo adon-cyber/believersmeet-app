@@ -6,6 +6,26 @@
     const MAX_DURATION_SECONDS = 120;
     const MAX_FILE_BYTES = 8 * 1024 * 1024;
     const ALLOWED_MIME_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/mpeg', 'audio/wav']);
+    const ATTACHMENT_BUCKET = 'chat-attachments';
+    const ATTACHMENT_MARKER = 'BMATTACH1:';
+    const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+    const ATTACHMENT_MIME_EXTENSIONS = Object.freeze({
+        'application/pdf': 'pdf',
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+        'text/plain': 'txt',
+        'text/csv': 'csv',
+        'application/msword': 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+        'application/vnd.ms-excel': 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+        'application/vnd.ms-powerpoint': 'ppt',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+        'application/zip': 'zip'
+    });
+    const ALLOWED_ATTACHMENT_MIME_TYPES = new Set(Object.keys(ATTACHMENT_MIME_EXTENSIONS));
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>\"']/g, character => ({
@@ -70,29 +90,175 @@
         }
     }
 
-    async function renderMessageContent(client, content) {
-        const voice = parseVoiceContent(content);
-        if (!String(content || '').startsWith(MARKER)) {
-            return `<span class=\"bm-message-text\">${escapeHtml(content)}</span>`;
+    function isValidChatStoragePath(path) {
+        const value = String(path || '');
+        const segments = value.split('/');
+        const validUuid = part => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(part || '');
+        if (value.includes('..') || segments.some(part => !part)) return false;
+        if (segments[0] === 'direct') {
+            return segments.length === 5
+                && validUuid(segments[1])
+                && validUuid(segments[2])
+                && ['general', 'finance'].includes(segments[3])
+                && /^[A-Za-z0-9._-]{1,100}$/.test(segments[4]);
         }
-        if (!voice) {
-            return '<span class=\"bm-voice-unavailable\">This voice message cannot be displayed.</span>';
+        if (segments[0] === 'groups') {
+            return segments.length === 4
+                && validUuid(segments[1])
+                && validUuid(segments[2])
+                && /^[A-Za-z0-9._-]{1,100}$/.test(segments[3]);
         }
+        return false;
+    }
+
+    function getAttachmentMimeType(file) {
+        return String(file?.type || '').split(';')[0].trim().toLowerCase();
+    }
+
+    function extensionForAttachment(file) {
+        const mime = getAttachmentMimeType(file);
+        return ALLOWED_ATTACHMENT_MIME_TYPES.has(mime) ? ATTACHMENT_MIME_EXTENSIONS[mime] : '';
+    }
+
+    function formatFileSize(bytes) {
+        const value = Number(bytes) || 0;
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB`;
+        return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function createAttachmentContent(path, filename, size, mime) {
+        const safePath = String(path || '');
+        const safeName = String(filename || '').trim();
+        const fileSize = Number(size);
+        const contentType = String(mime || '').split(';')[0].trim().toLowerCase();
+        if (!isValidChatStoragePath(safePath)) throw new Error('The attachment storage path is invalid.');
+        if (!safeName || safeName.length > 240 || /[\\/\\u0000-\\u001f]/.test(safeName)) {
+            throw new Error('The attachment filename is invalid.');
+        }
+        if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > MAX_ATTACHMENT_BYTES) {
+            throw new Error('Attachments must be smaller than 15 MB.');
+        }
+        if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(contentType)) {
+            throw new Error('This file type is not supported in chat.');
+        }
+        return ATTACHMENT_MARKER + JSON.stringify({
+            version: 1,
+            path: safePath,
+            filename: safeName,
+            size: fileSize,
+            mime: contentType
+        });
+    }
+
+    function parseAttachmentContent(content) {
+        if (typeof content !== 'string' || !content.startsWith(ATTACHMENT_MARKER)) return null;
         try {
-            const { data, error } = await client.storage.from(BUCKET).createSignedUrl(voice.path, 3600);
-            if (error) throw error;
-            if (!data?.signedUrl) throw new Error('A playable link was not returned.');
-            return `
-                <div class=\"bm-voice-player\">
-                    <div class=\"bm-voice-player-heading\"><i class=\"fas fa-microphone-lines\" aria-hidden=\"true\"></i><span>Voice message</span><span class=\"bm-voice-duration\">${voice.duration}s</span></div>
-                    <audio controls preload=\"none\" controlslist=\"nodownload\" src=\"${escapeHtml(data.signedUrl)}\">Your browser does not support audio playback.</audio>
-                </div>`;
-        } catch (error) {
-            console.warn('Voice message could not be opened:', error?.message || error);
-            return '<span class=\"bm-voice-unavailable\"><i class=\"fas fa-lock mr-1\" aria-hidden=\"true\"></i>Voice message unavailable for this account.</span>';
+            const payload = JSON.parse(content.slice(ATTACHMENT_MARKER.length));
+            const path = String(payload.path || '');
+            const filename = String(payload.filename || '');
+            const size = Number(payload.size);
+            const mime = String(payload.mime || '').split(';')[0].trim().toLowerCase();
+            if (payload.version !== 1
+                || !isValidChatStoragePath(path)
+                || !filename
+                || filename.length > 240
+                || /[\\/\\u0000-\\u001f]/.test(filename)
+                || !Number.isSafeInteger(size)
+                || size < 1
+                || size > MAX_ATTACHMENT_BYTES
+                || !ALLOWED_ATTACHMENT_MIME_TYPES.has(mime)) return null;
+            return { path, filename, size, mime };
+        } catch (_) {
+            return null;
         }
     }
 
+    async function renderMessageContent(client, content) {
+        const value = String(content ?? '');
+        const voice = parseVoiceContent(value);
+        if (value.startsWith(MARKER)) {
+            if (!voice) return '<span class="bm-voice-unavailable">This voice message cannot be displayed.</span>';
+            try {
+                const { data, error } = await client.storage.from(BUCKET).createSignedUrl(voice.path, 3600);
+                if (error) throw error;
+                if (!data?.signedUrl) throw new Error('A playable link was not returned.');
+                return `
+                    <div class="bm-voice-player">
+                        <div class="bm-voice-player-heading"><i class="fas fa-microphone-lines" aria-hidden="true"></i><span>Voice message</span><span class="bm-voice-duration">${voice.duration}s</span></div>
+                        <audio controls preload="none" controlslist="nodownload" src="${escapeHtml(data.signedUrl)}">Your browser does not support audio playback.</audio>
+                    </div>`;
+            } catch (error) {
+                console.warn('Voice message could not be opened:', error?.message || error);
+                return '<span class="bm-voice-unavailable"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Voice message unavailable for this account.</span>';
+            }
+        }
+
+        const attachment = parseAttachmentContent(value);
+        if (value.startsWith(ATTACHMENT_MARKER)) {
+            if (!attachment) return '<span class="bm-attachment-unavailable">This attachment cannot be displayed.</span>';
+            try {
+                const { data, error } = await client.storage.from(ATTACHMENT_BUCKET).createSignedUrl(attachment.path, 3600);
+                if (error) throw error;
+                if (!data?.signedUrl) throw new Error('A secure file link was not returned.');
+                const url = escapeHtml(data.signedUrl);
+                const filename = escapeHtml(attachment.filename);
+                const fileSize = formatFileSize(attachment.size);
+                const imagePreview = attachment.mime.startsWith('image/')
+                    ? `<a class="bm-chat-attachment-preview" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Open ${filename}">
+                           <img src="${url}" alt="${filename}" loading="lazy">
+                       </a>`
+                    : '';
+                const icon = attachment.mime.startsWith('image/') ? 'fa-image'
+                    : attachment.mime === 'application/pdf' ? 'fa-file-pdf'
+                    : attachment.mime.includes('word') || attachment.mime === 'application/msword' ? 'fa-file-word'
+                    : attachment.mime.includes('spreadsheet') || attachment.mime.includes('excel') || attachment.mime === 'text/csv' ? 'fa-file-excel'
+                    : attachment.mime.includes('presentation') || attachment.mime.includes('powerpoint') ? 'fa-file-powerpoint'
+                    : attachment.mime === 'application/zip' ? 'fa-file-zipper'
+                    : 'fa-file-lines';
+                return `
+                    <div class="bm-chat-attachment">
+                        ${imagePreview}
+                        <a class="bm-chat-attachment-file" href="${url}" target="_blank" rel="noopener noreferrer" download="${filename}">
+                            <span class="bm-chat-attachment-icon"><i class="fas ${icon}" aria-hidden="true"></i></span>
+                            <span class="bm-chat-attachment-details">
+                                <strong>${filename}</strong>
+                                <small>${fileSize}</small>
+                            </span>
+                            <i class="fas fa-download bm-chat-attachment-download" aria-hidden="true"></i>
+                        </a>
+                    </div>`;
+            } catch (error) {
+                console.warn('Chat attachment could not be opened:', error?.message || error);
+                return '<span class="bm-attachment-unavailable"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Attachment unavailable for this account.</span>';
+            }
+        }
+
+        return `<span class="bm-message-text">${escapeHtml(value).replace(/\\r?\\n/g, '<br>')}</span>`;
+    }
+
+    async function uploadAttachment(client, path, file) {
+        if (!client?.storage || !file) throw new Error('Choose a file to attach.');
+        if (!isValidChatStoragePath(path)) throw new Error('The attachment storage path is invalid.');
+        if (file.size < 1 || file.size > MAX_ATTACHMENT_BYTES) throw new Error('Choose a file smaller than 15 MB.');
+        const contentType = getAttachmentMimeType(file);
+        if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(contentType)) {
+            throw new Error('Choose a PDF, image, Office document, CSV, text or ZIP file.');
+        }
+        const { error } = await client.storage.from(ATTACHMENT_BUCKET).upload(path, file, {
+            contentType,
+            cacheControl: '3600',
+            upsert: false
+        });
+        if (error) throw error;
+        return { path, filename: String(file.name || 'Attachment').slice(0, 240), size: file.size, mime: contentType };
+    }
+
+    async function removeAttachment(client, path) {
+        if (!client?.storage || !path) return;
+        const { error } = await client.storage.from(ATTACHMENT_BUCKET).remove([path]);
+        if (error) console.warn('An unsent chat attachment could not be removed:', error.message);
+    }
     async function upload(client, path, blob, mime) {
         if (!client?.storage || !(blob instanceof Blob)) throw new Error('Voice message upload is not available.');
         if (blob.size < 1 || blob.size > MAX_FILE_BYTES) throw new Error('Voice messages must be smaller than 8 MB.');
@@ -311,6 +477,20 @@
         renderMessageContent,
         upload,
         remove,
-        createRecorder
+        createRecorder,
+        attachmentBucket: ATTACHMENT_BUCKET,
+        attachmentMarker: ATTACHMENT_MARKER,
+        maxAttachmentBytes: MAX_ATTACHMENT_BYTES,
+        allowedAttachmentMimeTypes: [...ALLOWED_ATTACHMENT_MIME_TYPES],
+        extensionForAttachment,
+        createAttachmentContent,
+        parseAttachmentContent,
+        uploadAttachment,
+        removeAttachment,
+        formatFileSize
     };
+
+    // Shared name for message renderers; keep the original voice alias for
+    // existing pages while attachment support is added to the same pipeline.
+    window.BelieversMeetChatMedia = window.BelieversMeetVoiceMessages;
 })();
