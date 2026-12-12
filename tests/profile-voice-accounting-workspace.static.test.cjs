@@ -262,6 +262,7 @@ test('Messaging UI has a consistent responsive composer, bubbles and attachment 
 test('Voice, direct-chat and group-chat JavaScript parse without syntax errors', () => {
     for (const file of [
         'js/voice-message-recorder.js',
+        'profile.html',
         'chat.html',
         'group-chat.html'
     ]) {
