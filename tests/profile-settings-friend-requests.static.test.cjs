@@ -20,6 +20,18 @@ test('Profile fellowship directory uses the approved, limited directory RPC for 
     assert.match(html, /function processDirectoryRecords\(sameChurchMembers, otherChurchMembers\)/);
 });
 
+test('Profile exposes all approved church communities and keeps member lookup independent of church-logo lookup', () => {
+    const html = read('profile.html');
+    assert.match(html, /let approvedChurchesDataset = \[\]/);
+    assert.match(html, /get_chat_directory', \{ p_same_church: false \}/);
+    assert.match(html, /churchesResult\.error/);
+    assert.match(html, /renderOtherChurchesPicker\(dataset\)/);
+    assert.match(html, /filterDirectoryByChurch\(churchId\)/);
+    assert.match(html, /activeDirectoryChurchFilter/);
+    assert.match(html, /approvedChurchesDataset\.filter\(church => church\.id && church\.id !== ownChurchId\)/);
+    assert.match(html, /No friend request is needed/);
+});
+
 test('Cross-church connection requests use server RPCs and render request state', () => {
     const html = read('profile.html');
     const sendStart = html.indexOf('async function sendConnectionRequest(');
