@@ -172,7 +172,7 @@ test('Church Admin OTP verification automatically submits the completed church a
     const draft = html.slice(html.indexOf('function collectDraft'), html.indexOf('function saveDraft'));
     assert.match(draft, /termsAccepted: \$\('terms-acceptance'\)\?\.checked === true/);
     assert.match(html, /terms-acceptance'\)\.checked = draft\.termsAccepted === true/);
-    assert.match(html, /Your completed church application will be sent automatically/);
+    assert.match(html, /Your completed church application will then be sent automatically/);
 });
 
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
