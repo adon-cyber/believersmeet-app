@@ -249,6 +249,8 @@
                     '" data-counseling-decision="Approved" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800">Approve appointment</button>' +
                     '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
                     '" data-counseling-decision="Declined" class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50">Decline appointment</button>';
+            } else if (!isArchived && ['new_believer', 'prayer_guidance'].includes(row.request_type)) {
+                actions = '';
             } else if (!isArchived) {
                 const nextStatus = row.assignment_status === 'contacted' ? 'closed' : 'contacted';
                 const label = nextStatus === 'closed' ? 'Close & archive' : 'Mark contacted';
