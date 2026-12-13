@@ -297,3 +297,13 @@ This section supersedes earlier status notes where the source state has changed.
 5. **Release acceptance:** verify the public church search/map path, current PR #32 workflows, payment sandbox outcomes, role boundaries, billing dates, responsive layouts and legal-review status.
 
 The attendance and visitor/member-care items are planned work, not features currently available to members. Keep them out of public feature claims until implemented and tested.
+
+## Follow-up review — Recurring service and small-group attendance
+
+- Added `attendance.html` and `js/attendance.js` with recurring church-service / small-group schedule creation, member roster marking, session open/close, time-limited QR-link self check-in, anonymous visitor counts and personal attendance history.
+- Added the Attendance & Check-In entry to the authenticated Ministry navigation. The page itself performs its own auth check rather than using the legacy `auth-guard.js` redirect that routes normal members away from non-feed pages.
+- Added `supabase/migrations/20261213190000_church_service_and_group_attendance.sql`. It creates private schedule/session/record/audit tables, RLS, no direct table grants, and allowlist/role-checked SECURITY DEFINER RPCs. The migration was applied successfully to BelieversMeet-Staging; the ledger version recorded by Supabase is `20261213182044`.
+- Staging verification confirmed all four private tables have RLS enabled, no direct SELECT/INSERT for authenticated or anon, all 11 public RPCs are SECURITY DEFINER and execute only for authenticated users, and the table row counts are currently zero.
+- A read-only runtime smoke test invoked each RPC through invalid/unauthenticated parameters and confirmed expected authorization/validation failures rather than runtime compilation errors.
+- Event ticket admission remains separate. No `event_attendees`, event registration or ticket table is written by this module.
+- Browser acceptance is still required for real Church Admin/Pastor/Deacon/group leader/member accounts, time zones, QR expiry, duplicate check-in, correction audit, anonymous visitor totals and mobile layouts. This does not authorize Production migration or deployment.
