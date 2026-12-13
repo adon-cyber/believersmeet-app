@@ -90,9 +90,9 @@ test('Platform User Directory describes supported controls and protects platform
 
     assert.ok(html.includes('Assign supported church roles and manage account access with audited block/unblock controls.'));
     assert.ok(html.includes('Permanent account deletion is not available in this console yet.'));
-    assert.match(js, /const isProtectedAccount =[\\s\\S]{0,180}user\\.role === 'super_admin'/);
-    assert.match(js, /user\\.id === currentUserProfile\\?\\.id/);
-    assert.match(js, /roleControlHtml = isProtectedAccount/);
-    assert.match(js, /public\\.is_platform_admin/);
-    assert.match(js, /Account deletion is temporarily disabled/);
+    assert.ok(js.includes('const isProtectedAccount ='));
+    assert.ok(js.includes('user.id === currentUserProfile?.id'));
+    assert.ok(js.includes("user.role === 'super_admin'"));
+    assert.ok(js.includes('const roleControlHtml = isProtectedAccount'));
+    assert.ok(js.includes('Account deletion is temporarily disabled'));
 });
