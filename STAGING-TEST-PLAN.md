@@ -33,6 +33,8 @@ This checklist is a release aid, not evidence that a test has passed. Mark an it
 - [ ] Test text, voice-message and file-attachment replies in both chat types; verify the reply remains in the selected conversation and department.
 - [ ] Verify the database rejects replies to messages in another group or unrelated direct conversation.
 - [ ] Verify private chat identity photos are available only to authorised group participants and do not replace the public member profile or church logo.
+- [ ] Send a direct voice note as one participant and confirm the other participant can obtain playback and hear it; verify the recording remains in the private `chat-voice-messages` bucket.
+- [ ] Confirm an unrelated account cannot obtain a signed URL for that recording, and confirm group voice messages and private group-chat identity photos still work after the Storage helper grants.
 
 ## 4. One-to-one and group video calls
 
