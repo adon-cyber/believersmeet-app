@@ -216,7 +216,7 @@ BEGIN
             USING ERRCODE='42501';
     END IF;
 
-    IF p_action NOT IN (
+    IF p_action IS NULL OR p_action NOT IN (
         'schedule','contact_attempt','contacted','meeting_scheduled','referred','completed','declined'
     ) THEN
         RAISE EXCEPTION 'Choose a valid follow-up action.'
@@ -241,19 +241,19 @@ BEGIN
     END IF;
 
     IF p_action IN ('contact_attempt','contacted','meeting_scheduled')
-       AND v_contact_method NOT IN ('phone','email','in_person','message','other') THEN
+       AND (v_contact_method IS NULL OR v_contact_method NOT IN ('phone','email','in_person','message','other')) THEN
         RAISE EXCEPTION 'Choose the contact method used.'
             USING ERRCODE='22023';
     END IF;
 
     IF p_action='contact_attempt'
-       AND v_outcome NOT IN ('attempted_no_answer','invalid_contact','follow_up_required') THEN
+       AND (v_outcome IS NULL OR v_outcome NOT IN ('attempted_no_answer','invalid_contact','follow_up_required')) THEN
         RAISE EXCEPTION 'Choose an outcome for the contact attempt.'
             USING ERRCODE='22023';
     END IF;
 
     IF p_action='contacted'
-       AND v_outcome NOT IN ('contacted','follow_up_required','not_interested') THEN
+       AND (v_outcome IS NULL OR v_outcome NOT IN ('contacted','follow_up_required','not_interested')) THEN
         RAISE EXCEPTION 'Choose an outcome for the successful contact.'
             USING ERRCODE='22023';
     END IF;
@@ -281,13 +281,13 @@ BEGIN
     END;
 
     v_assignment_status := CASE
-        WHEN p_action IN ('completed','declined') THEN 'closed'
+        WHEN p_action IN ('completed','declined') OR (p_action='contacted' AND v_outcome='not_interested') THEN 'closed'
         WHEN p_action IN ('contact_attempt','contacted','meeting_scheduled','referred') THEN 'contacted'
         ELSE v_assignment.assignment_status
     END;
 
     v_next_follow_up := CASE
-        WHEN p_action IN ('completed','declined') THEN NULL
+        WHEN p_action IN ('completed','declined') OR (p_action='contacted' AND v_outcome='not_interested') THEN NULL
         WHEN p_next_follow_up_at IS NOT NULL THEN p_next_follow_up_at
         ELSE v_assignment.next_follow_up_at
     END;
