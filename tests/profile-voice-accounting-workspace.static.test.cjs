@@ -434,3 +434,13 @@ test('Group chat renders exactly one sender avatar on the correct side of each m
     );
     assert.match(renderer, /sender\.role === 'church_admin'/);
 });
+
+
+test('Super Admin workspace uses clear platform-administrator wording', () => {
+    const html = read('super-admin.html');
+    const script = read('js/super-admin.js');
+    assert.match(html, /Super Admin Control Center/);
+    assert.doesNotMatch(html, /Developer Control Center/);
+    assert.match(script, /Initializing Super Admin Control Center/);
+    assert.doesNotMatch(script, /Initializing Developer Control Center/);
+});
