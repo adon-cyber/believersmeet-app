@@ -10,13 +10,13 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 test('Super Admin uses one shared navigation shell and no competing page navbar', () => {
     const html = read('super-admin.html');
-    assert.equal((html.match(/id="navbar"/g) || []).length, 1);
-    assert.equal((html.match(/js\\/workspace-nav\\.js/g) || []).length, 1);
-    assert.doesNotMatch(html, /aria-label="Super Admin navigation"/);
-    assert.doesNotMatch(html, /<nav class="bg-blue-600 sticky/);
-    assert.match(html, /css\\/super-admin-console\\.css/);
-    assert.match(html, /bm-super-admin-hero/);
-    assert.match(html, /bm-super-admin-stat-grid/);
+    assert.equal(html.split('id="navbar"').length - 1, 1);
+    assert.equal(html.split('js/workspace-nav.js').length - 1, 1);
+    assert.ok(!html.includes('aria-label="Super Admin navigation"'));
+    assert.ok(!html.includes('<nav class="bg-blue-600 sticky'));
+    assert.ok(html.includes('css/super-admin-console.css'));
+    assert.ok(html.includes('bm-super-admin-hero'));
+    assert.ok(html.includes('bm-super-admin-stat-grid'));
 });
 
 test('Platform Administration sidebar links cover every Super Admin workspace section', () => {
@@ -34,15 +34,15 @@ test('Platform Administration sidebar links cover every Super Admin workspace se
         assert.ok(html.includes('id="' + id + '"'), 'page must include ' + id);
         assert.ok(nav.includes('super-admin.html#' + id), 'sidebar must link to ' + id);
     }
-    assert.match(nav, /label: 'Platform Administration'/);
-    assert.match(nav, /window\\.addEventListener\\('hashchange', updateCurrentWorkspaceLink\\)/);
+    assert.ok(nav.includes("label: 'Platform Administration'"));
+    assert.ok(nav.includes("window.addEventListener('hashchange', updateCurrentWorkspaceLink)"));
 });
 
 test('Super Admin access status is not shown as verified before the database allowlist check', () => {
     const html = read('super-admin.html');
     const js = read('js/super-admin.js');
-    assert.match(html, /data-state="checking"/);
-    assert.match(html, /Verifying Super Admin access/);
+    assert.ok(html.includes('data-state="checking"'));
+    assert.ok(html.includes('Verifying Super Admin access'));
     const check = js.indexOf("rpc('is_super_admin')");
     const verified = js.indexOf('setSuperAdminAccessState("verified", "Super Admin Verified")');
     assert.ok(check >= 0 && verified > check);
@@ -50,11 +50,11 @@ test('Super Admin access status is not shown as verified before the database all
 
 test('Super Admin console has responsive enterprise theme and accessible controls', () => {
     const css = read('css/super-admin-console.css');
-    assert.match(css, /--bm-admin-canvas: #f3f7f6/);
-    assert.match(css, /\.bm-super-admin-hero/);
-    assert.match(css, /\.bm-super-admin-stat-card/);
-    assert.match(css, /\.bm-super-admin-panel/);
-    assert.match(css, /\.bm-workspace-sidebar/);
-    assert.match(css, /@media \(max-width: 720px\)/);
-    assert.match(css, /prefers-reduced-motion/);
+    assert.ok(css.includes('--bm-admin-canvas: #f3f7f6'));
+    assert.ok(css.includes('.bm-super-admin-hero'));
+    assert.ok(css.includes('.bm-super-admin-stat-card'));
+    assert.ok(css.includes('.bm-super-admin-panel'));
+    assert.ok(css.includes('.bm-workspace-sidebar'));
+    assert.ok(css.includes('@media (max-width: 720px)'));
+    assert.ok(css.includes('prefers-reduced-motion'));
 });
