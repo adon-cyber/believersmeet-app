@@ -404,7 +404,8 @@
         button.disabled = true;
         button.textContent = 'Saving…';
         try {
-            const nextFollowUpAt = dueValue ? new Date(dueValue).toISOString() : null;
+            const nextFollowUpAt = ['schedule','meeting_scheduled'].includes(action) && dueValue
+                ? new Date(dueValue).toISOString() : null;
             const result = await state.client.rpc('record_my_leadership_followup', {
                 p_assignment_id: assignmentId,
                 p_action: action,
