@@ -62,8 +62,8 @@ test('Violation moderation displays the compact queue and every database-support
         assert.ok(migration.includes("'" + status + "'"), 'server should support ' + status);
     }
     assert.match(js, /rpc\('super_admin_list_violation_reports'\)/);
-    assert.match(js, /rpc\('super_admin_update_violation_status'/);
-    assert.match(js, /rpc\('super_admin_set_profile_blocked'/);
+    assert.match(js, /rpc\(\s*'super_admin_update_violation_status'/);
+    assert.match(js, /rpc\(\s*'super_admin_set_profile_blocked'/);
     assert.match(js, /async function loadSuperAdminModerationAudit/);
     assert.match(js, /function getSafeViolationProofUrl/);
     assert.match(js, /rel="noopener noreferrer"/);
@@ -75,9 +75,9 @@ test('Super Admin access and management calls retain server-side allowlist gates
     const billing = read('js/super-admin-billing.js');
     assert.match(js, /rpc\('is_super_admin'\)/);
     assert.match(js, /profile\.role !== 'super_admin'/);
-    assert.match(js, /rpc\('approve_church_application'/);
-    assert.match(js, /rpc\('reject_church_application'/);
-    assert.match(js, /rpc\('super_admin_update_user_role'/);
+    assert.match(js, /rpc\(\s*'approve_church_application'/);
+    assert.match(js, /rpc\(\s*'reject_church_application'/);
+    assert.match(js, /rpc\(\s*'super_admin_update_user_role'/);
     assert.match(js, /rpc\('super_admin_create_platform_announcement'/);
     assert.match(js, /rpc\('super_admin_list_role_audit_log'/);
     assert.match(billing, /super_admin_extend_church_trial/);
