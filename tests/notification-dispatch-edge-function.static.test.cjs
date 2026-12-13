@@ -51,7 +51,7 @@ test('Web Push uses VAPID, generic lock-screen payloads and revokes permanently 
     assert.match(worker, /body: "You have a new notification\. Sign in to view it\."/);
     assert.match(worker, /statusCode === 404 \|\| statusCode === 410/);
     assert.match(worker, /revoke_notification_push_device_for_worker/);
-    assert.match(worker, /auth_key: device\.auth_key/);
+    assert.match(worker, /auth: device\.auth_key/);
     assert.match(worker, /p256dh: device\.p256dh_key/);
 });
 
