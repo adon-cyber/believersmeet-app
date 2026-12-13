@@ -347,7 +347,8 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(html, /id="super-admin-moderation-audit-tbody"/);
     assert.match(html, /id="broadcast-announcement-id"/);
     assert.match(html, /id="broadcast-pinned"/);
-    assert.ok(nav.includes('super-admin.html#super-admin-audit-section'));
+    assert.ok(html.includes('href="#super-admin-audit-section"'));
+    assert.ok(nav.includes("label: 'Super Admin'"));
 
     assert.match(script, /rpc\('super_admin_create_platform_announcement'/);
     assert.match(script, /rpc\('super_admin_update_platform_announcement'/);
