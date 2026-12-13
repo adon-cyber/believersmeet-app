@@ -197,3 +197,59 @@ Live Staging checks confirmed the new private bucket is not public, new review/d
 - The latest READY branch Preview for this work served commit `0971044f9c76e2fa18b37ba868ca555816703072` and its build logs confirmed the Staging Supabase project `namosoubpvwbspuczzqj`; it is still not the exact merged Staging SHA.
 - Vercel is reporting `api-deployments-free-per-day`, so the current merged Staging source has not yet been deployed as a fresh READY deployment. Do not mark the browser acceptance gates above passed using an older Preview.
 - Production main, Production Supabase, Production Edge Functions, Production Vercel deployment/environment variables, Pesapal production configuration and Production user data remain untouched.
+
+
+## 9. Follow-up review — 13 December 2026: chat identity, replies, referral attribution and Super Admin governance
+
+This section supersedes earlier status notes where the source state has changed. It records source and test status; it is not evidence of browser acceptance or migration application.
+
+### Source branch and automated checks
+
+- PR [#32 — Profile Identity, Messaging Replies, Super Admin Governance and Accounting UI](https://github.com/adon-cyber/believersmeet-app/pull/32) remains **open and draft**, targeting the Staging branch.
+- Current PR #32 head: 959720fa984632fa41afe0e80c77b3839c124b5a.
+- GitHub Actions run [49074422756](https://github.com/adon-cyber/believersmeet-app/actions/runs/49074422756) completed successfully on that exact SHA. Both the tracked-JavaScript syntax check and Node test suite (tests/*.test.cjs) passed.
+- The current source includes private group-chat identity for Church Admins, authorized group rosters, direct and group message replies, voice/file reply references, Super Admin announcement and audit workflows, role/moderation audit readers, and private aggregate signup attribution.
+- The homepage contains the optional “How did you hear about BelieversMeet?” section. Its selection is carried through the member and church registration forms. The signup-attribution table is private; Super Admin reporting returns aggregate counts only.
+- The group-chat message renderer was corrected so an incoming message has one avatar on the left and the current user's own message has one avatar on the right. A regression test was added.
+- The Super Admin page and initialization log now use “Super Admin Control Center” rather than “Developer Control Center”.
+- PR [#33 — Polish Super Admin workspace and remove duplicate navigation](https://github.com/adon-cyber/believersmeet-app/pull/33) remains a separate draft. It overlaps PR #32 in super-admin.html and js/super-admin.js; do not merge it independently without reconciling those files.
+
+### Announcement delivery and notification capabilities
+
+- Official platform announcements are delivered in the member **Feed → Official Announcements & Church Bulletins**.
+- The announcement audience can be all active users, administrators, or members of one approved church. Start and expiry times are enforced; scheduled items are not visible before start and expired items are removed from the recipient feed.
+- Super Admin creation, editing, early expiry and deletion use guarded RPCs and a private audit history with actor, action and reason.
+- The platform already has an in-app notification bell/dropdown, unread count, mark-as-read, realtime updates, and incoming one-to-one call invitations. Do not build a second notification inbox. A future enhancement may add user-controlled browser/mobile push and email delivery, preferences, and delivery/retry reporting.
+
+### Current deployment and database boundary
+
+- GitHub Staging source was observed at c56312f9340277c75a2ca2aa6114f67e72340f8e during this review.
+- The latest READY Vercel deployment attached to the Staging branch serves older commit f47b56ccd491e1da605909b90d4ab656e8933c29.
+- The Preview associated with PR #32 head 959720f was **CANCELED** because the project's Ignored Build Step returned exit code 0. This is a skipped deployment, not a failed application build; however, there is no fresh READY Preview for this exact SHA.
+- The PR is not merged, and browser acceptance must not be claimed using an older deployment. Reconcile the Staging migration ledger before applying any source migration; the presence of a migration file in this branch does not prove that it has been applied.
+- No Production merge, Production deployment, Production database migration, Production Edge Function change, or Production payment-configuration change was performed in this review.
+
+### Privacy and Terms status
+
+- privacy-notice.html now displays **Effective 11 December 2026 · Version 1.0** and identifies a platform privacy contact. This supersedes the earlier note that the notice itself was still visibly a draft. Its effective date does not establish counsel approval or regulatory certification.
+- terms-of-use.html displays an effective date of 9 December 2026 but still describes itself as a general platform draft and says it is not legal advice. Qualified legal review and final approval remain open release gates.
+
+### Required manual Staging acceptance for PR #32
+
+1. Verify private Church Admin chat identity setup, names and photos for every participant, including group creators/leaders; confirm church-owned public branding is unchanged.
+2. Test direct and group text replies, voice replies and file-attachment replies across two or more dummy accounts; verify quote content, sender labels, realtime rendering, and server rejection of cross-conversation reply references.
+3. Test group avatar placement on both sides and responsive layout on desktop and mobile.
+4. Test cross-church profile discovery and connection requests for a newly created account and an existing account; verify the server controls visibility and messaging eligibility.
+5. Test Super Admin announcements for all three audiences, schedule boundaries, automatic expiry, edit/expire/delete operations, and audit history using separate recipient roles.
+6. Test optional referral attribution for member and church registration, including the unanswered path and aggregate-only Super Admin reporting.
+7. Test role-change, moderation and announcement audit permissions using a non-Super-Admin account.
+8. Recheck the billing table's Trial Ends and Period Ends values and the Accounting workspace UI with a controlled Staging church and currency configuration.
+
+### Product gaps identified for the roadmap
+
+1. **Church service and small-group attendance:** the repository contains event ticket check-in, but no dedicated recurring service/group attendance workflow. Add service sessions, roster or QR check-in, attendance corrections with audit history, and church-scoped attendance reports.
+2. **Visitor and member-care lifecycle:** conversion requests and the Pastor/Deacon Leadership Inbox cover important request routing, but a unified visitor/new-believer/member onboarding pipeline with consent-aware follow-up tasks, assigned owners and outcomes is still a meaningful next capability.
+3. **Notification delivery expansion:** extend the existing realtime in-app notification system with optional browser/mobile push and email preferences, digests, delivery status and retry handling rather than duplicating the current inbox.
+4. **Accounting workflow completion:** journal, budget, multicurrency and reporting foundations are present. The remaining work is end-to-end acceptance and closing workflow gaps, not starting another disconnected accounting foundation.
+
+**Recommended next feature after this release candidate:** build the church service and small-group attendance module, with secure church-scoped sessions and reports, then connect attendance trends to consent-aware pastoral follow-up.
