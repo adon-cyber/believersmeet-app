@@ -143,6 +143,7 @@ Attendance and visitor/member-care above are planned work, not features that sho
 
 - [ ] Verify migration `20261213182044_church_service_and_group_attendance` is present in the BelieversMeet-Staging migration ledger and no attendance tables are exposed through direct browser table grants.
 - [ ] Church Admin can create recurring church-service and small-group schedules; test weekly, fortnightly and other supported multi-week intervals.
+- [ ] Negative scope test: even a Church Admin or Super Admin must be denied when a small-group session references a group from another church, or when the service/group type and group_id pairing is invalid.
 - [ ] Verify schedules are generated using the selected church local time zone, including a church whose time zone differs from the operator’s device.
 - [ ] Pastor can manage church-service attendance; assigned group leaders/Deacons can manage only their assigned group. A leader from another church or unrelated group must be denied.
 - [ ] Member roster contains only active, unblocked members of the church/service or approved group; group creator/leader/admin are included where eligible.
