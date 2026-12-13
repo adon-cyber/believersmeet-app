@@ -360,7 +360,7 @@ The attendance and visitor/member-care items are planned work, not features curr
 - GitHub Actions run **#613** passed on commit `747ad1165c6545dad79907c2ca508603468d6663`: JavaScript syntax and the full regression suite (**325 passed, 0 failed**).
 - Security Advisor did not list either new trigger function as callable through the anon/authenticated API roles. After the preference/device work, it flags five new authenticated-only SECURITY DEFINER RPC wrappers under its generic authenticated-function warning; each explicitly checks `auth.uid()`, restricts its query/update to that user, uses an empty search path and is not executable by `anon`. Project-wide findings still require the existing endpoint-by-endpoint review; do not blanket grant or revoke functions.
 - Still required: live two-account browser acceptance for direct text/voice/attachment and group notifications, no-duplicate behavior across reconnect/retry, and the complete notification UX. The rollback-only SQL smoke tests do not replace this browser pass.
-- Email and Web Push dispatch remain disabled. The private preferences, device-subscription RPCs, idempotent delivery outbox and attempt-history foundation have since been applied in Staging (see the following entry). The project still lacks a configured email sender, VAPID keys, service-worker subscription UX, dispatcher and scheduler. Keep one canonical in-app inbox; do not claim external delivery until the providers and worker are configured.
+- Email and Web Push dispatch remain disabled. The private preferences, device-subscription RPCs, idempotent outbox, attempt history and worker controls are now applied in Staging; the `notification-dispatch` Edge Function is also ACTIVE at version 1. No notification schedule exists, and the status of Edge Function provider secrets still requires direct Staging Dashboard verification. Keep one canonical in-app inbox; do not claim external delivery until providers, browser consent and scheduling are configured and accepted.
 
 
 
@@ -373,7 +373,7 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Post-migration read-only verification confirms no preference, device, outbox or attempt rows were retained. Authenticated/anon cannot directly read the private device table or insert outbox rows.
 - GitHub Actions run **#622** passed on commit `aadf4c1f0e580d1b1a9c9c58236ceca48dc4855a`: **330 tests passed, 0 failed**.
 - The five new public RPC wrappers are intentionally SECURITY DEFINER so they can operate on unexposed private tables. They are callable by authenticated only, each checks `auth.uid()`, uses an empty search path and derives ownership from the session. Supabase Security Advisor reports its generic authenticated SECURITY DEFINER warning for these wrappers; no anon execution is granted.
-- Still outstanding: email provider/sender-domain configuration, deployed Edge Function dispatcher, scheduled digest runner, VAPID key pair, service-worker permission/subscription UX, real provider delivery and two-account browser acceptance. The service-role-only database claim/settle and bounded retry controls are now implemented (see the next review entry).
+- Still outstanding: verification/configuration of Staging Edge Function provider secrets and sender-domain identity, a public-key-only VAPID configuration path, service-worker permission/subscription and device-revocation UX, a scheduled digest/dispatch invocation, real provider delivery and two-account browser acceptance. The service-role-only database claim/settle and bounded retry controls are implemented, and the Staging Edge Function dispatcher is deployed (see the next review entry).
 - Delivery is **not active**. Preferences and queued jobs are persisted, but no email or push is sent or claimed delivered until Staging provider configuration and worker acceptance pass.
 
 
@@ -385,7 +385,7 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Added `public.complete_notification_delivery`, also service-role-only and lock-token-bound. It records one attempt, rejects stale/duplicate completion, records safe provider/error metadata, and applies bounded exponential retry capped at six hours, moving jobs to failed at max attempts.
 - A rollback-only Staging worker test claimed one email and one push row, completed email as sent, push as retry, wrote two attempt records and rejected a replay with the old lock token. It verified `service_role` can claim and both `anon` and `authenticated` cannot. No outbox/attempt rows were retained after rollback.
 - GitHub Actions run **#626** passed on commit `14d5217dc8712bfff2987011195d8d071402a406`: **333 tests passed, 0 failed**.
-- No provider request was made. Still required: a deployed Edge Function worker, email provider/sender credentials, VAPID keys, browser service-worker permission/device UX, cron/scheduler invocation, live retry/digest timing and two-account delivery acceptance.
+- No provider request was made. The Staging Edge Function worker is deployed below; still required are verified/configured email provider/sender credentials, VAPID keys, browser service-worker permission/device UX, a cron/scheduler invocation, live retry/digest timing and two-account delivery acceptance.
 - External delivery remains disabled. Queued records are not delivered records; no email or browser push is claimed sent.
 
 - Applied Staging migration **`20261213195851_notification_worker_secret_key_compatibility`** to ensure the service-role-only RPCs work with the current Supabase secret API key model without relying on JWT claims. A rollback-only `SET ROLE service_role` test with no JWT claims successfully claimed/completed an email job; authenticated/anon execute remained false.
@@ -393,7 +393,18 @@ The attendance and visitor/member-care items are planned work, not features curr
 - A rollback-only channel test enabled both email and push, claimed only email, completed it as sent and confirmed push remained queued.
 - Deployed Staging Edge Function `notification-dispatch` version 1 (ACTIVE, `verify_jwt=false`) using `@supabase/server@1.10.0` with `auth: "secret"` and `web-push@4.0.0`. It supports Resend email and VAPID Web Push, batches digest notifications per user, uses generic lock-screen content, keeps links same-origin and checks channel configuration before claiming jobs.
 - GitHub Actions run **#637** passed on commit `368e666e9c8b70ad315f7ff0b0e3bbd665ab0c89`: **340 tests passed, 0 failed**.
-- No provider secrets were added, no scheduler was created and no provider HTTP requests were made. The function remains fail-closed and returns `not_configured` before claiming if neither channel is configured. Add the Staging Resend sender/API key, VAPID public/private keys and subject, app origin, then use Vault + pg_cron/pg_net to schedule the worker.
+- No provider secrets were added in this review, no scheduler was created and no provider HTTP requests were made. The function remains fail-closed and returns `not_configured` before claiming if no channel is configured. The Supabase Edge Function secret store was not inspectable through the available connector, so its current secret state must be verified directly in the BelieversMeet-Staging Dashboard before scheduling. Use Vault + pg_cron/pg_net for any schedule; never commit the Supabase secret API key.
+
+
+### Late Staging notification verification — 13 December 2026
+- Read-only migration-ledger inspection confirmed all five notification migrations are recorded on BelieversMeet-Staging, including the message-trigger repair, private preference/device/outbox tables, worker claim/settle controls, non-JWT secret-key compatibility and provider-channel selection.
+- Confirmed the deployed `notification-dispatch` Edge Function is ACTIVE version 1 and the deployed `index.ts` is byte-identical to the checked-in branch source.
+- Confirmed no notification job exists in `cron.job`; the outbox currently contains zero rows, and no external provider request was made.
+- A rollback-only authenticated preference/queue smoke test saved the daily digest/Africa-Kampala selection, inserted a test notification, verified the resulting digest job remained queued when only push was offered to the worker, and rolled back all changes. Follow-up queries found zero retained test notifications, preferences or outbox rows.
+- Direct browser access to the private preference, device and outbox tables remains denied. The own-preferences/device RPCs are authenticated-only; worker claim/settle functions remain service-role-only.
+- The available Supabase connector does not expose the Edge Function secret store. A Vault secret-name query returned no matching notification provider names, but this is not proof of Edge Function secret absence; verify the actual Edge Function secrets in the Staging Dashboard.
+- GitHub Actions run **#639** passed on commit `ad33076c3b5927294534fe12ccb5a9766255673b`: **340 tests passed, 0 failed**. This CI result validates source/static tests only; it does not replace live browser or provider acceptance.
+- The app Preview remains subject to the previously reported Vercel daily deployment cap; do not use an older READY Preview as evidence for the current branch.
 
 
 ### Current release boundary
