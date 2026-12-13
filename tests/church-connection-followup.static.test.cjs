@@ -36,7 +36,7 @@ test('follow-up RPCs enforce active Pastor/Deacon role and the assigned open req
     assert.ok(migration.includes("v_assignment.assignment_status NOT IN ('assigned','contacted')"));
     assert.ok(migration.includes('a.recipient_profile_id=v_actor_id'));
     assert.ok(migration.includes('An active Pastor or Deacon account is required.'));
-    assert.ok(migration.includes('You are only permitted to update your own assigned connection requests.'));
+    assert.ok(migration.includes('This connection request is unavailable or is not assigned to your account.'));
 });
 
 test('scheduling and contact outcomes are validated and bounded', () => {
