@@ -329,3 +329,13 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Existing source request rows and assignments were not modified by the migration; no follow-up entries were inserted. The Staging follow-up log is initially empty.
 - Automated regression suite passed on the immediately preceding full source commit; the final UI date-validation refinement is awaiting its own final CI run.
 - No Production database, branch, environment variable or deployment was changed.
+
+
+### Attendance alternative schema and cross-church scope hardening
+- Reviewed the newer alternative design committed as `0190e3c1ddb72dcf49b423e6f4ce2b2675f7b814`. It recreated `private.church_attendance_sessions` with an incompatible column/RPC contract and could not safely run beside the attendance schema already applied to Staging.
+- Preserved that complete alternative SQL under `docs/archived-attendance/20261213213200_church_service_and_group_attendance.sql.disabled` and removed it from `supabase/migrations` so it cannot be picked up as a second conflicting migration.
+- Carried its essential cross-church group-scope hardening into the active model. Both the base migration and the new `20261213220000_harden_attendance_group_scope.sql` validate session type, group_id pairing and group ownership before Church Admin or Super Admin authorization shortcuts.
+- Hardened the member-eligibility helper to reject a session whose referenced group does not belong to the session's church.
+- Applied the hardening migration successfully to BelieversMeet-Staging. Supabase recorded version `20261213183930` as `harden_attendance_group_scope`.
+- Verified both private helper functions remain SECURITY DEFINER with an empty search path and are not directly executable by authenticated or anonymous browser roles. The null-scope runtime smoke test passed.
+- Visitor check-in in the active product remains aggregate-only (no names or contact details stored in attendance). People who request contact are handled by the existing public church connection form, which requires informed consent. The archived alternative's optional visitor contact field is not active.
