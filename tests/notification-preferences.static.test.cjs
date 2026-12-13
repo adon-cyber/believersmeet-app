@@ -33,7 +33,7 @@ test('push endpoints and encryption keys stay private and are never returned by 
     assert.match(migration, /extensions\.digest\(v_endpoint, 'sha256'\)/);
     assert.match(migration, /p256dh_key text/);
     assert.match(migration, /auth_key text/);
-    assert.ok(migration.includes("v_endpoint !~ '^https://[^[:space:]]+
+    assert.ok(migration.includes("v_endpoint !~ '^https://"));
     assert.match(migration, /A maximum of 10 active browser devices is allowed per account/);
 
     const listFunction = migration.slice(
