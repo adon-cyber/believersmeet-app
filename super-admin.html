@@ -13,18 +13,48 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
-<link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
 <link rel="stylesheet" href="css/super-admin-console.css?v=20261213-enterprise-teal-v1">
-<script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
 <body class="bm-admin-workspace-page bm-super-admin-console min-h-screen text-slate-900">
-        <!-- Super Admin navigation: public website navigation intentionally hidden -->
-    <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261213-platform-admin-sections-v2"></script>
-<span id="inbox-count-badge" class="hidden" style="display:none !important" aria-hidden="true">0</span>
+    <!-- Super Admin's own navigation. The global workspace topbar/sidebar is not used here. -->
+    <nav class="bm-super-admin-nav" aria-label="Super Admin navigation">
+        <div class="bm-super-admin-nav-inner">
+            <a class="bm-super-admin-nav-brand" href="#super-admin-dashboard" aria-label="BelieversMeet Super Admin dashboard">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo">
+                <span>BelieversMeet</span>
+                <small>Platform Administration</small>
+            </a>
+            <div class="bm-super-admin-nav-actions">
+                <a href="#super-admin-dashboard" id="super-admin-nav-dashboard" class="bm-super-admin-nav-link">
+                    <i class="fas fa-gauge-high" aria-hidden="true"></i> Dashboard
+                </a>
+                <details class="super-admin-nav-dropdown">
+                    <summary class="bm-super-admin-nav-link bm-super-admin-nav-menu-trigger">
+                        <i class="fas fa-sliders" aria-hidden="true"></i> Administration
+                        <i class="fas fa-chevron-down bm-super-admin-nav-chevron" aria-hidden="true"></i>
+                    </summary>
+                    <div class="super-admin-dropdown-menu bm-super-admin-nav-dropdown-menu" role="menu" aria-label="Super Admin sections">
+                        <a role="menuitem" href="#super-admin-billing-section" onclick="this.closest('details').open = false"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Subscriptions &amp; Billing</a>
+                        <a role="menuitem" href="#super-admin-churches-section" onclick="this.closest('details').open = false"><i class="fas fa-church" aria-hidden="true"></i> Church Approvals</a>
+                        <a role="menuitem" href="#super-admin-users-section" onclick="this.closest('details').open = false"><i class="fas fa-users" aria-hidden="true"></i> Platform Users &amp; Roles</a>
+                        <a role="menuitem" href="#signup-attribution-section" onclick="this.closest('details').open = false"><i class="fas fa-chart-line" aria-hidden="true"></i> Growth &amp; Referral Insights</a>
+                        <a role="menuitem" href="#super-admin-announcements-section" onclick="this.closest('details').open = false"><i class="fas fa-bullhorn" aria-hidden="true"></i> Official Announcements</a>
+                        <a role="menuitem" href="#terms-violation-reports-section" onclick="this.closest('details').open = false"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Terms &amp; Violation Reports</a>
+                        <a role="menuitem" href="terms-of-use.html" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-contract" aria-hidden="true"></i> Read Terms of Use <i class="fas fa-arrow-up-right-from-square bm-nav-external-icon" aria-hidden="true"></i></a>
+                        <a role="menuitem" href="privacy-notice.html" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-shield" aria-hidden="true"></i> Read Privacy Notice <i class="fas fa-arrow-up-right-from-square bm-nav-external-icon" aria-hidden="true"></i></a>
+                        <a role="menuitem" href="#super-admin-audit-section" onclick="this.closest('details').open = false"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Audit History</a>
+                    </div>
+                </details>
+                <button type="button" id="super-admin-logout-button" class="bm-super-admin-nav-logout" onclick="logoutSuperAdmin(event)" title="Log out" aria-label="Log out">
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Logout</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+    <span id="inbox-count-badge" class="hidden" style="display:none !important" aria-hidden="true">0</span>
 
-<!-- Main Content Area -->
+    <!-- Main Content Area -->
     <main id="super-admin-dashboard" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 flex-grow w-full">
         <!-- Super Admin Control Center -->
         <section class="bm-super-admin-hero" aria-labelledby="super-admin-heading">
@@ -490,8 +520,8 @@
                 </section>
             </div>
 
-            <!-- Violation Reports & Moderation Panel -->
-            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col">
+            <!-- Terms, legal references and violation report triage -->
+            <div id="terms-violation-reports-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
                         <i class="fas fa-exclamation-triangle text-red-600"></i> Terms & Violation Reports
@@ -500,7 +530,11 @@
                         <i class="fas fa-sync-alt"></i> Refresh
                     </button>
                 </div>
-                <p class="text-sm text-gray-500 mb-4">Review breach reports submitted by community members or admins and take instant disciplinary actions.</p>
+                <p class="text-sm text-gray-500 mb-4">Review reports submitted by community members, record an outcome, and block or unblock an account where justified. Moderation changes are written to the protected audit history.</p>
+                <div class="bm-super-admin-legal-links" aria-label="Published platform policies">
+                    <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-contract" aria-hidden="true"></i><span><strong>Terms of Use</strong><small>Open published platform terms</small></span><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                    <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-shield" aria-hidden="true"></i><span><strong>Privacy Notice</strong><small>Open published privacy notice</small></span><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                </div>
                 
                 <div id="violations-list-container" class="space-y-4 overflow-y-auto max-h-96 flex-grow pr-2">
                     <div class="text-center py-8 text-gray-500 italic">
@@ -515,9 +549,9 @@
             <div class="p-6 border-b border-gray-200 flex justify-between items-center">
                 <div>
                     <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <i class="fas fa-shield-alt text-red-600"></i> Violation Reports Data Table
+                        <i class="fas fa-shield-alt text-red-600"></i> Violation Report Register &amp; Moderation
                     </h3>
-                    <p class="text-sm text-gray-500 mt-1">Detailed responsive tabular view of all user reports, proof attachments, and offender status.</p>
+                    <p class="text-sm text-gray-500 mt-1">Review each report, change its status to pending, reviewed, actioned or dismissed, and manage the reported account. Every status or block action is recorded in Audit History.</p>
                 </div>
                 <button onclick="loadViolationReports()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-2.5 rounded-xl transition-colors" title="Refresh Table">
                     <i class="fas fa-sync-alt"></i>
