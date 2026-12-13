@@ -413,3 +413,24 @@ test('Voice, direct-chat and group-chat JavaScript parse without syntax errors',
         });
     }
 });
+
+
+test('Group chat renders exactly one sender avatar on the correct side of each message', () => {
+    const group = read('group-chat.html');
+    const start = group.indexOf('async function buildGroupMessageMarkup(msg)');
+    const end = group.indexOf('async function appendMessageToUI(', start);
+    assert.ok(start >= 0 && end > start, 'group message renderer must exist');
+    const renderer = group.slice(start, end);
+
+    assert.equal(
+        (renderer.match(/\$\{isMe \? '' : avatar\}/g) || []).length,
+        1,
+        'other members must have one avatar on the left'
+    );
+    assert.equal(
+        (renderer.match(/\$\{isMe \? avatar : ''\}/g) || []).length,
+        1,
+        'the current member must have one avatar on the right'
+    );
+    assert.match(renderer, /sender\.role === 'church_admin'/);
+});
