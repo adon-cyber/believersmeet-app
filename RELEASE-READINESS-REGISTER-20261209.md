@@ -404,7 +404,7 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Direct browser access to the private preference, device and outbox tables remains denied. The own-preferences/device RPCs are authenticated-only; worker claim/settle functions remain service-role-only.
 - The available Supabase connector does not expose the Edge Function secret store. A Vault secret-name query returned no matching notification provider names, but this is not proof of Edge Function secret absence; verify the actual Edge Function secrets in the Staging Dashboard.
 - GitHub Actions run **#642** passed on code commit `a2c041f3e4dcb3980f3fa9251c16886363872e29`: **340 tests passed, 0 failed**. The subsequent PR-head commits changed only documentation; this CI result validates tracked JavaScript syntax and the static regression suite, but does not replace live browser or provider acceptance.
-- The dedicated Preview branch will be synchronized after the final notification implementation/documentation commit. The app Preview remains subject to the Vercel daily deployment cap; do not use an older READY Preview as evidence for the current branch.
+- The dedicated `preview/growth-referral-chat-governance-20261213` branch is synchronized to the final PR #32 source after these documentation updates. The app Preview remains subject to the Vercel daily deployment cap; do not use the older READY deployment as evidence for the current source.
 
 
 ### Browser push consent and authenticated key configuration — 13 December 2026
