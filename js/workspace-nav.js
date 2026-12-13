@@ -117,32 +117,12 @@
 if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
             }
+            if (isPlatformAdmin) {
+                adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
+            }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
             }
-        }
-
-        // Platform-only links replace the former second Super Admin navbar.
-        // This section is included only after the database allowlist check succeeds.
-        if (isPlatformAdmin) {
-            sections.push({
-                label: 'Platform Administration',
-                icon: 'fa-shield-halved',
-                open: true,
-                items: [
-                    { href: 'super-admin.html', label: 'Control Center', icon: 'fa-gauge-high' },
-                    { href: 'super-admin.html#super-admin-billing-section', label: 'Subscriptions & Billing', icon: 'fa-file-invoice-dollar' },
-                    { href: 'super-admin.html#super-admin-churches-section', label: 'Church Approvals', icon: 'fa-church' },
-                    { href: 'super-admin.html#super-admin-users-section', label: 'Platform Users', icon: 'fa-users' },
-                    { href: 'super-admin.html#signup-attribution-section', label: 'Growth & Referral Insights', icon: 'fa-chart-line' },
-                    { href: 'super-admin.html#super-admin-announcements-section', label: 'Official Announcements', icon: 'fa-bullhorn' },
-                    { href: 'super-admin.html#terms-violation-reports-section', label: 'Terms & Violation Reports', icon: 'fa-scale-balanced' },
-                    { href: 'super-admin.html#super-admin-moderation-section', label: 'Violation Register & Moderation', icon: 'fa-shield-halved' },
-                    { href: 'terms-of-use.html', label: 'Read Terms of Use', icon: 'fa-file-contract' },
-                    { href: 'privacy-notice.html', label: 'Read Privacy Notice', icon: 'fa-user-shield' },
-                    { href: 'super-admin.html#super-admin-audit-section', label: 'Audit History', icon: 'fa-clipboard-list' }
-                ]
-            });
         }
 
         return sections;
