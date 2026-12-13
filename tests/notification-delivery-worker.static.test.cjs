@@ -66,7 +66,8 @@ test('delivery completion requires the active lock token and records bounded ret
 });
 
 test('worker RPC authorization is compatible with the non-JWT Supabase secret key model', () => {
-    assert.doesNotMatch(compatibility, /auth\.jwt\(\)/);
+    const executableSql = compatibility.replace(/^\s*--.*$/gm, '').replace(/COMMENT ON FUNCTION[\s\S]*?;/g, '');
+    assert.doesNotMatch(executableSql, /auth\.jwt\(\)/);
     assert.match(compatibility, /REVOKE ALL ON FUNCTION public\.claim_notification_delivery_batch\(integer,uuid\) FROM PUBLIC,anon,authenticated/);
     assert.match(compatibility, /GRANT EXECUTE ON FUNCTION public\.claim_notification_delivery_batch\(integer,uuid\) TO service_role/);
     assert.match(compatibility, /GRANT EXECUTE ON FUNCTION public\.complete_notification_delivery\(uuid,uuid,text,text,integer,text,text\) TO service_role/);
