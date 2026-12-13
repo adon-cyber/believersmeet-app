@@ -1,6 +1,6 @@
 # Notification Dispatcher (Staging)
 
-This Edge Function processes the private notification outbox. It is intentionally **not scheduled or provider-enabled yet**.
+This Edge Function processes the private notification outbox. It is deployed to BelieversMeet-Staging and is **ACTIVE at version 1**, but it is not scheduled. External delivery is not considered activated until provider configuration, browser consent flows, scheduling and two-account acceptance are verified.
 
 ## Authentication
 
@@ -30,14 +30,22 @@ The function checks configuration **before claiming jobs**. If email is not conf
 - Transient provider failures are settled as retry; the database applies bounded exponential backoff. Permanent provider rejections are settled as failed.
 - The function returns counts only. It does not log email addresses, endpoints, keys, payloads or notification content.
 
+## Current Staging status
+
+- The deployed `notification-dispatch` Edge Function is **ACTIVE, version 1**. Its deployed `index.ts` currently matches the checked-in source.
+- No notification job is registered in `cron.job`; the dispatcher is not scheduled.
+- The in-app inbox remains active and canonical. Settings can save email delivery preferences and a digest time zone. Browser push permission and device registration are not exposed in Settings yet.
+- Provider-secret presence must be checked directly in **BelieversMeet-Staging → Edge Functions → Secrets** before activation. A database/Vault inventory is not a substitute for checking the Edge Function secret store.
+- The VAPID public key does not yet have a browser-facing configuration path. Only the public key may be returned to a signed-in browser; the private key and Supabase secret API key must remain server-side.
+
 ## Activation gate
 
-Before deploying or scheduling this function:
-1. Configure the Staging-only secrets above and verify the sender domain with Resend.
-2. Ensure the project's default Supabase secret API key exists and is not used in Vercel or browser code.
-3. Add the Settings consent and browser service-worker subscription UX using the VAPID public key.
-4. Deploy the function to BelieversMeet-Staging and test with two separate Staging accounts.
-5. Enable `pg_net` and schedule a frequent cron invocation that sends the Supabase secret key only in the `apikey` header, preferably loaded from Vault. Do not put the key directly in a committed SQL migration.
-6. Verify successful email/push, opt-out, unsubscribe, digest windows, expired devices, retry and duplicate-completion handling.
+Before scheduling or enabling any external delivery:
+1. Configure and verify the Staging-only secrets above; verify the Resend sender domain and ensure the VAPID key pair is valid.
+2. Ensure the project's default Supabase secret API key exists and is used only by a trusted server-side caller in the `apikey` header, never in Vercel browser assets or frontend JavaScript.
+3. Add a narrowly scoped authenticated configuration path for the VAPID public key, plus Settings consent, service-worker subscription, device listing and device-revocation UX. Do not request browser permission before the user opts in.
+4. Run two-account/device Staging acceptance with a deliberately controlled test queue and confirm opt-out, unsubscribe, digest windows, expired devices, retry and duplicate-completion handling.
+5. Enable/verify `pg_net` and schedule a Staging-only invocation that reads the Supabase secret key from Vault. Do not put the key directly in a committed SQL migration.
+6. Confirm the scheduler invokes only the ACTIVE Staging function, provider-ready channels are claimed selectively, and failed/unconfigured channels remain queued.
 
-No provider request is made by merely deploying the function; a scheduler or authenticated secret-key caller is required.
+Deploying the function alone does not send mail or push. With no scheduled invocation, no queued job is processed automatically.
