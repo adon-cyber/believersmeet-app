@@ -236,3 +236,17 @@ Email and Web Push remain unimplemented and disabled until user preferences, pro
 - [ ] Live two-account/device browser test is still required; rollback-only SQL verification does not replace browser acceptance.
 
 **External delivery is not active.** Do not claim email or browser push has been delivered until sender credentials, VAPID keys, the dispatcher and scheduler have been configured and tested in Staging.
+
+
+### Notification worker claim and retry controls — 13 December 2026
+- [x] Applied migration `20261213195405_notification_delivery_worker_claim_and_retry_controls` to BelieversMeet-Staging; the matching SQL file is checked into the branch.
+- [x] Added `claim_notification_delivery_batch(p_limit, p_lock_token)`, restricted to the `service_role` JWT role only. It validates batch size, uses `FOR UPDATE SKIP LOCKED`, creates a five-minute lease, increments the attempt count and returns the notification payload plus private push subscription details only to the trusted service-role worker.
+- [x] Before claiming, the function recovers stale processing leases and skips queued work whose opt-in preference, confirmed email destination or active push device is no longer valid.
+- [x] Immediate email jobs are eligible immediately. Daily digests are eligible in the user's 08:00–09:00 local window; weekly digests in that window on Monday. Retry jobs are eligible outside the digest window.
+- [x] Added `complete_notification_delivery`, also service-role-only. It requires the active lock token, writes one safe attempt record, settles sent/skipped/failed results, and schedules transient retries with bounded exponential backoff capped at six hours. A duplicate completion with the old lock token is rejected.
+- [x] Rollback-only Staging smoke test claimed one immediate email and one push job; the email settled as sent, the push settled as retry, two attempt rows were written, and replayed completion was rejected. `authenticated` and `anon` cannot execute the claim function; `service_role` can. The transaction was rolled back.
+- [x] GitHub Actions run **#626** passed: **333 tests passed, 0 failed**.
+- [ ] Implement and deploy the actual Staging Edge Function worker, configure sender/API credentials and VAPID keys, and schedule the invocation. No provider HTTP request was made by these database worker controls.
+- [ ] Browser acceptance for permission consent/revocation, device registration/removal, email preference/unsubscribe, digest schedule and actual delivery/retry must be recorded before enabling a channel.
+
+**Important:** Worker claim/settle controls are implemented, but external delivery remains disabled until provider configuration and Edge Function/scheduler deployment are completed and verified.
