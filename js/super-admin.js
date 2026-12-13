@@ -78,6 +78,7 @@ async function initSuperAdmin() {
     await loadPlatformAnnouncementAudit();
     await loadSuperAdminRoleAudit();
     await loadSuperAdminModerationAudit();
+    await loadSignupAttributionSummary();
 
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
@@ -454,6 +455,50 @@ async function loadSuperAdminModerationAudit() {
     } catch (error) {
         console.error('Moderation audit history could not be loaded:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load moderation history.')}</td></tr>`;
+    }
+}
+
+async function loadSignupAttributionSummary() {
+    const tbody = document.getElementById('signup-attribution-tbody');
+    const totalCell = document.getElementById('signup-attribution-total');
+    if (!tbody) return;
+
+    const sourceLabels = {
+            social_media: 'Social media',
+            friend_family: 'Friend or family',
+            church_or_ministry: 'My church or a ministry leader',
+            search_engine: 'Google or another search engine',
+            event_conference: 'A church event or conference',
+            online_advertisement: 'An online advertisement',
+            website_article: 'A website, blog or online article',
+            other: 'Other',
+            prefer_not_to_say: 'Prefer not to say'
+    };
+
+    try {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Loading referral insights…</td></tr>';
+        const { data, error } = await window.sbClient.rpc('super_admin_get_signup_attribution_summary', { p_days: 90 });
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+        const total = rows.reduce((sum, row) => sum + Number(row.signup_count || 0), 0);
+        if (totalCell) totalCell.textContent = total.toLocaleString();
+
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No referral answers have been recorded in the last 90 days.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rows.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHTML(row.account_type === 'church' ? 'Church account' : 'Member account')}</td>
+                <td class="px-4 py-3 text-xs font-semibold text-slate-800">${escapeHTML(sourceLabels[row.referral_source] || 'Other / unrecognised')}</td>
+                <td class="px-4 py-3 text-right text-sm font-extrabold tabular-nums text-slate-900">${Number(row.signup_count || 0).toLocaleString()}</td>
+                <td class="px-4 py-3 text-xs text-slate-500">${escapeHTML(row.latest_signup_at ? formatSuperAdminDateTime(row.latest_signup_at) : '—')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        console.error('Signup referral insights could not be loaded:', error);
+        if (totalCell) totalCell.textContent = '—';
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load referral insights.')}</td></tr>`;
     }
 }
 
