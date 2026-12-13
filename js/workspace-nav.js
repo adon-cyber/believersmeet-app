@@ -83,6 +83,7 @@
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
                     { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
+                    ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     ...(canUseLeadershipInbox ? [{ href: 'leadership-inbox.html', label: 'Leadership Inbox', icon: 'fa-inbox' }] : [])
                 ]
             },
