@@ -828,6 +828,21 @@ function renderUsersTable(users) {
         }
 
         const roleBadgeColor = (user.role === 'super_admin' || user.role === 'super-admin') ? 'bg-red-100 text-red-800 border border-red-300' : (user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800');
+        const isProtectedAccount =
+            user.id === currentUserProfile?.id ||
+            user.role === 'super_admin' ||
+            user.role === 'super-admin';
+        const roleControlHtml = isProtectedAccount
+            ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"><i class="fas fa-lock" aria-hidden="true"></i> Protected</span>`
+            : `
+                <select id="role-select-${escapeHTML(user.id)}" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
+                    <option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
+                    <option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
+                    <option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
+                    <option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
+                </select>
+                <button type="button" onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update role</button>`;
         
         return `
             <tr class="hover:bg-gray-50 transition-colors">
@@ -856,16 +871,7 @@ function renderUsersTable(users) {
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end space-x-2">
-                        <select id="role-select-${user.id}" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                           
-<option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
-<option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
-<option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
-<option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
-<option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
-
-                        </select>
-                        <button onclick="updateUserRole('${user.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>
+                        ${roleControlHtml}
                         <button type="button" disabled title="Account deletion is unavailable until secure Auth-user deletion is implemented" class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white text-xs px-3 py-2 rounded-lg font-semibold border border-red-200 transition" title="Delete Account">
                             <i class="fas fa-trash-alt"></i>
                         </button>
