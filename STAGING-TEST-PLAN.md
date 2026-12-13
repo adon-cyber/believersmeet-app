@@ -27,6 +27,12 @@ This checklist is a release aid, not evidence that a test has passed. Mark an it
 - [ ] While scrolled upward, confirm a new-message indicator appears and can return the reader to the latest message.
 - [ ] Test long text, line breaks, and message content containing angle brackets, ampersands, quotes, and apostrophes; content must render as text.
 - [ ] Confirm group membership and message access are enforced by the backend, not only by hidden UI controls.
+- [ ] Confirm each approved member has one correct display name and avatar; a Church Admin appears through a private personal chat identity while church name and logo remain church-owned.
+- [ ] Confirm incoming group messages show exactly one sender avatar on the left and the current user's messages show exactly one avatar on the right.
+- [ ] Set a reply target in a group chat and a direct chat; verify the reply preview and sent message identify the original sender and quoted content.
+- [ ] Test text, voice-message and file-attachment replies in both chat types; verify the reply remains in the selected conversation and department.
+- [ ] Verify the database rejects replies to messages in another group or unrelated direct conversation.
+- [ ] Verify private chat identity photos are available only to authorised group participants and do not replace the public member profile or church logo.
 
 ## 4. One-to-one and group video calls
 
@@ -44,6 +50,17 @@ This checklist is a release aid, not evidence that a test has passed. Mark an it
 - [ ] Confirm a notification is marked read before navigation.
 - [ ] Rapidly click the same notification twice and verify duplicate navigation does not race the mark-as-read request.
 - [ ] Test Mark all as read, Escape-to-close, outside-click close, and incoming-call accept/decline.
+- [ ] Publish and schedule Super Admin announcements for all active users, administrators, and one approved church; confirm only the intended audience can see each item in Feed → Official Announcements & Church Bulletins.
+- [ ] Confirm scheduled announcements remain hidden before their start time and expired announcements disappear after their expiry time.
+- [ ] Edit, expire and delete a platform announcement with an audit reason; verify the announcement history records the actor, action, date and reason.
+- [ ] Verify a normal member and a Church Admin cannot call Super Admin announcement-management or audit RPCs.
+
+### Signup attribution and Super Admin reporting
+
+- [ ] Choose a referral category on the homepage and complete both member registration and church registration; confirm the optional choice is carried through without making the answer mandatory.
+- [ ] Complete registration with no referral answer; account creation must still succeed.
+- [ ] Confirm Growth & Referral Insights returns aggregate counts by account type and source, not individual member records or user IDs.
+- [ ] Verify role-change, moderation and announcement audit sections show the expected action and actor, and are inaccessible to non-Super-Admins.
 
 ## 6. Events, registration, and coupons
 
@@ -66,7 +83,8 @@ This checklist is a release aid, not evidence that a test has passed. Mark an it
 ## 8. Legal, billing and release readiness
 
 - [ ] Open the Privacy Notice from the homepage, login, signup, church registration, member church-join, Public Church and Giving pages.
-- [ ] Confirm the Privacy Notice is visibly marked as a draft in Staging and that highlighted legal placeholders remain obvious; do not present it as an approved final policy.
+- [ ] Confirm the Privacy Notice shows “Effective 11 December 2026 · Version 1.0” and no stale draft label; do not claim legal approval until qualified counsel has reviewed it.
+- [ ] Confirm the Terms of Use still describes itself as a general platform draft and that legal review remains pending.
 - [ ] Confirm Church Admin trial expiry and Super Admin Trial Ends / Period Ends are rendered in Africa/Kampala time.
 - [ ] Verify a trial with no billing period end is shown as “Not started (trial)” and an invalid trial expiry is flagged for review rather than shown as expired.
 - [ ] Confirm the RLS policy tuning does not change policy roles, commands, USING predicates or WITH CHECK predicates beyond wrapping auth.uid()/auth.jwt() in scalar SELECTs.
