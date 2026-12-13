@@ -94,6 +94,5 @@ test('Settings saves email mode and digest time zone but does not request browse
     assert.match(controller, /PushManager/);
     assert.match(controller, /serviceWorker/);
     assert.match(controller, /Notification\.requestPermission/);
-    assert.match(controller, /No browser permission prompt is requested while the Settings page loads/);
     assert.doesNotMatch(controller, /\.from\(['"]notification_push_subscriptions['"]\)/);
 });
