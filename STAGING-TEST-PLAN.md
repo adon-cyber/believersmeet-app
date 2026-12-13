@@ -155,3 +155,19 @@ Attendance and visitor/member-care above are planned work, not features that sho
 - [ ] Check mobile layout, QR open-from-camera link, browser login state, correction prompts and accessible error messages.
 
 Attendance does not require any Production migration. The Staging migration is additive; do not apply it to Production as part of this acceptance.
+
+
+## Visitor / member connection follow-up — Staging acceptance
+
+- [ ] Verify the follow-up migration is recorded in the BelieversMeet-Staging migration ledger and its activity table is private with RLS enabled and no direct browser-role grants.
+- [ ] Submit an approved public-church connection form with the required informed-consent checkbox; verify that eligible new-believer and prayer-guidance requests follow the existing route to appointed Pastors/Deacons and retain Church Admin oversight.
+- [ ] Confirm the follow-up overview only returns the signed-in Pastor/Deacon's own assignments, in the same approved church, while the source request still has `consent_given = true`.
+- [ ] Verify a leader cannot view or update another leader's assignment, a different church's assignment, an unassigned request, a closed assignment or an unauthorised request category.
+- [ ] Schedule a next follow-up date, log a phone/email/in-person/message contact attempt, record no-answer/contacted/meeting outcomes, refer to another leader, and complete or close a request when the person declines further contact.
+- [ ] Check date validation (future only, maximum 365 days), note length (500 chars), and required contact-method/outcome fields.
+- [ ] Verify follow-up notes contain operational outcomes only. Do not copy prayer content, pastoral counselling information, or the person's original connection message into the follow-up log.
+- [ ] Verify private prayer requests and counselling appointments receive no follow-up form and retain the existing Pastor-only/confidential access rules.
+- [ ] Verify Church Admin's existing Public Join Church Requests / connection queue remains the route for church-membership requests; the leadership follow-up extension does not change that process.
+- [ ] Confirm completed/declined follow-ups are archived, the private log retains a timeline for the assigned leader, and no extra inbox has been added.
+
+This follow-up feature extends existing consented connection assignments. It is not a replacement for the Leadership Inbox or the Church Admin membership request queue.
