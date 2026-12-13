@@ -6,6 +6,9 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const migration = read('supabase/migrations/20261213195405_notification_delivery_worker_claim_and_retry_controls.sql');
+const compatibility = read('supabase/migrations/20261213195851_notification_worker_secret_key_compatibility.sql');
+const channelMigration = read('supabase/migrations/20261213200009_notification_worker_channel_selection_and_push_cleanup.sql');
+
 
 test('delivery worker claim RPC is service-role-only and uses concurrency-safe row locks', () => {
     const claim = migration.slice(
@@ -60,4 +63,20 @@ test('delivery completion requires the active lock token and records bounded ret
     assert.match(complete, /lock_token = NULL/);
     assert.match(complete, /GRANT EXECUTE ON FUNCTION public\.complete_notification_delivery\(uuid, uuid, text, text, integer, text, text\) TO service_role/);
     assert.match(complete, /REVOKE ALL ON FUNCTION public\.complete_notification_delivery\(uuid, uuid, text, text, integer, text, text\) FROM PUBLIC, anon, authenticated/);
+});
+
+test('worker RPC authorization is compatible with the non-JWT Supabase secret key model', () => {
+    assert.doesNotMatch(compatibility, /auth\.jwt\(\)/);
+    assert.match(compatibility, /REVOKE ALL ON FUNCTION public\.claim_notification_delivery_batch\(integer,uuid\) FROM PUBLIC,anon,authenticated/);
+    assert.match(compatibility, /GRANT EXECUTE ON FUNCTION public\.claim_notification_delivery_batch\(integer,uuid\) TO service_role/);
+    assert.match(compatibility, /GRANT EXECUTE ON FUNCTION public\.complete_notification_delivery\(uuid,uuid,text,text,integer,text,text\) TO service_role/);
+});
+
+test('channel-aware claims leave work queued when its provider is not configured', () => {
+    assert.match(channelMigration, /FUNCTION public\.claim_notification_delivery_batch_for_channels\(/);
+    assert.match(channelMigration, /outbox\.channel = ANY\(p_channels\)/);
+    assert.match(channelMigration, /REVOKE ALL ON FUNCTION public\.claim_notification_delivery_batch_for_channels\(integer, uuid, text\[\]\) FROM PUBLIC, anon, authenticated/);
+    assert.match(channelMigration, /GRANT EXECUTE ON FUNCTION public\.claim_notification_delivery_batch_for_channels\(integer, uuid, text\[\]\) TO service_role/);
+    assert.match(channelMigration, /FUNCTION public\.revoke_notification_push_device_for_worker\(p_subscription_id uuid\)/);
+    assert.match(channelMigration, /GRANT EXECUTE ON FUNCTION public\.revoke_notification_push_device_for_worker\(uuid\) TO service_role/);
 });
