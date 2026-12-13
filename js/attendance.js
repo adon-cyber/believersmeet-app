@@ -375,14 +375,16 @@
             return;
         }
         const statuses = [
-            ['not_marked','Not marked'],['present','Present'],['late','Late'],['excused','Excused'],['absent','Absent']
+            ['present','Present'],['late','Late'],['excused','Excused'],['absent','Absent']
         ];
         tbody.innerHTML = rows.map(row => {
             const current = row.attendance_status || 'not_marked';
+            const selectedValue = current === 'not_marked' ? '' : current;
             return '<tr><td><strong class="text-slate-900">' + escapeHTML(row.display_name || 'Member') + '</strong></td>' +
                 '<td>' + escapeHTML(row.role || 'member') + '</td><td>' +
                 '<select data-roster-status="' + escapeHTML(row.profile_id) + '" data-current-status="' + escapeHTML(current) + '" class="bm-attendance-input min-w-[120px] py-1">' +
-                statuses.map(([value,label]) => '<option value="' + value + '"' + (value === current ? ' selected' : '') + '>' + label + '</option>').join('') +
+                '<option value="" disabled' + (selectedValue === '' ? ' selected' : '') + '>Choose status</option>' +
+                statuses.map(([value,label]) => '<option value="' + value + '"' + (value === selectedValue ? ' selected' : '') + '>' + label + '</option>').join('') +
                 '</select></td><td><button type="button" data-save-roster-status="' + escapeHTML(row.profile_id) + '" class="bm-attendance-secondary">Save</button></td></tr>';
         }).join('');
     }
@@ -395,6 +397,10 @@
         if (!select) return;
         const next = select.value;
         const previous = select.dataset.currentStatus || 'not_marked';
+        if (!['present','late','excused','absent'].includes(next)) {
+            showPageFeedback('Choose an attendance status before saving.', 'error');
+            return;
+        }
         let reason = null;
         if (previous !== 'not_marked' && previous !== next) {
             reason = window.prompt('Explain this attendance correction (at least 8 characters):');
