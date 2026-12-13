@@ -310,7 +310,7 @@ test('Message replies are rendered and persisted for text, voice and file messag
     assert.match(direct, /id="direct-reply-preview"/);
     assert.match(direct, /function setDirectReplyTarget\(messageId\)/);
     assert.match(direct, /reply_to_message_id: directReplyTarget\?\.id \|\| null/);
-    assert.match(direct, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(direct, /const replyIds = \\[\\.\\.\\.new Set/);
     assert.match(direct, /replyToMessageId: directReplyTarget\?\.id \|\| null/);
     assert.match(direct, /reply_to_message_id: context\.replyToMessageId \|\| null/);
 
@@ -318,7 +318,7 @@ test('Message replies are rendered and persisted for text, voice and file messag
     assert.match(group, /function setGroupReplyTarget\(messageId\)/);
     assert.match(group, /reply_to_message_id: groupReplyTarget\?\.id \|\| null/);
     assert.match(group, /reply_to_message_id: context\.replyToMessageId \|\| null/);
-    assert.match(group, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(group, /async function hydrateGroupReplies\\(messages = \\[\\]\\)/);
     assert.match(group, /reply_html|replyHtml/);
     assert.match(css, /\.bm-chat-reply-preview/);
     assert.match(css, /\.bm-chat-inline-reply/);
