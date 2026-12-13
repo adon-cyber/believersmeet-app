@@ -263,3 +263,12 @@ This section supersedes earlier status notes where the source state has changed.
 - Added and applied Staging migrations `20261213173039_grant_authenticated_private_schema_usage_for_chat_storage` and `20261213173151_grant_authenticated_execute_group_membership_storage_helper`. These grants provide schema lookup and one scoped boolean authorization helper; they do not grant access to private tables and do not make the voice bucket public.
 - Verified with the `authenticated` database role that the recipient can read the exact voice object through the Storage RLS policy. The bucket remains private. Actual in-browser signed-URL generation and audio playback still require manual Preview acceptance.
 - Production was not accessed or changed. Source migration files and regression coverage are committed on the PR #32 review branch; they must not be treated as applied to Production.
+
+## Follow-up review — Public church discovery and How It Works refresh
+
+- Updated `system-flow.html` to explain current visitor, member, church-team and leadership workflows, including message replies, personal chat identities, one-to-one/group video calls, role-based request routing, official platform announcements in Feed, events, giving and church finance tools.
+- Removed the stale Singles Corner / Singles Meetup explanation from How It Works.
+- Confirmed that `public-church.html` is the anonymous public directory entry point. It lists churches from the approved `church_directory` view, supports church-name and location/address filters, opens individual profiles using `public-church.html?id=...`, and can show a location map and directions from church-published address or coordinates.
+- Added direct Find a Church links to the homepage navigation and hero. Updated the public directory navigation and search labels to make discovery and location lookup clearer.
+- Added static regression checks and Staging manual acceptance items for this public journey.
+- No database migration is required for these static guidance/navigation changes. This review does not imply they are merged into Staging or deployed to Production.
