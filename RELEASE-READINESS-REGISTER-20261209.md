@@ -319,3 +319,13 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Existing Church Admin handling of public church-membership requests remains unchanged. No change was made to public connection consent capture or Super Admin/Church Admin roles.
 - New static regression coverage: `tests/church-connection-followup.static.test.cjs`.
 - **Not yet applied to Staging or deployed in Preview** at the time of this entry. The migration must be validated, applied only to BelieversMeet-Staging, and followed by full CI and Preview verification.
+
+
+### Staging database validation — follow-up migration
+- Applied `20261213200000_consent_aware_connection_followup.sql` successfully to BelieversMeet-Staging project `namosoubpvwbspuczzqj`. Supabase recorded migration version `20261213183519` as `consent_aware_connection_followup`.
+- Confirmed `private.church_request_followup_log` has RLS enabled and no direct SELECT or INSERT privileges for authenticated or anon browser roles.
+- Confirmed `get_my_leadership_followup_overview()` and `record_my_leadership_followup(uuid,text,timestamptz,text,text,text)` are SECURITY DEFINER with an empty search path, executable by authenticated users and not executable by anon.
+- Confirmed the new assignment metadata columns exist and the unauthenticated / invalid-scope runtime smoke test fails closed without SQL compilation errors.
+- Existing source request rows and assignments were not modified by the migration; no follow-up entries were inserted. The Staging follow-up log is initially empty.
+- Automated regression suite passed on the immediately preceding full source commit; the final UI date-validation refinement is awaiting its own final CI run.
+- No Production database, branch, environment variable or deployment was changed.
