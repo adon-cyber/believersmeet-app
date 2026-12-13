@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_entries (
     member_id uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
     visitor_name text CHECK (visitor_name IS NULL OR length(btrim(visitor_name)) BETWEEN 2 AND 120),
     visitor_contact text CHECK (visitor_contact IS NULL OR length(visitor_contact) <= 160),
+    visitor_contact_consent boolean NOT NULL DEFAULT false,
     attendance_status text NOT NULL
         CHECK (attendance_status IN ('present', 'late', 'excused', 'absent')),
     checked_in_at timestamptz,
@@ -86,7 +87,8 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_entries (
             AND visitor_name IS NULL AND visitor_contact IS NULL)
         OR
         (attendee_type = 'visitor' AND member_id IS NULL
-            AND visitor_name IS NOT NULL)
+            AND visitor_name IS NOT NULL
+            AND (visitor_contact IS NULL OR visitor_contact_consent IS TRUE))
     ),
     CONSTRAINT church_attendance_entries_checkin_chk CHECK (
         (attendance_status IN ('present', 'late') AND checked_in_at IS NOT NULL)
@@ -162,6 +164,19 @@ AS $function$
         p_church_id IS NOT NULL
         AND p_actor_id IS NOT NULL
         AND p_session_type IN ('service', 'group')
+        AND (
+            (p_session_type = 'service' AND p_group_id IS NULL)
+            OR (
+                p_session_type = 'group'
+                AND p_group_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1
+                    FROM public.groups AS scoped_group
+                    WHERE scoped_group.id = p_group_id
+                      AND scoped_group.church_id = p_church_id
+                )
+            )
+        )
         AND EXISTS (
             SELECT 1
             FROM public.profiles AS p
@@ -838,7 +853,8 @@ $function$;
 CREATE OR REPLACE FUNCTION public.attendance_add_visitor(
     p_session_id uuid,
     p_visitor_name text,
-    p_visitor_contact text DEFAULT NULL
+    p_visitor_contact text DEFAULT NULL,
+    p_contact_consent boolean DEFAULT false
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -864,7 +880,9 @@ BEGIN
     END IF;
 
     IF p_visitor_name IS NULL OR length(btrim(p_visitor_name)) NOT BETWEEN 2 AND 120
-       OR (p_visitor_contact IS NOT NULL AND length(p_visitor_contact) > 160) THEN
+       OR (p_visitor_contact IS NOT NULL AND length(p_visitor_contact) > 160)
+       OR (NULLIF(btrim(COALESCE(p_visitor_contact, '')), '') IS NOT NULL
+           AND p_contact_consent IS DISTINCT FROM TRUE) THEN
         RAISE EXCEPTION 'Enter a visitor name and an optional valid contact detail.'
             USING ERRCODE = '22023';
     END IF;
@@ -872,11 +890,11 @@ BEGIN
     BEGIN
         INSERT INTO private.church_attendance_entries (
             session_id, church_id, attendee_type, visitor_name, visitor_contact,
-            attendance_status, checked_in_at, recorded_by, updated_by
+            visitor_contact_consent, attendance_status, checked_in_at, recorded_by, updated_by
         )
         VALUES (
             v_session.id, v_session.church_id, 'visitor', btrim(p_visitor_name),
-            NULLIF(btrim(COALESCE(p_visitor_contact, '')), ''),
+            NULLIF(btrim(COALESCE(p_visitor_contact, '')), ''), COALESCE(p_contact_consent, false),
             'present', pg_catalog.clock_timestamp(), v_actor, v_actor
         )
         RETURNING id INTO v_entry_id;
@@ -1023,7 +1041,7 @@ GRANT EXECUTE ON FUNCTION public.attendance_create_series(text, uuid, text, text
 GRANT EXECUTE ON FUNCTION public.attendance_list_sessions(timestamptz, timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.attendance_get_roster(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.attendance_mark_member(uuid, uuid, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.attendance_add_visitor(uuid, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.attendance_add_visitor(uuid, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.attendance_correct_entry(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.attendance_set_session_status(uuid, text) TO authenticated;
 
@@ -1031,7 +1049,7 @@ COMMENT ON FUNCTION public.attendance_create_series(text, uuid, text, text, text
     'Creates a recurring local-time service or group schedule and safely generates dated sessions for the next 90 days.';
 COMMENT ON FUNCTION public.attendance_mark_member(uuid, uuid, text) IS
     'Records one member attendance status once per session. Existing records require an audited correction.';
-COMMENT ON FUNCTION public.attendance_add_visitor(uuid, text, text) IS
+COMMENT ON FUNCTION public.attendance_add_visitor(uuid, text, text, boolean) IS
     'Adds a visitor to an open session. A contact detail may be supplied to prevent duplicate records for the same session.';
 COMMENT ON FUNCTION public.attendance_correct_entry(uuid, text, text) IS
     'Changes a prior member or visitor attendance status and writes an append-only reasoned audit record.';
