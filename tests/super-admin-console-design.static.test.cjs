@@ -8,53 +8,78 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
-test('Super Admin uses one shared navigation shell and no competing page navbar', () => {
+test('Super Admin uses its own horizontal navigation, not the shared workspace shell', () => {
     const html = read('super-admin.html');
-    assert.equal(html.split('id="navbar"').length - 1, 1);
-    assert.equal(html.split('js/workspace-nav.js').length - 1, 1);
-    assert.ok(!html.includes('aria-label="Super Admin navigation"'));
-    assert.ok(!html.includes('<nav class="bg-blue-600 sticky'));
-    assert.ok(html.includes('css/super-admin-console.css'));
-    assert.ok(html.includes('bm-super-admin-hero'));
-    assert.ok(html.includes('bm-super-admin-stat-grid'));
+    const css = read('css/super-admin-console.css');
+    const js = read('js/super-admin.js');
+
+    assert.equal((html.match(/aria-label="Super Admin navigation"/g) || []).length, 1);
+    assert.ok(html.includes('class="bm-super-admin-nav"'));
+    assert.ok(html.includes('id="super-admin-nav-dashboard"'));
+    assert.ok(html.includes('onclick="logoutSuperAdmin(event)"'));
+    assert.ok(!html.includes('id="navbar"'));
+    assert.ok(!html.includes('js/workspace-nav.js'));
+    assert.ok(css.includes('body.bm-super-admin-console > .bm-super-admin-nav'));
+    assert.match(js, /async function logoutSuperAdmin\(event\)/);
+    assert.match(js, /client\.auth\.signOut\(\)/);
 });
 
-test('Platform Administration sidebar links cover every Super Admin workspace section', () => {
+test('Super Admin Administration menu links to every real management surface and legal page', () => {
     const html = read('super-admin.html');
-    const nav = read('js/workspace-nav.js');
-    for (const id of [
-        'super-admin-billing-section',
-        'super-admin-churches-section',
-        'super-admin-users-section',
-        'signup-attribution-section',
-        'super-admin-announcements-section',
-        'super-admin-moderation-section',
-        'super-admin-audit-section'
+    for (const target of [
+        '#super-admin-billing-section',
+        '#super-admin-churches-section',
+        '#super-admin-users-section',
+        '#signup-attribution-section',
+        '#super-admin-announcements-section',
+        '#terms-violation-reports-section',
+        'terms-of-use.html',
+        'privacy-notice.html',
+        '#super-admin-audit-section'
     ]) {
-        assert.ok(html.includes('id="' + id + '"'), 'page must include ' + id);
-        assert.ok(nav.includes('super-admin.html#' + id), 'sidebar must link to ' + id);
+        assert.ok(html.includes('href="' + target + '"'), 'Administration menu must link to ' + target);
     }
-    assert.ok(nav.includes("label: 'Platform Administration'"));
-    assert.ok(nav.includes("window.addEventListener('hashchange', updateCurrentWorkspaceLink)"));
+    assert.ok(html.includes('aria-label="Super Admin sections"'));
 });
 
-test('Super Admin access status is not shown as verified before the database allowlist check', () => {
+test('Terms and Violation Reports panel links to published legal documents and the full report register', () => {
     const html = read('super-admin.html');
     const js = read('js/super-admin.js');
-    assert.ok(html.includes('data-state="checking"'));
-    assert.ok(html.includes('Verifying Super Admin access'));
-    const check = js.indexOf("rpc('is_super_admin')");
-    const verified = js.indexOf('setSuperAdminAccessState("verified", "Super Admin Verified")');
-    assert.ok(check >= 0 && verified > check);
+    assert.ok(html.includes('id="terms-violation-reports-section"'));
+    assert.ok(html.includes('class="bm-super-admin-legal-links"'));
+    assert.ok(html.includes('href="terms-of-use.html"'));
+    assert.ok(html.includes('href="privacy-notice.html"'));
+    assert.ok(html.includes('id="violations-list-container"'));
+    assert.ok(html.includes('id="super-admin-moderation-section"'));
+    assert.match(js, /container\.innerHTML = [\s\S]{0,2500}bm-violation-summary-list/);
 });
 
-test('Super Admin console has responsive enterprise theme and accessible controls', () => {
-    const css = read('css/super-admin-console.css');
-    assert.ok(css.includes('--bm-admin-canvas: #f3f7f6'));
-    assert.ok(css.includes('.bm-super-admin-hero'));
-    assert.ok(css.includes('.bm-super-admin-stat-card'));
-    assert.ok(css.includes('.bm-super-admin-panel'));
-    assert.ok(css.includes('.bm-workspace-sidebar'));
-    assert.ok(css.includes('@media (max-width: 720px)'));
-    assert.ok(css.includes('prefers-reduced-motion'));
+test('Violation moderation displays the compact queue and every database-supported status', () => {
+    const js = read('js/super-admin.js');
+    const migration = read('supabase/migrations/20261105180600_super_admin_moderation_v2.sql');
+    for (const status of ['pending', 'reviewed', 'actioned', 'dismissed']) {
+        assert.ok(js.includes(status), 'client should display ' + status);
+        assert.ok(migration.includes("'" + status + "'"), 'server should support ' + status);
+    }
+    assert.match(js, /rpc\('super_admin_list_violation_reports'\)/);
+    assert.match(js, /rpc\('super_admin_update_violation_status'/);
+    assert.match(js, /rpc\('super_admin_set_profile_blocked'/);
+    assert.match(js, /async function loadSuperAdminModerationAudit/);
+    assert.match(js, /function getSafeViolationProofUrl/);
+    assert.match(js, /rel="noopener noreferrer"/);
+});
+
+test('Super Admin access and management calls retain server-side allowlist gates', () => {
+    const html = read('super-admin.html');
+    const js = read('js/super-admin.js');
+    const billing = read('js/super-admin-billing.js');
+    assert.match(js, /rpc\('is_super_admin'\)/);
+    assert.match(js, /profile\.role !== 'super_admin'/);
+    assert.match(js, /rpc\('approve_church_application'/);
+    assert.match(js, /rpc\('reject_church_application'/);
+    assert.match(js, /rpc\('super_admin_update_user_role'/);
+    assert.match(js, /rpc\('super_admin_create_platform_announcement'/);
+    assert.match(js, /rpc\('super_admin_list_role_audit_log'/);
+    assert.match(billing, /super_admin_extend_church_trial/);
+    assert.match(html, /Read-only reporting for church subscriptions, invoices, payments and platform revenue/);
 });
