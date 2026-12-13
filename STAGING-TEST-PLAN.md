@@ -137,3 +137,21 @@ A Staging release is ready for Production review only when required tests have a
 5. **Release acceptance:** complete the pending two-account/device browser checks, payment sandbox verification, leadership role tests, billing date checks, public directory/location tests and legal review. Reconcile the Staging migration ledger before any migration is applied.
 
 Attendance and visitor/member-care above are planned work, not features that should be presented as already available in How It Works.
+
+
+## Attendance module — Staging acceptance
+
+- [ ] Verify migration `20261213182044_church_service_and_group_attendance` is present in the BelieversMeet-Staging migration ledger and no attendance tables are exposed through direct browser table grants.
+- [ ] Church Admin can create recurring church-service and small-group schedules; test weekly, fortnightly and other supported multi-week intervals.
+- [ ] Verify schedules are generated using the selected church local time zone, including a church whose time zone differs from the operator’s device.
+- [ ] Pastor can manage church-service attendance; assigned group leaders/Deacons can manage only their assigned group. A leader from another church or unrelated group must be denied.
+- [ ] Member roster contains only active, unblocked members of the church/service or approved group; group creator/leader/admin are included where eligible.
+- [ ] Record Present, Late, Excused and Absent. First marking should not require a correction reason; changing an existing status must require a reason and write an audit entry.
+- [ ] Visitor numbers are aggregate-only and require a reason. No visitor names, email addresses or phone numbers are stored by the attendance module.
+- [ ] Open a session, issue a QR-linked code, check in as a valid member, then test wrong code, expired/out-of-window code, unapproved group member, blocked/inactive user and duplicate check-in. The duplicate must not create a second record.
+- [ ] Closing or cancelling a session invalidates its current check-in code. Reissuing a code invalidates the prior one.
+- [ ] Confirm members can view only their own attendance history; managers can view only sessions within their church/group authority.
+- [ ] Confirm Attendance & Check-In remains separate from Events, event registration and ticket admission. Do not write to event_attendees or event ticket tables during regular service check-in.
+- [ ] Check mobile layout, QR open-from-camera link, browser login state, correction prompts and accessible error messages.
+
+Attendance does not require any Production migration. The Staging migration is additive; do not apply it to Production as part of this acceptance.
