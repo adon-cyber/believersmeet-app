@@ -102,3 +102,41 @@ test('admin prayer queue refreshes for the selected church through the moderatio
   assert.ok(adminHtml.includes(".rpc('get_church_prayer_moderation'"));
   assert.match(adminHtml, /p_church_id:\s*targetChurchId/);
 });
+
+
+test('homepage and How It Works make the public church directory easy to find', () => {
+  const home = read('index.html');
+  const how = read('system-flow.html');
+  assert.match(home, /href="public-church\\.html"/);
+  assert.ok(home.includes('Find a Church'));
+  assert.match(how, /href="public-church\\.html"/);
+  assert.match(how, /id="find-a-church"/);
+  assert.ok(how.includes('Open the profile’s “Location &amp; Map” section'));
+  assert.ok(how.includes('Search by church or location'));
+  assert.doesNotMatch(how, /Singles Corner|Singles Meetup/);
+});
+
+test('public directory explains name/location discovery and public map availability', () => {
+  assert.ok(publicChurchHtml.includes('Find an Approved Church'));
+  assert.ok(publicChurchHtml.includes('town or city, region, or address'));
+  assert.ok(publicChurchHtml.includes('aria-label="Search by church name"'));
+  assert.ok(publicChurchHtml.includes('aria-label="Filter by church location or address"'));
+  assert.ok(publicChurchHtml.includes('Church-published address or coordinates and directions'));
+  assert.match(publicChurchJs, /church\\.address, church\\.location/);
+  assert.match(publicChurchJs, /church\\.latitude[\\s\\S]*?church\\.longitude/);
+  assert.match(publicChurchJs, /getDirectionsBtn\\.href = 'https:\\/\\/www\\.google\\.com\\/maps\\/dir/);
+  assert.ok(publicChurchJs.includes('This church has not added its public address or map coordinates yet.'));
+});
+
+test('How It Works reflects current member, group, leadership, finance and platform-announcement workflows', () => {
+  const how = read('system-flow.html');
+  for (const phrase of [
+    'reply to a specific message',
+    'One-to-one and group video calls',
+    'Pastors and Deacons',
+    'Finance role',
+    'Official Announcements &amp; Church Bulletins',
+    'accounting, journal, budgeting and multicurrency tools',
+    'join codes'
+  ]) assert.ok(how.includes(phrase), 'How It Works should describe ' + phrase);
+});
