@@ -221,7 +221,7 @@ This work is not complete until a provider and sender domain are configured, Sta
 - [ ] Group browser acceptance: verify ordinary approved members and designated group creator/leader/admin see the notification, the sender does not, and unrelated users receive nothing.
 - [ ] Verify no duplicate notification after Realtime reconnect, client refresh or message retry. This remains outside the rollback-only trigger smoke test.
 
-User preferences, private device storage, delivery outbox, attempt history, worker claim/retry controls and the Staging dispatcher are implemented. Email and Web Push remain disabled until provider configuration, browser consent/subscription UX, a Staging schedule and end-to-end acceptance are completed.
+User preferences, private device storage, delivery outbox, attempt history, worker claim/retry controls, the Staging dispatcher and the authenticated push configuration endpoint are implemented. Settings and the service worker now provide click-to-consent and device management. External email and push delivery remain inactive until provider secrets, VAPID configuration, scheduling and end-to-end acceptance are completed.
 
 
 ### Notification preferences and delivery queue foundation — 13 December 2026
@@ -233,7 +233,7 @@ User preferences, private device storage, delivery outbox, attempt history, work
 - [x] Rollback-only authenticated Staging test saved a daily digest preference and Africa/Kampala time zone, registered one test device, listed its safe metadata, verified a second account could neither see nor revoke it, and confirmed the outbox queued one `email_digest` and one `push` row. All test data was rolled back.
 - [x] Read-only verification confirmed all four private tables have RLS enabled and zero policies; authenticated/anon cannot access the subscription/outbox tables directly. The five public RPC wrappers are executable by authenticated users, not anon, and each validates `auth.uid()`.
 - [x] GitHub Actions run **#622** passed: **330 tests passed, 0 failed**.
-- [ ] Verify/configure Staging provider secrets and sender domain; set the VAPID public key so the already-deployed authenticated config endpoint can enable browser registration; schedule the Staging dispatcher; implement email unsubscribe and verify digest windows, provider failures/retries and delivery attempts.
+- [ ] Verify/configure Staging provider secrets and sender domain; confirm the VAPID public key is available to the authenticated config endpoint and private key/subject stay server-side; schedule the Staging dispatcher; implement email unsubscribe and verify digest windows, provider failures/retries and delivery attempts.
 - [ ] Live two-account/device browser test is still required; rollback-only SQL verification does not replace browser acceptance.
 
 **External delivery is not active.** The dispatcher is deployed but has no scheduled invocation, and provider-secret presence in the Supabase Edge Function secret store still needs direct dashboard verification. No email or push request has been sent. Do not claim delivery until configuration, browser consent, scheduling and two-account acceptance all pass.
@@ -262,6 +262,9 @@ User preferences, private device storage, delivery outbox, attempt history, work
 - [x] Confirmed the five notification migrations from message-trigger repair through channel-aware worker selection are recorded in the BelieversMeet-Staging migration ledger.
 - [x] Confirmed the deployed `notification-dispatch` Edge Function is ACTIVE version 1 and its deployed `index.ts` is byte-identical to the checked-in branch source.
 - [x] Deployed `notification-push-config` to BelieversMeet-Staging as ACTIVE version 1 with `verify_jwt=true`; its deployed `index.ts` matches the branch source. It validates the signed-in user and active/unblocked profile and returns only the public VAPID key. The endpoint returns `available=false` until a valid public key is configured.
+- [x] Settings calls the push-config Edge Function using the signed-in session. The **Enable** button triggers `Notification.requestPermission()` only inside its user-click handler; a page load never opens the permission prompt. Device registration, safe device listing, per-device removal and account-wide disable use the existing owner-scoped RPCs.
+- [x] The new `service-worker.js` displays generic notification text, suppresses message contents and validates click-through paths as same-origin before focusing/navigating a tab.
+- [ ] No real browser permission, push subscription or provider delivery was exercised during this source/deployment pass. The Edge Function secret store could not be inspected using the connector; verify `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` in the Staging Dashboard before activating push.
 - [x] Confirmed browser roles cannot directly read the private preference, push-subscription or outbox tables; authenticated users can call only their own preference/device RPCs, and worker claim/settle RPCs are executable by `service_role` only.
 - [x] Ran a rollback-only preference/queue test: an opted-in daily-digest notification created the email-digest work item; a push-only claim did not consume it. Follow-up checks confirmed zero retained test notifications, preferences or outbox rows.
 - [x] Confirmed there is no notification job in `cron.job`; the dispatcher has no scheduled invocation and no external provider request was made.
@@ -269,6 +272,5 @@ User preferences, private device storage, delivery outbox, attempt history, work
 - [x] Added `service-worker.js` with generic lock-screen content and same-origin-only notification navigation. Settings requests browser permission only from the explicit Enable button and provides device list/removal plus account-wide disable.
 - [x] GitHub Actions run **#654** passed on code commit `aff629a837523285d36ec1649909fd9712b0e939`: **344 tests passed, 0 failed**.
 - [ ] Complete authenticated browser and provider acceptance before enabling or promoting any external channel.
-- [x] GitHub Actions run **#642** passed on the previous code commit with **340 tests passed, 0 failed**; run **#654** subsequently passed on push-consent code commit `aff629a837523285d36ec1649909fd9712b0e939` with **344 tests passed, 0 failed**.
-- [ ] Synchronize the dedicated `preview/growth-referral-chat-governance-20261213` branch to the final PR #32 head after these notification updates and documentation are complete.
+- [x] GitHub Actions run **#654** (run ID `49159399039`) passed on push-consent code commit `aff629a837523285d36ec1649909fd9712b0e939`: **344 tests passed, 0 failed**. The subsequent changes in this section are documentation-only.
 - [ ] A fresh Vercel app Preview is still blocked by `api-deployments-free-per-day`; the existing READY deployment is older than this commit and cannot be used for current browser acceptance.
