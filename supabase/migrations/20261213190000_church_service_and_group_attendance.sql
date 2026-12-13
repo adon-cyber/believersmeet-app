@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_schedules (
     starts_on date NOT NULL,
     ends_on date,
     is_active boolean NOT NULL DEFAULT true,
-    created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT church_attendance_schedule_type_group_chk CHECK (
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_sessions (
     visitor_count integer NOT NULL DEFAULT 0 CHECK (visitor_count BETWEEN 0 AND 10000),
     checkin_code_hash text,
     checkin_code_expires_at timestamptz,
-    created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT church_attendance_session_type_group_chk CHECK (
@@ -76,12 +76,13 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_records (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     session_id uuid NOT NULL REFERENCES private.church_attendance_sessions(id) ON DELETE RESTRICT,
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
-    profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    member_name_snapshot text NOT NULL DEFAULT 'Member',
     attendance_status text NOT NULL
         CHECK (attendance_status IN ('present','late','excused','absent')),
     checkin_method text NOT NULL DEFAULT 'manual'
         CHECK (checkin_method IN ('manual','qr')),
-    marked_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    marked_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     marked_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT church_attendance_records_session_profile_uidx UNIQUE(session_id,profile_id)
@@ -636,6 +637,7 @@ DECLARE
     v_session private.church_attendance_sessions%ROWTYPE;
     v_existing private.church_attendance_records%ROWTYPE;
     v_record_id uuid;
+    v_member_name text;
     v_previous jsonb;
     v_new jsonb;
     v_reason text:=NULLIF(pg_catalog.btrim(COALESCE(p_reason,'')),'');
@@ -667,6 +669,12 @@ BEGIN
         RETURN;
     END IF;
 
+    SELECT COALESCE(NULLIF(ci.display_name,''),NULLIF(p.display_name,''),NULLIF(p.full_name,''),'Member')
+      INTO v_member_name
+      FROM public.profiles p
+      LEFT JOIN private.chat_identities ci ON ci.user_id=p.id
+     WHERE p.id=p_profile_id;
+
     IF FOUND AND (v_reason IS NULL OR pg_catalog.length(v_reason)<8 OR pg_catalog.length(v_reason)>500) THEN
         RAISE EXCEPTION 'Provide an 8 to 500 character reason when correcting a saved attendance record.'
             USING ERRCODE='22023';
@@ -680,14 +688,15 @@ BEGIN
     END IF;
 
     INSERT INTO private.church_attendance_records(
-        session_id,church_id,profile_id,attendance_status,checkin_method,marked_by,marked_at,updated_at
+        session_id,church_id,profile_id,member_name_snapshot,attendance_status,checkin_method,marked_by,marked_at,updated_at
     )
     VALUES(
-        p_session_id,v_session.church_id,p_profile_id,p_status,'manual',v_actor,
+        p_session_id,v_session.church_id,p_profile_id,COALESCE(v_member_name,'Member'),p_status,'manual',v_actor,
         pg_catalog.clock_timestamp(),pg_catalog.clock_timestamp()
     )
     ON CONFLICT(session_id,profile_id) DO UPDATE
-       SET attendance_status=EXCLUDED.attendance_status,
+       SET member_name_snapshot=EXCLUDED.member_name_snapshot,
+           attendance_status=EXCLUDED.attendance_status,
            checkin_method='manual',
            marked_by=EXCLUDED.marked_by,
            marked_at=EXCLUDED.marked_at,
@@ -920,10 +929,12 @@ BEGIN
     END IF;
 
     INSERT INTO private.church_attendance_records(
-        session_id,church_id,profile_id,attendance_status,checkin_method,marked_by,marked_at,updated_at
+        session_id,church_id,profile_id,member_name_snapshot,attendance_status,checkin_method,marked_by,marked_at,updated_at
     )
     VALUES(
-        p_session_id,v_session.church_id,v_actor,'present','qr',v_actor,
+        p_session_id,v_session.church_id,v_actor,
+        COALESCE(NULLIF(v_profile.display_name,''),NULLIF(v_profile.full_name,''),'Member'),
+        'present','qr',v_actor,
         pg_catalog.clock_timestamp(),pg_catalog.clock_timestamp()
     )
     ON CONFLICT(session_id,profile_id) DO NOTHING
