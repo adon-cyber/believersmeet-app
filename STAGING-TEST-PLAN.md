@@ -119,3 +119,21 @@ A Staging release is ready for Production review only when required tests have a
 - [ ] Administration menu links to Billing, Church Approvals, Platform Users, Growth Insights, Official Announcements, Terms & Violation Reports and Audit History; Terms of Use and Privacy Notice open their published legal pages.
 - [ ] Terms & Violation Reports renders the recent report triage list and full table from the same allowlist-protected RPC; confirm pending, reviewed, actioned and dismissed status changes refresh both views.
 - [ ] Verify report proof links accept only HTTP(S) URLs, block/unblock actions require confirmation, and moderation actions appear in Super Admin Audit History.
+
+
+## Public discovery and product roadmap — continuation
+
+### Public-facing guidance and church discovery
+- [x] Refresh How It Works to reflect current visitor, member, church-team, leadership-routing, messaging, video-call, event, giving, accounting and platform-announcement workflows.
+- [x] Make Find a Church directly accessible from the homepage navigation and hero, not only from the lower Discover feature card.
+- [x] Explain the public church path: homepage → Find a Church → search by church name/location/address → View Church → Location & Map → Get Directions when public address or coordinates are available.
+- [ ] Browser acceptance: test the public directory anonymously, search by name and location, open approved church profiles, and confirm map/directions appear only when a church has published valid location information.
+
+### Next product work, in priority order
+1. **Church service and small-group attendance (next feature):** design recurring service/group sessions, member and visitor rosters, manual and QR-assisted check-in, duplicate prevention, authorised corrections with audit history, absence/attendance summaries and church-scoped reports. Event ticket check-in remains separate from regular service attendance.
+2. **Visitor and member-care lifecycle:** extend existing public connection/conversion requests and the Pastor/Deacon Leadership Inbox into a consent-aware follow-up pipeline. Include assigned owner, due date, contact attempts, status/outcome and a restricted timeline. Do not create another prayer/counselling inbox or bypass existing confidential routing.
+3. **Notification delivery expansion:** extend the existing in-app notification bell with optional browser/mobile push and email preferences, digests, delivery status and retry handling. Do not create a duplicate inbox.
+4. **Accounting workflow completion:** finish end-to-end acceptance for journals, budgets, multicurrency, reconciliation and FX valuation; resolve workflow issues rather than introducing a second accounting foundation.
+5. **Release acceptance:** complete the pending two-account/device browser checks, payment sandbox verification, leadership role tests, billing date checks, public directory/location tests and legal review. Reconcile the Staging migration ledger before any migration is applied.
+
+Attendance and visitor/member-care above are planned work, not features that should be presented as already available in How It Works.
