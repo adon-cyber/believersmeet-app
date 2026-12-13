@@ -16,7 +16,16 @@ let allUsersData = [];
 let allChurchesMap = {}; // Maps church_id -> { name, trial_ends_at }
 let platformAnnouncementsCache = [];
 
+function setSuperAdminAccessState(state, label) {
+    const badge = document.getElementById('super-admin-badge');
+    if (!badge) return;
+    badge.dataset.state = state;
+    badge.textContent = label;
+}
+
+
 async function initSuperAdmin() {
+    setSuperAdminAccessState("checking", "Verifying Super Admin access…");
     console.log("Initializing Super Admin Control Center...");
 
     // Wait for Supabase client initialization
@@ -27,6 +36,7 @@ async function initSuperAdmin() {
     }
 
     if (!window.sbClient) {
+        setSuperAdminAccessState("error", "Backend connection unavailable");
         console.error("Supabase client engine initialization timed out.");
         alert("Failed to connect to Supabase backend configuration.");
         window.location.replace('login.html');
@@ -36,6 +46,7 @@ async function initSuperAdmin() {
     // Require an authenticated session first.
     const { data: { session }, error: sessionError } = await window.sbClient.auth.getSession();
     if (sessionError || !session?.user) {
+        setSuperAdminAccessState("error", "Sign-in required");
         console.warn("Unauthorized access or invalid session. Redirecting to login.");
         window.location.replace('login.html');
         return;
@@ -47,6 +58,7 @@ async function initSuperAdmin() {
     const { data: platformAdmin, error: platformAdminError } =
         await window.sbClient.rpc('is_super_admin');
     if (platformAdminError || platformAdmin !== true) {
+        setSuperAdminAccessState("error", "Access not verified");
         console.warn("Platform Admin allowlist check failed. Redirecting.", platformAdminError);
         window.location.replace('login.html');
         return;
@@ -60,6 +72,7 @@ async function initSuperAdmin() {
         .maybeSingle();
 
     if (profileError || !profile || profile.role !== 'super_admin') {
+        setSuperAdminAccessState("error", "Profile setup required");
         console.error("Platform Admin profile is missing or not provisioned with the canonical role.", profileError);
         alert("Your Platform Admin identity is allowlisted, but its profile is not correctly provisioned. Contact the system administrator.");
         window.location.replace('login.html');
@@ -67,6 +80,7 @@ async function initSuperAdmin() {
     }
 
     currentUserProfile = profile;
+    setSuperAdminAccessState("verified", "Super Admin Verified");
     console.log("Platform Admin verified by database allowlist.");
     // If verified as super_admin, load all users and churches
     await loadAllUsersAndChurches();
