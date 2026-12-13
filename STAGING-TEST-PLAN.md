@@ -266,6 +266,6 @@ User preferences, private device storage, delivery outbox, attempt history, work
 - [x] Confirmed there is no notification job in `cron.job`; the dispatcher has no scheduled invocation and no external provider request was made.
 - [ ] Verify the actual Supabase Edge Function secret names/values in the Staging Dashboard. The available connector does not expose that secret store; a query of Vault names alone is not proof that Edge Function secrets are present or absent.
 - [ ] Complete authenticated browser and provider acceptance before enabling or promoting any external channel.
-- [x] Advanced `preview/growth-referral-chat-governance-20261213` to the exact PR #32 head `a2c041f3e4dcb3980f3fa9251c16886363872e29` after CI passed.
-- [x] GitHub Actions run **#642** on that exact commit passed: **340 tests passed, 0 failed**.
+- [x] GitHub Actions run **#642** passed on code commit `a2c041f3e4dcb3980f3fa9251c16886363872e29`: **340 tests passed, 0 failed**. The subsequent PR-head commits changed only release documentation.
+- [x] Advanced `preview/growth-referral-chat-governance-20261213` to the current PR #32 head `6dbd90b6a5dc9f65b41aa3cf8cbe58e4ad872e5a` (documentation-only commits after the tested code commit).
 - [ ] A fresh Vercel app Preview is still blocked by `api-deployments-free-per-day`; the existing READY deployment is older than this commit and cannot be used for current browser acceptance.
