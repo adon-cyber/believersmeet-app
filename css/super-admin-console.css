@@ -463,7 +463,7 @@ body.bm-super-admin-console .bm-site-footer {
 
 /* Dedicated Super Admin navigation — this page intentionally does not use
    the global workspace topbar or collapsible sidebar. */
-body.bm-super-admin-console > .bm-super-admin-nav {
+body.bm-super-admin-console > nav.bm-super-admin-nav[aria-label="Super Admin navigation"] {
     position: sticky !important;
     top: 0 !important;
     z-index: 1300 !important;
@@ -811,7 +811,7 @@ body.bm-super-admin-console > .bm-super-admin-nav {
 }
 .bm-violation-table-row:target { outline: 3px solid rgba(22,119,111,.25); outline-offset: -3px; }
 @media (max-width: 760px) {
-    body.bm-super-admin-console > .bm-super-admin-nav { position: relative !important; }
+    body.bm-super-admin-console > nav.bm-super-admin-nav[aria-label="Super Admin navigation"] { position: relative !important; top: auto !important; }
     .bm-super-admin-nav-inner { align-items: flex-start; flex-direction: column; gap: 10px; padding-block: 12px; }
     .bm-super-admin-nav-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
     .bm-super-admin-nav-brand small { display: none; }
