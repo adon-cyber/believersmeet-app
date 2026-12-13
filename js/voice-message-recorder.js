@@ -234,7 +234,7 @@
             }
         }
 
-        return `<span class="bm-message-text">${escapeHtml(value).replace(/\\r?\\n/g, '<br>')}</span>`;
+        return `<span class="bm-message-text">${escapeHtml(value).replace(/\r?\n/g, '<br>')}</span>`;
     }
 
     async function uploadAttachment(client, path, file) {
