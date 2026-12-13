@@ -17,7 +17,7 @@ let allChurchesMap = {}; // Maps church_id -> { name, trial_ends_at }
 let platformAnnouncementsCache = [];
 
 async function initSuperAdmin() {
-    console.log("Initializing Developer Control Center...");
+    console.log("Initializing Super Admin Control Center...");
 
     // Wait for Supabase client initialization
     let attempts = 0;
