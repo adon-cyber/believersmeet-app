@@ -444,3 +444,30 @@ test('Super Admin workspace uses clear platform-administrator wording', () => {
     assert.match(script, /Initializing Super Admin Control Center/);
     assert.doesNotMatch(script, /Initializing Developer Control Center/);
 });
+
+test('Direct inbox message history is independent from reply self-join metadata', () => {
+    const direct = read('chat.html');
+    const start = direct.indexOf('async function fetchMessages()');
+    const end = direct.indexOf('function getDirectReplySummary', start);
+    assert.ok(start >= 0 && end > start, 'direct-message loader must exist');
+    const loader = direct.slice(start, end);
+
+    assert.match(loader, /\.select\('\*'\)/);
+    assert.doesNotMatch(loader, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(loader, /const replyIds = \[\.\.\.new Set/);
+    assert.match(loader, /\.in\('id', replyIds\)/);
+    assert.match(loader, /await renderMessages\(conversationMessages\)/);
+    assert.match(loader, /onclick="fetchMessages\(\)"/);
+
+    assert.match(direct, /renderer = window\.BelieversMeetChatMedia\?\.renderMessageContent/);
+    assert.match(direct, /Voice message preview unavailable/);
+});
+
+test('Group message pagination loads core messages before resolving reply previews separately', () => {
+    const group = read('group-chat.html');
+    assert.match(group, /\.select\('id, group_id, sender_id, content, created_at, reply_to_message_id'\)/);
+    assert.doesNotMatch(group, /reply_to_message:messages!messages_reply_to_message_id_fkey/);
+    assert.match(group, /async function hydrateGroupReplies\(messages = \[\]\)/);
+    assert.match(group, /await hydrateGroupReplies\(unique\)/);
+    assert.match(group, /\.in\('id', replyIds\)/);
+});
