@@ -154,6 +154,21 @@ BEGIN
         RETURN false;
     END IF;
 
+    -- Validate the type/group pairing and church ownership before any
+    -- Church Admin or Super Admin permission shortcut is evaluated.
+    IF p_session_type NOT IN ('church_service','small_group')
+       OR (p_session_type='church_service' AND p_group_id IS NOT NULL)
+       OR (p_session_type='small_group' AND p_group_id IS NULL) THEN
+        RETURN false;
+    END IF;
+
+    IF p_group_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.groups g
+        WHERE g.id=p_group_id AND g.church_id=p_church_id
+    ) THEN
+        RETURN false;
+    END IF;
+
     IF public.is_super_admin() THEN
         RETURN EXISTS (
             SELECT 1 FROM public.churches c
@@ -232,13 +247,23 @@ BEGIN
     END IF;
 
     IF v_session.group_id IS NULL THEN
-        RETURN EXISTS (
+        RETURN v_session.session_type='church_service'
+        AND EXISTS (
             SELECT 1 FROM public.profiles p
             WHERE p.id=p_profile_id
               AND p.church_id=v_session.church_id
               AND p.status='active'
               AND COALESCE(p.is_blocked,false)=false
         );
+    END IF;
+
+    IF v_session.session_type IS DISTINCT FROM 'small_group'
+       OR NOT EXISTS (
+            SELECT 1 FROM public.groups g
+             WHERE g.id=v_session.group_id
+               AND g.church_id=v_session.church_id
+       ) THEN
+        RETURN false;
     END IF;
 
     RETURN EXISTS (
