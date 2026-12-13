@@ -54,6 +54,11 @@ BEGIN
     ON CONFLICT (user_id) DO NOTHING;
 
     RETURN NEW;
+EXCEPTION
+    WHEN OTHERS THEN
+        -- Referral reporting must never prevent a user from creating an account.
+        RAISE WARNING 'Signup referral attribution was not recorded: %', SQLERRM;
+        RETURN NEW;
 END;
 $function$;
 
