@@ -116,12 +116,29 @@
 if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
             }
-            if (isPlatformAdmin) {
-                adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
-            }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
             }
+        }
+
+        // Platform-only links replace the former second Super Admin navbar.
+        // This section is included only after the database allowlist check succeeds.
+        if (isPlatformAdmin) {
+            sections.push({
+                label: 'Platform Administration',
+                icon: 'fa-shield-halved',
+                open: true,
+                items: [
+                    { href: 'super-admin.html', label: 'Control Center', icon: 'fa-gauge-high' },
+                    { href: 'super-admin.html#super-admin-billing-section', label: 'Subscriptions & Billing', icon: 'fa-file-invoice-dollar' },
+                    { href: 'super-admin.html#super-admin-churches-section', label: 'Church Approvals', icon: 'fa-church' },
+                    { href: 'super-admin.html#super-admin-users-section', label: 'Platform Users', icon: 'fa-users' },
+                    { href: 'super-admin.html#signup-attribution-section', label: 'Growth Insights', icon: 'fa-chart-line' },
+                    { href: 'super-admin.html#super-admin-announcements-section', label: 'Announcements', icon: 'fa-bullhorn' },
+                    { href: 'super-admin.html#super-admin-moderation-section', label: 'Moderation', icon: 'fa-shield-halved' },
+                    { href: 'super-admin.html#super-admin-audit-section', label: 'Audit History', icon: 'fa-clipboard-list' }
+                ]
+            });
         }
 
         return sections;
@@ -138,12 +155,29 @@ if (canManageLeadershipRouting) {
             </a>`;
     }
 
+    function itemMatchesCurrentLocation(item, file = currentFile()) {
+        const [pathAndQuery, hashPart] = String(item.href || '').split('#', 2);
+        const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+        const targetHash = hashPart ? `#${hashPart}` : '';
+        return targetFile === file && (targetHash ? targetHash === window.location.hash : !window.location.hash);
+    }
+
+    function updateCurrentWorkspaceLink() {
+        const file = currentFile();
+        document.querySelectorAll('.bm-workspace-link').forEach(link => {
+            const [pathAndQuery, hashPart] = String(link.getAttribute('href') || '').split('#', 2);
+            const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+            const targetHash = hashPart ? `#${hashPart}` : '';
+            const active = targetFile === file && (targetHash ? targetHash === window.location.hash : !window.location.hash);
+            link.classList.toggle('is-active', active);
+            if (active) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+    }
+
     function sectionMarkup(section, file) {
-        const items = section.items.map(item => {
-            const targetFile = (item.href.split('?')[0] || '').toLowerCase();
-            return iconLink(item, targetFile === file);
-        }).join('');
-        const activeInSection = section.items.some(item => (item.href.split('?')[0] || '').toLowerCase() === file);
+        const items = section.items.map(item => iconLink(item, itemMatchesCurrentLocation(item, file))).join('');
+        const activeInSection = section.items.some(item => itemMatchesCurrentLocation(item, file));
         return `
             <details class="bm-workspace-section" ${section.open || activeInSection ? 'open' : ''}>
                 <summary>
@@ -301,6 +335,11 @@ if (canManageLeadershipRouting) {
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        if (!window.__bmWorkspaceHashChangeBound) {
+            window.addEventListener('hashchange', updateCurrentWorkspaceLink);
+            window.__bmWorkspaceHashChangeBound = true;
+        }
+        updateCurrentWorkspaceLink();
 
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.
