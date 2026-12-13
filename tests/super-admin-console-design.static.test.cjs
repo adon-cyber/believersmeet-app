@@ -83,3 +83,16 @@ test('Super Admin access and management calls retain server-side allowlist gates
     assert.match(billing, /super_admin_extend_church_trial/);
     assert.match(html, /Read-only reporting for church subscriptions, invoices, payments and platform revenue/);
 });
+
+test('Platform User Directory describes supported controls and protects platform administrator roles in the UI', () => {
+    const html = read('super-admin.html');
+    const js = read('js/super-admin.js');
+
+    assert.ok(html.includes('Assign supported church roles and manage account access with audited block/unblock controls.'));
+    assert.ok(html.includes('Permanent account deletion is not available in this console yet.'));
+    assert.match(js, /const isProtectedAccount =[\\s\\S]{0,180}user\\.role === 'super_admin'/);
+    assert.match(js, /user\\.id === currentUserProfile\\?\\.id/);
+    assert.match(js, /roleControlHtml = isProtectedAccount/);
+    assert.match(js, /public\\.is_platform_admin/);
+    assert.match(js, /Account deletion is temporarily disabled/);
+});
