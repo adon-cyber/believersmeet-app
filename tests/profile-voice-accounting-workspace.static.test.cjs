@@ -485,3 +485,15 @@ test('Private chat voice storage policies have the schema and helper grants requ
     assert.match(groupHelperGrant, /REVOKE ALL ON FUNCTION private\.can_manage_group_membership\(uuid\) FROM PUBLIC, anon/);
     assert.match(groupHelperGrant, /GRANT EXECUTE ON FUNCTION private\.can_manage_group_membership\(uuid\) TO authenticated/);
 });
+
+test('Direct and group chat message text stays naturally left-aligned and collapses accidental repeated spaces', () => {
+    const messagingCss = read('css/chat-messaging.css');
+    const group = read('group-chat.html');
+
+    assert.match(messagingCss, /\.bm-chat-message-bubble\s*\{[\s\S]*?text-align:\s*left/);
+    assert.match(messagingCss, /\.bm-message-text\s*\{[\s\S]*?white-space:\s*normal/);
+    assert.match(messagingCss, /text-align-last:\s*auto/);
+    assert.match(group, /#messages-list \.group-message-bubble\s*\{\s*white-space:\s*normal/);
+    assert.doesNotMatch(group, /#messages-list \.group-message-bubble\s*\{[^}]*white-space:\s*pre-wrap/);
+    assert.match(group, /replace\(\/\\r\?\\n\/g, '<br>'\)/);
+});
