@@ -51,7 +51,7 @@ test('Church registration preserves the referral category through email-verifica
 });
 
 test('Referral attribution is private, validated, resilient and aggregate-only', () => {
-    const sql = read('supabase/migrations/20261213083800_add_signup_referral_attribution.sql');
+    const sql = read('supabase/migrations/20261213054241_add_signup_referral_attribution.sql');
     assert.match(sql, /CREATE TABLE IF NOT EXISTS private\.signup_attributions/);
     assert.match(sql, /ALTER TABLE private\.signup_attributions ENABLE ROW LEVEL SECURITY/);
     assert.match(sql, /REVOKE ALL ON TABLE private\.signup_attributions FROM PUBLIC, anon, authenticated, service_role/);
