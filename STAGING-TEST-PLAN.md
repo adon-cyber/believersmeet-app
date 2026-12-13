@@ -274,3 +274,26 @@ User preferences, private device storage, delivery outbox, attempt history, work
 - [ ] Complete authenticated browser and provider acceptance before enabling or promoting any external channel.
 - [x] GitHub Actions run **#654** (run ID `49159399039`) passed on push-consent code commit `aff629a837523285d36ec1649909fd9712b0e939`: **344 tests passed, 0 failed**. The subsequent changes in this section are documentation-only.
 - [ ] A fresh Vercel app Preview is still blocked by `api-deployments-free-per-day`; the existing READY deployment is older than this commit and cannot be used for current browser acceptance.
+
+
+### Accounting end-to-end baseline and native multicurrency gate — 13 December 2026
+- [x] Reviewed the live BelieversMeet-Staging Accounting schema, grants, role assignments, currencies, journals, budgets, reconciliations, exchange rates and FX tables for the approved test church.
+- [x] Finance Administrator permission checks passed for account read, journal create/post, budget manage/approve, reconciliation manage, accounting settings manage, currency account configuration, FX account mappings and FX valuation management.
+- [x] Role boundary checks confirmed Pastor has financial approval/treasurer authority but cannot post journals or manage the Accounting feature gate; Deacon and Church Admin do not inherit journal posting, budget approval or FX-management permissions by default.
+- [x] 2026 trial-balance RPC under the authenticated Finance Administrator returned 25 rows, all balanced, with total debits and credits both **UGX 110,000**.
+- [x] Posted/reversed journal checks confirmed journal header totals equal journal-line totals, debits equal credits and native-currency snapshot fields are populated.
+- [x] Three completed Staging reconciliations were reviewed. Two tie exactly; the third has a UGX 5,000 deposit-in-transit difference documented in the approved reconciliation detail and independently validated by the approval workflow. This is an explained outstanding item, not an unsubstantiated imbalance.
+- [x] An approved FY budget exists. Budget-vs-actual reporting is callable by the Finance Administrator; additional live budget/expense workflow acceptance remains required.
+- [x] Confirmed the church has UGX functional currency and UGX/USD enabled, but no active USD monetary account, no approved USD-to-UGX closing rate as of the latest open period end, no FX account/fund gain-loss mappings and no FX valuation runs.
+- [x] Added migration `20261213202455_accounting_native_multicurrency_feature_gate` with Finance-Administrator-only readiness and audited enable/disable RPCs. It rechecks foreign currency accounts, independently approved closing rates, valid fund gain/loss mappings and non-zero FX positions/unfinished valuation runs. No direct UPDATE grant on `accounting_settings` was added.
+- [x] Added an Accounting Settings readiness card. It displays functional/foreign currencies, active foreign monetary-account count, FX-mapped fund count, latest open period end and exact server-returned blockers. Enabling/disabling requires a 10–500 character reason and writes an accounting audit entry.
+- [x] Current Staging feature flag remains **disabled**. The Finance Administrator readiness RPC reports these blockers: configure an active USD monetary asset account, add an independently approved USD-to-UGX closing rate, and configure valid realized/unrealized gain/loss account mappings for every active fund. A Pastor account cannot access the Finance Administrator readiness RPC.
+- [x] Regression suite passed GitHub Actions run **#648**: **348 tests passed, 0 failed**.
+- [ ] Complete a supported USD monetary account configuration using the existing accounting RPC. Do not insert or update ledger accounts directly.
+- [ ] Create and separately approve a USD-to-UGX closing rate using the existing exchange-rate workflow. A spot rate is not a substitute for a closing rate.
+- [ ] Configure each active fund's realized gain, realized loss, unrealized gain and unrealized loss accounts using the protected FX account configuration RPC.
+- [ ] Re-run readiness. Only then should the Finance Administrator enable native multicurrency with an audited reason.
+- [ ] After enablement in a rollback-only Staging transaction, test a USD journal with native account-currency snapshots, cross-currency totals, trial balance, FX position calculation, closing-rate valuation, approval/posting, and a subsequent disabling safeguard check. Do not leave diagnostic journals or positions behind.
+- [ ] Finish two-account acceptance for journal approval separation, budget approval, native-currency reconciliation, FX rate approval and valuation role boundaries.
+
+The live native-multicurrency switch was **not** enabled by this review. The next Accounting implementation must complete the missing FX setup and transactional tests before the feature can be activated.
