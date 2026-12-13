@@ -206,3 +206,18 @@ This follow-up feature extends existing consented connection assignments. It is 
 - [ ] Delivery status and attempts are visible only to authorized administrators/operators and the affected user where appropriate; no provider secret or raw subscription material is exposed.
 
 This work is not complete until a provider and sender domain are configured, Staging dispatch is verified, and all applicable acceptance items above have recorded results.
+
+
+### Notification trigger foundation delivered — 13 December 2026
+- [x] Applied migration `20261213193645_repair_message_notification_triggers` to BelieversMeet-Staging; its matching file is `supabase/migrations/20261213193645_repair_message_notification_triggers.sql`.
+- [x] Direct-message trigger now runs as `SECURITY DEFINER` with an empty search path, writes the required title and minimal message, validates an active/unblocked recipient, and links to the correct direct conversation (including Finance department routing).
+- [x] Group-message trigger now notifies approved group members plus the designated creator, leader and group admin from the same approved church; it excludes the sender and links to `group-chat.html?groupId=…`.
+- [x] Rollback-only Staging transaction test under the `authenticated` role confirmed one direct-recipient notification and the expected group-recipient notifications. The sender received none; the direct and group conversation links were correct.
+- [x] Follow-up query confirmed no test messages were retained. Authenticated/anon still cannot INSERT into `public.notifications`; authenticated can still update only its own `is_read` column.
+- [x] Legacy browser `window.sendNotification` no longer attempts a direct notification-table INSERT. Church approval/rejection notifications remain generated inside their existing protected server-side application-review RPCs.
+- [x] GitHub Actions run **#613** passed on commit `747ad1165c6545dad79907c2ca508603468d6663`: **325 tests passed, 0 failed**.
+- [ ] Two-account browser acceptance: send direct text, voice and attachment messages; verify the recipient sees one notification and can open the correct conversation.
+- [ ] Group browser acceptance: verify ordinary approved members and designated group creator/leader/admin see the notification, the sender does not, and unrelated users receive nothing.
+- [ ] Verify no duplicate notification after Realtime reconnect, client refresh or message retry. This remains outside the rollback-only trigger smoke test.
+
+Email and Web Push remain unimplemented and disabled until user preferences, provider credentials, VAPID keys, a scheduler and delivery-retry history are implemented and configured.
