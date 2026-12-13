@@ -19,6 +19,7 @@ test('follow-up extends existing request assignments instead of creating a secon
     assert.ok(migration.includes('private.church_request_followup_log'));
     assert.ok(controller.includes('get_my_leadership_followup_overview'));
     assert.ok(controller.includes('record_my_leadership_followup'));
+    assert.ok(controller.includes("['schedule','meeting_scheduled'].includes(action)"));
     assert.ok(!controller.includes(".from('church_request_followup_log')"));
 });
 
