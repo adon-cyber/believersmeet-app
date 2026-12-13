@@ -182,16 +182,17 @@ This follow-up feature extends existing consented connection assignments. It is 
 - The legacy `window.sendNotification(targetUserId, title, message)` helper attempts a direct browser INSERT, which the Staging grants reject. Do not use it as a delivery API; replace it with trusted server-side event creation or remove it after call-site verification.
 - Before the notification repair, `create_notification_trigger()` ran as invoker, omitted the required non-null `title`, and swallowed insert errors. This was repaired in migration `20261213193645_repair_message_notification_triggers` and verified under the authenticated Staging role.
 - The group-message notification trigger is a separate SECURITY DEFINER trigger. Verify its recipient set against approved group membership, group creators/leaders/admins and the sender exclusion before reusing it as the event source for delivery channels.
-- Before the second notification migration, Staging had no preference/device store or delivery outbox. The 13 December migrations below add the preference and queue foundation; the email sender, Web Push dispatcher, service worker/VAPID configuration and digest scheduler remain absent.
+- The 13 December Staging migrations now include private preferences/device storage, an idempotent outbox and attempt history, service-role-only worker claim/settle controls, and an ACTIVE `notification-dispatch` Edge Function (version 1). Provider secrets/sender verification, browser push consent and VAPID public-key configuration, scheduling and live two-account delivery acceptance remain outstanding.
 
 ### Implementation sequence and controls
 1. [x] Repair trusted notification creation for direct/group message events. Keep event generation server-side, preserve conversation/group authorization and exclude the sender. Applied in migration `20261213193645_repair_message_notification_triggers`.
 2. [x] Add private per-user email/push preference storage and authenticated read/update RPCs. The Settings page now saves immediate, daily-digest, weekly-digest or off email preferences and an IANA time zone. The in-app inbox remains canonical. The browser-push preference field is reserved but the user-facing opt-in stays unavailable until the VAPID/browser flow is ready.
 3. [x] Add private device subscription storage with owner-scoped register/list/revoke RPCs. The endpoint is stored with a SHA-256 identifier and push encryption keys; list RPCs return only safe device metadata. A maximum of 10 active devices is enforced per account.
 4. [x] Add a private idempotent delivery outbox and attempt-history table. Notification/channel pairs are unique; queue states include queued, processing, sent, retry, failed and skipped; retry metadata is bounded. A notification trigger queues only for explicit preferences. A worker must re-check current preferences and provider availability before dispatch.
-5. [ ] Add the server-side dispatcher and scheduled digest runner. Provider credentials and VAPID private keys belong only in Staging/Preview secrets, never in HTML, browser JavaScript, public tables or repository files.
-6. [ ] Configure and verify the email provider/sender domain, Web Push VAPID key pair and a supported scheduler before enabling external delivery. No sender or dispatcher is configured; do not simulate successful delivery when dependencies are absent.
-7. [ ] Run two-account/device acceptance for opt-in, opt-out, permission denial/revocation, expired device subscriptions, duplicate event prevention, daily/weekly digest timing, provider failure/retry, unsubscribe and delivery audit. Do not promote to Production until Staging evidence is recorded.
+5. [x] Deploy the server-side notification dispatcher to BelieversMeet-Staging. `notification-dispatch` is ACTIVE, version 1, and checks provider configuration before claiming only provider-ready channels. It is deployed but not scheduled.
+6. [ ] Verify/configure the Staging Edge Function secrets and sender identity (Resend API key/from address/app origin; VAPID key pair and subject). Add an authenticated path for the VAPID public key, then implement explicit browser permission, service-worker subscription and device-management UX. Never expose the VAPID private key or Supabase secret API key to browser code.
+7. [ ] Schedule the Staging dispatcher using `pg_cron`/`pg_net` and a Vault-backed Supabase secret API key. Confirm missing provider channels remain queued and the schedule targets only Staging.
+8. [ ] Run two-account/device acceptance for opt-in, opt-out, permission denial/revocation, expired device subscriptions, duplicate event prevention, daily/weekly digest timing, provider failure/retry, unsubscribe and delivery audit. Do not promote to Production until Staging evidence is recorded.
 
 ### Staging acceptance checklist
 - [ ] A direct text message creates one recipient notification; the sender receives none.
@@ -220,22 +221,22 @@ This work is not complete until a provider and sender domain are configured, Sta
 - [ ] Group browser acceptance: verify ordinary approved members and designated group creator/leader/admin see the notification, the sender does not, and unrelated users receive nothing.
 - [ ] Verify no duplicate notification after Realtime reconnect, client refresh or message retry. This remains outside the rollback-only trigger smoke test.
 
-Email and Web Push remain unimplemented and disabled until user preferences, provider credentials, VAPID keys, a scheduler and delivery-retry history are implemented and configured.
+User preferences, private device storage, delivery outbox, attempt history, worker claim/retry controls and the Staging dispatcher are implemented. Email and Web Push remain disabled until provider configuration, browser consent/subscription UX, a Staging schedule and end-to-end acceptance are completed.
 
 
 ### Notification preferences and delivery queue foundation — 13 December 2026
 - [x] Applied BelieversMeet-Staging migration `20261213194559_notification_preferences_push_devices_delivery_outbox`; matching SQL is checked into the branch.
 - [x] Created private `notification_preferences`, `notification_push_subscriptions`, `notification_delivery_outbox` and `notification_delivery_attempts` tables. RLS is enabled and there are no direct anon/authenticated table policies or grants.
 - [x] Added authenticated owner-scoped RPCs to read/update preferences, register a device, list safe device metadata and revoke only the caller's own device. The push endpoint is hashed with SHA-256 for lookup; endpoint and encryption-key material are never returned by the list function.
-- [x] Added per-notification enqueue trigger. Immediate email, digest email and push are only queued when a user has explicitly opted in. The outbox is idempotent by notification/channel pair and stores bounded retry/error metadata. No worker dispatches these jobs yet.
+- [x] Added per-notification enqueue trigger. Immediate email, digest email and push are only queued when a user has explicitly opted in. The outbox is idempotent by notification/channel pair and stores bounded retry/error metadata. The Staging dispatcher is deployed; it only claims channels that pass its provider-configuration check, and no schedule currently invokes it.
 - [x] Settings now has an Email Notifications selector (off/immediate/daily/weekly) and digest time-zone input. The interface clearly says no external email is sent until the provider is activated. Browser permission is not requested and no push device can be registered from Settings yet.
 - [x] Rollback-only authenticated Staging test saved a daily digest preference and Africa/Kampala time zone, registered one test device, listed its safe metadata, verified a second account could neither see nor revoke it, and confirmed the outbox queued one `email_digest` and one `push` row. All test data was rolled back.
 - [x] Read-only verification confirmed all four private tables have RLS enabled and zero policies; authenticated/anon cannot access the subscription/outbox tables directly. The five public RPC wrappers are executable by authenticated users, not anon, and each validates `auth.uid()`.
 - [x] GitHub Actions run **#622** passed: **330 tests passed, 0 failed**.
-- [ ] Provider-backed dispatch, scheduled digests, email unsubscribe, VAPID-based browser subscriptions, service-worker permission UX, bounded retries and delivery-attempt acceptance remain outstanding.
+- [ ] Configure/verify provider secrets and sender domain; expose only the VAPID public key through an authenticated configuration path; add explicit browser permission, service-worker subscription and device-revocation UX; schedule the Staging dispatcher; implement unsubscribe and verify digest windows, provider failures/retries and delivery attempts.
 - [ ] Live two-account/device browser test is still required; rollback-only SQL verification does not replace browser acceptance.
 
-**External delivery is not active.** Do not claim email or browser push has been delivered until sender credentials, VAPID keys, the dispatcher and scheduler have been configured and tested in Staging.
+**External delivery is not active.** The dispatcher is deployed but has no scheduled invocation, and provider-secret presence in the Supabase Edge Function secret store still needs direct dashboard verification. No email or push request has been sent. Do not claim delivery until configuration, browser consent, scheduling and two-account acceptance all pass.
 
 
 ### Notification worker claim and retry controls — 13 December 2026
@@ -254,4 +255,14 @@ Email and Web Push remain unimplemented and disabled until user preferences, pro
 - [ ] Configure and schedule the function through `pg_cron`/`pg_net` using the Staging secret API key from Vault. No cron job has been created.
 - [ ] Browser acceptance for permission consent/revocation, device registration/removal, email preference/unsubscribe, digest schedule and actual delivery/retry must be recorded before enabling a channel.
 
-**Important:** The database worker controls and Staging Edge Function are deployed, but external delivery remains disabled until provider secrets, the scheduled invocation, browser consent and two-account delivery tests are complete.
+**Important:** The database worker controls and Staging Edge Function are deployed, but no notification cron job exists yet. The current outbox is empty; the rollback-only test left no retained notifications, preferences or queue rows. External delivery remains disabled until provider secrets are verified/configured, browser consent and device UX are complete, the Staging schedule is installed, and two-account delivery tests pass.
+
+
+### Latest Staging notification verification — 13 December 2026 (late review)
+- [x] Confirmed the five notification migrations from message-trigger repair through channel-aware worker selection are recorded in the BelieversMeet-Staging migration ledger.
+- [x] Confirmed the deployed `notification-dispatch` Edge Function is ACTIVE version 1 and its deployed `index.ts` is byte-identical to the checked-in branch source.
+- [x] Confirmed browser roles cannot directly read the private preference, push-subscription or outbox tables; authenticated users can call only their own preference/device RPCs, and worker claim/settle RPCs are executable by `service_role` only.
+- [x] Ran a rollback-only preference/queue test: an opted-in daily-digest notification created the email-digest work item; a push-only claim did not consume it. Follow-up checks confirmed zero retained test notifications, preferences or outbox rows.
+- [x] Confirmed there is no notification job in `cron.job`; the dispatcher has no scheduled invocation and no external provider request was made.
+- [ ] Verify the actual Supabase Edge Function secret names/values in the Staging Dashboard. The available connector does not expose that secret store; a query of Vault names alone is not proof that Edge Function secrets are present or absent.
+- [ ] Complete authenticated browser and provider acceptance before enabling or promoting any external channel.
