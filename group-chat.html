@@ -299,7 +299,7 @@
             try {
                 let query = window.sbClient
                     .from('messages')
-                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
+                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id')
                     .eq('group_id', groupId)
                     .order('created_at', { ascending: false })
                     .order('id', { ascending: false })
@@ -340,6 +340,7 @@
                     }
                 }
 
+                await hydrateGroupReplies(unique);
                 const renderedMessages = await Promise.all(unique.map(buildGroupMessageMarkup));
                 const html = renderedMessages.join('');
                 if (initial) {
@@ -398,19 +399,36 @@
             return value.length > 120 ? value.slice(0, 117) + '…' : (value || 'Message');
         }
 
-        async function hydrateGroupReply(message) {
-            if (!message?.reply_to_message_id || message.reply_to_message) return message;
+        async function hydrateGroupReplies(messages = []) {
+            const items = Array.isArray(messages) ? messages : [];
+            const replyIds = [...new Set(items
+                .map(message => message?.reply_to_message_id)
+                .filter(Boolean))];
+            if (!replyIds.length || !window.sbClient) return items;
+
             try {
                 const { data, error } = await window.sbClient
                     .from('messages')
                     .select('id, group_id, sender_id, content, created_at')
-                    .eq('id', message.reply_to_message_id)
                     .eq('group_id', groupId)
-                    .maybeSingle();
-                if (!error && data) message.reply_to_message = data;
+                    .in('id', replyIds);
+                if (error) throw error;
+
+                const repliesById = new Map((data || []).map(reply => [reply.id, reply]));
+                items.forEach(message => {
+                    if (message?.reply_to_message_id) {
+                        message.reply_to_message = repliesById.get(message.reply_to_message_id) || null;
+                    }
+                });
             } catch (error) {
-                console.warn('Could not load the referenced group message:', error?.message || error);
+                console.warn('Group messages loaded, but reply previews could not be resolved:', error?.message || error);
             }
+            return items;
+        }
+
+        async function hydrateGroupReply(message) {
+            if (!message || !message.reply_to_message_id || message.reply_to_message) return message;
+            await hydrateGroupReplies([message]);
             return message;
         }
 
@@ -560,7 +578,7 @@
                         content,
                         reply_to_message_id: groupReplyTarget?.id || null
                     })
-                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id, reply_to_message:messages!messages_reply_to_message_id_fkey(id, sender_id, content, created_at)')
+                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id')
                     .single();
                 if (error) throw error;
                 if (input) input.value = '';
