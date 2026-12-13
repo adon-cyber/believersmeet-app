@@ -471,3 +471,16 @@ test('Group message pagination loads core messages before resolving reply previe
     assert.match(group, /await hydrateGroupReplies\(unique\)/);
     assert.match(group, /\.in\('id', replyIds\)/);
 });
+
+
+test('Private chat voice storage policies have the schema and helper grants required by authenticated users', () => {
+    const schemaGrant = read('supabase/migrations/20261213173039_grant_authenticated_private_schema_usage_for_chat_storage.sql');
+    const groupHelperGrant = read('supabase/migrations/20261213173151_grant_authenticated_execute_group_membership_storage_helper.sql');
+
+    assert.match(schemaGrant, /REVOKE USAGE ON SCHEMA private FROM PUBLIC, anon/);
+    assert.match(schemaGrant, /GRANT USAGE ON SCHEMA private TO authenticated/);
+    assert.match(schemaGrant, /This grants no table privileges/);
+
+    assert.match(groupHelperGrant, /REVOKE ALL ON FUNCTION private\.can_manage_group_membership\(uuid\) FROM PUBLIC, anon/);
+    assert.match(groupHelperGrant, /GRANT EXECUTE ON FUNCTION private\.can_manage_group_membership\(uuid\) TO authenticated/);
+});
