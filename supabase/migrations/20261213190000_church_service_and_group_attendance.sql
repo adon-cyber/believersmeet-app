@@ -638,6 +638,7 @@ DECLARE
     v_existing private.church_attendance_records%ROWTYPE;
     v_record_id uuid;
     v_member_name text;
+    v_has_existing boolean := false;
     v_previous jsonb;
     v_new jsonb;
     v_reason text:=NULLIF(pg_catalog.btrim(COALESCE(p_reason,'')),'');
@@ -664,8 +665,9 @@ BEGIN
       FROM private.church_attendance_records r
      WHERE r.session_id=p_session_id AND r.profile_id=p_profile_id
      FOR UPDATE;
+    v_has_existing := FOUND;
 
-    IF FOUND AND v_existing.attendance_status=p_status THEN
+    IF v_has_existing AND v_existing.attendance_status=p_status THEN
         RETURN;
     END IF;
 
@@ -675,12 +677,12 @@ BEGIN
       LEFT JOIN private.chat_identities ci ON ci.user_id=p.id
      WHERE p.id=p_profile_id;
 
-    IF FOUND AND (v_reason IS NULL OR pg_catalog.length(v_reason)<8 OR pg_catalog.length(v_reason)>500) THEN
+    IF v_has_existing AND (v_reason IS NULL OR pg_catalog.length(v_reason)<8 OR pg_catalog.length(v_reason)>500) THEN
         RAISE EXCEPTION 'Provide an 8 to 500 character reason when correcting a saved attendance record.'
             USING ERRCODE='22023';
     END IF;
 
-    IF FOUND THEN
+    IF v_has_existing THEN
         v_previous:=pg_catalog.jsonb_build_object(
             'attendance_status',v_existing.attendance_status,
             'checkin_method',v_existing.checkin_method
