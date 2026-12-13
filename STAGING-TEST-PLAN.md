@@ -130,13 +130,13 @@ A Staging release is ready for Production review only when required tests have a
 - [ ] Browser acceptance: test the public directory anonymously, search by name and location, open approved church profiles, and confirm map/directions appear only when a church has published valid location information.
 
 ### Next product work, in priority order
-1. **Church service and small-group attendance (next feature):** design recurring service/group sessions, member and visitor rosters, manual and QR-assisted check-in, duplicate prevention, authorised corrections with audit history, absence/attendance summaries and church-scoped reports. Event ticket check-in remains separate from regular service attendance.
-2. **Visitor and member-care lifecycle:** extend existing public connection/conversion requests and the Pastor/Deacon Leadership Inbox into a consent-aware follow-up pipeline. Include assigned owner, due date, contact attempts, status/outcome and a restricted timeline. Do not create another prayer/counselling inbox or bypass existing confidential routing.
-3. **Notification delivery expansion:** extend the existing in-app notification bell with optional browser/mobile push and email preferences, digests, delivery status and retry handling. Do not create a duplicate inbox.
+1. **Church service and small-group attendance:** the module and cross-church scope hardening are implemented in source and applied to BelieversMeet-Staging. Remaining work is browser acceptance for real Church Admin, Pastor, Deacon/group leader and member accounts, including time zones, QR expiry, duplicate check-in, correction audit, visitor totals and mobile layout. Event ticket check-in remains separate.
+2. **Visitor and member-care lifecycle:** the consent-aware follow-up extension is implemented in source and applied to BelieversMeet-Staging. Remaining work is two-account role-boundary acceptance, consent capture, assigned-owner visibility, contact attempts, outcomes, archive behavior and the privacy boundary around prayer/counselling content. Do not create another prayer/counselling inbox or bypass existing confidential routing.
+3. **Notification delivery expansion (next implementation):** retain the existing in-app notification bell as the one canonical inbox. First repair and test server-side event creation for direct and group messages. Then add user-controlled email/browser-push preferences, private device subscriptions, a delivery outbox with idempotency and retry history, scheduled digests, and provider-backed dispatch. No second inbox; no push/email until the relevant channel is explicitly enabled by the user.
 4. **Accounting workflow completion:** finish end-to-end acceptance for journals, budgets, multicurrency, reconciliation and FX valuation; resolve workflow issues rather than introducing a second accounting foundation.
 5. **Release acceptance:** complete the pending two-account/device browser checks, payment sandbox verification, leadership role tests, billing date checks, public directory/location tests and legal review. Reconcile the Staging migration ledger before any migration is applied.
 
-Attendance and visitor/member-care above are planned work, not features that should be presented as already available in How It Works.
+Attendance and visitor/member-care are now implemented in source and Staging, but are not considered accepted or ready for public feature claims until the outstanding browser and role-boundary checks have recorded results.
 
 
 ## Attendance module — Staging acceptance
@@ -172,3 +172,37 @@ Attendance does not require any Production migration. The Staging migration is a
 - [ ] Confirm completed/declined follow-ups are archived, the private log retains a timeline for the assigned leader, and no extra inbox has been added.
 
 This follow-up feature extends existing consented connection assignments. It is not a replacement for the Leadership Inbox or the Church Admin membership request queue.
+
+
+## Notification delivery expansion — baseline audit and Staging acceptance
+
+### Verified baseline (13 December 2026)
+- The current notification bell is an **in-app-only** experience backed by `public.notifications` and Supabase Realtime. The table is included in the `supabase_realtime` publication.
+- Staging currently allows authenticated members to read only their own notification rows and update only the `is_read` column on their own rows. Browser roles have no direct INSERT permission. Keep that boundary; clients must not be able to create notifications for arbitrary users.
+- The legacy `window.sendNotification(targetUserId, title, message)` helper attempts a direct browser INSERT, which the Staging grants reject. Do not use it as a delivery API; replace it with trusted server-side event creation or remove it after call-site verification.
+- The live `create_notification_trigger()` for direct messages is an invoker function, inserts into `public.notifications` without the required non-null `title`, and catches all errors. Direct messages are inserted by authenticated clients, so this path cannot reliably create notification rows. Repair it in a versioned Staging migration and add a rollback-only verification.
+- The group-message notification trigger is a separate SECURITY DEFINER trigger. Verify its recipient set against approved group membership, group creators/leaders/admins and the sender exclusion before reusing it as the event source for delivery channels.
+- No notification preferences, browser service worker/push-subscription storage, email sender, digest scheduler, delivery queue, or delivery-attempt history was found in the current Staging schema/active Edge Functions.
+
+### Implementation sequence and controls
+1. Repair trusted notification creation for direct/group message events and the existing assignment events. Keep event generation server-side, use stable event identifiers for deduplication, and preserve the user's private conversation/group authorization rules.
+2. Add private user-owned channel preferences. In-app remains the canonical platform inbox; optional push and email must be opt-in. Separate optional product notifications from operational/security messages that may be required for account or payment administration.
+3. Add private device subscriptions with authenticated register/revoke operations. A user may manage their own devices only; subscription endpoints and key material must not be exposed through a public listing or another user's profile.
+4. Add a private delivery outbox and append-only attempt history. Each notification/channel pair must be idempotent, have explicit queued/sending/sent/retry/failed/skipped states, a bounded retry policy and a safe error summary. Delivery failures must not delete or hide the in-app notification.
+5. Add a server-side dispatcher and scheduled digest runner. Provider credentials and VAPID private keys belong only in Staging/Preview secrets, never in HTML, browser JavaScript, public tables or repository files.
+6. Configure and verify the email provider/sender domain, Web Push VAPID key pair, and a supported scheduler before enabling external delivery. The current project has no configured sender/dispatcher; do not simulate successful delivery when those dependencies are absent.
+7. Run two-account/device acceptance for opt-in, opt-out, permission denial/revocation, expired device subscriptions, duplicate event prevention, daily/weekly digest timing, provider failure/retry, unsubscribe and delivery audit. Do not promote to Production until the Staging evidence is recorded.
+
+### Staging acceptance checklist
+- [ ] A direct text message creates one recipient notification; the sender receives none.
+- [ ] Direct voice and attachment messages create one recipient notification without exposing file paths or signed URLs in the notification text.
+- [ ] Group messages notify only eligible members/authorized group participants, including approved group creators/leaders/admins where applicable; exclude the sender and unrelated users.
+- [ ] Same notification event is not duplicated by retries, Realtime reconnects or repeated dispatch.
+- [ ] Members can read and mark read only their own notification rows; arbitrary notification INSERT and cross-user UPDATE remain denied.
+- [ ] Push and email are off until the user explicitly opts in; disabling a channel revokes its future delivery while preserving the in-app record.
+- [ ] Push permission denial, revoked permission, stale subscriptions and invalid endpoints are handled without breaking the in-app inbox.
+- [ ] Email unsubscribe and digest preferences are respected; digests use the user's saved timezone and do not include confidential prayer/counselling content.
+- [ ] Provider failures are recorded with bounded retries; successful attempts are not resent after an idempotent retry.
+- [ ] Delivery status and attempts are visible only to authorized administrators/operators and the affected user where appropriate; no provider secret or raw subscription material is exposed.
+
+This work is not complete until a provider and sender domain are configured, Staging dispatch is verified, and all applicable acceptance items above have recorded results.
