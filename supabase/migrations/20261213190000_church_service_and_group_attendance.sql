@@ -77,7 +77,6 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_records (
     session_id uuid NOT NULL REFERENCES private.church_attendance_sessions(id) ON DELETE RESTRICT,
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
     profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
-    member_name_snapshot text NOT NULL DEFAULT 'Member',
     attendance_status text NOT NULL
         CHECK (attendance_status IN ('present','late','excused','absent')),
     checkin_method text NOT NULL DEFAULT 'manual'
@@ -637,7 +636,6 @@ DECLARE
     v_session private.church_attendance_sessions%ROWTYPE;
     v_existing private.church_attendance_records%ROWTYPE;
     v_record_id uuid;
-    v_member_name text;
     v_has_existing boolean := false;
     v_previous jsonb;
     v_new jsonb;
@@ -671,12 +669,6 @@ BEGIN
         RETURN;
     END IF;
 
-    SELECT COALESCE(NULLIF(ci.display_name,''),NULLIF(p.display_name,''),NULLIF(p.full_name,''),'Member')
-      INTO v_member_name
-      FROM public.profiles p
-      LEFT JOIN private.chat_identities ci ON ci.user_id=p.id
-     WHERE p.id=p_profile_id;
-
     IF v_has_existing AND (v_reason IS NULL OR pg_catalog.length(v_reason)<8 OR pg_catalog.length(v_reason)>500) THEN
         RAISE EXCEPTION 'Provide an 8 to 500 character reason when correcting a saved attendance record.'
             USING ERRCODE='22023';
@@ -690,15 +682,14 @@ BEGIN
     END IF;
 
     INSERT INTO private.church_attendance_records(
-        session_id,church_id,profile_id,member_name_snapshot,attendance_status,checkin_method,marked_by,marked_at,updated_at
+        session_id,church_id,profile_id,attendance_status,checkin_method,marked_by,marked_at,updated_at
     )
     VALUES(
-        p_session_id,v_session.church_id,p_profile_id,COALESCE(v_member_name,'Member'),p_status,'manual',v_actor,
+        p_session_id,v_session.church_id,p_profile_id,p_status,'manual',v_actor,
         pg_catalog.clock_timestamp(),pg_catalog.clock_timestamp()
     )
     ON CONFLICT(session_id,profile_id) DO UPDATE
-       SET member_name_snapshot=EXCLUDED.member_name_snapshot,
-           attendance_status=EXCLUDED.attendance_status,
+       SET attendance_status=EXCLUDED.attendance_status,
            checkin_method='manual',
            marked_by=EXCLUDED.marked_by,
            marked_at=EXCLUDED.marked_at,
@@ -931,12 +922,10 @@ BEGIN
     END IF;
 
     INSERT INTO private.church_attendance_records(
-        session_id,church_id,profile_id,member_name_snapshot,attendance_status,checkin_method,marked_by,marked_at,updated_at
+        session_id,church_id,profile_id,attendance_status,checkin_method,marked_by,marked_at,updated_at
     )
     VALUES(
-        p_session_id,v_session.church_id,v_actor,
-        COALESCE(NULLIF(v_profile.display_name,''),NULLIF(v_profile.full_name,''),'Member'),
-        'present','qr',v_actor,
+        p_session_id,v_session.church_id,v_actor,'present','qr',v_actor,
         pg_catalog.clock_timestamp(),pg_catalog.clock_timestamp()
     )
     ON CONFLICT(session_id,profile_id) DO NOTHING
