@@ -19,7 +19,7 @@ test('Super Admin uses its own horizontal navigation, not the shared workspace s
     assert.ok(html.includes('onclick="logoutSuperAdmin(event)"'));
     assert.ok(!html.includes('id="navbar"'));
     assert.ok(!html.includes('js/workspace-nav.js'));
-    assert.ok(css.includes('body.bm-super-admin-console > .bm-super-admin-nav'));
+    assert.ok(css.includes('body.bm-super-admin-console > nav.bm-super-admin-nav[aria-label="Super Admin navigation"]'));
     assert.match(js, /async function logoutSuperAdmin\(event\)/);
     assert.match(js, /client\.auth\.signOut\(\)/);
 });
