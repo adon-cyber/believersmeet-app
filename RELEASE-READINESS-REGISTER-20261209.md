@@ -418,6 +418,23 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Remaining acceptance: verify Staging keys/provider sender configuration; use two signed-in Staging accounts and supported secure-context browsers to test opt-in/deny/revoke/remove/disable; test actual push/email, digests, unsubscribe and retries; then schedule the Staging worker using Vault-backed secret material. Do not enable delivery before these checks pass.
 
 
+
+
+### Accounting workflow and native multicurrency readiness review — 13 December 2026
+- Reviewed live Staging accounting settings, enabled currencies, chart of accounts, journal snapshots, budgets, reconciliation states, exchange rates, FX configuration, positions and valuation runs for the active test church.
+- Authenticated Finance Administrator checks passed for account read, journal creation/posting, budget management/approval, reconciliation management, settings management, foreign-currency account setup, FX account mapping and FX valuation management.
+- Role boundary review: Pastor retains financial-approver/treasurer approval duties but cannot post journals or manage the native-multicurrency feature gate. Deacon and Church Admin do not inherit Finance journal-post or FX-management permissions.
+- The 2026 trial balance returned 25 rows, all balanced, with UGX 110,000 debit and credit totals. Posted/reversed journal header totals matched line totals and native-currency snapshot fields were populated.
+- Three completed reconciliations exist in Staging. Two tie exactly; the third has a UGX 5,000 deposit-in-transit difference recorded in its approved detail and validated by the reconciliation approval logic. This is an explained outstanding bank item, not an unexplained variance.
+- An approved budget exists and its budget-vs-actual reporting RPC is accessible to the Finance Administrator. Additional expense actuals and complete approval/browser workflow acceptance remain open.
+- The active church has functional UGX and enabled UGX/USD, but no active USD monetary asset account, no independently approved USD-to-UGX closing rate for the latest open accounting period end, no valid FX gain/loss mapping for active funds and no FX valuation runs. Existing approved spot rates do not satisfy a period-end closing-rate requirement.
+- Applied Staging migration **`20261213202455_accounting_native_multicurrency_feature_gate`**. Added a readiness RPC and audited enable/disable RPC requiring `accounting.settings.manage`. Enable checks require a foreign monetary asset account for every enabled foreign currency, an approved closing rate into functional currency, and valid realized/unrealized gain/loss mappings for every active fund. Disable checks block non-zero FX positions and unfinished valuation runs.
+- Added the readiness card to Accounting Settings. It shows server-derived blockers and requires a reason for every gate change. No direct `accounting_settings` UPDATE grant was added; feature changes use only the protected RPC and immutable accounting audit log.
+- Staging feature flag remains **disabled**. The current readiness result correctly blocks activation until the USD monetary account, closing rate and Unrestricted fund FX mappings are configured. Pastor cannot execute the Finance Administrator readiness operation.
+- GitHub Actions run **#648** passed: **348 tests, 0 failures**, including the new feature gate and Settings UI checks.
+- Still required: configure the USD monetary account through the existing supported RPC, add/approve a USD-to-UGX closing rate, map all four FX gain/loss accounts for each active fund, repeat readiness and then perform rollback-only USD journal, valuation, approval/posting and FX-position tests.
+- No Production schema, code, Auth configuration or deployment was changed. No Staging journal, budget, reconciliation, rate, account or position data was modified by this review.
+
 ### Current release boundary
 - PR #32 remains an open draft against Staging; it has not been merged.
 - Attendance and consent-aware visitor/member-care follow-up are present in source and applied to BelieversMeet-Staging, but their two-account/device and role-boundary browser acceptance remains open.
