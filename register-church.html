@@ -724,6 +724,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     function setCredentialsForSignedInUser(user) {
         currentUser = user;
         $('auth-credentials-section').classList.add('hidden');
+        $('referral-source')?.closest('.mt-4')?.classList.add('hidden');
         $('pastor-email').removeAttribute('required');
         $('pastor-password').removeAttribute('required');
         $('pastor-confirm-password').removeAttribute('required');
