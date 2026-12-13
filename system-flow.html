@@ -1,161 +1,289 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full scroll-smooth">
+<html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Learn how BelieversMeet helps individuals and churches connect, grow in faith and serve together.">
+    <meta name="description" content="Learn how visitors discover approved churches, how members connect and participate, and how church teams use BelieversMeet.">
     <title>How It Works | BelieversMeet</title>
     <link rel="icon" href="images/BELIEVERS.LOGO.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="css/style.css">
-    <style>
-        html { scroll-behavior: smooth; }
-        .flow-card { background: rgba(15, 23, 42, .78); border: 1px solid rgba(71, 85, 105, .48); }
-        .flow-number { background: linear-gradient(135deg, #2563eb, #4f46e5); }
-    </style>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <style>
+        :root { color-scheme: dark; }
+        html { scroll-behavior: smooth; }
+        body { font-family: Inter, sans-serif; }
+        .bm-flow-card { min-width: 0; border: 1px solid rgba(148,163,184,.18); border-radius: 1.15rem; background: linear-gradient(155deg, rgba(30,41,59,.92), rgba(15,23,42,.94)); box-shadow: 0 10px 28px rgba(2,6,23,.15); }
+        .bm-flow-icon { display: inline-flex; width: 2.8rem; height: 2.8rem; align-items: center; justify-content: center; border: 1px solid rgba(147,197,253,.22); border-radius: .9rem; color: #bfdbfe; background: rgba(37,99,235,.16); font-size: 1.15rem; }
+        .bm-flow-eyebrow { color: #93c5fd; font-size: .7rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+        .bm-flow-link { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .55rem; padding: .72rem 1rem; border-radius: .8rem; font-size: .84rem; font-weight: 800; text-decoration: none; transition: transform .15s ease, background .15s ease; }
+        .bm-flow-link:hover { transform: translateY(-1px); }
+        .bm-flow-link-primary { color: #fff; background: #2563eb; }
+        .bm-flow-link-primary:hover { color: #fff; background: #1d4ed8; }
+        .bm-flow-link-secondary { color: #dbeafe; border: 1px solid rgba(147,197,253,.3); background: rgba(30,64,175,.17); }
+        .bm-flow-link-secondary:hover { color: #fff; background: rgba(30,64,175,.32); }
+        .bm-flow-number { display: inline-flex; width: 2rem; height: 2rem; flex: 0 0 2rem; align-items: center; justify-content: center; border-radius: .7rem; color: #fff; background: linear-gradient(135deg,#2563eb,#4f46e5); font-size: .8rem; font-weight: 900; }
+        .bm-flow-card p, .bm-flow-card li { color: #b8c5d8; }
+        .bm-flow-card strong { color: #f8fafc; }
+        .bm-flow-card a { color: #93c5fd; }
+        .bm-flow-card a:hover { color: #dbeafe; }
+        .bm-flow-section { scroll-margin-top: 96px; }
+        .bm-flow-callout { border: 1px solid rgba(96,165,250,.28); border-radius: 1rem; background: linear-gradient(115deg,rgba(30,64,175,.19),rgba(49,46,129,.18)); }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
-    <header class="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/90 backdrop-blur-xl">
-        <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <a href="index.html" class="flex items-center gap-3" aria-label="BelieversMeet homepage">
+    <header class="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/95 backdrop-blur-xl">
+        <div class="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <a href="index.html" class="flex shrink-0 items-center gap-2.5" aria-label="BelieversMeet homepage">
                 <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" class="h-10 w-auto object-contain">
                 <span class="text-lg font-black tracking-tight text-white">BelieversMeet</span>
             </a>
-            <nav class="flex items-center gap-3 sm:gap-5" aria-label="Main navigation">
-                <a href="system-flow.html" class="text-sm font-medium text-slate-300 hover:text-white">How It Works</a>
-                <a href="login.html" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">Login</a>
+            <nav class="flex items-center gap-2 sm:gap-3" aria-label="How it works navigation">
+                <a href="public-church.html" class="bm-flow-link bm-flow-link-secondary px-3 sm:px-4">Find a Church</a>
+                <a href="system-flow.html" aria-current="page" class="hidden text-sm font-semibold text-blue-200 hover:text-white sm:inline-flex">How It Works</a>
+                <a href="register-church.html" class="hidden text-sm font-semibold text-slate-300 hover:text-white md:inline-flex">Register a Church</a>
+                <a href="login.html" class="bm-flow-link bm-flow-link-primary px-3 sm:px-4">Login</a>
             </nav>
         </div>
     </header>
 
     <main>
-        <section class="relative overflow-hidden border-b border-slate-800 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 py-20 sm:py-28">
+        <section class="relative overflow-hidden border-b border-slate-800 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 py-20 sm:py-24">
             <div class="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-blue-600/15 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-indigo-600/15 blur-3xl"></div>
             <div class="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
-                <span class="inline-flex rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-blue-200">A simple guide</span>
-                <h1 class="mt-6 text-4xl font-black tracking-tight text-white sm:text-6xl">How BelieversMeet Works</h1>
-                <p class="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-slate-300 sm:text-xl">BelieversMeet brings church communities and their members into one place to discover, connect, grow in faith and serve together.</p>
+                <span class="inline-flex rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-blue-200">A guide for visitors, members and churches</span>
+                <h1 class="mt-6 text-4xl font-black tracking-tight text-white sm:text-6xl">Discover. Connect. Grow. Serve.</h1>
+                <p class="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-slate-300 sm:text-xl">BelieversMeet brings public church discovery, member fellowship and church operations together. Start by finding a church, then explore the ways your community stays connected throughout the week.</p>
                 <div class="mt-9 flex flex-wrap justify-center gap-3">
-                    <a href="signup.html" class="rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white hover:bg-blue-500">Create an Account</a>
+                    <a href="public-church.html" class="bm-flow-link bm-flow-link-primary px-6"><i class="fas fa-church" aria-hidden="true"></i> Find an Approved Church</a>
+                    <a href="#for-members" class="bm-flow-link bm-flow-link-secondary px-6">Explore Member Features</a>
                 </div>
             </div>
         </section>
 
-        <section id="journey" class="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 lg:px-8">
+        <section id="find-a-church" class="bm-flow-section mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div class="mx-auto mb-10 max-w-3xl text-center">
-                <p class="text-xs font-bold uppercase tracking-widest text-blue-400">For individuals and members</p>
-                <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Your journey in four steps</h2>
-                <p class="mt-4 text-slate-400">Start with a church community, then use the features available to your account and membership.</p>
+                <p class="bm-flow-eyebrow">Start here — no account needed to browse</p>
+                <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Find a church and see where it meets</h2>
+                <p class="mt-4 leading-relaxed text-slate-400">The public church directory is the place to discover approved churches on BelieversMeet. You can browse it before signing in.</p>
             </div>
-            <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-                <article class="flow-card rounded-2xl p-6">
-                    <div class="flow-number flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black text-white">1</div>
-                    <h3 class="mt-5 text-xl font-bold text-white">Discover a church</h3>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Browse church profiles, learn about service schedules, programmes and leadership, and find a community you would like to connect with.</p>
+            <div class="grid gap-5 md:grid-cols-3">
+                <article class="bm-flow-card p-6">
+                    <div class="bm-flow-number">01</div>
+                    <h3 class="mt-5 text-xl font-bold text-white">Open Find a Church</h3>
+                    <p class="mt-3 text-sm leading-relaxed text-slate-400">From the BelieversMeet homepage, choose <strong>Find a Church</strong> in the main navigation or the Discover section. You can also open the public directory directly.</p>
+                    <a href="public-church.html" class="mt-4 inline-flex items-center gap-2 text-sm font-bold">Open public directory <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                 </article>
-                <article class="flow-card rounded-2xl p-6">
-                    <div class="flow-number flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black text-white">2</div>
-                    <h3 class="mt-5 text-xl font-bold text-white">Create an account</h3>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Register or sign in. You can request to connect with a church; membership and access to church-specific areas follow the church's approval and account rules.</p>
+                <article class="bm-flow-card p-6">
+                    <div class="bm-flow-number">02</div>
+                    <h3 class="mt-5 text-xl font-bold text-white">Search by church or location</h3>
+                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Use the directory filters to search by church name or the location and address the church has published. The directory lists approved churches.</p>
                 </article>
-                <article class="flow-card rounded-2xl p-6">
-                    <div class="flow-number flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black text-white">3</div>
-                    <h3 class="mt-5 text-xl font-bold text-white">Participate and grow</h3>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Join community conversations, share prayer requests and testimonies, follow sermons and broadcasts, and take part in groups, events and programmes.</p>
+                <article class="bm-flow-card p-6">
+                    <div class="bm-flow-number">03</div>
+                    <h3 class="mt-5 text-xl font-bold text-white">Open the public church profile</h3>
+                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Choose <strong>View Church</strong> to see the church profile, service information, programmes, public activities, leadership and fellowship gallery.</p>
                 </article>
-                <article class="flow-card rounded-2xl p-6">
-                    <div class="flow-number flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black text-white">4</div>
-                    <h3 class="mt-5 text-xl font-bold text-white">Connect and serve</h3>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-400">Message other members, start an invited one-to-one video call from a member conversation, discover serving opportunities, request pastoral counselling and support your church through giving.</p>
+            </div>
+
+            <div class="bm-flow-callout mt-7 grid gap-5 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-7">
+                <div>
+                    <p class="bm-flow-eyebrow">Where to find the church location</p>
+                    <h3 class="mt-2 text-xl font-extrabold text-white">Open the profile’s “Location &amp; Map” section</h3>
+                    <p class="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">A public church profile displays the address or map coordinates the church has chosen to publish. When those details are available, the map and <strong>Get Directions</strong> link help you plan a visit. If the church has not added a public address or coordinates, the profile tells you that location details are not available yet.</p>
+                    <p class="mt-2 text-xs leading-relaxed text-slate-400">The map uses church-published location details; it does not locate or share a visitor’s current position.</p>
+                </div>
+                <a href="public-church.html" class="bm-flow-link bm-flow-link-primary whitespace-nowrap"><i class="fas fa-map-location-dot" aria-hidden="true"></i> Browse Churches</a>
+            </div>
+        </section>
+
+        <section id="get-connected" class="bm-flow-section border-y border-slate-800 bg-slate-900/55 py-16">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="max-w-3xl">
+                    <p class="bm-flow-eyebrow">For visitors and people exploring a church</p>
+                    <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Choose how you would like to connect</h2>
+                    <p class="mt-4 leading-relaxed text-slate-400">A public profile is more than a listing. It gives visitors a way to learn about a church and, when they are ready, contact its authorized leaders.</p>
+                </div>
+                <div class="mt-8 grid gap-5 md:grid-cols-3">
+                    <article class="bm-flow-card p-6">
+                        <span class="bm-flow-icon"><i class="fas fa-hands-praying" aria-hidden="true"></i></span>
+                        <h3 class="mt-4 text-lg font-bold text-white">Send a connection request</h3>
+                        <p class="mt-2 text-sm leading-relaxed">On a public church page, use <strong>Get Connected</strong>. Select the church, provide your contact details and preferred contact method, and give consent for authorized church personnel to contact you. The request is received by the selected church.</p>
+                    </article>
+                    <article class="bm-flow-card p-6">
+                        <span class="bm-flow-icon"><i class="fas fa-user-plus" aria-hidden="true"></i></span>
+                        <h3 class="mt-4 text-lg font-bold text-white">Create an account and join</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Create a member account and follow the church’s joining process. Church join codes help confirm entry to the correct community. A public connection request does not automatically grant membership or access to private church areas.</p>
+                        <a href="signup.html" class="mt-4 inline-flex items-center gap-2 text-sm font-bold">Create an account <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                    </article>
+                    <article class="bm-flow-card p-6">
+                        <span class="bm-flow-icon"><i class="fas fa-praying-hands" aria-hidden="true"></i></span>
+                        <h3 class="mt-4 text-lg font-bold text-white">Ask for prayer or guidance</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Public church pages provide prayer and spiritual-connection forms. Requests are associated with the church selected and handled under its authorized review and privacy arrangements.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="for-members" class="bm-flow-section mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <div class="mx-auto mb-10 max-w-3xl text-center">
+                <p class="bm-flow-eyebrow">For members</p>
+                <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Stay part of church life throughout the week</h2>
+                <p class="mt-4 leading-relaxed text-slate-400">Once signed in, the features shown to you depend on your church membership, account status and assigned permissions.</p>
+            </div>
+            <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-comments" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">Member connections and messaging</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Connect with other members, use direct and group chats, share text, voice messages and permitted attachments, and reply to a specific message. Group rosters identify each participant by their personal name and photo, including Church Admins.</p>
+                </article>
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-video" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">One-to-one and group video calls</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Start a one-to-one call from a member conversation or join an available group call. Calls use invitations and require the invited participants to join; your browser may request camera and microphone permission.</p>
+                </article>
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-people-group" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">Groups and fellowship</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Participate in church small groups and fellowships, communicate with group members and take part in community activities that your church makes available.</p>
+                </article>
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-calendar-days" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">Events and programmes</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Discover church programmes and gatherings, register for free events or complete the published ticket process for paid events, and use event admission details where check-in is enabled.</p>
+                </article>
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-book-bible" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">Sermons, broadcasts and memories</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Follow available sermons and live broadcasts, revisit church gallery moments, read Scripture and share testimonies through the features enabled by your church.</p>
+                </article>
+                <article class="bm-flow-card p-6">
+                    <span class="bm-flow-icon"><i class="fas fa-heart" aria-hidden="true"></i></span>
+                    <h3 class="mt-4 text-lg font-bold text-white">Prayer, care and serving</h3>
+                    <p class="mt-2 text-sm leading-relaxed">Use the prayer wall and available pastoral-care routes, request counselling, and find volunteer or ministry serving opportunities published by your church.</p>
                 </article>
             </div>
         </section>
 
-        <section class="border-y border-slate-800 bg-slate-900/55 py-16">
-            <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-widest text-rose-300">Singles Corner</p>
-                    <h2 class="mt-3 text-3xl font-black text-white">Meet people through church-hosted gatherings</h2>
-                    <p class="mt-4 leading-relaxed text-slate-300">The current Singles Corner offering is represented by the <strong class="text-white">Singles Meetup</strong> category in Events. Browse church-hosted meetups and gatherings, then follow the event's own registration information.</p>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-500">This describes the available Singles Meetup event category; it does not imply a separate dating, matching or private matchmaking service.</p>
+        <section id="care-and-announcements" class="bm-flow-section border-y border-slate-800 bg-slate-900/55 py-16">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="max-w-3xl">
+                    <p class="bm-flow-eyebrow">Church communication and care</p>
+                    <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Requests reach the right church team</h2>
+                    <p class="mt-4 leading-relaxed text-slate-400">Churches can route requests to appointed leaders instead of leaving every request with one administrator.</p>
                 </div>
-                <div class="flow-card rounded-2xl p-7">
-                    <h3 class="text-xl font-bold text-white">More ways to stay connected</h3>
-                    <ul class="mt-5 space-y-4 text-sm text-slate-300">
-                        <li><strong class="font-semibold text-white">Member messaging</strong><span class="block text-slate-500">Continue conversations with church contacts.</span></li>
-                        <li><strong class="font-semibold text-white">Small groups</strong><span class="block text-slate-500">Connect through fellowships and group communities.</span></li>
-                        <li><strong class="font-semibold text-white">Sermons and broadcasts</strong><span class="block text-slate-500">Access available sermon media and live-stream tools.</span></li>
-                        <li><strong class="font-semibold text-white">Pastoral counselling</strong><span class="block text-slate-500">Send an appointment request to church leadership.</span></li>
-                    </ul>
+                <div class="mt-8 grid gap-5 md:grid-cols-2">
+                    <article class="bm-flow-card p-6">
+                        <h3 class="text-lg font-bold text-white"><i class="fas fa-route mr-2 text-blue-300" aria-hidden="true"></i> Leadership and ministry routing</h3>
+                        <p class="mt-3 text-sm leading-relaxed">Church Admins can assign leadership responsibilities to Pastors and Deacons. Requests are directed according to the church’s routing setup, with Church Admin fallback where configured. Confidential counselling access is restricted to the designated pastoral workflow; Deacons do not receive access to private prayer requests. Finance-related work is handled through the authorized Finance role.</p>
+                    </article>
+                    <article class="bm-flow-card p-6">
+                        <h3 class="text-lg font-bold text-white"><i class="fas fa-bullhorn mr-2 text-blue-300" aria-hidden="true"></i> Official platform announcements</h3>
+                        <p class="mt-3 text-sm leading-relaxed">Official announcements created by the Super Admin appear in the member Feed under <strong>Official Announcements &amp; Church Bulletins</strong>. They can target all active users, administrators or one approved church, and scheduled start and expiry dates control when they appear.</p>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
+        <section id="for-churches" class="bm-flow-section mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <div class="grid gap-10 lg:grid-cols-[.9fr_1.1fr] lg:items-start">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-widest text-blue-400">For churches and ministry teams</p>
+                    <p class="bm-flow-eyebrow">For churches and ministry teams</p>
                     <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Bring your church community online</h2>
-                    <p class="mt-5 leading-relaxed text-slate-300">A church can register its profile, provide public information and use authorised management areas to maintain member connections and publish church content.</p>
+                    <p class="mt-5 leading-relaxed text-slate-300">A church submits its registration and supporting information for platform review. Once approved, its church workspace is activated and the initial Church Admin access is provisioned. The church can then maintain its public profile and manage its community through authorized roles.</p>
                     <div class="mt-6 flex flex-wrap gap-3">
-                        <a href="register-church.html" class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">Register a Church</a>
+                        <a href="register-church.html" class="bm-flow-link bm-flow-link-primary">Register a Church <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                        <a href="public-church.html" class="bm-flow-link bm-flow-link-secondary">View Public Directory</a>
                     </div>
-                    <p class="mt-3 text-sm text-slate-500">Existing church teams can use the Log in link at the top of this page.</p>
+                    <p class="mt-4 text-xs leading-relaxed text-slate-500">A church listing becomes publicly discoverable after approval. The church chooses which public details, logo, service information and location details to publish.</p>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <div class="flow-card rounded-2xl p-5"><div class="text-2xl">🏛️</div><h3 class="mt-3 font-bold text-white">Church profile</h3><p class="mt-2 text-sm text-slate-400">Maintain church details, logo, location and service information.</p></div>
-                    <div class="flow-card rounded-2xl p-5"><div class="text-2xl">📣</div><h3 class="mt-3 font-bold text-white">Church content</h3><p class="mt-2 text-sm text-slate-400">Publish programmes, events, sermons, gallery items and announcements through the available management pages.</p></div>
-                    <div class="flow-card rounded-2xl p-5"><div class="text-2xl">👥</div><h3 class="mt-3 font-bold text-white">Member connections</h3><p class="mt-2 text-sm text-slate-400">Use authorised church administration tools to manage member and ministry workflows.</p></div>
-                    <div class="flow-card rounded-2xl p-5"><div class="text-2xl">📊</div><h3 class="mt-3 font-bold text-white">Administration</h3><p class="mt-2 text-sm text-slate-400">Access management and financial tools according to assigned permissions and subscriptions.</p></div>
+                    <article class="bm-flow-card p-5">
+                        <span class="bm-flow-icon"><i class="fas fa-house-chimney" aria-hidden="true"></i></span>
+                        <h3 class="mt-3 font-bold text-white">Church-owned identity</h3>
+                        <p class="mt-2 text-sm leading-relaxed">The church’s own name and logo identify its public profile and church workspace. A Church Admin’s personal chat identity remains separate from the church’s public brand.</p>
+                    </article>
+                    <article class="bm-flow-card p-5">
+                        <span class="bm-flow-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></span>
+                        <h3 class="mt-3 font-bold text-white">Membership and leadership</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Church Admins manage membership and appoint supported church roles, including Pastors, Deacons and Finance users, subject to account and permission checks.</p>
+                    </article>
+                    <article class="bm-flow-card p-5">
+                        <span class="bm-flow-icon"><i class="fas fa-file-lines" aria-hidden="true"></i></span>
+                        <h3 class="mt-3 font-bold text-white">Public information and content</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Maintain public location and service details, and publish available programmes, events, sermons, gallery items and church information.</p>
+                    </article>
+                    <article class="bm-flow-card p-5">
+                        <span class="bm-flow-icon"><i class="fas fa-calculator" aria-hidden="true"></i></span>
+                        <h3 class="mt-3 font-bold text-white">Giving and church finance</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Publish approved giving instructions, manage event and donation workflows, and use authorized accounting, journal, budgeting and multicurrency tools where enabled.</p>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <section class="border-t border-slate-800 bg-slate-900/55 py-14">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6">
-                <h2 class="text-2xl font-black text-white sm:text-3xl">A note about access and calls</h2>
-                <div class="mt-6 grid gap-5 md:grid-cols-2">
-                    <div class="flow-card rounded-2xl p-6">
-                        <h3 class="font-bold text-white">Access follows your account</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Some pages are public, while member features require sign-in. Church administration, moderation and financial pages are limited to accounts with the relevant role and permissions. A link in the menu does not replace the page's access checks.</p>
-                    </div>
-                    <div class="flow-card rounded-2xl p-6">
-                        <h3 class="font-bold text-white">Video calls use invitations</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-slate-400">One-to-one video calls are initiated from a member conversation using a call invitation. The invited participant must join the call, and the browser will ask for camera and microphone access.</p>
-                    </div>
+        <section id="giving-and-payments" class="bm-flow-section border-y border-slate-800 bg-slate-900/55 py-16">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="max-w-3xl">
+                    <p class="bm-flow-eyebrow">Giving and payment clarity</p>
+                    <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Support ministry with clear payment status</h2>
+                </div>
+                <div class="mt-7 grid gap-5 md:grid-cols-2">
+                    <article class="bm-flow-card p-6">
+                        <h3 class="text-lg font-bold text-white">Church giving</h3>
+                        <p class="mt-2 text-sm leading-relaxed">A public church profile can show bank or mobile-money instructions only when the church has published them. Online giving is directed to the selected church’s configured payment process. Members can access their giving history where available.</p>
+                    </article>
+                    <article class="bm-flow-card p-6">
+                        <h3 class="text-lg font-bold text-white">Events and tickets</h3>
+                        <p class="mt-2 text-sm leading-relaxed">Event registration and payment status are verified through the server. When a payment is still pending, check its status before trying again; do not make a second payment just because the first confirmation has not arrived yet.</p>
+                    </article>
                 </div>
             </div>
         </section>
 
+        <section id="access-and-security" class="bm-flow-section mx-auto max-w-5xl px-4 py-16 sm:px-6">
+            <div class="bm-flow-callout p-6 sm:p-8">
+                <p class="bm-flow-eyebrow">Access, privacy and trust</p>
+                <h2 class="mt-3 text-2xl font-black text-white sm:text-3xl">Your account determines what you can access</h2>
+                <p class="mt-4 text-sm leading-relaxed text-slate-300">The public church directory and published public profiles can be browsed without signing in. Member messaging, private group spaces and personal account features require the appropriate sign-in and membership. Church administration, leadership requests, moderation and finance tools are restricted to accounts with the required church role and permissions. Sensitive actions are checked by the platform, not just by whether a menu link is visible.</p>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <a href="public-church.html" class="bm-flow-link bm-flow-link-primary">Find a Church</a>
+                    <a href="signup.html" class="bm-flow-link bm-flow-link-secondary">Create a Member Account</a>
+                    <a href="terms-of-use.html" class="bm-flow-link bm-flow-link-secondary">Terms of Use</a>
+                    <a href="privacy-notice.html" class="bm-flow-link bm-flow-link-secondary">Privacy Notice</a>
+                </div>
+            </div>
+        </section>
     </main>
 
     <footer class="bm-site-footer" data-bm-footer-version="2" role="contentinfo">
-    <div class="bm-site-footer__inner">
-        <div class="bm-site-footer__top">
-            <div class="bm-site-footer__brand">
-                <a class="bm-site-footer__brand-link" href="index.html" aria-label="BelieversMeet home">
-                    <img class="bm-site-footer__logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" loading="lazy">
-                    <span class="bm-site-footer__brand-name">BelieversMeet</span>
-                </a>
-                <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
+        <div class="bm-site-footer__inner">
+            <div class="bm-site-footer__top">
+                <div class="bm-site-footer__brand">
+                    <a class="bm-site-footer__brand-link" href="index.html" aria-label="BelieversMeet home">
+                        <img class="bm-site-footer__logo" src="images/BELIEVERS.LOGO.png" alt="BelieversMeet logo" loading="lazy">
+                        <span class="bm-site-footer__brand-name">BelieversMeet</span>
+                    </a>
+                    <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
+                </div>
+                <nav class="bm-site-footer__nav" aria-label="Footer navigation">
+                    <a href="public-church.html">Find a Church</a>
+                    <a href="register-church.html">Register a Church</a>
+                    <a href="terms-of-use.html">Terms of Use</a>
+                    <a href="privacy-notice.html">Privacy Notice</a>
+                    <a href="mailto:adoniakasango@gmail.com">Support</a>
+                </nav>
             </div>
-            <nav class="bm-site-footer__nav" aria-label="Footer navigation">
-                <a href="about-developer.html">About the Developer</a>
-                <a href="mailto:adoniakasango@gmail.com">Support</a>
-                <a href="https://wa.me/256777778443" target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>
-                <a href="tel:+256751522766">Call us</a>
-            </nav>
+            <div class="bm-site-footer__bottom">
+                <p>&copy; 2026 BelieversMeet. All rights reserved.</p>
+                <p>Building and strengthening faith communities together.</p>
+            </div>
         </div>
-        <div class="bm-site-footer__bottom">
-            <p>&copy; 2026 BelieversMeet. All rights reserved.</p>
-            <p>Building and strengthening faith communities together.</p>
-        </div>
-    </div>
-</footer>
+    </footer>
 </body>
 </html>
