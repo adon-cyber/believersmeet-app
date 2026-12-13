@@ -159,7 +159,7 @@ Attendance does not require any Production migration. The Staging migration is a
 
 ## Visitor / member connection follow-up — Staging acceptance
 
-- [ ] Verify the follow-up migration is recorded in the BelieversMeet-Staging migration ledger and its activity table is private with RLS enabled and no direct browser-role grants.
+- [x] Verify the follow-up migration is recorded in the BelieversMeet-Staging migration ledger (Supabase version `20261213183519`) and its activity table is private with RLS enabled and no direct browser-role grants. Runtime metadata and RPC smoke checks passed.
 - [ ] Submit an approved public-church connection form with the required informed-consent checkbox; verify that eligible new-believer and prayer-guidance requests follow the existing route to appointed Pastors/Deacons and retain Church Admin oversight.
 - [ ] Confirm the follow-up overview only returns the signed-in Pastor/Deacon's own assignments, in the same approved church, while the source request still has `consent_given = true`.
 - [ ] Verify a leader cannot view or update another leader's assignment, a different church's assignment, an unassigned request, a closed assignment or an unauthorised request category.
