@@ -23,6 +23,24 @@ function setSuperAdminAccessState(state, label) {
     badge.textContent = label;
 }
 
+async function logoutSuperAdmin(event) {
+    if (event) event.preventDefault();
+    const button = event?.currentTarget || document.getElementById('super-admin-logout-button');
+    if (button) button.disabled = true;
+
+    try {
+        const client = window.sbClient || window.supabaseClient;
+        if (!client?.auth) throw new Error('The sign-in service is unavailable.');
+        const { error } = await client.auth.signOut();
+        if (error) throw error;
+        window.location.replace('login.html');
+    } catch (error) {
+        console.error('Super Admin sign-out failed:', error);
+        showNotification(error?.message || 'Unable to log out. Please try again.', 'error');
+        if (button) button.disabled = false;
+    }
+}
+
 
 async function initSuperAdmin() {
     setSuperAdminAccessState("checking", "Verifying Super Admin access…");
@@ -544,77 +562,171 @@ async function loadSuperAdminRoleAudit() {
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
     }
 }
+function getViolationStatusPresentation(status) {
+    const styles = {
+        pending: { label: 'Pending', chip: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' },
+        reviewed: { label: 'Reviewed', chip: 'bg-blue-100 text-blue-800', dot: 'bg-blue-500' },
+        actioned: { label: 'Actioned', chip: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500' },
+        dismissed: { label: 'Dismissed', chip: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' }
+    };
+    return styles[status] || styles.pending;
+}
+
+function getSafeViolationProofUrl(value) {
+    if (!value || typeof value !== 'string') return '';
+    try {
+        const url = new URL(value, window.location.origin);
+        return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+    } catch (_) {
+        return '';
+    }
+}
+
 async function loadViolationReports() {
     const container = document.getElementById('violations-list-container');
     const tableTbody = document.getElementById('violations-table-tbody');
-    
-    if (container) container.innerHTML = `<div class="text-center py-6 text-gray-500 italic">Loading violation reports...</div>`;
-    if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500 italic">Loading violation reports table...</td></tr>`;
+
+    if (container) {
+        container.innerHTML = '<div class="py-6 text-center text-sm text-slate-500"><i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>Loading recent reports…</div>';
+    }
+    if (tableTbody) {
+        tableTbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500">Loading violation report register…</td></tr>';
+    }
 
     try {
-        const { data: violations, error } = await window.sbClient
-            .rpc('super_admin_list_violation_reports');
-
+        const { data, error } = await window.sbClient.rpc('super_admin_list_violation_reports');
         if (error) throw error;
 
-        if (!violations || violations.length === 0) {
-            if (container) container.innerHTML = `<div class="text-center py-8 text-gray-500 italic bg-gray-50 rounded-xl border border-dashed border-gray-200">No violation reports found. Platform is fully compliant.</div>`;
-            if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500 italic">No violation reports found.</td></tr>`;
-            return;
+        const violations = Array.isArray(data) ? data : [];
+        const pendingCount = violations.filter(item => (item.status || 'pending') === 'pending').length;
+        const actionedCount = violations.filter(item => item.status === 'actioned').length;
+
+        if (container) {
+            if (!violations.length) {
+                container.innerHTML = `
+                    <div class="bm-violation-empty-state">
+                        <span class="bm-violation-empty-icon"><i class="fas fa-shield-heart" aria-hidden="true"></i></span>
+                        <strong>No violation reports submitted</strong>
+                        <span>There are no reports in the moderation queue at the moment.</span>
+                    </div>`;
+            } else {
+                const recent = violations.slice(0, 4);
+                container.innerHTML = `
+                    <div class="bm-violation-summary-stats">
+                        <div><span>Total reports</span><strong>${violations.length}</strong></div>
+                        <div><span>Awaiting review</span><strong>${pendingCount}</strong></div>
+                        <div><span>Actioned</span><strong>${actionedCount}</strong></div>
+                    </div>
+                    <div class="bm-violation-summary-list">
+                        ${recent.map(item => {
+                            const id = escapeHTML(item.id || '');
+                            const offender = item.offender_name || item.offender_email || 'Unknown account';
+                            const reporter = item.reporter_name || item.reporter_email || 'Anonymous / system';
+                            const status = getViolationStatusPresentation(item.status || 'pending');
+                            const reason = item.reason || 'No reason supplied';
+                            return `
+                                <article class="bm-violation-summary-card">
+                                    <div class="bm-violation-summary-meta">
+                                        <span class="bm-violation-status-pill ${status.chip}">${status.label}</span>
+                                        <time>${escapeHTML(formatSuperAdminDateTime(item.created_at))}</time>
+                                    </div>
+                                    <strong>${escapeHTML(offender)}</strong>
+                                    <p>${escapeHTML(reason)}</p>
+                                    <div class="bm-violation-summary-footer">
+                                        <span>Reported by ${escapeHTML(reporter)}</span>
+                                        <a href="#violation-row-${id}">View report <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                                    </div>
+                                </article>`;
+                        }).join('')}
+                    </div>
+                    <a class="bm-violation-open-register" href="#super-admin-moderation-section">
+                        Open full report register <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </a>`;
+            }
         }
 
         if (tableTbody) {
-            tableTbody.innerHTML = violations.map(v => {
-                const reportedName = v.offender_name || v.offender_email || 'Unknown User';
-                const reporterName = v.reporter_name || v.reporter_email || 'Anonymous / System';
-                const isBlocked = v.offender_is_blocked === true;
-                const statusColor = (v.status || 'pending') === 'pending' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
-                const proofHtml = v.proof_url ? `<a href="${escapeHTML(v.proof_url)}" target="_blank" class="text-indigo-600 hover:text-indigo-900 font-semibold underline flex items-center gap-1">View Proof</a>` : `<span class="text-gray-400 italic">None</span>`;
+            if (!violations.length) {
+                tableTbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500">No violation reports have been submitted.</td></tr>';
+            } else {
+                const allowedStatuses = ['pending', 'reviewed', 'actioned', 'dismissed'];
+                tableTbody.innerHTML = violations.map(item => {
+                    const id = escapeHTML(item.id || '');
+                    const reportedUserId = escapeHTML(item.reported_user_id || '');
+                    const reportedName = item.offender_name || item.offender_email || 'Unknown account';
+                    const reporterName = item.reporter_name || item.reporter_email || 'Anonymous / system';
+                    const isBlocked = item.offender_is_blocked === true;
+                    const statusValue = allowedStatuses.includes(item.status) ? item.status : 'pending';
+                    const status = getViolationStatusPresentation(statusValue);
+                    const proofUrl = getSafeViolationProofUrl(item.proof_url);
+                    const proofHtml = proofUrl
+                        ? `<a href="${escapeHTML(proofUrl)}" target="_blank" rel="noopener noreferrer" class="bm-violation-proof-link"><i class="fas fa-paperclip" aria-hidden="true"></i> View proof</a>`
+                        : '<span class="text-xs text-slate-400">No proof attached</span>';
+                    const statusOptions = allowedStatuses.map(value => {
+                        const selected = value === statusValue ? ' selected' : '';
+                        return `<option value="${value}"${selected}>${getViolationStatusPresentation(value).label}</option>`;
+                    }).join('');
+                    const accountAction = item.reported_user_id
+                        ? (isBlocked
+                            ? `<button type="button" onclick="toggleBlockUser('${reportedUserId}', false)" class="bm-violation-unblock-button"><i class="fas fa-unlock" aria-hidden="true"></i> Unblock</button>`
+                            : `<button type="button" onclick="toggleBlockUser('${reportedUserId}', true)" class="bm-violation-block-button"><i class="fas fa-ban" aria-hidden="true"></i> Block account</button>`)
+                        : '<span class="text-xs text-slate-400">Account unavailable</span>';
 
-                return `
-                    <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500">${new Date(v.created_at).toLocaleDateString()}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${escapeHTML(reporterName)}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-600">${escapeHTML(reportedName)}</td>
-                        <td class="px-6 py-4 text-sm text-gray-700">
-                            <div class="font-semibold">${escapeHTML(v.reason)}</div>
-                            ${v.details ? `<div class="text-xs text-gray-500 truncate max-w-xs">${escapeHTML(v.details)}</div>` : ''}
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm">${proofHtml}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2.5 py-1 inline-flex text-xs font-bold rounded-full ${statusColor}">${escapeHTML((v.status || 'pending').toUpperCase())}</span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <div class="flex items-center justify-end space-x-2">
-                                <button onclick="updateViolationStatus('${v.id}', 'reviewed')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-2.5 py-1.5 rounded-lg font-medium">Review</button>
-                                ${v.reported_user_id ? (isBlocked ?
-                                    `<button onclick="toggleBlockUser('${v.reported_user_id}', false)" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg font-semibold">Unblock</button>` :
-                                    `<button onclick="toggleBlockUser('${v.reported_user_id}', true)" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded-lg font-semibold">Block</button>`
-                                ) : `<span class="text-gray-400 text-xs italic">Account no longer available</span>`}
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
+                    return `
+                        <tr id="violation-row-${id}" class="bm-violation-table-row">
+                            <td class="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">${escapeHTML(formatSuperAdminDateTime(item.created_at))}</td>
+                            <td class="px-5 py-4 text-sm font-medium text-slate-800">${escapeHTML(reporterName)}</td>
+                            <td class="px-5 py-4 text-sm font-semibold text-slate-900">${escapeHTML(reportedName)}</td>
+                            <td class="px-5 py-4 text-sm text-slate-700">
+                                <div class="font-semibold">${escapeHTML(item.reason || 'No reason supplied')}</div>
+                                ${item.details ? `<div class="mt-1 max-w-sm text-xs leading-5 text-slate-500">${escapeHTML(item.details)}</div>` : ''}
+                            </td>
+                            <td class="px-5 py-4 text-sm">${proofHtml}</td>
+                            <td class="px-5 py-4">
+                                <span class="bm-violation-status-pill ${status.chip}">${status.label}</span>
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="bm-violation-row-actions">
+                                    <label class="sr-only" for="violation-status-${id}">Report status for ${escapeHTML(reportedName)}</label>
+                                    <select id="violation-status-${id}" class="bm-violation-status-select" onchange="updateViolationStatus('${id}', this.value)">
+                                        ${statusOptions}
+                                    </select>
+                                    ${accountAction}
+                                </div>
+                            </td>
+                        </tr>`;
+                }).join('');
+            }
         }
-    } catch (err) {
-        console.error("Failed to load violations:", err);
-        if (container) container.innerHTML = `<div class="text-center py-6 text-red-500 text-sm">Failed to load violations: ${escapeHTML(err.message)}</div>`;
-        if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-red-500 font-semibold">Error loading violations: ${escapeHTML(err.message)}</td></tr>`;
+    } catch (error) {
+        console.error('Failed to load violation reports:', error);
+        if (container) {
+            container.innerHTML = `<div class="bm-violation-load-error"><strong>Could not load violation reports.</strong><span>${escapeHTML(error?.message || 'Please refresh and try again.')}</span></div>`;
+        }
+        if (tableTbody) {
+            tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-sm font-semibold text-rose-600">Could not load the report register: ${escapeHTML(error?.message || 'Please try again.')}</td></tr>`;
+        }
     }
 }
 
 async function updateViolationStatus(violationId, newStatus) {
+    const allowedStatuses = new Set(['pending', 'reviewed', 'actioned', 'dismissed']);
+    if (!violationId || !allowedStatuses.has(newStatus)) {
+        showNotification('Choose a valid violation report status.', 'error');
+        return;
+    }
     try {
         const { error } = await window.sbClient.rpc(
             'super_admin_update_violation_status',
             { p_violation_id: violationId, p_new_status: newStatus }
         );
         if (error) throw error;
-        showNotification("Violation report status updated.", "success");
+        showNotification(`Violation report marked ${getViolationStatusPresentation(newStatus).label.toLowerCase()}.`, 'success');
         await loadViolationReports();
+        await loadSuperAdminModerationAudit();
     } catch (err) {
-        showNotification("Failed to update status: " + err.message, "error");
+        showNotification('Failed to update status: ' + (err?.message || 'Please try again.'), 'error');
+        await loadViolationReports();
     }
 }
 
