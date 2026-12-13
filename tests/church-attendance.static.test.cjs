@@ -116,3 +116,14 @@ test('attendance is discoverable from authenticated ministry navigation', () => 
     assert.ok(nav.includes("label: 'Attendance & Check-In'"));
     assert.ok(nav.includes("icon: 'fa-clipboard-check'"));
 });
+
+
+test('How It Works describes the current recurring attendance and member check-in flow', () => {
+    const how = read('system-flow.html');
+    assert.ok(how.includes('Service and small-group attendance'));
+    assert.ok(how.includes('recurring services and small-group meetings'));
+    assert.ok(how.includes('session QR link during the check-in window'));
+    assert.ok(how.includes('Visitor totals are recorded anonymously'));
+    assert.ok(how.includes('event ticket admission remains separate'));
+    assert.ok(how.includes('href="attendance.html"'));
+});
