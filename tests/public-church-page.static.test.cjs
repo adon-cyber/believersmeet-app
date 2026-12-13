@@ -138,6 +138,14 @@ test('How It Works reflects current member, group, leadership, finance and platf
     'Finance role',
     'Official Announcements &amp; Church Bulletins',
     'accounting, journal, budgeting and multicurrency tools',
-    'join codes'
+    'join codes',
+    'Members of the same approved church are connected automatically',
+    'wait for the other member to accept',
+    'private file attachments',
+    'separate group-chat identity',
+    'How did you hear about BelieversMeet?',
+    'one-time email verification step',
+    'Terms, safety and community reports',
+    'protected audit history'
   ]) assert.ok(how.includes(phrase), 'How It Works should describe ' + phrase);
 });
