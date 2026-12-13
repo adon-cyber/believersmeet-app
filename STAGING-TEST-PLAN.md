@@ -114,3 +114,8 @@ For each tested change, record:
 - Rollback approach.
 
 A Staging release is ready for Production review only when required tests have actual recorded results, known defects are documented, and the owner explicitly approves the release. This checklist does not authorize Production deployment.
+
+- [ ] Super Admin uses its dedicated horizontal Dashboard / Administration / Logout navigation; the global workspace topbar/sidebar is not duplicated on this page.
+- [ ] Administration menu links to Billing, Church Approvals, Platform Users, Growth Insights, Official Announcements, Terms & Violation Reports and Audit History; Terms of Use and Privacy Notice open their published legal pages.
+- [ ] Terms & Violation Reports renders the recent report triage list and full table from the same allowlist-protected RPC; confirm pending, reviewed, actioned and dismissed status changes refresh both views.
+- [ ] Verify report proof links accept only HTTP(S) URLs, block/unblock actions require confirmation, and moderation actions appear in Super Admin Audit History.
