@@ -339,3 +339,28 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Applied the hardening migration successfully to BelieversMeet-Staging. Supabase recorded version `20261213183930` as `harden_attendance_group_scope`.
 - Verified both private helper functions remain SECURITY DEFINER with an empty search path and are not directly executable by authenticated or anonymous browser roles. The null-scope runtime smoke test passed.
 - Visitor check-in in the active product remains aggregate-only (no names or contact details stored in attendance). People who request contact are handled by the existing public church connection form, which requires informed consent. The archived alternative's optional visitor contact field is not active.
+
+
+## Latest Staging review — 13 December 2026
+
+### Super Admin navigation correction
+- Restored the dedicated Super Admin navigation on `super-admin.html`: Control Center/Dashboard, the platform **Administration** dropdown and its own Logout action. The Super Admin page no longer loads the general workspace sidebar.
+- Added the current governance destinations to that dropdown: Billing, Church Approvals, Platform Users, Growth & Referral Insights, Official Announcements, Terms & Violation Reports, Violation Register & Moderation, published Terms/Privacy pages and Audit History.
+- Other signed-in workspace pages retain one role-gated **Super Admin** entry in their normal Administration section. The duplicate Platform Administration sidebar section was removed.
+- The corrected navigation and complete regression suite passed GitHub Actions run **#608** on commit `6656e8353efb3af6e9f2bc6dfe50b0cb92410476` (322 tests, 0 failed).
+- Dedicated Preview branch `preview/growth-referral-chat-governance-20261213` was advanced to the tested source. Vercel refused a new deployment with HTTP 402, `api-deployments-free-per-day`; the READY deployment still serves the earlier commit `320fccc8852d7aa8d16ce3a8e4f1fc6c00c42d65`. Do not use that older URL as evidence of the restored navigation.
+
+### Notification delivery baseline audit
+- Staging currently has one in-app notification table and Realtime subscription. The authenticated role can read its own notifications and has a column-level grant to update only `is_read`; it has no direct INSERT permission. This is the correct direction for restricting notification creation to trusted server-side events.
+- The legacy browser `window.sendNotification(targetUserId, title, message)` helper tries to INSERT into `public.notifications` directly. That insert is denied by Staging permissions and is not a supported send path.
+- The live direct-message trigger function `public.create_notification_trigger()` currently runs as invoker, omits the table's required `title`, and catches its insert exception. Direct text, voice and attachment messages are inserted directly by the authenticated client, so this trigger needs a versioned server-side repair before direct-message delivery can be relied on.
+- The group-message trigger is a separate SECURITY DEFINER path. Its recipient scope must be tested against approved members and eligible group creators/leaders/admins before it is reused for additional delivery channels.
+- No notification preferences, private push-subscription store, email sender/dispatcher, digest scheduler, delivery outbox or retry-attempt tables were found in the current Staging schema/active Edge Functions.
+- The next implementation must retain one canonical in-app inbox, create events server-side, make push/email opt-in, keep subscription endpoints and provider secrets private, and use idempotent queued delivery with bounded retries. Do not create a second inbox or claim external delivery is enabled until the provider and scheduler are configured.
+
+### Current release boundary
+- PR #32 remains an open draft against Staging; it has not been merged.
+- Attendance and consent-aware visitor/member-care follow-up are present in source and applied to BelieversMeet-Staging, but their two-account/device and role-boundary browser acceptance remains open.
+- Public Church directory/search/map and revised How It Works source checks are in place; anonymous guest/mobile browser acceptance remains open.
+- Payment Sandbox lifecycle, real two-account chat/voice/file playback, video-call media checks, Leadership role routing, billing-date visuals and legal review remain release gates.
+- No Production code, database migration, Auth configuration, environment variable or deployment was changed in this review.
