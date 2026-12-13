@@ -59,6 +59,6 @@ test('notification links are kept same-origin and provider output does not log p
     assert.match(worker, /candidate\.origin === base\.origin/);
     assert.match(worker, /rawLink\.startsWith\("\/\/"\)/);
     assert.doesNotMatch(worker, /console\.(?:log|error)\([^)]*(?:email_address|endpoint|p256dh_key|auth_key|notification_message)/i);
-    assert.match(docs, /Do not log email addresses, endpoints, keys, payloads or notification content/);
+    assert.match(docs, /It does not log email addresses, endpoints, keys, payloads or notification content/);
     assert.match(docs, /default secret API key/i);
 });
