@@ -87,7 +87,13 @@ test('Settings saves email mode and digest time zone but does not request browse
     assert.match(controller, /rpc\('update_my_notification_preferences'/);
     assert.match(controller, /p_push_enabled: currentPushEnabled/);
     assert.match(controller, /p_timezone_name: timezoneName/);
-    assert.match(controller, /Email and browser-push delivery remain paused/);
-    assert.doesNotMatch(controller, /Notification\.requestPermission|PushManager|serviceWorker/);
+    assert.match(controller, /notification-push-config/);
+    assert.match(controller, /register_my_notification_push_device/);
+    assert.match(controller, /list_my_notification_push_devices/);
+    assert.match(controller, /revoke_my_notification_push_device/);
+    assert.match(controller, /PushManager/);
+    assert.match(controller, /serviceWorker/);
+    assert.match(controller, /Notification\.requestPermission/);
+    assert.match(controller, /Browser push permission is not requested while the Settings page loads/);
     assert.doesNotMatch(controller, /\.from\(['"]notification_push_subscriptions['"]\)/);
 });
