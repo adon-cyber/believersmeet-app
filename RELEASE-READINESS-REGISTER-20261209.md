@@ -373,8 +373,20 @@ The attendance and visitor/member-care items are planned work, not features curr
 - Post-migration read-only verification confirms no preference, device, outbox or attempt rows were retained. Authenticated/anon cannot directly read the private device table or insert outbox rows.
 - GitHub Actions run **#622** passed on commit `aadf4c1f0e580d1b1a9c9c58236ceca48dc4855a`: **330 tests passed, 0 failed**.
 - The five new public RPC wrappers are intentionally SECURITY DEFINER so they can operate on unexposed private tables. They are callable by authenticated only, each checks `auth.uid()`, uses an empty search path and derives ownership from the session. Supabase Security Advisor reports its generic authenticated SECURITY DEFINER warning for these wrappers; no anon execution is granted.
-- Still outstanding: email provider/sender-domain configuration, server dispatcher, scheduled digest runner, VAPID key pair, service-worker permission/subscription UX, delivery retry execution and two-account browser acceptance.
+- Still outstanding: email provider/sender-domain configuration, deployed Edge Function dispatcher, scheduled digest runner, VAPID key pair, service-worker permission/subscription UX, real provider delivery and two-account browser acceptance. The service-role-only database claim/settle and bounded retry controls are now implemented (see the next review entry).
 - Delivery is **not active**. Preferences and queued jobs are persisted, but no email or push is sent or claimed delivered until Staging provider configuration and worker acceptance pass.
+
+
+
+### Notification delivery worker claim/retry controls
+- Applied Staging migration **`20261213195405_notification_delivery_worker_claim_and_retry_controls`** and checked in the exact matching source file.
+- Added `public.claim_notification_delivery_batch`, a service-role-only SECURITY DEFINER RPC with pinned empty search path. It checks the JWT role claim, validates batch size, recovers five-minute stale leases, rechecks current preferences and eligible confirmed email/active device destinations, honors local digest windows, and claims rows using `FOR UPDATE SKIP LOCKED`.
+- The claim RPC returns private device endpoints and key material only to the service-role worker, never to browser roles. `anon` and `authenticated` execution are revoked.
+- Added `public.complete_notification_delivery`, also service-role-only and lock-token-bound. It records one attempt, rejects stale/duplicate completion, records safe provider/error metadata, and applies bounded exponential retry capped at six hours, moving jobs to failed at max attempts.
+- A rollback-only Staging worker test claimed one email and one push row, completed email as sent, push as retry, wrote two attempt records and rejected a replay with the old lock token. It verified `service_role` can claim and both `anon` and `authenticated` cannot. No outbox/attempt rows were retained after rollback.
+- GitHub Actions run **#626** passed on commit `14d5217dc8712bfff2987011195d8d071402a406`: **333 tests passed, 0 failed**.
+- No provider request was made. Still required: a deployed Edge Function worker, email provider/sender credentials, VAPID keys, browser service-worker permission/device UX, cron/scheduler invocation, live retry/digest timing and two-account delivery acceptance.
+- External delivery remains disabled. Queued records are not delivered records; no email or browser push is claimed sent.
 
 ### Current release boundary
 - PR #32 remains an open draft against Staging; it has not been merged.
