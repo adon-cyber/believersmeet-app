@@ -403,8 +403,8 @@ The attendance and visitor/member-care items are planned work, not features curr
 - A rollback-only authenticated preference/queue smoke test saved the daily digest/Africa-Kampala selection, inserted a test notification, verified the resulting digest job remained queued when only push was offered to the worker, and rolled back all changes. Follow-up queries found zero retained test notifications, preferences or outbox rows.
 - Direct browser access to the private preference, device and outbox tables remains denied. The own-preferences/device RPCs are authenticated-only; worker claim/settle functions remain service-role-only.
 - The available Supabase connector does not expose the Edge Function secret store. A Vault secret-name query returned no matching notification provider names, but this is not proof of Edge Function secret absence; verify the actual Edge Function secrets in the Staging Dashboard.
-- GitHub Actions run **#639** passed on commit `ad33076c3b5927294534fe12ccb5a9766255673b`: **340 tests passed, 0 failed**. This CI result validates source/static tests only; it does not replace live browser or provider acceptance.
-- The app Preview remains subject to the previously reported Vercel daily deployment cap; do not use an older READY Preview as evidence for the current branch.
+- GitHub Actions run **#642** passed on exact PR #32 head `a2c041f3e4dcb3980f3fa9251c16886363872e29`: **340 tests passed, 0 failed**. This CI result validates tracked JavaScript syntax and the static regression suite; it does not replace live browser or provider acceptance.
+- Advanced `preview/growth-referral-chat-governance-20261213` to the exact PR #32 head `a2c041f3e4dcb3980f3fa9251c16886363872e29` after CI passed. The app Preview remains subject to the Vercel daily deployment cap; do not use an older READY Preview as evidence for the current branch.
 
 
 ### Current release boundary
