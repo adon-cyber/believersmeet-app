@@ -15,7 +15,7 @@ test('Settings exposes explicit push opt-in and owner device controls', () => {
     assert.match(settings, /id="notification-push-enable"/);
     assert.match(settings, /id="notification-push-disable"/);
     assert.match(settings, /id="notification-push-devices"/);
-    assert.match(settings, /permission prompt and register this device|permission prompt/i);
+    assert.match(settings, /asks for browser permission only after you press Enable/i);
     assert.match(controller, /register_my_notification_push_device/);
     assert.match(controller, /list_my_notification_push_devices/);
     assert.match(controller, /revoke_my_notification_push_device/);
