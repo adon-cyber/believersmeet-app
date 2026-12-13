@@ -8,41 +8,46 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
-test('Super Admin uses the shared role-gated workspace navigation without a duplicate horizontal menu', () => {
+test('Super Admin retains its dedicated administration navigation instead of the general workspace sidebar', () => {
     const html = read('super-admin.html');
     const nav = read('js/workspace-nav.js');
 
-    assert.ok(html.includes('id="navbar"'));
-    assert.ok(html.includes('css/workspace-nav.css'));
-    assert.ok(html.includes('js/workspace-nav.js'));
-    assert.ok(!html.includes('aria-label="Super Admin navigation"'));
-    assert.ok(!html.includes('class="bm-super-admin-nav"'));
-    assert.ok(nav.includes('if (isPlatformAdmin)'));
-    assert.ok(nav.includes("label: 'Platform Administration'"));
-    assert.ok(nav.includes("label: 'Terms & Violation Reports'"));
-    assert.ok(nav.includes("label: 'Violation Register & Moderation'"));
-  });
+    assert.ok(html.includes('<nav class="bm-super-admin-nav"'));
+    assert.ok(html.includes('aria-label="Super Admin navigation"'));
+    assert.ok(html.includes('class="super-admin-nav-dropdown relative"'));
+    assert.ok(html.includes('Administration'));
+    assert.ok(html.includes('logoutSuperAdmin(event)'));
+    assert.ok(!html.includes('id="navbar"'));
+    assert.ok(!html.includes('js/workspace-nav.js'));
+    assert.ok(!html.includes('css/workspace-nav.css'));
 
-test('Platform Administration sidebar links to every real governance and reporting destination', () => {
-    const nav = read('js/workspace-nav.js');
-    for (const target of [
-        "super-admin.html",
-        "super-admin.html#super-admin-billing-section",
-        "super-admin.html#super-admin-churches-section",
-        "super-admin.html#super-admin-users-section",
-        "super-admin.html#signup-attribution-section",
-        "super-admin.html#super-admin-announcements-section",
-        "super-admin.html#terms-violation-reports-section",
-        "super-admin.html#super-admin-moderation-section",
-        "terms-of-use.html",
-        "privacy-notice.html",
-        "super-admin.html#super-admin-audit-section"
-    ]) {
-        assert.ok(nav.includes("href: '" + target + "'"), 'Platform Administration must link to ' + target);
-    }
     assert.ok(nav.includes('if (isPlatformAdmin)'));
-    assert.ok(nav.includes("label: 'Platform Administration'"));
-  });
+    assert.ok(nav.includes("label: 'Super Admin'"));
+    assert.ok(!nav.includes("label: 'Platform Administration'"));
+});
+
+test('Super Admin Administration dropdown links to all governance and reporting destinations', () => {
+    const html = read('super-admin.html');
+    const nav = read('js/workspace-nav.js');
+
+    for (const target of [
+        'href="#super-admin-billing-section"',
+        'href="#super-admin-churches-section"',
+        'href="#super-admin-users-section"',
+        'href="#signup-attribution-section"',
+        'href="#super-admin-announcements-section"',
+        'href="#terms-violation-reports-section"',
+        'href="#super-admin-moderation-section"',
+        'href="terms-of-use.html"',
+        'href="privacy-notice.html"',
+        'href="#super-admin-audit-section"'
+    ]) {
+        assert.ok(html.includes(target), 'Super Admin Administration dropdown must link to ' + target);
+    }
+
+    assert.ok(nav.includes("adminItems.push({ href: 'super-admin.html', label: 'Super Admin'"));
+    assert.ok(nav.includes('isPlatformAdmin'));
+});
 
 test('Terms and Violation Reports panel links to published legal documents and the full report register', () => {
     const html = read('super-admin.html');
