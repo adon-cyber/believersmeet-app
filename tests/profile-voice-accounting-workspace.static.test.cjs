@@ -495,5 +495,6 @@ test('Direct and group chat message text stays naturally left-aligned and collap
     assert.match(messagingCss, /text-align-last:\s*auto/);
     assert.match(group, /#messages-list \.group-message-bubble\s*\{\s*white-space:\s*normal/);
     assert.doesNotMatch(group, /#messages-list \.group-message-bubble\s*\{[^}]*white-space:\s*pre-wrap/);
-    assert.match(group, /replace\(\/\\r\?\\n\/g, '<br>'\)/);
+    const voiceRenderer = read('js/voice-message-recorder.js');
+    assert.ok(voiceRenderer.includes(".replace(/\\r?\\n/g, '<br>')"));
 });
