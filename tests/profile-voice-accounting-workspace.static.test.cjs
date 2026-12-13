@@ -333,6 +333,7 @@ test('Message replies are rendered and persisted for text, voice and file messag
 
 test('Super Admin can manage platform announcements with an audit reason and read role history', () => {
     const html = read('super-admin.html');
+    const nav = read('js/workspace-nav.js');
     const script = read('js/super-admin.js');
     const migration = read('supabase/migrations/20261212144638_secure_super_admin_announcement_management_and_audit.sql');
     const audienceFix = read('supabase/migrations/20261212144936_reject_null_super_admin_announcement_audiences.sql');
@@ -346,7 +347,7 @@ test('Super Admin can manage platform announcements with an audit reason and rea
     assert.match(html, /id="super-admin-moderation-audit-tbody"/);
     assert.match(html, /id="broadcast-announcement-id"/);
     assert.match(html, /id="broadcast-pinned"/);
-    assert.match(html, /#super-admin-audit-section/);
+    assert.ok(nav.includes('super-admin.html#super-admin-audit-section'));
 
     assert.match(script, /rpc\('super_admin_create_platform_announcement'/);
     assert.match(script, /rpc\('super_admin_update_platform_announcement'/);
