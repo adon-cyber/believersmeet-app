@@ -272,3 +272,28 @@ This section supersedes earlier status notes where the source state has changed.
 - Added direct Find a Church links to the homepage navigation and hero. Updated the public directory navigation and search labels to make discovery and location lookup clearer.
 - Added static regression checks and Staging manual acceptance items for this public journey.
 - No database migration is required for these static guidance/navigation changes. This review does not imply they are merged into Staging or deployed to Production.
+
+## Follow-up review — Public journey, church discovery and next feature sequence
+
+### Work completed on the review branch
+- The public guide `system-flow.html` has been rewritten to describe the current visitor, member, church-team and leadership journeys. It now explains direct/group messaging and message replies, private personal chat identities, one-to-one/group video calls, Pastor/Deacon/Finance roles, request routing, official announcements, event registration, giving and church finance tools.
+- Removed the outdated Singles Corner / Singles Meetup paragraph from How It Works so the public guide does not advertise a retired feature.
+- Added a direct **Find a Church** link to the homepage navigation and hero. The existing homepage Discover card remains in place as an additional entry point.
+- The public directory now labels the action clearly as **Find an Approved Church**, explains name and location/address filtering, and provides clearer public-page navigation. The directory remains the public page at `public-church.html`; selecting a church opens its public profile.
+- The public profile’s **Location & Map** card now explains that maps/directions use church-published address or coordinates. A map and Get Directions link appear only where those public location details are available; otherwise the page displays the missing-location message.
+- The new static tests cover the public directory entry point, location search, profile map/directions contract, and the updated How It Works content.
+- No database migration is required for these HTML, copy, navigation and test changes.
+
+### Automated verification
+- Code commit `5867d51f22513bcc309e57fc33a332d5ed679d80` passed GitHub Actions run [49144585170](https://github.com/adon-cyber/believersmeet-app/actions/runs/49144585170): tracked JavaScript syntax and the complete Node regression suite both succeeded.
+- The immediately preceding commit had a test-authoring regex issue; that test was replaced with literal-source assertions and the corrected code commit passed. The earlier failure is superseded.
+- This is automated source verification only. It does not replace anonymous browser testing of the directory and maps or real two-account acceptance of member workflows.
+
+### Product roadmap to continue
+1. **Church service and small-group attendance:** introduce recurring service/group sessions, rosters, manual and QR-assisted check-in, duplicate prevention, audited corrections, visitor attendance and church-scoped reports. Keep this separate from event ticket admission check-in.
+2. **Visitor and member-care lifecycle:** build on existing public connection/conversion requests and the Pastor/Deacon Leadership Inbox with consent-aware assignment, due dates, contact attempts, outcomes and a restricted follow-up timeline. Do not create a duplicate prayer/counselling inbox or bypass existing routing.
+3. **Notification delivery expansion:** extend the current in-app notification system with optional push/email preferences, digests, delivery status and retry handling.
+4. **Accounting workflow completion:** complete journals, budgets, multicurrency, reconciliation and FX valuation acceptance; do not start a second accounting foundation.
+5. **Release acceptance:** verify the public church search/map path, current PR #32 workflows, payment sandbox outcomes, role boundaries, billing dates, responsive layouts and legal-review status.
+
+The attendance and visitor/member-care items are planned work, not features currently available to members. Keep them out of public feature claims until implemented and tested.
