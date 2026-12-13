@@ -380,13 +380,21 @@ The attendance and visitor/member-care items are planned work, not features curr
 
 ### Notification delivery worker claim/retry controls
 - Applied Staging migration **`20261213195405_notification_delivery_worker_claim_and_retry_controls`** and checked in the exact matching source file.
-- Added `public.claim_notification_delivery_batch`, a service-role-only SECURITY DEFINER RPC with pinned empty search path. It checks the JWT role claim, validates batch size, recovers five-minute stale leases, rechecks current preferences and eligible confirmed email/active device destinations, honors local digest windows, and claims rows using `FOR UPDATE SKIP LOCKED`.
+- Added `public.claim_notification_delivery_batch`, a service-role-only SECURITY DEFINER RPC with pinned empty search path. Execution is granted only to `service_role`; it does not inspect JWT claims, so the newer Supabase non-JWT secret-key flow is supported. It validates batch size, recovers five-minute stale leases, rechecks current preferences and eligible confirmed email/active device destinations, honors local digest windows, and claims rows using `FOR UPDATE SKIP LOCKED`.
 - The claim RPC returns private device endpoints and key material only to the service-role worker, never to browser roles. `anon` and `authenticated` execution are revoked.
 - Added `public.complete_notification_delivery`, also service-role-only and lock-token-bound. It records one attempt, rejects stale/duplicate completion, records safe provider/error metadata, and applies bounded exponential retry capped at six hours, moving jobs to failed at max attempts.
 - A rollback-only Staging worker test claimed one email and one push row, completed email as sent, push as retry, wrote two attempt records and rejected a replay with the old lock token. It verified `service_role` can claim and both `anon` and `authenticated` cannot. No outbox/attempt rows were retained after rollback.
 - GitHub Actions run **#626** passed on commit `14d5217dc8712bfff2987011195d8d071402a406`: **333 tests passed, 0 failed**.
 - No provider request was made. Still required: a deployed Edge Function worker, email provider/sender credentials, VAPID keys, browser service-worker permission/device UX, cron/scheduler invocation, live retry/digest timing and two-account delivery acceptance.
 - External delivery remains disabled. Queued records are not delivered records; no email or browser push is claimed sent.
+
+- Applied Staging migration **`20261213195851_notification_worker_secret_key_compatibility`** to ensure the service-role-only RPCs work with the current Supabase secret API key model without relying on JWT claims. A rollback-only `SET ROLE service_role` test with no JWT claims successfully claimed/completed an email job; authenticated/anon execute remained false.
+- Applied Staging migration **`20261213200009_notification_worker_channel_selection_and_push_cleanup`**. The new channel-aware claim RPC accepts only provider-ready channels, leaving other channel jobs queued; a worker-only revoke RPC clears expired push endpoint and key material after permanent 404/410 responses.
+- A rollback-only channel test enabled both email and push, claimed only email, completed it as sent and confirmed push remained queued.
+- Deployed Staging Edge Function `notification-dispatch` version 1 (ACTIVE, `verify_jwt=false`) using `@supabase/server@1.10.0` with `auth: "secret"` and `web-push@4.0.0`. It supports Resend email and VAPID Web Push, batches digest notifications per user, uses generic lock-screen content, keeps links same-origin and checks channel configuration before claiming jobs.
+- GitHub Actions run **#637** passed on commit `368e666e9c8b70ad315f7ff0b0e3bbd665ab0c89`: **340 tests passed, 0 failed**.
+- No provider secrets were added, no scheduler was created and no provider HTTP requests were made. The function remains fail-closed and returns `not_configured` before claiming if neither channel is configured. Add the Staging Resend sender/API key, VAPID public/private keys and subject, app origin, then use Vault + pg_cron/pg_net to schedule the worker.
+
 
 ### Current release boundary
 - PR #32 remains an open draft against Staging; it has not been merged.
