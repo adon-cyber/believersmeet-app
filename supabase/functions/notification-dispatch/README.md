@@ -15,7 +15,7 @@ Configure these values in **BelieversMeet-Staging → Edge Functions → Secrets
 - `RESEND_API_KEY`: Resend API key for the Staging sender.
 - `NOTIFICATION_FROM_EMAIL`: verified sender identity, e.g. `BelieversMeet <notifications@your-verified-domain>`.
 - `NOTIFICATION_APP_BASE_URL`: HTTPS origin for the Staging app. The function only creates same-origin links.
-- `VAPID_PUBLIC_KEY`: Web Push VAPID public key; this value is later exposed to the signed-in browser through an authenticated preference/config RPC.
+- `VAPID_PUBLIC_KEY`: Web Push VAPID public key; the signed-in Settings page receives it from the separate `notification-push-config` Edge Function. Only this public value is returned.
 - `VAPID_PRIVATE_KEY`: Web Push VAPID private key; keep it server-side.
 - `VAPID_SUBJECT`: valid `mailto:` or HTTPS service contact for the VAPID application server.
 
@@ -34,17 +34,19 @@ The function checks configuration **before claiming jobs**. If email is not conf
 
 - The deployed `notification-dispatch` Edge Function is **ACTIVE, version 1**. Its deployed `index.ts` currently matches the checked-in source.
 - No notification job is registered in `cron.job`; the dispatcher is not scheduled.
-- The in-app inbox remains active and canonical. Settings can save email delivery preferences and a digest time zone. Browser push permission and device registration are not exposed in Settings yet.
-- Provider-secret presence must be checked directly in **BelieversMeet-Staging → Edge Functions → Secrets** before activation. A database/Vault inventory is not a substitute for checking the Edge Function secret store.
-- The VAPID public key does not yet have a browser-facing configuration path. Only the public key may be returned to a signed-in browser; the private key and Supabase secret API key must remain server-side.
+- The in-app inbox remains active and canonical. Settings saves email mode/time-zone preferences and now exposes explicit browser push enable/disable and owner-scoped device listing/removal controls.
+- The separate `notification-push-config` Edge Function is **ACTIVE, version 1, `verify_jwt=true`**. It validates the signed-in user and active/unblocked profile, then returns only `VAPID_PUBLIC_KEY`; it never returns or reads the VAPID private key.
+- The Settings page requests Notification permission only after the user presses **Enable**. If the public key is missing/invalid or the browser is unsupported, the button remains disabled and no permission prompt is shown.
+- `service-worker.js` displays generic lock-screen text and accepts only same-origin navigation paths. It does not display message bodies, prayer content or attachment details.
+- Provider-secret presence must be checked directly in **BelieversMeet-Staging → Edge Functions → Secrets** before activation. The available connector cannot inspect that secret store; a Vault inventory is not a substitute.
 
 ## Activation gate
 
 Before scheduling or enabling any external delivery:
 1. Configure and verify the Staging-only secrets above; verify the Resend sender domain and ensure the VAPID key pair is valid.
 2. Ensure the project's default Supabase secret API key exists and is used only by a trusted server-side caller in the `apikey` header, never in Vercel browser assets or frontend JavaScript.
-3. Add a narrowly scoped authenticated configuration path for the VAPID public key, plus Settings consent, service-worker subscription, device listing and device-revocation UX. Do not request browser permission before the user opts in.
-4. Run two-account/device Staging acceptance with a deliberately controlled test queue and confirm opt-out, unsubscribe, digest windows, expired devices, retry and duplicate-completion handling.
+3. The authenticated public-key endpoint, explicit Settings consent, service-worker subscription, device listing and device-revocation UX are implemented. Configure `VAPID_PUBLIC_KEY` to enable the browser control; do not request browser permission before the user opts in.
+4. Run two-account/device Staging acceptance with a deliberately controlled test queue and confirm permission denial, opt-out across devices, unsubscribe, digest windows, expired devices, retry and duplicate-completion handling.
 5. Enable/verify `pg_net` and schedule a Staging-only invocation that reads the Supabase secret key from Vault. Do not put the key directly in a committed SQL migration.
 6. Confirm the scheduler invokes only the ACTIVE Staging function, provider-ready channels are claimed selectively, and failed/unconfigured channels remain queued.
 
