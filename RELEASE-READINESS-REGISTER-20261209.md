@@ -253,3 +253,13 @@ This section supersedes earlier status notes where the source state has changed.
 4. **Accounting workflow completion:** journal, budget, multicurrency and reporting foundations are present. The remaining work is end-to-end acceptance and closing workflow gaps, not starting another disconnected accounting foundation.
 
 **Recommended next feature after this release candidate:** build the church service and small-group attendance module, with secure church-scoped sessions and reports, then connect attendance trends to consent-aware pastoral follow-up.
+
+
+## Follow-up review — 13 December 2026: direct voice-message access
+
+- Investigated the Inbox fallback text “Voice message unavailable for this account.” The client displays it when it cannot obtain a signed URL from the private `chat-voice-messages` bucket.
+- Staging records showed valid `BMVOICE1` message metadata and matching audio objects, so the recordings had uploaded successfully. The bucket was private and the direct-message access helper returned true for both conversation participants.
+- Root cause: authenticated users had EXECUTE on `private.can_access_chat_voice_direct_message(...)`, but no USAGE on the `private` schema. The Storage RLS policy therefore could not resolve its helper. A second missing permission was found while exercising the combined Storage policies: the private `can_manage_group_membership(uuid)` helper, referenced by the private group-chat photo policy, was not executable by authenticated users.
+- Added and applied Staging migrations `20261213173039_grant_authenticated_private_schema_usage_for_chat_storage` and `20261213173151_grant_authenticated_execute_group_membership_storage_helper`. These grants provide schema lookup and one scoped boolean authorization helper; they do not grant access to private tables and do not make the voice bucket public.
+- Verified with the `authenticated` database role that the recipient can read the exact voice object through the Storage RLS policy. The bucket remains private. Actual in-browser signed-URL generation and audio playback still require manual Preview acceptance.
+- Production was not accessed or changed. Source migration files and regression coverage are committed on the PR #32 review branch; they must not be treated as applied to Production.
