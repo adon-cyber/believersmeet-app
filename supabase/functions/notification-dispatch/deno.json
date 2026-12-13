@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "@supabase/server": "npm:@supabase/server@1.10.0",
+    "web-push": "npm:web-push@4.0.0"
+  },
+  "nodeModulesDir": "auto",
+  "compilerOptions": {
+    "strict": true
+  }
+}
