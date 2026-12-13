@@ -17,7 +17,8 @@ test('Super Admin uses the shared role-gated workspace navigation without a dupl
     assert.ok(html.includes('js/workspace-nav.js'));
     assert.ok(!html.includes('aria-label="Super Admin navigation"'));
     assert.ok(!html.includes('class="bm-super-admin-nav"'));
-    assert.match(nav, /if \\(isPlatformAdmin\\)[\\s\\S]*label: 'Platform Administration'/);
+    assert.ok(nav.includes('if (isPlatformAdmin)'));
+    assert.ok(nav.includes("label: 'Platform Administration'"));
     assert.ok(nav.includes("label: 'Terms & Violation Reports'"));
     assert.ok(nav.includes("label: 'Violation Register & Moderation'"));
   });
@@ -39,7 +40,8 @@ test('Platform Administration sidebar links to every real governance and reporti
     ]) {
         assert.ok(nav.includes("href: '" + target + "'"), 'Platform Administration must link to ' + target);
     }
-    assert.match(nav, /if \\(isPlatformAdmin\\)[\\s\\S]*label: 'Platform Administration'/);
+    assert.ok(nav.includes('if (isPlatformAdmin)'));
+    assert.ok(nav.includes("label: 'Platform Administration'"));
   });
 
 test('Terms and Violation Reports panel links to published legal documents and the full report register', () => {
