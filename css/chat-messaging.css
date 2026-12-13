@@ -138,8 +138,23 @@ body.bm-chat-page .bm-workspace-page-heading {
     border-radius: 1.1rem;
     font-size: .9rem;
     line-height: 1.6;
+    text-align: left;
+    white-space: normal;
     overflow-wrap: anywhere;
+    word-break: normal;
     box-shadow: 0 3px 10px rgba(15, 23, 42, .045);
+}
+
+/* The renderer uses <br> for intentional new lines. Collapse accidental
+   repeated spaces so words stay readable and bubbles size to their content. */
+.bm-message-text {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    text-align-last: auto;
+    overflow-wrap: anywhere;
+    word-break: normal;
 }
 
 .bm-chat-message-bubble--own {
