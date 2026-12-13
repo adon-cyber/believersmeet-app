@@ -27,10 +27,6 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_series (
     CONSTRAINT church_attendance_series_dates_chk CHECK (
         ends_on IS NULL OR ends_on >= starts_on
     ),
-    CONSTRAINT church_attendance_series_group_church_fk
-        FOREIGN KEY (group_id, church_id)
-        REFERENCES public.groups(id, church_id)
-        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX IF NOT EXISTS church_attendance_series_church_active_idx
@@ -57,10 +53,6 @@ CREATE TABLE IF NOT EXISTS private.church_attendance_sessions (
         OR (session_type = 'group' AND group_id IS NOT NULL)
     ),
     CONSTRAINT church_attendance_sessions_id_church_uk UNIQUE (id, church_id),
-    CONSTRAINT church_attendance_sessions_group_church_fk
-        FOREIGN KEY (group_id, church_id)
-        REFERENCES public.groups(id, church_id)
-        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS church_attendance_sessions_series_start_uidx
