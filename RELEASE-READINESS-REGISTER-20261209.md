@@ -307,3 +307,15 @@ The attendance and visitor/member-care items are planned work, not features curr
 - A read-only runtime smoke test invoked each RPC through invalid/unauthenticated parameters and confirmed expected authorization/validation failures rather than runtime compilation errors.
 - Event ticket admission remains separate. No `event_attendees`, event registration or ticket table is written by this module.
 - Browser acceptance is still required for real Church Admin/Pastor/Deacon/group leader/member accounts, time zones, QR expiry, duplicate check-in, correction audit, anonymous visitor totals and mobile layouts. This does not authorize Production migration or deployment.
+
+
+## Follow-up review — Consent-aware visitor/member-care workflow
+
+- Extended the existing `church_request_assignments` rows with a next follow-up date, last-contact timestamp and outcome. No duplicate request or inbox table was added.
+- Added a private `private.church_request_followup_log` and two authenticated RPCs: `get_my_leadership_followup_overview` and `record_my_leadership_followup`.
+- Follow-up is intentionally limited to assigned `new_believer` and `prayer_guidance` conversion requests with `consent_given = true`. The caller must remain an active, unblocked Pastor or Deacon and the assignment must belong to that caller in the same approved church.
+- Leadership Inbox now supports scheduling a follow-up, logging contact attempts, capturing an operational outcome, scheduling a meeting, referring to another leader, and completing or recording declined contact. Completion/declined states close and archive the existing assignment.
+- Private follow-up notes are capped at 500 characters and are intended only for operational outcomes. The UI explicitly warns users not to enter prayer/counselling details. Prayer requests and counselling appointments do not receive the new panel and keep their existing privacy rules.
+- Existing Church Admin handling of public church-membership requests remains unchanged. No change was made to public connection consent capture or Super Admin/Church Admin roles.
+- New static regression coverage: `tests/church-connection-followup.static.test.cjs`.
+- **Not yet applied to Staging or deployed in Preview** at the time of this entry. The migration must be validated, applied only to BelieversMeet-Staging, and followed by full CI and Preview verification.
