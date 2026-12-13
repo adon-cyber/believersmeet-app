@@ -107,10 +107,10 @@ test('admin prayer queue refreshes for the selected church through the moderatio
 test('homepage and How It Works make the public church directory easy to find', () => {
   const home = read('index.html');
   const how = read('system-flow.html');
-  assert.match(home, /href="public-church\\.html"/);
+  assert.ok(home.includes('href="public-church.html"'));
   assert.ok(home.includes('Find a Church'));
-  assert.match(how, /href="public-church\\.html"/);
-  assert.match(how, /id="find-a-church"/);
+  assert.ok(how.includes('href="public-church.html"'));
+  assert.ok(how.includes('id="find-a-church"'));
   assert.ok(how.includes('Open the profile’s “Location &amp; Map” section'));
   assert.ok(how.includes('Search by church or location'));
   assert.doesNotMatch(how, /Singles Corner|Singles Meetup/);
@@ -122,9 +122,10 @@ test('public directory explains name/location discovery and public map availabil
   assert.ok(publicChurchHtml.includes('aria-label="Search by church name"'));
   assert.ok(publicChurchHtml.includes('aria-label="Filter by church location or address"'));
   assert.ok(publicChurchHtml.includes('Church-published address or coordinates and directions'));
-  assert.match(publicChurchJs, /church\\.address, church\\.location/);
-  assert.match(publicChurchJs, /church\\.latitude[\\s\\S]*?church\\.longitude/);
-  assert.match(publicChurchJs, /getDirectionsBtn\\.href = 'https:\\/\\/www\\.google\\.com\\/maps\\/dir/);
+  assert.ok(publicChurchJs.includes('const addressParts = [church.address, church.location]'));
+  assert.ok(publicChurchJs.includes('church.latitude'));
+  assert.ok(publicChurchJs.includes('church.longitude'));
+  assert.ok(publicChurchJs.includes("getDirectionsBtn.href = 'https://www.google.com/maps/dir/?api=1&destination='"));
   assert.ok(publicChurchJs.includes('This church has not added its public address or map coordinates yet.'));
 });
 
