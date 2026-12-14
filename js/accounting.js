@@ -20,7 +20,9 @@
         journals: [],
         sourceEvents: [],
         errors: [],
-        permissions: {}
+        permissions: {},
+        permissionsLoaded: false,
+        permissionRefreshInProgress: false
     };
 
     const $ = (id) => document.getElementById(id);
@@ -171,6 +173,87 @@
 
     function hasPermission(permissionKey) {
         return state.permissions[permissionKey] === true;
+    }
+
+    async function fetchFinancialPermissionMap() {
+        if (!state.client || !state.churchId) {
+            throw new Error('Accounting permission verification requires an authenticated church context.');
+        }
+
+        const permissionResults = await Promise.all(
+            FINANCIAL_PERMISSION_KEYS.map(async (permissionKey) => {
+                const { data, error } = await state.client.rpc(
+                    'has_church_financial_permission',
+                    {
+                        p_church_id: state.churchId,
+                        p_permission_key: permissionKey
+                    }
+                );
+
+                if (error) {
+                    throw new Error(`Could not verify ${permissionKey}: ${error.message}`);
+                }
+
+                return [permissionKey, data === true];
+            })
+        );
+
+        return Object.fromEntries(permissionResults);
+    }
+
+    async function revalidatePermissionSnapshot() {
+        const refreshed = await fetchFinancialPermissionMap();
+        const changed = FINANCIAL_PERMISSION_KEYS.some(
+            (key) => refreshed[key] !== (state.permissions[key] === true)
+        );
+
+        if (changed || !Object.values(refreshed).some(Boolean)) {
+            // Feature modules hold their own permission snapshots. A full reload
+            // reinitializes every module against the latest server-authorized map.
+            window.location.reload();
+            return true;
+        }
+
+        return false;
+    }
+
+    async function refreshDashboard() {
+        const button = $('refresh-button');
+        if (button?.disabled) return;
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Checking access…';
+        }
+
+        try {
+            const reloaded = await revalidatePermissionSnapshot();
+            if (reloaded) return;
+            await loadDashboard();
+        } catch (error) {
+            console.error('Accounting permission revalidation failed:', error);
+            denyAccess('Your current Accounting permissions could not be re-verified. Reload the page or contact your Church Admin.');
+        }
+    }
+
+    async function handlePermissionVisibilityChange() {
+        if (document.visibilityState !== 'visible' ||
+            !state.client ||
+            !state.user ||
+            !state.churchId ||
+            !state.permissionsLoaded ||
+            state.permissionRefreshInProgress) {
+            return;
+        }
+
+        state.permissionRefreshInProgress = true;
+        try {
+            await revalidatePermissionSnapshot();
+        } catch (error) {
+            console.error('Accounting permissions could not be revalidated after returning to the page:', error);
+            denyAccess('Your current Accounting permissions could not be re-verified. Reload the page or contact your Church Admin.');
+        } finally {
+            state.permissionRefreshInProgress = false;
+        }
     }
 
     function applyResponsiveDashboardLayout() {
@@ -362,27 +445,8 @@
 
         // The database validates profile status, church approval, assignment,
         // role status and permission mapping. Any verification error fails closed.
-        const permissionResults = await Promise.all(
-            FINANCIAL_PERMISSION_KEYS.map(async (permissionKey) => {
-                const { data, error } = await state.client.rpc(
-                    'has_church_financial_permission',
-                    {
-                        p_church_id: state.churchId,
-                        p_permission_key: permissionKey
-                    }
-                );
-
-                if (error) {
-                    throw new Error(
-                        `Could not verify ${permissionKey}: ${error.message}`
-                    );
-                }
-
-                return [permissionKey, data === true];
-            })
-        );
-
-        state.permissions = Object.fromEntries(permissionResults);
+        state.permissions = await fetchFinancialPermissionMap();
+        state.permissionsLoaded = true;
 
         const hasAccountingAccess = Object.values(state.permissions).some(Boolean);
 
@@ -866,7 +930,8 @@
 
     async function init() {
         $('logout-button')?.addEventListener('click', logout);
-        $('refresh-button')?.addEventListener('click', loadDashboard);
+        $('refresh-button')?.addEventListener('click', refreshDashboard);
+        document.addEventListener('visibilitychange', handlePermissionVisibilityChange);
 
         try {
             const authorized = await authorizePage();
