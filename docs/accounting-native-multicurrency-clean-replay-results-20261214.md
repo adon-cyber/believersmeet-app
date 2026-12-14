@@ -66,7 +66,7 @@ The database foundation and clean-install replay are complete. The following rel
 
 - Run `node --test tests/*.test.cjs` and the tracked JavaScript syntax checks through GitHub Actions. The current CI workflow is filtered to PRs targeting `staging`; PR #35 is intentionally stacked on the multicurrency UI branch, so no GitHub Actions run was triggered for this head.
 - Deploy a fresh Vercel Preview and complete browser acceptance for Finance Administrator and Financial Approver setup/approval, journal posting/reversal, reconciliation and FX valuation. A fresh Preview has previously been blocked by the team's daily deployment quota.
-- Add/execute explicit RPC-level negative tests for rate self-approval, FX position concurrent posting and each valuation terminal state; source guards and the broader synthetic FX integration workflow have been verified in the separate Neon recovery project, but those focused automated negative tests are not all represented in the new SQL assertion file yet.
+- The exchange-rate self-approval negative test has now passed on a separate disposable Neon branch: one synthetic user held both manage and approve permissions, created a rate and was rejected by the actual approval RPC; the rate remained draft. Remaining focused runtime tests are concurrent-session FX position locking and each valuation terminal path (no-adjustment, cancel and reversal).
 - Prepare and separately approve a Staging rollout with backup, verification and rollback steps.
 
 ## Environment protection
