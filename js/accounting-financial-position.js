@@ -27,7 +27,6 @@
         fundWarning: null
     };
 
-    const EPSILON = 0.000001;
     const ALL_HISTORY_START = '0001-01-01';
 
     function escapeHtml(value) {
@@ -113,15 +112,29 @@
         if (exportButton) exportButton.disabled = busy || !state.report;
     }
 
+    function amountUnits(value) {
+        if (!state.currencyMeta || !state.functionalCurrency) {
+            throw new Error('ISO currency precision metadata is unavailable for the Financial Position calculation.');
+        }
+        return state.currencyMeta.minorUnits(String(value ?? '0'), state.functionalCurrency);
+    }
+
+    function amountText(units) {
+        return state.currencyMeta.amountFromMinorUnits(units, state.functionalCurrency);
+    }
+
     function signedBalance(row, accountType) {
-        const debit = Number(row.closing_debit || 0);
-        const credit = Number(row.closing_credit || 0);
-        if (accountType === 'asset' || accountType === 'expense') return debit - credit;
-        return credit - debit;
+        const debit = amountUnits(row.closing_debit);
+        const credit = amountUnits(row.closing_credit);
+        const units = accountType === 'asset' || accountType === 'expense'
+            ? debit - credit
+            : credit - debit;
+        return amountText(units);
     }
 
     function sum(rows) {
-        return rows.reduce((total, row) => total + row.balance, 0);
+        const units = rows.reduce((total, row) => total + amountUnits(row.balance), 0n);
+        return amountText(units);
     }
 
     function accountPath(accountId) {
@@ -149,7 +162,7 @@
                 balance: signedBalance(row, type),
                 path: accountPath(row.account_id)
             }))
-            .filter((row) => Math.abs(row.balance) > EPSILON)
+            .filter((row) => amountUnits(row.balance) !== 0n)
             .sort((a, b) => String(a.account_code || '').localeCompare(String(b.account_code || '')));
 
         const assets = mapRows('asset');
@@ -163,13 +176,15 @@
         const recordedNetAssets = sum(netAssetAccounts);
         const unclosedIncome = sum(incomeAccounts);
         const unclosedExpenditure = sum(expenseAccounts);
-        const unclosedOperatingResult = unclosedIncome - unclosedExpenditure;
-        const totalNetAssets = recordedNetAssets + unclosedOperatingResult;
-        const liabilitiesAndNetAssets = totalLiabilities + totalNetAssets;
-        const difference = totalAssets - liabilitiesAndNetAssets;
+        const unclosedOperatingUnits = amountUnits(unclosedIncome) - amountUnits(unclosedExpenditure);
+        const unclosedOperatingResult = amountText(unclosedOperatingUnits);
+        const totalNetAssets = amountText(amountUnits(recordedNetAssets) + unclosedOperatingUnits);
+        const liabilitiesAndNetAssets = amountText(amountUnits(totalLiabilities) + amountUnits(totalNetAssets));
+        const differenceUnits = amountUnits(totalAssets) - amountUnits(liabilitiesAndNetAssets);
+        const difference = amountText(differenceUnits);
         const totalRow = state.rows.find((row) => row.row_kind === 'total') || null;
         const trialBalanceBalanced = totalRow?.is_balanced === true;
-        const statementBalanced = Math.abs(difference) <= EPSILON;
+        const statementBalanced = differenceUnits === 0n;
 
         return {
             assets,
@@ -223,7 +238,7 @@
         renderAccountRows('financial-position-liability-rows', report.liabilities, 'No liability balances at this date.');
 
         const netRows = report.netAssetAccounts.slice();
-        if (Math.abs(report.unclosedOperatingResult) > EPSILON) {
+        if (amountUnits(report.unclosedOperatingResult) !== 0n) {
             netRows.push({
                 account_code: '—',
                 account_name: 'Unclosed operating results (income less expenditure)',
@@ -413,7 +428,7 @@
         append('Assets', state.report.assets);
         append('Liabilities', state.report.liabilities);
         append('Net assets', state.report.netAssetAccounts);
-        if (Math.abs(state.report.unclosedOperatingResult) > EPSILON) {
+        if (amountUnits(state.report.unclosedOperatingResult) !== 0n) {
             append('Unclosed operating results', [{
                 account_code: '',
                 account_name: 'Income less expenditure not transferred through a formal closing journal',
