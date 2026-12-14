@@ -7,7 +7,9 @@
 
 ## 1. Scope and safety
 
-**Latest CI evidence:** GitHub Actions run #779 on the current head `f2943a52c708630611e9273c60e384c4f81f70f0` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new Accounting acceptance checks. A subsequent documentation-only head commit was also checked by GitHub Actions run #770 (push), with the same **379/379** result.
+The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
+
+**Latest CI evidence:** GitHub Actions run #789 on head `ac0d983fdc5698663eaf2286970fce45706930ff` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **380/380 (0 failed)**, including all 13 new Accounting acceptance checks.
 
 **Disposable database behavior test:** A child branch `bm-permissions-audit-acceptance-20261214` was created from the separate Neon clean replay branch. A test-only copy of both migration files was applied there with only the execution-role preflight/owner target adapted from `postgres` to `neondb_owner` (the committed migration files were not changed). The trigger behavior test then confirmed that creator and submitter were each denied for `approved`, `returned` and `rejected` transitions, while an independent reviewer completed all three transitions. Synthetic auth users, church and budgets were removed within the test block. Follow-up inspection confirmed the child has the guard function/trigger and corrected role description, zero synthetic test rows remain, and the parent `bm-accounting-final-replay` still has no guard function/trigger or role-description change.
 
@@ -167,5 +169,5 @@ A role catalogue query after the metadata migration showed Finance Administrator
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map, restoring authorized administration controls.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 13 source-contract and syntax tests covering permission boundaries, module-to-dashboard permission completeness, maker-checker workflows, role-description consistency and period controls.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 13 source-contract and syntax tests covering permission boundaries, all module permission literals in the dashboard permission map, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
