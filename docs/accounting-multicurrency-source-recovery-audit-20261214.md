@@ -255,3 +255,23 @@ This means the tracked feature-gate and audit-action source should remain intact
 ### Branch activity status
 
 Only the new isolated remote recovery branch received the audit and reference snapshot files. No local worktree or existing user branch was modified. There is not yet a PR, merge, deployment or executable recovery migration.
+
+
+## Existing Neon test branches and Staging data evidence
+
+Read-only inspection found the user-created Neon project `BelieversMeet-SQL-Compile-20261126` and its existing branches. No Neon branch was modified.
+
+- The `bm-multicurrency-recovery-compile3-20261214` branch matches Staging exactly for all six native multicurrency tables, including columns, constraints, indexes, triggers, forced-RLS flags and policies.
+- Normalized function-body comparisons also match Staging for 28 important currency, FX, valuation, native journal and guard functions.
+- It remains an incomplete Staging replica: three live journal functions are absent (`accounting_submit_journal`, `accounting_approve_journal`, `accounting_update_draft_journal`), and four base accounting tables differ in columns/defaults/nullability, constraints/indexes/triggers and RLS/policies.
+- The separate `bm-multicurrency-backfill-test-20261214` branch contains a small legacy fixture (1 church, 1 settings row, 1 asset account, 2 posted journals and 2 journal lines, no funds). It is not a full Staging baseline; notably its journal-line `fund_id` is nullable whereas Staging enforces NOT NULL.
+
+Read-only Staging data profiling found:
+- 2 Accounting settings rows, both functional currency UGX; 3 church-currency rows (2 UGX, 1 USD).
+- 74 ledger accounts, all denominated UGX; 2 marked monetary. No account denomination differs from its church functional currency.
+- 20 journal lines: 18 `functional_identity` and 2 `reversal_snapshot`.
+- All 20 lines match their linked account currency and legacy debit/credit values; functional identity rows use 1:1 rate, identity rate basis and journal-date effective date.
+- No non-null transaction-currency fields, FX position snapshots, FX account mappings, FX positions, or FX valuation runs/items.
+- Three UGX/USD spot-rate records (2 approved, 1 draft); the feature gate remains disabled for all observed churches.
+
+This evidence supports a carefully classified functional-identity legacy backfill design. It does not replace testing against a complete baseline or prove the original migration text/backfill order.
