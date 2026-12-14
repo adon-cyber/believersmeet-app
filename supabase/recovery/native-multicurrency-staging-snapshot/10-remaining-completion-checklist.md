@@ -68,7 +68,7 @@ The initializer correction from `15g-accounting-initialization-system-account-bo
 
 ### 3. Complete automated SQL and integration tests
 - [x] Verify synthetic functional-identity and exact reversal-snapshot backfill on the recovery project; add schema/security assertions for clean replay.
-- [ ] Execute an RPC-level negative test proving a rate creator with both permissions cannot self-approve; the server guard and migration-source assertion are present.
+- [x] Execute an RPC-level negative test proving a rate creator with both manage and approve permissions cannot self-approve; the actual RPC rejected the same-user attempt and left the rate in draft on a disposable Neon test branch.
 - [ ] Add/execute a focused automated correction/revision-history regression test.
 - [x] Verify synthetic foreign inflow, moving-average outflow, realized FX gain, position versioning and exact reversal in the recovery project; a dedicated concurrent-session stress test remains outstanding.
 - [ ] Add dedicated automated coverage for every valuation terminal path (posted/no-adjustment/cancel/reversal); the successful synthetic prepare/calculate/submit/independent-approve/post path is recorded in the integration evidence.
@@ -76,11 +76,11 @@ The initializer correction from `15g-accounting-initialization-system-account-bo
 - [x] Use separate disposable Neon recovery/replay projects; no Staging or Production financial rows were written.
 
 ### 4. Run repository regression and CI
-- [ ] Run `node --test tests/*.test.cjs` in LF-normalized checkout.
-- [ ] Run syntax checks for every tracked JavaScript file.
+- [x] Run `node --test tests/*.test.cjs` in LF-normalized checkout — all 360 tests passed.
+- [x] Run syntax checks for every tracked JavaScript file.
 - [x] Add the source regression test under `tests/*.test.cjs` and the SQL structural/security test under `supabase/tests/`.
-- [ ] Trigger GitHub Actions for the latest PR #35 commit; the prior recovery head had no workflow run.
-- [ ] Re-verify Vercel Preview when the build-rate-limit condition clears; previous status reported `build-rate-limit`.
+- [x] Trigger GitHub Actions for the latest PR #35 commit — `javascript-syntax` succeeded, including the repository Node regression suite.
+- [ ] Re-verify Vercel Preview from an eligible `preview/*` branch when the limit clears. The project currently ignores all `work/*` branch deployments and the latest GitHub Vercel status reports `build-rate-limit`.
 - [ ] Manually test Finance Administrator and Financial Approver flows in Preview.
 
 ### 5. Staging release and Production decision
