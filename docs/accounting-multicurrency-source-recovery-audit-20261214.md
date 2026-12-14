@@ -297,3 +297,10 @@ A new reference file, `09-existing-accounting-security-and-catalog-diff.md`, rec
 ## Current recovery status after this pass
 
 The audit, table/function snapshots, branch assessments, backfill design, base-table security inventory and tracked-source comparisons are preserved in draft PR #35. No SQL was applied to Staging or any Neon branch; no feature gate was changed. PR #35 remains a draft stacked on PR #34.
+
+
+## Neon compile project default branch check
+
+The existing compile3 and backfill-test branches descend from a default Neon branch named `production` inside the separate Neon SQL-Compile project. A read-only check found zero public tables, routines or policies on that default branch. This branch is not the Supabase Production project. It is an empty branch within the disposable Neon compile project and cannot serve as a clean Accounting baseline without replaying the full tracked foundation first.
+
+No objects or data were created or changed on that branch.
