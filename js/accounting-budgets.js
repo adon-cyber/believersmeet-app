@@ -326,9 +326,7 @@
     function budgetTotalForLine(lineId) {
         const allocations = state.allocations.filter((allocation) => allocation.budget_line_id === lineId);
         const currency = state.selectedBudget?.functional_currency;
-        if (!state.currencyMeta || !currency) {
-            return allocations.reduce((sum, allocation) => sum + Number(allocation.budgeted_amount || 0), 0);
-        }
+        if (!state.currencyMeta || !currency) return null;
         const totalUnits = allocations.reduce((sum, allocation) => (
             sum + state.currencyMeta.minorUnits(String(allocation.budgeted_amount ?? '0'), currency)
         ), 0n);
@@ -337,7 +335,7 @@
 
     function budgetTotalForBudget() {
         const currency = state.selectedBudget?.functional_currency;
-        if (!state.currencyMeta || !currency) return 0;
+        if (!state.currencyMeta || !currency) return null;
         const units = state.lines.reduce((sum, line) => (
             sum + state.currencyMeta.minorUnits(budgetTotalForLine(line.id), currency)
         ), 0n);
