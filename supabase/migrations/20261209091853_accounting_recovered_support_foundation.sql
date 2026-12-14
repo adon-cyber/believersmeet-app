@@ -309,6 +309,13 @@ $function$
 ALTER FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() FROM PUBLIC, anon, authenticated, service_role;
 
+-- The recovered reconciliation-match foreign key scopes journal lines by
+-- church. Add the corresponding composite candidate key explicitly; the
+-- original journal line primary key is globally unique on id but PostgreSQL
+-- requires a key matching the referenced (church_id,id) column list.
+ALTER TABLE public.accounting_journal_lines
+    ADD CONSTRAINT accounting_journal_lines_church_id_id_uk UNIQUE (church_id,id);
+
 -- Constraints, indexes, forced RLS, scoped read policies, deny-by-default
 -- table grants and immutable/audit triggers for the recovered tables.
 ALTER TABLE public.accounting_event_ticket_accounting_snapshots ADD CONSTRAINT "accounting_event_ticket_accounting_snapshots_pkey" PRIMARY KEY (transaction_id);
