@@ -15,6 +15,19 @@ const nativeWorkflowMigration = 'supabase/migrations/20261209091856_accounting_n
 const reconciliationMigration = 'supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql';
 const budgetGuardMigration = 'supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql';
 
+test('dashboard revalidates permission snapshots after refresh and when the tab becomes visible', () => {
+    const dashboard = read('js/accounting.js');
+    assert.match(dashboard, /async function fetchFinancialPermissionMap\(\)/);
+    assert.match(dashboard, /async function revalidatePermissionSnapshot\(\)/);
+    assert.match(dashboard, /const changed = FINANCIAL_PERMISSION_KEYS\.some/);
+    assert.match(dashboard, /window\.location\.reload\(\)/);
+    assert.ok(dashboard.includes("document.addEventListener('visibilitychange', handlePermissionVisibilityChange)"));
+    assert.ok(dashboard.includes("$('refresh-button')?.addEventListener('click', refreshDashboard)"));
+    assert.match(dashboard, /permissionsLoaded:\s*false/);
+    assert.match(dashboard, /permissionRefreshInProgress:\s*false/);
+    assert.match(dashboard, /Your current Accounting permissions could not be re-verified/);
+});
+
 test('financial permission evaluation is church-scoped and unions only active role assignments', () => {
     const sql = read(roleMigration);
     const start = sql.indexOf('CREATE FUNCTION public.has_church_financial_permission');
