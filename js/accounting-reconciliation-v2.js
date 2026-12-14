@@ -68,15 +68,15 @@
 
     function parseCurrencyAmount(value, fieldName, currency, allowZero = true) {
         if (!state.currencyMeta) throw new Error('ISO minor-unit precision metadata is unavailable.');
-        return state.currencyMeta.parseAmount(value, currency, fieldName, allowZero);
+        return state.currencyMeta.parseAmountText(value, currency, fieldName, allowZero);
     }
 
     function formatMoney(value, currency = state.currency) {
-        const amount = Number(value ?? 0);
-        if (!Number.isFinite(amount)) return '—';
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
         const code = String(currency || '').trim().toUpperCase();
-        if (/^[A-Z]{3}$/.test(code) && state.currencyMeta) return state.currencyMeta.format(amount, code);
-        return `${amount.toLocaleString()} ${code || '(currency unavailable)'}`;
+        if (/^[A-Z]{3}$/.test(code) && state.currencyMeta) return state.currencyMeta.format(String(value), code);
+        const amount = Number(value);
+        return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code || '(currency unavailable)'}` : '—';
     }
 
     function dateInputValue(date = new Date()) {
@@ -336,24 +336,37 @@
             <tr data-cash-index="${index}" class="border-t border-slate-800">
                 <td class="py-2"><input data-field="denomination" type="number" min="${step}" step="${step}" value="${escapeHtml(item.denomination)}" class="w-32 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
                 <td><input data-field="quantity" type="number" min="0" step="1" value="${escapeHtml(item.quantity)}" class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
-                <td class="text-right tabular-nums text-slate-300">${formatMoney(Number(item.denomination) * Number(item.quantity), code)}</td>
+                <td class="text-right tabular-nums text-slate-300">${formatMoney(state.currencyMeta.multiplyAmount(item.denomination || '0', Number(item.quantity) || 0, code), code)}</td>
                 <td class="text-right"><button type="button" data-action="remove-denomination" class="rounded px-2 py-1 text-xs text-rose-300 hover:bg-rose-950/30">Remove</button></td>
             </tr>`).join('');
         updateCashTotal();
     }
 
     function updateCashTotal() {
-        let total = 0;
-        state.cashItems.forEach((item) => { total += Number(item.denomination || 0) * Number(item.quantity || 0); });
         const selectedAccount = state.accounts.find((item) => item.id === $('rc-import-account')?.value);
         const code = selectedAccount?.currency || state.currency;
-        if ($('rc-cash-total')) $('rc-cash-total').textContent = code ? formatMoney(total, code) : '—';
-        return total;
+        if (!code || !state.currencyMeta) {
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = '—';
+            return '0';
+        }
+        try {
+            const totalUnits = state.cashItems.reduce((sum, item) => {
+                const quantity = Number(item.quantity || 0);
+                if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Cash quantities must be whole non-negative numbers.');
+                return sum + state.currencyMeta.minorUnits(item.denomination || '0', code) * BigInt(quantity);
+            }, 0n);
+            const total = state.currencyMeta.amountFromMinorUnits(totalUnits, code);
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = formatMoney(total, code);
+            return total;
+        } catch (_) {
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = '—';
+            return '0';
+        }
     }
 
     function resetCashItems() {
         // User-entered denomination rows avoid assuming one country's note/coin set.
-        state.cashItems = [{ denomination: 0, quantity: 0 }];
+        state.cashItems = [{ denomination: '0', quantity: '0' }];
         renderCashRows();
     }
 
@@ -513,10 +526,10 @@
         return rows.filter((item) => item.some((value) => String(value).trim() !== ''));
     }
 
-    function parseAmount(value, fieldName, currency = state.currency) {
+    function parseAmount(value, fieldName, currency = state.currency, allowZero = true) {
         const normalized = String(value ?? '').trim().replace(/,/g, '');
         if (!normalized) throw new Error(`${fieldName} is required.`);
-        return parseCurrencyAmount(normalized, fieldName, currency, true);
+        return parseCurrencyAmount(normalized, fieldName, currency, allowZero);
     }
 
     function parseStatementCsv(text, currency) {
@@ -624,8 +637,8 @@
 
         let lines = [];
         let cashDetails = null;
-        let openingBalance = 0;
-        let closingBalance = 0;
+        let openingBalance = '0';
+        let closingBalance = '0';
         let fileName = null;
         let sha256 = null;
         let type = 'cash_count';
@@ -638,7 +651,10 @@
             if (!items.length || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error('Each cash denomination must be a valid positive amount and each quantity a whole non-negative number.');
             }
-            closingBalance = items.reduce((sum, item) => sum + item.denomination * item.quantity, 0);
+            const closingUnits = items.reduce((sum, item) => (
+                sum + state.currencyMeta.minorUnits(item.denomination, currency) * BigInt(item.quantity)
+            ), 0n);
+            closingBalance = state.currencyMeta.amountFromMinorUnits(closingUnits, currency);
             cashDetails = { items, notes: $('rc-cash-notes').value.trim(), counted_at: new Date().toISOString() };
             type = 'cash_count';
         } else {
@@ -650,7 +666,7 @@
             lines = parseStatementCsv(csvText, currency);
             const alreadyHasOpening = lines.some((line) => line.is_opening_balance);
             const hasPrior = await hasCompletedReconciliation(accountId);
-            if (!hasPrior && openingBalance !== 0 && !alreadyHasOpening) {
+            if (!hasPrior && state.currencyMeta.minorUnits(openingBalance, currency) > 0n && !alreadyHasOpening) {
                 lines = lines.map((line) => ({ ...line, line_number: line.line_number + 1 }));
                 const openingDate = new Date(`${startDate}T00:00:00.000Z`);
                 openingDate.setUTCDate(openingDate.getUTCDate() - 1);
@@ -658,10 +674,10 @@
                     line_number: 1,
                     transaction_date: openingDate.toISOString().slice(0, 10),
                     value_date: null,
-                    direction: openingBalance > 0 ? 'credit' : 'debit',
+                    direction: state.currencyMeta.minorUnits(openingBalance, currency) > 0n ? 'credit' : 'debit',
                     description: 'Opening balance',
                     reference: 'OPENING',
-                    amount: Math.abs(openingBalance),
+                    amount: openingBalance,
                     running_balance: null,
                     source_line_key: 'OPENING_BALANCE',
                     is_opening_balance: true
@@ -1122,7 +1138,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 const index = Number(row?.dataset.cashIndex);
                 if (Number.isInteger(index) && state.cashItems[index]) {
                     const field = event.target.dataset.field;
-                    state.cashItems[index][field] = event.target.value === '' ? '' : Number(event.target.value);
+                    state.cashItems[index][field] = event.target.value;
                     renderCashRows();
                 }
             }
