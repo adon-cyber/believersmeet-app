@@ -219,7 +219,8 @@
 
     async function refreshDashboard() {
         const button = $('refresh-button');
-        if (button?.disabled) return;
+        if (button?.disabled || state.permissionRefreshInProgress) return;
+        state.permissionRefreshInProgress = true;
         if (button) {
             button.disabled = true;
             button.textContent = 'Checking access…';
@@ -232,6 +233,8 @@
         } catch (error) {
             console.error('Accounting permission revalidation failed:', error);
             denyAccess('Your current Accounting permissions could not be re-verified. Reload the page or contact your Church Admin.');
+        } finally {
+            state.permissionRefreshInProgress = false;
         }
     }
 
