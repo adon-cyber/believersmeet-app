@@ -179,6 +179,10 @@ test('Finance role descriptions match implemented workflows without changing per
 });
 
 test('period close and reopening use distinct permissions, reasons, independent user and audit rules', () => {
+    const roleGrants = read(nativeWorkflowMigration);
+    assert.ok(roleGrants.includes("('finance_administrator', 'accounting.periods.reopen'"));
+    assert.ok(roleGrants.includes("('financial_approver', 'accounting.periods.reopen'"));
+
     const sql = read(reconciliationMigration);
     const closeStart = sql.lastIndexOf('CREATE OR REPLACE FUNCTION public.accounting_close_period');
     const reopenStart = sql.lastIndexOf('CREATE OR REPLACE FUNCTION public.accounting_reopen_period');
