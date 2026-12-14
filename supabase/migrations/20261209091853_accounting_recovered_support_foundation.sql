@@ -51,7 +51,7 @@ BEGIN
           FROM pg_catalog.pg_constraint c
          WHERE c.conrelid = 'public.event_ticket_orders'::regclass
            AND c.contype IN ('p','u')
-           AND (SELECT pg_catalog.array_agg(a.attname ORDER BY k.ord)
+           AND (SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ord)
                   FROM pg_catalog.unnest(c.conkey) WITH ORDINALITY AS k(attnum,ord)
                   JOIN pg_catalog.pg_attribute a
                     ON a.attrelid = c.conrelid AND a.attnum = k.attnum) = ARRAY['church_id','id']::text[]
