@@ -315,7 +315,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_post_journal(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_post_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
