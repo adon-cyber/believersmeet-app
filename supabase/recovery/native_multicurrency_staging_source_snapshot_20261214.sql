@@ -5232,3 +5232,29 @@ GRANT SELECT ON TABLE public.accounting_fx_account_config TO authenticated;
 GRANT SELECT ON TABLE public.accounting_fx_valuation_items TO authenticated;
 -- accounting_fx_valuation_runs: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
 GRANT SELECT ON TABLE public.accounting_fx_valuation_runs TO authenticated;
+
+-- ============================================================================
+-- I. TABLE OWNERSHIP AND PRIVILEGES (OBSERVED STAGING ACL)
+-- ============================================================================
+
+ALTER TABLE public.accounting_church_currencies OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_church_currencies FROM PUBLIC, anon, authenticated, service_role;
+ALTER TABLE public.accounting_exchange_rates OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_exchange_rates FROM PUBLIC, anon, authenticated, service_role;
+ALTER TABLE public.accounting_fx_account_config OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_fx_account_config FROM PUBLIC, anon, authenticated, service_role;
+ALTER TABLE public.accounting_fx_account_fund_positions OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_fx_account_fund_positions FROM PUBLIC, anon, authenticated, service_role;
+ALTER TABLE public.accounting_fx_valuation_items OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_fx_valuation_items FROM PUBLIC, anon, authenticated, service_role;
+ALTER TABLE public.accounting_fx_valuation_runs OWNER TO postgres;
+REVOKE ALL ON TABLE public.accounting_fx_valuation_runs FROM PUBLIC, anon, authenticated, service_role;
+-- Read access is permission-gated by the RLS policies above; no direct DML grants are present.
+GRANT SELECT ON TABLE public.accounting_church_currencies TO authenticated;
+GRANT SELECT ON TABLE public.accounting_exchange_rates TO authenticated;
+GRANT SELECT ON TABLE public.accounting_fx_account_config TO authenticated;
+GRANT SELECT ON TABLE public.accounting_fx_valuation_runs TO authenticated;
+GRANT SELECT ON TABLE public.accounting_fx_valuation_items TO authenticated;
+
+-- END OF LIVE STAGING SOURCE SNAPSHOT
+
