@@ -4,11 +4,17 @@
 -- Captured from Staging catalogues on 2026-12-14.
 --
 -- STATUS: REFERENCE ONLY. NOT AN EXECUTABLE MIGRATION.
--- These are the observed final extensions on tables from the existing
--- Accounting foundation. This file intentionally does not invent or supply
--- the historical data-backfill logic required before NOT NULL/FK constraints
--- can be installed on a populated accounting ledger.
--- Do not run this file against Staging or Production.
+-- This is a PARTIAL multicurrency-extension sketch for four tables owned by
+-- the existing Accounting foundation. It is not a complete CREATE/ALTER dump
+-- of their final Staging state. It does NOT include every pre-existing base
+-- constraint, index, policy, table grant, RLS setting or non-FX trigger.
+-- Those live baseline/security details are recorded separately in
+-- 09-existing-accounting-security-and-catalog-diff.md and remain owned by the
+-- tracked Accounting foundation migrations.
+--
+-- This file also intentionally does not supply historical data-backfill
+-- statements. Do not run it against Staging or Production, or treat it as a
+-- migration-ready delta without a full catalogue comparison.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
