@@ -93,7 +93,7 @@ ALTER TABLE public.accounting_source_events
     DROP CONSTRAINT accounting_source_events_event_chk,
     DROP CONSTRAINT accounting_source_events_source_currency_chk,
     DROP CONSTRAINT accounting_source_events_source_precision_chk,
-    ADD CONSTRAINT accounting_source_events_event_chk
+    ADD CONSTRAINT accounting_source_events_event_ticket_chk
       CHECK (event_type = ANY (ARRAY[
         'payment_completed','payment_reversed',
         'ticket_payment_completed','ticket_payment_reversed','ticket_revenue_recognized'
