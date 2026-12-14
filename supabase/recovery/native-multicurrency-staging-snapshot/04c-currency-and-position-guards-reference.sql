@@ -66,7 +66,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_account_currency() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_account_currency() FROM PUBLIC, anon, authenticated, service_role;
@@ -92,7 +92,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_currency_disable_account_dependency() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_currency_disable_account_dependency() FROM PUBLIC, anon, authenticated, service_role;
@@ -131,7 +131,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_enabled_currency_settings() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_enabled_currency_settings() FROM PUBLIC, anon, authenticated, service_role;
@@ -172,7 +172,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_fx_position() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_fx_position() FROM PUBLIC, anon, authenticated, service_role;
@@ -204,7 +204,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_seed_initial_functional_currency() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_seed_initial_functional_currency() FROM PUBLIC, anon, authenticated, service_role;
