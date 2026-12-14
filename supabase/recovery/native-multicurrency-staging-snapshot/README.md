@@ -31,6 +31,7 @@ The original source migration, ordering and backfill assumptions have not yet be
 | `06-tracked-migration-override-analysis.md` | Compares tracked accounting journal function bodies against live Staging definitions |
 | `07-existing-neon-test-branch-assessment.md` | Read-only assessment of the existing Neon compile3 and backfill-test branches |
 | `08-staging-backfill-evidence-and-design.md` | Actual Staging legacy account/journal profile and a candidate safe backfill design |
+| `09-existing-accounting-security-and-catalog-diff.md` | Live Staging RLS, policies, grants and full base-table trigger/security inventory for the four extended accounting tables |
 | `05a-fx-valuation-prepare-submit-approve-reference.sql` | FX valuation preparation, submission and independent approval |
 | `05b-fx-valuation-calculation-reference.sql` | FX valuation calculation |
 | `05c-fx-valuation-snapshot-validator-reference.sql` | FX valuation snapshot validation |
@@ -130,3 +131,6 @@ The separate `bm-multicurrency-backfill-test-20261214` branch contains a small l
 ## Live Staging backfill evidence
 
 Staging currently has 74 UGX accounts, 20 journal lines (18 functional identity and 2 reversal snapshots), no native FX positions or valuation runs, no foreign-currency account balances, and no non-null transaction-currency journal lines. Current functional-identity lines reconcile exactly to the legacy debit/credit values, use 1:1 identity conversion and have an effective date equal to the journal date. Full details and candidate treatment are documented in `08-staging-backfill-evidence-and-design.md`.
+
+
+**Important limitation:** `03-existing-ledger-extensions-reference.sql` is a partial reference sketch of selected multicurrency additions to four existing Accounting tables. It is not a complete final-state DDL or full migration delta. Base accounting constraints, RLS/policies, grants and non-FX triggers remain part of the existing tracked Accounting foundation and are documented in file 09. Do not execute file 03.
