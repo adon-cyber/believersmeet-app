@@ -48,6 +48,21 @@ The table below summarizes the current migration-defined role grants. It is a so
 | Financial Approver | Journal, budget, reconciliation, exchange-rate and FX-valuation approval | Must be independent of the creator/preparer and submitter; period-reopening grant needs policy confirmation below; expense/bill approval keys are reserved for future workflows |
 | Financial Viewer | Read access to permitted accounting settings, ledger structures, journals, budgets, reconciliations, currency/rate and reporting information | No create, manage, submit, approve, post, reverse or period-reopen grant in the current role catalogue |
 
+### Browser visibility and action expectations
+
+These expectations are derived from the canonical disposable role catalogue and the current Accounting module permission checks. They are the role-by-role reference for browser acceptance.
+
+| Role | Expected visible workspaces and actions | Actions that must remain unavailable |
+|---|---|---|
+| Finance Administrator | Accounting setup/configuration; accounts, funds, currencies and FX mappings; journal create/post/reverse; budget create/manage/submit/approve; reconciliation preparation/management; exchange-rate management; FX valuation preparation; period close/reopen; fiscal-year prepare/finalize; reports | Journal approval, reconciliation approval, exchange-rate approval, FX-valuation approval and Financial Team assignment/revocation |
+| Accountant | Journals read/create/post/reverse; account maintenance; periods read; fiscal-year read/prepare; FX valuation read/manage; budgets and reports read | Journal approval, budget manage/submit/approve, reconciliation manage/approve, rate manage/approve, period close/reopen and fiscal-year finalization |
+| Treasurer | Journals read; budgets read/approve; reconciliation read/manage; rates read; FX valuation read/manage; reports | Journal create/approve/post/reverse, reconciliation approval, rate approval/management, FX-valuation approval, period close/reopen and fiscal-year close |
+| Budget Manager | Budgets read/manage/submit; department and fund lookups; reports | Budget approval, journals, reconciliation, exchange-rate and FX-valuation workflows; period close/reopen |
+| Financial Approver | Journal read/approve; budget read/approve; reconciliation read/approve; rate read/approve; FX-valuation read/approve; period read/reopen; reports | Journal creation/posting, budget editing/submission, reconciliation preparation/management, rate creation/correction, FX-valuation preparation/posting and fiscal-year finalization |
+| Financial Viewer | Read-only journals, budgets, reconciliation, rates, FX valuations and reports | All create, edit, submit, approve, post, reverse, manage, close and reopen actions |
+
+Expense and supplier-bill permission keys are deliberately excluded from the expected UI actions above because those workflows are not implemented in the audited release baseline.
+
 ### Notable role-catalogue decisions
 
 1. **Church Admin owns financial staff access.** The Finance Administrator's legacy `accounting.roles.manage` grant is removed in the Church Admin management migration and again in the recovered native-workflow permission reconciliation. Role assignment/revocation must remain Church Admin-only.
