@@ -306,6 +306,8 @@
     function csvCell(value) {
         if (typeof value === 'number' && Number.isFinite(value)) return String(value);
         let text = String(value ?? '');
+        // Canonical decimal strings are numeric cells, including negative balances.
+        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) return text;
         if (/^[\s\t\r]*[=+\-@]/.test(text)) text = `'${text}`;
         return `"${text.replace(/"/g, '""')}"`;
     }
