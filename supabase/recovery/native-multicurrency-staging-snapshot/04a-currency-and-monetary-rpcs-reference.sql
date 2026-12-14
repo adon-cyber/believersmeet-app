@@ -78,7 +78,7 @@ BEGIN
     END IF;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_configure_monetary_account(uuid, uuid, text, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_configure_monetary_account(uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -135,7 +135,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_disable_church_currency(uuid, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_disable_church_currency(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -196,7 +196,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_enable_church_currency(uuid, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_enable_church_currency(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -273,7 +273,7 @@ BEGIN
     END IF;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_upsert_fx_account_config(uuid, uuid, uuid, uuid, uuid, uuid, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_upsert_fx_account_config(uuid, uuid, uuid, uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
