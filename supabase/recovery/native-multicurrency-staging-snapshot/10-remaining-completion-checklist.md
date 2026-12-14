@@ -2,82 +2,103 @@
 
 **Updated:** 14 December 2026  
 **Recovery PR:** https://github.com/adon-cyber/believersmeet-app/pull/35  
-**Current recovery head:** `work/accounting-multicurrency-source-recovery-20261214`  
-**Target validation environment:** disposable Neon only; never Staging/Production during this work
+**Recovery branch:** `work/accounting-multicurrency-source-recovery-20261214`  
+**Dedicated test project:** `BelieversMeet-Multicurrency-Recovery-20261214`  
+**Neon project ID:** `sparkling-snow-97175072`  
+**Neon branch:** `bm-multicurrency-clean-recovery` (`br-solitary-frog-bdxigs21`)
 
 ## Current status
 
-The evidence and reference recovery package has been committed. The six new native multicurrency tables and 28 important live function bodies have been compared to the existing Neon `compile3` harness. The Staging backfill data profile and existing Accounting table security baseline have been documented.
+<badge color="success">Dedicated recovery environment created and integration-tested</badge>
 
-**This is not an executable migration package yet.** All SQL under `supabase/recovery/native-multicurrency-staging-snapshot/` remains reference-only.
+The dedicated Neon project now has a complete Staging-matched Accounting catalogue (34 tables), all 123 live Accounting functions, and the Staging financial role-permission catalogue (139 grants). Synthetic functional and multicurrency journal, reversal, exchange-rate, FX valuation, position and trial-balance tests have passed.
 
-## Immediate environment blocker
+**The remaining main task is migration packaging and replayability.** The current Neon recovery database was assembled incrementally from tracked migrations, reference snapshots, and test scaffolding. It is not yet proof that the proposed recovery migrations can build the same result from an empty database in one clean replay.
 
-The requested new Neon branch `bm-multicurrency-clean-recovery-20261214` could not be created: Neon returned `branches limit exceeded`. The compile project currently has 10 branches.
+## Completed in the dedicated Neon recovery project
 
-Do not delete or reuse any existing Neon branches without explicit approval. The next test environment needs one of:
-- an approved separate disposable Neon project (fresh project/default branch); or
-- explicit approval to reuse a specifically named existing disposable branch.
+- [x] Create a separate Neon PostgreSQL 17 project; preserve the old compile project and its branches.
+- [x] Replay tracked Accounting foundation, role/permission, double-entry, budget, currency catalogue, trial balance, precision, event-ticket readiness, feature-gate and audit-action migrations.
+- [x] Recover the 11 additional Staging Accounting tables not represented in tracked migration history.
+- [x] Recover the multicurrency table structures, columns, constraints, indexes, RLS, policies, triggers and grants.
+- [x] Recover reconciliation, fiscal-close, event-ticket, reporting-currency, journal, FX valuation and trial-balance function definitions.
+- [x] Reconcile the role-permission catalogue to Staging: 139 grants and matching per-role hashes.
+- [x] Compare all 34 Accounting tables to Staging: no column/constraint/index/trigger/RLS/policy/table-grant differences.
+- [x] Compare the 123 `accounting_%` function signatures; all are present with matching ACL/owner/settings, with the intentional initializer-guard candidate body difference.
+- [x] Test legacy functional identity and reversal snapshot backfill, then enforce the eight required NOT NULL columns.
+- [x] Test fresh Accounting initialization with a narrow candidate bootstrap fix.
+- [x] Test UGX journal create/submit/independent approve/post/reverse.
+- [x] Test USD currency enablement, monetary account configuration, FX mappings and approved spot/closing rates.
+- [x] Test USD native inflow, journal submission/approval/posting and native position creation.
+- [x] Test period-end USD valuation, separate submit/approval, generated FX journal and posting.
+- [x] Test moving-average USD outflow, realized FX gain and exact native snapshot reversal.
+- [x] Test balanced UGX trial balance.
+- [x] Test that feature-gate disable is refused while non-zero foreign-currency positions remain.
 
-The Neon compile project's current default branch `production` is empty; it is not Supabase Production.
+Detailed evidence: `16-neon-integration-test-results-20261214.md`.
+
+## Important candidate bug found
+
+The live Staging initializer/guard pair blocks fresh Accounting setup because the guard requires `setup_completed_at` to be set before allowing starter system-account inserts, while the initializer sets it after it seeds those accounts.
+
+The candidate fix in `15g-accounting-initialization-system-account-bootstrap-fix-candidate.sql` uses a transaction-local, initializer-only flag and only permits pre-completion system accounts. It passed the synthetic setup test. It is **not applied to Staging** and needs a focused security review and automated regression test before becoming an executable migration.
 
 ## Remaining work, in order
 
-### 1. Establish a clean, complete Accounting baseline
-- Provision a separate disposable Neon project or an explicitly authorized test branch.
-- Replay the exact tracked migrations from the repository's baseline through the current accounting/currency prerequisites.
-- Include the required auth compatibility objects, church/profile fixtures, financial permission functions and role/permission seed data.
-- Verify the baseline against Staging for the four existing accounting tables, all base constraints/indexes/triggers, forced RLS/read policies, table grants and default privileges.
+### 1. Assemble ordered executable migration candidates
+- [ ] Turn the 11 additional Accounting table snapshots into migrations, including constraints, indexes, RLS, policies, triggers and grants.
+- [ ] Turn event-ticket/source-event precision columns and trigger functions into a migration.
+- [ ] Turn multicurrency columns, six new tables, constraints, circular journal/run foreign keys, indexes, triggers, policies and grants into dependency-ordered migrations.
+- [ ] Include the 40 missing role-permission inserts and removal of the one extra recovery-only grant.
+- [ ] Add the safe functional-identity and reversal-snapshot data backfills with explicit preflight checks.
+- [ ] Preserve transaction-currency fields as NULL when no source evidence exists; do not manufacture FX positions.
+- [ ] Replace the six journal workflow functions that differ from their tracked base definitions with the live Staging-aware versions.
+- [ ] Include the reconciliation/fiscal-close/event-ticket/reporting/trial-balance functions missing from migration history.
+- [ ] Decide how to ship the candidate initializer bootstrap fix after security review.
+- [ ] Keep already tracked feature-gate and audit-action migrations; do not duplicate them.
+- [ ] Preserve exact function owners, SECURITY DEFINER, `search_path = ""`, grants and internal helper execute restrictions.
 
-### 2. Turn reference snapshots into ordered executable migrations
-- Recover/derive the six native table definitions, extensions and foreign-key cycles in dependency order.
-- Preserve original object ownership, SECURITY DEFINER state, empty search_path, function signatures and exact EXECUTE grants.
-- Preserve all existing base accounting triggers: budget settings guard, account currency/update timestamp, journal immutability, ledger truncate prevention, event-ticket receipt posting, journal-line mutation guard and updated-at behavior.
-- Keep feature-gate and audit-action migrations that already match live Staging; do not duplicate them.
-- Reconcile the audit-action migration ledger's recorded version `20261214082803` against its tracked filename `20261214113000` without rewriting live history.
+### 2. Prove the migration package from an empty database
+- [ ] Create a fresh, empty replay database/project or branch; do not reuse the already-built recovery database as the starting state.
+- [ ] Replay the tracked baseline from scratch in order, with the minimum required Supabase auth compatibility scaffold.
+- [ ] Apply only the newly authored executable recovery migrations.
+- [ ] Verify migration ledger versions/names and transaction behavior.
+- [ ] Compare all 34 Accounting tables and all 123 Accounting functions against live Staging again.
+- [ ] Verify role/permission catalogues, default ACLs, policies, RLS force flags and table/function grants.
 
-### 3. Implement and test historical backfills
-- Seed the functional currency row for each initialized church before adding currency FKs.
-- Backfill existing accounts from their owning church's functional currency; do not classify a monetary account without verified source evidence.
-- Backfill ordinary historical functional lines to native amounts equal to legacy debit/credit, 1:1 identity rate, and journal-date snapshot.
-- Handle the two reversal-snapshot rows separately; preserve exact reversal linkage and snapshot semantics.
-- Leave transaction-currency fields NULL where no historical transaction currency exists.
-- Do not manufacture FX position balances. If positions ever need opening balances, derive them from posted journal history and reconcile account/fund/currency totals.
+### 3. Complete automated SQL and integration tests
+- [ ] Add repeatable tests for backfill classification and reversal lineage.
+- [ ] Add a test proving a rate creator cannot approve their own rate with both create and approval permissions.
+- [ ] Test exchange-rate correction/revision history.
+- [ ] Test foreign inflow, moving-average outflow, realized gain/loss and concurrent position locks.
+- [ ] Test period-end valuation prepare/calculate/submit/independent approve/journal create/post/no-adjustment/cancel/reversal.
+- [ ] Test feature-gate disable refusal while non-zero foreign positions remain.
+- [ ] Ensure all synthetic test transactions/fixtures are isolated and cannot touch real churches or financial rows.
 
-### 4. Recover missing journal workflow overrides
-- Include Staging's live `accounting_submit_journal`, `accounting_approve_journal`, and `accounting_update_draft_journal` bodies, which are currently absent from compile3.
-- Compare the six journal functions overridden after the tracked base migration and the remaining new guard functions.
-- Check function owner, SECURITY DEFINER, `search_path = ""`, role grants, trigger firing order and event-ticket integration.
+### 4. Run repository regression and CI
+- [ ] Run `node --test tests/*.test.cjs` in LF-normalized checkout.
+- [ ] Run syntax checks for every tracked JavaScript file.
+- [ ] Add the candidate migration tests to CI.
+- [ ] Trigger GitHub Actions for the latest PR #35 commit; the prior recovery head had no workflow run.
+- [ ] Re-verify Vercel Preview when the build-rate-limit condition clears; previous status reported `build-rate-limit`.
+- [ ] Manually test Finance Administrator and Financial Approver flows in Preview.
 
-### 5. Validate complete security and accounting behavior
-- Compare all relevant table columns/defaults/nullability, constraints, indexes, triggers, RLS/forced-RLS, policies, grants and default ACLs against Staging.
-- Test role boundaries: Finance Administrator can configure; Financial Approver can independently approve; creator cannot approve own rate; unauthorized roles cannot write.
-- Test FX rate revisions, account mapping, native account setup, journal creation/edit/submit/approve/post/reversal, position locking and atomicity.
-- Test period-end FX valuation from prepare through calculate, submit, independent approval, journal creation, posting, no-adjustment and cancellation/reversal.
-- Ensure no test activates the live Staging feature gate or touches real Staging/Production money.
-
-### 6. Run regression and application tests
-- Run `node --test tests/*.test.cjs` with the repository's LF-normalized checkout so exact-line static tests are not broken by Windows CRLF conversion.
-- Run syntax checks on every tracked JavaScript file.
-- Add SQL integration tests for the legacy backfill, self-approval prevention, position concurrency and reversal snapshots.
-- Ensure PR checks actually run. The current PR #35 commit has no GitHub Actions workflow run; the current Vercel status reports `build-rate-limit`.
-- Once a clean validation deployment is available, manually verify the Accounting UI with Finance Administrator and Financial Approver accounts.
-
-### 7. Release decision
-- Keep PR #35 draft until executable migrations and tests pass.
-- Stack/retarget the completed source migration package correctly; do not target Staging directly while the source PR is stacked on the UI branch.
-- Only after review, merge and apply the approved migrations to Staging with an explicit deployment plan.
-- Confirm live schema, RLS, migration ledger and feature gate after Staging rollout.
-- Production requires a separate explicit approval and a separate backup/rollout/rollback plan.
+### 5. Staging release and Production decision
+- [ ] Keep PR #35 draft until migration replay, database tests, CI and Preview all pass.
+- [ ] Rebase/stack the executable migration package correctly; do not target Staging directly while PR #35 is stacked on the UI branch.
+- [ ] Prepare backup, rollout, verification and rollback steps for a separately approved Staging release.
+- [ ] Apply approved migrations to Staging only after explicit release approval.
+- [ ] Verify Staging schema, role permissions, migration ledger, balances and disabled multicurrency gate after rollout.
+- [ ] Production remains a separate approval and deployment decision.
 
 ## Done criteria
 
-This workstream is complete only when a fresh database can be built entirely from tracked migrations, its schema/security and tested accounting workflows match Staging, the existing ledger history is preserved, all tests pass, and the Staging rollout succeeds without enabling native multicurrency until the church has real eligible foreign-currency accounts, approved FX mappings and documented exchange rates.
+This workstream is complete only when an empty database can be reconstructed entirely from tracked plus new executable migrations; the full schema, security, role permissions and tested accounting workflows match Staging; legacy data is preserved; all automated checks pass; and the Staging rollout is separately approved and verified.
 
-## Actions performed in the latest continuation
+## Protection status
 
-- Attempted creation of the requested clean Neon test branch from the empty Neon compile-project default branch.
-- Neon rejected branch creation with `branches limit exceeded`; branch listing confirmed 10 existing branches.
-- No existing Neon branch was deleted or modified.
-- No DDL or DML was executed on Neon or Supabase in this continuation.
-- Checked PR #35's current commit: no GitHub Actions workflow run; Vercel status `failure` with target indicating `build-rate-limit`.
+- All writes so far were to the separate Neon recovery project only.
+- Existing Neon compile-project branches were not modified.
+- Supabase Staging received read-only catalogue/data-profile queries only.
+- Supabase Production was not accessed or changed.
+- No PR was merged and no deployment was performed.
