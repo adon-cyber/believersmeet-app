@@ -139,10 +139,10 @@ test('recovered migrations contain no destructive cascade or database reset', ()
 test('FX valuation reversal zero-native exception remains linked to guarded FX revaluation snapshots', () => {
   const sql = read(migrations[9]);
   assert.match(sql, /accounting_journal_lines_account_native_amount_chk/);
-  assert.match(sql, /account_movement_basis = 'reversal_snapshot'/);
+  assert.match(sql, /account_movement_basis\\s*=\\s*'reversal_snapshot'/);
   assert.match(sql, /reversal_of_line_id IS NOT NULL/);
-  assert.match(sql, /accounting_guard_journal_line_functional_compat/);
-  assert.match(sql, /fx_revaluation/);
+  assert.match(sql, /accounting_journal_lines_10_native_compat_trg/);
+  assert.match(sql, /original_line\\.account_movement_basis=''fx_revaluation''/);
 });
 
 test('Accounting frontend preserves exact decimal strings at monetary RPC boundaries', () => {
