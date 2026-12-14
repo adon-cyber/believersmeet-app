@@ -49,7 +49,7 @@ The table below summarizes the current migration-defined role grants. It is a so
 ### Notable role-catalogue decisions
 
 1. **Church Admin owns financial staff access.** The Finance Administrator's legacy `accounting.roles.manage` grant is removed in the Church Admin management migration and again in the recovered native-workflow permission reconciliation. Role assignment/revocation must remain Church Admin-only.
-2. **Financial Approver's description was stale; a metadata-only correction is now on this branch.** The new forward-only migration `20261214201500_accounting_financial_approver_role_description.sql` updates the global role description to disclose journal, budget, reconciliation, exchange-rate, FX-valuation, expense and bill approvals, the creator/preparer/submitter separation requirement, the existing period-reopen authority and the Church Admin-only staff-management boundary. It does not modify role-permission rows or assignments.
+2. **Finance role descriptions did not fully match their grants; metadata-only corrections are now on this branch.** The forward-only migration `20261214201500_accounting_financial_approver_role_description.sql` now updates both descriptions. Financial Approver's description discloses journal, budget, reconciliation, exchange-rate, FX-valuation, expense and bill approvals, creator/preparer/submitter separation and its existing period-reopen authority. Finance Administrator's description explicitly limits it to Accounting configuration and oversight and states it cannot assign or revoke staff financial roles. The migration changes no permission rows or assignments. A disposable database query confirmed both roles lack `accounting.roles.manage`.
 3. **Period reopening remains an explicit policy decision.** The recovered permission catalogue grants `accounting.periods.reopen` to both Finance Administrator and Financial Approver. The database RPC also requires a 10–500 character reason, rejects reopening by the user who closed the period, enforces reverse-chronological order, blocks covered fiscal-year close runs, and records an audit event. The current grant is left unchanged in this audit. Decide whether Financial Approver should retain this high-impact control or whether reopening should be limited to a narrower controller role.
 
 ## 4. Workflow source review
@@ -81,12 +81,12 @@ The previous budget approval function compared the reviewer with `submitted_by` 
 
 The database trigger is defense in depth; existing budget RPC permission, status and audit checks remain required. This migration has not been applied to Staging or Production.
 
-### BM-ACCT-PERM-002 — Financial Approver permission description did not match its grants
+### BM-ACCT-PERM-002 — Financial role descriptions did not match their grants and management boundaries
 
 **Severity:** Medium  
-**Status:** Corrective metadata migration added on this branch; disposable replay pending.
+**Status:** Metadata correction added and applied successfully on the disposable acceptance child; canonical `postgres`-owner preflight still needs confirmation.
 
-The role description did not enumerate journal, reconciliation, exchange-rate and FX-valuation approval, or the period-reopening grant. The new migration `20261214201500_accounting_financial_approver_role_description.sql` corrects the displayed description without changing permission rows or assignments. It explicitly discloses period-reopen authority rather than hiding it.
+The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_approver_role_description.sql` corrects both descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
 
 ### BM-ACCT-PERM-003 — Financial Approver can reopen accounting periods
 
@@ -128,7 +128,20 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 | Period close/reopen | Compare Finance Administrator and Financial Approver accounts | Each action follows the approved policy, reason requirement, audit trail and chronological constraints |
 | Role revocation | Revoke a user's only grant for a capability while they have an open browser session | Subsequent RPC is denied; after permission refresh/reload the associated screen/actions disappear |
 
-## 7. Required evidence before Staging rollout
+## 7. Disposable database acceptance completed
+
+A child branch `bm-permissions-audit-acceptance-20261214` was created from the dedicated clean Accounting replay branch `bm-accounting-final-replay` in the separate Neon test project. The following source migrations were exercised there:
+
+- `20261214191500_accounting_budget_creator_checker_guard.sql`
+- `20261214201500_accounting_financial_approver_role_description.sql`
+
+Neon supplied the database connection as `neondb_owner`, while the committed migrations deliberately require `current_user = 'postgres'`. The canonical migration files were not weakened. For this isolated test only, the ownership preflight and the trigger-function owner target were substituted for the Neon child database's `neondb_owner` role; the DDL, trigger, permission revocations and role-description UPDATE statements were otherwise the migration contents. This proves the SQL behavior on the replay schema but is not evidence that the strict PostgreSQL-owner preflight itself has run under the `postgres` credential.
+
+**Runtime results: 10/10 passed.** Synthetic users, church and budgets were created only in the disposable child, then deleted after the tests. The creator was denied approve/return/reject; the submitter was denied approve/return/reject; an anonymous actor was denied approval; and a separate reviewer was able to approve, return and reject. Each denied attempt left the budget in `submitted`.
+
+A role catalogue query after the metadata migration showed Finance Administrator (45 grants) and Financial Approver (22 grants) both have `accounting.periods.reopen` but neither has `accounting.roles.manage`. Budget Manager has 10 grants and neither period-reopen nor staff-role management. No role permission rows or live user assignments were changed by these tests.
+
+## 8. Required evidence before Staging rollout
 
 - New GitHub Actions run passes JavaScript syntax and the full repository test suite.
 - Disposable PostgreSQL replay applies the new budget guard after the current Accounting baseline.
@@ -139,10 +152,10 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 - The Financial Approver period-reopen policy and corrected role description are decided and reflected in the catalogue.
 - Backup, migration rollout, post-deploy verification and rollback steps are reviewed before a separately approved Staging rollout.
 
-## 8. Current branch changes
+## 9. Current branch changes
 
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
-- `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only correction aligning the displayed role description with its expanded permission scope.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 12 source-contract and syntax checks covering permission boundaries, maker-checker workflows and period controls.
+- `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 12 source-contract and syntax tests covering permission boundaries, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
