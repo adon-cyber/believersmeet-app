@@ -3,15 +3,15 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit and canonical Neon replay are complete. The six-role grant matrix and period-reopen safeguards now have expanded regression coverage; current-head CI must pass before this source-audit gate closes. Browser Preview acceptance remains open.
+**Status:** Source audit, canonical Neon replay and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Browser Preview acceptance remains open.
 
 ## 1. Scope and safety
 
-The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
+The linked Vercel project is on the Hobby plan. The current project-level Ignored Build Step was confirmed in the deployment log: `case "$VERCEL_GIT_COMMIT_REF" in work/*) exit 0 ;; *) exit 1 ;; esac`. It deliberately skips every `work/*` branch; the latest deployment was therefore canceled before build. A separate earlier attempt also hit the account's `api-deployments-free-per-day` limit (more than 100 deployments in 24 hours). A `preview/*` ref is eligible under the ignore rule, but no such branch has been created yet and a fresh build must first be confirmed available.
 
-**Previous CI evidence:** GitHub Actions runs #840 (push) and #841 (pull request) passed the repository suite at **382/382 (0 failed)** before this final six-role matrix expansion. The current-head runs must certify the added role-catalogue and period-reopen assertions.
+**Latest CI evidence:** GitHub Actions runs #844 (push) and #845 (pull request) on head `5c84572ccf80d221853e63002095e6ac7c584777` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
 
-**Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated both active role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
+**Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated all four targeted Finance role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
 **Canonical runtime results: 10/10 passed.** The original creator was denied approve/return/reject; the submitter was denied approve/return/reject; an unauthenticated actor was denied approval; and a distinct reviewer could approve, return and reject. All denied attempts left the budget submitted. The synthetic auth users, church and budgets were removed, and follow-up inspection found zero synthetic test users/budgets remaining. The source migrations were not weakened or edited for this replay. The parent `bm-accounting-final-replay` remains unchanged.
 
@@ -103,7 +103,7 @@ The database trigger is defense in depth; existing budget RPC permission, status
 **Severity:** Medium  
 **Status:** Both metadata updates passed the canonical `postgres`-owner preflight on the isolated Neon child; permission grants and assignments remain unchanged.
 
-The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_role_descriptions.sql` corrects both descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
+The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_role_descriptions.sql` corrects all four targeted descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
 
 ### BM-ACCT-PERM-003 — Financial Approver period reopening retained by policy
 
@@ -187,7 +187,7 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 
 ## 8. Required evidence before Staging rollout
 
-- GitHub Actions runs #840 (push) and #841 (pull request) passed JavaScript syntax and the full repository test suite: 382/382 each.
+- GitHub Actions runs #844 (push) and #845 (pull request) passed JavaScript syntax and the full repository test suite: 383/383 each, including all 16 Accounting acceptance tests.
 - Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
 - Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
 - Runtime positive cases confirmed an independent reviewer can approve, return and reject.
@@ -201,6 +201,6 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
-- `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
+- `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for the four Finance role descriptions.
 - `tests/accounting-permissions-acceptance.static.test.cjs`: 16 source-contract and syntax tests covering permission boundaries, the complete six-role grant matrix, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period-reopen reason/audit protections.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
