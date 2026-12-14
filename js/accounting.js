@@ -429,6 +429,11 @@
         const churchDates = churchToday(settings?.timezone_name);
         const startDate = churchDates.monthStart;
         const endDate = churchDates.iso;
+        const currencyCode = String(settings?.functional_currency || '').trim().toUpperCase();
+        if (!state.currencyMeta || !/^[A-Z]{3}$/.test(currencyCode)) {
+            state.errors.push('Monthly totals: ISO currency precision metadata or functional currency is unavailable.');
+            return { income: null, expenses: null };
+        }
         const pageSize = 500;
         const journalIds = [];
 
@@ -459,8 +464,8 @@
 
         if (!journalIds.length) {
             return {
-                income: 0,
-                expenses: 0,
+                income: '0',
+                expenses: '0',
                 startDate,
                 endDate,
                 currency: settings?.functional_currency || null
@@ -495,8 +500,8 @@
             return { income: null, expenses: null };
         }
 
-        let income = 0;
-        let expenses = 0;
+        let incomeUnits = 0n;
+        let expenseUnits = 0n;
 
         // Keep each IN request modest; large churches may have many journals.
         for (let offset = 0; offset < journalIds.length; offset += 100) {
@@ -515,12 +520,12 @@
             for (const line of result.data || []) {
                 const account = accountMap.get(line.account_id);
                 if (!account) continue;
-                const debit = Number(line.debit_amount || 0);
-                const credit = Number(line.credit_amount || 0);
+                const debit = state.currencyMeta.minorUnits(String(line.debit_amount ?? '0'), currencyCode);
+                const credit = state.currencyMeta.minorUnits(String(line.credit_amount ?? '0'), currencyCode);
                 if (account.account_type === 'income') {
-                    income += account.normal_balance === 'debit' ? debit - credit : credit - debit;
+                    incomeUnits += account.normal_balance === 'debit' ? debit - credit : credit - debit;
                 } else if (account.account_type === 'expense') {
-                    expenses += account.normal_balance === 'credit' ? credit - debit : debit - credit;
+                    expenseUnits += account.normal_balance === 'credit' ? credit - debit : debit - credit;
                 }
             }
         }
@@ -528,8 +533,8 @@
         return {
             // Keep net contra-account movements visible; clamping a net negative
             // income/expense result to zero would hide real posted activity.
-            income,
-            expenses,
+            income: state.currencyMeta.amountFromMinorUnits(incomeUnits, currencyCode),
+            expenses: state.currencyMeta.amountFromMinorUnits(expenseUnits, currencyCode),
             startDate,
             endDate,
             currency: settings?.functional_currency || null
@@ -656,11 +661,14 @@
             $('expenses-bar').style.width = '0%';
             return;
         }
-        const total = income + expenses;
-        const incomeShare = total > 0 ? (income / total) * 100 : 0;
-        const expenseShare = total > 0 ? (expenses / total) * 100 : 0;
-        $('income-bar').style.width = `${incomeShare.toFixed(1)}%`;
-        $('expenses-bar').style.width = `${expenseShare.toFixed(1)}%`;
+        const incomeUnits = state.currencyMeta?.signedMinorUnits(String(income), currency) ?? 0n;
+        const expenseUnits = state.currencyMeta?.signedMinorUnits(String(expenses), currency) ?? 0n;
+        const totalUnits = incomeUnits + expenseUnits;
+        const percent = (part) => totalUnits > 0n
+            ? Math.max(0, Math.min(100, Number((part * 1000n) / totalUnits) / 10))
+            : 0;
+        $('income-bar').style.width = `${percent(incomeUnits).toFixed(1)}%`;
+        $('expenses-bar').style.width = `${percent(expenseUnits).toFixed(1)}%`;
         $('activity-caption').textContent = 'Based on posted journals dated from the first day of this month through today. Draft and submitted journals are excluded.';
     }
 
