@@ -445,10 +445,6 @@ ALTER TABLE public.accounting_exchange_rates ENABLE ROW LEVEL SECURITY;,ALTER TA
 -- 7. Add cross-table foreign keys and native ledger indexes
 -- ============================================================================
 
-ALTER TABLE public.accounting_accounts ADD CONSTRAINT "accounting_accounts_currency_enabled_fk" FOREIGN KEY (church_id, currency_code) REFERENCES accounting_church_currencies(church_id, currency_code) ON DELETE RESTRICT;
-ALTER TABLE public.accounting_accounts ADD CONSTRAINT "accounting_accounts_currency_id_uq" UNIQUE (church_id, id, currency_code);
-ALTER TABLE public.accounting_accounts ADD CONSTRAINT "accounting_accounts_monetary_asset_chk" CHECK (((NOT is_monetary_account) OR ((account_type = 'asset'::text) AND (normal_balance = 'debit'::text) AND (allow_direct_posting IS TRUE))));
-ALTER TABLE public.accounting_accounts ADD CONSTRAINT "accounting_accounts_monetary_kind_chk" CHECK ((((is_monetary_account IS TRUE) AND (monetary_account_kind IS NOT NULL) AND (monetary_account_kind = ANY (ARRAY['cash'::text, 'bank'::text, 'mobile_money'::text]))) OR ((is_monetary_account IS FALSE) AND (monetary_account_kind IS NULL))));
 ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_lines_account_currency_fk" FOREIGN KEY (church_id, account_id, account_currency) REFERENCES accounting_accounts(church_id, id, currency_code) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_lines_account_enabled_currency_fk" FOREIGN KEY (church_id, account_currency) REFERENCES accounting_church_currencies(church_id, currency_code) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_lines_account_native_amount_chk" CHECK ((((account_movement_basis = 'fx_revaluation'::text) AND (account_debit_amount = (0)::numeric) AND (account_credit_amount = (0)::numeric)) OR ((account_movement_basis <> 'fx_revaluation'::text) AND (((account_debit_amount > (0)::numeric) AND (account_credit_amount = (0)::numeric)) OR ((account_credit_amount > (0)::numeric) AND (account_debit_amount = (0)::numeric))))));
