@@ -52,6 +52,7 @@ BEGIN
 END;
 $function$
 
+;
 
 ALTER FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() FROM PUBLIC, anon, authenticated, service_role;
