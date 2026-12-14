@@ -32,6 +32,37 @@ test('financial permission evaluation is church-scoped and unions only active ro
     assert.match(fn, /EXISTS\s*\(/);
 });
 
+test('dashboard loads every permission requested by Accounting modules', () => {
+    const dashboard = read('js/accounting.js');
+    const match = dashboard.match(/const FINANCIAL_PERMISSION_KEYS\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\);/);
+    assert.ok(match, 'dashboard permission verification list must exist');
+    const loaded = new Set([...match[1].matchAll(/['"](accounting\.[a-zA-Z0-9_.]+)['"]/g)].map(item => item[1]));
+
+    const moduleFiles = fs.readdirSync(path.join(root, 'js'))
+        .filter(file => /^accounting.*\.js$/.test(file));
+    const required = new Set();
+    for (const file of moduleFiles) {
+        const source = read(path.join('js', file));
+        for (const item of source.matchAll(/(?:hasPermission|can)\(\s*['"`](accounting\.[a-zA-Z0-9_.]+)['"`]\s*\)/g)) {
+            required.add(item[1]);
+        }
+    }
+
+    const missing = [...required].filter(key => !loaded.has(key)).sort();
+    assert.deepEqual(missing, [], 'all module permission checks must be verified during dashboard authorization');
+    for (const key of [
+        'accounting.periods.reopen',
+        'accounting.fiscal_year.read',
+        'accounting.fiscal_year.configure',
+        'accounting.fiscal_year.prepare',
+        'accounting.fiscal_year.close',
+        'accounting.fx_accounts.manage',
+        'accounting.approvals.rules.manage'
+    ]) {
+        assert.ok(loaded.has(key), key + ' must be loaded by dashboard authorization');
+    }
+});
+
 test('role catalogue separates budget preparation from budget approval', () => {
     const sql = read(roleMigration);
     assert.ok(sql.includes("('budget_manager', 'accounting.budgets.manage'"));
