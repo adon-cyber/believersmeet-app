@@ -65,7 +65,7 @@ The migration-source static assertions also passed when checked against the comm
 
 The database foundation, clean-install replay, focused runtime tests and repository CI are complete. PR #35 remains draft pending these external release checks:
 
-- **GitHub Actions passed on the latest recovery head** `27e60248601fa00663e8acf1e9c3b7c335119c42`: both push run `49307986193` and pull-request run `49307995663` completed successfully. The tracked JavaScript syntax checks and all 360 `tests/*.test.cjs` tests passed.
+- **GitHub Actions passed on the latest recovery head** `e2079dc772eaa4abb6f4917cd851d080cb73d80a`: both push run `49308241877` and pull-request run `49308251290` completed successfully. The tracked JavaScript syntax checks and all 360 `tests/*.test.cjs` tests passed.
 - **Vercel Preview and browser acceptance remain blocked.** The GitHub Vercel status currently reports `Deployment rate limited — retry in 24 hours`. The project intentionally ignores `work/*` branch deployments, so use a dedicated eligible `preview/*` branch after the limit clears. Then manually verify Finance Administrator and Financial Approver setup/approval, journal posting/reversal, reconciliation and FX valuation.
 - **Staging release remains separate.** Prepare backup, rollout, post-deploy verification and rollback steps, and apply the migration package only after separate explicit Staging approval.
 
