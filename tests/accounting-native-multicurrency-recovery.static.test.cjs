@@ -153,6 +153,7 @@ test('Accounting frontend preserves exact decimal strings at monetary RPC bounda
   const incomeStatement = read('js/accounting-income-expenditure.js');
   const financialPosition = read('js/accounting-financial-position.js');
   const fxValuation = read('js/accounting-fx-valuation.js');
+  const accountingDashboard = read('js/accounting.js');
 
   assert.match(currency, /function parseAmountText\(/);
   assert.match(currency, /function minorUnits\(/);
@@ -182,4 +183,9 @@ test('Accounting frontend preserves exact decimal strings at monetary RPC bounda
 
   assert.match(fxValuation, /signedMinorUnits/);
   assert.doesNotMatch(fxValuation, /Number\(item\.adjustment_amount/);
+
+  assert.match(accountingDashboard, /let incomeUnits = 0n/);
+  assert.match(accountingDashboard, /minorUnits\(String\(line\.debit_amount/);
+  assert.match(accountingDashboard, /amountFromMinorUnits\(incomeUnits/);
+  assert.doesNotMatch(accountingDashboard, /Number\(line\.(?:debit|credit)_amount/);
 });
