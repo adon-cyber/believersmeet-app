@@ -17,6 +17,17 @@ The source file is:
 
 `native_multicurrency_staging_source_snapshot_20261214.sql`
 
+## Comparison with tracked migration source
+
+The recovery snapshot was compared with the 14 tracked Accounting and dependent migration files on the current branch:
+
+- None of the six support tables has a `CREATE TABLE` definition in those migrations.
+- 39 of the 45 recovered related function definitions are absent from those tracked migrations.
+- Four existing definitions differ from live Staging: `accounting_guard_journal_line_mutation`, `accounting_post_journal`, `accounting_replace_journal_lines`, and `accounting_reverse_journal`.
+- Two match exactly: `accounting_get_native_multicurrency_readiness` and `accounting_set_native_multicurrency_journals_enabled`, which are already represented by the tracked feature-gate migration.
+
+The 45-function snapshot intentionally includes related reconciliation and period-close functions that depend on native-account or FX fields. Their final migration boundaries still need review; the snapshot is a recovery evidence file, not a decision to place every function in one migration.
+
 ## Important limitations
 
 This is **not an executable migration**. It is a catalog-derived reference snapshot. In particular, it does not reconstruct the original historical-data backfill. The existing ledger has journal-line history, including reversal snapshots, so a backfill must be designed for the migration-time state and tested on a disposable database.
