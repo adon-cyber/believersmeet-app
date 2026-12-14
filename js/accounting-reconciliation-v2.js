@@ -780,16 +780,19 @@
         const selectedRemainingUnits = selectedLine
             ? (nativeUnits(selectedLine.amount) > selectedMatchedUnits ? nativeUnits(selectedLine.amount) - selectedMatchedUnits : 0n)
             : 0n;
+        const selectedRemaining = nativeAmount(selectedRemainingUnits);
         const matchingCandidates = selectedLine ? state.candidateLines.filter((candidate) => {
             const directionFits = selectedLine.direction === 'credit'
                 ? nativeUnits(candidate.debit_amount || '0') > 0n
                 : nativeUnits(candidate.credit_amount || '0') > 0n;
             return directionFits && nativeUnits(candidate.remaining_amount || '0') > 0n;
         }) : [];
-        const openingDifference = rec.ledger_opening_balance == null ? null
-            : nativeAmount(nativeUnits(rec.ledger_opening_balance) - nativeUnits(rec.statement_opening_balance));
-        const ledgerDifference = rec.ledger_closing_balance == null ? null
-            : nativeAmount(nativeUnits(rec.ledger_closing_balance) - nativeUnits(rec.statement_closing_balance));
+        const openingDifferenceUnits = rec.ledger_opening_balance == null ? null
+            : nativeUnits(rec.ledger_opening_balance) - nativeUnits(rec.statement_opening_balance);
+        const ledgerDifferenceUnits = rec.ledger_closing_balance == null ? null
+            : nativeUnits(rec.ledger_closing_balance) - nativeUnits(rec.statement_closing_balance);
+        const openingDifference = openingDifferenceUnits == null ? null : nativeAmount(openingDifferenceUnits);
+        const ledgerDifference = ledgerDifferenceUnits == null ? null : nativeAmount(ledgerDifferenceUnits);
         const outstandingLedgerUnits = state.candidateLines.reduce((sum, candidate) => {
             const remaining = nativeUnits(candidate.remaining_amount || '0');
             const debitSide = nativeUnits(candidate.debit_amount || '0') > 0n;
@@ -884,7 +887,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 <div class="flex flex-wrap gap-2"><button type="button" data-action="close-workspace" class="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Close</button>${workflowActions}</div>
             </div>
             ${rec.return_reason ? `<div class="mb-3 rounded-lg border border-amber-900 bg-amber-950/20 p-3 text-sm text-amber-200"><strong>Returned:</strong> ${escapeHtml(rec.return_reason)}</div>` : ''}
-            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement opening</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_opening_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger opening</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_opening_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_opening_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional opening snapshot: ${rec.functional_ledger_opening_balance == null ? '—' : formatMoney(rec.functional_ledger_opening_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${openingDifference == null ? 'text-slate-500' : Math.abs(openingDifference) < (10 ** -(state.currencyMeta.minorUnit(statementCurrency) + 1)) ? 'text-emerald-300' : 'text-amber-300'}">Opening difference: ${openingDifference == null ? '—' : formatStatementMoney(openingDifference)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement closing</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_closing_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger closing</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_closing_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_closing_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional closing snapshot: ${rec.functional_ledger_closing_balance == null ? '—' : formatMoney(rec.functional_ledger_closing_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${ledgerDifference == null ? 'text-slate-500' : Math.abs(ledgerDifference) < (10 ** -(state.currencyMeta.minorUnit(statementCurrency) + 1)) ? 'text-emerald-300' : 'text-amber-300'}">Closing difference: ${ledgerDifference == null ? '—' : formatStatementMoney(ledgerDifference)}</p></div></div>
+            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement opening</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_opening_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger opening</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_opening_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_opening_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional opening snapshot: ${rec.functional_ledger_opening_balance == null ? '—' : formatMoney(rec.functional_ledger_opening_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${openingDifference == null ? 'text-slate-500' : openingDifferenceUnits === 0n ? 'text-emerald-300' : 'text-amber-300'}">Opening difference: ${openingDifference == null ? '—' : formatStatementMoney(openingDifference)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement closing</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_closing_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger closing</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_closing_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_closing_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional closing snapshot: ${rec.functional_ledger_closing_balance == null ? '—' : formatMoney(rec.functional_ledger_closing_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${ledgerDifference == null ? 'text-slate-500' : ledgerDifferenceUnits === 0n ? 'text-emerald-300' : 'text-amber-300'}">Closing difference: ${ledgerDifference == null ? '—' : formatStatementMoney(ledgerDifference)}</p></div></div>
             <div class="mt-5"><h4 class="mb-2 text-sm font-semibold text-white">${statement?.statement_type === 'cash_count' ? 'Physical cash count' : 'Statement lines'}</h4>${statementContentMarkup}</div>
             ${statement?.statement_type === 'cash_count' ? '' : `<div class="mt-5"><h4 class="mb-2 text-sm font-semibold text-white">Existing matches</h4><div class="overflow-x-auto rounded-lg border border-slate-800"><table class="w-full text-sm"><thead class="bg-slate-900 text-left text-xs text-slate-500"><tr><th class="p-2">Statement line</th><th>Journal line ID</th><th class="text-right">Matched amount</th><th>Action</th></tr></thead><tbody>${matchRows}</tbody></table></div></div>`}
             ${editable && statement?.statement_type !== 'cash_count' ? `<div class="mt-5"><h4 class="mb-1 text-sm font-semibold text-white">Match to posted ledger line</h4><p class="mb-2 text-xs text-slate-500">Select a statement line above, then match it to a posted ledger entry with the same bank movement direction. Unmatched entries from earlier completed periods may clear in this statement.</p><div class="mb-2 text-xs text-slate-400">Selected line remaining: <strong class="text-white">${selectedLine ? formatStatementMoney(selectedRemaining) : 'Select a statement line'}</strong></div><div class="overflow-x-auto rounded-lg border border-slate-800"><table class="w-full min-w-[850px] text-sm"><thead class="bg-slate-900 text-left text-xs text-slate-500"><tr><th class="p-2">Journal</th><th>Description</th><th>Side</th><th class="text-right">Available</th><th>Match amount</th></tr></thead><tbody>${candidateRows}</tbody></table></div>${state.candidateTotalCount > state.candidateLines.length ? `<div class="mt-2 flex items-center justify-between text-xs text-slate-400"><span>Showing ${state.candidateLines.length} of ${state.candidateTotalCount} candidate movements</span><button type="button" data-action="load-more-candidates" class="rounded border border-slate-700 px-3 py-1.5 text-slate-200">Load next 500</button></div>` : `<p class="mt-2 text-xs text-slate-500">Showing ${state.candidateLines.length} of ${state.candidateTotalCount} candidate movements.</p>`}</div>` : ''}
@@ -896,10 +899,10 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
     function mapCandidate(row) {
         return {
             ...row,
-            debit_amount: Number(row.account_debit_amount || 0),
-            credit_amount: Number(row.account_credit_amount || 0),
-            remaining_amount: Number(row.remaining_amount_native || 0),
-            matched_amount: Number(row.matched_amount_native || 0)
+            debit_amount: String(row.account_debit_amount ?? '0'),
+            credit_amount: String(row.account_credit_amount ?? '0'),
+            remaining_amount: String(row.remaining_amount_native ?? '0'),
+            matched_amount: String(row.matched_amount_native ?? '0')
         };
     }
 
@@ -946,7 +949,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
         state.statementLines = (data.statement_lines || []).map((line) => ({
             ...line,
             native_currency: line.native_currency || data.statement?.currency,
-            amount: Number(line.amount || 0)
+            amount: String(line.amount ?? '0')
         }));
         state.matches = state.statementLines.flatMap((line) => (line.matches || []).map((match) => ({
             ...match,
@@ -955,9 +958,15 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
             functional_equivalent: match.functional_equivalent
         })));
         await loadCandidatePage({ reset: true });
+        const statementCurrency = data.statement?.currency || listRec.currency || state.currency;
         const totals = new Map();
-        state.matches.forEach((match) => totals.set(match.statement_line_id, (totals.get(match.statement_line_id) || 0) + Number(match.matched_amount)));
-        const firstOpenLine = state.statementLines.find((line) => Number(line.amount) > (totals.get(line.id) || 0));
+        state.matches.forEach((match) => totals.set(
+            match.statement_line_id,
+            (totals.get(match.statement_line_id) || 0n) + state.currencyMeta.minorUnits(String(match.matched_amount ?? '0'), statementCurrency)
+        ));
+        const firstOpenLine = state.statementLines.find((line) => (
+            state.currencyMeta.minorUnits(String(line.amount ?? '0'), statementCurrency) > (totals.get(line.id) || 0n)
+        ));
         state.selectedStatementLineId = firstOpenLine?.id || state.statementLines[0]?.id || null;
         renderWorkspace();
         $('rc-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
