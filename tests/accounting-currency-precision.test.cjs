@@ -42,6 +42,13 @@ test('amount input rejects non-zero precision beyond ISO minor units and unsuppo
     assert.throws(() => currency.amountFromMinorUnits(1000000000000000000n, 'USD'), /NUMERIC\(20,4\)/);
 });
 
+test('signed report amounts remain exact while non-negative input validation stays strict', () => {
+    assert.equal(currency.signedMinorUnits('-1234567890123456.78', 'USD'), -123456789012345678n);
+    assert.equal(currency.amountFromMinorUnits(-123456789012345678n, 'USD'), '-1234567890123456.78');
+    assert.match(currency.format('-1234567890123456.78', 'USD'), /-.*1,234,567,890,123,456/);
+    assert.throws(() => currency.minorUnits('-1.23', 'USD'), /valid non-negative decimal amount/);
+});
+
 test('currency formatter retains large integer and fractional digits from decimal strings', () => {
     const formatted = currency.format('1234567890123456.78', 'USD');
     assert.match(formatted, /1,234,567,890,123,456/);
