@@ -3,13 +3,13 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit, canonical Neon replay, read-only Staging inspection and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Staging rollout prerequisites and browser Preview acceptance remain open.
+**Status:** Source audit, canonical Neon replay, read-only Staging inspection, targeted rollback preparation and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Full Staging backup, database rollout and browser Preview acceptance remain open.
 
 ## 1. Scope and safety
 
 The linked Vercel project is on the Hobby plan. The current project-level Ignored Build Step was confirmed in the deployment log: `case "$VERCEL_GIT_COMMIT_REF" in work/*) exit 0 ;; *) exit 1 ;; esac`. It deliberately skips every `work/*` branch; the latest deployment was therefore canceled before build. A separate earlier attempt also hit the account's `api-deployments-free-per-day` limit (more than 100 deployments in 24 hours). A `preview/*` ref is eligible under the ignore rule, but no such branch has been created yet and a fresh build must first be confirmed available.
 
-**Latest CI evidence:** GitHub Actions runs #852 (push) and #853 (pull request) on head `cf9da088635cd1e3687af0b063280fa708a884d8` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
+**Latest CI evidence:** GitHub Actions runs #858 (push) and #859 (pull request) on head `0b4dae049d7d13792db0e6249df421ddd59d1bef` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated all four targeted Finance role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -17,7 +17,7 @@ The linked Vercel project is on the Hobby plan. The current project-level Ignore
 
 This audit checks the relationship between the financial role catalogue, church-scoped permission evaluation, page/workspace visibility, workflow action guards and the database RPCs that enforce financial transitions.
 
-The source review and Neon replay are not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. The two migration files were applied only to a disposable Neon child; no migration was applied to Supabase Staging or Production. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. Any Staging rollout still requires separate approval and its own backup, migration and post-deploy verification plan.
+The source review and Neon replay are not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. The two PR #36 migration files were applied only to a disposable Neon child; the parent PR #35 FX reversal fix was separately replayed and validated on a disposable Neon child. No migration was applied to Supabase Staging or Production. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. Any Staging rollout still requires a verified off-platform backup, exact migration application/registration and post-deploy verification.
 
 The existing PR #35 recovery work remains a separate draft. This audit branch was created from its code-bearing recovery head so that acceptance work and any follow-up correction remain isolated.
 
@@ -205,7 +205,7 @@ The existing `accounting_reopen_period` RPC was verified in Staging with its 10â
 
 The Supabase Security Advisor reports authenticated-executable `SECURITY DEFINER` RPCs in this application, which is the current server-side workflow pattern. No Accounting `SECURITY DEFINER` function was reported as anonymously executable. The inspected budget and period workflow RPCs run as `postgres` with an empty `search_path`, derive the caller through `auth.uid()` and call the church-scoped permission assertion; the budget creator/submitter distinction remains the specific Staging gap described above.
 
-**Backup constraint:** the connected Supabase organization is on the Free plan. Supabase's current guidance does not provide automatic daily database backups for Free projects and recommends a manual logical export. The connected Supabase tools do not expose a backup/export operation or the Staging database password, so a full off-platform backup has not yet been created. A targeted rollback script, `supabase/recovery/staging-accounting-acceptance-targeted-rollback-20261214.sql`, is now committed. It restores the captured pre-change FX CHECK constraint, removes only the budget guard trigger/function, and restores the four captured role descriptions. This is an object-level rollback aid, **not** a substitute for the required full Staging database backup.
+**Backup constraint:** the connected Supabase organization is on the Free plan. Supabase's current guidance does not provide automatic daily database backups for Free projects and recommends a manual logical export. The connected Supabase tools do not expose a backup/export operation or the Staging database password, so a full off-platform backup has not yet been created. A PowerShell helper is available as `backup-believersmeet-staging.ps1` for a native PostgreSQL 17 logical export of the application schemas and migration ledger. A targeted rollback script, `supabase/recovery/staging-accounting-acceptance-targeted-rollback-20261214.sql`, is also committed. It restores the captured pre-change FX CHECK constraint, removes only the budget guard trigger/function, and restores the four captured role descriptions. The rollback script is an object-level rollback aid, **not** a substitute for the logical backup.
 
 - GitHub Actions runs #846 (push) and #847 (pull request) passed JavaScript syntax and the full repository test suite: 383/383 each, including all 16 Accounting acceptance tests.
 - Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
@@ -215,7 +215,9 @@ The Supabase Security Advisor reports authenticated-executable `SECURITY DEFINER
 - Church isolation still needs verification with at least two disposable approved churches.
 - Apply the parent FX reversal snapshot constraint fix, budget creator/submitter trigger guard and metadata-only role-description migration to Staging only after explicit rollout approval and migration-ledger reconciliation.
 - Financial Approver period reopening is approved alongside Finance Administrator; the role grant is unchanged and has a regression assertion. Browser verification remains open.
-- Backup, migration rollout, post-deploy verification and rollback steps are reviewed before a separately approved Staging rollout.
+- Create and verify the native PostgreSQL logical dump before any Staging DDL. The dump helper must be run locally because the project is on Free and the connected tools cannot export a backup.
+- Reconcile the exact migration versions after applying only the three selected migrations; do not bulk-push the local migration directory.
+- Complete the Staging rollout, post-deploy checks and browser acceptance before marking this workstream closed.
 
 ## 9. Current branch changes
 
