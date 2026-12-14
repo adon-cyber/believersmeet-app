@@ -5218,22 +5218,6 @@ ALTER FUNCTION public.accounting_validate_journal_line_native_precision() OWNER 
 REVOKE ALL ON FUNCTION public.accounting_validate_journal_line_native_precision() FROM PUBLIC, anon, authenticated, service_role;
 
 -- ============================================================================
--- I. TABLE PRIVILEGES (OBSERVED STAGING ACL)
--- ============================================================================
-
--- accounting_church_currencies: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
-GRANT SELECT ON TABLE public.accounting_church_currencies TO authenticated;
--- accounting_exchange_rates: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
-GRANT SELECT ON TABLE public.accounting_exchange_rates TO authenticated;
--- accounting_fx_account_config: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
-GRANT SELECT ON TABLE public.accounting_fx_account_config TO authenticated;
--- accounting_fx_account_fund_positions: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = false/false/false/false; service_role = false/false/false/false
--- accounting_fx_valuation_items: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
-GRANT SELECT ON TABLE public.accounting_fx_valuation_items TO authenticated;
--- accounting_fx_valuation_runs: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
-GRANT SELECT ON TABLE public.accounting_fx_valuation_runs TO authenticated;
-
--- ============================================================================
 -- I. TABLE OWNERSHIP AND PRIVILEGES (OBSERVED STAGING ACL)
 -- ============================================================================
 
