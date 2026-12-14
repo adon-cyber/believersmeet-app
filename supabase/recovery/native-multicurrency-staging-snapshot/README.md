@@ -32,6 +32,7 @@ The original source migration, ordering and backfill assumptions have not yet be
 | `07-existing-neon-test-branch-assessment.md` | Read-only assessment of the existing Neon compile3 and backfill-test branches |
 | `08-staging-backfill-evidence-and-design.md` | Actual Staging legacy account/journal profile and a candidate safe backfill design |
 | `09-existing-accounting-security-and-catalog-diff.md` | Live Staging RLS, policies, grants and full base-table trigger/security inventory for the four extended accounting tables |
+| `10-remaining-completion-checklist.md` | Ordered work plan, validation blockers and release completion criteria |
 | `05a-fx-valuation-prepare-submit-approve-reference.sql` | FX valuation preparation, submission and independent approval |
 | `05b-fx-valuation-calculation-reference.sql` | FX valuation calculation |
 | `05c-fx-valuation-snapshot-validator-reference.sql` | FX valuation snapshot validation |
