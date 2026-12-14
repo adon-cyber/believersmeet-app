@@ -188,7 +188,7 @@
                     </div>
                     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
                         <p class="text-xs font-medium text-slate-400">Net result · ${escapeHtml(currency)}</p>
-                        <p class="mt-2 text-xl font-bold tabular-nums ${state.netResult >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(formatMoney(state.netResult))}</p>
+                        <p class="mt-2 text-xl font-bold tabular-nums ${netUnits >= 0n ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(formatMoney(state.netResult))}</p>
                     </div>
                 </div>
                 <p class="mt-3 text-xs ${balanceClass}">${balanceText}</p>`;
