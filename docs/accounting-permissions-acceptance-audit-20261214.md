@@ -3,21 +3,21 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit and GitHub CI pass; disposable-child behavior test passes with owner substitution; canonical migration replay and Preview/browser acceptance remain open.
+**Status:** Source audit complete; GitHub Actions passed 381/381 tests; both committed migrations passed canonical PostgreSQL-owner replay and 10/10 runtime guard cases on an isolated Neon child. Browser Preview acceptance and the period-reopen policy decision remain open.
 
 ## 1. Scope and safety
 
 The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
 
-**Latest CI evidence:** GitHub Actions run #799 on the current head `ca0ead965774fcea3cc41dfc5bed4033c72d4c17` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **381/381 (0 failed)**, including all 14 new Accounting acceptance checks.
+**Latest CI evidence:** GitHub Actions run #801 (push) and #802 (pull request) on head `b2261e5d145bb582cc56ebd1dd263fe09fd9737c` both passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **381/381 (0 failed)** in both runs, including all 14 Accounting acceptance checks.
 
-**Disposable database behavior test:** A child branch `bm-permissions-audit-acceptance-20261214` was created from the separate Neon clean replay branch. A test-only copy of both migration files was applied there with only the execution-role preflight/owner target adapted from `postgres` to `neondb_owner` (the committed migration files were not changed). The trigger behavior test then confirmed that creator and submitter were each denied for `approved`, `returned` and `rejected` transitions, while an independent reviewer completed all three transitions. Synthetic auth users, church and budgets were removed within the test block. Follow-up inspection confirmed the child has the guard function/trigger and corrected role description, zero synthetic test rows remain, and the parent `bm-accounting-final-replay` still has no guard function/trigger or role-description change.
+**Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated both active role descriptions and changed no permission grants or assignments.
 
-**Replay limitation:** This is behavioral validation of the guard logic on a disposable child, not canonical migration replay. The migrations deliberately require execution as `postgres`; the connected Neon execution role is `neondb_owner`, and the Neon connector cannot authenticate as the existing `postgres` role because its password is unavailable. A canonical PostgreSQL replay under the required migration owner remains a gate before rollout.
+**Canonical runtime results: 10/10 passed.** The original creator was denied approve/return/reject; the submitter was denied approve/return/reject; an unauthenticated actor was denied approval; and a distinct reviewer could approve, return and reject. All denied attempts left the budget submitted. The synthetic auth users, church and budgets were removed, and follow-up inspection found zero synthetic test users/budgets remaining. The source migrations were not weakened or edited for this replay. The parent `bm-accounting-final-replay` remains unchanged.
 
 This audit checks the relationship between the financial role catalogue, church-scoped permission evaluation, page/workspace visibility, workflow action guards and the database RPCs that enforce financial transitions.
 
-The source review is not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. No database migration was applied by this audit. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. The new budget guard is a forward-only migration candidate on this review branch and requires its own disposable clean replay plus separately approved Staging rollout.
+The source review and Neon replay are not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. The two migration files were applied only to a disposable Neon child; no migration was applied to Supabase Staging or Production. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. Any Staging rollout still requires separate approval and its own backup, migration and post-deploy verification plan.
 
 The existing PR #35 recovery work remains a separate draft. This audit branch was created from its code-bearing recovery head so that acceptance work and any follow-up correction remain isolated.
 
@@ -59,7 +59,7 @@ The table below summarizes the current migration-defined role grants. It is a so
 | Workflow | Source-level safeguards found | Acceptance still required |
 |---|---|---|
 | Journal create / submit / approve / post | Journal submit is creator-bound; approval requires `accounting.journals.approve` and rejects the creator; posting requires `accounting.journals.post`, a valid balanced journal and independent approval whenever `approval_required` is true | Verify threshold cases, user-visible queues, role-specific buttons, and rejection of direct unauthorized RPC calls |
-| Budget prepare / submit / approve | Budget Manager has manage/submit but not approve; Financial Approver has approve. Existing approval code checked the submitter but did not also check the original creator | **Correction added on this branch:** database trigger checks both creator and submitter for approve/return/reject transitions; UI now hides and rejects review actions for either person. Validate by migration replay and negative tests |
+| Budget prepare / submit / approve | Budget Manager has manage/submit but not approve; Financial Approver has approve. Existing approval code checked the submitter but did not also check the original creator | **Correction added and validated:** database trigger checks both creator and submitter for approve/return/reject transitions; UI now hides and rejects review actions for either person. The committed migration passed canonical replay and all 10 runtime negative/positive cases. |
 | Bank / cash reconciliation | V2 approval requires `accounting.reconciliation.approve` and rejects both the preparer and submitter; completion is a separate state transition | Verify maker, submitter and approver combinations, native-currency balances, matching completeness and completion authority |
 | Exchange rates | UI and RPC approval require an independent approver; corrected rates preserve revision history | Verify rate creator cannot approve either initial or correction draft and that history remains append-only |
 | Period-end FX valuation | RPC approval requires `accounting.fx_valuation.approve` and rejects both preparer and submitter; posting the generated journal requires journal-post permission | Verify gate-off behavior, preparer/submitter/approver combinations, no-adjustment completion, cancellation and reversal |
@@ -71,7 +71,7 @@ The table below summarizes the current migration-defined role grants. It is a so
 ### BM-ACCT-PERM-001 — Budget creator could be bypassed by an alternate submitter
 
 **Severity:** High  
-**Status:** Corrective change added on this branch; source CI and disposable-child behavior test passed. Canonical `postgres`-owner replay remains pending.
+**Status:** Corrective change added; canonical `postgres`-owner replay and 10/10 runtime guard cases passed on the isolated Neon child; browser workflow acceptance remains pending.
 
 The previous budget approval function compared the reviewer with `submitted_by` but did not compare the reviewer with `created_by`. The UI made the same submitter-only comparison. A second user with submit permission could therefore submit a budget created by a user who also held approval permission, allowing the original creator to approve or return/reject their own work.
 
@@ -86,7 +86,7 @@ The database trigger is defense in depth; existing budget RPC permission, status
 ### BM-ACCT-PERM-002 — Financial role descriptions did not match their grants and management boundaries
 
 **Severity:** Medium  
-**Status:** Metadata correction added and applied successfully on the disposable acceptance child; canonical `postgres`-owner preflight still needs confirmation.
+**Status:** Both metadata updates passed the canonical `postgres`-owner preflight on the isolated Neon child; permission grants and assignments remain unchanged.
 
 The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_approver_role_description.sql` corrects both descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
 
@@ -107,7 +107,7 @@ Feature modules copy their permission snapshot during initialization, so a role 
 ### BM-ACCT-PERM-006 — Dashboard did not request all permissions used by Accounting modules
 
 **Severity:** Medium  
-**Status:** Corrected on this branch; GitHub Actions and browser verification pending.
+**Status:** Corrected on this branch; the new module-to-dashboard permission regression test passed in CI. Browser role-by-role verification remains pending.
 
 The dashboard's `FINANCIAL_PERMISSION_KEYS` list omitted seven keys that the loaded Accounting administration modules directly check: `accounting.periods.reopen`, `accounting.fiscal_year.read`, `accounting.fiscal_year.configure`, `accounting.fiscal_year.prepare`, `accounting.fiscal_year.close`, `accounting.fx_accounts.manage`, and `accounting.approvals.rules.manage`. Since the dashboard only populates `state.permissions` for keys in this list, the affected `can(...)` checks always returned false even when those grants existed in the database. This hid or disabled period reopening, fiscal-year workflows, FX mapping and approval-threshold configuration for authorized roles.
 
@@ -139,28 +139,28 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 | Period close/reopen | Compare Finance Administrator and Financial Approver accounts | Each action follows the approved policy, reason requirement, audit trail and chronological constraints |
 | Role revocation | Revoke a user's only grant for a capability while they have an open browser session | Subsequent RPC is denied; after permission refresh/reload the associated screen/actions disappear |
 
-## 7. Disposable database acceptance completed
+## 7. Canonical disposable database acceptance completed
 
-A child branch `bm-permissions-audit-acceptance-20261214` was created from the dedicated clean Accounting replay branch `bm-accounting-final-replay` in the separate Neon test project. The following source migrations were exercised there:
+The canonical test was run on child branch `bm-permissions-audit-canonical-replay-20261214`, created from the dedicated clean Accounting replay branch `bm-accounting-final-replay` in the separate Neon test project. Both committed migrations were applied with their original `current_user = 'postgres'` preflights and without changing their SQL contents:
 
 - `20261214191500_accounting_budget_creator_checker_guard.sql`
 - `20261214201500_accounting_financial_approver_role_description.sql`
 
-Neon supplied the database connection as `neondb_owner`, while the committed migrations deliberately require `current_user = 'postgres'`. The canonical migration files were not weakened. For this isolated test only, the ownership preflight and the trigger-function owner target were substituted for the Neon child database's `neondb_owner` role; the DDL, trigger, permission revocations and role-description UPDATE statements were otherwise the migration contents. This proves the SQL behavior on the replay schema but is not evidence that the strict PostgreSQL-owner preflight itself has run under the `postgres` credential.
+The Neon connection is authenticated as `neondb_owner`; that owner has membership permitting `SET LOCAL ROLE postgres`. The replay transaction set the local role to `postgres`, and both strict preflights passed. Inspection confirmed the trigger function is owned by `postgres`, is `SECURITY DEFINER`, has `search_path = ''`, and has no direct execute grant to `anon` or `authenticated`. The review trigger exists once on `public.accounting_budgets`.
 
-**Runtime results: 10/10 passed.** Synthetic users, church and budgets were created only in the disposable child, then deleted after the tests. The creator was denied approve/return/reject; the submitter was denied approve/return/reject; an anonymous actor was denied approval; and a separate reviewer was able to approve, return and reject. Each denied attempt left the budget in `submitted`.
+**Runtime results: 10/10 passed under the canonical role.** The original creator was denied approve/return/reject; the submitter was denied approve/return/reject; an anonymous actor was denied approval; and an independent reviewer could approve, return and reject. Every denied attempt left the budget in `submitted`. Synthetic auth users, church and budgets were removed in the test block; a follow-up query confirmed zero remaining synthetic users/budgets.
 
-A role catalogue query after the metadata migration showed Finance Administrator (45 grants) and Financial Approver (22 grants) both have `accounting.periods.reopen` but neither has `accounting.roles.manage`. Budget Manager has 10 grants and neither period-reopen nor staff-role management. No role permission rows or live user assignments were changed by these tests.
+The canonical role catalogue query confirmed: Finance Administrator 45 permissions, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15. Finance Administrator and Financial Approver retain `accounting.periods.reopen`; neither has `accounting.roles.manage`. The other four standard roles have neither grant. The period-reopen grant remains a policy decision, not an accidental change. The corrected role descriptions were verified, and the migration made no permission-row or user-assignment changes.
 
 ## 8. Required evidence before Staging rollout
 
-- New GitHub Actions run passes JavaScript syntax and the full repository test suite.
-- Disposable PostgreSQL replay applies the new budget guard after the current Accounting baseline.
-- Negative database tests attempt budget approval, return and rejection by the creator and submitter; all must fail without changing budget status or approval history.
-- Positive test confirms an independent reviewer can decide and the audit event is recorded.
-- Browser evidence covers each role on desktop and mobile, including disabled/hidden actions, approval queues, no-access states and role revocation.
-- Church isolation is verified with at least two disposable approved churches.
-- The Financial Approver period-reopen policy and corrected role description are decided and reflected in the catalogue.
+- GitHub Actions runs #801 (push) and #802 (pull request) passed JavaScript syntax and the full repository test suite: 381/381 each.
+- Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
+- Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
+- Runtime positive cases confirmed an independent reviewer can approve, return and reject.
+- Browser evidence still needs to cover each role on desktop and mobile, including disabled/hidden actions, approval queues, no-access states and role revocation; Vercel eligible Preview remains blocked by the build-rate limit and ignored branch rule.
+- Church isolation still needs verification with at least two disposable approved churches.
+- The Financial Approver period-reopen policy still needs an explicit decision; the corrected role description already discloses the current grant.
 - Backup, migration rollout, post-deploy verification and rollback steps are reviewed before a separately approved Staging rollout.
 
 ## 9. Current branch changes
@@ -169,5 +169,5 @@ A role catalogue query after the metadata migration showed Finance Administrator
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 14 source-contract and syntax tests covering permission boundaries, module-to-dashboard permission completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 14 source-contract and syntax tests covering permission boundaries, all Accounting module permission literals in the dashboard map, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
