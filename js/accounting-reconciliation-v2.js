@@ -758,28 +758,34 @@
         const canAccept = canApprove() && rec.status === 'submitted' && !isPreparer && rec.submitted_by !== state.userId;
         const canComplete = !isPreparer && (canManage() || (canApprove() && rec.approved_by === state.userId)) && rec.status === 'approved';
         const canCancel = editable;
+        const nativeUnits = (value) => state.currencyMeta.minorUnits(String(value ?? '0'), statementCurrency);
+        const nativeAmount = (units) => state.currencyMeta.amountFromMinorUnits(units, statementCurrency);
         const lineMatchTotals = new Map();
         state.matches.forEach((match) => lineMatchTotals.set(
             match.statement_line_id,
-            (lineMatchTotals.get(match.statement_line_id) || 0) + Number(match.matched_amount)
+            (lineMatchTotals.get(match.statement_line_id) || 0n) + nativeUnits(match.matched_amount)
         ));
         const selectedLine = state.statementLines.find((line) => line.id === state.selectedStatementLineId);
-        const selectedMatched = selectedLine ? (lineMatchTotals.get(selectedLine.id) || 0) : 0;
-        const selectedRemaining = selectedLine ? Math.max(0, Number(selectedLine.amount) - selectedMatched) : 0;
+        const selectedMatchedUnits = selectedLine ? (lineMatchTotals.get(selectedLine.id) || 0n) : 0n;
+        const selectedRemainingUnits = selectedLine
+            ? (nativeUnits(selectedLine.amount) > selectedMatchedUnits ? nativeUnits(selectedLine.amount) - selectedMatchedUnits : 0n)
+            : 0n;
         const matchingCandidates = selectedLine ? state.candidateLines.filter((candidate) => {
             const directionFits = selectedLine.direction === 'credit'
-                ? Number(candidate.debit_amount) > 0
-                : Number(candidate.credit_amount) > 0;
-            return directionFits && Number(candidate.remaining_amount) > 0;
+                ? nativeUnits(candidate.debit_amount || '0') > 0n
+                : nativeUnits(candidate.credit_amount || '0') > 0n;
+            return directionFits && nativeUnits(candidate.remaining_amount || '0') > 0n;
         }) : [];
         const openingDifference = rec.ledger_opening_balance == null ? null
-            : Number(rec.ledger_opening_balance) - Number(rec.statement_opening_balance);
+            : nativeAmount(nativeUnits(rec.ledger_opening_balance) - nativeUnits(rec.statement_opening_balance));
         const ledgerDifference = rec.ledger_closing_balance == null ? null
-            : Number(rec.ledger_closing_balance) - Number(rec.statement_closing_balance);
-        const outstandingLedgerNetPreview = state.candidateLines.reduce((sum, candidate) => {
-            const sign = Number(candidate.debit_amount) > 0 ? 1 : -1;
-            return sum + sign * Number(candidate.remaining_amount || 0);
-        }, 0);
+            : nativeAmount(nativeUnits(rec.ledger_closing_balance) - nativeUnits(rec.statement_closing_balance));
+        const outstandingLedgerUnits = state.candidateLines.reduce((sum, candidate) => {
+            const remaining = nativeUnits(candidate.remaining_amount || '0');
+            const debitSide = nativeUnits(candidate.debit_amount || '0') > 0n;
+            return sum + (debitSide ? remaining : -remaining);
+        }, 0n);
+        const outstandingLedgerNetPreview = nativeAmount(outstandingLedgerUnits);
         const candidatePreviewCapped = state.candidateTotalCount > state.candidateLines.length;
 
         let workflowActions = '';
@@ -792,10 +798,13 @@
         }
 
         const lineRows = statement?.statement_type === 'cash_count' ? '' : state.statementLines.map((line) => {
-            const matched = lineMatchTotals.get(line.id) || 0;
-            const remaining = Math.max(0, Number(line.amount) - matched);
+            const matchedUnits = lineMatchTotals.get(line.id) || 0n;
+            const lineUnits = nativeUnits(line.amount);
+            const remainingUnits = lineUnits > matchedUnits ? lineUnits - matchedUnits : 0n;
+            const matched = nativeAmount(matchedUnits);
+            const remaining = nativeAmount(remainingUnits);
             const selected = state.selectedStatementLineId === line.id;
-            return `<tr class="border-t border-slate-800 ${selected ? 'bg-blue-950/20' : ''}"><td class="p-2">${line.is_opening_balance ? '<span class="text-amber-300">Opening balance</span>' : escapeHtml(line.line_number)}</td><td class="text-slate-300">${formatDate(line.transaction_date)}</td><td class="text-slate-300">${escapeHtml(line.direction)}</td><td class="max-w-[280px] truncate text-slate-200" title="${escapeHtml(line.description)}">${escapeHtml(line.description)}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(line.amount)}</td><td class="text-right tabular-nums text-slate-300">${formatStatementMoney(matched)}</td><td class="text-right tabular-nums ${remaining > 0 ? 'text-amber-300' : 'text-emerald-300'}">${formatStatementMoney(remaining)}</td><td>${editable && remaining > 0 ? `<button type="button" data-action="select-statement-line" data-line-id="${escapeHtml(line.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs ${selected ? 'text-blue-300' : 'text-slate-300'}">${selected ? 'Selected' : 'Match'}</button>` : '—'}</td></tr>`;
+            return `<tr class="border-t border-slate-800 ${selected ? 'bg-blue-950/20' : ''}"><td class="p-2">${line.is_opening_balance ? '<span class="text-amber-300">Opening balance</span>' : escapeHtml(line.line_number)}</td><td class="text-slate-300">${formatDate(line.transaction_date)}</td><td class="text-slate-300">${escapeHtml(line.direction)}</td><td class="max-w-[280px] truncate text-slate-200" title="${escapeHtml(line.description)}">${escapeHtml(line.description)}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(line.amount)}</td><td class="text-right tabular-nums text-slate-300">${formatStatementMoney(matched)}</td><td class="text-right tabular-nums ${remainingUnits > 0n ? 'text-amber-300' : 'text-emerald-300'}">${formatStatementMoney(remaining)}</td><td>${editable && remainingUnits > 0n ? `<button type="button" data-action="select-statement-line" data-line-id="${escapeHtml(line.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs ${selected ? 'text-blue-300' : 'text-slate-300'}">${selected ? 'Selected' : 'Match'}</button>` : '—'}</td></tr>`;
         }).join('');
 
         const matchRows = state.matches.length ? state.matches.map((match) => {
@@ -804,8 +813,10 @@
         }).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-500">No matches recorded.</td></tr>';
 
         const candidateRowMarkup = (candidate, showMatchControl) => {
-            const amount = Math.min(selectedRemaining, Number(candidate.remaining_amount));
-            const side = Number(candidate.debit_amount) > 0 ? 'Ledger debit' : 'Ledger credit';
+            const candidateUnits = nativeUnits(candidate.remaining_amount || '0');
+            const matchUnits = selectedRemainingUnits < candidateUnits ? selectedRemainingUnits : candidateUnits;
+            const amount = nativeAmount(matchUnits);
+            const side = nativeUnits(candidate.debit_amount || '0') > 0n ? 'Ledger debit' : 'Ledger credit';
             return `<tr class="border-t border-slate-800"><td class="p-2"><div class="font-semibold text-white">${escapeHtml(candidate.journal_number)}</div><div class="text-xs text-slate-500">${formatDate(candidate.journal_date)} · line ${escapeHtml(candidate.line_number)}</div></td><td class="max-w-[260px] truncate text-slate-300" title="${escapeHtml(candidate.line_description || candidate.journal_description)}">${escapeHtml(candidate.line_description || candidate.journal_description || '—')}</td><td class="text-slate-400">${side}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(candidate.remaining_amount)}<div class="text-[10px] text-slate-500">Functional movement: ${formatMoney(candidate.debit_amount_functional || candidate.credit_amount_functional || 0, candidate.functional_currency || rec.functional_currency || state.currency)}</div></td><td>${showMatchControl ? `<div class="flex items-center gap-1"><input data-match-amount="${escapeHtml(candidate.journal_line_id)}" type="number" min="${currencyStep(statementCurrency)}" step="${currencyStep(statementCurrency)}" value="${escapeHtml(amount)}" class="w-28 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"/><button type="button" data-action="match" data-journal-line-id="${escapeHtml(candidate.journal_line_id)}" class="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white">Match</button></div>` : '—'}</td></tr>`;
         };
         const candidateRows = matchingCandidates.length ? matchingCandidates.map((candidate) => candidateRowMarkup(candidate, editable)).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-500">No eligible unmatched ledger lines for this statement line.</td></tr>';
@@ -818,21 +829,21 @@
 
         const cashCountRows = cashCountItems.length
             ? cashCountItems.map((item) => {
-                const denomination = Number(item.denomination);
                 const quantity = Number(item.quantity);
-
+                const subtotal = state.currencyMeta.multiplyAmount(String(item.denomination || '0'), quantity, statementCurrency);
                 return `<tr class="border-t border-slate-800">
-                    <td class="p-2">${formatStatementMoney(denomination)}</td>
+                    <td class="p-2">${formatStatementMoney(item.denomination)}</td>
                     <td class="p-2 text-right">${escapeHtml(quantity)}</td>
-                    <td class="p-2 text-right">${formatStatementMoney(denomination * quantity)}</td>
+                    <td class="p-2 text-right">${formatStatementMoney(subtotal)}</td>
                 </tr>`;
             }).join('')
             : '<tr><td colspan="3" class="p-3 text-center text-slate-500">No denomination details were returned.</td></tr>';
 
-        const cashCountTotal = cashCountItems.reduce(
-            (sum, item) => sum + Number(item.denomination || 0) * Number(item.quantity || 0),
-            0
+        const cashCountTotalUnits = cashCountItems.reduce(
+            (sum, item) => sum + nativeUnits(item.denomination || '0') * BigInt(Number(item.quantity || 0)),
+            0n
         );
+        const cashCountTotal = nativeAmount(cashCountTotalUnits);
 
         const cashCountNotes = String(statement?.cash_count_details?.notes || '').trim();
         const statementContentMarkup = statement?.statement_type === 'cash_count'
