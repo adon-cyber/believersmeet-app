@@ -288,7 +288,7 @@ BEGIN
         'disable_blockers', v_disable_blockers
     );
 END;
-$function$
+$function$;
 
 
 ALTER FUNCTION public.accounting_get_native_multicurrency_readiness(uuid) OWNER TO postgres;
@@ -384,7 +384,7 @@ BEGIN
 
     RETURN p_enabled;
 END;
-$function$
+$function$;
 
 
 ALTER FUNCTION public.accounting_set_native_multicurrency_journals_enabled(uuid, boolean, text) OWNER TO postgres;
