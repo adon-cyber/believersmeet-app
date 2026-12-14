@@ -459,9 +459,6 @@ ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_l
 ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_lines_transaction_rate_fk" FOREIGN KEY (church_id, transaction_exchange_rate_id) REFERENCES accounting_exchange_rates(church_id, id) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_journal_lines ADD CONSTRAINT "accounting_journal_lines_transaction_reference_chk" CHECK (((transaction_reference IS NULL) OR (length(transaction_reference) <= 500)));
 ALTER TABLE public.accounting_journals ADD CONSTRAINT "accounting_journals_fx_valuation_run_fk" FOREIGN KEY (church_id, fx_valuation_run_id) REFERENCES accounting_fx_valuation_runs(church_id, id) ON DELETE RESTRICT;
-ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_functional_currency_enabled_fk" FOREIGN KEY (church_id, functional_currency) REFERENCES accounting_church_currencies(church_id, currency_code) DEFERRABLE INITIALLY DEFERRED;
-ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_native_multicurrency_gate_chk" CHECK ((native_multicurrency_journals_enabled = ANY (ARRAY[true, false])));
-ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_reporting_currency_enabled_fk" FOREIGN KEY (church_id, reporting_currency) REFERENCES accounting_church_currencies(church_id, currency_code) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX accounting_accounts_church_currency_idx ON public.accounting_accounts USING btree (church_id, currency_code, is_active);
 CREATE INDEX accounting_journal_lines_native_account_idx ON public.accounting_journal_lines USING btree (church_id, account_id, fund_id, journal_id);
 CREATE INDEX accounting_journal_lines_position_idx ON public.accounting_journal_lines USING btree (church_id, account_position_id, journal_id) WHERE (account_position_id IS NOT NULL);
