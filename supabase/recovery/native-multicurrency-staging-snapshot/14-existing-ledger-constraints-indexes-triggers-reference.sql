@@ -37,7 +37,7 @@ ALTER TABLE public.accounting_journals ADD CONSTRAINT "accounting_journals_fx_va
 CREATE UNIQUE INDEX accounting_journals_one_fx_valuation_journal_uq ON public.accounting_journals USING btree (church_id, fx_valuation_run_id) WHERE (fx_valuation_run_id IS NOT NULL);
 CREATE TRIGGER accounting_event_ticket_receipt_posted_trg AFTER UPDATE OF status ON accounting_journals FOR EACH ROW WHEN (new.status = 'posted'::text) EXECUTE FUNCTION accounting_event_ticket_receipt_posted_trigger();
 CREATE TRIGGER accounting_journals_fx_valuation_status_sync_trg AFTER UPDATE OF status ON accounting_journals FOR EACH ROW EXECUTE FUNCTION accounting_sync_fx_valuation_journal_status();
-ALTER TABLE public.accounting_journals ADD CONSTRAINT "accounting_journals_event_ticket_source_type_chk" CHECK ((source_type = ANY (ARRAY['manual'::text, 'pesapal_payment'::text, 'pesapal_reversal'::text, 'manual_reversal'::text, 'fx_valuation'::text, 'event_ticket_payment'::text, 'event_ticket_revenue'::text])));
+
 ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_functional_currency_enabled_fk" FOREIGN KEY (church_id, functional_currency) REFERENCES accounting_church_currencies(church_id, currency_code) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_native_multicurrency_gate_chk" CHECK ((native_multicurrency_journals_enabled = ANY (ARRAY[true, false])));
 ALTER TABLE public.accounting_settings ADD CONSTRAINT "accounting_settings_reporting_currency_enabled_fk" FOREIGN KEY (church_id, reporting_currency) REFERENCES accounting_church_currencies(church_id, currency_code) DEFERRABLE INITIALLY DEFERRED;
