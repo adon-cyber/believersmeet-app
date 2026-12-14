@@ -59,7 +59,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_approve_journal(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_approve_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -216,7 +216,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_submit_journal(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_submit_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
