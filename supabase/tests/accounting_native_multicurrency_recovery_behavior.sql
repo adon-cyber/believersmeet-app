@@ -70,7 +70,7 @@ BEGIN
         JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='public'
           AND p.proname='accounting_approve_exchange_rate'
-          AND pg_catalog.position('creator cannot approve their own exchange rate' IN pg_catalog.lower(p.prosrc))>0
+          AND pg_catalog.strpos(pg_catalog.lower(p.prosrc),'creator cannot approve their own exchange rate')>0
     ) THEN
         RAISE EXCEPTION 'Exchange-rate approval must reject creator self-approval.';
     END IF;
@@ -80,17 +80,17 @@ BEGIN
       JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
      WHERE n.nspname='public' AND p.proname='accounting_approve_fx_valuation';
     IF v_definition IS NULL
-       OR pg_catalog.position('prepared_by' IN v_definition)=0
-       OR pg_catalog.position('submitted_by' IN v_definition)=0 THEN
+       OR pg_catalog.strpos(v_definition,'prepared_by')=0
+       OR pg_catalog.strpos(v_definition,'submitted_by')=0 THEN
         RAISE EXCEPTION 'FX valuation approval must retain both preparer and submitter separation checks.';
     END IF;
 
     SELECT pg_catalog.pg_get_functiondef(
       'public.accounting_post_journal(uuid)'::regprocedure
     ) INTO v_definition;
-    IF pg_catalog.position('FOR UPDATE' IN pg_catalog.upper(v_definition))=0
-       OR pg_catalog.position('accounting_fx_account_fund_positions' IN v_definition)=0
-       OR pg_catalog.position('position_version' IN v_definition)=0 THEN
+    IF pg_catalog.strpos(pg_catalog.upper(v_definition),'FOR UPDATE')=0
+       OR pg_catalog.strpos(v_definition,'accounting_fx_account_fund_positions')=0
+       OR pg_catalog.strpos(v_definition,'position_version')=0 THEN
         RAISE EXCEPTION 'Journal posting must atomically lock and version native FX positions.';
     END IF;
 
@@ -99,8 +99,8 @@ BEGIN
       JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
      WHERE n.nspname='public' AND p.proname='accounting_guard_fx_valuation_run_mutation';
     IF v_definition IS NULL
-       OR pg_catalog.position('app.accounting_allow_fx_run_transition' IN v_definition)=0
-       OR pg_catalog.position('cannot be deleted' IN pg_catalog.lower(v_definition))=0 THEN
+       OR pg_catalog.strpos(v_definition,'app.accounting_allow_fx_run_transition')=0
+       OR pg_catalog.strpos(pg_catalog.lower(v_definition),'cannot be deleted')=0 THEN
         RAISE EXCEPTION 'FX valuation run mutations must remain controlled and history-preserving.';
     END IF;
 
