@@ -313,12 +313,12 @@
         const enabledSet = new Set(state.enabledCurrencies.map((row) => row.currency_code));
         const supported = state.currencies.filter((row) => row.currency_code !== functional);
         const currencyOptions = supported.map((row) => '<option value="' + escapeHtml(row.currency_code) + '"' + (enabledSet.has(row.currency_code) ? ' disabled' : '') + '>' + escapeHtml(row.currency_code + ' — ' + (row.currency_name || row.currency_code)) + (enabledSet.has(row.currency_code) ? ' (enabled)' : '') + '</option>').join('');
-        const accountOptions = state.accounts.filter((a) => a.account_type === 'asset' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true)
+        const accountOptions = state.accounts.filter((a) => a.account_type === 'asset' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional && a.is_monetary_account !== true)
             .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
         const enabledOptions = state.enabledCurrencies.filter((row) => row.currency_code !== functional).map((row) => '<option value="' + escapeHtml(row.currency_code) + '">' + escapeHtml(row.currency_code) + '</option>').join('');
-        const incomeOptions = state.accounts.filter((a) => a.account_type === 'income' && a.normal_balance === 'credit' && a.allow_direct_posting === true && a.is_active === true)
+        const incomeOptions = state.accounts.filter((a) => a.account_type === 'income' && a.normal_balance === 'credit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional)
             .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
-        const expenseOptions = state.accounts.filter((a) => a.account_type === 'expense' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true)
+        const expenseOptions = state.accounts.filter((a) => a.account_type === 'expense' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional)
             .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
         const mappingByFund = new Map(state.fxMappings.map((m) => [m.fund_id, m]));
         const fxRows = can('accounting.fx_accounts.manage') ? state.funds.map((fund) => {
