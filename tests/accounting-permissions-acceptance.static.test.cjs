@@ -1,0 +1,138 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+const roleMigration = 'supabase/migrations/20261120110000_church_financial_roles_permissions.sql';
+const churchAdminRoleMigration = 'supabase/migrations/20261127190000_church_admin_managed_financial_roles.sql';
+const journalMigration = 'supabase/migrations/20261121100000_accounting_double_entry_journals.sql';
+const budgetMigration = 'supabase/migrations/20261122110000_accounting_budget_workflow.sql';
+const nativeWorkflowMigration = 'supabase/migrations/20261209091856_accounting_native_journal_and_fx_workflows.sql';
+const reconciliationMigration = 'supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql';
+const budgetGuardMigration = 'supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql';
+
+test('financial permission evaluation is church-scoped and unions only active role assignments', () => {
+    const sql = read(roleMigration);
+    const start = sql.indexOf('CREATE FUNCTION public.has_church_financial_permission');
+    assert.notEqual(start, -1);
+    const end = sql.indexOf('$function$;', start);
+    assert.notEqual(end, -1);
+    const fn = sql.slice(start, end);
+
+    assert.match(fn, /p\.church_id\s*=\s*p_church_id/);
+    assert.match(fn, /p\.status\s*=\s*'active'/);
+    assert.match(fn, /p\.is_blocked\s+IS\s+FALSE/);
+    assert.match(fn, /c\.status\s*=\s*'approved'/);
+    assert.match(fn, /ur\.revoked_at\s+IS\s+NULL/);
+    assert.match(fn, /r\.is_active\s+IS\s+TRUE/);
+    assert.match(fn, /EXISTS\s*\(/);
+});
+
+test('role catalogue separates budget preparation from budget approval', () => {
+    const sql = read(roleMigration);
+    assert.ok(sql.includes("('budget_manager', 'accounting.budgets.manage'"));
+    assert.ok(sql.includes("('budget_manager', 'accounting.budgets.submit'"));
+    assert.ok(sql.includes("('financial_approver', 'accounting.budgets.approve'"));
+    assert.ok(sql.includes("('financial_approver', 'accounting.journals.read'"));
+});
+
+test('financial role assignment and roster remain Church Admin-only', () => {
+    const sql = read(churchAdminRoleMigration);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.can_manage_church_financial_roles/);
+    assert.match(sql, /p\.role\s*=\s*'church_admin'/);
+    assert.match(sql, /p\.status\s*=\s*'active'/);
+    assert.match(sql, /p\.is_blocked\s+IS\s+FALSE/);
+    assert.match(sql, /c\.status\s*=\s*'approved'/);
+    assert.match(sql, /Only the active Church Admin/);
+    assert.match(sql, /DELETE FROM public\.church_financial_role_permissions/);
+    assert.match(sql, /r\.role_code\s*=\s*'finance_administrator'/);
+    assert.match(sql, /rp\.permission_key\s*=\s*'accounting\.roles\.manage'/);
+});
+
+test('journal approval and posting retain server-side maker-checker controls', () => {
+    const sql = read(journalMigration);
+    const approvalStart = sql.indexOf('CREATE FUNCTION public.accounting_approve_journal');
+    const postingStart = sql.indexOf('CREATE FUNCTION public.accounting_post_journal');
+    assert.notEqual(approvalStart, -1);
+    assert.notEqual(postingStart, -1);
+    const approval = sql.slice(approvalStart, postingStart);
+    const posting = sql.slice(postingStart);
+
+    assert.match(approval, /assert_church_accounting_permission\(v_church_id, 'accounting\.journals\.approve'\)/);
+    assert.match(approval, /v_created_by\s*=\s*v_actor/);
+    assert.match(posting, /assert_church_accounting_permission\(v_church_id, 'accounting\.journals\.post'\)/);
+    assert.match(posting, /v_approval_required\s+IS\s+TRUE/);
+    assert.match(posting, /v_approved_by\s*=\s*v_created_by/);
+});
+
+test('budget review database guard prevents creator and submitter from approving, returning or rejecting', () => {
+    assert.ok(fs.existsSync(path.join(root, budgetGuardMigration)), 'forward-only budget review guard migration is present');
+    const sql = read(budgetGuardMigration);
+    assert.match(sql, /OLD\.status\s*=\s*'submitted'/);
+    assert.match(sql, /NEW\.status\s+IN\s*\(\s*'approved'\s*,\s*'returned'\s*,\s*'rejected'\s*\)/);
+    assert.match(sql, /v_actor\s*=\s*OLD\.created_by/);
+    assert.match(sql, /v_actor\s*=\s*OLD\.submitted_by/);
+    assert.match(sql, /OLD\.created_by\s+IS\s+NULL/);
+    assert.match(sql, /OLD\.submitted_by\s+IS\s+NULL/);
+    assert.match(sql, /BEFORE UPDATE OF status ON public\.accounting_budgets/);
+    assert.match(sql, /EXECUTE FUNCTION public\.accounting_guard_budget_review_separation\(\)/);
+    assert.match(sql, /REVOKE ALL ON FUNCTION public\.accounting_guard_budget_review_separation\(\)/);
+});
+
+test('budget UI hides and rejects review actions for either the original creator or submitter', () => {
+    const js = read('js/accounting-budgets.js');
+    assert.match(js, /function canIndependentlyReviewBudget\(budget\)/);
+    assert.match(js, /budget\.created_by\s*!==\s*actorId/);
+    assert.match(js, /budget\.submitted_by\s*!==\s*actorId/);
+    assert.match(js, /hasPermission\('accounting\.budgets\.approve'\)\s*&&\s*canIndependentlyReviewBudget\(budget\)/);
+    assert.ok(js.includes('canIndependentlyReviewBudget(state.selectedBudget)'));
+    assert.match(js, /original budget creator and the submitter must both be different/);
+});
+
+test('reconciliation approval separates preparer and submitter from the reviewer', () => {
+    const sql = read(reconciliationMigration);
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.accounting_approve_reconciliation_v2');
+    assert.notEqual(start, -1);
+    const fn = sql.slice(start, start + 11000);
+    assert.match(fn, /assert_church_accounting_permission\(v_church,'accounting\.reconciliation\.approve'\)/);
+    assert.match(fn, /v_actor\s*=\s*v_prepared/);
+    assert.match(fn, /v_actor\s*=\s*v_submitted/);
+});
+
+test('FX valuation approval separates preparer and submitter from the approver', () => {
+    const sql = read(nativeWorkflowMigration);
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.accounting_approve_fx_valuation');
+    assert.notEqual(start, -1);
+    const fn = sql.slice(start, start + 5000);
+    assert.match(fn, /accounting\.fx_valuation\.approve/);
+    assert.match(fn, /v_run\.prepared_by\s*=\s*v_actor/);
+    assert.match(fn, /v_run\.submitted_by\s*=\s*v_actor/);
+});
+
+test('fiscal-year finalization requires a different user from the preparer', () => {
+    const sql = read(reconciliationMigration);
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.accounting_finalize_fiscal_year_close');
+    assert.notEqual(start, -1);
+    const fn = sql.slice(start, start + 8500);
+    assert.match(fn, /accounting\.fiscal_year\.close/);
+    assert.match(fn, /v_run\.prepared_by\s*=\s*v_actor/);
+});
+
+test('Accounting permission-sensitive modules parse without syntax errors', () => {
+    const files = [
+        'js/accounting.js',
+        'js/accounting-admin-ui.js',
+        'js/accounting-journals.js',
+        'js/accounting-budgets.js',
+        'js/accounting-reconciliation-v2.js',
+        'js/accounting-exchange-rates.js',
+        'js/accounting-fx-valuation.js'
+    ];
+    for (const file of files) {
+        assert.doesNotThrow(() => new vm.Script(read(file)), file + ' must parse');
+    }
+});
