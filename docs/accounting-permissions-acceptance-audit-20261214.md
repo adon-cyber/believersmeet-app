@@ -3,13 +3,13 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit, canonical Neon replay and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Browser Preview acceptance remains open.
+**Status:** Source audit, canonical Neon replay, read-only Staging inspection and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Staging rollout prerequisites and browser Preview acceptance remain open.
 
 ## 1. Scope and safety
 
 The linked Vercel project is on the Hobby plan. The current project-level Ignored Build Step was confirmed in the deployment log: `case "$VERCEL_GIT_COMMIT_REF" in work/*) exit 0 ;; *) exit 1 ;; esac`. It deliberately skips every `work/*` branch; the latest deployment was therefore canceled before build. A separate earlier attempt also hit the account's `api-deployments-free-per-day` limit (more than 100 deployments in 24 hours). A `preview/*` ref is eligible under the ignore rule, but no such branch has been created yet and a fresh build must first be confirmed available.
 
-**Latest CI evidence:** GitHub Actions runs #844 (push) and #845 (pull request) on head `5c84572ccf80d221853e63002095e6ac7c584777` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
+**Latest CI evidence before this Staging documentation update:** GitHub Actions runs #846 (push) and #847 (pull request) on head `bb33008b216deba3a72ad81252f478031a68e63b` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated all four targeted Finance role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -187,12 +187,27 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 
 ## 8. Required evidence before Staging rollout
 
-- GitHub Actions runs #844 (push) and #845 (pull request) passed JavaScript syntax and the full repository test suite: 383/383 each, including all 16 Accounting acceptance tests.
+### Read-only Staging verification — 14 December 2026
+
+The connected `BelieversMeet-Staging` project is currently active and healthy. Read-only inspection found 141 tables across `public` and `private`, 93 recorded migration entries, and all expected core Accounting tables. Every inspected public Accounting table had RLS enabled, with row policies scoped through the church financial permission evaluator or appropriate role/roster read rules.
+
+The live Staging role catalogue matches the isolated Neon role totals: Finance Administrator 45, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15; 139 role-permission rows across six roles. It currently has five active and one revoked financial-role assignments. No submitted budgets or closed periods are present, so browser workflow cases must use clearly disposable test data rather than actual church finance activity.
+
+**Critical live gap confirmed:** Staging's `accounting_approve_budget` RPC checks that the reviewer is not the submitter, but it does not check the original `created_by`. The new `accounting_guard_budget_review_separation()` function and its `BEFORE UPDATE OF status` trigger are absent from Staging. The branch's UI guard cannot replace this database-level protection. The budget guard migration must be separately approved and applied to Staging before accepting the maker-checker correction as live.
+
+**Role descriptions are also stale in Staging.** Accountant still describes supplier-bill management, and Financial Approver still describes expense and supplier-bill approvals as active responsibilities. The metadata-only `20261214201500_accounting_financial_role_descriptions.sql` has passed canonical Neon replay but has not been applied to Staging.
+
+**Migration-history reconciliation is required before any Staging apply.** Staging records 93 migrations. Some local migration filenames are not recorded under the same version/name even though corresponding objects already exist (for example, the Church Admin financial-role management predicate and related RPCs exist although the local migration filename is absent from the recorded list). The native-multicurrency audit-actions migration is recorded under a different version value than the current local filename. Do not replay missing migration files blindly; reconcile the live catalog with the Staging migration ledger and the reviewed migration source first.
+
+The existing `accounting_reopen_period` RPC was verified in Staging with its 10–500 character reason check, actor/closer separation, reverse-chronological constraint, prepared/closed fiscal-year-close protections and audit event including the reason. Its two authorised role grants are present. No data, migration, role assignment, function, policy or deployment was changed by this inspection.
+
+- GitHub Actions runs #846 (push) and #847 (pull request) passed JavaScript syntax and the full repository test suite: 383/383 each, including all 16 Accounting acceptance tests.
 - Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
 - Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
 - Runtime positive cases confirmed an independent reviewer can approve, return and reject.
 - Browser evidence still needs to cover each role on desktop and mobile, including disabled/hidden actions, approval queues, no-access states and role revocation; Vercel eligible Preview remains blocked by the build-rate limit and ignored branch rule.
 - Church isolation still needs verification with at least two disposable approved churches.
+- Apply the budget creator/submitter trigger guard and metadata-only role-description migration to Staging only after explicit rollout approval and migration-ledger reconciliation.
 - Financial Approver period reopening is approved alongside Finance Administrator; the role grant is unchanged and has a regression assertion. Browser verification remains open.
 - Backup, migration rollout, post-deploy verification and rollback steps are reviewed before a separately approved Staging rollout.
 
