@@ -107,7 +107,7 @@ test('reconciliation and event ticket recovery contains multicurrency Trial Bala
     'accounting_update_reporting_currency',
     'accounting_trial_balance'
   ]) assert.match(sql, new RegExp('FUNCTION public\\.' + name + '\\b'));
-  assert.match(sql, /native debit and credit/i);
+  assert.match(sql, /native and transaction currency amounts are never added here/i);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.accounting_trial_balance/);
 });
 
