@@ -82,7 +82,7 @@ The initializer correction from `15g-accounting-initialization-system-account-bo
 - [x] Run `node --test tests/*.test.cjs` in LF-normalized checkout — all 360 tests passed.
 - [x] Run syntax checks for every tracked JavaScript file.
 - [x] Add the source regression test under `tests/*.test.cjs` and the SQL structural/security test under `supabase/tests/`.
-- [x] Trigger GitHub Actions for the latest recovery head `27e60248601fa00663e8acf1e9c3b7c335119c42` — push run `49307986193` and pull-request run `49307995663` both completed successfully; JavaScript syntax and all 360 Node regression tests passed.
+- [x] Trigger GitHub Actions for the latest recovery head `e2079dc772eaa4abb6f4917cd851d080cb73d80a` — push run `49308241877` and pull-request run `49308251290` both completed successfully; JavaScript syntax and all 360 Node regression tests passed.
 - [ ] Re-verify Vercel Preview from an eligible `preview/*` branch when the limit clears. The project currently ignores all `work/*` branch deployments and the latest GitHub Vercel status reports `Deployment rate limited — retry in 24 hours`.
 - [ ] Manually test Finance Administrator and Financial Approver flows in Preview.
 
