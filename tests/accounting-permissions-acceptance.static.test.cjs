@@ -93,6 +93,34 @@ test('budget UI hides and rejects review actions for either the original creator
     assert.match(js, /original budget creator and the submitter must both be different/);
 });
 
+test('Financial Approver role description discloses the complete grant scope without changing permissions', () => {
+    const migration = read('supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql');
+    assert.match(migration, /role_code\s*=\s*'financial_approver'/);
+    assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates/);
+    assert.match(migration, /permission to reopen eligible closed accounting periods/);
+    assert.match(migration, /cannot assign or revoke financial staff roles/);
+    assert.doesNotMatch(migration, /DELETE FROM public\.church_financial_role_permissions/i);
+    assert.doesNotMatch(migration, /INSERT INTO public\.church_financial_role_permissions/i);
+    assert.doesNotMatch(migration, /UPDATE public\.church_financial_role_permissions/i);
+});
+
+test('period close and reopening use distinct permissions, reasons, independent user and audit rules', () => {
+    const sql = read(reconciliationMigration);
+    const closeStart = sql.lastIndexOf('CREATE OR REPLACE FUNCTION public.accounting_close_period');
+    const reopenStart = sql.lastIndexOf('CREATE OR REPLACE FUNCTION public.accounting_reopen_period');
+    assert.notEqual(closeStart, -1);
+    assert.notEqual(reopenStart, -1);
+    const close = sql.slice(closeStart, reopenStart);
+    const reopen = sql.slice(reopenStart, reopenStart + 7000);
+    assert.match(close, /accounting\.periods\.manage/);
+    assert.match(close, /10 AND 500/);
+    assert.match(close, /accounting_period_closed/);
+    assert.match(reopen, /accounting\.periods\.reopen/);
+    assert.match(reopen, /v_closed_by\s*=\s*v_actor/);
+    assert.match(reopen, /reverse chronological order/);
+    assert.match(reopen, /accounting_period_reopened/);
+});
+
 test('reconciliation approval separates preparer and submitter from the reviewer', () => {
     const sql = read(reconciliationMigration);
     const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.accounting_approve_reconciliation_v2');
