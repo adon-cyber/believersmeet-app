@@ -40,6 +40,13 @@ BEGIN
         RAISE EXCEPTION 'Rollback preflight failed: expected budget guard function/trigger is not present';
     END IF;
 
+    IF (
+        SELECT count(*) FROM supabase_migrations.schema_migrations
+         WHERE version IN ('20261214170000','20261214191500','20261214201500')
+    ) <> 3 THEN
+        RAISE EXCEPTION 'Rollback preflight failed: all three original migration versions must be registered before this rollback';
+    END IF;
+
     SELECT pg_catalog.pg_get_constraintdef(c.oid)
       INTO v_constraint
       FROM pg_catalog.pg_constraint c
@@ -116,5 +123,10 @@ UPDATE public.church_financial_roles
    SET description='Independently reviews and approves eligible budgets, expenses, and supplier bills within delegated approval rules. Cannot assign or revoke staff financial roles.'
  WHERE role_code='financial_approver'
    AND is_active IS TRUE;
+
+-- Remove only the three version rows registered by this rollout so a future
+-- controlled re-apply can run the source migrations again.
+DELETE FROM supabase_migrations.schema_migrations
+ WHERE version IN ('20261214170000','20261214191500','20261214201500');
 
 COMMIT;
