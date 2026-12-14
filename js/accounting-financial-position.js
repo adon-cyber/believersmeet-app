@@ -116,7 +116,7 @@
         if (!state.currencyMeta || !state.functionalCurrency) {
             throw new Error('ISO currency precision metadata is unavailable for the Financial Position calculation.');
         }
-        return state.currencyMeta.minorUnits(String(value ?? '0'), state.functionalCurrency);
+        return state.currencyMeta.signedMinorUnits(String(value ?? '0'), state.functionalCurrency);
     }
 
     function amountText(units) {
