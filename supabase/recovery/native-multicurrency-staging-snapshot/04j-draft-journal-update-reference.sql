@@ -90,7 +90,7 @@ BEGIN
     RETURN p_journal_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_update_draft_journal(uuid, uuid, date, text, jsonb) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_update_draft_journal(uuid, uuid, date, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
