@@ -209,7 +209,7 @@
         }
         if (run.status === 'approved' && canManage()) {
             const items = state.selectedRunId === run.id ? state.items : [];
-            if (items.length && items.every((item) => Number(item.adjustment_amount) === 0)) {
+            if (items.length && items.every((item) => state.currencyMeta.signedMinorUnits(String(item.adjustment_amount ?? '0'), run.functional_currency) === 0n)) {
                 actions.push(['complete-zero', 'Complete · no adjustment', 'green']);
             } else if (!items.length) {
                 actions.push(['open', 'Review items', 'slate']);
@@ -257,18 +257,20 @@
             host.innerHTML = '';
             return;
         }
-        const totals = state.items.reduce((acc, item) => {
-            acc.adjustment += Number(item.adjustment_amount || 0);
-            acc.nativeCount += 1;
-            return acc;
-        }, { adjustment: 0, nativeCount: 0 });
+        const adjustmentUnits = state.items.reduce((sum, item) => (
+            sum + state.currencyMeta.signedMinorUnits(String(item.adjustment_amount ?? '0'), run.functional_currency)
+        ), 0n);
+        const totals = {
+            adjustment: state.currencyMeta.amountFromMinorUnits(adjustmentUnits, run.functional_currency),
+            nativeCount: state.items.length
+        };
         const rows = state.items.map((item) => `<tr class="border-t border-slate-800">
             <td class="px-3 py-3"><span class="font-semibold text-white">${escapeHtml(item.currency_code)}</span><div class="mt-1 text-xs text-slate-500">Account ${escapeHtml(shortId(item.ledger_account_id))} · Fund ${escapeHtml(shortId(item.fund_id))}</div></td>
             <td class="px-3 py-3 text-right tabular-nums text-slate-200">${escapeHtml(money(item.native_balance, item.currency_code))}</td>
             <td class="px-3 py-3 text-right tabular-nums text-slate-300">${escapeHtml(money(item.functional_carrying_amount, run.functional_currency))}</td>
             <td class="px-3 py-3 text-right tabular-nums text-slate-300">${escapeHtml(String(item.closing_rate_snapshot))}<div class="text-xs text-slate-500">${escapeHtml(formatDate(item.closing_rate_effective_date))}</div></td>
             <td class="px-3 py-3 text-right tabular-nums text-slate-300">${escapeHtml(money(item.target_functional_amount, run.functional_currency))}</td>
-            <td class="px-3 py-3 text-right tabular-nums ${Number(item.adjustment_amount) < 0 ? 'text-amber-200' : Number(item.adjustment_amount) > 0 ? 'text-emerald-200' : 'text-slate-400'}">${escapeHtml(money(item.adjustment_amount, run.functional_currency))}</td>
+            <td class="px-3 py-3 text-right tabular-nums ${state.currencyMeta.signedMinorUnits(String(item.adjustment_amount ?? '0'), run.functional_currency) < 0n ? 'text-amber-200' : state.currencyMeta.signedMinorUnits(String(item.adjustment_amount ?? '0'), run.functional_currency) > 0n ? 'text-emerald-200' : 'text-slate-400'}">${escapeHtml(money(item.adjustment_amount, run.functional_currency))}</td>
         </tr>`).join('');
         host.innerHTML = `<div class="rounded-xl border border-slate-800">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 bg-slate-900/60 px-4 py-3"><div><p class="text-xs font-bold uppercase tracking-widest text-slate-500">Valuation run · revision ${escapeHtml(run.revision)}</p><h3 class="mt-1 text-base font-bold text-white">${escapeHtml(formatDate(run.valuation_date))} · ${escapeHtml(run.functional_currency)}</h3><p class="mt-1 text-xs text-slate-400">Status: ${escapeHtml(run.status.replaceAll('_', ' '))} · Reason: ${escapeHtml(run.reason)}</p></div><div class="text-right text-xs text-slate-500">Calculated ${escapeHtml(formatDateTime(run.calculated_at))}<br>Approved ${escapeHtml(formatDateTime(run.approved_at))}<br>Posted ${escapeHtml(formatDateTime(run.posted_at))}</div></div>

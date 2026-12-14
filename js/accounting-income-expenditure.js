@@ -21,9 +21,9 @@
         rows: [],
         incomeRows: [],
         expenseRows: [],
-        totalIncome: 0,
-        totalExpense: 0,
-        netResult: 0,
+        totalIncome: '0',
+        totalExpense: '0',
+        netResult: '0',
         lastParams: null,
         initialized: false,
         loading: false,
@@ -39,6 +39,17 @@
 
     function hasPermission(key) {
         return state.permissions[key] === true;
+    }
+
+    function amountUnits(value) {
+        if (!state.currencyMeta || !state.functionalCurrency) {
+            throw new Error('ISO currency precision metadata is unavailable for the Income & Expenditure calculation.');
+        }
+        return state.currencyMeta.signedMinorUnits(String(value ?? '0'), state.functionalCurrency);
+    }
+
+    function amountText(units) {
+        return state.currencyMeta.amountFromMinorUnits(units, state.functionalCurrency);
     }
 
     function localDateISO(date) {
@@ -67,17 +78,22 @@
     }
 
     function formatMoney(value) {
-        const amount = Number(value ?? 0);
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
+        const raw = String(value);
         const currency = String(state.functionalCurrency || '').trim().toUpperCase();
-        if (!Number.isFinite(amount)) return '—';
-        if (!/^[A-Z]{3}$/.test(currency)) return amount.toLocaleString();
+        if (!/^[A-Z]{3}$/.test(currency)) {
+            const amount = Number(raw);
+            return Number.isFinite(amount) ? amount.toLocaleString() : '—';
+        }
         try {
             if (state.currencyMeta && typeof state.currencyMeta.format === 'function') {
-                return state.currencyMeta.format(amount, currency);
+                return state.currencyMeta.format(raw, currency);
             }
-            return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+            const amount = Number(raw);
+            return Number.isFinite(amount) ? new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount) : '—';
         } catch (_) {
-            return `${amount.toLocaleString()} ${currency}`;
+            const amount = Number(raw);
+            return Number.isFinite(amount) ? `${amount.toLocaleString()} ${currency}` : '—';
         }
     }
 
@@ -140,10 +156,11 @@
         if (incomeTotal) incomeTotal.textContent = formatMoney(state.totalIncome);
         if (expenseTotal) expenseTotal.textContent = formatMoney(state.totalExpense);
         if (resultAmount) resultAmount.textContent = formatMoney(state.netResult);
+        const netUnits = amountUnits(state.netResult);
         if (resultLabel) {
-            resultLabel.textContent = state.netResult > 0
+            resultLabel.textContent = netUnits > 0n
                 ? 'Net surplus'
-                : state.netResult < 0
+                : netUnits < 0n
                     ? 'Net deficit'
                     : 'Break-even';
         }
@@ -171,7 +188,7 @@
                     </div>
                     <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
                         <p class="text-xs font-medium text-slate-400">Net result · ${escapeHtml(currency)}</p>
-                        <p class="mt-2 text-xl font-bold tabular-nums ${state.netResult >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(formatMoney(state.netResult))}</p>
+                        <p class="mt-2 text-xl font-bold tabular-nums ${netUnits >= 0n ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(formatMoney(state.netResult))}</p>
                     </div>
                 </div>
                 <p class="mt-3 text-xs ${balanceClass}">${balanceText}</p>`;
@@ -241,22 +258,24 @@
             const totalRow = state.rows.find((row) => row.row_kind === 'total') || null;
             state.incomeRows = accounts
                 .filter((row) => row.account_type === 'income')
-                .map((row) => ({
-                    ...row,
-                    statement_amount: Number(row.period_credits || 0) - Number(row.period_debits || 0)
-                }))
-                .filter((row) => row.statement_amount !== 0);
+                .map((row) => {
+                    const statementUnits = amountUnits(row.period_credits) - amountUnits(row.period_debits);
+                    return { ...row, statement_amount: amountText(statementUnits), _statementUnits: statementUnits };
+                })
+                .filter((row) => row._statementUnits !== 0n);
             state.expenseRows = accounts
                 .filter((row) => row.account_type === 'expense')
-                .map((row) => ({
-                    ...row,
-                    statement_amount: Number(row.period_debits || 0) - Number(row.period_credits || 0)
-                }))
-                .filter((row) => row.statement_amount !== 0);
+                .map((row) => {
+                    const statementUnits = amountUnits(row.period_debits) - amountUnits(row.period_credits);
+                    return { ...row, statement_amount: amountText(statementUnits), _statementUnits: statementUnits };
+                })
+                .filter((row) => row._statementUnits !== 0n);
 
-            state.totalIncome = state.incomeRows.reduce((sum, row) => sum + row.statement_amount, 0);
-            state.totalExpense = state.expenseRows.reduce((sum, row) => sum + row.statement_amount, 0);
-            state.netResult = state.totalIncome - state.totalExpense;
+            const totalIncomeUnits = state.incomeRows.reduce((sum, row) => sum + row._statementUnits, 0n);
+            const totalExpenseUnits = state.expenseRows.reduce((sum, row) => sum + row._statementUnits, 0n);
+            state.totalIncome = amountText(totalIncomeUnits);
+            state.totalExpense = amountText(totalExpenseUnits);
+            state.netResult = amountText(totalIncomeUnits - totalExpenseUnits);
             state.isBalanced = typeof totalRow?.is_balanced === 'boolean' ? totalRow.is_balanced : null;
             state.lastParams = { startDate, endDate, fundId };
             render();
@@ -272,9 +291,9 @@
             state.rows = [];
             state.incomeRows = [];
             state.expenseRows = [];
-            state.totalIncome = 0;
-            state.totalExpense = 0;
-            state.netResult = 0;
+            state.totalIncome = '0';
+            state.totalExpense = '0';
+            state.netResult = '0';
             state.isBalanced = null;
             state.lastParams = null;
             render();
@@ -287,6 +306,8 @@
     function csvCell(value) {
         if (typeof value === 'number' && Number.isFinite(value)) return String(value);
         let text = String(value ?? '');
+        // Canonical decimal strings are numeric cells, including negative balances.
+        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) return text;
         if (/^[\s\t\r]*[=+\-@]/.test(text)) text = `'${text}`;
         return `"${text.replace(/"/g, '""')}"`;
     }
@@ -334,8 +355,8 @@
                 row.account_code,
                 row.account_name,
                 row.account_type,
-                Number(row.period_debits || 0),
-                Number(row.period_credits || 0),
+                String(row.period_debits ?? '0'),
+                String(row.period_credits ?? '0'),
                 row.statement_amount
             ].map(csvCell).join(','));
         });
@@ -352,8 +373,8 @@
         appendSummary('Total income', state.totalIncome);
         appendSummary('Total expenditure', state.totalExpense);
         appendSummary(
-            state.netResult > 0 ? 'Net surplus'
-                : state.netResult < 0 ? 'Net deficit' : 'Break-even',
+            amountUnits(state.netResult) > 0n ? 'Net surplus'
+                : amountUnits(state.netResult) < 0n ? 'Net deficit' : 'Break-even',
             state.netResult
         );
 

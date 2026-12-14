@@ -68,15 +68,15 @@
 
     function parseCurrencyAmount(value, fieldName, currency, allowZero = true) {
         if (!state.currencyMeta) throw new Error('ISO minor-unit precision metadata is unavailable.');
-        return state.currencyMeta.parseAmount(value, currency, fieldName, allowZero);
+        return state.currencyMeta.parseAmountText(value, currency, fieldName, allowZero);
     }
 
     function formatMoney(value, currency = state.currency) {
-        const amount = Number(value ?? 0);
-        if (!Number.isFinite(amount)) return '—';
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
         const code = String(currency || '').trim().toUpperCase();
-        if (/^[A-Z]{3}$/.test(code) && state.currencyMeta) return state.currencyMeta.format(amount, code);
-        return `${amount.toLocaleString()} ${code || '(currency unavailable)'}`;
+        if (/^[A-Z]{3}$/.test(code) && state.currencyMeta) return state.currencyMeta.format(String(value), code);
+        const amount = Number(value);
+        return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code || '(currency unavailable)'}` : '—';
     }
 
     function dateInputValue(date = new Date()) {
@@ -316,6 +316,16 @@
         ['rc-account-panel', 'rc-import-panel', 'rc-create-panel'].forEach((id) => { if ($(id)) $(id).hidden = true; });
     }
 
+    function cashSubtotal(item, currency) {
+        const quantity = Number(item.quantity || 0);
+        if (!Number.isSafeInteger(quantity) || quantity < 0) return '—';
+        try {
+            return formatMoney(state.currencyMeta.multiplyAmount(item.denomination || '0', quantity, currency), currency);
+        } catch (_) {
+            return '—';
+        }
+    }
+
     function renderCashRows() {
         const body = $('rc-cash-rows');
         if (!body) return;
@@ -336,24 +346,37 @@
             <tr data-cash-index="${index}" class="border-t border-slate-800">
                 <td class="py-2"><input data-field="denomination" type="number" min="${step}" step="${step}" value="${escapeHtml(item.denomination)}" class="w-32 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
                 <td><input data-field="quantity" type="number" min="0" step="1" value="${escapeHtml(item.quantity)}" class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
-                <td class="text-right tabular-nums text-slate-300">${formatMoney(Number(item.denomination) * Number(item.quantity), code)}</td>
+                <td class="text-right tabular-nums text-slate-300">${cashSubtotal(item, code)}</td>
                 <td class="text-right"><button type="button" data-action="remove-denomination" class="rounded px-2 py-1 text-xs text-rose-300 hover:bg-rose-950/30">Remove</button></td>
             </tr>`).join('');
         updateCashTotal();
     }
 
     function updateCashTotal() {
-        let total = 0;
-        state.cashItems.forEach((item) => { total += Number(item.denomination || 0) * Number(item.quantity || 0); });
         const selectedAccount = state.accounts.find((item) => item.id === $('rc-import-account')?.value);
         const code = selectedAccount?.currency || state.currency;
-        if ($('rc-cash-total')) $('rc-cash-total').textContent = code ? formatMoney(total, code) : '—';
-        return total;
+        if (!code || !state.currencyMeta) {
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = '—';
+            return '0';
+        }
+        try {
+            const totalUnits = state.cashItems.reduce((sum, item) => {
+                const quantity = Number(item.quantity || 0);
+                if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Cash quantities must be whole non-negative numbers.');
+                return sum + state.currencyMeta.minorUnits(item.denomination || '0', code) * BigInt(quantity);
+            }, 0n);
+            const total = state.currencyMeta.amountFromMinorUnits(totalUnits, code);
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = formatMoney(total, code);
+            return total;
+        } catch (_) {
+            if ($('rc-cash-total')) $('rc-cash-total').textContent = '—';
+            return '0';
+        }
     }
 
     function resetCashItems() {
         // User-entered denomination rows avoid assuming one country's note/coin set.
-        state.cashItems = [{ denomination: 0, quantity: 0 }];
+        state.cashItems = [{ denomination: '0', quantity: '0' }];
         renderCashRows();
     }
 
@@ -513,10 +536,10 @@
         return rows.filter((item) => item.some((value) => String(value).trim() !== ''));
     }
 
-    function parseAmount(value, fieldName, currency = state.currency) {
+    function parseAmount(value, fieldName, currency = state.currency, allowZero = true) {
         const normalized = String(value ?? '').trim().replace(/,/g, '');
         if (!normalized) throw new Error(`${fieldName} is required.`);
-        return parseCurrencyAmount(normalized, fieldName, currency, true);
+        return parseCurrencyAmount(normalized, fieldName, currency, allowZero);
     }
 
     function parseStatementCsv(text, currency) {
@@ -624,8 +647,8 @@
 
         let lines = [];
         let cashDetails = null;
-        let openingBalance = 0;
-        let closingBalance = 0;
+        let openingBalance = '0';
+        let closingBalance = '0';
         let fileName = null;
         let sha256 = null;
         let type = 'cash_count';
@@ -638,7 +661,10 @@
             if (!items.length || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error('Each cash denomination must be a valid positive amount and each quantity a whole non-negative number.');
             }
-            closingBalance = items.reduce((sum, item) => sum + item.denomination * item.quantity, 0);
+            const closingUnits = items.reduce((sum, item) => (
+                sum + state.currencyMeta.minorUnits(item.denomination, currency) * BigInt(item.quantity)
+            ), 0n);
+            closingBalance = state.currencyMeta.amountFromMinorUnits(closingUnits, currency);
             cashDetails = { items, notes: $('rc-cash-notes').value.trim(), counted_at: new Date().toISOString() };
             type = 'cash_count';
         } else {
@@ -650,7 +676,7 @@
             lines = parseStatementCsv(csvText, currency);
             const alreadyHasOpening = lines.some((line) => line.is_opening_balance);
             const hasPrior = await hasCompletedReconciliation(accountId);
-            if (!hasPrior && openingBalance !== 0 && !alreadyHasOpening) {
+            if (!hasPrior && state.currencyMeta.minorUnits(openingBalance, currency) > 0n && !alreadyHasOpening) {
                 lines = lines.map((line) => ({ ...line, line_number: line.line_number + 1 }));
                 const openingDate = new Date(`${startDate}T00:00:00.000Z`);
                 openingDate.setUTCDate(openingDate.getUTCDate() - 1);
@@ -658,10 +684,10 @@
                     line_number: 1,
                     transaction_date: openingDate.toISOString().slice(0, 10),
                     value_date: null,
-                    direction: openingBalance > 0 ? 'credit' : 'debit',
+                    direction: state.currencyMeta.minorUnits(openingBalance, currency) > 0n ? 'credit' : 'debit',
                     description: 'Opening balance',
                     reference: 'OPENING',
-                    amount: Math.abs(openingBalance),
+                    amount: openingBalance,
                     running_balance: null,
                     source_line_key: 'OPENING_BALANCE',
                     is_opening_balance: true
@@ -742,28 +768,37 @@
         const canAccept = canApprove() && rec.status === 'submitted' && !isPreparer && rec.submitted_by !== state.userId;
         const canComplete = !isPreparer && (canManage() || (canApprove() && rec.approved_by === state.userId)) && rec.status === 'approved';
         const canCancel = editable;
+        const nativeUnits = (value) => state.currencyMeta.minorUnits(String(value ?? '0'), statementCurrency);
+        const nativeAmount = (units) => state.currencyMeta.amountFromMinorUnits(units, statementCurrency);
         const lineMatchTotals = new Map();
         state.matches.forEach((match) => lineMatchTotals.set(
             match.statement_line_id,
-            (lineMatchTotals.get(match.statement_line_id) || 0) + Number(match.matched_amount)
+            (lineMatchTotals.get(match.statement_line_id) || 0n) + nativeUnits(match.matched_amount)
         ));
         const selectedLine = state.statementLines.find((line) => line.id === state.selectedStatementLineId);
-        const selectedMatched = selectedLine ? (lineMatchTotals.get(selectedLine.id) || 0) : 0;
-        const selectedRemaining = selectedLine ? Math.max(0, Number(selectedLine.amount) - selectedMatched) : 0;
+        const selectedMatchedUnits = selectedLine ? (lineMatchTotals.get(selectedLine.id) || 0n) : 0n;
+        const selectedRemainingUnits = selectedLine
+            ? (nativeUnits(selectedLine.amount) > selectedMatchedUnits ? nativeUnits(selectedLine.amount) - selectedMatchedUnits : 0n)
+            : 0n;
+        const selectedRemaining = nativeAmount(selectedRemainingUnits);
         const matchingCandidates = selectedLine ? state.candidateLines.filter((candidate) => {
             const directionFits = selectedLine.direction === 'credit'
-                ? Number(candidate.debit_amount) > 0
-                : Number(candidate.credit_amount) > 0;
-            return directionFits && Number(candidate.remaining_amount) > 0;
+                ? nativeUnits(candidate.debit_amount || '0') > 0n
+                : nativeUnits(candidate.credit_amount || '0') > 0n;
+            return directionFits && nativeUnits(candidate.remaining_amount || '0') > 0n;
         }) : [];
-        const openingDifference = rec.ledger_opening_balance == null ? null
-            : Number(rec.ledger_opening_balance) - Number(rec.statement_opening_balance);
-        const ledgerDifference = rec.ledger_closing_balance == null ? null
-            : Number(rec.ledger_closing_balance) - Number(rec.statement_closing_balance);
-        const outstandingLedgerNetPreview = state.candidateLines.reduce((sum, candidate) => {
-            const sign = Number(candidate.debit_amount) > 0 ? 1 : -1;
-            return sum + sign * Number(candidate.remaining_amount || 0);
-        }, 0);
+        const openingDifferenceUnits = rec.ledger_opening_balance == null ? null
+            : nativeUnits(rec.ledger_opening_balance) - nativeUnits(rec.statement_opening_balance);
+        const ledgerDifferenceUnits = rec.ledger_closing_balance == null ? null
+            : nativeUnits(rec.ledger_closing_balance) - nativeUnits(rec.statement_closing_balance);
+        const openingDifference = openingDifferenceUnits == null ? null : nativeAmount(openingDifferenceUnits);
+        const ledgerDifference = ledgerDifferenceUnits == null ? null : nativeAmount(ledgerDifferenceUnits);
+        const outstandingLedgerUnits = state.candidateLines.reduce((sum, candidate) => {
+            const remaining = nativeUnits(candidate.remaining_amount || '0');
+            const debitSide = nativeUnits(candidate.debit_amount || '0') > 0n;
+            return sum + (debitSide ? remaining : -remaining);
+        }, 0n);
+        const outstandingLedgerNetPreview = nativeAmount(outstandingLedgerUnits);
         const candidatePreviewCapped = state.candidateTotalCount > state.candidateLines.length;
 
         let workflowActions = '';
@@ -776,10 +811,13 @@
         }
 
         const lineRows = statement?.statement_type === 'cash_count' ? '' : state.statementLines.map((line) => {
-            const matched = lineMatchTotals.get(line.id) || 0;
-            const remaining = Math.max(0, Number(line.amount) - matched);
+            const matchedUnits = lineMatchTotals.get(line.id) || 0n;
+            const lineUnits = nativeUnits(line.amount);
+            const remainingUnits = lineUnits > matchedUnits ? lineUnits - matchedUnits : 0n;
+            const matched = nativeAmount(matchedUnits);
+            const remaining = nativeAmount(remainingUnits);
             const selected = state.selectedStatementLineId === line.id;
-            return `<tr class="border-t border-slate-800 ${selected ? 'bg-blue-950/20' : ''}"><td class="p-2">${line.is_opening_balance ? '<span class="text-amber-300">Opening balance</span>' : escapeHtml(line.line_number)}</td><td class="text-slate-300">${formatDate(line.transaction_date)}</td><td class="text-slate-300">${escapeHtml(line.direction)}</td><td class="max-w-[280px] truncate text-slate-200" title="${escapeHtml(line.description)}">${escapeHtml(line.description)}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(line.amount)}</td><td class="text-right tabular-nums text-slate-300">${formatStatementMoney(matched)}</td><td class="text-right tabular-nums ${remaining > 0 ? 'text-amber-300' : 'text-emerald-300'}">${formatStatementMoney(remaining)}</td><td>${editable && remaining > 0 ? `<button type="button" data-action="select-statement-line" data-line-id="${escapeHtml(line.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs ${selected ? 'text-blue-300' : 'text-slate-300'}">${selected ? 'Selected' : 'Match'}</button>` : '—'}</td></tr>`;
+            return `<tr class="border-t border-slate-800 ${selected ? 'bg-blue-950/20' : ''}"><td class="p-2">${line.is_opening_balance ? '<span class="text-amber-300">Opening balance</span>' : escapeHtml(line.line_number)}</td><td class="text-slate-300">${formatDate(line.transaction_date)}</td><td class="text-slate-300">${escapeHtml(line.direction)}</td><td class="max-w-[280px] truncate text-slate-200" title="${escapeHtml(line.description)}">${escapeHtml(line.description)}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(line.amount)}</td><td class="text-right tabular-nums text-slate-300">${formatStatementMoney(matched)}</td><td class="text-right tabular-nums ${remainingUnits > 0n ? 'text-amber-300' : 'text-emerald-300'}">${formatStatementMoney(remaining)}</td><td>${editable && remainingUnits > 0n ? `<button type="button" data-action="select-statement-line" data-line-id="${escapeHtml(line.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs ${selected ? 'text-blue-300' : 'text-slate-300'}">${selected ? 'Selected' : 'Match'}</button>` : '—'}</td></tr>`;
         }).join('');
 
         const matchRows = state.matches.length ? state.matches.map((match) => {
@@ -788,8 +826,10 @@
         }).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-500">No matches recorded.</td></tr>';
 
         const candidateRowMarkup = (candidate, showMatchControl) => {
-            const amount = Math.min(selectedRemaining, Number(candidate.remaining_amount));
-            const side = Number(candidate.debit_amount) > 0 ? 'Ledger debit' : 'Ledger credit';
+            const candidateUnits = nativeUnits(candidate.remaining_amount || '0');
+            const matchUnits = selectedRemainingUnits < candidateUnits ? selectedRemainingUnits : candidateUnits;
+            const amount = nativeAmount(matchUnits);
+            const side = nativeUnits(candidate.debit_amount || '0') > 0n ? 'Ledger debit' : 'Ledger credit';
             return `<tr class="border-t border-slate-800"><td class="p-2"><div class="font-semibold text-white">${escapeHtml(candidate.journal_number)}</div><div class="text-xs text-slate-500">${formatDate(candidate.journal_date)} · line ${escapeHtml(candidate.line_number)}</div></td><td class="max-w-[260px] truncate text-slate-300" title="${escapeHtml(candidate.line_description || candidate.journal_description)}">${escapeHtml(candidate.line_description || candidate.journal_description || '—')}</td><td class="text-slate-400">${side}</td><td class="text-right tabular-nums text-slate-200">${formatStatementMoney(candidate.remaining_amount)}<div class="text-[10px] text-slate-500">Functional movement: ${formatMoney(candidate.debit_amount_functional || candidate.credit_amount_functional || 0, candidate.functional_currency || rec.functional_currency || state.currency)}</div></td><td>${showMatchControl ? `<div class="flex items-center gap-1"><input data-match-amount="${escapeHtml(candidate.journal_line_id)}" type="number" min="${currencyStep(statementCurrency)}" step="${currencyStep(statementCurrency)}" value="${escapeHtml(amount)}" class="w-28 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"/><button type="button" data-action="match" data-journal-line-id="${escapeHtml(candidate.journal_line_id)}" class="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white">Match</button></div>` : '—'}</td></tr>`;
         };
         const candidateRows = matchingCandidates.length ? matchingCandidates.map((candidate) => candidateRowMarkup(candidate, editable)).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-500">No eligible unmatched ledger lines for this statement line.</td></tr>';
@@ -802,21 +842,21 @@
 
         const cashCountRows = cashCountItems.length
             ? cashCountItems.map((item) => {
-                const denomination = Number(item.denomination);
                 const quantity = Number(item.quantity);
-
+                const subtotal = state.currencyMeta.multiplyAmount(String(item.denomination || '0'), quantity, statementCurrency);
                 return `<tr class="border-t border-slate-800">
-                    <td class="p-2">${formatStatementMoney(denomination)}</td>
+                    <td class="p-2">${formatStatementMoney(item.denomination)}</td>
                     <td class="p-2 text-right">${escapeHtml(quantity)}</td>
-                    <td class="p-2 text-right">${formatStatementMoney(denomination * quantity)}</td>
+                    <td class="p-2 text-right">${formatStatementMoney(subtotal)}</td>
                 </tr>`;
             }).join('')
             : '<tr><td colspan="3" class="p-3 text-center text-slate-500">No denomination details were returned.</td></tr>';
 
-        const cashCountTotal = cashCountItems.reduce(
-            (sum, item) => sum + Number(item.denomination || 0) * Number(item.quantity || 0),
-            0
+        const cashCountTotalUnits = cashCountItems.reduce(
+            (sum, item) => sum + nativeUnits(item.denomination || '0') * BigInt(Number(item.quantity || 0)),
+            0n
         );
+        const cashCountTotal = nativeAmount(cashCountTotalUnits);
 
         const cashCountNotes = String(statement?.cash_count_details?.notes || '').trim();
         const statementContentMarkup = statement?.statement_type === 'cash_count'
@@ -847,7 +887,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 <div class="flex flex-wrap gap-2"><button type="button" data-action="close-workspace" class="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Close</button>${workflowActions}</div>
             </div>
             ${rec.return_reason ? `<div class="mb-3 rounded-lg border border-amber-900 bg-amber-950/20 p-3 text-sm text-amber-200"><strong>Returned:</strong> ${escapeHtml(rec.return_reason)}</div>` : ''}
-            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement opening</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_opening_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger opening</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_opening_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_opening_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional opening snapshot: ${rec.functional_ledger_opening_balance == null ? '—' : formatMoney(rec.functional_ledger_opening_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${openingDifference == null ? 'text-slate-500' : Math.abs(openingDifference) < (10 ** -(state.currencyMeta.minorUnit(statementCurrency) + 1)) ? 'text-emerald-300' : 'text-amber-300'}">Opening difference: ${openingDifference == null ? '—' : formatStatementMoney(openingDifference)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement closing</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_closing_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger closing</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_closing_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_closing_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional closing snapshot: ${rec.functional_ledger_closing_balance == null ? '—' : formatMoney(rec.functional_ledger_closing_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${ledgerDifference == null ? 'text-slate-500' : Math.abs(ledgerDifference) < (10 ** -(state.currencyMeta.minorUnit(statementCurrency) + 1)) ? 'text-emerald-300' : 'text-amber-300'}">Closing difference: ${ledgerDifference == null ? '—' : formatStatementMoney(ledgerDifference)}</p></div></div>
+            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement opening</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_opening_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger opening</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_opening_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_opening_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional opening snapshot: ${rec.functional_ledger_opening_balance == null ? '—' : formatMoney(rec.functional_ledger_opening_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${openingDifference == null ? 'text-slate-500' : openingDifferenceUnits === 0n ? 'text-emerald-300' : 'text-amber-300'}">Opening difference: ${openingDifference == null ? '—' : formatStatementMoney(openingDifference)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Statement closing</p><p class="mt-1 text-lg font-bold text-white">${formatStatementMoney(rec.statement_closing_balance)}</p></div><div class="rounded-lg bg-slate-900/70 p-3"><p class="text-xs text-slate-500">Ledger closing</p><p class="mt-1 text-lg font-bold text-white">${rec.ledger_closing_balance == null ? 'Not yet submitted' : formatStatementMoney(rec.ledger_closing_balance)}</p><p class="mt-1 text-[10px] text-slate-500">Functional closing snapshot: ${rec.functional_ledger_closing_balance == null ? '—' : formatMoney(rec.functional_ledger_closing_balance, rec.functional_currency || state.currency)}</p><p class="mt-1 text-xs ${ledgerDifference == null ? 'text-slate-500' : ledgerDifferenceUnits === 0n ? 'text-emerald-300' : 'text-amber-300'}">Closing difference: ${ledgerDifference == null ? '—' : formatStatementMoney(ledgerDifference)}</p></div></div>
             <div class="mt-5"><h4 class="mb-2 text-sm font-semibold text-white">${statement?.statement_type === 'cash_count' ? 'Physical cash count' : 'Statement lines'}</h4>${statementContentMarkup}</div>
             ${statement?.statement_type === 'cash_count' ? '' : `<div class="mt-5"><h4 class="mb-2 text-sm font-semibold text-white">Existing matches</h4><div class="overflow-x-auto rounded-lg border border-slate-800"><table class="w-full text-sm"><thead class="bg-slate-900 text-left text-xs text-slate-500"><tr><th class="p-2">Statement line</th><th>Journal line ID</th><th class="text-right">Matched amount</th><th>Action</th></tr></thead><tbody>${matchRows}</tbody></table></div></div>`}
             ${editable && statement?.statement_type !== 'cash_count' ? `<div class="mt-5"><h4 class="mb-1 text-sm font-semibold text-white">Match to posted ledger line</h4><p class="mb-2 text-xs text-slate-500">Select a statement line above, then match it to a posted ledger entry with the same bank movement direction. Unmatched entries from earlier completed periods may clear in this statement.</p><div class="mb-2 text-xs text-slate-400">Selected line remaining: <strong class="text-white">${selectedLine ? formatStatementMoney(selectedRemaining) : 'Select a statement line'}</strong></div><div class="overflow-x-auto rounded-lg border border-slate-800"><table class="w-full min-w-[850px] text-sm"><thead class="bg-slate-900 text-left text-xs text-slate-500"><tr><th class="p-2">Journal</th><th>Description</th><th>Side</th><th class="text-right">Available</th><th>Match amount</th></tr></thead><tbody>${candidateRows}</tbody></table></div>${state.candidateTotalCount > state.candidateLines.length ? `<div class="mt-2 flex items-center justify-between text-xs text-slate-400"><span>Showing ${state.candidateLines.length} of ${state.candidateTotalCount} candidate movements</span><button type="button" data-action="load-more-candidates" class="rounded border border-slate-700 px-3 py-1.5 text-slate-200">Load next 500</button></div>` : `<p class="mt-2 text-xs text-slate-500">Showing ${state.candidateLines.length} of ${state.candidateTotalCount} candidate movements.</p>`}</div>` : ''}
@@ -859,10 +899,10 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
     function mapCandidate(row) {
         return {
             ...row,
-            debit_amount: Number(row.account_debit_amount || 0),
-            credit_amount: Number(row.account_credit_amount || 0),
-            remaining_amount: Number(row.remaining_amount_native || 0),
-            matched_amount: Number(row.matched_amount_native || 0)
+            debit_amount: String(row.account_debit_amount ?? '0'),
+            credit_amount: String(row.account_credit_amount ?? '0'),
+            remaining_amount: String(row.remaining_amount_native ?? '0'),
+            matched_amount: String(row.matched_amount_native ?? '0')
         };
     }
 
@@ -909,7 +949,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
         state.statementLines = (data.statement_lines || []).map((line) => ({
             ...line,
             native_currency: line.native_currency || data.statement?.currency,
-            amount: Number(line.amount || 0)
+            amount: String(line.amount ?? '0')
         }));
         state.matches = state.statementLines.flatMap((line) => (line.matches || []).map((match) => ({
             ...match,
@@ -918,9 +958,15 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
             functional_equivalent: match.functional_equivalent
         })));
         await loadCandidatePage({ reset: true });
+        const statementCurrency = data.statement?.currency || listRec.currency || state.currency;
         const totals = new Map();
-        state.matches.forEach((match) => totals.set(match.statement_line_id, (totals.get(match.statement_line_id) || 0) + Number(match.matched_amount)));
-        const firstOpenLine = state.statementLines.find((line) => Number(line.amount) > (totals.get(line.id) || 0));
+        state.matches.forEach((match) => totals.set(
+            match.statement_line_id,
+            (totals.get(match.statement_line_id) || 0n) + state.currencyMeta.minorUnits(String(match.matched_amount ?? '0'), statementCurrency)
+        ));
+        const firstOpenLine = state.statementLines.find((line) => (
+            state.currencyMeta.minorUnits(String(line.amount ?? '0'), statementCurrency) > (totals.get(line.id) || 0n)
+        ));
         state.selectedStatementLineId = firstOpenLine?.id || state.statementLines[0]?.id || null;
         renderWorkspace();
         $('rc-workspace')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1122,7 +1168,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 const index = Number(row?.dataset.cashIndex);
                 if (Number.isInteger(index) && state.cashItems[index]) {
                     const field = event.target.dataset.field;
-                    state.cashItems[index][field] = event.target.value === '' ? '' : Number(event.target.value);
+                    state.cashItems[index][field] = event.target.value;
                     renderCashRows();
                 }
             }

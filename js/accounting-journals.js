@@ -74,14 +74,15 @@
     }
 
     function formatMoney(value, currency) {
-        const amount = Number(value ?? 0);
-        if (!Number.isFinite(amount)) return '—';
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
         const code = String(currency || '').toUpperCase();
         if (/^[A-Z]{3}$/.test(code)) {
-            if (state.currencyMeta) return state.currencyMeta.format(amount, code);
-            return `${amount.toLocaleString()} ${code} (precision metadata unavailable)`;
+            if (state.currencyMeta) return state.currencyMeta.format(String(value), code);
+            const amount = Number(value);
+            return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code} (precision metadata unavailable)` : '—';
         }
-        return amount.toLocaleString();
+        const amount = Number(value);
+        return Number.isFinite(amount) ? amount.toLocaleString() : '—';
     }
 
     function statusMarkup(status) {
@@ -484,7 +485,7 @@
 
     function readAmount(value, label, currency = state.currency) {
         if (!state.currencyMeta) throw new Error('ISO currency precision metadata is unavailable. Journal entry is disabled.');
-        return state.currencyMeta.parseAmount(value, currency, label);
+        return state.currencyMeta.parseAmountText(value, currency, label);
     }
 
     function scaledAmount(value, currency = state.currency) {
@@ -514,7 +515,9 @@
             if (isFunctional) {
                 const debit = readAmount(value('debit_amount'), `Line ${index + 1} functional debit`, state.currency);
                 const credit = readAmount(value('credit_amount'), `Line ${index + 1} functional credit`, state.currency);
-                if ((debit > 0) === (credit > 0)) throw new Error(`Line ${index + 1} must contain exactly one positive debit or credit.`);
+                const debitUnits = scaledAmount(debit);
+                const creditUnits = scaledAmount(credit);
+                if ((debitUnits > 0n) === (creditUnits > 0n)) throw new Error(`Line ${index + 1} must contain exactly one positive debit or credit.`);
                 return { ...common, debit_amount: debit, credit_amount: credit };
             }
             containsForeign = true;
@@ -525,11 +528,13 @@
             if (!state.currencyMeta?.isEnabled(account.currency_code)) throw new Error(`${account.currency_code} is not enabled for this church.`);
             const debitNative = readAmount(value('account_debit_amount'), `Line ${index + 1} ${account.currency_code} native debit`, account.currency_code);
             const creditNative = readAmount(value('account_credit_amount'), `Line ${index + 1} ${account.currency_code} native credit`, account.currency_code);
-            if ((debitNative > 0) === (creditNative > 0)) throw new Error(`Line ${index + 1} must contain exactly one positive native debit or credit.`);
+            const debitNativeUnits = scaledAmount(debitNative, account.currency_code);
+            const creditNativeUnits = scaledAmount(creditNative, account.currency_code);
+            if ((debitNativeUnits > 0n) === (creditNativeUnits > 0n)) throw new Error(`Line ${index + 1} must contain exactly one positive native debit or credit.`);
             const positionKey = `${accountId}:${fundId}`;
             if (foreignPositions.has(positionKey)) throw new Error('A journal can contain only one foreign movement for each account/fund position. Split sequential foreign movements into separate journals.');
             foreignPositions.add(positionKey);
-            return { ...common, debit_amount: 0, credit_amount: 0, account_debit_amount: debitNative, account_credit_amount: creditNative };
+            return { ...common, debit_amount: '0', credit_amount: '0', account_debit_amount: debitNative, account_credit_amount: creditNative };
         });
 
         const functionalLines = lines.filter((line) => !Object.prototype.hasOwnProperty.call(line, 'account_debit_amount'));
@@ -558,18 +563,27 @@
 
     function updateBalancePreview() {
         const rows = Array.from((state.root || document).querySelectorAll('.jm-line'));
-        let debit = 0;
-        let credit = 0;
+        let debitUnits = 0n;
+        let creditUnits = 0n;
         let hasForeign = false;
+        let validAmounts = true;
         rows.forEach((row) => {
             const account = accountForRow(row);
             if (account && account.currency_code !== state.currency) { hasForeign = true; return; }
-            debit += Number(row.querySelector('[data-field="debit_amount"]')?.value || 0) || 0;
-            credit += Number(row.querySelector('[data-field="credit_amount"]')?.value || 0) || 0;
+            try {
+                const debitValue = row.querySelector('[data-field="debit_amount"]')?.value || '0';
+                const creditValue = row.querySelector('[data-field="credit_amount"]')?.value || '0';
+                debitUnits += scaledAmount(debitValue.trim() ? debitValue : '0');
+                creditUnits += scaledAmount(creditValue.trim() ? creditValue : '0');
+            } catch (_) {
+                validAmounts = false;
+            }
         });
+        const debit = state.currencyMeta.amountFromMinorUnits(debitUnits, state.currency);
+        const credit = state.currencyMeta.amountFromMinorUnits(creditUnits, state.currency);
         $('jm-total-debits').textContent = formatMoney(debit, state.currency);
         $('jm-total-credits').textContent = formatMoney(credit, state.currency);
-        const balanced = rows.length >= 2 && Math.abs(debit - credit) < (10 ** -(currencyScale() + 1)) && debit > 0;
+        const balanced = validAmounts && rows.length >= 2 && debitUnits === creditUnits && debitUnits > 0n;
         const status = $('jm-balance-status');
         if (hasForeign) {
             status.textContent = 'Foreign native amounts are included. The server will calculate approved FX values, moving-average carrying amounts and fund-level FX lines, then validate the final functional journal balance.';
@@ -648,9 +662,11 @@
                 const departmentLabel = department ? (department.department_code ? `${department.department_code} · ${department.department_name}` : department.department_name) : '—';
                 const nativeCode = line.account_currency || account?.currency_code || journal?.functional_currency;
                 const isForeign = nativeCode && nativeCode !== journal?.functional_currency;
-                const nativeSide = Number(line.account_debit_amount || 0) > 0
+                const hasNativeDebit = !/^0(?:\.0+)?$/.test(String(line.account_debit_amount ?? '0'));
+                const hasNativeCredit = !/^0(?:\.0+)?$/.test(String(line.account_credit_amount ?? '0'));
+                const nativeSide = hasNativeDebit
                     ? `Debit ${formatMoney(line.account_debit_amount, nativeCode)}`
-                    : Number(line.account_credit_amount || 0) > 0
+                    : hasNativeCredit
                         ? `Credit ${formatMoney(line.account_credit_amount, nativeCode)}` : 'Identity movement';
                 const rateText = isForeign && line.account_rate_to_functional
                     ? `1 ${nativeCode} = ${Number(line.account_rate_to_functional).toLocaleString(undefined, { maximumFractionDigits: 12 })} ${journal?.functional_currency} · ${line.account_rate_basis || 'rate'} · ${line.account_rate_effective_date || 'date unavailable'}` : '';

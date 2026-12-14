@@ -59,21 +59,24 @@
     }
 
     function formatMoney(value, currency) {
-        const amount = Number(value ?? 0);
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
+        const raw = String(value);
         const code = String(currency || state.functionalCurrency || '').trim().toUpperCase();
-        if (!Number.isFinite(amount)) return '—';
-        if (!/^[A-Z]{3}$/.test(code)) return amount.toLocaleString();
+        if (!/^[A-Z]{3}$/.test(code)) {
+            const amount = Number(raw);
+            return Number.isFinite(amount) ? amount.toLocaleString() : '—';
+        }
         try {
             if (state.currencyMeta && typeof state.currencyMeta.format === 'function') {
-                return state.currencyMeta.format(amount, code);
+                return state.currencyMeta.format(raw, code);
             }
-            // Intl uses the currency's ISO 4217 minor-unit precision; no local precision table.
-            return new Intl.NumberFormat(undefined, {
-                style: 'currency',
-                currency: code
-            }).format(amount);
+            const amount = Number(raw);
+            return Number.isFinite(amount)
+                ? new Intl.NumberFormat(undefined, { style: 'currency', currency: code }).format(amount)
+                : '—';
         } catch (_) {
-            return `${amount.toLocaleString()} ${code}`;
+            const amount = Number(raw);
+            return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code}` : '—';
         }
     }
 

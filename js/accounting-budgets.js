@@ -56,11 +56,12 @@
     }
 
     function formatMoney(value, currency) {
-        const amount = Number(value || 0);
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
         const code = /^[A-Z]{3}$/.test(String(currency || '').toUpperCase()) ? String(currency).toUpperCase() : null;
-        if (!Number.isFinite(amount) || !code) return '—';
-        if (state.currencyMeta) return state.currencyMeta.format(amount, code);
-        return `${amount.toLocaleString()} ${code} (precision metadata unavailable)`;
+        if (!code) return '—';
+        if (state.currencyMeta) return state.currencyMeta.format(String(value), code);
+        const amount = Number(value);
+        return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code} (precision metadata unavailable)` : '—';
     }
 
     function currencyStep(currency) {
@@ -77,10 +78,11 @@
     }
 
     function moneyInput(value, currency = state.selectedBudget?.functional_currency) {
-        const amount = Number(value || 0);
-        if (!Number.isFinite(amount)) return '0';
-        const precision = state.currencyMeta ? state.currencyMeta.minorUnit(currency) : 0;
-        return amount.toFixed(precision);
+        const raw = String(value ?? '0').trim();
+        if (!raw) return '0';
+        if (!state.currencyMeta || !currency) return raw;
+        try { return state.currencyMeta.parseAmountText(raw, currency, 'Budget amount'); }
+        catch (_) { return raw; }
     }
 
     function setMessage(message, kind = 'info') {
@@ -322,9 +324,22 @@
     }
 
     function budgetTotalForLine(lineId) {
-        return state.allocations
-            .filter((allocation) => allocation.budget_line_id === lineId)
-            .reduce((sum, allocation) => sum + Number(allocation.budgeted_amount || 0), 0);
+        const allocations = state.allocations.filter((allocation) => allocation.budget_line_id === lineId);
+        const currency = state.selectedBudget?.functional_currency;
+        if (!state.currencyMeta || !currency) return null;
+        const totalUnits = allocations.reduce((sum, allocation) => (
+            sum + state.currencyMeta.minorUnits(String(allocation.budgeted_amount ?? '0'), currency)
+        ), 0n);
+        return state.currencyMeta.amountFromMinorUnits(totalUnits, currency);
+    }
+
+    function budgetTotalForBudget() {
+        const currency = state.selectedBudget?.functional_currency;
+        if (!state.currencyMeta || !currency) return null;
+        const units = state.lines.reduce((sum, line) => (
+            sum + state.currencyMeta.minorUnits(budgetTotalForLine(line.id), currency)
+        ), 0n);
+        return state.currencyMeta.amountFromMinorUnits(units, currency);
     }
 
     function budgetStatusClass(status) {
@@ -560,7 +575,7 @@
 
     function renderActuals() {
         if (!state.actualRows.length) return '<p class="text-sm text-slate-500">Choose “Load budget vs actual” to retrieve the report. Actuals are calculated by the accounting RPC from posted ledger activity.</p>';
-        return `<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-sm"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500"><th class="pb-2 pr-3">Period</th><th class="pb-2 pr-3">Account</th><th class="pb-2 pr-3">Fund</th><th class="pb-2 pr-3">Department</th><th class="pb-2 pr-3 text-right">Budget</th><th class="pb-2 pr-3 text-right">Actual</th><th class="pb-2 text-right">Variance</th></tr></thead><tbody>${state.actualRows.map((row) => `<tr class="border-t border-slate-800"><td class="py-2 pr-3 text-slate-300">${escapeHtml(row.period_name || formatDate(row.period_start))}</td><td class="py-2 pr-3 text-slate-300">${escapeHtml(`${row.account_code || ''} ${row.account_name || ''}`.trim())}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.fund_name || '—')}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.department_name || '—')}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.budgeted_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.actual_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 text-right tabular-nums ${Number(row.variance_amount) < 0 ? 'text-rose-300' : 'text-emerald-300'}">${escapeHtml(formatMoney(row.variance_amount, state.selectedBudget.functional_currency))}</td></tr>`).join('')}</tbody></table></div>`;
+        return `<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-sm"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500"><th class="pb-2 pr-3">Period</th><th class="pb-2 pr-3">Account</th><th class="pb-2 pr-3">Fund</th><th class="pb-2 pr-3">Department</th><th class="pb-2 pr-3 text-right">Budget</th><th class="pb-2 pr-3 text-right">Actual</th><th class="pb-2 text-right">Variance</th></tr></thead><tbody>${state.actualRows.map((row) => `<tr class="border-t border-slate-800"><td class="py-2 pr-3 text-slate-300">${escapeHtml(row.period_name || formatDate(row.period_start))}</td><td class="py-2 pr-3 text-slate-300">${escapeHtml(`${row.account_code || ''} ${row.account_name || ''}`.trim())}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.fund_name || '—')}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.department_name || '—')}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.budgeted_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.actual_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 text-right tabular-nums ${state.currencyMeta.signedMinorUnits(String(row.variance_amount ?? '0'), state.selectedBudget.functional_currency) < 0n ? 'text-rose-300' : 'text-emerald-300'}">${escapeHtml(formatMoney(row.variance_amount, state.selectedBudget.functional_currency))}</td></tr>`).join('')}</tbody></table></div>`;
     }
 
     function renderSelectedBudget() {
@@ -575,7 +590,7 @@
                         <p class="mt-1 text-xs text-slate-400">${escapeHtml(budget.budget_code)} · ${escapeHtml(formatDate(budget.fiscal_year_start))} – ${escapeHtml(formatDate(budget.fiscal_year_end))} · Revision ${escapeHtml(budget.revision_number)}</p>
                         <p class="mt-1 text-xs text-slate-500">Currency: ${escapeHtml(budget.functional_currency)}</p>
                     </div>
-                    <div class="text-left sm:text-right"><p class="text-xs text-slate-500">Total annual budget</p><p class="mt-1 text-xl font-bold tabular-nums text-white">${escapeHtml(formatMoney(state.lines.reduce((sum, line) => sum + budgetTotalForLine(line.id), 0), budget.functional_currency))}</p></div>
+                    <div class="text-left sm:text-right"><p class="text-xs text-slate-500">Total annual budget</p><p class="mt-1 text-xl font-bold tabular-nums text-white">${escapeHtml(formatMoney(budgetTotalForBudget(), budget.functional_currency))}</p></div>
                 </div>
                 ${renderWorkflowActions()}
                 ${canEdit ? renderNewLineForm() : ''}
@@ -704,7 +719,7 @@
         if (!state.currencyMeta || !state.selectedBudget?.functional_currency) {
             throw new Error('The ISO currency precision catalogue is unavailable. Budget editing is disabled until precision metadata can be loaded.');
         }
-        const amount = state.currencyMeta.parseAmount(input.value, state.selectedBudget.functional_currency, 'Monthly budget allocation');
+        const amount = state.currencyMeta.parseAmountText(input.value, state.selectedBudget.functional_currency, 'Monthly budget allocation');
         await rpc('accounting_set_budget_allocation', {
             p_budget_line_id: lineId,
             p_accounting_period_id: periodId,
