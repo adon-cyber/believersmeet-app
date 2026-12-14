@@ -75,3 +75,41 @@ test('native multicurrency feature-gate audit actions are allowed by the Account
     assert.match(auditMigration, /'fx_valuation_reversed'::text/);
     assert.match(auditMigration, /'fiscal_year_closed'::text/);
 });
+
+
+test('guided multicurrency setup uses the existing permission-checked RPC workflows', () => {
+    for (const permission of [
+        'accounting.currencies.manage',
+        'accounting.accounts.currency.manage',
+        'accounting.fx_accounts.manage',
+        'accounting.exchange_rates.read',
+        'accounting.exchange_rates.manage',
+        'accounting.exchange_rates.approve'
+    ]) assert.ok(controller.includes(permission), 'Missing permission: ' + permission);
+    assert.match(controller, /accounting_enable_church_currency/);
+    assert.match(controller, /accounting_configure_monetary_account/);
+    assert.match(controller, /accounting_upsert_fx_account_config/);
+    assert.match(controller, /accounting_create_exchange_rate/);
+    assert.match(controller, /accounting_approve_exchange_rate/);
+    assert.match(controller, /data-enable-currency-form/);
+    assert.match(controller, /data-monetary-account-form/);
+    assert.match(controller, /data-fx-mapping-form/);
+    assert.match(controller, /data-fx-rate-form/);
+});
+
+test('native currency setup enforces eligibility in the UI and keeps exchange-rate approval independent', () => {
+    assert.match(controller, /account_type === 'asset'[\s\S]*?normal_balance === 'debit'[\s\S]*?allow_direct_posting === true/);
+    assert.match(controller, /account_type === 'income'[\s\S]*?normal_balance === 'credit'/);
+    assert.match(controller, /account_type === 'expense'[\s\S]*?normal_balance === 'debit'/);
+    assert.match(controller, /rate\.status === 'draft' && rate\.created_by !== state\.user\?\.id/);
+    assert.match(controller, /rate\.created_by === state\.user\?\.id/);
+    assert.match(controller, /no more than 12 decimal places/);
+    assert.match(controller, /accounting_get_native_multicurrency_readiness/);
+});
+
+test('financial approvers can load the rate queue without Finance Administrator settings access', () => {
+    assert.match(controller, /if \(\(!state\.settings \|\| !state\.settings\.setup_completed_at\) && !can\('accounting\.exchange_rates\.read'\)\) return ''/);
+    assert.match(controller, /accounting_exchange_rates'[\s\S]*?accounting\.exchange_rates\.read/);
+    assert.match(controller, /data-approve-rate/);
+    assert.match(controller, /accounting_approve_exchange_rate/);
+});

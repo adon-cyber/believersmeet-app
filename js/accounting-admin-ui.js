@@ -16,6 +16,12 @@
         'accounting.settings.read',
         'accounting.settings.manage',
         'accounting.currencies.read',
+        'accounting.currencies.manage',
+        'accounting.accounts.currency.manage',
+        'accounting.fx_accounts.manage',
+        'accounting.exchange_rates.read',
+        'accounting.exchange_rates.manage',
+        'accounting.exchange_rates.approve',
         'accounting.approvals.rules.manage',
         'accounting.fiscal_year.read',
         'accounting.fiscal_year.configure',
@@ -35,6 +41,9 @@
         funds: [],
         periods: [],
         currencies: [],
+        enabledCurrencies: [],
+        fxMappings: [],
+        exchangeRates: [],
         fundMappings: [],
         closeRuns: [],
         closeJournalStatuses: {},
@@ -108,7 +117,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage'))
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') )
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -116,7 +125,7 @@
 
         requests.push(can('accounting.accounts.read')
             ? state.client.from('accounting_accounts')
-                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code')
+                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code,is_monetary_account,monetary_account_kind')
                 .eq('church_id', state.churchId).eq('is_active', true)
                 .order('account_code', { ascending: true }).limit(1000)
             : Promise.resolve({ data: [], error: null }));
@@ -135,7 +144,7 @@
                 .order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
 
-        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
+        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_currency_catalog')
                 .select('currency_code,currency_name,minor_unit_exponent')
                 .eq('is_current', true).eq('is_platform_supported', true)
@@ -164,6 +173,27 @@
         state.funds = funds.data || [];
         state.periods = periods.data || [];
         state.currencies = currencies.data || [];
+
+        state.enabledCurrencies = [];
+        state.fxMappings = [];
+        state.exchangeRates = [];
+        const [enabledCurrencies, fxMappings, exchangeRates] = await Promise.all([
+            can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+                ? state.client.from('accounting_church_currencies').select('currency_code,is_enabled').eq('church_id', state.churchId).eq('is_enabled', true)
+                : Promise.resolve({ data: [], error: null }),
+            can('accounting.fx_accounts.manage')
+                ? state.client.from('accounting_fx_account_config').select('fund_id,realized_gain_account_id,realized_loss_account_id,unrealized_gain_account_id,unrealized_loss_account_id').eq('church_id', state.churchId)
+                : Promise.resolve({ data: [], error: null }),
+            can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+                ? state.client.from('accounting_exchange_rates').select('id,base_currency,quote_currency,effective_date,rate_type,rate_value,rate_source,source_reference,notes,status,created_by,created_at,approved_by,approved_at').eq('church_id', state.churchId).order('effective_date', { ascending: false }).limit(100)
+                : Promise.resolve({ data: [], error: null })
+        ]);
+        for (const item of [enabledCurrencies, fxMappings, exchangeRates]) {
+            if (item.error) throw item.error;
+        }
+        state.enabledCurrencies = enabledCurrencies.data || [];
+        state.fxMappings = fxMappings.data || [];
+        state.exchangeRates = exchangeRates.data || [];
         state.fundMappings = fundMappings.data || [];
         state.closeRuns = closeRuns.data || [];
 
@@ -272,6 +302,46 @@
             '<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"><div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Functional currency · locked</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(state.settings.functional_currency || 'Unavailable') + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Fiscal year starts</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(monthLabel) + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Church time zone</p><p class="mt-1 break-all text-sm font-semibold text-white">' + escapeHtml(state.settings.timezone_name || 'Unavailable') + '</p></div></div>' + timezoneForm + '</section>';
+    }
+
+
+    function multicurrencySetupMarkup() {
+        if ((!state.settings || !state.settings.setup_completed_at) && !can('accounting.exchange_rates.read')) return '';
+        if (state.settings && !state.settings.setup_completed_at) return '';
+        const functional = state.settings?.functional_currency || '';
+        const enabled = state.enabledCurrencies.map((row) => row.currency_code).filter((code) => code !== functional);
+        const enabledSet = new Set(state.enabledCurrencies.map((row) => row.currency_code));
+        const supported = state.currencies.filter((row) => row.currency_code !== functional);
+        const currencyOptions = supported.map((row) => '<option value="' + escapeHtml(row.currency_code) + '"' + (enabledSet.has(row.currency_code) ? ' disabled' : '') + '>' + escapeHtml(row.currency_code + ' — ' + (row.currency_name || row.currency_code)) + (enabledSet.has(row.currency_code) ? ' (enabled)' : '') + '</option>').join('');
+        const accountOptions = state.accounts.filter((a) => a.account_type === 'asset' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional && a.is_monetary_account !== true)
+            .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
+        const enabledOptions = state.enabledCurrencies.filter((row) => row.currency_code !== functional).map((row) => '<option value="' + escapeHtml(row.currency_code) + '">' + escapeHtml(row.currency_code) + '</option>').join('');
+        const incomeOptions = state.accounts.filter((a) => a.account_type === 'income' && a.normal_balance === 'credit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional)
+            .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
+        const expenseOptions = state.accounts.filter((a) => a.account_type === 'expense' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true && a.currency_code === functional)
+            .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
+        const mappingByFund = new Map(state.fxMappings.map((m) => [m.fund_id, m]));
+        const fxRows = can('accounting.fx_accounts.manage') ? state.funds.map((fund) => {
+            const m = mappingByFund.get(fund.id) || {};
+            const select = (name, label, options, selected) => '<label class="text-xs font-semibold text-slate-300">' + label + '<select name="' + name + '" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"><option value="">Choose account…</option>' + options.replace(/<option value="([^"]+)">/g, (all, id) => '<option value="' + id + '"' + (id === selected ? ' selected' : '') + '>') + '</select></label>';
+            return '<form data-fx-mapping-form data-fund-id="' + escapeHtml(fund.id) + '" class="mt-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3"><div class="mb-2 text-sm font-semibold text-white">' + escapeHtml(fund.fund_code + ' · ' + fund.fund_name) + '</div><div class="grid grid-cols-1 gap-2 sm:grid-cols-2">' +
+                select('realized_gain_account_id','Realized FX gain · income',incomeOptions,m.realized_gain_account_id) +
+                select('realized_loss_account_id','Realized FX loss · expense',expenseOptions,m.realized_loss_account_id) +
+                select('unrealized_gain_account_id','Unrealized FX gain · credit',incomeOptions,m.unrealized_gain_account_id) +
+                select('unrealized_loss_account_id','Unrealized FX loss · debit',expenseOptions,m.unrealized_loss_account_id) +
+                '<label class="text-xs font-semibold text-slate-300 sm:col-span-2">Reason<input name="reason" required minlength="10" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Why is this fund mapping being configured?"></label></div><button type="submit" class="mt-3 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Save FX mapping</button></form>';
+        }).join('') : '<p class="mt-2 text-xs text-slate-500">FX mapping is visible to Finance Administrators with the FX account management permission.</p>';
+        const rateRows = state.exchangeRates.map((rate) => {
+            const mayApprove = can('accounting.exchange_rates.approve') && rate.status === 'draft' && rate.created_by !== state.user?.id;
+            return '<div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 py-3"><div class="min-w-0"><p class="text-sm font-semibold text-white">' + escapeHtml(rate.base_currency + ' → ' + rate.quote_currency + ' · ' + rate.rate_value) + '</p><p class="text-xs text-slate-400">' + escapeHtml(rate.rate_type + ' · ' + rate.effective_date + ' · ' + rate.rate_source) + '</p><p class="text-xs text-slate-500">' + escapeHtml(rate.status + (rate.created_by === state.user?.id ? ' · created by you' : '')) + '</p></div>' + (mayApprove ? '<button type="button" data-approve-rate="' + escapeHtml(rate.id) + '" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-semibold text-emerald-200">Approve independently</button>' : '') + '</div>';
+        }).join('');
+        const rateCreate = can('accounting.exchange_rates.manage') ? '<form data-fx-rate-form class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-semibold text-slate-300">Foreign currency (base)<select name="base_currency" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">Choose enabled currency…</option>' + enabledOptions + '</select></label><label class="text-xs font-semibold text-slate-300">Church functional currency (quote)<input value="' + escapeHtml(functional) + '" readonly class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-300"></label><label class="text-xs font-semibold text-slate-300">Effective date<input name="effective_date" type="date" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label><label class="text-xs font-semibold text-slate-300">Rate type<select name="rate_type" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="closing">Closing</option><option value="spot">Spot</option><option value="historical">Historical</option></select></label><label class="text-xs font-semibold text-slate-300">Rate · 1 foreign currency = ? ' + escapeHtml(functional) + '<input name="rate" type="number" min="0.000000000001" step="0.000000000001" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Enter documented rate"></label><label class="text-xs font-semibold text-slate-300">Rate source<input name="rate_source" required minlength="2" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Bank statement, central bank, etc."></label><label class="text-xs font-semibold text-slate-300 sm:col-span-2">Source reference<input name="source_reference" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Document/reference identifier"></label><label class="text-xs font-semibold text-slate-300 sm:col-span-2">Notes<textarea name="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Context for this documented rate"></textarea></label><button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2">Submit rate for independent approval</button></form>' : '';
+        return '<section class="rounded-2xl border border-indigo-800/70 bg-slate-900/70 p-5"><p class="bm-kicker">Native currency setup</p><h3 class="mt-1 text-base font-bold text-white">Foreign currency accounts, rates & FX mappings</h3><p class="mt-2 text-sm leading-6 text-slate-400">Complete each setup step using church-approved financial records. Enabling a currency does not activate multicurrency journals. Draft rates require approval by a different authorized user.</p>' +
+            (can('accounting.currencies.manage') ? '<form data-enable-currency-form class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end"><label class="text-xs font-semibold text-slate-300">Platform currency<select name="currency_code" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">Choose currency…</option>' + currencyOptions + '</select></label><label class="text-xs font-semibold text-slate-300">Reason<input name="reason" required minlength="10" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Why does the church need this currency?"></label><button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">Enable currency</button></form>' : '') +
+            '<div class="mt-3 flex flex-wrap gap-2">' + (enabled.length ? enabled.map((code) => '<span class="rounded-full border border-emerald-800 bg-emerald-950/30 px-3 py-1 text-xs text-emerald-200">' + escapeHtml(code) + ' enabled</span>').join('') : '<span class="text-xs text-slate-500">No foreign currencies enabled yet.</span>') + '</div>' +
+            (can('accounting.accounts.currency.manage') ? '<div class="mt-5 border-t border-slate-800 pt-4"><h4 class="text-sm font-semibold text-white">Configure a native-currency cash, bank or mobile-money account</h4><form data-monetary-account-form class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-semibold text-slate-300">Ledger asset account<select name="account_id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">Choose eligible asset…</option>' + accountOptions + '</select></label><label class="text-xs font-semibold text-slate-300">Enabled currency<select name="currency_code" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="">Choose currency…</option>' + enabledOptions + '</select></label><label class="text-xs font-semibold text-slate-300">Account kind<select name="monetary_kind" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="bank">Bank</option><option value="cash">Cash</option><option value="mobile_money">Mobile money</option></select></label><label class="text-xs font-semibold text-slate-300">Reason<input name="reason" required minlength="10" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Identify the real bank/cash account setup purpose"></label><button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2">Save native account configuration</button></form><div class="mt-3 space-y-1 text-xs text-slate-400">' + state.accounts.filter((a) => a.is_monetary_account).map((a) => '<p>' + escapeHtml(a.account_code + ' · ' + a.account_name + ' — ' + a.currency_code + ' ' + a.monetary_account_kind) + '</p>').join('') + '</div></div>' : '') +
+            (can('accounting.fx_accounts.manage') ? '<div class="mt-5 border-t border-slate-800 pt-4"><h4 class="text-sm font-semibold text-white">Fund-specific FX gain/loss accounts</h4><p class="mt-1 text-xs text-slate-400">Use separate direct-posting income and expense accounts with the required normal balances.</p>' + (fxRows || '<p class="mt-2 text-xs text-amber-200">Create an active fund before configuring its FX accounts.</p>') + '</div>' : '') +
+            '<div class="mt-5 border-t border-slate-800 pt-4"><h4 class="text-sm font-semibold text-white">Exchange rates and independent approval</h4>' + rateCreate + (rateRows || '<p class="mt-3 text-xs text-slate-500">No exchange-rate records are available.</p>') + '</div></section>';
     }
 
     function nativeMulticurrencyGateMarkup() {
@@ -526,6 +596,7 @@
         host.innerHTML = '<div data-accounting-admin-root class="space-y-4">' +
             '<div class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="bm-kicker">Accounting administration</p><h2 class="mt-1 text-lg font-bold text-white">Setup and controls</h2><p class="mt-2 text-sm text-slate-400">Create chart and fund records, manage posting periods and maintain the church accounting configuration using permission-checked database workflows.</p></div><span class="rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">Church-scoped</span></div><div data-accounting-admin-message hidden class="mt-4 rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></div></div>' +
             settingsMarkup() +
+            multicurrencySetupMarkup() +
             nativeMulticurrencyGateMarkup() +
             approvalThresholdMarkup() +
             '<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">' +
@@ -548,14 +619,14 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage'))
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') )
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
             : Promise.resolve({ data: null, error: null }));
         tasks.push(can('accounting.accounts.read')
             ? state.client.from('accounting_accounts')
-                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code')
+                .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code,is_monetary_account,monetary_account_kind')
                 .eq('church_id', state.churchId).eq('is_active', true).order('account_code').limit(1000)
             : Promise.resolve({ data: [], error: null }));
         tasks.push(can('accounting.funds.read')
@@ -568,7 +639,7 @@
                 .select('id,period_code,period_name,period_type,start_date,end_date,status')
                 .eq('church_id', state.churchId).order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
-        tasks.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
+        tasks.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_currency_catalog')
                 .select('currency_code,currency_name,minor_unit_exponent')
                 .eq('is_current', true).eq('is_platform_supported', true)
@@ -596,6 +667,30 @@
         state.funds = funds.data || [];
         state.periods = periods.data || [];
         state.currencies = currencies.data || [];
+
+        const [enabledCurrencies, fxMappings, exchangeRates] = await Promise.all([
+            can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+                ? state.client.from('accounting_church_currencies').select('currency_code,is_enabled').eq('church_id', state.churchId).eq('is_enabled', true)
+                : Promise.resolve({ data: [], error: null }),
+            can('accounting.fx_accounts.manage')
+                ? state.client.from('accounting_fx_account_config').select('fund_id,realized_gain_account_id,realized_loss_account_id,unrealized_gain_account_id,unrealized_loss_account_id').eq('church_id', state.churchId)
+                : Promise.resolve({ data: [], error: null }),
+            can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+                ? state.client.from('accounting_exchange_rates').select('id,base_currency,quote_currency,effective_date,rate_type,rate_value,rate_source,source_reference,notes,status,created_by,created_at,approved_by,approved_at').eq('church_id', state.churchId).order('effective_date', { ascending: false }).limit(100)
+                : Promise.resolve({ data: [], error: null })
+        ]);
+        for (const item of [enabledCurrencies, fxMappings, exchangeRates]) {
+            if (item.error) throw item.error;
+        }
+        state.enabledCurrencies = enabledCurrencies.data || [];
+        state.fxMappings = fxMappings.data || [];
+        state.exchangeRates = exchangeRates.data || [];
+        state.multicurrencyReadiness = null;
+        if (can('accounting.settings.manage') && state.settings) {
+            const readiness = await state.client.rpc('accounting_get_native_multicurrency_readiness', { p_church_id: state.churchId });
+            if (readiness.error) throw readiness.error;
+            state.multicurrencyReadiness = readiness.data || null;
+        }
         state.fundMappings = fundMappings.data || [];
         state.closeRuns = closeRuns.data || [];
         state.closeJournalStatuses = {};
@@ -775,6 +870,56 @@
                 successMessage = enabled
                     ? 'Native multicurrency journals enabled. The feature change was recorded in the accounting audit log.'
                     : 'Native multicurrency journals disabled. The feature change was recorded in the accounting audit log.';
+
+            } else if (action === 'enable-currency') {
+                if (!can('accounting.currencies.manage')) throw new Error('You do not have permission to enable church currencies.');
+                const code = String(values.get('currency_code') || '').trim().toUpperCase();
+                const reason = String(values.get('reason') || '').trim();
+                if (!code || reason.length < 10 || reason.length > 500) throw new Error('Choose a currency and enter a reason of 10–500 characters.');
+                const result = await state.client.rpc('accounting_enable_church_currency', { p_church_id: state.churchId, p_currency_code: code, p_reason: reason });
+                if (result.error) throw result.error;
+                successMessage = code + ' enabled for this church and audited.';
+            } else if (action === 'monetary-account') {
+                if (!can('accounting.accounts.currency.manage')) throw new Error('You do not have permission to configure native-currency accounts.');
+                const reason = String(values.get('reason') || '').trim();
+                if (reason.length < 10 || reason.length > 500) throw new Error('Enter a reason of 10–500 characters.');
+                const result = await state.client.rpc('accounting_configure_monetary_account', { p_church_id: state.churchId, p_account_id: String(values.get('account_id') || ''), p_currency_code: String(values.get('currency_code') || ''), p_monetary_kind: String(values.get('monetary_kind') || ''), p_reason: reason });
+                if (result.error) throw result.error;
+                successMessage = 'Native-currency monetary account configured and audited.';
+            } else if (action === 'fx-mapping') {
+                if (!can('accounting.fx_accounts.manage')) throw new Error('You do not have permission to manage FX account mappings.');
+                const reason = String(values.get('reason') || '').trim();
+                if (reason.length < 10 || reason.length > 500) throw new Error('Enter a reason of 10–500 characters.');
+                const result = await state.client.rpc('accounting_upsert_fx_account_config', {
+                    p_church_id: state.churchId, p_fund_id: form.dataset.fundId,
+                    p_realized_gain_account_id: String(values.get('realized_gain_account_id') || ''),
+                    p_realized_loss_account_id: String(values.get('realized_loss_account_id') || ''),
+                    p_unrealized_gain_account_id: String(values.get('unrealized_gain_account_id') || ''),
+                    p_unrealized_loss_account_id: String(values.get('unrealized_loss_account_id') || ''),
+                    p_reason: reason
+                });
+                if (result.error) throw result.error;
+                successMessage = 'Fund FX gain/loss mapping saved and audited.';
+            } else if (action === 'fx-rate') {
+                if (!can('accounting.exchange_rates.manage')) throw new Error('You do not have permission to submit exchange rates.');
+                const rawRate = String(values.get('rate') || '').trim();
+                const rate = Number(rawRate);
+                const reasonlessSource = String(values.get('rate_source') || '').trim();
+                if (!/^\d+(?:\.\d{1,12})?$/.test(rawRate) || !Number.isFinite(rate) || rate <= 0) throw new Error('Enter a positive finite exchange rate with no more than 12 decimal places.');
+                if (reasonlessSource.length < 2 || reasonlessSource.length > 100) throw new Error('Enter the documented rate source (2–100 characters).');
+                const result = await state.client.rpc('accounting_create_exchange_rate', {
+                    p_church_id: state.churchId,
+                    p_base_currency: String(values.get('base_currency') || ''),
+                    p_quote_currency: state.settings.functional_currency,
+                    p_effective_date: String(values.get('effective_date') || ''),
+                    p_rate_type: String(values.get('rate_type') || ''),
+                    p_rate: rawRate,
+                    p_rate_source: reasonlessSource,
+                    p_source_reference: String(values.get('source_reference') || '').trim() || null,
+                    p_notes: String(values.get('notes') || '').trim() || null
+                });
+                if (result.error) throw result.error;
+                successMessage = 'Exchange rate submitted as a draft. A different authorized approver must review and approve it.';
             } else if (action === 'timezone') {
                 if (!can('accounting.settings.manage') || !state.settings?.functional_currency) {
                     throw new Error('You do not have permission to update accounting settings.');
@@ -897,11 +1042,35 @@
             else if (form.matches('[data-initialize-form]')) { event.preventDefault(); await runForm(form, 'initialize'); }
             else if (form.matches('[data-timezone-form]')) { event.preventDefault(); await runForm(form, 'timezone'); }
             else if (form.matches('[data-native-multicurrency-form]')) { event.preventDefault(); await runForm(form, 'native-multicurrency-gate'); }
+            else if (form.matches('[data-enable-currency-form]')) { event.preventDefault(); await runForm(form, 'enable-currency'); }
+            else if (form.matches('[data-monetary-account-form]')) { event.preventDefault(); await runForm(form, 'monetary-account'); }
+            else if (form.matches('[data-fx-mapping-form]')) { event.preventDefault(); await runForm(form, 'fx-mapping'); }
+            else if (form.matches('[data-fx-rate-form]')) { event.preventDefault(); await runForm(form, 'fx-rate'); }
             else if (form.matches('[data-approval-threshold-form]')) { event.preventDefault(); await runForm(form, 'approval-threshold'); }
             else if (form.matches('[data-fund-mapping-form]')) { event.preventDefault(); await runForm(form, 'fund-mapping'); }
             else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }
         });
         host.addEventListener('click', async (event) => {
+            const approveButton = event.target.closest('button[data-approve-rate]');
+            if (approveButton) {
+                if (state.busy) return;
+                const rate = state.exchangeRates.find((item) => item.id === approveButton.dataset.approveRate);
+                if (!can('accounting.exchange_rates.approve') || !rate || rate.status !== 'draft' || rate.created_by === state.user?.id) {
+                    message('Only a different authorized approver can approve this draft exchange rate.', 'error');
+                    return;
+                }
+                if (!window.confirm('Approve the documented ' + rate.base_currency + ' to ' + rate.quote_currency + ' rate effective ' + rate.effective_date + '? This approval is recorded in the audit log.')) return;
+                setBusy(true);
+                try {
+                    const result = await state.client.rpc('accounting_approve_exchange_rate', { p_rate_id: rate.id });
+                    if (result.error) throw result.error;
+                    await refresh();
+                    message('Exchange rate independently approved and audited.', 'success');
+                } catch (error) {
+                    message(error.message || 'Exchange rate approval failed.', 'error');
+                } finally { setBusy(false); }
+                return;
+            }
             const closeButton = event.target.closest('button[data-fiscal-year-action="finalize"]');
             if (closeButton) {
                 try { await handleFiscalYearFinalize(closeButton); }
