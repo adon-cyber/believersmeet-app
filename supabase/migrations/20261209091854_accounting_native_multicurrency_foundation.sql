@@ -368,6 +368,19 @@ ALTER TABLE public.accounting_accounts ALTER COLUMN currency_code SET NOT NULL;
 ALTER TABLE public.accounting_accounts
   ADD CONSTRAINT accounting_accounts_currency_id_uq UNIQUE (church_id,id,currency_code);
 
+-- These support-table relationships depend on the native account currency key
+-- and exchange-rate table, which are introduced in this migration.
+ALTER TABLE public.accounting_event_ticket_accounting_snapshots
+  ADD CONSTRAINT accounting_event_ticket_snapshots_exchange_rate_fk
+  FOREIGN KEY (church_id, exchange_rate_id)
+  REFERENCES public.accounting_exchange_rates(church_id,id) ON DELETE RESTRICT;
+
+ALTER TABLE public.accounting_reconciliation_accounts
+  ADD CONSTRAINT accounting_reconciliation_accounts_ledger_currency_fk
+  FOREIGN KEY (church_id, ledger_account_id, currency)
+  REFERENCES public.accounting_accounts(church_id,id,currency_code) ON DELETE RESTRICT;
+
+
 ALTER TABLE public.accounting_journal_lines
   ADD COLUMN account_currency text,
   ADD COLUMN account_debit_amount numeric(20,4),
