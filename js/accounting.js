@@ -54,13 +54,18 @@
     }
 
     function formatMoney(amount, currency) {
-        if (amount === null || amount === undefined || !Number.isFinite(Number(amount))) return '—';
+        if (amount === null || amount === undefined || String(amount).trim() === '') return '—';
+        const raw = String(amount);
         const code = String(currency || '').trim().toUpperCase();
-        if (!/^[A-Z]{3}$/.test(code)) return `${Number(amount).toLocaleString()} (currency unavailable)`;
+        if (!/^[A-Z]{3}$/.test(code)) {
+            const numeric = Number(raw);
+            return Number.isFinite(numeric) ? `${numeric.toLocaleString()} (currency unavailable)` : '—';
+        }
         try {
-            return state.currencyMeta ? state.currencyMeta.format(Number(amount), code) : currencyFormatter(code).format(Number(amount));
+            return state.currencyMeta ? state.currencyMeta.format(raw, code) : currencyFormatter(code).format(Number(raw));
         } catch (_) {
-            return `${Number(amount).toLocaleString()} ${code}`.trim();
+            const numeric = Number(raw);
+            return Number.isFinite(numeric) ? `${numeric.toLocaleString()} ${code}`.trim() : '—';
         }
     }
 
