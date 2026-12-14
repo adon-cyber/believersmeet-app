@@ -117,7 +117,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -178,7 +178,7 @@
         state.fxMappings = [];
         state.exchangeRates = [];
         const [enabledCurrencies, fxMappings, exchangeRates] = await Promise.all([
-            can('accounting.currencies.read') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+            can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
                 ? state.client.from('accounting_church_currencies').select('currency_code,is_enabled').eq('church_id', state.churchId).eq('is_enabled', true)
                 : Promise.resolve({ data: [], error: null }),
             can('accounting.fx_accounts.manage')
@@ -618,7 +618,7 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
