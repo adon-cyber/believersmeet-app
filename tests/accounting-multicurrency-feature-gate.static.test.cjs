@@ -84,7 +84,7 @@ test('guided multicurrency setup uses the existing permission-checked RPC workfl
         'accounting.fx_accounts.manage',
         'accounting.exchange_rates.manage',
         'accounting.exchange_rates.approve'
-    ]) assert.match(controller, new RegExp(permission.replaceAll('.', '\\\\.')));
+    ]) assert.ok(controller.includes(permission), 'Missing permission: ' + permission);
     assert.match(controller, /accounting_enable_church_currency/);
     assert.match(controller, /accounting_configure_monetary_account/);
     assert.match(controller, /accounting_upsert_fx_account_config/);
