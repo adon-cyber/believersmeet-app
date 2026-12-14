@@ -41,7 +41,7 @@ The table below summarizes the current migration-defined role grants. It is a so
 
 | Role | Current operational scope | Important boundary |
 |---|---|---|
-| Finance Administrator | Accounting setup and controls, chart/funds/departments, periods, settings, journal creation/posting/reversal, budgets, reconciliation preparation/management, FX configuration and valuation management, fiscal-year close authority | Does not have journal-approval or reconciliation-approval permission; does not assign/revoke financial staff roles |
+| Finance Administrator | Accounting setup and controls, chart/funds/departments, periods, settings, journal creation/posting/reversal, budgets, reconciliation preparation/management, FX configuration and valuation management, fiscal-year close authority | Does not have journal-approval or reconciliation-approval permission; does not assign/revoke financial staff roles; expense/bill grants are reserved because those workflows are not shipped in this release |
 | Accountant | Journal creation, posting and reversal; account maintenance; fiscal-year preparation; FX valuation management; reports | Does not have journal-approval, reconciliation-approval or FX-valuation-approval permission; bill/expense permissions are reserved because those workflows are not shipped in this release |
 | Treasurer | Treasury/reconciliation management, financial oversight, delegated budget approval and FX valuation management | Does not have reconciliation-approval or FX-valuation-approval permission; expense/bill approval keys are reserved because those workflows are not shipped in this release |
 | Budget Manager | Create/revise budgets, maintain lines and allocations, monitor budget-versus-actual, submit budgets | Does not have budget-approval permission |
@@ -118,7 +118,7 @@ The role catalogue on the disposable Accounting replay confirms that these grant
 **Severity:** Low / scope-clarity  
 **Status:** Role description corrected; catalogue grants retained for a separately implemented feature.
 
-The role catalogue includes `accounting.expenses.approve/create/read/submit` and `accounting.bills.approve/manage/read` across Accountant, Treasurer and Financial Approver. The audited Neon replay schema contains no matching expense, bill or payable tables in any schema, no corresponding approval RPCs, and no dedicated Accounting source modules in the review branch. These are reserved/future-facing permission keys rather than usable workflows in this release.
+The role catalogue includes `accounting.expenses.approve/create/read/submit` and `accounting.bills.approve/manage/read` across Finance Administrator, Accountant, Treasurer and Financial Approver. The audited Neon replay schema contains no matching expense, bill or payable tables in any schema, no corresponding approval RPCs, and no dedicated Accounting source modules in the review branch. These are reserved/future-facing permission keys rather than usable workflows in this release.
 
 The metadata-only role-description migration now updates Accountant, Treasurer and Financial Approver so none claims bill or expense work that the release cannot perform. Treasurer's current budget-approval responsibility remains explicit. No expense/bill permission rows or role assignments were removed. Before those keys are activated, the platform needs the underlying data model, permission-checked RPCs, independent maker-checker rules, audit events, UI and acceptance tests.
 
