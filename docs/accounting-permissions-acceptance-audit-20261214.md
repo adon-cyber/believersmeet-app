@@ -102,6 +102,15 @@ The role catalogue grants `accounting.periods.reopen` to Financial Approver. The
 
 The dashboard obtains its permission map during authorization and passes it to the modules. Source inspection indicates the visible controls can remain based on that in-memory map until the page is reloaded or permissions are rechecked. The server-side RPCs are still the security authority and re-evaluate the requested permission; a stale button must not make an action succeed after revocation. Browser acceptance must revoke a role in a second session, verify that the first session receives a server denial, then confirm that a permission refresh/page reload removes the stale controls. Consider an explicit permission revalidation on refresh or session focus.
 
+### BM-ACCT-PERM-006 — Dashboard did not request all permissions used by Accounting modules
+
+**Severity:** Medium  
+**Status:** Corrected on this branch; GitHub Actions and browser verification pending.
+
+The dashboard's `FINANCIAL_PERMISSION_KEYS` list omitted seven keys that the loaded Accounting administration modules directly check: `accounting.periods.reopen`, `accounting.fiscal_year.read`, `accounting.fiscal_year.configure`, `accounting.fiscal_year.prepare`, `accounting.fiscal_year.close`, `accounting.fx_accounts.manage`, and `accounting.approvals.rules.manage`. Since the dashboard only populates `state.permissions` for keys in this list, the affected `can(...)` checks always returned false even when those grants existed in the database. This hid or disabled period reopening, fiscal-year workflows, FX mapping and approval-threshold configuration for authorized roles.
+
+The role catalogue on the disposable Accounting replay confirms that these grants exist for Finance Administrator, Accountant, Financial Approver and other roles according to their responsibilities. The dashboard now requests all seven missing keys. A new regression test scans the Accounting JavaScript modules and fails whenever a literal permission check is absent from the dashboard verification list.
+
 ### BM-ACCT-PERM-005 — Browser and live Staging acceptance are still outstanding
 
 **Severity:** Release gate  
@@ -155,7 +164,8 @@ A role catalogue query after the metadata migration showed Finance Administrator
 ## 9. Current branch changes
 
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
+- `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map, restoring authorized administration controls.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 12 source-contract and syntax tests covering permission boundaries, maker-checker workflows, role-description consistency and period controls.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 13 source-contract and syntax tests covering permission boundaries, module-to-dashboard permission completeness, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
