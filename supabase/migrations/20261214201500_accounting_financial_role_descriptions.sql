@@ -22,13 +22,13 @@ BEGIN
         RAISE EXCEPTION 'Preflight failed: public.church_financial_roles is missing';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1
+    IF (
+        SELECT count(*)
           FROM public.church_financial_roles
-         WHERE role_code = 'financial_approver'
+         WHERE role_code IN ('finance_administrator','accountant','treasurer','financial_approver')
            AND is_active IS TRUE
-    ) THEN
-        RAISE EXCEPTION 'Preflight failed: active Financial Approver role is missing';
+    ) <> 4 THEN
+        RAISE EXCEPTION 'Preflight failed: one or more required active Finance roles are missing';
     END IF;
 END;
 $preflight$;
