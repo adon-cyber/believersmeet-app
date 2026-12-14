@@ -85,7 +85,7 @@ test('native journal and valuation workflows preserve server-side approvals and 
     'accounting_complete_fx_valuation_no_adjustment',
     'accounting_cancel_fx_valuation'
   ]) assert.match(sql, new RegExp('FUNCTION public\\.' + name + '\\b'));
-  assert.match(sql, /The creator cannot approve their own exchange rate/);
+  assert.match(read(migrations[1]), /The creator cannot approve their own exchange rate/);
   assert.match(sql, /prepared_by/);
   assert.match(sql, /submitted_by/);
   assert.match(sql, /app\.accounting_setup_in_progress/);
