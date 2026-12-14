@@ -14,7 +14,8 @@ const migrations = [
   'supabase/migrations/20261211142152_accounting_threshold_iso_4217_precision.sql',
   'supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql',
   'supabase/migrations/20261213202455_accounting_native_multicurrency_feature_gate.sql',
-  'supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql'
+  'supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql',
+  'supabase/migrations/20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql'
 ];
 
 test('recovered Accounting migrations exist in dependency order', () => {
@@ -132,4 +133,36 @@ test('recovered migrations contain no destructive cascade or database reset', ()
     assert.doesNotMatch(sql, /DROP\s+(?:TABLE|SCHEMA|FUNCTION|POLICY)[^;]*CASCADE/i, file);
     assert.doesNotMatch(sql, /TRUNCATE\s+TABLE/i, file);
   }
+});
+
+
+test('FX valuation reversal zero-native exception remains linked to guarded FX revaluation snapshots', () => {
+  const sql = read(migrations[9]);
+  assert.match(sql, /accounting_journal_lines_account_native_amount_chk/);
+  assert.match(sql, /account_movement_basis = 'reversal_snapshot'/);
+  assert.match(sql, /reversal_of_line_id IS NOT NULL/);
+  assert.match(sql, /accounting_guard_journal_line_functional_compat/);
+  assert.match(sql, /fx_revaluation/);
+});
+
+test('Accounting frontend preserves exact decimal strings at monetary RPC boundaries', () => {
+  const currency = read('js/accounting-currency.js');
+  const journals = read('js/accounting-journals.js');
+  const reconciliation = read('js/accounting-reconciliation-v2.js');
+  const budgets = read('js/accounting-budgets.js');
+
+  assert.match(currency, /function parseAmountText\(/);
+  assert.match(currency, /function minorUnits\(/);
+  assert.match(currency, /function amountFromMinorUnits\(/);
+  assert.match(currency, /NUMERIC\(20,4\)/);
+
+  assert.match(journals, /parseAmountText\(value, currency, label\)/);
+  assert.match(journals, /debitUnits > 0n/);
+  assert.match(journals, /amountFromMinorUnits\(debitUnits/);
+
+  assert.match(reconciliation, /parseAmountText\(value, currency, fieldName, allowZero\)/);
+  assert.match(reconciliation, /amountFromMinorUnits\(closingUnits, currency\)/);
+  assert.match(reconciliation, /p_matched_amount: amount/);
+
+  assert.match(budgets, /parseAmountText\(input\.value, state\.selectedBudget\.functional_currency/);
 });
