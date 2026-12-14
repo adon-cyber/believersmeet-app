@@ -27,7 +27,7 @@ BEGIN
  RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_fx_valuation_item_mutation() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_item_mutation() FROM PUBLIC, anon, authenticated, service_role;
@@ -49,7 +49,7 @@ BEGIN
  RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_fx_valuation_run_mutation() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_run_mutation() FROM PUBLIC, anon, authenticated, service_role;
@@ -213,7 +213,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_journal_line_functional_compat() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_journal_line_functional_compat() FROM PUBLIC, anon, authenticated, service_role;
@@ -276,7 +276,7 @@ BEGIN
  RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_sync_fx_valuation_journal_status() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_sync_fx_valuation_journal_status() FROM PUBLIC, anon, authenticated, service_role;
@@ -313,7 +313,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_validate_journal_line_native_precision() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_validate_journal_line_native_precision() FROM PUBLIC, anon, authenticated, service_role;
