@@ -335,6 +335,15 @@
         return state.currencyMeta.amountFromMinorUnits(totalUnits, currency);
     }
 
+    function budgetTotalForBudget() {
+        const currency = state.selectedBudget?.functional_currency;
+        if (!state.currencyMeta || !currency) return 0;
+        const units = state.lines.reduce((sum, line) => (
+            sum + state.currencyMeta.minorUnits(budgetTotalForLine(line.id), currency)
+        ), 0n);
+        return state.currencyMeta.amountFromMinorUnits(units, currency);
+    }
+
     function budgetStatusClass(status) {
         const value = String(status || '').toLowerCase();
         if (value === 'approved') return 'border-emerald-800 bg-emerald-950/40 text-emerald-300';
@@ -568,7 +577,7 @@
 
     function renderActuals() {
         if (!state.actualRows.length) return '<p class="text-sm text-slate-500">Choose “Load budget vs actual” to retrieve the report. Actuals are calculated by the accounting RPC from posted ledger activity.</p>';
-        return `<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-sm"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500"><th class="pb-2 pr-3">Period</th><th class="pb-2 pr-3">Account</th><th class="pb-2 pr-3">Fund</th><th class="pb-2 pr-3">Department</th><th class="pb-2 pr-3 text-right">Budget</th><th class="pb-2 pr-3 text-right">Actual</th><th class="pb-2 text-right">Variance</th></tr></thead><tbody>${state.actualRows.map((row) => `<tr class="border-t border-slate-800"><td class="py-2 pr-3 text-slate-300">${escapeHtml(row.period_name || formatDate(row.period_start))}</td><td class="py-2 pr-3 text-slate-300">${escapeHtml(`${row.account_code || ''} ${row.account_name || ''}`.trim())}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.fund_name || '—')}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.department_name || '—')}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.budgeted_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.actual_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 text-right tabular-nums ${Number(row.variance_amount) < 0 ? 'text-rose-300' : 'text-emerald-300'}">${escapeHtml(formatMoney(row.variance_amount, state.selectedBudget.functional_currency))}</td></tr>`).join('')}</tbody></table></div>`;
+        return `<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-sm"><thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500"><th class="pb-2 pr-3">Period</th><th class="pb-2 pr-3">Account</th><th class="pb-2 pr-3">Fund</th><th class="pb-2 pr-3">Department</th><th class="pb-2 pr-3 text-right">Budget</th><th class="pb-2 pr-3 text-right">Actual</th><th class="pb-2 text-right">Variance</th></tr></thead><tbody>${state.actualRows.map((row) => `<tr class="border-t border-slate-800"><td class="py-2 pr-3 text-slate-300">${escapeHtml(row.period_name || formatDate(row.period_start))}</td><td class="py-2 pr-3 text-slate-300">${escapeHtml(`${row.account_code || ''} ${row.account_name || ''}`.trim())}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.fund_name || '—')}</td><td class="py-2 pr-3 text-slate-400">${escapeHtml(row.department_name || '—')}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.budgeted_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 pr-3 text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(row.actual_amount, state.selectedBudget.functional_currency))}</td><td class="py-2 text-right tabular-nums ${state.currencyMeta.signedMinorUnits(String(row.variance_amount ?? '0'), state.selectedBudget.functional_currency) < 0n ? 'text-rose-300' : 'text-emerald-300'}">${escapeHtml(formatMoney(row.variance_amount, state.selectedBudget.functional_currency))}</td></tr>`).join('')}</tbody></table></div>`;
     }
 
     function renderSelectedBudget() {
@@ -583,7 +592,7 @@
                         <p class="mt-1 text-xs text-slate-400">${escapeHtml(budget.budget_code)} · ${escapeHtml(formatDate(budget.fiscal_year_start))} – ${escapeHtml(formatDate(budget.fiscal_year_end))} · Revision ${escapeHtml(budget.revision_number)}</p>
                         <p class="mt-1 text-xs text-slate-500">Currency: ${escapeHtml(budget.functional_currency)}</p>
                     </div>
-                    <div class="text-left sm:text-right"><p class="text-xs text-slate-500">Total annual budget</p><p class="mt-1 text-xl font-bold tabular-nums text-white">${escapeHtml(formatMoney(state.lines.reduce((sum, line) => sum + budgetTotalForLine(line.id), 0), budget.functional_currency))}</p></div>
+                    <div class="text-left sm:text-right"><p class="text-xs text-slate-500">Total annual budget</p><p class="mt-1 text-xl font-bold tabular-nums text-white">${escapeHtml(formatMoney(budgetTotalForBudget(), budget.functional_currency))}</p></div>
                 </div>
                 ${renderWorkflowActions()}
                 ${canEdit ? renderNewLineForm() : ''}
