@@ -137,10 +137,11 @@ test('budget UI hides and rejects review actions for either the original creator
     assert.match(js, /original budget creator and the submitter must both be different/);
 });
 
-test('Financial Approver role description discloses the complete grant scope without changing permissions', () => {
+test('Financial Approver role description names implemented workflows without changing permissions', () => {
     const migration = read('supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql');
     assert.match(migration, /role_code\s*=\s*'financial_approver'/);
-    assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates/);
+    assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates, and foreign-exchange valuations/);
+    assert.doesNotMatch(migration, /expenses, and supplier bills/i);
     assert.match(migration, /permission to reopen eligible closed accounting periods/);
     assert.match(migration, /role_code\s*=\s*'finance_administrator'/);
     assert.match(migration, /Leads the church Accounting function and manages financial configuration/);
