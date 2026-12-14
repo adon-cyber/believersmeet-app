@@ -375,7 +375,7 @@ BEGIN
     RETURN QUERY SELECT v_total_debits,v_total_credits,v_count;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_replace_journal_lines(uuid, uuid, jsonb) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_replace_journal_lines(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated, service_role;
