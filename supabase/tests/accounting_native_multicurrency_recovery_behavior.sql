@@ -192,6 +192,25 @@ BEGIN
         RAISE EXCEPTION 'Accounting source-event and audit entity allow-lists are not reconciled to Staging.';
     END IF;
 
+    SELECT pg_catalog.pg_get_constraintdef(c.oid) INTO v_definition
+      FROM pg_catalog.pg_constraint c
+     WHERE c.conrelid='public.accounting_journal_lines'::regclass
+       AND c.conname='accounting_journal_lines_account_native_amount_chk';
+    IF v_definition IS NULL
+       OR pg_catalog.strpos(v_definition,'fx_revaluation')=0
+       OR pg_catalog.strpos(v_definition,'reversal_snapshot')=0
+       OR pg_catalog.strpos(v_definition,'reversal_of_line_id IS NOT NULL')=0 THEN
+        RAISE EXCEPTION 'Native amount constraint must permit zero-native reversal snapshots only when they retain a source-line link.';
+    END IF;
+
+    SELECT pg_catalog.pg_get_functiondef(
+      'public.accounting_guard_journal_line_functional_compat()'::regprocedure
+    ) INTO v_definition;
+    IF pg_catalog.strpos(v_definition,'Reversals of FX revaluation lines preserve their zero-native snapshot.')=0
+       OR pg_catalog.strpos(v_definition,'original_line.account_movement_basis=''fx_revaluation''')=0 THEN
+        RAISE EXCEPTION 'Zero-native FX valuation reversal lines must remain guarded by their original FX valuation source line.';
+    END IF;
+
     IF EXISTS (SELECT 1 FROM public.accounting_fx_account_fund_positions)
        OR EXISTS (SELECT 1 FROM public.accounting_fx_valuation_runs)
        OR EXISTS (SELECT 1 FROM public.accounting_fx_valuation_items) THEN
