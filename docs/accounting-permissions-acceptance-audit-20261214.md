@@ -43,8 +43,8 @@ The table below summarizes the current migration-defined role grants. It is a so
 ### Notable role-catalogue decisions
 
 1. **Church Admin owns financial staff access.** The Finance Administrator's legacy `accounting.roles.manage` grant is removed in the Church Admin management migration and again in the recovered native-workflow permission reconciliation. Role assignment/revocation must remain Church Admin-only.
-2. **Financial Approver's description is stale.** The Church Admin management migration describes this role as approving budgets, expenses and supplier bills. The later recovered permission catalogue also grants journal, reconciliation, exchange-rate and FX-valuation approval. The displayed role description should be expanded so that Church Admins understand the full scope being assigned.
-3. **Period reopening is a policy decision.** The recovered permission catalogue grants `accounting.periods.reopen` to both Finance Administrator and Financial Approver. The Accounting Admin UI exposes reopening separately from ordinary period management and asks for a reason. Confirm whether a Financial Approver should hold this high-impact control or whether reopening should be limited to a narrower controller role. No grant is removed or reassigned by this audit.
+2. **Financial Approver's description was stale; a metadata-only correction is now on this branch.** The new forward-only migration `20261214201500_accounting_financial_approver_role_description.sql` updates the global role description to disclose journal, budget, reconciliation, exchange-rate, FX-valuation, expense and bill approvals, the creator/preparer/submitter separation requirement, the existing period-reopen authority and the Church Admin-only staff-management boundary. It does not modify role-permission rows or assignments.
+3. **Period reopening remains an explicit policy decision.** The recovered permission catalogue grants `accounting.periods.reopen` to both Finance Administrator and Financial Approver. The database RPC also requires a 10–500 character reason, rejects reopening by the user who closed the period, enforces reverse-chronological order, blocks covered fiscal-year close runs, and records an audit event. The current grant is left unchanged in this audit. Decide whether Financial Approver should retain this high-impact control or whether reopening should be limited to a narrower controller role.
 
 ## 4. Workflow source review
 
@@ -75,12 +75,12 @@ The previous budget approval function compared the reviewer with `submitted_by` 
 
 The database trigger is defense in depth; existing budget RPC permission, status and audit checks remain required. This migration has not been applied to Staging or Production.
 
-### BM-ACCT-PERM-002 — Financial Approver permission description does not match its grants
+### BM-ACCT-PERM-002 — Financial Approver permission description did not match its grants
 
 **Severity:** Medium  
-**Status:** Open documentation/role-design correction.
+**Status:** Corrective metadata migration added on this branch; disposable replay pending.
 
-The current role description does not enumerate all approval powers added by later migrations, notably journal, reconciliation, exchange-rate and FX-valuation approval. This can cause a Church Admin to assign a role without understanding its actual authority. Update the displayed description after confirming the final approval policy.
+The role description did not enumerate journal, reconciliation, exchange-rate and FX-valuation approval, or the period-reopening grant. The new migration `20261214201500_accounting_financial_approver_role_description.sql` corrects the displayed description without changing permission rows or assignments. It explicitly discloses period-reopen authority rather than hiding it.
 
 ### BM-ACCT-PERM-003 — Financial Approver can reopen accounting periods
 
