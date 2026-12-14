@@ -56,7 +56,7 @@ test('native currency foundation has guarded denomination and journal-history ba
     'accounting_fx_valuation_runs',
     'accounting_fx_valuation_items'
   ]) assert.match(sql, new RegExp('CREATE TABLE public\\.' + name + '\\b'));
-  assert.match(sql, /currency_code = s\.functional_currency/);
+  assert.match(sql, /currency_code\s*=\s*s\.functional_currency/);
   assert.match(sql, /account_backfill_check/);
   assert.match(sql, /reversal_backfill_check/);
   assert.match(sql, /match_count\s*<>\s*1/);
