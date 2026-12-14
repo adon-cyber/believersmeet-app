@@ -40,18 +40,20 @@
     <!-- Navigation Header -->
     <header class="bg-blue-600 border-b border-blue-700 shadow-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <img id="church-logo" src="images/BELIEVERS.LOGO.png" alt="Church Logo" class="w-10 h-10 rounded-full object-cover border border-blue-400">
-                <span id="header-church-name" class="text-lg font-bold text-white">BelieversMeet Church</span>
-            </div>
-            <div class="flex items-center space-x-3">
-                <a href="#showcase-section" class="text-white hover:text-blue-100 text-sm font-semibold hidden sm:inline-block">
-                    <i class="fas fa-church mr-1"></i> Directory
+            <a href="public-church.html" class="flex min-w-0 items-center space-x-3" aria-label="Return to the public church directory">
+                <img id="church-logo" src="images/BELIEVERS.LOGO.png" alt="Church logo" class="w-10 h-10 rounded-full object-cover border border-blue-400">
+                <span id="header-church-name" class="truncate text-lg font-bold text-white">BelieversMeet Directory</span>
+            </a>
+            <nav class="flex items-center space-x-2 sm:space-x-3" aria-label="Public church navigation">
+                <a href="index.html" class="hidden text-blue-100 hover:text-white text-xs font-semibold sm:inline-flex">Home</a>
+                <a href="system-flow.html" class="hidden text-blue-100 hover:text-white text-xs font-semibold md:inline-flex">How It Works</a>
+                <a href="#showcase-section" class="text-white hover:text-blue-100 text-xs sm:text-sm font-semibold">
+                    <i class="fas fa-church mr-1" aria-hidden="true"></i> Directory
                 </a>
-                <a href="#join-section" class="bg-white hover:bg-slate-100 text-blue-700 font-bold px-4 py-2 rounded-xl text-sm transition-colors shadow-sm">
-                    <i class="fas fa-hands-praying mr-1.5"></i> Get Connected
+                <a href="#join-section" class="bg-white hover:bg-slate-100 text-blue-700 font-bold px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm transition-colors shadow-sm">
+                    <i class="fas fa-hands-praying mr-1.5" aria-hidden="true"></i> Get Connected
                 </a>
-            </div>
+            </nav>
         </div>
     </header>
 
@@ -89,19 +91,19 @@
                     <div class="inline-block bg-blue-50 border border-blue-200 text-blue-700 font-semibold px-3 py-1 rounded-full text-xs tracking-wider uppercase">
                         Approved Directory
                     </div>
-                    <h2 class="text-3xl font-extrabold text-slate-900">Registered Churches Showcase</h2>
-                    <p class="text-slate-600 text-sm max-w-xl">Browse verified churches on BelieversMeet. Select any church to view its profile, service schedule, or request a personal spiritual connection.</p>
+                    <h2 class="text-3xl font-extrabold text-slate-900">Find an Approved Church</h2>
+                    <p class="text-slate-600 text-sm max-w-2xl">Search the public directory by church name, town or city, region, or address. Open a church profile to view service details and, where the church has published an address or map coordinates, its location and directions.</p>
                 </div>
                 
                 <!-- Search & Location Filter -->
                 <div class="flex flex-wrap gap-2 w-full md:w-auto">
                     <div class="relative flex-1 md:w-64">
                         <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fas fa-search"></i></span>
-                        <input type="text" id="church-search-input" placeholder="Search church name..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" id="church-search-input" placeholder="Search church name..." aria-label="Search by church name" class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                     </div>
                     <div class="relative flex-1 md:w-48">
                         <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fas fa-location-dot"></i></span>
-                        <input type="text" id="location-search-input" placeholder="Filter location..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" id="location-search-input" placeholder="Town, city, region or address..." aria-label="Filter by church location or address" class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                     </div>
                     <button type="button" onclick="filterChurchesDirectory()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition shadow-sm">
                         Filter
@@ -201,7 +203,7 @@
                         </div>
                         <div>
                             <h3 class="text-xl font-bold text-slate-900">Location & Map</h3>
-                            <p class="text-xs text-slate-500">Find us and get directions</p>
+                            <p class="text-xs text-slate-500">Church-published address or coordinates and directions</p>
                         </div>
                     </div>
 

@@ -38,6 +38,7 @@
         fundMappings: [],
         closeRuns: [],
         closeJournalStatuses: {},
+        multicurrencyReadiness: null,
         busy: false
     };
 
@@ -166,6 +167,15 @@
         state.fundMappings = fundMappings.data || [];
         state.closeRuns = closeRuns.data || [];
 
+        state.multicurrencyReadiness = null;
+        if (can('accounting.settings.manage') && state.settings) {
+            const readiness = await state.client.rpc('accounting_get_native_multicurrency_readiness', {
+                p_church_id: state.churchId
+            });
+            if (readiness.error) throw readiness.error;
+            state.multicurrencyReadiness = readiness.data || null;
+        }
+
         state.closeJournalStatuses = {};
         const closeJournalIds = [...new Set(state.closeRuns.map((run) => run.journal_id).filter(Boolean))];
         if (can('accounting.journals.read') && closeJournalIds.length) {
@@ -262,6 +272,73 @@
             '<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"><div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Functional currency · locked</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(state.settings.functional_currency || 'Unavailable') + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Fiscal year starts</p><p class="mt-1 text-lg font-bold text-white">' + escapeHtml(monthLabel) + '</p></div>' +
             '<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3"><p class="text-xs text-slate-500">Church time zone</p><p class="mt-1 break-all text-sm font-semibold text-white">' + escapeHtml(state.settings.timezone_name || 'Unavailable') + '</p></div></div>' + timezoneForm + '</section>';
+    }
+
+    function nativeMulticurrencyGateMarkup() {
+        if (!can('accounting.settings.manage') || !state.settings) return '';
+
+        const readiness = state.multicurrencyReadiness;
+        if (!readiness) {
+            return '<section class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5">' +
+                '<p class="bm-kicker">Multicurrency controls</p><h3 class="mt-1 text-base font-bold text-white">Native Multicurrency Readiness</h3>' +
+                '<p class="mt-2 text-sm text-slate-400">Loading server-verified account, closing-rate and fund-mapping readiness…</p></section>';
+        }
+
+        const enabled = readiness.enabled === true;
+        const canChange = enabled ? readiness.can_disable === true : readiness.can_enable === true;
+        const blockers = enabled
+            ? (Array.isArray(readiness.disable_blockers) ? readiness.disable_blockers : [])
+            : (Array.isArray(readiness.enable_blockers) ? readiness.enable_blockers : []);
+        const foreignCurrencies = Array.isArray(readiness.enabled_foreign_currencies)
+            ? readiness.enabled_foreign_currencies
+            : [];
+        const blockerMarkup = blockers.length
+            ? '<ul class="mt-3 space-y-2">' + blockers.map((item) =>
+                '<li class="flex items-start gap-2 text-sm text-amber-100"><i class="fas fa-circle-exclamation mt-0.5 text-amber-300"></i><span>' + escapeHtml(item) + '</span></li>'
+            ).join('') + '</ul>'
+            : '<p class="mt-3 text-sm text-emerald-200"><i class="fas fa-circle-check mr-1"></i>' +
+                (enabled ? 'No open foreign-currency exposure or unfinished valuation runs block deactivation.' : 'All server-side activation prerequisites are satisfied.') +
+              '</p>';
+        const statusLabel = enabled ? 'Enabled' : 'Disabled';
+        const statusClass = enabled
+            ? 'border-emerald-700 bg-emerald-950/30 text-emerald-200'
+            : 'border-slate-600 bg-slate-900 text-slate-200';
+        const actionLabel = enabled ? 'Disable Native Multicurrency' : 'Enable Native Multicurrency';
+        const actionClass = enabled
+            ? 'border border-rose-700 bg-rose-950/40 text-rose-100 hover:bg-rose-900/60'
+            : 'bg-blue-600 text-white hover:bg-blue-500';
+        const metrics = [
+            ['Functional currency', readiness.functional_currency || state.settings.functional_currency || '—'],
+            ['Enabled foreign currencies', foreignCurrencies.length ? foreignCurrencies.join(', ') : 'None'],
+            ['Foreign monetary accounts', String(Number(readiness.foreign_monetary_account_count || 0))],
+            ['FX-mapped active funds', Number(readiness.configured_fx_fund_count || 0) + ' / ' + Number(readiness.active_fund_count || 0)],
+            ['Latest open period end', readiness.latest_open_period_end || 'No open period']
+        ];
+
+        return '<section class="rounded-2xl border border-indigo-800/70 bg-slate-900/70 p-5">' +
+            '<div class="flex flex-wrap items-start justify-between gap-3">' +
+                '<div><p class="bm-kicker">Multicurrency controls</p><h3 class="mt-1 text-base font-bold text-white">Native Multicurrency Readiness</h3>' +
+                '<p class="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Native-currency journals and period-end FX valuation stay protected until foreign monetary accounts, approved closing rates and fund gain/loss mappings are ready. The database rechecks every prerequisite when you change this control.</p></div>' +
+                '<span class="rounded-full border px-3 py-1 text-xs font-bold ' + statusClass + '">' + statusLabel + '</span>' +
+            '</div>' +
+            '<dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">' +
+                metrics.map(([label, value]) =>
+                    '<div class="rounded-xl border border-slate-700 bg-slate-950/60 p-3"><dt class="text-xs text-slate-500">' + escapeHtml(label) + '</dt><dd class="mt-1 break-words text-sm font-semibold text-slate-100">' + escapeHtml(value) + '</dd></div>'
+                ).join('') +
+            '</dl>' +
+            '<div class="mt-4 rounded-xl border ' + (blockers.length ? 'border-amber-800 bg-amber-950/20' : 'border-emerald-800 bg-emerald-950/20') + ' p-4">' +
+                '<h4 class="text-sm font-semibold ' + (blockers.length ? 'text-amber-100' : 'text-emerald-100') + '">' +
+                    (blockers.length ? (enabled ? 'Deactivation safeguards' : 'Activation prerequisites') : 'Readiness check') +
+                '</h4>' + blockerMarkup +
+            '</div>' +
+            '<form data-native-multicurrency-form class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">' +
+                '<label class="text-xs font-semibold text-slate-300">Reason for this configuration change' +
+                    '<textarea name="reason" required minlength="10" maxlength="500" rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" placeholder="Explain why the church is enabling or disabling native multicurrency." ></textarea>' +
+                '</label>' +
+                '<button type="submit" ' + (canChange ? '' : 'disabled') + ' class="rounded-lg px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ' + actionClass + '">' + actionLabel + '</button>' +
+            '</form>' +
+            '<p class="mt-2 text-xs text-slate-500">Changes require the Finance Administrator setting-management permission, a 10–500 character reason and an immutable accounting audit entry. Disabling is blocked while non-zero FX positions or unfinished valuations remain.</p>' +
+        '</section>';
     }
 
     function approvalThresholdMarkup() {
@@ -449,6 +526,7 @@
         host.innerHTML = '<div data-accounting-admin-root class="space-y-4">' +
             '<div class="rounded-2xl border border-slate-700 bg-slate-900/60 p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="bm-kicker">Accounting administration</p><h2 class="mt-1 text-lg font-bold text-white">Setup and controls</h2><p class="mt-2 text-sm text-slate-400">Create chart and fund records, manage posting periods and maintain the church accounting configuration using permission-checked database workflows.</p></div><span class="rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">Church-scoped</span></div><div data-accounting-admin-message hidden class="mt-4 rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></div></div>' +
             settingsMarkup() +
+            nativeMulticurrencyGateMarkup() +
             approvalThresholdMarkup() +
             '<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">' +
             (can('accounting.accounts.read') || can('accounting.accounts.manage')
@@ -674,6 +752,29 @@
                 });
                 if (result.error) throw result.error;
                 successMessage = 'Fiscal-year close prepared. Review the generated snapshot and post any closing journal through the normal independent journal approval workflow before a different Finance Administrator finalizes it.';
+            } else if (action === 'native-multicurrency-gate') {
+                if (!can('accounting.settings.manage')) {
+                    throw new Error('Only a Finance Administrator with accounting.settings.manage can change native multicurrency.');
+                }
+                const readiness = state.multicurrencyReadiness;
+                if (!readiness) throw new Error('Native multicurrency readiness could not be verified. Refresh and try again.');
+                const enabled = readiness.enabled !== true;
+                const reason = String(values.get('reason') || '').trim();
+                if (reason.length < 10 || reason.length > 500) throw new Error('Enter a reason of 10–500 characters.');
+                const allowed = enabled ? readiness.can_enable === true : readiness.can_disable === true;
+                const blockers = enabled ? (readiness.enable_blockers || []) : (readiness.disable_blockers || []);
+                if (!allowed) throw new Error((Array.isArray(blockers) ? blockers : []).join(' ') || 'The database readiness checks do not permit this change.');
+                const actionText = enabled ? 'enable' : 'disable';
+                if (!window.confirm('Are you sure you want to ' + actionText + ' native multicurrency journals? The database will recheck all prerequisites and record your reason in the accounting audit log.')) return;
+                const result = await state.client.rpc('accounting_set_native_multicurrency_journals_enabled', {
+                    p_church_id: state.churchId,
+                    p_enabled: enabled,
+                    p_reason: reason
+                });
+                if (result.error) throw result.error;
+                successMessage = enabled
+                    ? 'Native multicurrency journals enabled. The feature change was recorded in the accounting audit log.'
+                    : 'Native multicurrency journals disabled. The feature change was recorded in the accounting audit log.';
             } else if (action === 'timezone') {
                 if (!can('accounting.settings.manage') || !state.settings?.functional_currency) {
                     throw new Error('You do not have permission to update accounting settings.');
@@ -795,6 +896,7 @@
             else if (form.matches('[data-fund-form]')) { event.preventDefault(); await runForm(form, 'fund'); }
             else if (form.matches('[data-initialize-form]')) { event.preventDefault(); await runForm(form, 'initialize'); }
             else if (form.matches('[data-timezone-form]')) { event.preventDefault(); await runForm(form, 'timezone'); }
+            else if (form.matches('[data-native-multicurrency-form]')) { event.preventDefault(); await runForm(form, 'native-multicurrency-gate'); }
             else if (form.matches('[data-approval-threshold-form]')) { event.preventDefault(); await runForm(form, 'approval-threshold'); }
             else if (form.matches('[data-fund-mapping-form]')) { event.preventDefault(); await runForm(form, 'fund-mapping'); }
             else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }

@@ -99,7 +99,8 @@ test('Ordinary member signup uses the approved church join code instead of email
     assert.ok(!memberSignup.includes('emailVerificationRequired'));
 
     assert.ok(joinPage.includes("functions.invoke('member-signup'"));
-    assert.ok(joinPage.includes('body: { fullName, email, password, joinCode: churchCode }'));
+    assert.ok(joinPage.includes('body: { fullName, email, password, joinCode: churchCode, referralSource }'));
+    assert.ok(joinPage.includes("id=\"referral-source\""));
     assert.ok(joinPage.includes('client.auth.signInWithPassword'));
     assert.ok(joinPage.includes('join_church_by_code'));
     assert.ok(!joinPage.includes('client.auth.signUp'));

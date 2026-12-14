@@ -83,6 +83,7 @@
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
                     { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
+                    ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     ...(canUseLeadershipInbox ? [{ href: 'leadership-inbox.html', label: 'Leadership Inbox', icon: 'fa-inbox' }] : [])
                 ]
             },
@@ -138,12 +139,29 @@ if (canManageLeadershipRouting) {
             </a>`;
     }
 
+    function itemMatchesCurrentLocation(item, file = currentFile()) {
+        const [pathAndQuery, hashPart] = String(item.href || '').split('#', 2);
+        const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+        const targetHash = hashPart ? `#${hashPart}` : '';
+        return targetFile === file && (targetHash ? targetHash === window.location.hash : !window.location.hash);
+    }
+
+    function updateCurrentWorkspaceLink() {
+        const file = currentFile();
+        document.querySelectorAll('.bm-workspace-link').forEach(link => {
+            const [pathAndQuery, hashPart] = String(link.getAttribute('href') || '').split('#', 2);
+            const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+            const targetHash = hashPart ? `#${hashPart}` : '';
+            const active = targetFile === file && (targetHash ? targetHash === window.location.hash : !window.location.hash);
+            link.classList.toggle('is-active', active);
+            if (active) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+    }
+
     function sectionMarkup(section, file) {
-        const items = section.items.map(item => {
-            const targetFile = (item.href.split('?')[0] || '').toLowerCase();
-            return iconLink(item, targetFile === file);
-        }).join('');
-        const activeInSection = section.items.some(item => (item.href.split('?')[0] || '').toLowerCase() === file);
+        const items = section.items.map(item => iconLink(item, itemMatchesCurrentLocation(item, file))).join('');
+        const activeInSection = section.items.some(item => itemMatchesCurrentLocation(item, file));
         return `
             <details class="bm-workspace-section" ${section.open || activeInSection ? 'open' : ''}>
                 <summary>
@@ -301,6 +319,11 @@ if (canManageLeadershipRouting) {
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        if (!window.__bmWorkspaceHashChangeBound) {
+            window.addEventListener('hashchange', updateCurrentWorkspaceLink);
+            window.__bmWorkspaceHashChangeBound = true;
+        }
+        updateCurrentWorkspaceLink();
 
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.

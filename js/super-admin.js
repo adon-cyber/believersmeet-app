@@ -14,9 +14,37 @@ function escapeHTML(str) {
 let currentUserProfile = null;
 let allUsersData = [];
 let allChurchesMap = {}; // Maps church_id -> { name, trial_ends_at }
+let platformAnnouncementsCache = [];
+
+function setSuperAdminAccessState(state, label) {
+    const badge = document.getElementById('super-admin-badge');
+    if (!badge) return;
+    badge.dataset.state = state;
+    badge.textContent = label;
+}
+
+async function logoutSuperAdmin(event) {
+    if (event) event.preventDefault();
+    const button = event?.currentTarget || document.getElementById('super-admin-logout-button');
+    if (button) button.disabled = true;
+
+    try {
+        const client = window.sbClient || window.supabaseClient;
+        if (!client?.auth) throw new Error('The sign-in service is unavailable.');
+        const { error } = await client.auth.signOut();
+        if (error) throw error;
+        window.location.replace('login.html');
+    } catch (error) {
+        console.error('Super Admin sign-out failed:', error);
+        showNotification(error?.message || 'Unable to log out. Please try again.', 'error');
+        if (button) button.disabled = false;
+    }
+}
+
 
 async function initSuperAdmin() {
-    console.log("Initializing Developer Control Center...");
+    setSuperAdminAccessState("checking", "Verifying Super Admin access…");
+    console.log("Initializing Super Admin Control Center...");
 
     // Wait for Supabase client initialization
     let attempts = 0;
@@ -26,6 +54,7 @@ async function initSuperAdmin() {
     }
 
     if (!window.sbClient) {
+        setSuperAdminAccessState("error", "Backend connection unavailable");
         console.error("Supabase client engine initialization timed out.");
         alert("Failed to connect to Supabase backend configuration.");
         window.location.replace('login.html');
@@ -35,6 +64,7 @@ async function initSuperAdmin() {
     // Require an authenticated session first.
     const { data: { session }, error: sessionError } = await window.sbClient.auth.getSession();
     if (sessionError || !session?.user) {
+        setSuperAdminAccessState("error", "Sign-in required");
         console.warn("Unauthorized access or invalid session. Redirecting to login.");
         window.location.replace('login.html');
         return;
@@ -46,6 +76,7 @@ async function initSuperAdmin() {
     const { data: platformAdmin, error: platformAdminError } =
         await window.sbClient.rpc('is_super_admin');
     if (platformAdminError || platformAdmin !== true) {
+        setSuperAdminAccessState("error", "Access not verified");
         console.warn("Platform Admin allowlist check failed. Redirecting.", platformAdminError);
         window.location.replace('login.html');
         return;
@@ -59,6 +90,7 @@ async function initSuperAdmin() {
         .maybeSingle();
 
     if (profileError || !profile || profile.role !== 'super_admin') {
+        setSuperAdminAccessState("error", "Profile setup required");
         console.error("Platform Admin profile is missing or not provisioned with the canonical role.", profileError);
         alert("Your Platform Admin identity is allowlisted, but its profile is not correctly provisioned. Contact the system administrator.");
         window.location.replace('login.html');
@@ -66,6 +98,7 @@ async function initSuperAdmin() {
     }
 
     currentUserProfile = profile;
+    setSuperAdminAccessState("verified", "Super Admin Verified");
     console.log("Platform Admin verified by database allowlist.");
     // If verified as super_admin, load all users and churches
     await loadAllUsersAndChurches();
@@ -73,6 +106,11 @@ async function initSuperAdmin() {
     await loadViolationReports();
     populateChurchDropdowns();
     initializeBroadcastScheduleFields();
+    await loadPlatformAnnouncements();
+    await loadPlatformAnnouncementAudit();
+    await loadSuperAdminRoleAudit();
+    await loadSuperAdminModerationAudit();
+    await loadSignupAttributionSummary();
 
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
@@ -145,12 +183,14 @@ function getBroadcastSchedule() {
 
 async function handleSendBroadcast(event) {
     event.preventDefault();
+    const announcementId = document.getElementById('broadcast-announcement-id')?.value || '';
     const targetType = document.getElementById('broadcast-target-type').value;
-    const selectedTargetId = document.getElementById('broadcast-church-id').value;
-    const title = document.getElementById('broadcast-title').value;
+    const selectedTargetId = document.getElementById('broadcast-church-id').value || null;
+    const title = document.getElementById('broadcast-title').value.trim();
     const content = document.getElementById('broadcast-content').value.trim();
-    let schedule;
+    const pinned = document.getElementById('broadcast-pinned')?.checked === true;
 
+    let schedule;
     try {
         schedule = getBroadcastSchedule();
     } catch (scheduleError) {
@@ -158,118 +198,535 @@ async function handleSendBroadcast(event) {
         return;
     }
 
-    if (!title.trim() || !content) {
-        showNotification('Enter an announcement title and message.', 'error');
+    if (title.length < 2 || title.length > 160 || !content || content.length > 10000) {
+        showNotification('Enter a title (2–160 characters) and message (up to 10,000 characters).', 'error');
+        return;
+    }
+    if (targetType === 'church' && !selectedTargetId) {
+        showNotification('Choose an approved church for this announcement.', 'error');
         return;
     }
 
-    if (targetType === 'church' && !selectedTargetId) {
-        alert("Please select a target church.");
-        return;
+    let reason = '';
+    if (announcementId) {
+        reason = prompt('Why are you changing this platform announcement? (10–500 characters)', '');
+        if (reason === null) return;
+        reason = reason.trim();
+        if (reason.length < 10 || reason.length > 500) {
+            showNotification('The change reason must contain 10 to 500 characters.', 'error');
+            return;
+        }
     }
 
     const submitButton = document.getElementById('send-broadcast-btn');
-    if (submitButton) submitButton.disabled = true;
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+    }
 
     try {
-        const { error } = await window.sbClient
-            .from('announcements')
-            .insert({
-                title: title.trim(),
-                content,
-                sender_id: currentUserProfile.id,
-                target_type: targetType,
-                target_id: targetType === 'church' ? selectedTargetId : null,
-                created_at: new Date().toISOString(),
-                starts_at: schedule.starts_at,
-                expires_at: schedule.expires_at
+        let error = null;
+        if (announcementId) {
+            ({ error } = await window.sbClient.rpc('super_admin_update_platform_announcement', {
+                p_announcement_id: announcementId,
+                p_title: title,
+                p_content: content,
+                p_target_type: targetType,
+                p_target_id: targetType === 'church' ? selectedTargetId : null,
+                p_starts_at: schedule.starts_at,
+                p_expires_at: schedule.expires_at,
+                p_pinned: pinned,
+                p_reason: reason
+            }));
+        } else {
+            const { error: createError } = await window.sbClient.rpc('super_admin_create_platform_announcement', {
+                p_title: title,
+                p_content: content,
+                p_target_type: targetType,
+                p_target_id: targetType === 'church' ? selectedTargetId : null,
+                p_starts_at: schedule.starts_at,
+                p_expires_at: schedule.expires_at,
+                p_pinned: pinned
             });
-
+            error = createError;
+        }
         if (error) throw error;
 
-        showNotification("Announcement scheduled successfully. It will stop appearing automatically at its expiry time.", "success");
-        const form = document.getElementById('broadcast-form');
-        if (form) form.reset();
-        initializeBroadcastScheduleFields();
-        toggleChurchSelect('all');
+        showNotification(
+            announcementId ? 'Platform announcement updated and recorded in the audit history.' :
+                'Platform announcement published/scheduled. It will appear in the recipient Feed during its active date range.',
+            'success'
+        );
+        resetBroadcastEditor();
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
     } catch (err) {
-        showNotification("Failed to schedule announcement: " + err.message, "error");
+        showNotification('Failed to save platform announcement: ' + (err?.message || 'Please try again.'), 'error');
     } finally {
         if (submitButton) submitButton.disabled = false;
+        if (!document.getElementById('broadcast-announcement-id')?.value && submitButton) {
+            submitButton.innerHTML = '<i class="fas fa-paper-plane"></i> Publish / Schedule Announcement';
+        }
+    }
+}
+
+function formatSuperAdminDateTime(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date unavailable';
+    return date.toLocaleString('en-UG', {
+        timeZone: 'Africa/Kampala',
+        dateStyle: 'medium',
+        timeStyle: 'short'
+    });
+}
+
+function getPlatformAnnouncementStatus(row) {
+    const now = Date.now();
+    const starts = new Date(row.starts_at || row.created_at).getTime();
+    const expires = row.expires_at ? new Date(row.expires_at).getTime() : Infinity;
+    if (!Number.isFinite(starts) || expires <= now) return 'Expired';
+    return starts > now ? 'Scheduled' : 'Active';
+}
+
+function platformAudienceLabel(row) {
+    if (row.target_type === 'admins') return 'Administrators only';
+    if (row.target_type === 'church') return row.target_church_name || allChurchesMap[row.target_id]?.name || 'Selected church';
+    return 'All registered members';
+}
+
+function resetBroadcastEditor() {
+    const form = document.getElementById('broadcast-form');
+    form?.reset();
+    const idInput = document.getElementById('broadcast-announcement-id');
+    if (idInput) idInput.value = '';
+    toggleChurchSelect('all');
+    const button = document.getElementById('send-broadcast-btn');
+    if (button) button.innerHTML = '<i class="fas fa-paper-plane"></i> Publish / Schedule Announcement';
+    document.getElementById('broadcast-cancel-edit')?.classList.add('hidden');
+    initializeBroadcastScheduleFields();
+}
+
+function editPlatformAnnouncement(announcementId) {
+    const row = platformAnnouncementsCache.find(item => item.announcement_id === announcementId);
+    if (!row) {
+        showNotification('This announcement is no longer in the current list. Refresh and try again.', 'error');
+        return;
+    }
+    const idInput = document.getElementById('broadcast-announcement-id');
+    if (idInput) idInput.value = row.announcement_id;
+    document.getElementById('broadcast-title').value = row.title || '';
+    document.getElementById('broadcast-content').value = row.content || '';
+    document.getElementById('broadcast-target-type').value = row.target_type || 'all';
+    document.getElementById('broadcast-church-id').value = row.target_id || '';
+    document.getElementById('broadcast-pinned').checked = row.pinned === true;
+    document.getElementById('broadcast-starts-at').value = row.starts_at
+        ? formatBroadcastLocalDateTime(new Date(row.starts_at)) : '';
+    document.getElementById('broadcast-expires-at').value = row.expires_at
+        ? formatBroadcastLocalDateTime(new Date(row.expires_at)) : '';
+    toggleChurchSelect(row.target_type);
+    const submit = document.getElementById('send-broadcast-btn');
+    if (submit) submit.innerHTML = '<i class="fas fa-save"></i> Save Announcement Changes';
+    document.getElementById('broadcast-cancel-edit')?.classList.remove('hidden');
+    document.getElementById('super-admin-announcements-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('broadcast-title')?.focus();
+}
+
+async function loadPlatformAnnouncements() {
+    const tbody = document.getElementById('platform-announcements-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading announcements…</td></tr>';
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_platform_announcements', { p_limit: 100 });
+        if (error) throw error;
+        platformAnnouncementsCache = Array.isArray(data) ? data : [];
+        if (!platformAnnouncementsCache.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No platform announcements have been created.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = platformAnnouncementsCache.map(row => {
+            const status = getPlatformAnnouncementStatus(row);
+            const statusClass = status === 'Active' ? 'bg-emerald-50 text-emerald-700'
+                : status === 'Scheduled' ? 'bg-blue-50 text-blue-700'
+                    : 'bg-slate-100 text-slate-500';
+            const expiry = formatSuperAdminDateTime(row.expires_at);
+            const canExpire = status !== 'Expired';
+            return `
+                <tr class="align-top hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-slate-900">${escapeHTML(row.title || 'Untitled')}</span>
+                            ${row.pinned ? '<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Pinned</span>' : ''}
+                        </div>
+                        <p class="mt-1 max-w-md text-xs text-slate-500">${escapeHTML(String(row.content || '').slice(0, 140))}${String(row.content || '').length > 140 ? '…' : ''}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHTML(platformAudienceLabel(row))}</td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ${statusClass}">${status}</span>
+                        <p class="mt-1 text-[10px] text-slate-500">From: ${escapeHTML(formatSuperAdminDateTime(row.starts_at))}</p>
+                        <p class="text-[10px] text-slate-500">Until: ${escapeHTML(expiry)}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap justify-end gap-1.5">
+                            <button type="button" onclick="editPlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100">Edit</button>
+                            <button type="button" ${canExpire ? '' : 'disabled'} onclick="expirePlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-40">Expire now</button>
+                            <button type="button" onclick="deletePlatformAnnouncement('${escapeHTML(row.announcement_id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100">Delete</button>
+                        </div>
+                    </td>
+                </tr>`;
+        }).join('');
+    } catch (error) {
+        console.error('Platform announcement management could not load:', error);
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load platform announcements.')}</td></tr>`;
+    }
+}
+
+async function expirePlatformAnnouncement(announcementId) {
+    const reason = prompt('Why should this platform announcement expire now? (10–500 characters)', '');
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 500) {
+        showNotification('The expiry reason must contain 10 to 500 characters.', 'error');
+        return;
+    }
+    try {
+        const { error } = await window.sbClient.rpc('super_admin_expire_platform_announcement', {
+            p_announcement_id: announcementId,
+            p_reason: reason.trim()
+        });
+        if (error) throw error;
+        showNotification('Announcement expired. It will no longer appear in recipient feeds.', 'success');
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
+    } catch (error) {
+        showNotification('Could not expire announcement: ' + (error?.message || 'Please try again.'), 'error');
+    }
+}
+
+async function deletePlatformAnnouncement(announcementId) {
+    const reason = prompt('Why should this platform announcement be permanently deleted? The action will be retained in the audit log. (10–500 characters)', '');
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 500) {
+        showNotification('The deletion reason must contain 10 to 500 characters.', 'error');
+        return;
+    }
+    if (!confirm('Delete this platform announcement permanently? The audit record will remain.')) return;
+    try {
+        const { error } = await window.sbClient.rpc('super_admin_delete_platform_announcement', {
+            p_announcement_id: announcementId,
+            p_reason: reason.trim()
+        });
+        if (error) throw error;
+        if (document.getElementById('broadcast-announcement-id')?.value === announcementId) resetBroadcastEditor();
+        showNotification('Platform announcement deleted and audited.', 'success');
+        await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
+    } catch (error) {
+        showNotification('Could not delete announcement: ' + (error?.message || 'Please try again.'), 'error');
+    }
+}
+
+async function loadPlatformAnnouncementAudit() {
+    const tbody = document.getElementById('platform-announcement-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_platform_announcement_audit', { p_limit: 100 });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-slate-500">No platform announcement changes recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold uppercase text-slate-700">${escapeHTML(row.action)}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold text-slate-900">${escapeHTML(row.announcement_title || 'Announcement')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(row.actor_name || 'Super Admin')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(row.reason || '—')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load announcement audit.')}</td></tr>`;
+    }
+}
+
+async function loadSuperAdminModerationAudit() {
+    const tbody = document.getElementById('super-admin-moderation-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_list_moderation_audit_log',
+            { p_limit: 100 }
+        );
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No moderation actions have been recorded yet.</td></tr>';
+            return;
+        }
+
+        const actionLabel = action => ({
+            block_account: 'Account blocked',
+            unblock_account: 'Account unblocked',
+            update_violation_status: 'Violation status changed'
+        }[action] || action || 'Moderation action');
+
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-bold text-slate-800">${escapeHTML(actionLabel(row.action_type))}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">By: ${escapeHTML(row.actor_name || 'Platform Admin')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">
+                    <span class="block">${escapeHTML(row.target_name || '—')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">Report: ${escapeHTML(row.violation_id || '—')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">
+                    <span class="block">${escapeHTML(row.previous_value || '—')} <i class="fas fa-arrow-right mx-1 text-slate-400"></i> <strong class="text-slate-800">${escapeHTML(row.new_value || '—')}</strong></span>
+                </td>
+            </tr>`).join('');
+    } catch (error) {
+        console.error('Moderation audit history could not be loaded:', error);
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load moderation history.')}</td></tr>`;
+    }
+}
+
+async function loadSignupAttributionSummary() {
+    const tbody = document.getElementById('signup-attribution-tbody');
+    const totalCell = document.getElementById('signup-attribution-total');
+    if (!tbody) return;
+
+    const sourceLabels = {
+            social_media: 'Social media',
+            friend_family: 'Friend or family',
+            church_or_ministry: 'My church or a ministry leader',
+            search_engine: 'Google or another search engine',
+            event_conference: 'A church event or conference',
+            online_advertisement: 'An online advertisement',
+            website_article: 'A website, blog or online article',
+            other: 'Other',
+            prefer_not_to_say: 'Prefer not to say'
+    };
+
+    try {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Loading referral insights…</td></tr>';
+        const { data, error } = await window.sbClient.rpc('super_admin_get_signup_attribution_summary', { p_days: 90 });
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+        const total = rows.reduce((sum, row) => sum + Number(row.signup_count || 0), 0);
+        if (totalCell) totalCell.textContent = total.toLocaleString();
+
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No referral answers have been recorded in the last 90 days.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rows.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHTML(row.account_type === 'church' ? 'Church account' : 'Member account')}</td>
+                <td class="px-4 py-3 text-xs font-semibold text-slate-800">${escapeHTML(sourceLabels[row.referral_source] || 'Other / unrecognised')}</td>
+                <td class="px-4 py-3 text-right text-sm font-extrabold tabular-nums text-slate-900">${Number(row.signup_count || 0).toLocaleString()}</td>
+                <td class="px-4 py-3 text-xs text-slate-500">${escapeHTML(row.latest_signup_at ? formatSuperAdminDateTime(row.latest_signup_at) : '—')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        console.error('Signup referral insights could not be loaded:', error);
+        if (totalCell) totalCell.textContent = '—';
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load referral insights.')}</td></tr>`;
+    }
+}
+
+async function loadSuperAdminRoleAudit() {
+    const tbody = document.getElementById('super-admin-role-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc('super_admin_list_role_audit_log', { p_limit: 100 });
+        if (error) throw error;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No role-change history is recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(row => `
+            <tr class="align-top hover:bg-slate-50">
+                <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.changed_at))}</td>
+                <td class="px-4 py-3">
+                    <span class="block text-xs font-semibold text-slate-800">${escapeHTML(row.actor_name || 'Platform Admin')}</span>
+                    <span class="mt-1 block text-[10px] text-slate-500">For: ${escapeHTML(row.target_name || 'Unknown account')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs">
+                    <span class="font-semibold text-slate-500">${escapeHTML(row.old_role || '—')}</span>
+                    <i class="fas fa-arrow-right mx-1 text-slate-400"></i>
+                    <span class="font-bold text-indigo-700">${escapeHTML(row.new_role || '—')}</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(row.church_name || 'Platform')}</td>
+            </tr>`).join('');
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
+    }
+}
+function getViolationStatusPresentation(status) {
+    const styles = {
+        pending: { label: 'Pending', chip: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' },
+        reviewed: { label: 'Reviewed', chip: 'bg-blue-100 text-blue-800', dot: 'bg-blue-500' },
+        actioned: { label: 'Actioned', chip: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500' },
+        dismissed: { label: 'Dismissed', chip: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' }
+    };
+    return styles[status] || styles.pending;
+}
+
+function getSafeViolationProofUrl(value) {
+    if (!value || typeof value !== 'string') return '';
+    try {
+        const url = new URL(value, window.location.origin);
+        return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+    } catch (_) {
+        return '';
     }
 }
 
 async function loadViolationReports() {
     const container = document.getElementById('violations-list-container');
     const tableTbody = document.getElementById('violations-table-tbody');
-    
-    if (container) container.innerHTML = `<div class="text-center py-6 text-gray-500 italic">Loading violation reports...</div>`;
-    if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500 italic">Loading violation reports table...</td></tr>`;
+
+    if (container) {
+        container.innerHTML = '<div class="py-6 text-center text-sm text-slate-500"><i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>Loading recent reports…</div>';
+    }
+    if (tableTbody) {
+        tableTbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500">Loading violation report register…</td></tr>';
+    }
 
     try {
-        const { data: violations, error } = await window.sbClient
-            .rpc('super_admin_list_violation_reports');
-
+        const { data, error } = await window.sbClient.rpc('super_admin_list_violation_reports');
         if (error) throw error;
 
-        if (!violations || violations.length === 0) {
-            if (container) container.innerHTML = `<div class="text-center py-8 text-gray-500 italic bg-gray-50 rounded-xl border border-dashed border-gray-200">No violation reports found. Platform is fully compliant.</div>`;
-            if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500 italic">No violation reports found.</td></tr>`;
-            return;
+        const violations = Array.isArray(data) ? data : [];
+        const pendingCount = violations.filter(item => (item.status || 'pending') === 'pending').length;
+        const actionedCount = violations.filter(item => item.status === 'actioned').length;
+
+        if (container) {
+            if (!violations.length) {
+                container.innerHTML = `
+                    <div class="bm-violation-empty-state">
+                        <span class="bm-violation-empty-icon"><i class="fas fa-shield-heart" aria-hidden="true"></i></span>
+                        <strong>No violation reports submitted</strong>
+                        <span>There are no reports in the moderation queue at the moment.</span>
+                    </div>`;
+            } else {
+                const recent = violations.slice(0, 4);
+                container.innerHTML = `
+                    <div class="bm-violation-summary-stats">
+                        <div><span>Total reports</span><strong>${violations.length}</strong></div>
+                        <div><span>Awaiting review</span><strong>${pendingCount}</strong></div>
+                        <div><span>Actioned</span><strong>${actionedCount}</strong></div>
+                    </div>
+                    <div class="bm-violation-summary-list">
+                        ${recent.map(item => {
+                            const id = escapeHTML(item.id || '');
+                            const offender = item.offender_name || item.offender_email || 'Unknown account';
+                            const reporter = item.reporter_name || item.reporter_email || 'Anonymous / system';
+                            const status = getViolationStatusPresentation(item.status || 'pending');
+                            const reason = item.reason || 'No reason supplied';
+                            return `
+                                <article class="bm-violation-summary-card">
+                                    <div class="bm-violation-summary-meta">
+                                        <span class="bm-violation-status-pill ${status.chip}">${status.label}</span>
+                                        <time>${escapeHTML(formatSuperAdminDateTime(item.created_at))}</time>
+                                    </div>
+                                    <strong>${escapeHTML(offender)}</strong>
+                                    <p>${escapeHTML(reason)}</p>
+                                    <div class="bm-violation-summary-footer">
+                                        <span>Reported by ${escapeHTML(reporter)}</span>
+                                        <a href="#violation-row-${id}">View report <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                                    </div>
+                                </article>`;
+                        }).join('')}
+                    </div>
+                    <a class="bm-violation-open-register" href="#super-admin-moderation-section">
+                        Open full report register <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </a>`;
+            }
         }
 
         if (tableTbody) {
-            tableTbody.innerHTML = violations.map(v => {
-                const reportedName = v.offender_name || v.offender_email || 'Unknown User';
-                const reporterName = v.reporter_name || v.reporter_email || 'Anonymous / System';
-                const isBlocked = v.offender_is_blocked === true;
-                const statusColor = (v.status || 'pending') === 'pending' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
-                const proofHtml = v.proof_url ? `<a href="${escapeHTML(v.proof_url)}" target="_blank" class="text-indigo-600 hover:text-indigo-900 font-semibold underline flex items-center gap-1">View Proof</a>` : `<span class="text-gray-400 italic">None</span>`;
+            if (!violations.length) {
+                tableTbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-sm text-slate-500">No violation reports have been submitted.</td></tr>';
+            } else {
+                const allowedStatuses = ['pending', 'reviewed', 'actioned', 'dismissed'];
+                tableTbody.innerHTML = violations.map(item => {
+                    const id = escapeHTML(item.id || '');
+                    const reportedUserId = escapeHTML(item.reported_user_id || '');
+                    const reportedName = item.offender_name || item.offender_email || 'Unknown account';
+                    const reporterName = item.reporter_name || item.reporter_email || 'Anonymous / system';
+                    const isBlocked = item.offender_is_blocked === true;
+                    const statusValue = allowedStatuses.includes(item.status) ? item.status : 'pending';
+                    const status = getViolationStatusPresentation(statusValue);
+                    const proofUrl = getSafeViolationProofUrl(item.proof_url);
+                    const proofHtml = proofUrl
+                        ? `<a href="${escapeHTML(proofUrl)}" target="_blank" rel="noopener noreferrer" class="bm-violation-proof-link"><i class="fas fa-paperclip" aria-hidden="true"></i> View proof</a>`
+                        : '<span class="text-xs text-slate-400">No proof attached</span>';
+                    const statusOptions = allowedStatuses.map(value => {
+                        const selected = value === statusValue ? ' selected' : '';
+                        return `<option value="${value}"${selected}>${getViolationStatusPresentation(value).label}</option>`;
+                    }).join('');
+                    const accountAction = item.reported_user_id
+                        ? (isBlocked
+                            ? `<button type="button" onclick="toggleBlockUser('${reportedUserId}', false)" class="bm-violation-unblock-button"><i class="fas fa-unlock" aria-hidden="true"></i> Unblock</button>`
+                            : `<button type="button" onclick="toggleBlockUser('${reportedUserId}', true)" class="bm-violation-block-button"><i class="fas fa-ban" aria-hidden="true"></i> Block account</button>`)
+                        : '<span class="text-xs text-slate-400">Account unavailable</span>';
 
-                return `
-                    <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500">${new Date(v.created_at).toLocaleDateString()}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${escapeHTML(reporterName)}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-600">${escapeHTML(reportedName)}</td>
-                        <td class="px-6 py-4 text-sm text-gray-700">
-                            <div class="font-semibold">${escapeHTML(v.reason)}</div>
-                            ${v.details ? `<div class="text-xs text-gray-500 truncate max-w-xs">${escapeHTML(v.details)}</div>` : ''}
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm">${proofHtml}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2.5 py-1 inline-flex text-xs font-bold rounded-full ${statusColor}">${escapeHTML((v.status || 'pending').toUpperCase())}</span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <div class="flex items-center justify-end space-x-2">
-                                <button onclick="updateViolationStatus('${v.id}', 'reviewed')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-2.5 py-1.5 rounded-lg font-medium">Review</button>
-                                ${v.reported_user_id ? (isBlocked ?
-                                    `<button onclick="toggleBlockUser('${v.reported_user_id}', false)" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg font-semibold">Unblock</button>` :
-                                    `<button onclick="toggleBlockUser('${v.reported_user_id}', true)" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded-lg font-semibold">Block</button>`
-                                ) : `<span class="text-gray-400 text-xs italic">Account no longer available</span>`}
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
+                    return `
+                        <tr id="violation-row-${id}" class="bm-violation-table-row">
+                            <td class="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">${escapeHTML(formatSuperAdminDateTime(item.created_at))}</td>
+                            <td class="px-5 py-4 text-sm font-medium text-slate-800">${escapeHTML(reporterName)}</td>
+                            <td class="px-5 py-4 text-sm font-semibold text-slate-900">${escapeHTML(reportedName)}</td>
+                            <td class="px-5 py-4 text-sm text-slate-700">
+                                <div class="font-semibold">${escapeHTML(item.reason || 'No reason supplied')}</div>
+                                ${item.details ? `<div class="mt-1 max-w-sm text-xs leading-5 text-slate-500">${escapeHTML(item.details)}</div>` : ''}
+                            </td>
+                            <td class="px-5 py-4 text-sm">${proofHtml}</td>
+                            <td class="px-5 py-4">
+                                <span class="bm-violation-status-pill ${status.chip}">${status.label}</span>
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="bm-violation-row-actions">
+                                    <label class="sr-only" for="violation-status-${id}">Report status for ${escapeHTML(reportedName)}</label>
+                                    <select id="violation-status-${id}" class="bm-violation-status-select" onchange="updateViolationStatus('${id}', this.value)">
+                                        ${statusOptions}
+                                    </select>
+                                    ${accountAction}
+                                </div>
+                            </td>
+                        </tr>`;
+                }).join('');
+            }
         }
-    } catch (err) {
-        console.error("Failed to load violations:", err);
-        if (container) container.innerHTML = `<div class="text-center py-6 text-red-500 text-sm">Failed to load violations: ${escapeHTML(err.message)}</div>`;
-        if (tableTbody) tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-red-500 font-semibold">Error loading violations: ${escapeHTML(err.message)}</td></tr>`;
+    } catch (error) {
+        console.error('Failed to load violation reports:', error);
+        if (container) {
+            container.innerHTML = `<div class="bm-violation-load-error"><strong>Could not load violation reports.</strong><span>${escapeHTML(error?.message || 'Please refresh and try again.')}</span></div>`;
+        }
+        if (tableTbody) {
+            tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-sm font-semibold text-rose-600">Could not load the report register: ${escapeHTML(error?.message || 'Please try again.')}</td></tr>`;
+        }
     }
 }
 
 async function updateViolationStatus(violationId, newStatus) {
+    const allowedStatuses = new Set(['pending', 'reviewed', 'actioned', 'dismissed']);
+    if (!violationId || !allowedStatuses.has(newStatus)) {
+        showNotification('Choose a valid violation report status.', 'error');
+        return;
+    }
     try {
         const { error } = await window.sbClient.rpc(
             'super_admin_update_violation_status',
             { p_violation_id: violationId, p_new_status: newStatus }
         );
         if (error) throw error;
-        showNotification("Violation report status updated.", "success");
+        showNotification(`Violation report marked ${getViolationStatusPresentation(newStatus).label.toLowerCase()}.`, 'success');
         await loadViolationReports();
+        await loadSuperAdminModerationAudit();
     } catch (err) {
-        showNotification("Failed to update status: " + err.message, "error");
+        showNotification('Failed to update status: ' + (err?.message || 'Please try again.'), 'error');
+        await loadViolationReports();
     }
 }
 
@@ -371,6 +828,21 @@ function renderUsersTable(users) {
         }
 
         const roleBadgeColor = (user.role === 'super_admin' || user.role === 'super-admin') ? 'bg-red-100 text-red-800 border border-red-300' : (user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800');
+        const isProtectedAccount =
+            user.id === currentUserProfile?.id ||
+            user.role === 'super_admin' ||
+            user.role === 'super-admin';
+        const roleControlHtml = isProtectedAccount
+            ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"><i class="fas fa-lock" aria-hidden="true"></i> Protected</span>`
+            : `
+                <select id="role-select-${escapeHTML(user.id)}" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
+                    <option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
+                    <option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
+                    <option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
+                    <option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
+                </select>
+                <button type="button" onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update role</button>`;
         
         return `
             <tr class="hover:bg-gray-50 transition-colors">
@@ -399,16 +871,7 @@ function renderUsersTable(users) {
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end space-x-2">
-                        <select id="role-select-${user.id}" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                           
-<option value="member" ${user.role === 'member' ? 'selected' : ''}>Member</option>
-<option value="pastor" ${user.role === 'pastor' ? 'selected' : ''}>Pastor</option>
-<option value="deacon" ${user.role === 'deacon' ? 'selected' : ''}>Deacon</option>
-<option value="finance" ${user.role === 'finance' ? 'selected' : ''}>Finance</option>
-<option value="church_admin" ${user.role === 'church_admin' ? 'selected' : ''}>Church Admin</option>
-
-                        </select>
-                        <button onclick="updateUserRole('${user.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>
+                        ${roleControlHtml}
                         <button type="button" disabled title="Account deletion is unavailable until secure Auth-user deletion is implemented" class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white text-xs px-3 py-2 rounded-lg font-semibold border border-red-200 transition" title="Delete Account">
                             <i class="fas fa-trash-alt"></i>
                         </button>

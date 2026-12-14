@@ -127,7 +127,7 @@ document.addEventListener('keydown', function (event) {
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
                     <i class="fas fa-user-circle"></i> <span id="profile-page-heading">My Profile</span>
                 </h1>
-                <p class="text-blue-100 mt-1 text-sm sm:text-base">Manage your account information, church membership, and preferences.</p>
+                <p class="text-blue-100 mt-1 text-sm sm:text-base">Manage your personal profile, connect with believers across churches, and control your account identity.</p>
             </div>
         </div>
 
@@ -205,13 +205,45 @@ document.addEventListener('keydown', function (event) {
                     </div>
                 </div>
 
+                <section id="chat-identity-settings" class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/60 p-6 shadow-sm">
+                    <div class="mb-4 flex items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><i class="fas fa-comments"></i></span>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Group Chat Identity</h2>
+                            <p class="mt-1 text-xs leading-5 text-slate-600">Choose the personal name and photo people see when you speak in an approved fellowship group. This does not change your public profile, church name, church logo or event passes.</p>
+                        </div>
+                    </div>
+                    <form id="chat-identity-form" class="space-y-4">
+                        <div>
+                            <label for="chat-identity-name" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">Your name in group chats</label>
+                            <input id="chat-identity-name" type="text" minlength="2" maxlength="80" required autocomplete="name" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100" placeholder="Enter your personal name">
+                            <p class="mt-1 text-[11px] text-slate-500">Visible only to members who share an approved group with you.</p>
+                        </div>
+                        <div class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-3">
+                            <div class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border border-blue-100 bg-blue-50 text-2xl text-blue-500">
+                                <span id="chat-identity-photo-placeholder"><i class="fas fa-user"></i></span>
+                                <img id="chat-identity-photo-preview" src="" alt="Group chat profile photo" class="hidden h-full w-full object-cover">
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <label for="chat-identity-photo" class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">Personal group-chat photo</label>
+                                <input id="chat-identity-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full min-w-0 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue-700">
+                                <p id="chat-identity-photo-help" class="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP · up to 2 MB. Kept private to your approved groups.</p>
+                            </div>
+                        </div>
+                        <div id="chat-identity-status" class="hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                        <button id="chat-identity-save" type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+                            <i class="fas fa-save"></i> Save Group Chat Identity
+                        </button>
+                    </form>
+                </section>
+
                 <!-- Pending Requests Widget -->
                 <div id="pending-requests-section" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
                     <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center justify-between">
                         <span class="flex items-center gap-2"><i class="fas fa-user-clock text-blue-600"></i> Pending Requests</span>
                         <span id="pending-count-badge" class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-full">0</span>
                     </h2>
-                    <p class="text-xs text-gray-500 mb-4">Manage incoming connection requests from fellow believers.</p>
+                    <p class="text-xs text-gray-500 mb-4">Accept or decline requests from members in your church and other approved churches.</p>
                     <div id="pending-requests-container" class="space-y-3">
                         <p class="text-xs text-gray-400 italic text-center py-4">Checking for pending requests...</p>
                     </div>
@@ -230,7 +262,7 @@ document.addEventListener('keydown', function (event) {
                             <i class="fas fa-church"></i> Fellow Church Members <span id="count-fellow" class="ml-1 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full">0</span>
                         </button>
                         <button id="tab-other" onclick="switchDirectoryTab('other')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-globe"></i> Other Churches / Members <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                            <i class="fas fa-globe"></i> Other Churches <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
                         </button>
                     </div>
                     
@@ -238,7 +270,7 @@ document.addEventListener('keydown', function (event) {
                         <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                             <i class="fas fa-search"></i>
                         </span>
-                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search members by name or cell group..." autocomplete="off">
+                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search by member or church name..." autocomplete="off">
                     </div>
                     
                     <div id="directory-container" class="space-y-4">
@@ -282,6 +314,8 @@ document.addEventListener('keydown', function (event) {
         let loggedInUserProfile = null;
         let fellowMembersDataset = [];
         let otherMembersDataset = [];
+        let approvedChurchesDataset = [];
+        let activeDirectoryChurchFilter = '';
         let selectedAvatarPreviewUrl = null;
 
         function setProfileAvatarPreview(url) {
@@ -315,6 +349,184 @@ document.addEventListener('keydown', function (event) {
         }
         let currentActiveTab = 'fellow'; // 'fellow' or 'other'
 
+        function setChatIdentityStatus(message, type = 'info') {
+            const node = document.getElementById('chat-identity-status');
+            if (!node) return;
+            node.textContent = message || '';
+            node.className = 'rounded-lg border px-3 py-2 text-xs';
+            node.classList.add(type === 'success'
+                ? 'border-emerald-200' : type === 'error'
+                    ? 'border-rose-200' : 'border-blue-100');
+            node.classList.add(type === 'success'
+                ? 'bg-emerald-50' : type === 'error'
+                    ? 'bg-rose-50' : 'bg-blue-50');
+            node.classList.add(type === 'success'
+                ? 'text-emerald-800' : type === 'error'
+                    ? 'text-rose-800' : 'text-blue-800');
+            node.classList.remove('hidden');
+        }
+
+        function setChatIdentityPhotoPreview(url) {
+            if (chatIdentityPreviewObjectUrl && chatIdentityPreviewObjectUrl !== url) {
+                URL.revokeObjectURL(chatIdentityPreviewObjectUrl);
+                chatIdentityPreviewObjectUrl = null;
+            }
+            if (typeof url === 'string' && url.startsWith('blob:')) {
+                chatIdentityPreviewObjectUrl = url;
+            }
+            const image = document.getElementById('chat-identity-photo-preview');
+            const placeholder = document.getElementById('chat-identity-photo-placeholder');
+            if (!image || !placeholder) return;
+            if (url) {
+                image.src = url;
+                image.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                image.removeAttribute('src');
+                image.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        let savedChatIdentityPath = null;
+        let chatIdentityPreviewObjectUrl = null;
+
+        async function loadChatIdentitySettings() {
+            const nameInput = document.getElementById('chat-identity-name');
+            if (!nameInput || !window.sbClient || !loggedInUserProfile) return;
+
+            try {
+                const { data, error } = await window.sbClient.rpc('get_my_chat_identity');
+                if (error) throw error;
+                const identity = data && typeof data === 'object' ? data : {};
+                savedChatIdentityPath = identity.avatar_path || null;
+                nameInput.value = identity.display_name ||
+                    (loggedInUserProfile.role === 'church_admin'
+                        ? ''
+                        : (loggedInUserProfile.display_name || loggedInUserProfile.full_name || ''));
+
+                let previewUrl = '';
+                if (savedChatIdentityPath) {
+                    const { data: signed, error: signedError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .createSignedUrl(savedChatIdentityPath, 3600);
+                    if (signedError) throw signedError;
+                    previewUrl = signed?.signedUrl || '';
+                } else if (loggedInUserProfile.role !== 'church_admin') {
+                    previewUrl = safeDirectoryImageUrl(loggedInUserProfile.avatar_url || '');
+                }
+                setChatIdentityPhotoPreview(previewUrl);
+            } catch (error) {
+                console.warn('Group-chat identity settings could not be loaded:', error?.message || error);
+                setChatIdentityStatus('Your group-chat identity could not be loaded. Refresh this page and try again.', 'error');
+            }
+
+            const form = document.getElementById('chat-identity-form');
+            if (form && form.dataset.bound !== 'true') {
+                form.dataset.bound = 'true';
+                form.addEventListener('submit', saveChatIdentitySettings);
+            }
+            const photo = document.getElementById('chat-identity-photo');
+            const photoHelp = document.getElementById('chat-identity-photo-help');
+            if (photoHelp && loggedInUserProfile.role === 'church_admin') {
+                photoHelp.textContent = 'Required for your first personal chat identity. JPG, PNG or WebP · up to 2 MB. Your church logo remains unchanged.';
+            }
+            if (photo && photo.dataset.bound !== 'true') {
+                photo.dataset.bound = 'true';
+                photo.addEventListener('change', () => {
+                    const file = photo.files?.[0];
+                    if (!file) {
+                        void loadChatIdentitySettings();
+                        return;
+                    }
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                        photo.value = '';
+                        setChatIdentityStatus('Choose a JPG, PNG or WebP image up to 2 MB.', 'error');
+                        return;
+                    }
+                    setChatIdentityPhotoPreview(URL.createObjectURL(file));
+                });
+            }
+        }
+
+        async function saveChatIdentitySettings(event) {
+            event.preventDefault();
+            if (!loggedInUser?.id || !window.sbClient) return;
+            const nameInput = document.getElementById('chat-identity-name');
+            const photoInput = document.getElementById('chat-identity-photo');
+            const saveButton = document.getElementById('chat-identity-save');
+            const displayName = String(nameInput?.value || '').trim();
+            const file = photoInput?.files?.[0] || null;
+            if (displayName.length < 2 || displayName.length > 80) {
+                setChatIdentityStatus('Enter a name between 2 and 80 characters.', 'error');
+                return;
+            }
+            if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)) {
+                setChatIdentityStatus('Choose a JPG, PNG or WebP image up to 2 MB.', 'error');
+                return;
+            }
+
+            const oldPath = savedChatIdentityPath;
+            let nextPath = oldPath;
+            let uploadedPath = null;
+            if (saveButton) {
+                saveButton.disabled = true;
+                saveButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+            }
+            try {
+                if (file) {
+                    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
+                    uploadedPath = `${loggedInUser.id}/chat-identity-${crypto.randomUUID()}.${extension}`;
+                    const { error: uploadError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .upload(uploadedPath, file, {
+                            contentType: file.type,
+                            cacheControl: '3600',
+                            upsert: false
+                        });
+                    if (uploadError) throw uploadError;
+                    nextPath = uploadedPath;
+                }
+
+                const { data, error } = await window.sbClient.rpc('update_my_chat_identity', {
+                    p_display_name: displayName,
+                    p_avatar_path: nextPath
+                });
+                if (error) throw error;
+                if (!data || data.display_name !== displayName) {
+                    throw new Error('The server did not confirm your group-chat identity.');
+                }
+
+                savedChatIdentityPath = nextPath || null;
+                if (oldPath && oldPath !== nextPath) {
+                    const { error: removeError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .remove([oldPath]);
+                    if (removeError) console.warn('Old private chat photo could not be removed:', removeError.message);
+                }
+                if (nextPath) {
+                    const { data: signed, error: signedError } = await window.sbClient.storage
+                        .from('chat-identity-photos')
+                        .createSignedUrl(nextPath, 3600);
+                    if (signedError) throw signedError;
+                    setChatIdentityPhotoPreview(signed?.signedUrl || '');
+                }
+                if (photoInput) photoInput.value = '';
+                showSuccessToast('Your group-chat identity has been saved. Your church profile and logo are unchanged.');
+                setChatIdentityStatus('Saved. Your personal name and photo will appear inside groups you are approved to join.', 'success');
+            } catch (error) {
+                if (uploadedPath) {
+                    await window.sbClient.storage.from('chat-identity-photos').remove([uploadedPath]);
+                }
+                setChatIdentityStatus(error?.message || 'Your group-chat identity could not be saved.', 'error');
+            } finally {
+                if (saveButton) {
+                    saveButton.disabled = false;
+                    saveButton.innerHTML = '<i class="fas fa-save"></i> Save Group Chat Identity';
+                }
+            }
+        }
+
         async function initializeProfileWorkspace() {
             let attempts = 0;
             while (!window.sbClient && attempts < 15) {
@@ -347,6 +559,7 @@ document.addEventListener('keydown', function (event) {
 
             loggedInUserProfile = profile || {};
             setProfileAvatarPreview(loggedInUserProfile.avatar_url || '');
+            await loadChatIdentitySettings();
 
             const avatarInput = document.getElementById('file-upload');
             if (avatarInput && !avatarInput.dataset.previewBound) {
@@ -411,133 +624,111 @@ document.addEventListener('keydown', function (event) {
         async function fetchPendingRequests() {
             const container = document.getElementById('pending-requests-container');
             const badge = document.getElementById('pending-count-badge');
-            
-            try {
-                const { data: requests, error } = await window.sbClient
-                    .from('connections')
-                    .select('id, requester_id, recipient_id, status, created_at, profiles:profiles!connections_requester_id_fkey(id, full_name, avatar_url, home_cell)')
-                    .eq('recipient_id', loggedInUser.id)
-                    .eq('status', 'pending')
-                    .order('created_at', { ascending: false });
+            const allMembers = [...fellowMembersDataset, ...otherMembersDataset];
+            const incoming = allMembers.filter(member =>
+                member.connection_status === 'pending' &&
+                member.connection_requester_id === member.id &&
+                Boolean(member.connection_id)
+            );
 
-                if (error) {
-                    // Fallback if foreign key reference query format needs adjustment
-                    console.warn("Retrying query without explicit constraint name:", error.message);
-                    const fallbackRes = await window.sbClient
-                        .from('connections')
-                        .select('id, requester_id, recipient_id, status, created_at, profiles:requester_id(id, full_name, avatar_url, home_cell)')
-                        .eq('recipient_id', loggedInUser.id)
-                        .eq('status', 'pending');
-                    
-                    if (fallbackRes.error) throw fallbackRes.error;
-                    processPendingRequestsList(fallbackRes.data || [], container, badge);
-                    return;
-                }
-
-                processPendingRequestsList(requests || [], container, badge);
-            } catch (err) {
-                console.error("Error fetching pending requests:", err);
-                container.innerHTML = `<p class="text-xs text-red-500 text-center py-2">Failed to load requests.</p>`;
-            }
-        }
-
-        function processPendingRequestsList(requests, container, badge) {
-            badge.innerText = requests.length;
-
-            if (requests.length === 0) {
+            badge.textContent = String(incoming.length);
+            if (!incoming.length) {
                 container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
                 return;
             }
 
-            container.innerHTML = requests.map(req => {
-                const sender = req.profiles || {};
+            container.innerHTML = incoming.map(sender => {
                 const name = escapeHTML(sender.full_name || 'Believer');
-                const avatar = sender.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff`;
-                const cell = sender.home_cell ? `<span class="text-[10px] text-gray-500 block">🏡 ${escapeHTML(sender.home_cell)}</span>` : '';
-
+                const churchName = escapeHTML(sender.churches?.name || 'Approved church member');
+                const avatar = safeDirectoryImageUrl(sender.avatar_url) || 'images/BELIEVERS.LOGO.png';
                 return `
-                    <div id="request-card-${req.id}" class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 hover:border-blue-200 transition-all">
-                        <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='member-profile.html?id=${sender.id}'">
-                            <img src="${avatar}" class="w-10 h-10 rounded-full object-cover border border-blue-200 flex-shrink-0" alt="${name}">
-                            <div>
-                                <h4 class="text-xs font-bold text-gray-900 hover:text-blue-600 transition">${name}</h4>
-                                ${cell}
-                            </div>
+                    <article id="request-card-${sender.connection_id}" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-200 transition">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <img src="${escapeHTML(avatar)}" class="h-11 w-11 rounded-full object-cover border border-slate-200 bg-white" alt="${name}" loading="lazy">
+                            <span class="min-w-0">
+                                <strong class="block truncate text-sm font-bold text-slate-900">${name}</strong>
+                                <span class="block truncate text-xs text-slate-500">${churchName}</span>
+                            </span>
                         </div>
-                        <div class="flex items-center gap-1.5 flex-shrink-0">
-                            <button onclick="acceptRequest('${req.id}')" title="Accept Request" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold shadow-sm transition flex items-center gap-1">
-                                <i class="fas fa-check"></i> Accept
-                            </button>
-                            <button onclick="declineRequest('${req.id}')" title="Decline Request" class="px-3 py-1.5 bg-gray-200 hover:bg-red-600 hover:text-white text-gray-700 rounded-lg text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fas fa-times"></i> Decline
-                            </button>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" onclick="acceptRequest('${sender.connection_id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">Accept</button>
+                            <button type="button" onclick="declineRequest('${sender.connection_id}')" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-red-200 hover:text-red-700">Decline</button>
                         </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
         }
 
+        async function refreshConnectionViews() {
+            await fetchDirectoryRecords();
+            await fetchPendingRequests();
+        }
+
+        async function sendConnectionRequest(recipientId) {
+            if (!recipientId || recipientId === loggedInUser?.id) return;
+            const button = document.querySelector(`[data-connect-user="${recipientId}"]`);
+            if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+            try {
+                const { data, error } = await window.sbClient.rpc('request_connection', {
+                    p_recipient_id: recipientId
+                });
+                if (error) throw error;
+                if (data?.same_church === true) {
+                    showSuccessToast('You are in the same church. No friend request is needed.');
+                } else if (data?.status === 'accepted') {
+                    showSuccessToast('You are already connected.');
+                } else if (data?.request_sent === true) {
+                    showSuccessToast(data?.resent ? 'Connection request sent again.' : 'Connection request sent.');
+                } else if (data?.status === 'pending') {
+                    showSuccessToast('A connection request is already pending.');
+                } else {
+                    showSuccessToast('This connection request is not available.');
+                }
+                await refreshConnectionViews();
+            } catch (error) {
+                alert(error?.message || 'The connection request could not be sent.');
+                if (button) { button.disabled = false; button.textContent = 'Connect'; }
+            }
+        }
+
         async function acceptRequest(requestId) {
             try {
-                const { data, error } = await window.sbClient.rpc(
-                    'respond_to_connection',
-                    {
-                        p_connection_id: requestId,
-                        p_response: 'accepted'
-                    }
-                );
-
+                const { data, error } = await window.sbClient.rpc('respond_to_connection', {
+                    p_connection_id: requestId,
+                    p_response: 'accepted'
+                });
                 if (error) throw error;
-                if (data?.status !== 'accepted') {
-                    throw new Error('The connection request was not accepted.');
-                }
-
-                showSuccessToast("Praise God! Connection request accepted.");
-                const card = document.getElementById(`request-card-${requestId}`);
-                if (card) card.remove();
-
-                // Update badge count
-                const badge = document.getElementById('pending-count-badge');
-                const currentCount = parseInt(badge.innerText) || 1;
-                const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
-                if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
-                }
+                if (data?.status !== 'accepted') throw new Error('The connection request was not accepted.');
+                showSuccessToast('Connection request accepted.');
+                await refreshConnectionViews();
             } catch (err) {
-                alert("Failed to accept request: " + err.message);
+                alert('Failed to accept request: ' + (err?.message || 'Please try again.'));
             }
         }
 
         async function declineRequest(requestId) {
             try {
-                const { data, error } = await window.sbClient.rpc(
-                    'respond_to_connection',
-                    {
-                        p_connection_id: requestId,
-                        p_response: 'rejected'
-                    }
-                );
-
+                const { data, error } = await window.sbClient.rpc('respond_to_connection', {
+                    p_connection_id: requestId,
+                    p_response: 'rejected'
+                });
                 if (error) throw error;
-                if (data?.status !== 'rejected') {
-                    throw new Error('The connection request was not declined.');
-                }
-
-                showSuccessToast("Connection request declined.");
-                const card = document.getElementById(`request-card-${requestId}`);
-                if (card) card.remove();
-
-                // Update badge count
-                const badge = document.getElementById('pending-count-badge');
-                const currentCount = parseInt(badge.innerText) || 1;
-                const newCount = Math.max(0, currentCount - 1);
-                badge.innerText = newCount;
-                if (newCount === 0) {
-                    document.getElementById('pending-requests-container').innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No pending requests right now.</p>`;
-                }
+                if (data?.status !== 'rejected') throw new Error('The connection request was not declined.');
+                showSuccessToast('Connection request declined.');
+                await refreshConnectionViews();
             } catch (err) {
-                alert("Failed to decline request: " + err.message);
+                alert('Failed to decline request: ' + (err?.message || 'Please try again.'));
+            }
+        }
+
+        function safeDirectoryImageUrl(value) {
+            if (typeof value !== 'string' || !value.trim()) return '';
+            try {
+                const parsed = new URL(value, window.location.href);
+                if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return '';
+                return parsed.href;
+            } catch (_) {
+                return '';
             }
         }
         async function uploadAvatar() {
@@ -599,62 +790,58 @@ document.addEventListener('keydown', function (event) {
         }
 
         async function fetchDirectoryRecords() {
-            const { data: records, error } = await window.sbClient
-                .from('profiles')
-                .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id, churches:church_id(name)')
-                .order('full_name', { ascending: true });
+            const target = document.getElementById('directory-container');
+            target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
+            try {
+                // This RPC is the approved, limited directory projection. Do not
+                // query public.profiles directly: its RLS intentionally exposes only
+                // the signed-in user's own profile row.
+                const [sameChurchResult, otherChurchResult, churchesResult] = await Promise.all([
+                    window.sbClient.rpc('get_chat_directory', { p_same_church: true }),
+                    window.sbClient.rpc('get_chat_directory', { p_same_church: false }),
+                    window.sbClient.from('church_directory').select('id, name, logo_url').order('name')
+                ]);
+                const failure = sameChurchResult.error || otherChurchResult.error;
+                if (failure) throw failure;
 
-            if (error) {
-                console.warn("Directory query with foreign key failed, retrying without explicit embedding constraint:", error.message);
-                const fallbackRes = await window.sbClient
-                    .from('profiles')
-                    .select('id, full_name, role, home_cell, favorite_scripture, bio, church_id')
-                    .order('full_name', { ascending: true });
-
-                if (fallbackRes.error) {
-                    console.error("Directory fetch error:", fallbackRes.error);
-                    document.getElementById('directory-container').innerHTML = `
-                        <div class="text-center py-8 px-4 bg-red-50/50 rounded-2xl border border-red-100">
-                            <i class="fas fa-exclamation-circle text-red-500 text-2xl mb-2"></i>
-                            <p class="text-sm font-bold text-gray-900">Unable to load fellowship directory</p>
-                            <p class="text-xs text-gray-500 mt-1">${escapeHTML(fallbackRes.error.message || 'Please check your connection and try again.')}</p>
-                            <button onclick="fetchDirectoryRecords()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 transition">Retry Loading</button>
-                        </div>
-                    `;
-                    return;
+                // The limited member RPCs are authoritative. A separate church
+                // display lookup must never blank both member directories.
+                if (churchesResult.error) {
+                    console.warn('Approved church names could not be loaded; showing safe directory fallbacks:', churchesResult.error.message);
                 }
+                approvedChurchesDataset = Array.isArray(churchesResult.data) ? churchesResult.data.map(church => ({
+                    id: church.id,
+                    name: church.name || 'Approved church',
+                    logo_url: safeDirectoryImageUrl(church.logo_url)
+                })) : [];
 
-                processDirectoryRecords(fallbackRes.data || []);
-                return;
+                const churchMap = new Map(approvedChurchesDataset.map(church => [church.id, church]));
+                const decorate = rows => (rows || []).map(member => ({
+                    ...member,
+                    churches: churchMap.get(member.church_id) || { name: 'Approved church', logo_url: '' }
+                }));
+
+                processDirectoryRecords(decorate(sameChurchResult.data), decorate(otherChurchResult.data), approvedChurchesDataset);
+            } catch (error) {
+                console.error('Fellowship directory could not be loaded:', error);
+                target.innerHTML = `
+                    <div class="rounded-2xl border border-red-100 bg-red-50 p-5 text-center">
+                        <i class="fas fa-exclamation-circle text-xl text-red-500"></i>
+                        <p class="mt-2 text-sm font-bold text-slate-900">Directory unavailable</p>
+                        <p class="mt-1 text-xs text-slate-600">Approved church members could not be loaded. Please retry.</p>
+                        <button type="button" onclick="fetchDirectoryRecords()" class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700">Retry</button>
+                    </div>`;
             }
-
-            processDirectoryRecords(records || []);
         }
 
-        function processDirectoryRecords(allProfiles) {
-            const myChurchId = loggedInUserProfile.church_id || null;
-
-            fellowMembersDataset = [];
-            otherMembersDataset = [];
-
-            allProfiles.forEach(m => {
-                if (myChurchId && m.church_id === myChurchId) {
-                    fellowMembersDataset.push(m);
-                } else if (!myChurchId && !m.church_id) {
-                    // If neither has a church assigned, group them together or treat as fellow/unassigned
-                    fellowMembersDataset.push(m);
-                } else {
-                    otherMembersDataset.push(m);
-                }
-            });
-
-            // Update tab badges
-            document.getElementById('count-fellow').innerText = fellowMembersDataset.length;
-            document.getElementById('count-other').innerText = otherMembersDataset.length;
-
+        function processDirectoryRecords(sameChurchMembers, otherChurchMembers, churches = approvedChurchesDataset) {
+            fellowMembersDataset = Array.isArray(sameChurchMembers) ? sameChurchMembers : [];
+            otherMembersDataset = Array.isArray(otherChurchMembers) ? otherChurchMembers : [];
+            approvedChurchesDataset = Array.isArray(churches) ? churches : approvedChurchesDataset;
+            document.getElementById('count-fellow').textContent = String(fellowMembersDataset.length);
+            document.getElementById('count-other').textContent = String(otherMembersDataset.length);
             renderActiveDirectoryView();
         }
-
         function switchDirectoryTab(tabName) {
             currentActiveTab = tabName;
             const btnFellow = document.getElementById('tab-fellow');
@@ -668,6 +855,7 @@ document.addEventListener('keydown', function (event) {
                 btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
             }
 
+            activeDirectoryChurchFilter = '';
             document.getElementById('directory-search').value = '';
             renderActiveDirectoryView();
         }
@@ -677,116 +865,194 @@ document.addEventListener('keydown', function (event) {
             renderDirectoryCards(activeDataset);
         }
 
+        function connectionActionMarkup(member) {
+            const status = String(member.connection_status || '').toLowerCase();
+            const requesterId = member.connection_requester_id || '';
+            if (status === 'accepted') {
+                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>`;
+            }
+            if (status === 'pending' && requesterId === loggedInUser.id) {
+                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700"><i class="fas fa-clock"></i> Request sent</span>`;
+            }
+            if (status === 'pending') {
+                return `<button type="button" onclick="event.stopPropagation(); document.getElementById('pending-requests-section').scrollIntoView({behavior:'smooth',block:'start'});" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">Review request</button>`;
+            }
+            if (status === 'rejected' && requesterId !== loggedInUser.id) {
+                return `<span class="text-xs font-semibold text-slate-500">Request declined</span>`;
+            }
+            const label = status === 'rejected' ? 'Send again' : 'Connect';
+            return `<button type="button" data-connect-user="${member.id}" onclick="event.stopPropagation(); sendConnectionRequest('${member.id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                <i class="fas fa-user-plus mr-1"></i> ${label}
+            </button>`;
+        }
+
+        function renderOtherChurchesPicker(dataset) {
+            const ownChurchId = loggedInUserProfile?.church_id || '';
+            const churches = approvedChurchesDataset.filter(church => church.id && church.id !== ownChurchId);
+            if (!churches.length) return '';
+
+            const memberCounts = new Map();
+            for (const member of otherMembersDataset) {
+                memberCounts.set(member.church_id, (memberCounts.get(member.church_id) || 0) + 1);
+            }
+            const allActive = !activeDirectoryChurchFilter;
+            return `
+                <section class="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church communities</p>
+                            <p class="mt-1 text-xs text-slate-500">Browse members from any approved church.</p>
+                        </div>
+                        <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600">${churches.length} churches</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="filterDirectoryByChurch('')" class="rounded-full border px-3 py-2 text-xs font-bold transition ${allActive ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
+                            All churches
+                        </button>
+                        ${churches.map(church => {
+                            const count = memberCounts.get(church.id) || 0;
+                            const selected = activeDirectoryChurchFilter === church.id;
+                            const logo = safeDirectoryImageUrl(church.logo_url);
+                            return `
+                                <button type="button" data-directory-church="${escapeHTML(church.id)}" onclick="filterDirectoryByChurch('${escapeHTML(church.id)}')" class="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-xs font-bold transition ${selected ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
+                                    ${logo ? `<img src="${escapeHTML(logo)}" alt="" class="h-6 w-6 rounded-full border border-slate-100 bg-white object-cover">` : '<span class="grid h-6 w-6 place-items-center rounded-full bg-blue-50 text-blue-600"><i class="fas fa-church"></i></span>'}
+                                    <span class="max-w-[180px] truncate">${escapeHTML(church.name || 'Approved church')}</span>
+                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">${count}</span>
+                                </button>`;
+                        }).join('')}
+                    </div>
+                </section>`;
+        }
+
+        function filterDirectoryByChurch(churchId) {
+            activeDirectoryChurchFilter = String(churchId || '');
+            runDirectoryFilter();
+        }
+
         function renderDirectoryCards(dataset) {
             const targetContainer = document.getElementById('directory-container');
-
-            if (dataset.length === 0) {
-                const emptyMsg = currentActiveTab === 'fellow' 
-                    ? "No fellow church members found in your congregation yet." 
-                    : "No members from other churches found at this time.";
-                targetContainer.innerHTML = `<p class="text-center text-gray-500 py-8">${emptyMsg}</p>`;
+            const churchPicker = currentActiveTab === 'other' ? renderOtherChurchesPicker(dataset) : '';
+            const empty = currentActiveTab === 'fellow'
+                ? 'No other active members from your approved church are available in the directory yet.'
+                : 'No active members from the selected approved church are available right now.';
+            if (!dataset.length) {
+                targetContainer.innerHTML = churchPicker + `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center"><i class="fas fa-users text-2xl text-slate-300"></i><p class="mt-3 text-sm font-semibold text-slate-600">${empty}</p></div>`;
                 return;
             }
 
-            targetContainer.innerHTML = dataset.map(m => {
-                const isAdmin = m.role === 'admin' || m.role === 'super_admin' || m.role === 'finance';
-                const isMe = m.id === loggedInUser.id;
-                const churchName = m.churches?.name || (m.church_id ? 'Assigned Church' : 'Independent / General');
-                
+            targetContainer.innerHTML = churchPicker + dataset.map(member => {
+                const name = escapeHTML(member.full_name || 'Believer');
+                const churchName = escapeHTML(member.churches?.name || 'Approved church');
+                const avatar = safeDirectoryImageUrl(member.avatar_url) || 'images/BELIEVERS.LOGO.png';
+                const verified = member.is_verified === true
+                    ? `<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700"><i class="fas fa-check-circle mr-1"></i>Verified</span>`
+                    : '';
+                const connectionAction = connectionActionMarkup(member);
                 return `
-                    <div class="member-card p-5 border border-gray-200 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all cursor-pointer" onclick="window.location.href='member-profile.html?id=${m.id}'">
-                        <div class="flex items-center justify-between mb-3">
-                            <strong class="text-lg font-bold text-gray-900">${escapeHTML(m.full_name)}</strong>
-                            <div class="flex items-center space-x-2">
-                                ${isMe ? '<span class="px-2.5 py-1 text-xs font-semibold bg-blue-100 text-blue-800 rounded-full">You</span>' : ''}
-                                <span class="px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full"><i class="fas fa-church mr-1"></i> ${escapeHTML(churchName)}</span>
-                                <span class="px-2.5 py-1 text-xs font-semibold ${isAdmin ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-800'} rounded-full">${isAdmin ? 'Leadership' : 'Member'}</span>
-                            </div>
+                    <article class="member-card flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:flex-row sm:items-center">
+                        <div class="flex min-w-0 flex-1 items-center gap-3">
+                            <img src="${escapeHTML(avatar)}" alt="${name}" loading="lazy" class="h-14 w-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
+                            <span class="min-w-0">
+                                <strong class="block truncate text-sm font-extrabold text-slate-900">${name}</strong>
+                                <span class="mt-1 block truncate text-xs text-slate-500"><i class="fas fa-church mr-1 text-blue-600"></i>${churchName}</span>
+                                <span class="mt-1 flex flex-wrap items-center gap-2">${verified}</span>
+                            </span>
                         </div>
-                        
-                        <div class="flex items-center space-x-4 text-sm text-gray-600 mb-3">
-                            ${m.home_cell ? '<span class="flex items-center"><i class="fas fa-home text-blue-600 mr-1.5"></i> Cell: <strong class="ml-1 text-gray-900">' + escapeHTML(m.home_cell) + '</strong></span>' : ''}
+                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            ${connectionAction}
+                            <button type="button" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', '${name.replace(/'/g, "&#39;")}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700" title="Report this profile"><i class="fas fa-flag"></i></button>
                         </div>
-
-                        ${m.bio ? '<p class="text-gray-700 text-sm mb-3 whitespace-pre-wrap">' + escapeHTML(m.bio) + '</p>' : ''}
-                        
-                        ${m.favorite_scripture ? '<div class="mt-3 pl-3 border-l-4 border-blue-600 bg-blue-50 p-3 rounded-r-xl mb-3">' +
-                            '<div class="text-xs font-bold text-blue-900 mb-1 flex items-center gap-1.5"><i class="fas fa-book-open"></i> Favorite Scripture</div>' +
-                            '<div class="text-sm text-gray-700 italic">"' + escapeHTML(m.favorite_scripture) + '"</div>' +
-                        '</div>' : ''}
-
-                        <div class="flex justify-end pt-2 border-t border-gray-100">
-                            ${!isMe ? `<button onclick="event.stopPropagation(); openDirectoryReportModal('${m.id}', '${escapeHTML(m.full_name).replace(/'/g, "\\'")}')" class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 transition-colors">
-                                <i class="fas fa-flag"></i> Report Violation
-                            </button>` : ''}
-                        </div>
-                    </div>
-                `;
+                    </article>`;
             }).join('');
         }
-
         function runDirectoryFilter(e) {
-            const query = e.target.value.toLowerCase().trim();
+            const searchInput = document.getElementById('directory-search');
+            const query = String(e?.target?.value ?? searchInput?.value ?? '').toLowerCase().trim();
             const baseDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            
-            const filtered = baseDataset.filter(p => {
-                const nameMatch = p.full_name?.toLowerCase().includes(query);
-                const cellMatch = p.home_cell?.toLowerCase().includes(query);
-                const scriptureMatch = p.favorite_scripture?.toLowerCase().includes(query);
-                const churchMatch = p.churches?.name?.toLowerCase().includes(query);
-                return nameMatch || cellMatch || scriptureMatch || churchMatch;
-            });
+            const filtered = baseDataset.filter(member =>
+                (!activeDirectoryChurchFilter || member.church_id === activeDirectoryChurchFilter) &&
+                (
+                    String(member.full_name || '').toLowerCase().includes(query) ||
+                    String(member.churches?.name || '').toLowerCase().includes(query)
+                )
+            );
             renderDirectoryCards(filtered);
         }
-
         async function handleProfileUpdateSubmission(e) {
             e.preventDefault();
-            
+
             const submitBtn = e.target.querySelector('button[type="submit"]');
-            const originalText = submitBtn.innerText;
-            submitBtn.innerText = "Saving...";
-            submitBtn.disabled = true;
+            if (!submitBtn || !window.sbClient || !loggedInUser?.id) return;
 
-            const updatePayload = loggedInUserProfile?.role === 'church_admin'
-                ? {}
-                : {
-                    full_name: document.getElementById('prof-name').value.trim(),
-                    home_cell: document.getElementById('prof-cell').value.trim(),
-                    favorite_scripture: document.getElementById('prof-scripture').value.trim(),
-                    bio: document.getElementById('prof-bio').value.trim()
-                };
-
-            if (!Object.keys(updatePayload).length) {
-                submitBtn.innerText = originalText;
-                submitBtn.disabled = false;
-                showSuccessToast('Your public name is controlled by the church profile. Update the church logo above to personalize your identity.');
+            if (loggedInUserProfile?.role === 'church_admin') {
+                showSuccessToast('Your public identity is managed by your church profile.');
                 return;
             }
 
-            const { error } = await window.sbClient
-                .from('profiles')
-                .update(updatePayload)
-                .eq('id', loggedInUser.id);
+            const originalText = submitBtn.textContent;
+            const updatePayload = {
+                p_full_name: document.getElementById('prof-name')?.value.trim() || '',
+                p_home_cell: document.getElementById('prof-cell')?.value.trim() || '',
+                p_favorite_scripture: document.getElementById('prof-scripture')?.value.trim() || '',
+                p_bio: document.getElementById('prof-bio')?.value.trim() || ''
+            };
 
-            submitBtn.innerText = originalText;
-            submitBtn.disabled = false;
+            submitBtn.textContent = 'Saving…';
+            submitBtn.disabled = true;
 
-            if (error) {
-                alert("Profile sync failure: " + error.message);
-            } else {
-                showSuccessToast("Praise God! Your profile parameters have been updated.");
-                await fetchDirectoryRecords(); 
+            try {
+                // profiles intentionally has no general authenticated UPDATE grant.
+                // The owner-only RPC can edit only these four member fields.
+                const { data, error } = await window.sbClient.rpc('update_my_profile', updatePayload);
+                if (error) throw error;
+                if (data !== true) throw new Error('The profile update was not confirmed by the server.');
+
+                // Re-read our own row through the existing self-only SELECT policy.
+                const { data: refreshedProfile, error: refreshError } = await window.sbClient
+                    .from('profiles')
+                    .select('id, full_name, email, role, home_cell, favorite_scripture, bio, church_id, avatar_url, churches:church_id(name, logo_url)')
+                    .eq('id', loggedInUser.id)
+                    .maybeSingle();
+
+                if (refreshError) {
+                    console.warn('Profile saved, but refreshed values could not be loaded:', refreshError.message);
+                } else if (refreshedProfile) {
+                    loggedInUserProfile = refreshedProfile;
+                    const nameInput = document.getElementById('prof-name');
+                    const cellInput = document.getElementById('prof-cell');
+                    const scriptureInput = document.getElementById('prof-scripture');
+                    const bioInput = document.getElementById('prof-bio');
+                    if (nameInput) nameInput.value = refreshedProfile.full_name || '';
+                    if (cellInput) cellInput.value = refreshedProfile.home_cell || '';
+                    if (scriptureInput) scriptureInput.value = refreshedProfile.favorite_scripture || '';
+                    if (bioInput) bioInput.value = refreshedProfile.bio || '';
+                }
+
+                showSuccessToast('Your profile details have been saved successfully.');
+                await fetchDirectoryRecords();
+            } catch (error) {
+                console.error('Profile update failed:', error);
+                alert('Profile sync failure: ' + (error?.message || 'Please try again.'));
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
             }
         }
 
         function showSuccessToast(message) {
             const toast = document.getElementById('success-toast');
             const msgEl = document.getElementById('success-toast-msg');
-            if (msgEl) msgEl.innerText = message;
+            if (!toast || !msgEl) {
+                console.info(message);
+                return;
+            }
+            msgEl.textContent = String(message || 'Profile updated successfully.');
             toast.classList.remove('hidden');
-            setTimeout(() => {
+            if (toast.dataset.hideTimer) window.clearTimeout(Number(toast.dataset.hideTimer));
+            toast.dataset.hideTimer = String(window.setTimeout(() => {
                 toast.classList.add('hidden');
-            }, 3000);
+                delete toast.dataset.hideTimer;
+            }, 3000));
         }
 
         function escapeHTML(str) {

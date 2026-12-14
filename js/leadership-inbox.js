@@ -11,7 +11,8 @@
     const pageSize = 50;
     const state = {
         client: null, filter: 'open', offset: 0, loading: false,
-        counts: { total_count: 0, open_count: 0, archived_count: 0 }
+        counts: { total_count: 0, open_count: 0, archived_count: 0 },
+        followups: new Map()
     };
     const $ = id => document.getElementById(id);
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -44,6 +45,14 @@
         if (!value) return 'Date unavailable';
         const date = new Date(value);
         return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString();
+    }
+
+    function dateTimeLocalValue(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 16);
     }
 
     function archived(row) {
@@ -123,6 +132,75 @@
         $('inbox-next').disabled = state.offset + pageSize >= total;
     }
 
+    function renderFollowupPanel(row, followup) {
+        if (!['new_believer', 'prayer_guidance'].includes(row.request_type)) return '';
+        const due = followup && followup.next_follow_up_at
+            ? dateLabel(followup.next_follow_up_at) : 'Not scheduled';
+        const lastContact = followup && followup.last_contact_at
+            ? dateLabel(followup.last_contact_at) : 'No contact logged yet';
+        const attempts = Number(followup && followup.contact_attempt_count || 0);
+        const outcome = followup && followup.follow_up_outcome
+            ? String(followup.follow_up_outcome).replace(/_/g, ' ') : 'Awaiting first contact';
+        const latestNote = followup && followup.last_followup_note
+            ? '<p class="mt-2 rounded-lg bg-white p-2 text-xs leading-5 text-slate-600">' +
+                escapeHtml(followup.last_followup_note) + '</p>' : '';
+
+        if (archived(row)) {
+            return '<section class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<h4 class="text-xs font-bold text-slate-800">Connection follow-up summary</h4>' +
+                '<span class="text-[10px] font-semibold text-slate-500">Archived</span></div>' +
+                '<p class="mt-2 text-xs text-slate-600">Outcome: ' + escapeHtml(outcome) +
+                ' · Contact attempts: ' + attempts + '</p>' +
+                '<p class="mt-1 text-[11px] text-slate-500">Last contact: ' + escapeHtml(lastContact) +
+                ' · Next follow-up: ' + escapeHtml(due) + '</p>' + latestNote + '</section>';
+        }
+
+        return '<section class="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 p-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<h4 class="text-xs font-extrabold text-blue-950"><i class="fas fa-user-clock mr-1.5" aria-hidden="true"></i>Connection follow-up</h4>' +
+            '<span class="text-[10px] font-semibold text-blue-800">' + attempts + ' contact attempt(s)</span></div>' +
+            '<p class="mt-2 text-[11px] text-blue-900">Outcome: ' + escapeHtml(outcome) +
+            ' · Next follow-up: ' + escapeHtml(due) + ' · Last contact: ' + escapeHtml(lastContact) + '</p>' +
+            latestNote +
+            '<form data-followup-form data-assignment-id="' + escapeHtml(row.assignment_id) + '" class="mt-3 grid gap-3">' +
+                '<div class="grid gap-3 sm:grid-cols-2">' +
+                    '<div><label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-600">Action</label>' +
+                    '<select data-followup-action class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">' +
+                        '<option value="schedule">Schedule next follow-up</option>' +
+                        '<option value="contact_attempt">Log contact attempt</option>' +
+                        '<option value="contacted">Record successful contact</option>' +
+                        '<option value="meeting_scheduled">Meeting scheduled</option>' +
+                        '<option value="referred">Refer to another church leader</option>' +
+                        '<option value="completed">Complete follow-up</option>' +
+                        '<option value="declined">Person declined further contact</option>' +
+                    '</select></div>' +
+                    '<div><label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-600">Next follow-up / meeting time</label>' +
+                    '<input data-followup-date type="datetime-local" value="' + dateTimeLocalValue(followup && followup.next_follow_up_at) +
+                    '" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"></div>' +
+                '</div>' +
+                '<div class="grid gap-3 sm:grid-cols-2">' +
+                    '<div><label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-600">Contact method</label>' +
+                    '<select data-followup-method class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">' +
+                        '<option value="">Not applicable</option><option value="phone">Phone</option><option value="email">Email</option>' +
+                        '<option value="in_person">In person</option><option value="message">Message</option><option value="other">Other</option>' +
+                    '</select></div>' +
+                    '<div><label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-600">Outcome</label>' +
+                    '<select data-followup-outcome class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">' +
+                        '<option value="">Choose outcome where applicable</option>' +
+                        '<option value="attempted_no_answer">No answer</option><option value="invalid_contact">Contact details invalid</option>' +
+                        '<option value="follow_up_required">Follow-up needed</option><option value="contacted">Contact made</option>' +
+                        '<option value="meeting_scheduled">Meeting arranged</option><option value="not_interested">Not interested</option>' +
+                    '</select></div>' +
+                '</div>' +
+                '<div><label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-600">Operational note (optional)</label>' +
+                '<textarea data-followup-note rows="2" maxlength="500" placeholder="Record only the contact outcome or next action. Do not enter prayer or counselling details." ' +
+                'class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-800"></textarea></div>' +
+                '<div class="flex flex-wrap items-center justify-between gap-2"><p class="max-w-xl text-[10px] leading-4 text-slate-500">Use this for consented connection follow-up only. Sensitive prayer and counselling details do not belong in these notes.</p>' +
+                '<button type="submit" class="rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800">Save follow-up</button></div>' +
+            '</form></section>';
+    }
+
     function renderAssignments(rows, total) {
         const container = $('leadership-inbox-list');
         const title = state.filter === 'open' ? 'Open assignments'
@@ -171,6 +249,8 @@
                     '" data-counseling-decision="Approved" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800">Approve appointment</button>' +
                     '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
                     '" data-counseling-decision="Declined" class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50">Decline appointment</button>';
+            } else if (!isArchived && ['new_believer', 'prayer_guidance'].includes(row.request_type)) {
+                actions = '';
             } else if (!isArchived) {
                 const nextStatus = row.assignment_status === 'contacted' ? 'closed' : 'contacted';
                 const label = nextStatus === 'closed' ? 'Close & archive' : 'Mark contacted';
@@ -192,7 +272,8 @@
                 ' · Last activity ' + escapeHtml(dateLabel(row.last_activity_at)) + '</p></div>' +
                 '<span class="rounded-full border px-3 py-1 text-xs font-semibold capitalize ' + statusClass + '">' + escapeHtml(statusText) + '</span></div>' +
                 '<p class="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">' +
-                escapeHtml(row.request_summary || 'No additional message supplied.') + '</p>' + contact + renderHistory(row) +
+                escapeHtml(row.request_summary || 'No additional message supplied.') + '</p>' + contact +
+                renderFollowupPanel(row, row.followup || null) + renderHistory(row) +
                 '<div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">' + actions + '</div></article>';
         }).join('');
 
@@ -201,6 +282,9 @@
         });
         container.querySelectorAll('[data-counseling-id]').forEach(button => {
             button.addEventListener('click', () => respondCounseling(button));
+        });
+        container.querySelectorAll('[data-followup-form]').forEach(form => {
+            form.addEventListener('submit', saveFollowup);
         });
     }
 
@@ -247,6 +331,14 @@
                 if (rows.length || state.offset <= 0 || total <= 0) break;
                 state.offset = Math.max(0, state.offset - pageSize);
             } while (true);
+
+            const followupsResult = await client.rpc('get_my_leadership_followup_overview');
+            if (followupsResult.error) throw followupsResult.error;
+            state.followups = new Map((followupsResult.data || []).map(item => [item.assignment_id, item]));
+            rows = rows.map(row => ({
+                ...row,
+                followup: state.followups.get(row.assignment_id) || null
+            }));
             renderAssignments(rows, total);
         } finally {
             state.loading = false;
@@ -271,6 +363,62 @@
             await loadInbox(state.filter, state.offset);
         } catch (error) {
             notice(error.message || 'The counseling response could not be saved.', 'error');
+            button.disabled = false;
+            button.textContent = original;
+        }
+    }
+
+    async function saveFollowup(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const assignmentId = form.dataset.assignmentId;
+        const action = form.querySelector('[data-followup-action]').value;
+        const dueValue = form.querySelector('[data-followup-date]').value;
+        const contactMethod = form.querySelector('[data-followup-method]').value || null;
+        const outcome = form.querySelector('[data-followup-outcome]').value || null;
+        const operationalNote = form.querySelector('[data-followup-note]').value.trim() || null;
+        const button = form.querySelector('button[type="submit"]');
+
+        if (['schedule','meeting_scheduled'].includes(action) && !dueValue) {
+            notice('Choose a future date and time for the next follow-up or meeting.', 'error');
+            return;
+        }
+        if (['contact_attempt','contacted','meeting_scheduled'].includes(action) && !contactMethod) {
+            notice('Choose the contact method used.', 'error');
+            return;
+        }
+        if (['contact_attempt','contacted'].includes(action) && !outcome) {
+            notice('Choose the outcome of the contact.', 'error');
+            return;
+        }
+        if (operationalNote && operationalNote.length > 500) {
+            notice('Operational notes may not exceed 500 characters.', 'error');
+            return;
+        }
+        if (['completed','declined'].includes(action) &&
+            !window.confirm(action === 'completed'
+                ? 'Complete and archive this connection follow-up?'
+                : 'Record that the person declined further contact and archive this follow-up?')) return;
+
+        const original = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Saving…';
+        try {
+            const nextFollowUpAt = ['schedule','meeting_scheduled'].includes(action) && dueValue
+                ? new Date(dueValue).toISOString() : null;
+            const result = await state.client.rpc('record_my_leadership_followup', {
+                p_assignment_id: assignmentId,
+                p_action: action,
+                p_next_follow_up_at: nextFollowUpAt,
+                p_contact_method: contactMethod,
+                p_outcome: outcome,
+                p_operational_note: operationalNote
+            });
+            if (result.error) throw result.error;
+            notice('Connection follow-up saved and added to its private activity record.', 'success');
+            await loadInbox(state.filter, state.offset);
+        } catch (error) {
+            notice(error.message || 'The follow-up could not be saved.', 'error');
             button.disabled = false;
             button.textContent = original;
         }

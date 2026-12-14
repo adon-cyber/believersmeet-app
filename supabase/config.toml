@@ -22,3 +22,8 @@ entrypoint = "./functions/group-agora-token/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/youtube-search/index.ts"
+
+[functions.notification-dispatch]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/notification-dispatch/index.ts"

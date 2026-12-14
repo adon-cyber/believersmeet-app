@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const RATE_LIMIT_SALT = Deno.env.get("MEMBER_SIGNUP_RATE_LIMIT_SALT") ?? "";
+const REFERRAL_SOURCES = new Set(["social_media", "friend_family", "church_or_ministry", "search_engine", "event_conference", "online_advertisement", "website_article", "other", "prefer_not_to_say"]);
 
 const ALLOWED_ORIGINS = new Set<string>([
   "https://believersmeet-app.vercel.app",
@@ -140,6 +141,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const joinCode =
       typeof body.joinCode === "string" ? body.joinCode.trim() : "";
 
+    const referralSource =
+      typeof body.referralSource === "string" ? body.referralSource.trim() : "";
+
+    if (referralSource && !REFERRAL_SOURCES.has(referralSource)) {
+      return jsonResponse(origin, { error: "Choose a valid referral source." }, 400);
+    }
+
     if (fullName.length < 2 || fullName.length > 100) {
       return jsonResponse(
         origin,
@@ -256,6 +264,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
         email_confirm: true,
         user_metadata: {
           full_name: fullName,
+          account_identity_type: "member",
+          ...(referralSource ? { referral_source: referralSource } : {}),
         },
       });
 

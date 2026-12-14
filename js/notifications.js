@@ -845,36 +845,16 @@
      * Global Trigger Function: sendNotification
      * Inserts a new row into the notifications table.
      */
-    window.sendNotification = async function(targetUserId, title, message) {
-        let client = window.sbClient || sbClient;
-        if (!client) {
-            console.error('Supabase client not initialized for sendNotification');
-            return { success: false, error: 'Supabase client not initialized' };
-        }
-
-        try {
-            const { data, error } = await client
-                .from('notifications')
-                .insert([
-                    {
-                        user_id: targetUserId,
-                        title: title,
-                        message: message,
-                        is_read: false
-                    }
-                ])
-                .select();
-
-            if (error) {
-                console.error('Failed to send notification:', error);
-                return { success: false, error };
-            }
-
-            return { success: true, data };
-        } catch (err) {
-            console.error('Exception in sendNotification:', err);
-            return { success: false, error: err };
-        }
+    /**
+     * Legacy client-side notification creation is intentionally disabled.
+     * Browsers must not choose arbitrary notification recipients or insert
+     * into public.notifications. Trusted database events create message notices;
+     * other system notices must use narrowly scoped server-side workflows.
+     */
+    window.sendNotification = async function() {
+        const error = 'Direct client-side notification creation is disabled.';
+        console.warn(error);
+        return { success: false, error };
     };
 
     function formatTimeAgo(dateString) {
