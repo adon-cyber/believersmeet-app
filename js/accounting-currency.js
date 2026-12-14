@@ -89,6 +89,17 @@
             return scaledParts(value, code, label, allowZero).units;
         }
 
+        // Signed amounts are used only for calculated balances, variances and
+        // report totals. Input fields should continue to use parseAmountText()
+        // and minorUnits(), which reject negative values.
+        function signedMinorUnits(value, code, label = 'Amount') {
+            const raw = String(value ?? '0').trim();
+            const negative = raw.startsWith('-');
+            const magnitude = negative ? raw.slice(1) : raw;
+            const units = scaledParts(magnitude, code, label, true).units;
+            return negative ? -units : units;
+        }
+
         function amountFromMinorUnits(value, code) {
             const precision = minorUnit(code);
             const units = typeof value === 'bigint' ? value : BigInt(value);
@@ -192,6 +203,7 @@
             parseAmount,
             parseAmountText,
             minorUnits,
+            signedMinorUnits,
             amountFromMinorUnits,
             multiplyAmount,
             format,
