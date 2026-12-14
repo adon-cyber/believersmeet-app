@@ -57,9 +57,12 @@
             const precision = minorUnit(code);
             const parsed = decimalParts(value);
             const excess = parsed ? parsed.fraction.slice(precision) : '';
-            if (!parsed || /[1-9]/.test(excess)) {
+            if (!parsed || parsed.whole.length > 16 || /[1-9]/.test(excess)) {
                 const precisionText = precision === 0 ? 'whole units' : `up to ${precision} decimal place${precision === 1 ? '' : 's'}`;
-                throw new Error(`${label} must be a non-negative amount using ${precisionText} for ${normalizeCode(code)}.`);
+                const reason = parsed && parsed.whole.length > 16
+                    ? 'exceeds the supported NUMERIC(20,4) whole-unit limit'
+                    : `must use ${precisionText}`;
+                throw new Error(`${label} ${reason} for ${normalizeCode(code)}.`);
             }
             const fraction = (parsed.fraction.slice(0, precision) + '0'.repeat(precision)).slice(0, precision);
             const units = BigInt(parsed.whole) * (10n ** BigInt(precision)) + BigInt(fraction || '0');
@@ -91,6 +94,7 @@
             const absolute = negative ? -units : units;
             const divisor = 10n ** BigInt(precision);
             const whole = (absolute / divisor).toString();
+            if (whole.length > 16) throw new Error('The calculated amount exceeds the supported NUMERIC(20,4) whole-unit limit.');
             const fraction = precision
                 ? (absolute % divisor).toString().padStart(precision, '0').replace(/0+$/, '')
                 : '';
