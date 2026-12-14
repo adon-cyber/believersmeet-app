@@ -85,3 +85,11 @@ The fixture also comes from a different baseline than current Staging: several r
 - Use compile3 as a targeted reference/compile harness for the six native tables and the 28 matching function bodies.
 - Use the backfill-test branch only to reason about a minimal legacy functional-currency backfill; first reconcile its base schema differences with the tracked accounting foundation.
 - A complete candidate migration must still be validated on an environment whose baseline matches the tracked migrations and Staging's actual base-table security model. No SQL was written to either branch during this assessment.
+
+
+## Neon project default branch check
+
+The parent/default branch for these compile branches is named `production`
+(`br-red-forest-bds7rqkf`) **inside the separate Neon SQL-Compile project**. A read-only catalogue check found zero public tables, zero public routines and zero public policies on it. This is not the Supabase Production project; it is the empty default branch of the disposable Neon compile project.
+
+It therefore does not currently provide a usable Accounting base on its own. A future clean validation branch based on it would need to replay the complete tracked Accounting migrations and the required auth compatibility fixtures before the multicurrency recovery can be tested. No object was created or changed on this branch during the inspection.
