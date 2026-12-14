@@ -90,7 +90,8 @@ CREATE TABLE public.accounting_church_currencies (
     CONSTRAINT "accounting_church_currencies_state_chk" CHECK ((((is_enabled IS TRUE) AND (disabled_by IS NULL) AND (disabled_at IS NULL) AND (disabled_reason IS NULL)) OR ((is_enabled IS FALSE) AND (disabled_at IS NOT NULL) AND ((length(btrim(COALESCE(disabled_reason, ''::text))) >= 10) AND (length(btrim(COALESCE(disabled_reason, ''::text))) <= 500)))))
 );
 CREATE INDEX accounting_church_currencies_enabled_idx ON public.accounting_church_currencies USING btree (church_id, currency_code) WHERE (is_enabled IS TRUE);
-ALTER TABLE public.accounting_church_currencies ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_church_currencies FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_church_currencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_church_currencies FORCE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
@@ -438,8 +439,25 @@ CREATE TABLE public.accounting_fx_valuation_items (
     CONSTRAINT "accounting_fx_valuation_items_unrealized_loss_fk" FOREIGN KEY (church_id, unrealized_loss_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT,
     CONSTRAINT "accounting_fx_valuation_items_version_chk" CHECK ((position_version_snapshot >= 0))
 );
-CREATE INDEX accounting_exchange_rates_lookup_idx ON public.accounting_exchange_rates USING btree (church_id, base_currency, quote_currency, rate_type, effective_date DESC, revision_no DESC) WHERE (status = 'approved'::text);,CREATE UNIQUE INDEX accounting_exchange_rates_one_child_uq ON public.accounting_exchange_rates USING btree (church_id, supersedes_rate_id) WHERE (supersedes_rate_id IS NOT NULL);,CREATE UNIQUE INDEX accounting_exchange_rates_one_root_uq ON public.accounting_exchange_rates USING btree (church_id, base_currency, quote_currency, effective_date, rate_type) WHERE (supersedes_rate_id IS NULL);,CREATE INDEX accounting_fx_positions_church_fund_idx ON public.accounting_fx_account_fund_positions USING btree (church_id, fund_id, ledger_account_id);,CREATE INDEX accounting_fx_valuation_runs_church_status_idx ON public.accounting_fx_valuation_runs USING btree (church_id, status, created_at DESC);,CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_active_child_uq ON public.accounting_fx_valuation_runs USING btree (church_id, supersedes_run_id) WHERE ((supersedes_run_id IS NOT NULL) AND (status <> 'cancelled'::text));,CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_current_posted_period_uq ON public.accounting_fx_valuation_runs USING btree (church_id, accounting_period_id) WHERE (status = ANY (ARRAY['posted'::text, 'no_adjustment'::text]));,CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_inflight_period_uq ON public.accounting_fx_valuation_runs USING btree (church_id, accounting_period_id) WHERE (status = ANY (ARRAY['draft'::text, 'calculated'::text, 'submitted'::text, 'approved'::text, 'journal_created'::text]));,CREATE UNIQUE INDEX accounting_fx_valuation_items_generated_line_uq ON public.accounting_fx_valuation_items USING btree (church_id, generated_journal_line_id) WHERE (generated_journal_line_id IS NOT NULL);
-ALTER TABLE public.accounting_exchange_rates ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_exchange_rates FORCE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_account_config ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_account_config FORCE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_account_fund_positions ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_account_fund_positions FORCE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_valuation_runs ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_valuation_runs FORCE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_valuation_items ENABLE ROW LEVEL SECURITY;,ALTER TABLE public.accounting_fx_valuation_items FORCE ROW LEVEL SECURITY;
+CREATE INDEX accounting_exchange_rates_lookup_idx ON public.accounting_exchange_rates USING btree (church_id, base_currency, quote_currency, rate_type, effective_date DESC, revision_no DESC) WHERE (status = 'approved'::text);
+CREATE UNIQUE INDEX accounting_exchange_rates_one_child_uq ON public.accounting_exchange_rates USING btree (church_id, supersedes_rate_id) WHERE (supersedes_rate_id IS NOT NULL);
+CREATE UNIQUE INDEX accounting_exchange_rates_one_root_uq ON public.accounting_exchange_rates USING btree (church_id, base_currency, quote_currency, effective_date, rate_type) WHERE (supersedes_rate_id IS NULL);
+CREATE INDEX accounting_fx_positions_church_fund_idx ON public.accounting_fx_account_fund_positions USING btree (church_id, fund_id, ledger_account_id);
+CREATE INDEX accounting_fx_valuation_runs_church_status_idx ON public.accounting_fx_valuation_runs USING btree (church_id, status, created_at DESC);
+CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_active_child_uq ON public.accounting_fx_valuation_runs USING btree (church_id, supersedes_run_id) WHERE ((supersedes_run_id IS NOT NULL) AND (status <> 'cancelled'::text));
+CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_current_posted_period_uq ON public.accounting_fx_valuation_runs USING btree (church_id, accounting_period_id) WHERE (status = ANY (ARRAY['posted'::text, 'no_adjustment'::text]));
+CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_inflight_period_uq ON public.accounting_fx_valuation_runs USING btree (church_id, accounting_period_id) WHERE (status = ANY (ARRAY['draft'::text, 'calculated'::text, 'submitted'::text, 'approved'::text, 'journal_created'::text]));
+CREATE UNIQUE INDEX accounting_fx_valuation_items_generated_line_uq ON public.accounting_fx_valuation_items USING btree (church_id, generated_journal_line_id) WHERE (generated_journal_line_id IS NOT NULL);
+ALTER TABLE public.accounting_exchange_rates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_exchange_rates FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_account_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_account_config FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_account_fund_positions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_account_fund_positions FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_valuation_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_valuation_runs FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_valuation_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_valuation_items FORCE ROW LEVEL SECURITY;
 
 -- ============================================================================
 -- 7. Add cross-table foreign keys and native ledger indexes
