@@ -170,3 +170,43 @@ Before any file is treated as an executable migration, its dependency order, bac
 3. Assemble non-executable recovery SQL drafts with dependency ordering and a verification checklist.
 4. Test drafts against a clean disposable database or branch database before proposing an executable migration PR.
 5. Keep Staging data and the feature gate protected until a separate, explicit deployment decision.
+
+
+## Additional journal-workflow and permission extraction
+
+The deeper pass also retrieved live definitions for the journal submission, approval, reversal and posting path. The native-currency protections are not confined to separate FX routines:
+
+- `accounting_submit_journal` invokes `accounting_assert_journal_native_snapshots` before submission.
+- `accounting_approve_journal` revalidates the same native snapshots before approval.
+- `accounting_post_journal` revalidates snapshots again, checks accounting period and ledger balance, then updates foreign positions in the same transaction as journal posting.
+- `accounting_reverse_journal` builds exact inverse lines using the original native/rate snapshots and the current position version. It does not recalculate a historical reversal using a new spot rate.
+- `accounting_replace_journal_lines` builds the line details server-side, validates approved rate records, creates/locks foreign account positions and calculates realized FX gain/loss lines.
+
+This confirms that recovery must include the modified journal lifecycle functions, not just the FX tables and valuation functions.
+
+### Function owner and EXECUTE policy
+
+The inspected public multicurrency RPCs and their supporting security-definer functions are owned by `postgres` and use `search_path = ""`.
+
+Observed execute permissions follow this pattern:
+
+- User-facing RPCs: `authenticated` can execute; `anon` cannot.
+- Internal trigger functions and helpers: neither `anon` nor `authenticated` can execute directly.
+- `accounting_assert_journal_native_snapshots`, `accounting_replace_journal_lines`, `accounting_select_approved_exchange_rate` and `accounting_validate_fx_valuation_snapshot` are internal-only in the inspected grants.
+- The feature-gate functions are callable by `authenticated` but still require server-side church permission checks.
+
+All these details must be represented explicitly in the recovered source. Do not rely on PostgreSQL's default function EXECUTE grants.
+
+### Additional existing-table indexes verified
+
+The live inventory includes these multicurrency-related indexes on the four extended accounting tables:
+
+- `accounting_accounts_church_currency_idx`
+- `accounting_accounts_currency_id_uq`
+- `accounting_journal_lines_native_account_idx`
+- `accounting_journal_lines_position_idx`
+- `accounting_journal_lines_transaction_currency_idx`
+- `accounting_journal_lines_one_reversal_per_original_line_uq`
+- `accounting_journals_one_fx_valuation_journal_uq`
+
+Other indexes on those tables are part of the pre-existing accounting foundation and must be left to their existing migrations.
