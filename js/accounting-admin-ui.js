@@ -117,7 +117,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -178,13 +178,13 @@
         state.fxMappings = [];
         state.exchangeRates = [];
         const [enabledCurrencies, fxMappings, exchangeRates] = await Promise.all([
-            can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+            can('accounting.currencies.read') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
                 ? state.client.from('accounting_church_currencies').select('currency_code,is_enabled').eq('church_id', state.churchId).eq('is_enabled', true)
                 : Promise.resolve({ data: [], error: null }),
             can('accounting.fx_accounts.manage')
                 ? state.client.from('accounting_fx_account_config').select('fund_id,realized_gain_account_id,realized_loss_account_id,unrealized_gain_account_id,unrealized_loss_account_id').eq('church_id', state.churchId)
                 : Promise.resolve({ data: [], error: null }),
-            can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+            can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
                 ? state.client.from('accounting_exchange_rates').select('id,base_currency,quote_currency,effective_date,rate_type,rate_value,rate_source,source_reference,notes,status,created_by,created_at,approved_by,approved_at').eq('church_id', state.churchId).order('effective_date', { ascending: false }).limit(100)
                 : Promise.resolve({ data: [], error: null })
         ]);
@@ -618,7 +618,7 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -668,13 +668,13 @@
         state.currencies = currencies.data || [];
 
         const [enabledCurrencies, fxMappings, exchangeRates] = await Promise.all([
-            can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+            can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
                 ? state.client.from('accounting_church_currencies').select('currency_code,is_enabled').eq('church_id', state.churchId).eq('is_enabled', true)
                 : Promise.resolve({ data: [], error: null }),
             can('accounting.fx_accounts.manage')
                 ? state.client.from('accounting_fx_account_config').select('fund_id,realized_gain_account_id,realized_loss_account_id,unrealized_gain_account_id,unrealized_loss_account_id').eq('church_id', state.churchId)
                 : Promise.resolve({ data: [], error: null }),
-            can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
+            can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve')
                 ? state.client.from('accounting_exchange_rates').select('id,base_currency,quote_currency,effective_date,rate_type,rate_value,rate_source,source_reference,notes,status,created_by,created_at,approved_by,approved_at').eq('church_id', state.churchId).order('effective_date', { ascending: false }).limit(100)
                 : Promise.resolve({ data: [], error: null })
         ]);
