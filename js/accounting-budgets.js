@@ -56,11 +56,12 @@
     }
 
     function formatMoney(value, currency) {
-        const amount = Number(value || 0);
+        if (value === null || value === undefined || String(value).trim() === '') return '—';
         const code = /^[A-Z]{3}$/.test(String(currency || '').toUpperCase()) ? String(currency).toUpperCase() : null;
-        if (!Number.isFinite(amount) || !code) return '—';
-        if (state.currencyMeta) return state.currencyMeta.format(amount, code);
-        return `${amount.toLocaleString()} ${code} (precision metadata unavailable)`;
+        if (!code) return '—';
+        if (state.currencyMeta) return state.currencyMeta.format(String(value), code);
+        const amount = Number(value);
+        return Number.isFinite(amount) ? `${amount.toLocaleString()} ${code} (precision metadata unavailable)` : '—';
     }
 
     function currencyStep(currency) {
@@ -77,10 +78,11 @@
     }
 
     function moneyInput(value, currency = state.selectedBudget?.functional_currency) {
-        const amount = Number(value || 0);
-        if (!Number.isFinite(amount)) return '0';
-        const precision = state.currencyMeta ? state.currencyMeta.minorUnit(currency) : 0;
-        return amount.toFixed(precision);
+        const raw = String(value ?? '0').trim();
+        if (!raw) return '0';
+        if (!state.currencyMeta || !currency) return raw;
+        try { return state.currencyMeta.parseAmountText(raw, currency, 'Budget amount'); }
+        catch (_) { return raw; }
     }
 
     function setMessage(message, kind = 'info') {
@@ -322,9 +324,15 @@
     }
 
     function budgetTotalForLine(lineId) {
-        return state.allocations
-            .filter((allocation) => allocation.budget_line_id === lineId)
-            .reduce((sum, allocation) => sum + Number(allocation.budgeted_amount || 0), 0);
+        const allocations = state.allocations.filter((allocation) => allocation.budget_line_id === lineId);
+        const currency = state.selectedBudget?.functional_currency;
+        if (!state.currencyMeta || !currency) {
+            return allocations.reduce((sum, allocation) => sum + Number(allocation.budgeted_amount || 0), 0);
+        }
+        const totalUnits = allocations.reduce((sum, allocation) => (
+            sum + state.currencyMeta.minorUnits(String(allocation.budgeted_amount ?? '0'), currency)
+        ), 0n);
+        return state.currencyMeta.amountFromMinorUnits(totalUnits, currency);
     }
 
     function budgetStatusClass(status) {
