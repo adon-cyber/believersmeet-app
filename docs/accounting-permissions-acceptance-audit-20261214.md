@@ -3,13 +3,13 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit complete; GitHub Actions passed 381/381 tests; both committed migrations passed canonical PostgreSQL-owner replay and 10/10 runtime guard cases on an isolated Neon child. Browser Preview acceptance and the period-reopen policy decision remain open.
+**Status:** Source audit complete; GitHub Actions passed 382/382 tests; both committed migrations passed canonical PostgreSQL-owner replay and 10/10 runtime guard cases on an isolated Neon child. Browser Preview acceptance and the period-reopen policy decision remain open.
 
 ## 1. Scope and safety
 
 The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
 
-**Latest CI evidence:** GitHub Actions run #823 (pull request) on code-bearing head `ec9e84d4cef6491247e7f0ed219fba76d8805202` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **381/381 (0 failed)**, including all 14 Accounting acceptance checks.
+**Latest CI evidence:** GitHub Actions run #830 (push) and #831 (pull request) on code-bearing head `f9f0615a0800eac8956358900ab8fcae42d00144` both passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **382/382 (0 failed)** in both runs, including all 15 Accounting acceptance checks.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated both active role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -178,7 +178,7 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 
 ## 8. Required evidence before Staging rollout
 
-- GitHub Actions runs #801 (push) and #802 (pull request) passed JavaScript syntax and the full repository test suite: 381/381 each.
+- GitHub Actions runs #830 (push) and #831 (pull request) passed JavaScript syntax and the full repository test suite: 382/382 each.
 - Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
 - Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
 - Runtime positive cases confirmed an independent reviewer can approve, return and reject.
@@ -193,5 +193,5 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 14 source-contract and syntax tests covering permission boundaries, all Accounting module permission literals in the dashboard map, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 15 source-contract and syntax tests covering permission boundaries, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
