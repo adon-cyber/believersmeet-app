@@ -28,7 +28,7 @@ BEGIN
  VALUES(v_run.church_id,v_actor,'fx_valuation_approved','fx_valuation_run',p_run_id,'FX valuation independently approved.',pg_catalog.jsonb_build_object('prepared_by',v_run.prepared_by,'submitted_by',v_run.submitted_by,'approved_by',v_actor));
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_approve_fx_valuation(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_approve_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -123,7 +123,7 @@ BEGIN
     RETURN v_run_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_prepare_fx_valuation(uuid, uuid, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_prepare_fx_valuation(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -155,7 +155,7 @@ BEGIN
  VALUES(v_run.church_id,v_actor,'fx_valuation_submitted','fx_valuation_run',p_run_id,'FX valuation submitted for independent approval.',pg_catalog.jsonb_build_object('revision',v_run.revision,'valuation_date',v_run.valuation_date));
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_submit_fx_valuation(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_submit_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
