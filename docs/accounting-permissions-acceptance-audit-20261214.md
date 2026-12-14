@@ -7,7 +7,7 @@
 
 ## 1. Scope and safety
 
-**Latest CI evidence:** GitHub Actions run #769 on head `6a7f08c006465bdac6f3d92fbcefa0d72f50a211` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new acceptance checks. A subsequent documentation-only head commit was also checked by GitHub Actions run #770 (push), with the same **379/379** result.
+**Latest CI evidence:** GitHub Actions run #779 on the current head `f2943a52c708630611e9273c60e384c4f81f70f0` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new Accounting acceptance checks. A subsequent documentation-only head commit was also checked by GitHub Actions run #770 (push), with the same **379/379** result.
 
 **Disposable database behavior test:** A child branch `bm-permissions-audit-acceptance-20261214` was created from the separate Neon clean replay branch. A test-only copy of both migration files was applied there with only the execution-role preflight/owner target adapted from `postgres` to `neondb_owner` (the committed migration files were not changed). The trigger behavior test then confirmed that creator and submitter were each denied for `approved`, `returned` and `rejected` transitions, while an independent reviewer completed all three transitions. Synthetic auth users, church and budgets were removed within the test block. Follow-up inspection confirmed the child has the guard function/trigger and corrected role description, zero synthetic test rows remain, and the parent `bm-accounting-final-replay` still has no guard function/trigger or role-description change.
 
