@@ -150,6 +150,48 @@ BEGIN
         RAISE EXCEPTION 'Clean replay must not enable native multicurrency on any church.';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema='public'
+           AND table_name='accounting_source_events'
+           AND column_name='source_currency_minor_unit_exponent'
+           AND data_type='smallint'
+           AND is_nullable='NO'
+    ) THEN
+        RAISE EXCEPTION 'Accounting source events must retain their immutable currency precision snapshot.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_trigger t
+        WHERE t.tgrelid='public.accounting_source_events'::regclass
+          AND t.tgname='accounting_source_events_currency_precision_guard_trg'
+          AND NOT t.tgisinternal
+    ) THEN
+        RAISE EXCEPTION 'Accounting source-event precision guard trigger is missing.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+        WHERE c.conrelid='public.accounting_source_events'::regclass
+          AND c.conname='accounting_source_events_source_currency_catalog_fk'
+          AND c.contype='f'
+    ) THEN
+        RAISE EXCEPTION 'Accounting source-event currency must reference the ISO catalogue.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+        WHERE c.conrelid='public.accounting_source_events'::regclass
+          AND c.conname='accounting_source_events_event_ticket_chk'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_constraint c
+        WHERE c.conrelid='public.accounting_audit_log'::regclass
+          AND c.conname='accounting_audit_log_entity_chk'
+          AND pg_catalog.pg_get_constraintdef(c.oid) LIKE '%fiscal_year_close%'
+    ) THEN
+        RAISE EXCEPTION 'Accounting source-event and audit entity allow-lists are not reconciled to Staging.';
+    END IF;
+
     IF EXISTS (SELECT 1 FROM public.accounting_fx_account_fund_positions)
        OR EXISTS (SELECT 1 FROM public.accounting_fx_valuation_runs)
        OR EXISTS (SELECT 1 FROM public.accounting_fx_valuation_items) THEN
