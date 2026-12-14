@@ -116,7 +116,7 @@ BEGIN
  IF v_item_count=0 THEN RAISE EXCEPTION 'No non-zero foreign monetary account/fund balances were found for period-end valuation.' USING ERRCODE='23514'; END IF;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_validate_fx_valuation_snapshot(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_validate_fx_valuation_snapshot(uuid) FROM PUBLIC, anon, authenticated, service_role;
