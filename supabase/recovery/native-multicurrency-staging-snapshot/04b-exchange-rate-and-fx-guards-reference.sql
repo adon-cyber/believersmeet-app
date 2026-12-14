@@ -47,7 +47,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_approve_exchange_rate(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_approve_exchange_rate(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -113,7 +113,7 @@ BEGIN
     RETURN v_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_correct_exchange_rate(uuid, numeric, text, text, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_correct_exchange_rate(uuid, numeric, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -178,7 +178,7 @@ BEGIN
     RETURN v_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_create_exchange_rate(uuid, text, text, date, text, numeric, text, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_create_exchange_rate(uuid, text, text, date, text, numeric, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -280,7 +280,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_exchange_rate_mutation() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_exchange_rate_mutation() FROM PUBLIC, anon, authenticated, service_role;
@@ -344,7 +344,7 @@ BEGIN
     RETURN NEW;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_guard_fx_account_config() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_guard_fx_account_config() FROM PUBLIC, anon, authenticated, service_role;
@@ -379,7 +379,7 @@ AS $function$
      ORDER BY er.effective_date DESC,er.revision_no DESC,er.approved_at DESC
      LIMIT 1;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_select_approved_exchange_rate(uuid, text, text, date, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_select_approved_exchange_rate(uuid, text, text, date, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -431,7 +431,7 @@ BEGIN
     );
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_update_draft_exchange_rate(uuid, numeric, text, text, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_update_draft_exchange_rate(uuid, numeric, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
