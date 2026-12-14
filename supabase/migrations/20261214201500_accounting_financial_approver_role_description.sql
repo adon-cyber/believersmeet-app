@@ -41,7 +41,7 @@ UPDATE public.church_financial_roles
 
 UPDATE public.church_financial_roles
    SET description =
-       'Independently reviews and approves eligible submitted journals, budgets, bank and cash reconciliations, exchange rates, foreign-exchange valuations, expenses, and supplier bills within delegated controls. The reviewer must not be the original creator/preparer or submitter of the work being reviewed. This role also has permission to reopen eligible closed accounting periods with a mandatory reason and audit record; the user who closed a period cannot reopen it, and periods must be reopened in reverse chronological order. This role cannot assign or revoke financial staff roles.'
+       'Independently reviews and approves eligible submitted journals, budgets, bank and cash reconciliations, exchange rates, and foreign-exchange valuations within delegated controls. The reviewer must not be the original creator/preparer or submitter of the work being reviewed. This role also has permission to reopen eligible closed accounting periods with a mandatory reason and audit record; the user who closed a period cannot reopen it, and periods must be reopened in reverse chronological order. This role cannot assign or revoke financial staff roles.'
  WHERE role_code = 'financial_approver'
    AND is_active IS TRUE;
 
