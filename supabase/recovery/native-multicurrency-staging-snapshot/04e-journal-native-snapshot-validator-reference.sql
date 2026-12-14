@@ -395,7 +395,7 @@ BEGIN
     END LOOP;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_assert_journal_native_snapshots(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_assert_journal_native_snapshots(uuid) FROM PUBLIC, anon, authenticated, service_role;
