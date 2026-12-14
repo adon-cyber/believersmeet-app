@@ -128,6 +128,15 @@ The dashboard's `FINANCIAL_PERMISSION_KEYS` list omitted seven keys that the loa
 
 The role catalogue on the disposable Accounting replay confirms that these grants exist for Finance Administrator, Accountant, Financial Approver and other roles according to their responsibilities. The dashboard now requests all seven missing keys. A new regression test scans the Accounting JavaScript modules and fails whenever a literal permission check is absent from the dashboard verification list.
 
+### BM-ACCT-PERM-008 — Approval-rules read permission has no current reader implementation
+
+**Severity:** Low / scope-clarity  
+**Status:** Recorded for follow-up; no grant changed.
+
+The role catalogue grants `accounting.approvals.rules.read` to Finance Administrator and Treasurer. In the audited baseline, there is no Accounting module that checks this key, no matching approval-rules table, RPC or RLS policy. The current journal-threshold settings UI is exposed through `accounting.approvals.rules.manage`, which is a different permission. By contrast, `accounting.roles.read` and `accounting.audit.read` do have concrete RLS uses on the financial-role and audit tables.
+
+Do not remove `accounting.approvals.rules.read` as part of this acceptance patch. Either implement a dedicated read-only approval-rules view guarded by this permission, or review the unused grant in a separate role-catalogue policy change.
+
 ### BM-ACCT-PERM-007 — Expense and supplier-bill approval grants are not backed by shipped workflows in this baseline
 
 **Severity:** Low / scope-clarity  
