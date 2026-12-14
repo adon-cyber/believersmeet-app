@@ -117,7 +117,7 @@
     async function loadReferenceData() {
         const requests = [];
 
-        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        requests.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') )
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
@@ -306,8 +306,9 @@
 
 
     function multicurrencySetupMarkup() {
-        if (!state.settings || !state.settings.setup_completed_at) return '';
-        const functional = state.settings.functional_currency || '';
+        if ((!state.settings || !state.settings.setup_completed_at) && !can('accounting.exchange_rates.read')) return '';
+        if (state.settings && !state.settings.setup_completed_at) return '';
+        const functional = state.settings?.functional_currency || '';
         const enabled = state.enabledCurrencies.map((row) => row.currency_code).filter((code) => code !== functional);
         const enabledSet = new Set(state.enabledCurrencies.map((row) => row.currency_code));
         const supported = state.currencies.filter((row) => row.currency_code !== functional);
@@ -618,7 +619,7 @@
 
     async function refresh() {
         const tasks = [];
-        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') || can('accounting.exchange_rates.read') || can('accounting.exchange_rates.manage') || can('accounting.exchange_rates.approve'))
+        tasks.push((can('accounting.settings.read') || can('accounting.settings.manage') || can('accounting.approvals.rules.manage') )
             ? state.client.from('accounting_settings')
                 .select('functional_currency,timezone_name,fiscal_year_start_month,setup_completed_at,native_multicurrency_journals_enabled,journal_approval_threshold')
                 .eq('church_id', state.churchId).maybeSingle()
