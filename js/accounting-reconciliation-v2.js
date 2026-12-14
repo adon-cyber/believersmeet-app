@@ -316,6 +316,16 @@
         ['rc-account-panel', 'rc-import-panel', 'rc-create-panel'].forEach((id) => { if ($(id)) $(id).hidden = true; });
     }
 
+    function cashSubtotal(item, currency) {
+        const quantity = Number(item.quantity || 0);
+        if (!Number.isSafeInteger(quantity) || quantity < 0) return '—';
+        try {
+            return formatMoney(state.currencyMeta.multiplyAmount(item.denomination || '0', quantity, currency), currency);
+        } catch (_) {
+            return '—';
+        }
+    }
+
     function renderCashRows() {
         const body = $('rc-cash-rows');
         if (!body) return;
@@ -336,7 +346,7 @@
             <tr data-cash-index="${index}" class="border-t border-slate-800">
                 <td class="py-2"><input data-field="denomination" type="number" min="${step}" step="${step}" value="${escapeHtml(item.denomination)}" class="w-32 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
                 <td><input data-field="quantity" type="number" min="0" step="1" value="${escapeHtml(item.quantity)}" class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-white" /></td>
-                <td class="text-right tabular-nums text-slate-300">${formatMoney(state.currencyMeta.multiplyAmount(item.denomination || '0', Number(item.quantity) || 0, code), code)}</td>
+                <td class="text-right tabular-nums text-slate-300">${cashSubtotal(item, code)}</td>
                 <td class="text-right"><button type="button" data-action="remove-denomination" class="rounded px-2 py-1 text-xs text-rose-300 hover:bg-rose-950/30">Remove</button></td>
             </tr>`).join('');
         updateCashTotal();
