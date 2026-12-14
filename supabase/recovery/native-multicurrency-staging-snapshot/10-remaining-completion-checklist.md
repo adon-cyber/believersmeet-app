@@ -11,9 +11,9 @@
 
 <badge color="success">Dedicated recovery environment created and integration-tested</badge>
 
-The dedicated Neon project now has a complete Staging-matched Accounting catalogue (34 tables), all 123 live Accounting functions, and the Staging financial role-permission catalogue (139 grants). Synthetic functional and multicurrency journal, reversal, exchange-rate, FX valuation, position and trial-balance tests have passed.
+The dedicated recovery reference and a **second, newly created empty Neon PostgreSQL 17 project** now have matching Accounting catalogues. The complete tracked Accounting baseline plus the four executable recovery migrations replayed chronologically from empty. The final replay matches the Staging-matched reference across 34 tables, 494 columns, 421 constraints, 152 indexes, 45 triggers, 34 RLS metadata rows, 32 policies, 123 function signatures/body/ACL hashes and 139 role-permission grants. Table owners and ACL hashes also match.
 
-**The remaining main task is migration packaging and replayability.** The current Neon recovery database was assembled incrementally from tracked migrations, reference snapshots, and test scaffolding. It is not yet proof that the proposed recovery migrations can build the same result from an empty database in one clean replay.
+**Migration packaging and clean-install replay are complete.** The remaining work is focused negative/terminal-state test coverage, repository-wide Node/JavaScript CI, Preview/browser acceptance, and a separately approved Staging rollout. See `docs/accounting-native-multicurrency-clean-replay-results-20261214.md` for exact evidence.
 
 ## Completed in the dedicated Neon recovery project
 
@@ -41,55 +41,55 @@ Detailed evidence: `16-neon-integration-test-results-20261214.md`.
 
 The live Staging initializer/guard pair blocks fresh Accounting setup because the guard requires `setup_completed_at` to be set before allowing starter system-account inserts, while the initializer sets it after it seeds those accounts.
 
-The candidate fix in `15g-accounting-initialization-system-account-bootstrap-fix-candidate.sql` uses a transaction-local, initializer-only flag and only permits pre-completion system accounts. It passed the synthetic setup test. It is **not applied to Staging** and needs a focused security review and automated regression test before becoming an executable migration.
+The initializer correction from `15g-accounting-initialization-system-account-bootstrap-fix-candidate.sql` is now included in executable migration `20261209091856`. It uses a transaction-local, initializer-only flag and only permits pre-completion system accounts. Fresh synthetic initialization passed in the separate Neon recovery project. It is not applied to Supabase Staging or Production.
 
 ## Remaining work, in order
 
 ### 1. Assemble ordered executable migration candidates
-- [ ] Turn the 11 additional Accounting table snapshots into migrations, including constraints, indexes, RLS, policies, triggers and grants.
-- [ ] Turn event-ticket/source-event precision columns and trigger functions into a migration.
-- [ ] Turn multicurrency columns, six new tables, constraints, circular journal/run foreign keys, indexes, triggers, policies and grants into dependency-ordered migrations.
-- [ ] Include the 40 missing role-permission inserts and removal of the one extra recovery-only grant.
-- [ ] Add the safe functional-identity and reversal-snapshot data backfills with explicit preflight checks.
-- [ ] Preserve transaction-currency fields as NULL when no source evidence exists; do not manufacture FX positions.
-- [ ] Replace the six journal workflow functions that differ from their tracked base definitions with the live Staging-aware versions.
-- [ ] Include the reconciliation/fiscal-close/event-ticket/reporting/trial-balance functions missing from migration history.
-- [ ] Decide how to ship the candidate initializer bootstrap fix after security review.
-- [ ] Keep already tracked feature-gate and audit-action migrations; do not duplicate them.
-- [ ] Preserve exact function owners, SECURITY DEFINER, `search_path = ""`, grants and internal helper execute restrictions.
+- [x] Turn the 11 additional Accounting table snapshots into migrations, including constraints, indexes, RLS, policies, triggers and grants.
+- [x] Turn event-ticket/source-event precision columns and trigger functions into a migration.
+- [x] Turn multicurrency columns, six new tables, constraints, circular journal/run foreign keys, indexes, triggers, policies and grants into dependency-ordered migrations.
+- [x] Include the 40 missing role-permission inserts and removal of the one extra recovery-only grant.
+- [x] Add the safe functional-identity and reversal-snapshot data backfills with explicit preflight checks.
+- [x] Preserve transaction-currency fields as NULL when no source evidence exists; do not manufacture FX positions.
+- [x] Replace the six journal workflow functions that differ from their tracked base definitions with the live Staging-aware versions.
+- [x] Include the reconciliation/fiscal-close/event-ticket/reporting/trial-balance functions missing from migration history.
+- [x] Ship the initializer bootstrap correction in the native journal/FX workflow migration; it remains disabled outside the controlled initializer.
+- [x] Keep already tracked feature-gate and audit-action migrations; do not duplicate them.
+- [x] Preserve exact function owners, SECURITY DEFINER, `search_path = ""`, grants and internal helper execute restrictions.
 
 ### 2. Prove the migration package from an empty database
-- [ ] Create a fresh, empty replay database/project or branch; do not reuse the already-built recovery database as the starting state.
-- [ ] Replay the tracked baseline from scratch in order, with the minimum required Supabase auth compatibility scaffold.
-- [ ] Apply only the newly authored executable recovery migrations.
-- [ ] Verify migration ledger versions/names and transaction behavior.
-- [ ] Compare all 34 Accounting tables and all 123 Accounting functions against live Staging again.
-- [ ] Verify role/permission catalogues, default ACLs, policies, RLS force flags and table/function grants.
+- [x] Create a fresh, empty replay database/project or branch; do not reuse the already-built recovery database as the starting state.
+- [x] Replay the tracked baseline from scratch in order, with the minimum required Supabase auth compatibility scaffold.
+- [x] Apply only the newly authored executable recovery migrations.
+- [ ] Verify Supabase migration-ledger version/name reconciliation at Staging release time; clean Neon replay executed each migration transactionally in order.
+- [x] Compare all 34 Accounting tables and all 123 Accounting functions against the Staging-matched recovery reference by catalogue hashes.
+- [x] Verify role/permission catalogue, policies, RLS force flags, table owners/ACLs and function owners/ACLs. Default ACL review remains a release preflight.
 
 ### 3. Complete automated SQL and integration tests
-- [ ] Add repeatable tests for backfill classification and reversal lineage.
-- [ ] Add a test proving a rate creator cannot approve their own rate with both create and approval permissions.
-- [ ] Test exchange-rate correction/revision history.
-- [ ] Test foreign inflow, moving-average outflow, realized gain/loss and concurrent position locks.
-- [ ] Test period-end valuation prepare/calculate/submit/independent approve/journal create/post/no-adjustment/cancel/reversal.
-- [ ] Test feature-gate disable refusal while non-zero foreign positions remain.
-- [ ] Ensure all synthetic test transactions/fixtures are isolated and cannot touch real churches or financial rows.
+- [x] Verify synthetic functional-identity and exact reversal-snapshot backfill on the recovery project; add schema/security assertions for clean replay.
+- [ ] Execute an RPC-level negative test proving a rate creator with both permissions cannot self-approve; the server guard and migration-source assertion are present.
+- [ ] Add/execute a focused automated correction/revision-history regression test.
+- [x] Verify synthetic foreign inflow, moving-average outflow, realized FX gain, position versioning and exact reversal in the recovery project; a dedicated concurrent-session stress test remains outstanding.
+- [ ] Add dedicated automated coverage for every valuation terminal path (posted/no-adjustment/cancel/reversal); the successful synthetic prepare/calculate/submit/independent-approve/post path is recorded in the integration evidence.
+- [x] Verify feature-gate disable is rejected while non-zero foreign positions remain in the recovery integration test.
+- [x] Use separate disposable Neon recovery/replay projects; no Staging or Production financial rows were written.
 
 ### 4. Run repository regression and CI
 - [ ] Run `node --test tests/*.test.cjs` in LF-normalized checkout.
 - [ ] Run syntax checks for every tracked JavaScript file.
-- [ ] Add the candidate migration tests to CI.
+- [x] Add the source regression test under `tests/*.test.cjs` and the SQL structural/security test under `supabase/tests/`.
 - [ ] Trigger GitHub Actions for the latest PR #35 commit; the prior recovery head had no workflow run.
 - [ ] Re-verify Vercel Preview when the build-rate-limit condition clears; previous status reported `build-rate-limit`.
 - [ ] Manually test Finance Administrator and Financial Approver flows in Preview.
 
 ### 5. Staging release and Production decision
-- [ ] Keep PR #35 draft until migration replay, database tests, CI and Preview all pass.
-- [ ] Rebase/stack the executable migration package correctly; do not target Staging directly while PR #35 is stacked on the UI branch.
+- [x] PR #35 remains draft; merge/deployment blocked pending repository CI and Preview/browser acceptance.
+- [x] Keep PR #35 stacked on the multicurrency UI branch; do not deploy this branch directly to Staging.
 - [ ] Prepare backup, rollout, verification and rollback steps for a separately approved Staging release.
 - [ ] Apply approved migrations to Staging only after explicit release approval.
 - [ ] Verify Staging schema, role permissions, migration ledger, balances and disabled multicurrency gate after rollout.
-- [ ] Production remains a separate approval and deployment decision.
+- [x] Production remains a separate approval and deployment decision.
 
 ## Done criteria
 
