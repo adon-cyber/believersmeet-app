@@ -93,6 +93,16 @@ test('native journal and valuation workflows preserve server-side approvals and 
   assert.match(sql, /139|40/);
 });
 
+test('source-event currency precision and audit entity allow-list are recovered', () => {
+  const sql = read(migrations[6]);
+  assert.match(sql, /source_currency_minor_unit_exponent smallint/);
+  assert.match(sql, /accounting_source_events_currency_precision_guard_trg/);
+  assert.match(sql, /accounting_source_events_source_currency_catalog_fk/);
+  assert.match(sql, /accounting_source_events_event_ticket_chk/);
+  assert.match(sql, /accounting_audit_log_entity_chk/);
+  assert.match(sql, /Source-event precision backfill aborted/);
+});
+
 test('reconciliation and event ticket recovery contains multicurrency Trial Balance', () => {
   const sql = read(migrations[6]);
   for (const name of [
