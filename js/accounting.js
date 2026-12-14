@@ -134,6 +134,7 @@
         'accounting.funds.manage',
         'accounting.periods.read',
         'accounting.periods.manage',
+        'accounting.periods.reopen',
         'accounting.settings.read',
         'accounting.settings.manage',
         'accounting.journals.read',
@@ -159,6 +160,12 @@
         'accounting.budgets.approve',
         'accounting.departments.read',
         'accounting.departments.manage',
+        'accounting.approvals.rules.manage',
+        'accounting.fiscal_year.read',
+        'accounting.fiscal_year.configure',
+        'accounting.fiscal_year.prepare',
+        'accounting.fiscal_year.close',
+        'accounting.fx_accounts.manage',
         'accounting.audit.read'
     ]);
 
