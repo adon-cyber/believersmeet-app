@@ -198,3 +198,34 @@ Still required:
 The reference catalogue has now been converted into ordered executable migrations and replayed from an empty Neon PostgreSQL 17 project. The fresh replay matches the Staging-matched reference exactly: 34 tables, 494 columns, 421 constraints, 152 indexes, 45 triggers, 34 RLS metadata rows, 32 policies, 123 Accounting function signatures/body/ACL hashes and 139 role-permission grants. Details are in `docs/accounting-native-multicurrency-clean-replay-results-20261214.md`.
 
 The repository static workflow also passed on the final recovery head: tracked JavaScript syntax check and all 360 `tests/*.test.cjs` passed. The remaining focused runtime tests are concurrent-session FX position locking and the full set of valuation terminal paths (no-adjustment, cancel and reversal). Preview acceptance remains pending because the Vercel project deliberately skips branches matching `work/*`; its latest GitHub Vercel status also reports the build-rate limit.
+
+
+## 11. Focused negative and terminal-path regressions — 14 December 2026
+
+All additional runtime tests below used dedicated disposable child branches in Neon project `steep-river-41729874`. They did not write to Supabase Staging or Production.
+
+### Exchange-rate revision history
+
+- A synthetic draft USD/UGX rate was amended by its creator before approval; the edit audit event was written.
+- A separate Financial Approver approved the rate.
+- The creator appended a correction as revision 2; revision 1 remained unchanged and approved.
+- A second correction attempt from the old parent was rejected with the expected unique-revision conflict.
+- The separate approver approved revision 2. Both revisions retained correct `supersedes_rate_id`, `revision_no`, approval actor and five audit events.
+
+### Valuation terminal paths
+
+- **No adjustment:** run revision 1 calculated with one item and total adjustment UGX0. It was submitted and independently approved, then completed through `accounting_complete_fx_valuation_no_adjustment`. Status became `no_adjustment` and its audit event was recorded.
+- **Cancellation:** revision 2 calculated and was cancelled through `accounting_cancel_fx_valuation`. Status became `cancelled`, the item snapshot and cancellation timestamp remained, and the prior completed revision was not falsely marked superseded.
+- **Posted reversal:** revision 3 generated and posted a UGX9,900 FX revaluation journal. The first exact-reversal attempt exposed a constraint mismatch: the native amount check did not permit a zero-native `reversal_snapshot`, despite an existing trigger specifically guarding that scenario. The new executable migration `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` allows that zero-native state only when `reversal_of_line_id` is populated; the existing compatibility trigger verifies that the referenced original line is an FX revaluation and checks its snapshots. After applying the fix in the disposable test branch, the reversal journal was created, independently approved and posted. The valuation run and original journal became `reversed`, the reversal journal became `posted`, one reversal audit event was written, and the FX position returned to USD100 / UGX380,100 (version 3).
+
+### Concurrent FX position posting
+
+Two approved USD deposit journals were prepared against the same USD bank/fund position at position version 3, each with the same native/carrying snapshots. Their posts were submitted concurrently from independent Neon transactions while a test-only delay trigger held the first position update. Exactly one journal posted; the other was rejected with SQLSTATE `40001` by `accounting_assert_journal_native_snapshots`. The position advanced once to USD110 / UGX418,110 (version 4). The second journal remained approved and no double movement occurred. The test-only delay trigger was confined to the disposable concurrency branch.
+
+### Follow-up migration verification
+
+The new reversal-constraint migration was applied to a child branch of the clean PostgreSQL 17 replay. The final structural/security SQL test passed after `SET ROLE postgres`. Catalogue counts remained 34 Accounting tables, 421 constraints, 45 triggers, 123 functions and 139 role-permission grants. The sole intentional catalogue-definition delta from the Staging-matched reference is the updated native-amount check constraint; the other 420 constraint definitions remain unchanged. The revised test now asserts that the constraint allowance is coupled to the existing original-line FX-revaluation trigger guard.
+
+## 12. Updated release status
+
+The focused runtime database tests are no longer outstanding. The remaining external release gates are final CI confirmation on the latest PR head, an eligible Vercel Preview deployment, browser acceptance of the Finance Administrator and Financial Approver flows, and a separately approved Staging rollout. PR #35 remains draft. Supabase Staging received no migration/data writes, and Supabase Production was not accessed or changed.
