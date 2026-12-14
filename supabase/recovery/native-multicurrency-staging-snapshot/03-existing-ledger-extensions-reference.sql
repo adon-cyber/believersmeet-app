@@ -317,3 +317,28 @@ CREATE TRIGGER accounting_journals_fx_valuation_status_sync_trg
 --
 -- E. Run all constraints and trigger creation only after their referenced
 --    tables, helper functions, functions and supporting keys are in place.
+
+
+-- ---------------------------------------------------------------------------
+-- 6. Observed existing accounting_journals source-type constraint
+-- ---------------------------------------------------------------------------
+-- The live Staging constraint named accounting_journals_event_ticket_source_type_chk
+-- currently permits all of the following values. This constraint is shared
+-- with the event-ticket workflow and must be compared with the tracked
+-- event-ticket migration before it is recreated or altered in an executable
+-- migration. Do not drop/re-add it without reviewing that dependency.
+--
+-- CHECK (source_type IN (
+--   'manual',
+--   'pesapal_payment',
+--   'pesapal_reversal',
+--   'manual_reversal',
+--   'fx_valuation',
+--   'event_ticket_payment',
+--   'event_ticket_revenue'
+-- ))
+--
+-- Other existing final checks remain:
+--   accounting_journals_currency_chk: functional_currency IN ('UGX','USD')
+--   accounting_journals_totals_currency_precision_chk: UGX zero decimals,
+--     USD two decimals.
