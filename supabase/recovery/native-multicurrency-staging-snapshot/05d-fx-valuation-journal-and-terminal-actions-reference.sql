@@ -41,7 +41,7 @@ BEGIN
  VALUES(v_run.church_id,v_actor,'fx_valuation_cancelled','fx_valuation_run',p_run_id,'Unposted FX valuation run cancelled.',pg_catalog.jsonb_build_object('reason',pg_catalog.btrim(p_reason),'journal_id',v_run.generated_journal_id));
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_cancel_fx_valuation(uuid, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_cancel_fx_valuation(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
@@ -93,7 +93,7 @@ BEGIN
    pg_catalog.jsonb_build_object('item_count',(SELECT count(*) FROM public.accounting_fx_valuation_items i WHERE i.church_id=v_run.church_id AND i.valuation_run_id=p_run_id)));
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_complete_fx_valuation_no_adjustment(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_complete_fx_valuation_no_adjustment(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -197,7 +197,7 @@ BEGIN
  RETURN v_journal_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_create_fx_valuation_journal(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_create_fx_valuation_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
