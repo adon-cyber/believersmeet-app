@@ -313,7 +313,7 @@
         const currencyOptions = supported.map((row) => '<option value="' + escapeHtml(row.currency_code) + '"' + (enabledSet.has(row.currency_code) ? ' disabled' : '') + '>' + escapeHtml(row.currency_code + ' — ' + (row.currency_name || row.currency_code)) + (enabledSet.has(row.currency_code) ? ' (enabled)' : '') + '</option>').join('');
         const accountOptions = state.accounts.filter((a) => a.account_type === 'asset' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true)
             .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
-        const enabledOptions = state.enabledCurrencies.map((row) => '<option value="' + escapeHtml(row.currency_code) + '">' + escapeHtml(row.currency_code) + '</option>').join('');
+        const enabledOptions = state.enabledCurrencies.filter((row) => row.currency_code !== functional).map((row) => '<option value="' + escapeHtml(row.currency_code) + '">' + escapeHtml(row.currency_code) + '</option>').join('');
         const incomeOptions = state.accounts.filter((a) => a.account_type === 'income' && a.normal_balance === 'credit' && a.allow_direct_posting === true && a.is_active === true)
             .map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.account_code + ' · ' + a.account_name) + '</option>').join('');
         const expenseOptions = state.accounts.filter((a) => a.account_type === 'expense' && a.normal_balance === 'debit' && a.allow_direct_posting === true && a.is_active === true)
@@ -637,7 +637,7 @@
                 .select('id,period_code,period_name,period_type,start_date,end_date,status')
                 .eq('church_id', state.churchId).order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
-        tasks.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
+        tasks.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_currency_catalog')
                 .select('currency_code,currency_name,minor_unit_exponent')
                 .eq('is_current', true).eq('is_platform_supported', true)
