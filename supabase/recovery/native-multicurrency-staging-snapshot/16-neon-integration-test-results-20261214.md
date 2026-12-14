@@ -158,7 +158,9 @@ A negative test attempted to disable the feature gate while those foreign balanc
 `Native multicurrency cannot be disabled while foreign-currency balances or unfinished valuations remain.`
 The gate remained enabled in the synthetic Neon church.
 
-The exchange-rate create/independent-approval path was exercised. The explicit self-approval guard is present in the recovered RPC definition; a separate self-approval negative RPC test was not completed because the test user could not be assigned an additional financial role through the role-assignment control. No permission bypass was used.
+The exchange-rate create/independent-approval path was exercised.
+
+**Self-approval negative RPC test — passed separately:** in a new disposable Neon branch (`bm-rate-self-approval-negative-test-20261214`), one synthetic user was assigned both `accounting.exchange_rates.manage` and `accounting.exchange_rates.approve`. That same user created a draft USD/UGX exchange rate and called the actual `accounting_approve_exchange_rate(uuid)` RPC. The RPC rejected it with the expected `The creator cannot approve their own exchange rate.` error, and the rate remained `draft` with no approval actor/time. This test used synthetic users/church/rate rows only; no permission bypass, Staging data or Production data was used.
 
 ## 7. Trial balance
 
@@ -190,3 +192,9 @@ Still required:
 - Supabase Staging received read-only SELECT/catalogue queries only.
 - Supabase Production was not accessed or changed.
 - No merge or deployment was performed.
+
+## 10. Final executable recovery and clean replay update
+
+The reference catalogue has now been converted into ordered executable migrations and replayed from an empty Neon PostgreSQL 17 project. The fresh replay matches the Staging-matched reference exactly: 34 tables, 494 columns, 421 constraints, 152 indexes, 45 triggers, 34 RLS metadata rows, 32 policies, 123 Accounting function signatures/body/ACL hashes and 139 role-permission grants. Details are in `docs/accounting-native-multicurrency-clean-replay-results-20261214.md`.
+
+The repository static workflow also passed on the final recovery head: tracked JavaScript syntax check and all 360 `tests/*.test.cjs` passed. The remaining focused runtime tests are concurrent-session FX position locking and the full set of valuation terminal paths (no-adjustment, cancel and reversal). Preview acceptance remains pending because the Vercel project deliberately skips branches matching `work/*`; its latest GitHub Vercel status also reports the build-rate limit.
