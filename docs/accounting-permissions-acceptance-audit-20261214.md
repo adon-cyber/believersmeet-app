@@ -97,12 +97,12 @@ The Finance Administrator description still said it managed financial roles even
 
 The role catalogue grants `accounting.periods.reopen` to Financial Approver. The interface exposes the reopen action when that permission exists. Confirm whether this role should be able to reopen a closed period, or whether that action belongs exclusively to Finance Administrator / a dedicated financial controller. Test that reopening remains reasoned, audited, ordered and independently authorized regardless of the decision.
 
-### BM-ACCT-PERM-004 — Permission state is loaded at page initialization
+### BM-ACCT-PERM-004 — Permission state could remain stale in an open session
 
 **Severity:** Medium  
-**Status:** Acceptance / UX follow-up.
+**Status:** Corrected on this branch; browser revocation test still pending.
 
-The dashboard obtains its permission map during authorization and passes it to the modules. Source inspection indicates the visible controls can remain based on that in-memory map until the page is reloaded or permissions are rechecked. The server-side RPCs are still the security authority and re-evaluate the requested permission; a stale button must not make an action succeed after revocation. Browser acceptance must revoke a role in a second session, verify that the first session receives a server denial, then confirm that a permission refresh/page reload removes the stale controls. Consider an explicit permission revalidation on refresh or session focus.
+Feature modules copy their permission snapshot during initialization, so a role revoked while the page remained open could leave stale controls visible until a reload. Database RPCs continued to reauthorize every financial action, so the stale UI did not itself grant access. The dashboard now rechecks the full permission map when the user presses Refresh and when the browser tab becomes visible again. If any permission changed, it reloads the page so every module initializes with the new server-authorized map. If verification fails, the dashboard hides its content and fails closed. Browser acceptance must still revoke a role in a second session and prove the stale controls disappear on tab return or Refresh.
 
 ### BM-ACCT-PERM-006 — Dashboard did not request all permissions used by Accounting modules
 
@@ -166,8 +166,8 @@ A role catalogue query after the metadata migration showed Finance Administrator
 ## 9. Current branch changes
 
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
-- `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map, restoring authorized administration controls.
+- `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 13 source-contract and syntax tests covering permission boundaries, all module permission literals in the dashboard permission map, maker-checker workflows, role-description consistency and period controls.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 14 source-contract and syntax tests covering permission boundaries, module-to-dashboard permission completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
