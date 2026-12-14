@@ -117,3 +117,16 @@ The current live `accounting_audit_log_action_chk` value list also matches all
 The migration ledger version/name mismatch remains a separate open bookkeeping
 item (ledger version `20261214082803`, checked-in filename version
 `20261214113000`).
+
+
+## Read-only Neon validation findings
+
+Your existing Neon `bm-multicurrency-recovery-compile3-20261214` branch exactly matches the live Staging catalogue for all six new native multicurrency tables (columns/defaults/nullability, constraints, indexes, triggers, forced RLS and policies). Normalized function-body hashes also match for 28 important currency/FX/valuation/journal guard and workflow functions.
+
+The compile3 branch is **not** a complete Staging clone. It is missing `accounting_submit_journal`, `accounting_approve_journal`, and `accounting_update_draft_journal`; and its four existing accounting tables differ in columns, defaults, nullability, constraints/indexes/triggers and RLS/policies. See `07-existing-neon-test-branch-assessment.md` for details.
+
+The separate `bm-multicurrency-backfill-test-20261214` branch contains a small legacy accounting fixture, but it is not a full Staging baseline. Its `journal_lines.fund_id` is nullable whereas Staging has it NOT NULL, and several journal/settings defaults differ. Use it only for limited reasoning about identity backfills.
+
+## Live Staging backfill evidence
+
+Staging currently has 74 UGX accounts, 20 journal lines (18 functional identity and 2 reversal snapshots), no native FX positions or valuation runs, no foreign-currency account balances, and no non-null transaction-currency journal lines. Current functional-identity lines reconcile exactly to the legacy debit/credit values, use 1:1 identity conversion and have an effective date equal to the journal date. Full details and candidate treatment are documented in `08-staging-backfill-evidence-and-design.md`.
