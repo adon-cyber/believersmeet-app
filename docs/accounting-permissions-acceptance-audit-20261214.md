@@ -9,7 +9,7 @@
 
 The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
 
-**Latest CI evidence:** GitHub Actions run #834 (push) and #835 (pull request) on head `61a3bfda9f8f3c902f8b16ade8979a97326e3fce` both passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **382/382 (0 failed)** in both runs, including all 15 Accounting acceptance checks.
+**Latest CI evidence:** GitHub Actions run #840 (push) and #841 (pull request) on head `7a2a604cf82ac5e6fd3049de6dc816c23e066beb` both passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **382/382 (0 failed)** in both runs, including all 15 Accounting acceptance checks.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated both active role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -187,7 +187,7 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 
 ## 8. Required evidence before Staging rollout
 
-- GitHub Actions runs #830 (push) and #831 (pull request) passed JavaScript syntax and the full repository test suite: 382/382 each.
+- GitHub Actions runs #840 (push) and #841 (pull request) passed JavaScript syntax and the full repository test suite: 382/382 each.
 - Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
 - Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
 - Runtime positive cases confirmed an independent reviewer can approve, return and reject.
