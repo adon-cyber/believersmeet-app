@@ -10,6 +10,7 @@ on:
     branches:
       - staging
       - work/accounting-multicurrency-setup-ui-20261214
+      - work/accounting-multicurrency-source-recovery-20261214
 
 permissions:
   contents: read
