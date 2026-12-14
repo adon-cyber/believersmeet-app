@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - staging
+      - work/accounting-multicurrency-setup-ui-20261214
 
 permissions:
   contents: read
