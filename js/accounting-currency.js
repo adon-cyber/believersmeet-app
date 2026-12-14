@@ -124,7 +124,15 @@
             const raw = String(value ?? '0').trim();
             const match = /^(-?)(0|[1-9]\d*)(?:\.(\d+))?$/.exec(raw);
             const excess = match ? (match[3] || '').slice(precision) : '';
-            if (!match || /[1-9]/.test(excess)) return '—';
+            if (!match || /[1-9]/.test(excess)) {
+                const approximate = Number(value ?? 0);
+                return Number.isFinite(approximate)
+                    ? new Intl.NumberFormat(undefined, {
+                        style: 'currency', currency: normalized,
+                        minimumFractionDigits: precision, maximumFractionDigits: precision
+                    }).format(approximate)
+                    : '—';
+            }
 
             const negative = match[1] === '-';
             const wholeText = match[2];
