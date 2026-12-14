@@ -197,6 +197,8 @@ The live Staging role catalogue matches the isolated Neon role totals: Finance A
 
 **Role descriptions are also stale in Staging.** Accountant still describes supplier-bill management, and Financial Approver still describes expense and supplier-bill approvals as active responsibilities. The metadata-only `20261214201500_accounting_financial_role_descriptions.sql` has passed canonical Neon replay but has not been applied to Staging.
 
+**The stacked FX reversal correction is also pending.** Staging has the expected `accounting_journal_lines_10_native_compat_trg` and its function already validates a zero-native `reversal_snapshot` against an original `fx_revaluation` line, but its `accounting_journal_lines_account_native_amount_chk` constraint still permits zero native movement only for `fx_revaluation`, not for `reversal_snapshot`. The parent source-recovery migration `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` is therefore needed before accepting FX valuation reversal behavior on Staging. Its preflight prerequisites (constraint and compatibility trigger) are present, but no migration was run during this inspection.
+
 **Migration-history reconciliation is required before any Staging apply.** Staging records 93 migrations. Some local migration filenames are not recorded under the same version/name even though corresponding objects already exist (for example, the Church Admin financial-role management predicate and related RPCs exist although the local migration filename is absent from the recorded list). The native-multicurrency audit-actions migration is recorded under a different version value than the current local filename. Do not replay missing migration files blindly; reconcile the live catalog with the Staging migration ledger and the reviewed migration source first.
 
 The existing `accounting_reopen_period` RPC was verified in Staging with its 10–500 character reason check, actor/closer separation, reverse-chronological constraint, prepared/closed fiscal-year-close protections and audit event including the reason. Its two authorised role grants are present. No data, migration, role assignment, function, policy or deployment was changed by this inspection.
@@ -209,7 +211,7 @@ The Supabase Security Advisor reports authenticated-executable `SECURITY DEFINER
 - Runtime positive cases confirmed an independent reviewer can approve, return and reject.
 - Browser evidence still needs to cover each role on desktop and mobile, including disabled/hidden actions, approval queues, no-access states and role revocation; Vercel eligible Preview remains blocked by the build-rate limit and ignored branch rule.
 - Church isolation still needs verification with at least two disposable approved churches.
-- Apply the budget creator/submitter trigger guard and metadata-only role-description migration to Staging only after explicit rollout approval and migration-ledger reconciliation.
+- Apply the parent FX reversal snapshot constraint fix, budget creator/submitter trigger guard and metadata-only role-description migration to Staging only after explicit rollout approval and migration-ledger reconciliation.
 - Financial Approver period reopening is approved alongside Finance Administrator; the role grant is unchanged and has a regression assertion. Browser verification remains open.
 - Backup, migration rollout, post-deploy verification and rollback steps are reviewed before a separately approved Staging rollout.
 
