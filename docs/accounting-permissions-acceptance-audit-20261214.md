@@ -3,11 +3,15 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source-level review underway; Preview/browser and disposable-database acceptance remain open.
+**Status:** Source audit and GitHub CI pass; disposable-child behavior test passes with owner substitution; canonical migration replay and Preview/browser acceptance remain open.
 
 ## 1. Scope and safety
 
-**Latest CI evidence:** GitHub Actions run #769 on head `6a7f08c006465bdac6f3d92fbcefa0d72f50a211` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new acceptance checks.
+**Latest CI evidence:** GitHub Actions run #769 on head `6a7f08c006465bdac6f3d92fbcefa0d72f50a211` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new acceptance checks. A subsequent documentation-only head commit was also checked by GitHub Actions run #770 (push), with the same **379/379** result.
+
+**Disposable database behavior test:** A child branch `bm-permissions-audit-acceptance-20261214` was created from the separate Neon clean replay branch. A test-only copy of both migration files was applied there with only the execution-role preflight/owner target adapted from `postgres` to `neondb_owner` (the committed migration files were not changed). The trigger behavior test then confirmed that creator and submitter were each denied for `approved`, `returned` and `rejected` transitions, while an independent reviewer completed all three transitions. Synthetic auth users, church and budgets were removed within the test block. Follow-up inspection confirmed the child has the guard function/trigger and corrected role description, zero synthetic test rows remain, and the parent `bm-accounting-final-replay` still has no guard function/trigger or role-description change.
+
+**Replay limitation:** This is behavioral validation of the guard logic on a disposable child, not canonical migration replay. The migrations deliberately require execution as `postgres`; the connected Neon execution role is `neondb_owner`, and the Neon connector cannot authenticate as the existing `postgres` role because its password is unavailable. A canonical PostgreSQL replay under the required migration owner remains a gate before rollout.
 
 This audit checks the relationship between the financial role catalogue, church-scoped permission evaluation, page/workspace visibility, workflow action guards and the database RPCs that enforce financial transitions.
 
@@ -65,7 +69,7 @@ The table below summarizes the current migration-defined role grants. It is a so
 ### BM-ACCT-PERM-001 — Budget creator could be bypassed by an alternate submitter
 
 **Severity:** High  
-**Status:** Corrective change added on this branch; CI and disposable replay pending.
+**Status:** Corrective change added on this branch; source CI and disposable-child behavior test passed. Canonical `postgres`-owner replay remains pending.
 
 The previous budget approval function compared the reviewer with `submitted_by` but did not compare the reviewer with `created_by`. The UI made the same submitter-only comparison. A second user with submit permission could therefore submit a budget created by a user who also held approval permission, allowing the original creator to approve or return/reject their own work.
 
