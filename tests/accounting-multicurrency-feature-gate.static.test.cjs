@@ -63,3 +63,15 @@ test('Accounting Settings displays readiness and uses audited RPC, never direct 
     assert.match(controller, /data-native-multicurrency-form/);
     assert.doesNotMatch(controller, /\.from\(['"]accounting_settings['"]\)[\s\S]{0,300}\.update\(/);
 });
+
+
+const auditMigration = read('supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql');
+
+test('native multicurrency feature-gate audit actions are allowed by the Accounting audit constraint', () => {
+    assert.match(auditMigration, /DROP CONSTRAINT IF EXISTS accounting_audit_log_action_chk/);
+    assert.match(auditMigration, /ADD CONSTRAINT accounting_audit_log_action_chk/);
+    assert.match(auditMigration, /'native_multicurrency_journals_enabled'::text/);
+    assert.match(auditMigration, /'native_multicurrency_journals_disabled'::text/);
+    assert.match(auditMigration, /'fx_valuation_reversed'::text/);
+    assert.match(auditMigration, /'fiscal_year_closed'::text/);
+});
