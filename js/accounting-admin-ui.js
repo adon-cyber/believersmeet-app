@@ -1040,11 +1040,35 @@
             else if (form.matches('[data-initialize-form]')) { event.preventDefault(); await runForm(form, 'initialize'); }
             else if (form.matches('[data-timezone-form]')) { event.preventDefault(); await runForm(form, 'timezone'); }
             else if (form.matches('[data-native-multicurrency-form]')) { event.preventDefault(); await runForm(form, 'native-multicurrency-gate'); }
+            else if (form.matches('[data-enable-currency-form]')) { event.preventDefault(); await runForm(form, 'enable-currency'); }
+            else if (form.matches('[data-monetary-account-form]')) { event.preventDefault(); await runForm(form, 'monetary-account'); }
+            else if (form.matches('[data-fx-mapping-form]')) { event.preventDefault(); await runForm(form, 'fx-mapping'); }
+            else if (form.matches('[data-fx-rate-form]')) { event.preventDefault(); await runForm(form, 'fx-rate'); }
             else if (form.matches('[data-approval-threshold-form]')) { event.preventDefault(); await runForm(form, 'approval-threshold'); }
             else if (form.matches('[data-fund-mapping-form]')) { event.preventDefault(); await runForm(form, 'fund-mapping'); }
             else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }
         });
         host.addEventListener('click', async (event) => {
+            const approveButton = event.target.closest('button[data-approve-rate]');
+            if (approveButton) {
+                if (state.busy) return;
+                const rate = state.exchangeRates.find((item) => item.id === approveButton.dataset.approveRate);
+                if (!can('accounting.exchange_rates.approve') || !rate || rate.status !== 'draft' || rate.created_by === state.user?.id) {
+                    message('Only a different authorized approver can approve this draft exchange rate.', 'error');
+                    return;
+                }
+                if (!window.confirm('Approve the documented ' + rate.base_currency + ' to ' + rate.quote_currency + ' rate effective ' + rate.effective_date + '? This approval is recorded in the audit log.')) return;
+                setBusy(true);
+                try {
+                    const result = await state.client.rpc('accounting_approve_exchange_rate', { p_rate_id: rate.id });
+                    if (result.error) throw result.error;
+                    await refresh();
+                    message('Exchange rate independently approved and audited.', 'success');
+                } catch (error) {
+                    message(error.message || 'Exchange rate approval failed.', 'error');
+                } finally { setBusy(false); }
+                return;
+            }
             const closeButton = event.target.closest('button[data-fiscal-year-action="finalize"]');
             if (closeButton) {
                 try { await handleFiscalYearFinalize(closeButton); }
