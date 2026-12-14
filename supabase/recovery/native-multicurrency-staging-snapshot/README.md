@@ -9,7 +9,18 @@
 
 Every SQL file in this directory is a **reference snapshot**, not a migration. The files preserve the inspected final Staging schema/function state. They are not safe to execute against Staging or Production and must not be copied into executable migrations without completing the checks below.
 
-The original source migration, ordering and backfill assumptions have not yet been recovered. The CLI schema dump was blocked because Docker/Podman is not installed; live catalogue queries were used instead.
+The original historical migration names/timestamps and exact original backfill script were not recoverable. The reviewed executable reconstruction is now available in `supabase/migrations/` and has been replayed in chronological order on a new empty Neon PostgreSQL 17 project. See `docs/accounting-native-multicurrency-clean-replay-results-20261214.md` for the replay and exact catalogue-hash comparison. The files in this directory remain reference evidence only.
+
+
+## Executable reconstruction now available
+
+The timestamped migrations that reconstruct these objects are:
+- `20261209091853_accounting_recovered_support_foundation.sql`
+- `20261209091854_accounting_native_multicurrency_foundation.sql`
+- `20261209091856_accounting_native_journal_and_fx_workflows.sql`
+- `20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql`
+
+They are ordered around the tracked checkout-readiness, threshold-precision, feature-gate and audit-action migrations. Do not execute any reference file in this folder. The executable package and current release gates are documented in the clean replay report above.
 
 ## Files
 
