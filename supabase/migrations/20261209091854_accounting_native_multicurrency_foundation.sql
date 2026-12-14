@@ -410,7 +410,7 @@ ALTER TABLE public.accounting_journal_lines
 CREATE TEMP TABLE _bm_native_reversal_backfill_map ON COMMIT DROP AS
 SELECT reversal_line.id AS reversal_line_id,
        pg_catalog.count(original_line.id)::integer AS match_count,
-       pg_catalog.min(original_line.id) AS original_line_id
+       (pg_catalog.array_agg(original_line.id ORDER BY original_line.id))[1] AS original_line_id
 FROM public.accounting_journal_lines reversal_line
 JOIN public.accounting_journals reversal_journal
   ON reversal_journal.church_id=reversal_line.church_id
