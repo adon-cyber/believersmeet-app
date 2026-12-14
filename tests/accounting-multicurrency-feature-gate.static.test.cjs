@@ -82,6 +82,7 @@ test('guided multicurrency setup uses the existing permission-checked RPC workfl
         'accounting.currencies.manage',
         'accounting.accounts.currency.manage',
         'accounting.fx_accounts.manage',
+        'accounting.exchange_rates.read',
         'accounting.exchange_rates.manage',
         'accounting.exchange_rates.approve'
     ]) assert.ok(controller.includes(permission), 'Missing permission: ' + permission);
@@ -104,4 +105,11 @@ test('native currency setup enforces eligibility in the UI and keeps exchange-ra
     assert.match(controller, /rate\.created_by === state\.user\?\.id/);
     assert.match(controller, /no more than 12 decimal places/);
     assert.match(controller, /accounting_get_native_multicurrency_readiness/);
+});
+
+test('financial approvers can load the rate queue without Finance Administrator settings access', () => {
+    assert.match(controller, /if \(\(!state\.settings \|\| !state\.settings\.setup_completed_at\) && !can\('accounting\.exchange_rates\.read'\)\) return ''/);
+    assert.match(controller, /accounting_exchange_rates'[\s\S]*?accounting\.exchange_rates\.read/);
+    assert.match(controller, /data-approve-rate/);
+    assert.match(controller, /accounting_approve_exchange_rate/);
 });
