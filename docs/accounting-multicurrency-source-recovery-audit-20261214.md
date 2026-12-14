@@ -210,3 +210,48 @@ The live inventory includes these multicurrency-related indexes on the four exte
 - `accounting_journals_one_fx_valuation_journal_uq`
 
 Other indexes on those tables are part of the pre-existing accounting foundation and must be left to their existing migrations.
+
+
+## Recovery branch and reference snapshot work completed
+
+The isolated branch `work/accounting-multicurrency-source-recovery-20261214` was created from `work/accounting-multicurrency-setup-ui-20261214`. It contains the audit and reference-only recovery materials under:
+
+`supabase/recovery/native-multicurrency-staging-snapshot/`
+
+The directory now includes:
+- Reference DDL for all six native multicurrency tables.
+- Reference DDL for the four extended accounting tables, with unresolved historical backfills deliberately excluded.
+- Exact live function definitions and observed owners/EXECUTE grants for currency enablement, monetary account setup, exchange-rate management, FX mappings/positions, native journal creation/submission/approval/posting/reversal, and period-end valuation.
+- A tracked-migration override comparison and dependency/security README.
+
+### Tracked function override comparison
+
+The following six functions in the tracked `20261121100000_accounting_double_entry_journals.sql` migration have different live Staging function bodies:
+
+- `accounting_replace_journal_lines`
+- `accounting_submit_journal`
+- `accounting_approve_journal`
+- `accounting_post_journal`
+- `accounting_reverse_journal`
+- `accounting_update_draft_journal`
+
+The comparison normalized whitespace and compared the text inside the PL/pgSQL function body delimiters. The tracked `accounting_create_journal` body matches the live Staging definition.
+
+### Existing tracked migrations verified against Staging
+
+- `accounting_get_native_multicurrency_readiness` matches the tracked feature-gate migration body.
+- `accounting_set_native_multicurrency_journals_enabled` matches the tracked feature-gate migration body.
+- `accounting_audit_log_action_chk` in Staging has the same 71 action values, in the same order, as the checked-in audit-actions migration.
+
+This means the tracked feature-gate and audit-action source should remain intact and must not be duplicated in the missing foundation recovery.
+
+### Outstanding release blockers
+
+1. Historical data backfills for `accounting_accounts.currency_code` and native/transaction journal snapshots remain unverified.
+2. Existing foreign-currency journal history must be checked before any position-ledger backfill is designed.
+3. Candidate recovery files still need to be applied to a disposable clean database built from the tracked baseline and compared to this reference; they have not been tested as executable migrations.
+4. The migration ledger's audit-action version/name mismatch remains open: live version `20261214082803`, checked-in file version `20261214113000`.
+
+### Branch activity status
+
+Only the new isolated remote recovery branch received the audit and reference snapshot files. No local worktree or existing user branch was modified. There is not yet a PR, merge, deployment or executable recovery migration.
