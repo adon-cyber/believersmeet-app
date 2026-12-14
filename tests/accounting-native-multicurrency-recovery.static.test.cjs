@@ -150,9 +150,13 @@ test('Accounting frontend preserves exact decimal strings at monetary RPC bounda
   const journals = read('js/accounting-journals.js');
   const reconciliation = read('js/accounting-reconciliation-v2.js');
   const budgets = read('js/accounting-budgets.js');
+  const incomeStatement = read('js/accounting-income-expenditure.js');
+  const financialPosition = read('js/accounting-financial-position.js');
+  const fxValuation = read('js/accounting-fx-valuation.js');
 
   assert.match(currency, /function parseAmountText\(/);
   assert.match(currency, /function minorUnits\(/);
+  assert.match(currency, /function signedMinorUnits\(/);
   assert.match(currency, /function amountFromMinorUnits\(/);
   assert.match(currency, /NUMERIC\(20,4\)/);
 
@@ -165,4 +169,17 @@ test('Accounting frontend preserves exact decimal strings at monetary RPC bounda
   assert.match(reconciliation, /p_matched_amount: amount/);
 
   assert.match(budgets, /parseAmountText\(input\.value, state\.selectedBudget\.functional_currency/);
+  assert.match(budgets, /function budgetTotalForBudget\(/);
+  assert.match(budgets, /signedMinorUnits/);
+
+  assert.match(incomeStatement, /amountUnits\(row\.period_credits\) - amountUnits\(row\.period_debits\)/);
+  assert.match(incomeStatement, /totalIncomeUnits - totalExpenseUnits/);
+  assert.doesNotMatch(incomeStatement, /Number\(row\.period_(?:credits|debits)/);
+
+  assert.match(financialPosition, /amountUnits\(row\.closing_debit\)/);
+  assert.match(financialPosition, /differenceUnits === 0n/);
+  assert.doesNotMatch(financialPosition, /Number\(row\.closing_(?:debit|credit)/);
+
+  assert.match(fxValuation, /signedMinorUnits/);
+  assert.doesNotMatch(fxValuation, /Number\(item\.adjustment_amount/);
 });
