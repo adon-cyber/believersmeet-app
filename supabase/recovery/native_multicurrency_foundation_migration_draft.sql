@@ -512,7 +512,7 @@ BEGIN
           'revision_no',v_rate.revision_no,'supersedes_rate_id',v_rate.supersedes_rate_id)
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_approve_fx_valuation(p_run_id uuid)
  RETURNS void
@@ -537,7 +537,7 @@ BEGIN
  INSERT INTO public.accounting_audit_log(church_id,actor_user_id,action,entity_type,entity_id,description,metadata)
  VALUES(v_run.church_id,v_actor,'fx_valuation_approved','fx_valuation_run',p_run_id,'FX valuation independently approved.',pg_catalog.jsonb_build_object('prepared_by',v_run.prepared_by,'submitted_by',v_run.submitted_by,'approved_by',v_actor));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_calculate_fx_valuation(p_run_id uuid)
  RETURNS integer
@@ -629,7 +629,7 @@ BEGIN
    pg_catalog.jsonb_build_object('item_count',v_count,'valuation_date',v_run.valuation_date));
  RETURN v_count;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_cancel_fx_valuation(p_run_id uuid, p_reason text)
  RETURNS void
@@ -667,7 +667,7 @@ BEGIN
  INSERT INTO public.accounting_audit_log(church_id,actor_user_id,action,entity_type,entity_id,description,metadata)
  VALUES(v_run.church_id,v_actor,'fx_valuation_cancelled','fx_valuation_run',p_run_id,'Unposted FX valuation run cancelled.',pg_catalog.jsonb_build_object('reason',pg_catalog.btrim(p_reason),'journal_id',v_run.generated_journal_id));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_complete_fx_valuation_no_adjustment(p_run_id uuid)
  RETURNS void
@@ -711,7 +711,7 @@ BEGIN
    'Approved period-end valuation completed; no functional carrying-value adjustment was required.',
    pg_catalog.jsonb_build_object('item_count',(SELECT count(*) FROM public.accounting_fx_valuation_items i WHERE i.church_id=v_run.church_id AND i.valuation_run_id=p_run_id)));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text)
  RETURNS void
@@ -786,7 +786,7 @@ BEGIN
         );
     END IF;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text)
  RETURNS uuid
@@ -844,7 +844,7 @@ BEGIN
     );
     RETURN v_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text)
  RETURNS uuid
@@ -901,7 +901,7 @@ BEGIN
     );
     RETURN v_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_create_fx_valuation_journal(p_run_id uuid)
  RETURNS uuid
@@ -997,7 +997,7 @@ BEGIN
    pg_catalog.jsonb_build_object('journal_id',v_journal_id,'journal_number',v_journal_number,'line_count',v_line,'functional_total',v_total));
  RETURN v_journal_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text)
  RETURNS void
@@ -1046,7 +1046,7 @@ BEGIN
         pg_catalog.jsonb_build_object('currency_code',v_code,'reason',pg_catalog.btrim(p_reason))
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text)
  RETURNS void
@@ -1099,7 +1099,7 @@ BEGIN
         pg_catalog.jsonb_build_object('currency_code',v_code,'reason',pg_catalog.btrim(p_reason))
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_account_currency()
  RETURNS trigger
@@ -1161,7 +1161,7 @@ BEGIN
 
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_currency_disable_account_dependency()
  RETURNS trigger
@@ -1180,7 +1180,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_enabled_currency_settings()
  RETURNS trigger
@@ -1212,7 +1212,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_exchange_rate_mutation()
  RETURNS trigger
@@ -1306,7 +1306,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_account_config()
  RETURNS trigger
@@ -1363,7 +1363,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_position()
  RETURNS trigger
@@ -1397,7 +1397,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_valuation_item_mutation()
  RETURNS trigger
@@ -1419,7 +1419,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_valuation_run_mutation()
  RETURNS trigger
@@ -1434,7 +1434,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text)
  RETURNS uuid
@@ -1521,7 +1521,7 @@ BEGIN
 
     RETURN v_run_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_seed_initial_functional_currency()
  RETURNS trigger
@@ -1546,7 +1546,7 @@ BEGIN
     ) ON CONFLICT (church_id,currency_code) DO NOTHING;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_select_approved_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_on date, p_rate_type text)
  RETURNS TABLE(rate_id uuid, rate_value numeric, effective_date date, revision_no integer, rate_source text, approved_at timestamp with time zone)
@@ -1574,7 +1574,7 @@ AS $function$
        )
      ORDER BY er.effective_date DESC,er.revision_no DESC,er.approved_at DESC
      LIMIT 1;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_submit_fx_valuation(p_run_id uuid)
  RETURNS void
@@ -1598,7 +1598,7 @@ BEGIN
  INSERT INTO public.accounting_audit_log(church_id,actor_user_id,action,entity_type,entity_id,description,metadata)
  VALUES(v_run.church_id,v_actor,'fx_valuation_submitted','fx_valuation_run',p_run_id,'FX valuation submitted for independent approval.',pg_catalog.jsonb_build_object('revision',v_run.revision,'valuation_date',v_run.valuation_date));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_sync_fx_valuation_journal_status()
  RETURNS trigger
@@ -1654,7 +1654,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text)
  RETURNS void
@@ -1699,7 +1699,7 @@ BEGIN
         )
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text)
  RETURNS void
@@ -1768,7 +1768,7 @@ BEGIN
       );
     END IF;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_validate_fx_valuation_snapshot(p_run_id uuid)
  RETURNS void
@@ -1880,7 +1880,7 @@ BEGIN
  END LOOP;
  IF v_item_count=0 THEN RAISE EXCEPTION 'No non-zero foreign monetary account/fund balances were found for period-end valuation.' USING ERRCODE='23514'; END IF;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_approve_reconciliation_v2(p_reconciliation_id uuid)
  RETURNS void
@@ -1986,7 +1986,7 @@ BEGIN
         'native_opening_difference',v_open_native-v_statement_open,
         'native_closing_difference',v_close_native-v_statement_close));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_assert_journal_native_snapshots(p_journal_id uuid)
  RETURNS void
@@ -2377,7 +2377,7 @@ BEGIN
         END IF;
     END LOOP;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_assert_period_close_ready(p_church_id uuid, p_period_id uuid, p_period_start date, p_period_end date, p_functional_currency text, p_timezone_name text, p_excluded_journal_id uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -2456,7 +2456,7 @@ BEGIN
             USING ERRCODE = '23514';
     END IF;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text)
  RETURNS uuid
@@ -2539,7 +2539,7 @@ BEGIN
         'currency',v_currency,'functional_currency',v_functional,'display_name',pg_catalog.btrim(p_display_name)));
     RETURN v_new_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_journal_line_functional_compat()
  RETURNS trigger
@@ -2696,7 +2696,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_guard_journal_line_mutation()
  RETURNS trigger
@@ -2746,7 +2746,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb)
  RETURNS uuid
@@ -2959,7 +2959,7 @@ BEGIN
         'line_count',v_line_count,'opening_balance_native',p_opening_balance,'closing_balance_native',p_closing_balance));
     RETURN v_statement_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer DEFAULT 500, p_offset integer DEFAULT 0)
  RETURNS TABLE(journal_line_id uuid, journal_id uuid, journal_number text, journal_date date, journal_description text, line_number integer, line_description text, native_currency text, account_debit_amount numeric, account_credit_amount numeric, functional_currency text, debit_amount_functional numeric, credit_amount_functional numeric, movement_basis text, matched_amount_native numeric, remaining_amount_native numeric, candidate_total_count bigint)
@@ -3015,7 +3015,7 @@ BEGIN
      ORDER BY j.journal_date DESC,j.journal_number DESC,jl.line_number,jl.id
      LIMIT p_limit OFFSET p_offset;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric)
  RETURNS uuid
@@ -3126,7 +3126,7 @@ BEGIN
         'native_line_capacity',v_capacity));
     RETURN v_match_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_post_journal(p_journal_id uuid)
  RETURNS void
@@ -3437,7 +3437,7 @@ BEGIN
         )
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text)
  RETURNS uuid
@@ -3936,7 +3936,7 @@ BEGIN
 
     RETURN v_run_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_replace_journal_lines(p_church_id uuid, p_journal_id uuid, p_lines jsonb)
  RETURNS TABLE(total_debits numeric, total_credits numeric, line_count integer)
@@ -4306,7 +4306,7 @@ BEGIN
      WHERE church_id=p_church_id AND id=p_journal_id;
     RETURN QUERY SELECT v_total_debits,v_total_credits,v_count;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text)
  RETURNS uuid
@@ -4493,7 +4493,7 @@ BEGIN
     );
     RETURN v_reversal_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_submit_reconciliation_v2(p_reconciliation_id uuid)
  RETURNS void
@@ -4601,7 +4601,7 @@ BEGIN
         'ledger_closing_functional',v_close_functional,'signed_unmatched_native_movements',v_outstanding,
         'closing_native_difference',v_close_native-v_statement_close));
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text)
  RETURNS void
@@ -4644,7 +4644,7 @@ BEGIN
           'new_reporting_currency',v_code,'reason',pg_catalog.btrim(p_reason))
     );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_validate_journal_line_native_precision()
  RETURNS trigger
@@ -4674,7 +4674,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$function$
+$function$;
 ALTER FUNCTION public.accounting_approve_exchange_rate(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_approve_exchange_rate(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.accounting_approve_exchange_rate(uuid) TO authenticated;
