@@ -98,6 +98,9 @@ test('Financial Approver role description discloses the complete grant scope wit
     assert.match(migration, /role_code\s*=\s*'financial_approver'/);
     assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates/);
     assert.match(migration, /permission to reopen eligible closed accounting periods/);
+    assert.match(migration, /role_code\s*=\s*'finance_administrator'/);
+    assert.match(migration, /Leads the church Accounting function and manages financial configuration/);
+    assert.match(migration, /Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin/);
     assert.match(migration, /cannot assign or revoke financial staff roles/);
     assert.doesNotMatch(migration, /DELETE FROM public\.church_financial_role_permissions/i);
     assert.doesNotMatch(migration, /INSERT INTO public\.church_financial_role_permissions/i);
