@@ -5,6 +5,7 @@ on:
     branches:
       - staging
       - work/accounting-multicurrency-source-recovery-20261214
+      - work/accounting-permissions-acceptance-audit-20261214
   pull_request:
     branches:
       - staging
