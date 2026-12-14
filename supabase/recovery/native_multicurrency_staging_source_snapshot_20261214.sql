@@ -18,10 +18,12 @@
 --
 -- This was generated exclusively from read-only Staging catalog queries.
 
-SET search_path TO public, pg_catalog;
+SET search_path TO pg_catalog, public;
 
 -- ============================================================================
 -- A. SUPPORT TABLE DEFINITIONS (CURRENT STAGING SHAPE)
+-- Recovery ordering note: add/backfill the existing accounting_accounts currency columns
+-- and unique key before creating FX tables that reference (church_id,id,currency_code).
 -- ============================================================================
 
 -- Table: public.accounting_church_currencies; owner=postgres; RLS=true; FORCE RLS=true
@@ -145,46 +147,6 @@ CREATE INDEX accounting_fx_positions_church_fund_idx ON public.accounting_fx_acc
 ALTER TABLE public.accounting_fx_account_fund_positions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounting_fx_account_fund_positions FORCE ROW LEVEL SECURITY;
 
--- Table: public.accounting_fx_valuation_items; owner=postgres; RLS=true; FORCE RLS=true
-CREATE TABLE public.accounting_fx_valuation_items (
-    "id" uuid DEFAULT gen_random_uuid() NOT NULL,
-    "church_id" uuid NOT NULL,
-    "valuation_run_id" uuid NOT NULL,
-    "position_id" uuid NOT NULL,
-    "position_version_snapshot" bigint NOT NULL,
-    "ledger_account_id" uuid NOT NULL,
-    "fund_id" uuid NOT NULL,
-    "currency_code" text NOT NULL,
-    "native_balance" numeric(20,4) NOT NULL,
-    "functional_carrying_amount" numeric(20,4) NOT NULL,
-    "unrealized_gain_account_id" uuid NOT NULL,
-    "unrealized_loss_account_id" uuid NOT NULL,
-    "closing_rate_id" uuid NOT NULL,
-    "closing_rate_snapshot" numeric(28,12) NOT NULL,
-    "closing_rate_effective_date" date NOT NULL,
-    "target_functional_amount" numeric(20,4) NOT NULL,
-    "adjustment_amount" numeric(20,4) NOT NULL,
-    "generated_journal_line_id" uuid,
-    "created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT "accounting_fx_valuation_items_amounts_chk" CHECK (((target_functional_amount >= (0)::numeric) AND ((target_functional_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND ((adjustment_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
-    CONSTRAINT "accounting_fx_valuation_items_carrying_chk" CHECK (((functional_carrying_amount >= (0)::numeric) AND ((functional_carrying_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
-    CONSTRAINT "accounting_fx_valuation_items_church_id_uq" UNIQUE (church_id, id),
-    CONSTRAINT "accounting_fx_valuation_items_generated_line_fk" FOREIGN KEY (church_id, generated_journal_line_id) REFERENCES accounting_journal_lines(church_id, id) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_native_chk" CHECK (((native_balance > (0)::numeric) AND ((native_balance)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
-    CONSTRAINT "accounting_fx_valuation_items_pkey" PRIMARY KEY (id),
-    CONSTRAINT "accounting_fx_valuation_items_position_fk" FOREIGN KEY (church_id, position_id, ledger_account_id, fund_id, currency_code) REFERENCES accounting_fx_account_fund_positions(church_id, id, ledger_account_id, fund_id, currency_code) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_rate_chk" CHECK (((closing_rate_snapshot > (0)::numeric) AND ((closing_rate_snapshot)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
-    CONSTRAINT "accounting_fx_valuation_items_rate_fk" FOREIGN KEY (church_id, closing_rate_id) REFERENCES accounting_exchange_rates(church_id, id) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_revision_dimension_uq" UNIQUE (church_id, valuation_run_id, position_id),
-    CONSTRAINT "accounting_fx_valuation_items_run_fk" FOREIGN KEY (church_id, valuation_run_id) REFERENCES accounting_fx_valuation_runs(church_id, id) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_unrealized_gain_fk" FOREIGN KEY (church_id, unrealized_gain_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_unrealized_loss_fk" FOREIGN KEY (church_id, unrealized_loss_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT,
-    CONSTRAINT "accounting_fx_valuation_items_version_chk" CHECK ((position_version_snapshot >= 0))
-);
-CREATE UNIQUE INDEX accounting_fx_valuation_items_generated_line_uq ON public.accounting_fx_valuation_items USING btree (church_id, generated_journal_line_id) WHERE (generated_journal_line_id IS NOT NULL);
-ALTER TABLE public.accounting_fx_valuation_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.accounting_fx_valuation_items FORCE ROW LEVEL SECURITY;
-
 -- Table: public.accounting_fx_valuation_runs; owner=postgres; RLS=true; FORCE RLS=true
 CREATE TABLE public.accounting_fx_valuation_runs (
     "id" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -235,6 +197,45 @@ CREATE UNIQUE INDEX accounting_fx_valuation_runs_one_inflight_period_uq ON publi
 ALTER TABLE public.accounting_fx_valuation_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounting_fx_valuation_runs FORCE ROW LEVEL SECURITY;
 
+-- Table: public.accounting_fx_valuation_items; owner=postgres; RLS=true; FORCE RLS=true
+CREATE TABLE public.accounting_fx_valuation_items (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+    "church_id" uuid NOT NULL,
+    "valuation_run_id" uuid NOT NULL,
+    "position_id" uuid NOT NULL,
+    "position_version_snapshot" bigint NOT NULL,
+    "ledger_account_id" uuid NOT NULL,
+    "fund_id" uuid NOT NULL,
+    "currency_code" text NOT NULL,
+    "native_balance" numeric(20,4) NOT NULL,
+    "functional_carrying_amount" numeric(20,4) NOT NULL,
+    "unrealized_gain_account_id" uuid NOT NULL,
+    "unrealized_loss_account_id" uuid NOT NULL,
+    "closing_rate_id" uuid NOT NULL,
+    "closing_rate_snapshot" numeric(28,12) NOT NULL,
+    "closing_rate_effective_date" date NOT NULL,
+    "target_functional_amount" numeric(20,4) NOT NULL,
+    "adjustment_amount" numeric(20,4) NOT NULL,
+    "generated_journal_line_id" uuid,
+    "created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT "accounting_fx_valuation_items_amounts_chk" CHECK (((target_functional_amount >= (0)::numeric) AND ((target_functional_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND ((adjustment_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
+    CONSTRAINT "accounting_fx_valuation_items_carrying_chk" CHECK (((functional_carrying_amount >= (0)::numeric) AND ((functional_carrying_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
+    CONSTRAINT "accounting_fx_valuation_items_church_id_uq" UNIQUE (church_id, id),
+    CONSTRAINT "accounting_fx_valuation_items_generated_line_fk" FOREIGN KEY (church_id, generated_journal_line_id) REFERENCES accounting_journal_lines(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_native_chk" CHECK (((native_balance > (0)::numeric) AND ((native_balance)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
+    CONSTRAINT "accounting_fx_valuation_items_pkey" PRIMARY KEY (id),
+    CONSTRAINT "accounting_fx_valuation_items_position_fk" FOREIGN KEY (church_id, position_id, ledger_account_id, fund_id, currency_code) REFERENCES accounting_fx_account_fund_positions(church_id, id, ledger_account_id, fund_id, currency_code) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_rate_chk" CHECK (((closing_rate_snapshot > (0)::numeric) AND ((closing_rate_snapshot)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))),
+    CONSTRAINT "accounting_fx_valuation_items_rate_fk" FOREIGN KEY (church_id, closing_rate_id) REFERENCES accounting_exchange_rates(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_revision_dimension_uq" UNIQUE (church_id, valuation_run_id, position_id),
+    CONSTRAINT "accounting_fx_valuation_items_run_fk" FOREIGN KEY (church_id, valuation_run_id) REFERENCES accounting_fx_valuation_runs(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_unrealized_gain_fk" FOREIGN KEY (church_id, unrealized_gain_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_unrealized_loss_fk" FOREIGN KEY (church_id, unrealized_loss_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT "accounting_fx_valuation_items_version_chk" CHECK ((position_version_snapshot >= 0))
+);
+CREATE UNIQUE INDEX accounting_fx_valuation_items_generated_line_uq ON public.accounting_fx_valuation_items USING btree (church_id, generated_journal_line_id) WHERE (generated_journal_line_id IS NOT NULL);
+ALTER TABLE public.accounting_fx_valuation_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounting_fx_valuation_items FORCE ROW LEVEL SECURITY;
 
 -- ============================================================================
 -- B. MULTICURRENCY COLUMNS OBSERVED ON EXISTING LEDGER TABLES
@@ -461,9 +462,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_approve_exchange_rate(p_rate_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_approve_exchange_rate(p_rate_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_approve_exchange_rate(p_rate_id uuid) TO authenticated;
 
 -- Function accounting_approve_fx_valuation(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_approve_fx_valuation(p_run_id uuid)
@@ -491,9 +489,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_approve_fx_valuation(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_approve_fx_valuation(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_approve_fx_valuation(p_run_id uuid) TO authenticated;
 
 -- Function accounting_calculate_fx_valuation(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_calculate_fx_valuation(p_run_id uuid)
@@ -588,9 +583,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_calculate_fx_valuation(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_calculate_fx_valuation(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_calculate_fx_valuation(p_run_id uuid) TO authenticated;
 
 -- Function accounting_cancel_fx_valuation(p_run_id uuid, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_cancel_fx_valuation(p_run_id uuid, p_reason text)
@@ -631,9 +623,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_cancel_fx_valuation(p_run_id uuid, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_cancel_fx_valuation(p_run_id uuid, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_cancel_fx_valuation(p_run_id uuid, p_reason text) TO authenticated;
 
 -- Function accounting_complete_fx_valuation_no_adjustment(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_complete_fx_valuation_no_adjustment(p_run_id uuid)
@@ -680,9 +669,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_complete_fx_valuation_no_adjustment(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_complete_fx_valuation_no_adjustment(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_complete_fx_valuation_no_adjustment(p_run_id uuid) TO authenticated;
 
 -- Function accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text)
@@ -760,9 +746,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_configure_monetary_account(p_church_id uuid, p_account_id uuid, p_currency_code text, p_monetary_kind text, p_reason text) TO authenticated;
 
 -- Function accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text)
@@ -823,9 +806,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_correct_exchange_rate(p_rate_id uuid, p_corrected_rate numeric, p_rate_source text, p_source_reference text, p_reason text, p_notes text) TO authenticated;
 
 -- Function accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text)
@@ -885,9 +865,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_create_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_date date, p_rate_type text, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) TO authenticated;
 
 -- Function accounting_create_fx_valuation_journal(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_create_fx_valuation_journal(p_run_id uuid)
@@ -986,9 +963,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_create_fx_valuation_journal(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_create_fx_valuation_journal(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_create_fx_valuation_journal(p_run_id uuid) TO authenticated;
 
 -- Function accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text)
@@ -1040,9 +1014,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_disable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) TO authenticated;
 
 -- Function accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text)
@@ -1098,9 +1069,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_enable_church_currency(p_church_id uuid, p_currency_code text, p_reason text) TO authenticated;
 
 -- Function accounting_get_native_multicurrency_readiness(p_church_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_get_native_multicurrency_readiness(p_church_id uuid)
@@ -1392,9 +1360,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_get_native_multicurrency_readiness(p_church_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_get_native_multicurrency_readiness(p_church_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_get_native_multicurrency_readiness(p_church_id uuid) TO authenticated;
 
 -- Function accounting_guard_account_currency(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_account_currency()
@@ -1459,8 +1424,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_account_currency() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_account_currency() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_currency_disable_account_dependency(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_currency_disable_account_dependency()
@@ -1482,8 +1445,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_currency_disable_account_dependency() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_currency_disable_account_dependency() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_enabled_currency_settings(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_enabled_currency_settings()
@@ -1518,8 +1479,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_enabled_currency_settings() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_enabled_currency_settings() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_exchange_rate_mutation(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_exchange_rate_mutation()
@@ -1616,8 +1575,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_exchange_rate_mutation() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_exchange_rate_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_fx_account_config(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_account_config()
@@ -1677,8 +1634,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_fx_account_config() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_fx_account_config() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_fx_position(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_position()
@@ -1715,8 +1670,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_fx_position() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_fx_position() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_fx_valuation_item_mutation(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_valuation_item_mutation()
@@ -1741,8 +1694,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_fx_valuation_item_mutation() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_item_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_fx_valuation_run_mutation(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_fx_valuation_run_mutation()
@@ -1760,8 +1711,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_fx_valuation_run_mutation() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_run_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text)
@@ -1851,9 +1800,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_prepare_fx_valuation(p_church_id uuid, p_period_id uuid, p_reason text) TO authenticated;
 
 -- Function accounting_seed_initial_functional_currency(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_seed_initial_functional_currency()
@@ -1881,8 +1827,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_seed_initial_functional_currency() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_seed_initial_functional_currency() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_select_approved_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_on date, p_rate_type text); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_select_approved_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_on date, p_rate_type text)
@@ -1913,8 +1857,6 @@ AS $function$
      LIMIT 1;
 $function$
 
-ALTER FUNCTION public.accounting_select_approved_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_on date, p_rate_type text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_select_approved_exchange_rate(p_church_id uuid, p_base_currency text, p_quote_currency text, p_effective_on date, p_rate_type text) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_set_native_multicurrency_journals_enabled(p_church_id uuid, p_enabled boolean, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_set_native_multicurrency_journals_enabled(p_church_id uuid, p_enabled boolean, p_reason text)
@@ -2006,9 +1948,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_set_native_multicurrency_journals_enabled(p_church_id uuid, p_enabled boolean, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_set_native_multicurrency_journals_enabled(p_church_id uuid, p_enabled boolean, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_set_native_multicurrency_journals_enabled(p_church_id uuid, p_enabled boolean, p_reason text) TO authenticated;
 
 -- Function accounting_submit_fx_valuation(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_submit_fx_valuation(p_run_id uuid)
@@ -2035,9 +1974,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_submit_fx_valuation(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_submit_fx_valuation(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_submit_fx_valuation(p_run_id uuid) TO authenticated;
 
 -- Function accounting_sync_fx_valuation_journal_status(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_sync_fx_valuation_journal_status()
@@ -2096,8 +2032,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_sync_fx_valuation_journal_status() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_sync_fx_valuation_journal_status() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text)
@@ -2145,9 +2079,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_update_draft_exchange_rate(p_rate_id uuid, p_rate numeric, p_rate_source text, p_source_reference text, p_notes text) TO authenticated;
 
 -- Function accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text)
@@ -2219,9 +2150,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_upsert_fx_account_config(p_church_id uuid, p_fund_id uuid, p_realized_gain_account_id uuid, p_realized_loss_account_id uuid, p_unrealized_gain_account_id uuid, p_unrealized_loss_account_id uuid, p_reason text) TO authenticated;
 
 -- Function accounting_validate_fx_valuation_snapshot(p_run_id uuid); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_validate_fx_valuation_snapshot(p_run_id uuid)
@@ -2336,8 +2264,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_validate_fx_valuation_snapshot(p_run_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_validate_fx_valuation_snapshot(p_run_id uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_approve_reconciliation_v2(p_reconciliation_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_approve_reconciliation_v2(p_reconciliation_id uuid)
@@ -2446,9 +2372,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_approve_reconciliation_v2(p_reconciliation_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_approve_reconciliation_v2(p_reconciliation_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_approve_reconciliation_v2(p_reconciliation_id uuid) TO authenticated;
 
 -- Function accounting_assert_journal_native_snapshots(p_journal_id uuid); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_assert_journal_native_snapshots(p_journal_id uuid)
@@ -2842,8 +2765,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_assert_journal_native_snapshots(p_journal_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_assert_journal_native_snapshots(p_journal_id uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_assert_period_close_ready(p_church_id uuid, p_period_id uuid, p_period_start date, p_period_end date, p_functional_currency text, p_timezone_name text, p_excluded_journal_id uuid); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_assert_period_close_ready(p_church_id uuid, p_period_id uuid, p_period_start date, p_period_end date, p_functional_currency text, p_timezone_name text, p_excluded_journal_id uuid DEFAULT NULL::uuid)
@@ -2925,8 +2846,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_assert_period_close_ready(p_church_id uuid, p_period_id uuid, p_period_start date, p_period_end date, p_functional_currency text, p_timezone_name text, p_excluded_journal_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_assert_period_close_ready(p_church_id uuid, p_period_id uuid, p_period_start date, p_period_end date, p_functional_currency text, p_timezone_name text, p_excluded_journal_id uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text)
@@ -3012,9 +2931,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_create_reconciliation_account_v2(p_church_id uuid, p_ledger_account_id uuid, p_account_kind text, p_display_name text, p_institution_name text, p_account_identifier_last4 text, p_currency text) TO authenticated;
 
 -- Function accounting_guard_journal_line_functional_compat(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_journal_line_functional_compat()
@@ -3174,8 +3090,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_journal_line_functional_compat() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_journal_line_functional_compat() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_guard_journal_line_mutation(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_guard_journal_line_mutation()
@@ -3228,8 +3142,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_guard_journal_line_mutation() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_guard_journal_line_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb)
@@ -3445,9 +3357,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_import_reconciliation_statement_v2(p_church_id uuid, p_reconciliation_account_id uuid, p_statement_type text, p_statement_number text, p_statement_start_date date, p_statement_end_date date, p_opening_balance numeric, p_closing_balance numeric, p_currency text, p_import_file_name text, p_import_sha256 text, p_cash_count_details jsonb, p_lines jsonb) TO authenticated;
 
 -- Function accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer, p_offset integer); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer DEFAULT 500, p_offset integer DEFAULT 0)
@@ -3506,9 +3415,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer, p_offset integer) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer, p_offset integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(p_reconciliation_id uuid, p_limit integer, p_offset integer) TO authenticated;
 
 -- Function accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric)
@@ -3622,9 +3528,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_match_reconciliation_line_v2(p_reconciliation_id uuid, p_statement_line_id uuid, p_journal_line_id uuid, p_matched_amount numeric) TO authenticated;
 
 -- Function accounting_post_journal(p_journal_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_post_journal(p_journal_id uuid)
@@ -3938,9 +3841,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_post_journal(p_journal_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_post_journal(p_journal_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_post_journal(p_journal_id uuid) TO authenticated;
 
 -- Function accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text)
@@ -4442,9 +4342,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_prepare_fiscal_year_close(p_church_id uuid, p_fiscal_year_start date, p_reason text) TO authenticated;
 
 -- Function accounting_replace_journal_lines(p_church_id uuid, p_journal_id uuid, p_lines jsonb); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_replace_journal_lines(p_church_id uuid, p_journal_id uuid, p_lines jsonb)
@@ -4817,8 +4714,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_replace_journal_lines(p_church_id uuid, p_journal_id uuid, p_lines jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_replace_journal_lines(p_church_id uuid, p_journal_id uuid, p_lines jsonb) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Function accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text)
@@ -5008,9 +4903,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_reverse_journal(p_journal_id uuid, p_reversal_date date, p_reason text) TO authenticated;
 
 -- Function accounting_submit_reconciliation_v2(p_reconciliation_id uuid); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_submit_reconciliation_v2(p_reconciliation_id uuid)
@@ -5121,9 +5013,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_submit_reconciliation_v2(p_reconciliation_id uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_submit_reconciliation_v2(p_reconciliation_id uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_submit_reconciliation_v2(p_reconciliation_id uuid) TO authenticated;
 
 -- Function accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text); owner=postgres; anon_execute=false; authenticated_execute=true; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text)
@@ -5169,9 +5058,6 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.accounting_update_reporting_currency(p_church_id uuid, p_reporting_currency text, p_reason text) TO authenticated;
 
 -- Function accounting_validate_journal_line_native_precision(); owner=postgres; anon_execute=false; authenticated_execute=false; service_role_execute=false
 CREATE OR REPLACE FUNCTION public.accounting_validate_journal_line_native_precision()
@@ -5204,8 +5090,145 @@ BEGIN
 END;
 $function$
 
-ALTER FUNCTION public.accounting_validate_journal_line_native_precision() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_validate_journal_line_native_precision() FROM PUBLIC, anon, authenticated, service_role;
 
 
 -- END OF LIVE STAGING SOURCE SNAPSHOT
+
+-- ============================================================================
+-- H. FUNCTION OWNERSHIP AND EXECUTE PRIVILEGES (OBSERVED STAGING ACL)
+-- Signatures here use type-only identity arguments from pg_catalog.
+-- ============================================================================
+
+ALTER FUNCTION public.accounting_approve_exchange_rate(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_approve_exchange_rate(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_approve_exchange_rate(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_approve_fx_valuation(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_approve_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_approve_fx_valuation(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_approve_reconciliation_v2(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_approve_reconciliation_v2(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_approve_reconciliation_v2(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_assert_journal_native_snapshots(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_assert_journal_native_snapshots(uuid) FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_assert_period_close_ready(uuid, uuid, date, date, text, text, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_assert_period_close_ready(uuid, uuid, date, date, text, text, uuid) FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_calculate_fx_valuation(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_calculate_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_calculate_fx_valuation(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_cancel_fx_valuation(uuid, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_cancel_fx_valuation(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_cancel_fx_valuation(uuid, text) TO authenticated;
+ALTER FUNCTION public.accounting_complete_fx_valuation_no_adjustment(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_complete_fx_valuation_no_adjustment(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_complete_fx_valuation_no_adjustment(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_configure_monetary_account(uuid, uuid, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_configure_monetary_account(uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_configure_monetary_account(uuid, uuid, text, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_correct_exchange_rate(uuid, numeric, text, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_correct_exchange_rate(uuid, numeric, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_correct_exchange_rate(uuid, numeric, text, text, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_create_exchange_rate(uuid, text, text, date, text, numeric, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_create_exchange_rate(uuid, text, text, date, text, numeric, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_create_exchange_rate(uuid, text, text, date, text, numeric, text, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_create_fx_valuation_journal(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_create_fx_valuation_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_create_fx_valuation_journal(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_create_reconciliation_account_v2(uuid, uuid, text, text, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_create_reconciliation_account_v2(uuid, uuid, text, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_create_reconciliation_account_v2(uuid, uuid, text, text, text, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_disable_church_currency(uuid, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_disable_church_currency(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_disable_church_currency(uuid, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_enable_church_currency(uuid, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_enable_church_currency(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_enable_church_currency(uuid, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_get_native_multicurrency_readiness(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_get_native_multicurrency_readiness(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_get_native_multicurrency_readiness(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_guard_account_currency() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_account_currency() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_currency_disable_account_dependency() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_currency_disable_account_dependency() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_enabled_currency_settings() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_enabled_currency_settings() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_exchange_rate_mutation() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_exchange_rate_mutation() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_fx_account_config() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_fx_account_config() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_fx_position() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_fx_position() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_fx_valuation_item_mutation() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_item_mutation() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_fx_valuation_run_mutation() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_fx_valuation_run_mutation() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_journal_line_functional_compat() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_journal_line_functional_compat() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_guard_journal_line_mutation() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_guard_journal_line_mutation() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_import_reconciliation_statement_v2(uuid, uuid, text, text, date, date, numeric, numeric, text, text, text, jsonb, jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_import_reconciliation_statement_v2(uuid, uuid, text, text, date, date, numeric, numeric, text, text, text, jsonb, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_import_reconciliation_statement_v2(uuid, uuid, text, text, date, date, numeric, numeric, text, text, text, jsonb, jsonb) TO authenticated;
+ALTER FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(uuid, integer, integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(uuid, integer, integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_list_reconciliation_candidate_lines_v2(uuid, integer, integer) TO authenticated;
+ALTER FUNCTION public.accounting_match_reconciliation_line_v2(uuid, uuid, uuid, numeric) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_match_reconciliation_line_v2(uuid, uuid, uuid, numeric) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_match_reconciliation_line_v2(uuid, uuid, uuid, numeric) TO authenticated;
+ALTER FUNCTION public.accounting_post_journal(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_post_journal(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_post_journal(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_prepare_fiscal_year_close(uuid, date, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_prepare_fiscal_year_close(uuid, date, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_prepare_fiscal_year_close(uuid, date, text) TO authenticated;
+ALTER FUNCTION public.accounting_prepare_fx_valuation(uuid, uuid, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_prepare_fx_valuation(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_prepare_fx_valuation(uuid, uuid, text) TO authenticated;
+ALTER FUNCTION public.accounting_replace_journal_lines(uuid, uuid, jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_replace_journal_lines(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_reverse_journal(uuid, date, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_reverse_journal(uuid, date, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_reverse_journal(uuid, date, text) TO authenticated;
+ALTER FUNCTION public.accounting_seed_initial_functional_currency() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_seed_initial_functional_currency() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_select_approved_exchange_rate(uuid, text, text, date, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_select_approved_exchange_rate(uuid, text, text, date, text) FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_set_native_multicurrency_journals_enabled(uuid, boolean, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_set_native_multicurrency_journals_enabled(uuid, boolean, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_set_native_multicurrency_journals_enabled(uuid, boolean, text) TO authenticated;
+ALTER FUNCTION public.accounting_submit_fx_valuation(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_submit_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_submit_fx_valuation(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_submit_reconciliation_v2(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_submit_reconciliation_v2(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_submit_reconciliation_v2(uuid) TO authenticated;
+ALTER FUNCTION public.accounting_sync_fx_valuation_journal_status() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_sync_fx_valuation_journal_status() FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_update_draft_exchange_rate(uuid, numeric, text, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_update_draft_exchange_rate(uuid, numeric, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_update_draft_exchange_rate(uuid, numeric, text, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_update_reporting_currency(uuid, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_update_reporting_currency(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_update_reporting_currency(uuid, text, text) TO authenticated;
+ALTER FUNCTION public.accounting_upsert_fx_account_config(uuid, uuid, uuid, uuid, uuid, uuid, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_upsert_fx_account_config(uuid, uuid, uuid, uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.accounting_upsert_fx_account_config(uuid, uuid, uuid, uuid, uuid, uuid, text) TO authenticated;
+ALTER FUNCTION public.accounting_validate_fx_valuation_snapshot(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_validate_fx_valuation_snapshot(uuid) FROM PUBLIC, anon, authenticated, service_role;
+ALTER FUNCTION public.accounting_validate_journal_line_native_precision() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.accounting_validate_journal_line_native_precision() FROM PUBLIC, anon, authenticated, service_role;
+
+-- ============================================================================
+-- I. TABLE PRIVILEGES (OBSERVED STAGING ACL)
+-- ============================================================================
+
+-- accounting_church_currencies: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
+GRANT SELECT ON TABLE public.accounting_church_currencies TO authenticated;
+-- accounting_exchange_rates: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
+GRANT SELECT ON TABLE public.accounting_exchange_rates TO authenticated;
+-- accounting_fx_account_config: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
+GRANT SELECT ON TABLE public.accounting_fx_account_config TO authenticated;
+-- accounting_fx_account_fund_positions: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = false/false/false/false; service_role = false/false/false/false
+-- accounting_fx_valuation_items: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
+GRANT SELECT ON TABLE public.accounting_fx_valuation_items TO authenticated;
+-- accounting_fx_valuation_runs: anon SELECT/INSERT/UPDATE/DELETE = false/false/false/false; authenticated = true/false/false/false; service_role = false/false/false/false
+GRANT SELECT ON TABLE public.accounting_fx_valuation_runs TO authenticated;
