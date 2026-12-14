@@ -38,6 +38,22 @@ The original source migration, ordering and backfill assumptions have not yet be
 | `05c-fx-valuation-snapshot-validator-reference.sql` | FX valuation snapshot validation |
 | `05d-fx-valuation-journal-and-terminal-actions-reference.sql` | Valuation journal generation, no-adjustment completion and cancellation |
 
+| `11-additional-staging-accounting-tables-reference.sql` | Final column definitions for 11 additional Staging Accounting tables missing from tracked migration history |
+| `12-additional-accounting-security-constraints-reference.sql` | Constraints, indexes, RLS/policies, triggers and grants for those 11 tables |
+| `13-event-ticket-snapshot-trigger-function-reference.sql` | Event-ticket snapshot currency precision trigger function |
+| `14a-event-ticket-receipt-trigger-function-reference.sql` | Event-ticket posted receipt trigger function |
+| `14-existing-ledger-constraints-indexes-triggers-reference.sql` | Staging delta for constraints, indexes and triggers on the four extended ledger tables |
+| `14b-source-event-currency-precision-guard-reference.sql` | Source-event ISO currency precision guard |
+| `15a-reconciliation-account-and-statement-functions-reference.sql` | Reconciliation account and statement RPCs |
+| `15b-reconciliation-workflow-functions-reference.sql` | Reconciliation prepare/submit/approve/match/complete/cancel workflow RPCs and helpers |
+| `15c-fiscal-close-and-fund-mapping-functions-reference.sql` | Fiscal-year close and fund net-asset mapping functions |
+| `15d-event-ticket-accounting-functions-reference.sql` | Event-ticket accounting readiness, mapping and journal workflow functions |
+| `15e-reporting-currency-function-reference.sql` | Reporting-currency update RPC |
+| `15f-trial-balance-live-reference.sql` | Live Staging multicurrency-aware trial balance function |
+| `15g-accounting-initialization-system-account-bootstrap-fix-candidate.sql` | Candidate fix for fresh Accounting setup system-account bootstrap; Neon-tested only |
+| `15h-role-permission-catalogue-delta-reference.sql` | Exact role-permission catalogue delta to reproduce Staging's 139 grants |
+| `16-neon-integration-test-results-20261214.md` | Full Neon integration results and current completion blockers |
+
 Feature-gate migration `20261213202455_accounting_native_multicurrency_feature_gate.sql` and audit-action migration `20261214113000_accounting_native_multicurrency_audit_actions.sql` remain in the tracked migration directory and are not duplicated here.
 
 ## Dependency order for a future clean reconstruction
@@ -135,3 +151,24 @@ Staging currently has 74 UGX accounts, 20 journal lines (18 functional identity 
 
 
 **Important limitation:** `03-existing-ledger-extensions-reference.sql` is a partial reference sketch of selected multicurrency additions to four existing Accounting tables. It is not a complete final-state DDL or full migration delta. Base accounting constraints, RLS/policies, grants and non-FX triggers remain part of the existing tracked Accounting foundation and are documented in file 09. Do not execute file 03.
+
+
+## Dedicated Neon integration results (14 December 2026)
+
+The project `BelieversMeet-Multicurrency-Recovery-20261214` now reproduces the 34 Staging Accounting tables exactly across column definitions/defaults, constraints, indexes, triggers, forced RLS, policies and table grants. All 123 `accounting_%` function signatures are present, with matching bodies/ACLs except the intentional `accounting_guard_account_currency()` candidate bootstrap fix. The role-permission catalogue matches all 139 Staging grants by per-role hash.
+
+Synthetic tests passed for:
+- fresh Accounting setup (34 system accounts, 12 periods) using the candidate bootstrap fix;
+- legacy functional identity and reversal snapshot backfill, including NOT NULL enforcement;
+- UGX journal creation, submission, independent approval, posting and reversal;
+- USD native account setup, rate entry/independent approval, fund FX mapping and feature-gate readiness;
+- USD100 inflow at 3,700 UGX/USD;
+- 31 December 2026 valuation at 3,800 UGX/USD, yielding and posting a UGX10,000 unrealized gain;
+- USD20 outflow using 3,600 moving-average carrying rate vs 3,700 spot, yielding a UGX2,000 realized gain;
+- exact native-currency reversal restoring USD100/UGX360,000;
+- balanced UGX trial balance (UGX1,188,000 debits and credits);
+- refusing to disable native multicurrency while non-zero foreign positions remain.
+
+The synthetic church and all test money/rates/positions/feature-gate changes exist only in the dedicated Neon recovery project. See file 16 for the complete test result detail.
+
+**Important remaining work:** consolidate the reference snapshots into an ordered set of executable migrations and replay them from a truly empty database as a self-contained build; then run the repository test suite/CI and a validated Preview. PR #35 remains draft, and Staging/Production remain untouched.
