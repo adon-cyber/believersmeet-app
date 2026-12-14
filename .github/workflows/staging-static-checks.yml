@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - staging
+      - work/accounting-multicurrency-source-recovery-20261214
   pull_request:
     branches:
       - staging
