@@ -143,7 +143,7 @@
                 .order('start_date', { ascending: false }).limit(60)
             : Promise.resolve({ data: [], error: null }));
 
-        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.approvals.rules.manage'))
+        requests.push((can('accounting.settings.manage') || can('accounting.currencies.read') || can('accounting.currencies.manage') || can('accounting.accounts.currency.manage') || can('accounting.approvals.rules.manage'))
             ? state.client.from('accounting_currency_catalog')
                 .select('currency_code,currency_name,minor_unit_exponent')
                 .eq('is_current', true).eq('is_platform_supported', true)
@@ -683,6 +683,12 @@
         state.enabledCurrencies = enabledCurrencies.data || [];
         state.fxMappings = fxMappings.data || [];
         state.exchangeRates = exchangeRates.data || [];
+        state.multicurrencyReadiness = null;
+        if (can('accounting.settings.manage') && state.settings) {
+            const readiness = await state.client.rpc('accounting_get_native_multicurrency_readiness', { p_church_id: state.churchId });
+            if (readiness.error) throw readiness.error;
+            state.multicurrencyReadiness = readiness.data || null;
+        }
         state.fundMappings = fundMappings.data || [];
         state.closeRuns = closeRuns.data || [];
         state.closeJournalStatuses = {};
@@ -897,7 +903,7 @@
                 const rawRate = String(values.get('rate') || '').trim();
                 const rate = Number(rawRate);
                 const reasonlessSource = String(values.get('rate_source') || '').trim();
-                if (!rawRate || !Number.isFinite(rate) || rate <= 0 || Number(rawRate).toString() !== rawRate.replace(/0+$/, '').replace(/\.$/, '') && !/^\d+(\.\d+)?$/.test(rawRate)) throw new Error('Enter a positive finite exchange rate.');
+                if (!/^\d+(?:\.\d{1,12})?$/.test(rawRate) || !Number.isFinite(rate) || rate <= 0) throw new Error('Enter a positive finite exchange rate with no more than 12 decimal places.');
                 if (reasonlessSource.length < 2 || reasonlessSource.length > 100) throw new Error('Enter the documented rate source (2–100 characters).');
                 const result = await state.client.rpc('accounting_create_exchange_rate', {
                     p_church_id: state.churchId,
