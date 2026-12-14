@@ -76,6 +76,27 @@ test('dashboard loads every permission literal referenced by Accounting modules'
     }
 });
 
+test('Accounting administration loader verifies every permission used by its controls', () => {
+    const adminUi = read('js/accounting-admin-ui.js');
+    const match = adminUi.match(/const PERMISSIONS\s*=\s*\[([\s\S]*?)\];/);
+    assert.ok(match, 'Accounting administration permission list must exist');
+    const loaded = new Set([...match[1].matchAll(/['"](accounting\.[a-zA-Z0-9_.]+)['"]/g)].map(item => item[1]));
+    const required = new Set([...adminUi.matchAll(/(?:can|hasPermission)\(\s*['"`](accounting\.[a-zA-Z0-9_.]+)['"`]\s*\)/g)].map(item => item[1]));
+    const missing = [...required].filter(key => !loaded.has(key)).sort();
+    assert.deepEqual(missing, [], 'admin UI must request every permission it checks');
+    for (const key of [
+        'accounting.periods.reopen',
+        'accounting.fiscal_year.read',
+        'accounting.fiscal_year.configure',
+        'accounting.fiscal_year.prepare',
+        'accounting.fiscal_year.close',
+        'accounting.fx_accounts.manage',
+        'accounting.approvals.rules.manage'
+    ]) {
+        assert.ok(loaded.has(key), key + ' must be present in the administration permission list');
+    }
+});
+
 test('role catalogue separates budget preparation from budget approval', () => {
     const sql = read(roleMigration);
     assert.ok(sql.includes("('budget_manager', 'accounting.budgets.manage'"));
