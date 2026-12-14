@@ -137,5 +137,6 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: new role, workflow and regression source-contract tests.
+- `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only correction aligning the displayed role description with its expanded permission scope.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 12 source-contract and syntax checks covering permission boundaries, maker-checker workflows and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
