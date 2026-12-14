@@ -59,9 +59,11 @@
             const excess = parsed ? parsed.fraction.slice(precision) : '';
             if (!parsed || parsed.whole.length > 16 || /[1-9]/.test(excess)) {
                 const precisionText = precision === 0 ? 'whole units' : `up to ${precision} decimal place${precision === 1 ? '' : 's'}`;
-                const reason = parsed && parsed.whole.length > 16
-                    ? 'exceeds the supported NUMERIC(20,4) whole-unit limit'
-                    : `must use ${precisionText}`;
+                const reason = !parsed
+                    ? 'must be a valid non-negative decimal amount'
+                    : parsed.whole.length > 16
+                        ? 'exceeds the supported NUMERIC(20,4) whole-unit limit'
+                        : `must use ${precisionText}`;
                 throw new Error(`${label} ${reason} for ${normalizeCode(code)}.`);
             }
             const fraction = (parsed.fraction.slice(0, precision) + '0'.repeat(precision)).slice(0, precision);
