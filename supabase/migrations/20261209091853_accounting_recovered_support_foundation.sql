@@ -436,7 +436,7 @@ ALTER TABLE public.accounting_fund_net_asset_mappings ADD CONSTRAINT "accounting
 ALTER TABLE public.accounting_fund_net_asset_mappings ADD CONSTRAINT "accounting_fund_net_asset_mappings_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_reconciliation_accounts ADD CONSTRAINT "accounting_reconciliation_accounts_church_fk" FOREIGN KEY (church_id) REFERENCES churches(id) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_reconciliation_accounts ADD CONSTRAINT "accounting_reconciliation_accounts_created_by_fkey" FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE RESTRICT;
-ALTER TABLE public.accounting_reconciliation_accounts ADD CONSTRAINT "accounting_reconciliation_accounts_ledger_currency_fk" FOREIGN KEY (church_id, ledger_account_id, currency) REFERENCES accounting_accounts(church_id, id, currency_code) ON DELETE RESTRICT;
+-- Deferred until the native multicurrency migration adds accounting_accounts.currency_code.
 ALTER TABLE public.accounting_reconciliation_accounts ADD CONSTRAINT "accounting_reconciliation_accounts_ledger_fk" FOREIGN KEY (church_id, ledger_account_id) REFERENCES accounting_accounts(church_id, id) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_reconciliation_matches ADD CONSTRAINT "accounting_reconciliation_matches_journal_line_fk" FOREIGN KEY (church_id, journal_line_id) REFERENCES accounting_journal_lines(church_id, id) ON DELETE RESTRICT;
 ALTER TABLE public.accounting_reconciliation_matches ADD CONSTRAINT "accounting_reconciliation_matches_matched_by_fkey" FOREIGN KEY (matched_by) REFERENCES auth.users(id) ON DELETE RESTRICT;
