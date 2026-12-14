@@ -546,6 +546,17 @@
             </details>`;
     }
 
+    function canIndependentlyReviewBudget(budget) {
+        const actorId = state.user?.id;
+        return Boolean(
+            actorId &&
+            budget?.created_by &&
+            budget.created_by !== actorId &&
+            budget.submitted_by &&
+            budget.submitted_by !== actorId
+        );
+    }
+
     function renderWorkflowActions() {
         const budget = state.selectedBudget;
         if (!budget) return '';
@@ -554,7 +565,7 @@
         if (['draft', 'returned'].includes(status) && hasPermission('accounting.budgets.submit')) {
             buttons.push('<button type="button" data-action="submit-budget" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500">Submit for approval</button>');
         }
-        if (status === 'submitted' && hasPermission('accounting.budgets.approve') && budget.submitted_by !== state.user?.id) {
+        if (status === 'submitted' && hasPermission('accounting.budgets.approve') && canIndependentlyReviewBudget(budget)) {
             buttons.push('<button type="button" data-action="approve-budget" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Approve</button>');
             buttons.push('<button type="button" data-action="return-budget" class="rounded-lg border border-amber-700 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-950/40">Return for changes</button>');
             buttons.push('<button type="button" data-action="reject-budget" class="rounded-lg border border-rose-800 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-950/40">Reject</button>');
@@ -742,11 +753,17 @@
             await rpc('accounting_submit_budget', { p_budget_id: budgetId });
         } else if (action === 'approve-budget') {
             if (!hasPermission('accounting.budgets.approve')) throw new Error('You do not have permission to approve budgets.');
-            if (!window.confirm('Approve this budget? You cannot approve your own submission.')) return;
+            if (!canIndependentlyReviewBudget(state.selectedBudget)) {
+                throw new Error('The original budget creator and the submitter must both be different from the reviewer.');
+            }
+            if (!window.confirm('Approve this budget? Neither its creator nor its submitter may approve or review it.')) return;
             await rpc('accounting_approve_budget', { p_budget_id: budgetId });
         } else if (reasonActions[action]) {
             if (action === 'cancel-budget' && !hasPermission('accounting.budgets.manage')) throw new Error('You do not have permission to cancel budgets.');
             if (action !== 'cancel-budget' && !hasPermission('accounting.budgets.approve')) throw new Error('You do not have permission to review budgets.');
+            if (action !== 'cancel-budget' && !canIndependentlyReviewBudget(state.selectedBudget)) {
+                throw new Error('The original budget creator and the submitter must both be different from the reviewer.');
+            }
             const [functionName, promptText] = reasonActions[action];
             const reason = window.prompt(promptText);
             if (reason === null) return;
