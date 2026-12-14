@@ -42,16 +42,16 @@ The table below summarizes the current migration-defined role grants. It is a so
 | Role | Current operational scope | Important boundary |
 |---|---|---|
 | Finance Administrator | Accounting setup and controls, chart/funds/departments, periods, settings, journal creation/posting/reversal, budgets, reconciliation preparation/management, FX configuration and valuation management, fiscal-year close authority | Does not have journal-approval or reconciliation-approval permission; does not assign/revoke financial staff roles |
-| Accountant | Journal creation, posting and reversal; account maintenance; expense and bill work; fiscal-year preparation; FX valuation management; reports | Does not have journal-approval, reconciliation-approval or FX-valuation-approval permission |
-| Treasurer | Treasury/reconciliation management, financial oversight, and delegated bill/expense/budget approval; FX valuation management | Does not have reconciliation-approval or FX-valuation-approval permission |
+| Accountant | Journal creation, posting and reversal; account maintenance; fiscal-year preparation; FX valuation management; reports | Does not have journal-approval, reconciliation-approval or FX-valuation-approval permission; bill/expense permissions are reserved because those workflows are not shipped in this release |
+| Treasurer | Treasury/reconciliation management, financial oversight, delegated budget approval and FX valuation management | Does not have reconciliation-approval or FX-valuation-approval permission; expense/bill approval keys are reserved because those workflows are not shipped in this release |
 | Budget Manager | Create/revise budgets, maintain lines and allocations, monitor budget-versus-actual, submit budgets | Does not have budget-approval permission |
-| Financial Approver | Journal, budget, reconciliation, exchange-rate and FX-valuation approval, plus delegated expense and bill approvals | Must be independent of the creator/preparer and submitter; period-reopening grant needs policy confirmation below |
+| Financial Approver | Journal, budget, reconciliation, exchange-rate and FX-valuation approval | Must be independent of the creator/preparer and submitter; period-reopening grant needs policy confirmation below; expense/bill approval keys are reserved for future workflows |
 | Financial Viewer | Read access to permitted accounting settings, ledger structures, journals, budgets, reconciliations, currency/rate and reporting information | No create, manage, submit, approve, post, reverse or period-reopen grant in the current role catalogue |
 
 ### Notable role-catalogue decisions
 
 1. **Church Admin owns financial staff access.** The Finance Administrator's legacy `accounting.roles.manage` grant is removed in the Church Admin management migration and again in the recovered native-workflow permission reconciliation. Role assignment/revocation must remain Church Admin-only.
-2. **Finance role descriptions did not fully match their grants; metadata-only corrections are now on this branch.** The forward-only migration `20261214201500_accounting_financial_approver_role_description.sql` now updates both descriptions. Financial Approver's description discloses journal, budget, reconciliation, exchange-rate and FX-valuation approvals, creator/preparer/submitter separation and its existing period-reopen authority. It no longer claims expense or supplier-bill approval, because those permission keys are not backed by a workflow in the audited release baseline. Finance Administrator's description explicitly limits it to Accounting configuration and oversight and states it cannot assign or revoke staff financial roles. The migration changes no permission rows or assignments. A disposable database query confirmed both roles lack `accounting.roles.manage`.
+2. **Finance role descriptions did not fully match the shipped scope; metadata-only corrections are now on this branch.** The forward-only migration `20261214201500_accounting_financial_role_descriptions.sql` updates Finance Administrator, Accountant, Treasurer and Financial Approver. Finance Administrator's description limits it to Accounting configuration and oversight and states that it cannot assign or revoke financial staff roles. Accountant's description no longer claims supplier-bill management; Treasurer's description calls out delegated budget approval only; Financial Approver's description lists the implemented journal, budget, reconciliation, exchange-rate and FX-valuation approvals with maker-checker separation and the existing period-reopen authority. None of the descriptions now implies that expense or supplier-bill workflows are live. The migration changes no permission rows or assignments. A disposable database query confirmed Finance Administrator and Financial Approver both lack `accounting.roles.manage`.
 3. **Period reopening remains an explicit policy decision.** The recovered permission catalogue grants `accounting.periods.reopen` to both Finance Administrator and Financial Approver. The database RPC also requires a 10–500 character reason, rejects reopening by the user who closed the period, enforces reverse-chronological order, blocks covered fiscal-year close runs, and records an audit event. The current grant is left unchanged in this audit. Decide whether Financial Approver should retain this high-impact control or whether reopening should be limited to a narrower controller role.
 
 ## 4. Workflow source review
@@ -88,7 +88,7 @@ The database trigger is defense in depth; existing budget RPC permission, status
 **Severity:** Medium  
 **Status:** Both metadata updates passed the canonical `postgres`-owner preflight on the isolated Neon child; permission grants and assignments remain unchanged.
 
-The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_approver_role_description.sql` corrects both descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
+The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_role_descriptions.sql` corrects both descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
 
 ### BM-ACCT-PERM-003 — Financial Approver can reopen accounting periods
 
@@ -118,9 +118,9 @@ The role catalogue on the disposable Accounting replay confirms that these grant
 **Severity:** Low / scope-clarity  
 **Status:** Role description corrected; catalogue grants retained for a separately implemented feature.
 
-The role catalogue includes `accounting.expenses.approve/create/read/submit` and `accounting.bills.approve/manage/read`, and the previous Financial Approver description implied those were working approval capabilities. The audited Neon replay schema contains no matching expense, bill or payable tables in any schema, and no corresponding approval RPCs or dedicated Accounting source modules were found in the review branch. These appear to be reserved/future-facing permission keys rather than usable workflows in this release.
+The role catalogue includes `accounting.expenses.approve/create/read/submit` and `accounting.bills.approve/manage/read` across Accountant, Treasurer and Financial Approver. The audited Neon replay schema contains no matching expense, bill or payable tables in any schema, no corresponding approval RPCs, and no dedicated Accounting source modules in the review branch. These are reserved/future-facing permission keys rather than usable workflows in this release.
 
-The Financial Approver description migration was narrowed to the currently implemented journal, budget, reconciliation, exchange-rate and FX-valuation workflows. No expense/bill permission rows or role assignments were removed. Before those keys are activated, the platform needs the underlying data model, permission-checked RPCs, independent maker-checker rules, audit events, UI and acceptance tests.
+The metadata-only role-description migration now updates Accountant, Treasurer and Financial Approver so none claims bill or expense work that the release cannot perform. Treasurer's current budget-approval responsibility remains explicit. No expense/bill permission rows or role assignments were removed. Before those keys are activated, the platform needs the underlying data model, permission-checked RPCs, independent maker-checker rules, audit events, UI and acceptance tests.
 
 ### BM-ACCT-PERM-005 — Browser and live Staging acceptance are still outstanding
 
@@ -153,7 +153,7 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 The canonical test was run on child branch `bm-permissions-audit-canonical-replay-20261214`, created from the dedicated clean Accounting replay branch `bm-accounting-final-replay` in the separate Neon test project. Both committed migrations were applied with their original `current_user = 'postgres'` preflights and without changing their SQL contents:
 
 - `20261214191500_accounting_budget_creator_checker_guard.sql`
-- `20261214201500_accounting_financial_approver_role_description.sql`
+- `20261214201500_accounting_financial_role_descriptions.sql`
 
 The Neon connection is authenticated as `neondb_owner`; that owner has membership permitting `SET LOCAL ROLE postgres`. The replay transaction set the local role to `postgres`, and both strict preflights passed. Inspection confirmed the trigger function is owned by `postgres`, is `SECURITY DEFINER`, has `search_path = ''`, and has no direct execute grant to `anon` or `authenticated`. The review trigger exists once on `public.accounting_budgets`.
 
@@ -177,6 +177,6 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
-- `supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
+- `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
 - `tests/accounting-permissions-acceptance.static.test.cjs`: 14 source-contract and syntax tests covering permission boundaries, all Accounting module permission literals in the dashboard map, permission revalidation after role changes, maker-checker workflows, role-description consistency and period controls.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
