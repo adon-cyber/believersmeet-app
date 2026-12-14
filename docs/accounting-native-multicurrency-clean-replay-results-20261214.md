@@ -63,16 +63,13 @@ The migration-source static assertions also passed when checked against the comm
 
 ## Remaining release gates
 
-The database foundation and clean-install replay are complete. The following release validation is still required before marking these PRs ready for merge:
+The database foundation, clean-install replay, focused runtime tests and repository CI are complete. PR #35 remains draft pending these external release checks:
 
-- Run `node --test tests/*.test.cjs` and the tracked JavaScript syntax checks through GitHub Actions. The current CI workflow is filtered to PRs targeting `staging`; PR #35 is intentionally stacked on the multicurrency UI branch, so no GitHub Actions run was triggered for this head.
-- Deploy a fresh Vercel Preview and complete browser acceptance for Finance Administrator and Financial Approver setup/approval, journal posting/reversal, reconciliation and FX valuation. A fresh Preview has previously been blocked by the team's daily deployment quota.
-- The exchange-rate self-approval negative test passed: the actual approval RPC rejected the creator and left the rate in draft.
-- The focused correction/revision-history test passed: creator edits were audited, the approved parent remained immutable, a new revision superseded it, independent approval succeeded, and duplicate correction from the old parent was rejected.
-- Concurrent position posting passed: two approved journals built against the same position version were posted concurrently; one succeeded and one returned the expected stale-snapshot `40001`, with only one position increment.
-- All tested valuation terminal paths passed: normal journal posting, zero-adjustment completion, cancellation, and exact reversal. The reversal test exposed a latent zero-native constraint mismatch; migration `20261214170000` fixes only that constraint, keeps the original-line trigger guard, and passed the structural test on a child branch of the clean replay.
-- A fresh Vercel Preview and browser acceptance are still pending because of the current deployment quota and the intentional `work/*` ignore rule. Use a dedicated eligible `preview/*` branch when the quota clears.
-- Prepare and separately approve a Staging rollout with backup, verification and rollback steps.
+- **GitHub Actions passed on the latest recovery head** `27e60248601fa00663e8acf1e9c3b7c335119c42`: both push run `49307986193` and pull-request run `49307995663` completed successfully. The tracked JavaScript syntax checks and all 360 `tests/*.test.cjs` tests passed.
+- **Vercel Preview and browser acceptance remain blocked.** The GitHub Vercel status currently reports `Deployment rate limited — retry in 24 hours`. The project intentionally ignores `work/*` branch deployments, so use a dedicated eligible `preview/*` branch after the limit clears. Then manually verify Finance Administrator and Financial Approver setup/approval, journal posting/reversal, reconciliation and FX valuation.
+- **Staging release remains separate.** Prepare backup, rollout, post-deploy verification and rollback steps, and apply the migration package only after separate explicit Staging approval.
+
+The focused negative and terminal-path tests are no longer release blockers: self-approval rejection, append-only rate revision history, simultaneous position posting/stale-snapshot rejection, no-adjustment completion, cancellation and exact generated-journal reversal all passed in disposable Neon branches.
 
 ## Environment protection
 
