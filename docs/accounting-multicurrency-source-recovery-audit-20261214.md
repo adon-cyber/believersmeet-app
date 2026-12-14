@@ -304,3 +304,53 @@ The audit, table/function snapshots, branch assessments, backfill design, base-t
 The existing compile3 and backfill-test branches descend from a default Neon branch named `production` inside the separate Neon SQL-Compile project. A read-only check found zero public tables, routines or policies on that default branch. This branch is not the Supabase Production project. It is an empty branch within the disposable Neon compile project and cannot serve as a clean Accounting baseline without replaying the full tracked foundation first.
 
 No objects or data were created or changed on that branch.
+
+
+## Dedicated Neon recovery project and integration test results
+
+The user approved creating a separate Neon project. The new project is:
+
+- Name: `BelieversMeet-Multicurrency-Recovery-20261214`
+- Project ID: `sparkling-snow-97175072`
+- Branch: `bm-multicurrency-clean-recovery`
+- Branch ID: `br-solitary-frog-bdxigs21`
+- PostgreSQL 17, AWS US East 2
+
+This is independent of the old Neon compile project, Supabase Staging and Supabase Production.
+
+### Live catalogue comparisons now complete
+
+- All 34 Accounting tables match Staging exactly across columns/defaults/nullability, constraints, indexes, triggers, RLS/forced-RLS flags, policies and table grants.
+- All 123 `accounting_%` function signatures are present in recovery. Function owners, SECURITY DEFINER, settings/search_path and execute grants match Staging. Function body hashes match except the intentional candidate change to `accounting_guard_account_currency()`.
+- The role-permission catalogue now matches all 139 Staging grants by per-role hash. The new recovery branch has a reference delta file `15h-role-permission-catalogue-delta-reference.sql`.
+- The ISO minor-unit helper, feature-gate function bodies and 71-action audit allow-list match their tracked migration sources.
+
+### Additional functions recovered
+
+The new reference package includes the missing reconciliation, fiscal-year close, event-ticket accounting, reporting-currency and live trial-balance functions (files 15a–15f). Together with the earlier currency/journal/FX snapshots, this covers the currently inspected Staging Accounting function inventory.
+
+### Synthetic integration tests passed
+
+All writes below were confined to the dedicated Neon recovery project, using synthetic users/church/financial records:
+
+- New church Accounting initialization: 34 starter accounts and 12 accounting periods.
+- UGX journal: create, submit, separate approval, post and exact reversal.
+- Legacy backfill: four journal lines reconstructed as two `functional_identity` and two `reversal_snapshot`; native amounts, rates and dates validated; all required columns made NOT NULL.
+- USD currency enabled, USD monetary bank accounts configured, fund FX mappings configured, USD/UGX spot and closing rates created and independently approved.
+- Native USD100 inflow at 3,700 UGX/USD posted; position = USD100 / UGX370,000.
+- Period-end valuation at 3,800 UGX/USD produced and posted UGX10,000 unrealized gain; first position = USD100 / UGX380,000.
+- Second USD account opened at 3,600; USD20 outflow at 3,700 produced UGX2,000 realized gain; exact reversal restored USD100 / UGX360,000.
+- Trial balance for the synthetic 2026 year balanced at UGX1,188,000 debits and credits.
+- Attempt to disable multicurrency while non-zero FX positions remained was refused; the synthetic church gate remained enabled.
+
+### Fresh Accounting setup bootstrap defect
+
+A genuine initialization defect was found in the live `accounting_guard_account_currency()` + `initialize_church_accounting()` pair: the account guard requires `setup_completed_at` before accepting accounts, but the initializer sets that timestamp only after inserting starter system accounts. The candidate fix in `15g-accounting-initialization-system-account-bootstrap-fix-candidate.sql` uses a transaction-local setup flag and allows only system accounts during that short initializer phase. It passed the synthetic Neon setup test.
+
+This is a candidate code change, not the current Staging behavior. It has not been deployed to Staging or Production and needs security/regression review and a new executable migration before release.
+
+### Current release blocker
+
+The recovery project was assembled incrementally from tracked migrations, schema/function snapshots and controlled test scaffolding. It is now a strong matching integration reference, but it does not yet prove that a single ordered recovery migration package can recreate the result from an empty database.
+
+Remaining work is to consolidate the snapshots into executable migrations, build a separate empty replay database, run the full tracked + new migration sequence from scratch, then run repository tests, GitHub Actions and Preview validation. PR #35 remains draft. No Staging/Production DDL/DML, merge or deployment has occurred.
