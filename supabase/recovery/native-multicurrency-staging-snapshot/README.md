@@ -1,0 +1,90 @@
+# Native Multicurrency Staging Snapshot – Recovery Materials
+
+**Captured:** 14 December 2026  
+**Source:** BelieversMeet Staging, project `namosoubpvwbspuczzqj`  
+**Branch:** `work/accounting-multicurrency-source-recovery-20261214`  
+**Base:** `work/accounting-multicurrency-setup-ui-20261214`
+
+## Read this first
+
+Every SQL file in this directory is a **reference snapshot**, not a migration. The files preserve the inspected final Staging schema/function state. They are not safe to execute against Staging or Production and must not be copied into executable migrations without completing the checks below.
+
+The original source migration, ordering and backfill assumptions have not yet been recovered. The CLI schema dump was blocked because Docker/Podman is not installed; live catalogue queries were used instead.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `01-currency-and-fx-configuration-reference.sql` | Church-enabled currency table, exchange-rate history, fund FX account mapping, indexes, RLS, policies, observed triggers |
+| `02-positions-and-valuation-reference.sql` | FX account/fund positions, valuation runs and items, constraints, indexes, RLS and policies |
+| `03-existing-ledger-extensions-reference.sql` | Final-state extension inventory for accounting settings, accounts, journal lines and journals; highlights unresolved backfills |
+| `04a-currency-and-monetary-rpcs-reference.sql` | Currency enable/disable, monetary account configuration, FX account mapping RPCs |
+| `04b-exchange-rate-and-fx-guards-reference.sql` | Rate creation/edit/correction/approval, rate selection, mutation and account mapping guards |
+| `04c-currency-and-position-guards-reference.sql` | Currency/account/position guard and seed functions |
+| `04d-journal-and-valuation-guards-reference.sql` | Native compatibility/precision guards and FX valuation lifecycle guard/sync functions |
+| `04e-journal-native-snapshot-validator-reference.sql` | Exact live native journal snapshot validator |
+| `04f-native-journal-line-builder-reference.sql` | Exact live server-side native journal line builder |
+| `04g-journal-submit-approve-reference.sql` | Exact live journal submission and approval RPCs |
+| `04h-journal-posting-reference.sql` | Exact live atomic journal posting RPC |
+| `04i-journal-reversal-reference.sql` | Exact live native/functional snapshot reversal RPC |
+| `05a-fx-valuation-prepare-submit-approve-reference.sql` | FX valuation preparation, submission and independent approval |
+| `05b-fx-valuation-calculation-reference.sql` | FX valuation calculation |
+| `05c-fx-valuation-snapshot-validator-reference.sql` | FX valuation snapshot validation |
+| `05d-fx-valuation-journal-and-terminal-actions-reference.sql` | Valuation journal generation, no-adjustment completion and cancellation |
+
+Feature-gate migration `20261213202455_accounting_native_multicurrency_feature_gate.sql` and audit-action migration `20261214113000_accounting_native_multicurrency_audit_actions.sql` remain in the tracked migration directory and are not duplicated here.
+
+## Dependency order for a future clean reconstruction
+
+This is a dependency guide, not an approved migration sequence.
+
+1. Existing accounting base: churches, settings, accounts, funds, periods, journals, journal lines, audit log, financial permission helpers.
+2. Existing ISO currency catalogue: `accounting_currency_catalog` and `accounting_currency_minor_unit`.
+3. Church currency enablement and account currency metadata; create and seed the church currency rows before enforcing currency foreign keys on existing settings/accounts.
+4. Exchange-rate table and approved-rate functions.
+5. Fund-specific FX mapping.
+6. Foreign account/fund position table and controlled position guards.
+7. Journal-line native/transaction/position snapshot columns and journal processing RPC updates.
+8. FX valuation runs/items, lifecycle RPCs and circular journal/run linkage constraints.
+9. Keep the already tracked feature-gate and audit-action migrations last, after all prerequisites exist.
+
+The exact original ordering must still be checked against a clean build from the tracked baseline. In particular, `accounting_fx_valuation_runs.generated_journal_id` points to journals, while `accounting_journals.fx_valuation_run_id` points back to valuation runs. One side of that link will need to be attached after both tables and their keys exist.
+
+## Mandatory backfill investigation
+
+Before any executable migration can be written:
+
+- **Accounts:** establish the exact original derivation for `accounting_accounts.currency_code`. It likely follows each church's functional currency, but that is an inference, not recovered source.
+- **Journal lines:** determine how existing functional-currency rows receive account currency, account debit/credit amounts, identity rate basis, and effective-date snapshots. Check for any old foreign-currency rows and recover their true source denomination/rate.
+- **FX positions:** derive opening positions only from posted journal line history and reconcile them to each account/fund/currency. Do not seed balances from guesses or from current balances without a tie-out.
+- **Foreign transaction fields:** determine whether historic source events contain enough evidence to reconstruct transaction-currency snapshots.
+- **Audit log:** confirm the exact current constraint state and migration order for the allowed FX actions.
+- **Grants and owners:** compare function owner, security-definer setting, empty search_path and exact EXECUTE ACLs in every reference file with a clean database restore.
+
+## Security properties that must remain
+
+- All six native multicurrency tables have RLS enabled and forced.
+- `accounting_fx_account_fund_positions` has no direct client policy or table grant. Keep it inaccessible to the browser.
+- Currency/rate/config/valuation read policies require their specific church financial permissions.
+- No client INSERT/UPDATE/DELETE access to these tables.
+- User-facing privileged RPCs must be owned by `postgres`, use the observed safe `search_path = ""`, revoke default PUBLIC/anon execution, and grant authenticated execution only where observed.
+- Internal trigger and validator functions must not be granted directly to API roles.
+- Keep the approved-rate history append-only and require different creators/approvers.
+- Keep valuation and journal snapshot revalidation, row locks, and atomic position updates.
+
+## Required validation before proposing an executable PR
+
+1. Build a disposable database from the tracked base migrations through the currency catalogue.
+2. Apply a manually curated candidate recovery sequence **only to that disposable database**, after the missing data backfills have explicit logic.
+3. Compare catalogues against this reference: columns/defaults/not-null, constraints, indexes, triggers, policies, RLS force flags, table grants, function definitions, owners and EXECUTE grants.
+4. Run existing project static tests, plus migration-specific SQL tests for backfills, self-approval blocks, FX revisions, position locks, snapshot validation, journal posting/reversal and valuation lifecycle.
+5. Confirm no test can enable native multicurrency on the live Staging church or affect production financial records.
+6. Review migration ledger version/name mismatch for audit actions independently; do not mutate live migration history as part of recovery.
+
+## Current protection status
+
+- No DDL/DML was run against Staging.
+- No feature-gate activation was attempted.
+- No migration was applied to Staging.
+- No Production database, deployment, merge or release was touched.
+- Only this isolated GitHub recovery branch received audit and reference snapshot files.
