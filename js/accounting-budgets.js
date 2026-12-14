@@ -704,7 +704,7 @@
         if (!state.currencyMeta || !state.selectedBudget?.functional_currency) {
             throw new Error('The ISO currency precision catalogue is unavailable. Budget editing is disabled until precision metadata can be loaded.');
         }
-        const amount = state.currencyMeta.parseAmount(input.value, state.selectedBudget.functional_currency, 'Monthly budget allocation');
+        const amount = state.currencyMeta.parseAmountText(input.value, state.selectedBudget.functional_currency, 'Monthly budget allocation');
         await rpc('accounting_set_budget_allocation', {
             p_budget_line_id: lineId,
             p_accounting_period_id: periodId,
