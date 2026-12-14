@@ -32,7 +32,7 @@ test('financial permission evaluation is church-scoped and unions only active ro
     assert.match(fn, /EXISTS\s*\(/);
 });
 
-test('dashboard loads every permission requested by Accounting modules', () => {
+test('dashboard loads every permission literal referenced by Accounting modules', () => {
     const dashboard = read('js/accounting.js');
     const match = dashboard.match(/const FINANCIAL_PERMISSION_KEYS\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\);/);
     assert.ok(match, 'dashboard permission verification list must exist');
@@ -43,7 +43,7 @@ test('dashboard loads every permission requested by Accounting modules', () => {
     const required = new Set();
     for (const file of moduleFiles) {
         const source = read(path.join('js', file));
-        for (const item of source.matchAll(/(?:hasPermission|can)\(\s*['"`](accounting\.[a-zA-Z0-9_.]+)['"`]\s*\)/g)) {
+        for (const item of source.matchAll(/['"`](accounting\.[a-zA-Z0-9_.]+)['"`]/g)) {
             required.add(item[1]);
         }
     }
