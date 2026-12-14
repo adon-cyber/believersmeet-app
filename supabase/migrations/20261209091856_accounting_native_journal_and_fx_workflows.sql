@@ -16,7 +16,7 @@ SET LOCAL search_path = pg_catalog, public;
 DO $preflight$
 BEGIN
     IF pg_catalog.to_regprocedure('public.accounting_assert_journal_native_snapshots(uuid)') IS NOT NULL
-       OR pg_catalog.to_regprocedure('public.accounting_replace_journal_lines(uuid,jsonb)') IS NULL
+       OR pg_catalog.to_regprocedure('public.accounting_replace_journal_lines(uuid,uuid,jsonb)') IS NULL
        OR pg_catalog.to_regprocedure('public.accounting_validate_fx_valuation_snapshot(uuid)') IS NOT NULL
        OR pg_catalog.to_regclass('public.accounting_fx_valuation_runs') IS NULL
        OR pg_catalog.to_regclass('public.accounting_fx_valuation_items') IS NULL THEN
