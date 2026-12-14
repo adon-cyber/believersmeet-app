@@ -19,6 +19,7 @@ The timestamped migrations that reconstruct these objects are:
 - `20261209091854_accounting_native_multicurrency_foundation.sql`
 - `20261209091856_accounting_native_journal_and_fx_workflows.sql`
 - `20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql`
+- `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` — allows zero-native FX valuation reversal snapshots only when linked to their original journal line and verified by the existing compatibility trigger.
 
 They are ordered around the tracked checkout-readiness, threshold-precision, feature-gate and audit-action migrations. Do not execute any reference file in this folder. The executable package and current release gates are documented in the clean replay report above.
 
@@ -79,7 +80,8 @@ This is a dependency guide, not an approved migration sequence.
 6. Foreign account/fund position table and controlled position guards.
 7. Journal-line native/transaction/position snapshot columns and journal processing RPC updates.
 8. FX valuation runs/items, lifecycle RPCs and circular journal/run linkage constraints.
-9. Keep the already tracked feature-gate and audit-action migrations last, after all prerequisites exist.
+9. Keep the already tracked feature-gate and audit-action migrations after their prerequisites exist.
+10. Apply `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` after the journal/FX compatibility trigger and snapshot validator are installed.
 
 The exact original ordering must still be checked against a clean build from the tracked baseline. In particular, `accounting_fx_valuation_runs.generated_journal_id` points to journals, while `accounting_journals.fx_valuation_run_id` points back to valuation runs. One side of that link will need to be attached after both tables and their keys exist.
 
@@ -110,7 +112,7 @@ Before any executable migration can be written:
 1. Build a disposable database from the tracked base migrations through the currency catalogue.
 2. Apply a manually curated candidate recovery sequence **only to that disposable database**, after the missing data backfills have explicit logic.
 3. Compare catalogues against this reference: columns/defaults/not-null, constraints, indexes, triggers, policies, RLS force flags, table grants, function definitions, owners and EXECUTE grants.
-4. Run existing project static tests, plus migration-specific SQL tests for backfills, self-approval blocks, FX revisions, position locks, snapshot validation, journal posting/reversal and valuation lifecycle.
+4. Run existing project static tests, plus migration-specific SQL tests for backfills, self-approval blocks, FX revisions, position locks, snapshot validation, journal posting/reversal and valuation lifecycle. Revision-history, concurrent-position, no-adjustment, cancellation and exact FX valuation reversal runtime tests have now passed in disposable Neon branches.
 5. Confirm no test can enable native multicurrency on the live Staging church or affect production financial records.
 6. Review migration ledger version/name mismatch for audit actions independently; do not mutate live migration history as part of recovery.
 
@@ -183,3 +185,10 @@ Synthetic tests passed for:
 The synthetic church and all test money/rates/positions/feature-gate changes exist only in the dedicated Neon recovery project. See file 16 for the complete test result detail.
 
 **Important remaining work:** consolidate the reference snapshots into an ordered set of executable migrations and replay them from a truly empty database as a self-contained build; then run the repository test suite/CI and a validated Preview. PR #35 remains draft, and Staging/Production remain untouched.
+
+
+## Follow-up FX valuation reversal fix — 14 December 2026
+
+A runtime test of the posted FX valuation reversal path exposed a mismatch between the native-amount CHECK constraint and the existing `accounting_guard_journal_line_functional_compat()` trigger. The trigger already accepts a zero-native `reversal_snapshot` only when it references an original `fx_revaluation` line; the table CHECK had not allowed that state. The appended migration `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` adds only that narrowly linked case. The existing trigger and `accounting_assert_journal_native_snapshots()` remain responsible for verifying source linkage and snapshot integrity.
+
+The fix passed on a child branch of the clean PostgreSQL 17 replay, and the generated valuation journal reversal test restored the original USD100 / UGX380,100 position exactly. The only intentional schema-definition delta from the pre-fix Staging-matched catalogue is this one constraint; no new objects or permissions are added.
