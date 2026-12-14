@@ -96,7 +96,7 @@ BEGIN
  RETURN v_count;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_calculate_fx_valuation(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_calculate_fx_valuation(uuid) FROM PUBLIC, anon, authenticated, service_role;
