@@ -11,9 +11,9 @@
 
 <badge color="success">Dedicated recovery environment created and integration-tested</badge>
 
-The dedicated recovery reference and a **second, newly created empty Neon PostgreSQL 17 project** now have matching Accounting catalogues. The complete tracked Accounting baseline plus the four executable recovery migrations replayed chronologically from empty. The final replay matches the Staging-matched reference across 34 tables, 494 columns, 421 constraints, 152 indexes, 45 triggers, 34 RLS metadata rows, 32 policies, 123 function signatures/body/ACL hashes and 139 role-permission grants. Table owners and ACL hashes also match.
+The dedicated recovery reference and a **second, newly created empty Neon PostgreSQL 17 project** now have matching Accounting catalogues. The complete tracked Accounting baseline and the ordered executable migrations replayed chronologically from empty. The follow-up reversal fix adds no objects and changes only one native-amount constraint definition; all counts remain 34 tables, 494 columns, 421 constraints, 152 indexes, 45 triggers, 34 RLS metadata rows, 32 policies, 123 function signatures/body/ACL hashes and 139 role-permission grants. The other 420 constraint definitions and all remaining catalogue/ACL hashes match.
 
-**Migration packaging and clean-install replay are complete.** The remaining work is focused negative/terminal-state test coverage, repository-wide Node/JavaScript CI, Preview/browser acceptance, and a separately approved Staging rollout. See `docs/accounting-native-multicurrency-clean-replay-results-20261214.md` for exact evidence.
+**Migration packaging and clean-install replay are complete.** Focused negative/terminal-state tests now pass, including a follow-up FX valuation reversal guard fix. Remaining work is final GitHub CI confirmation for the latest recovery head, Preview/browser acceptance, and a separately approved Staging rollout. See `docs/accounting-native-multicurrency-clean-replay-results-20261214.md` for exact evidence.
 
 ## Completed in the dedicated Neon recovery project
 
@@ -34,6 +34,9 @@ The dedicated recovery reference and a **second, newly created empty Neon Postgr
 - [x] Test moving-average USD outflow, realized FX gain and exact native snapshot reversal.
 - [x] Test balanced UGX trial balance.
 - [x] Test that feature-gate disable is refused while non-zero foreign-currency positions remain.
+- [x] Test exchange-rate creator amendment, immutable approved-parent correction, revision numbering, duplicate-correction rejection and independent child approval.
+- [x] Test simultaneous posting of two journals with the same position-version snapshot; exactly one posts and the other fails stale-snapshot validation with SQLSTATE `40001`.
+- [x] Test valuation `no_adjustment`, cancellation and posted FX valuation reversal terminal paths; the reversal fix preserves zero-native historical snapshots and restores the original carrying position.
 
 Detailed evidence: `16-neon-integration-test-results-20261214.md`.
 
@@ -69,9 +72,9 @@ The initializer correction from `15g-accounting-initialization-system-account-bo
 ### 3. Complete automated SQL and integration tests
 - [x] Verify synthetic functional-identity and exact reversal-snapshot backfill on the recovery project; add schema/security assertions for clean replay.
 - [x] Execute an RPC-level negative test proving a rate creator with both manage and approve permissions cannot self-approve; the actual RPC rejected the same-user attempt and left the rate in draft on a disposable Neon test branch.
-- [ ] Add/execute a focused automated correction/revision-history regression test.
-- [x] Verify synthetic foreign inflow, moving-average outflow, realized FX gain, position versioning and exact reversal in the recovery project; a dedicated concurrent-session stress test remains outstanding.
-- [ ] Add dedicated automated coverage for every valuation terminal path (posted/no-adjustment/cancel/reversal); the successful synthetic prepare/calculate/submit/independent-approve/post path is recorded in the integration evidence.
+- [x] Execute a focused correction/revision-history regression test, including immutable approved-parent checks and duplicate-correction rejection.
+- [x] Verify synthetic foreign inflow, moving-average outflow, realized FX gain, position versioning and exact reversal; concurrent-session stale-snapshot protection also passed.
+- [x] Execute the valuation terminal paths (posted/no-adjustment/cancel/reversal), including an actual generated-journal exact reversal.
 - [x] Verify feature-gate disable is rejected while non-zero foreign positions remain in the recovery integration test.
 - [x] Use separate disposable Neon recovery/replay projects; no Staging or Production financial rows were written.
 
@@ -84,7 +87,7 @@ The initializer correction from `15g-accounting-initialization-system-account-bo
 - [ ] Manually test Finance Administrator and Financial Approver flows in Preview.
 
 ### 5. Staging release and Production decision
-- [x] PR #35 remains draft; merge/deployment blocked pending repository CI and Preview/browser acceptance.
+- [x] PR #35 remains draft; merge/deployment is blocked pending latest-head CI confirmation and Preview/browser acceptance.
 - [x] Keep PR #35 stacked on the multicurrency UI branch; do not deploy this branch directly to Staging.
 - [ ] Prepare backup, rollout, verification and rollback steps for a separately approved Staging release.
 - [ ] Apply approved migrations to Staging only after explicit release approval.
@@ -102,3 +105,10 @@ This workstream is complete only when an empty database can be reconstructed ent
 - Supabase Staging received read-only catalogue/data-profile queries only.
 - Supabase Production was not accessed or changed.
 - No PR was merged and no deployment was performed.
+
+
+## Follow-up FX valuation reversal correction
+
+A focused terminal-path test found that `accounting_journal_lines_account_native_amount_chk` rejected zero-native FX revaluation reversal snapshots even though `accounting_guard_journal_line_functional_compat()` already validates such reversals against the original `fx_revaluation` line. Migration `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` adds the narrow check-constraint allowance only for linked `reversal_snapshot` rows with zero native movement. The trigger and snapshot validator remain authoritative. The new migration was applied to a child of the clean replay; the revised structural SQL test passed. A generated valuation journal was then reversed, independently approved and posted; its run moved to `reversed` and the native/functional position returned exactly to its pre-valuation amount.
+
+**Remaining external gate:** eligible Preview deployment and Finance Administrator/Financial Approver browser acceptance. Staging/Production remain unchanged.
