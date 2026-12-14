@@ -27,6 +27,8 @@ The original source migration, ordering and backfill assumptions have not yet be
 | `04g-journal-submit-approve-reference.sql` | Exact live journal submission and approval RPCs |
 | `04h-journal-posting-reference.sql` | Exact live atomic journal posting RPC |
 | `04i-journal-reversal-reference.sql` | Exact live native/functional snapshot reversal RPC |
+| `04j-draft-journal-update-reference.sql` | Exact live draft journal update RPC |
+| `06-tracked-migration-override-analysis.md` | Compares tracked accounting journal function bodies against live Staging definitions |
 | `05a-fx-valuation-prepare-submit-approve-reference.sql` | FX valuation preparation, submission and independent approval |
 | `05b-fx-valuation-calculation-reference.sql` | FX valuation calculation |
 | `05c-fx-valuation-snapshot-validator-reference.sql` | FX valuation snapshot validation |
@@ -88,3 +90,28 @@ Before any executable migration can be written:
 - No migration was applied to Staging.
 - No Production database, deployment, merge or release was touched.
 - Only this isolated GitHub recovery branch received audit and reference snapshot files.
+
+
+## Tracked-source comparison results
+
+The live Staging bodies of six functions created in the tracked base migration
+`20261121100000_accounting_double_entry_journals.sql` differ from their
+tracked versions:
+
+- `accounting_replace_journal_lines`
+- `accounting_submit_journal`
+- `accounting_approve_journal`
+- `accounting_post_journal`
+- `accounting_reverse_journal`
+- `accounting_update_draft_journal`
+
+The live `accounting_create_journal` body matches the tracked definition.
+The exact live overrides have been preserved in the relevant reference files.
+
+The two feature-gate functions are exact body matches between the live database
+and the checked-in `20261213202455_accounting_native_multicurrency_feature_gate.sql`.
+The current live `accounting_audit_log_action_chk` value list also matches all
+71 values in the checked-in audit-actions migration and in the same order.
+The migration ledger version/name mismatch remains a separate open bookkeeping
+item (ledger version `20261214082803`, checked-in filename version
+`20261214113000`).
