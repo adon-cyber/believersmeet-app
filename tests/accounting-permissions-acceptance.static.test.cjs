@@ -137,16 +137,21 @@ test('budget UI hides and rejects review actions for either the original creator
     assert.match(js, /original budget creator and the submitter must both be different/);
 });
 
-test('Financial Approver role description names implemented workflows without changing permissions', () => {
-    const migration = read('supabase/migrations/20261214201500_accounting_financial_approver_role_description.sql');
-    assert.match(migration, /role_code\s*=\s*'financial_approver'/);
-    assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates, and foreign-exchange valuations/);
-    assert.doesNotMatch(migration, /expenses, and supplier bills/i);
-    assert.match(migration, /permission to reopen eligible closed accounting periods/);
-    assert.match(migration, /role_code\s*=\s*'finance_administrator'/);
+test('Finance role descriptions match implemented workflows without changing permissions', () => {
+    const migration = read('supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql');
+    for (const role of ['finance_administrator', 'accountant', 'treasurer', 'financial_approver']) {
+        assert.ok(migration.includes("role_code = '" + role + "'"), role + ' must receive a reviewed description');
+    }
     assert.match(migration, /Leads the church Accounting function and manages financial configuration/);
     assert.match(migration, /Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin/);
+    assert.match(migration, /Maintains accounting records, prepares journals, and performs authorized posting/);
+    assert.match(migration, /Supplier-bill and expense workspaces are not part of the current Accounting release/);
+    assert.match(migration, /approves submitted budgets within delegated controls/);
+    assert.match(migration, /Expense and supplier-bill approval workspaces are not part of the current Accounting release/);
+    assert.match(migration, /journals, budgets, bank and cash reconciliations, exchange rates, and foreign-exchange valuations/);
+    assert.match(migration, /permission to reopen eligible closed accounting periods/);
     assert.match(migration, /cannot assign or revoke financial staff roles/);
+    assert.match(migration, /role_code IN \('finance_administrator','accountant','treasurer','financial_approver'\)/);
     assert.doesNotMatch(migration, /DELETE FROM public\.church_financial_role_permissions/i);
     assert.doesNotMatch(migration, /INSERT INTO public\.church_financial_role_permissions/i);
     assert.doesNotMatch(migration, /UPDATE public\.church_financial_role_permissions/i);
