@@ -105,6 +105,109 @@ test('role catalogue separates budget preparation from budget approval', () => {
     assert.ok(sql.includes("('financial_approver', 'accounting.journals.read'"));
 });
 
+test('six-role permission catalogue matches the approved separation-of-duties matrix', () => {
+    const roleSql = read(roleMigration);
+    const journalSql = read(journalMigration);
+    const nativeSql = read(nativeWorkflowMigration);
+    const churchAdminSql = read(churchAdminRoleMigration);
+    const grants = new Map();
+
+    for (const source of [roleSql, nativeSql]) {
+        const tuplePattern = /\(\s*'([a-z_]+)'\s*,\s*'(accounting\.[a-zA-Z0-9_.]+)'/g;
+        let match;
+        while ((match = tuplePattern.exec(source))) {
+            if (!grants.has(match[1])) grants.set(match[1], new Set());
+            grants.get(match[1]).add(match[2]);
+        }
+    }
+
+    // Journal approval is added with INSERT ... SELECT rather than a VALUES tuple.
+    assert.match(
+        journalSql,
+        /INSERT INTO public\.church_financial_role_permissions[\s\S]*?'accounting\.journals\.approve'[\s\S]*?r\.role_code = 'financial_approver'/
+    );
+    grants.get('financial_approver').add('accounting.journals.approve');
+
+    // The later role-management migrations remove this legacy Finance Admin grant.
+    for (const source of [churchAdminSql, nativeSql]) {
+        if (/DELETE FROM public\.church_financial_role_permissions[\s\S]*?r\.role_code\s*=\s*'finance_administrator'[\s\S]*?(?:rp|p)\.permission_key\s*=\s*'accounting\.roles\.manage'/i.test(source)) {
+            grants.get('finance_administrator')?.delete('accounting.roles.manage');
+        }
+    }
+
+    const roleCounts = Object.fromEntries(
+        [...grants].sort(([left], [right]) => left.localeCompare(right))
+            .map(([role, permissions]) => [role, permissions.size])
+    );
+    assert.deepEqual(roleCounts, {
+        accountant: 24,
+        budget_manager: 10,
+        finance_administrator: 45,
+        financial_approver: 22,
+        financial_viewer: 15,
+        treasurer: 23
+    });
+
+    const has = (role, permission) => grants.get(role)?.has(permission) === true;
+    const roles = ['accountant', 'budget_manager', 'finance_administrator', 'financial_approver', 'financial_viewer', 'treasurer'];
+
+    for (const role of roles) {
+        assert.equal(
+            has(role, 'accounting.periods.reopen'),
+            ['finance_administrator', 'financial_approver'].includes(role),
+            role + ' period-reopen grant must match the approved policy'
+        );
+    }
+
+    assert.equal(has('finance_administrator', 'accounting.periods.manage'), true);
+    assert.equal(has('finance_administrator', 'accounting.roles.manage'), false);
+    for (const key of [
+        'accounting.journals.approve',
+        'accounting.reconciliation.approve',
+        'accounting.exchange_rates.approve',
+        'accounting.fx_valuation.approve'
+    ]) assert.equal(has('finance_administrator', key), false, 'Finance Administrator must not receive ' + key);
+
+    for (const key of [
+        'accounting.journals.approve',
+        'accounting.budgets.approve',
+        'accounting.reconciliation.approve',
+        'accounting.exchange_rates.approve',
+        'accounting.fx_valuation.approve'
+    ]) assert.equal(has('financial_approver', key), true, 'Financial Approver must receive ' + key);
+    for (const key of [
+        'accounting.roles.manage',
+        'accounting.periods.manage',
+        'accounting.fiscal_year.close',
+        'accounting.budgets.manage',
+        'accounting.journals.create',
+        'accounting.journals.post'
+    ]) assert.equal(has('financial_approver', key), false, 'Financial Approver must not receive ' + key);
+
+    assert.equal(has('treasurer', 'accounting.budgets.approve'), true);
+    for (const key of [
+        'accounting.journals.approve',
+        'accounting.reconciliation.approve',
+        'accounting.exchange_rates.approve',
+        'accounting.fx_valuation.approve'
+    ]) assert.equal(has('treasurer', key), false, 'Treasurer must not receive ' + key);
+
+    assert.equal(has('accountant', 'accounting.journals.create'), true);
+    assert.equal(has('accountant', 'accounting.journals.post'), true);
+    assert.equal(has('accountant', 'accounting.fiscal_year.prepare'), true);
+    for (const key of ['accounting.journals.approve', 'accounting.budgets.approve', 'accounting.fiscal_year.close']) {
+        assert.equal(has('accountant', key), false, 'Accountant must not receive ' + key);
+    }
+
+    assert.equal(has('budget_manager', 'accounting.budgets.manage'), true);
+    assert.equal(has('budget_manager', 'accounting.budgets.submit'), true);
+    assert.equal(has('budget_manager', 'accounting.budgets.approve'), false);
+
+    for (const key of grants.get('financial_viewer')) {
+        assert.match(key, /\.read$/, 'Financial Viewer must remain read-only: ' + key);
+    }
+});
+
 test('financial role assignment and roster remain Church Admin-only', () => {
     const sql = read(churchAdminRoleMigration);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.can_manage_church_financial_roles/);
@@ -194,9 +297,14 @@ test('period close and reopening use distinct permissions, reasons, independent 
     assert.match(close, /10 AND 500/);
     assert.match(close, /accounting_period_closed/);
     assert.match(reopen, /accounting\.periods\.reopen/);
-    assert.match(reopen, /v_closed_by\s*=\s*v_actor/);
+    assert.match(reopen, /length\(btrim\(COALESCE\(p_reason,''\)\)\)\s+NOT\s+BETWEEN\s+10\s+AND\s+500/);
+    assert.match(reopen, /v_closed_by\s+IS\s+NOT\s+NULL\s+AND\s+v_closed_by\s*=\s*v_actor/);
     assert.match(reopen, /reverse chronological order/);
+    assert.match(reopen, /fr\.status\s*=\s*'closed'/);
+    assert.match(reopen, /fr\.status\s*=\s*'prepared'/);
+    assert.match(reopen, /INSERT INTO public\.accounting_audit_log/);
     assert.match(reopen, /accounting_period_reopened/);
+    assert.match(reopen, /'reason',\s*btrim\(p_reason\)/);
 });
 
 test('reconciliation approval separates preparer and submitter from the reviewer', () => {

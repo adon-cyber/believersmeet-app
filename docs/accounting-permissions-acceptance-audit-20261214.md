@@ -3,13 +3,13 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit complete; GitHub Actions passed 382/382 tests; both committed migrations passed canonical PostgreSQL-owner replay and 10/10 runtime guard cases on an isolated Neon child. Financial Approver period reopening is an approved policy decision. Browser Preview acceptance remains open.
+**Status:** Source audit and canonical Neon replay are complete. The six-role grant matrix and period-reopen safeguards now have expanded regression coverage; current-head CI must pass before this source-audit gate closes. Browser Preview acceptance remains open.
 
 ## 1. Scope and safety
 
 The Vercel project lookup confirmed the linked project is on the Hobby plan. The latest recorded deployment for this `work/*` audit branch was canceled by the Ignored Build Step, while the GitHub Vercel status reports the account build-rate limit. No eligible `preview/*` branch has been created from this audit work yet.
 
-**Latest CI evidence:** GitHub Actions run #840 (push) and #841 (pull request) on head `7a2a604cf82ac5e6fd3049de6dc816c23e066beb` both passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **382/382 (0 failed)** in both runs, including all 15 Accounting acceptance checks.
+**Previous CI evidence:** GitHub Actions runs #840 (push) and #841 (pull request) passed the repository suite at **382/382 (0 failed)** before this final six-role matrix expansion. The current-head runs must certify the added role-catalogue and period-reopen assertions.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated both active role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -183,7 +183,7 @@ The Neon connection is authenticated as `neondb_owner`; that owner has membershi
 
 **Runtime results: 10/10 passed under the canonical role.** The original creator was denied approve/return/reject; the submitter was denied approve/return/reject; an anonymous actor was denied approval; and an independent reviewer could approve, return and reject. Every denied attempt left the budget in `submitted`. Synthetic auth users, church and budgets were removed in the test block; a follow-up query confirmed zero remaining synthetic users/budgets.
 
-The canonical role catalogue query confirmed: Finance Administrator 45 permissions, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15. Finance Administrator and Financial Approver retain `accounting.periods.reopen`; neither has `accounting.roles.manage`. The other four standard roles have neither grant. The period-reopen grant remains a policy decision, not an accidental change. The corrected role descriptions were verified, and the migration made no permission-row or user-assignment changes.
+The canonical role catalogue query confirmed: Finance Administrator 45 permissions, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15. Finance Administrator and Financial Approver retain `accounting.periods.reopen`; neither has `accounting.roles.manage`. The other four standard roles have neither grant. The period-reopen grant is an approved policy decision, now protected by a six-role grant-matrix regression test. The corrected role descriptions were verified, and the migration made no permission-row or user-assignment changes.
 
 ## 8. Required evidence before Staging rollout
 
@@ -202,5 +202,5 @@ The canonical role catalogue query confirmed: Finance Administrator 45 permissio
 - `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for both Finance Administrator and Financial Approver descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 15 source-contract and syntax tests covering permission boundaries, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and explicit period-reopen grants for both authorized roles.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 16 source-contract and syntax tests covering permission boundaries, the complete six-role grant matrix, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period-reopen reason/audit protections.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
