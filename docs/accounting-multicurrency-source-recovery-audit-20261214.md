@@ -275,3 +275,25 @@ Read-only Staging data profiling found:
 - Three UGX/USD spot-rate records (2 approved, 1 draft); the feature gate remains disabled for all observed churches.
 
 This evidence supports a carefully classified functional-identity legacy backfill design. It does not replace testing against a complete baseline or prove the original migration text/backfill order.
+
+
+## Final existing-accounting security pass
+
+The four existing accounting tables extended by the multicurrency design are all protected in live Staging with RLS enabled and forced:
+
+- `accounting_settings`: authenticated SELECT requires `accounting.settings.read`.
+- `accounting_accounts`: authenticated SELECT requires `accounting.accounts.read`.
+- `accounting_journals`: authenticated SELECT requires `accounting.journals.read`.
+- `accounting_journal_lines`: authenticated SELECT is restricted through its parent journal and `accounting.journals.read`.
+
+None has anonymous table access or direct authenticated INSERT/UPDATE/DELETE grants.
+
+The base table trigger inventory also includes budget settings guards, account currency guards, journal immutability, ledger truncate prevention, event-ticket receipt posting and updated-at triggers. These are not replaceable by the native FX triggers and must remain in the complete baseline.
+
+A new reference file, `09-existing-accounting-security-and-catalog-diff.md`, records the Staging policy/grant/trigger state and why compile3 is not a full security test baseline.
+
+**Correction/clarification:** `03-existing-ledger-extensions-reference.sql` is a partial reference sketch of selected multicurrency additions, not a complete final-state DDL for the four existing accounting tables. Its header and README now state this clearly. It must not be treated as executable SQL or a complete migration delta.
+
+## Current recovery status after this pass
+
+The audit, table/function snapshots, branch assessments, backfill design, base-table security inventory and tracked-source comparisons are preserved in draft PR #35. No SQL was applied to Staging or any Neon branch; no feature gate was changed. PR #35 remains a draft stacked on PR #34.
