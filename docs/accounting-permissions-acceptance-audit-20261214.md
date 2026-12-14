@@ -7,6 +7,8 @@
 
 ## 1. Scope and safety
 
+**Latest CI evidence:** GitHub Actions run #769 on head `6a7f08c006465bdac6f3d92fbcefa0d72f50a211` passed. All tracked JavaScript files passed `node --check`, and the full `node --test tests/*.test.cjs` suite passed **379/379 (0 failed)**, including all 12 new acceptance checks.
+
 This audit checks the relationship between the financial role catalogue, church-scoped permission evaluation, page/workspace visibility, workflow action guards and the database RPCs that enforce financial transitions.
 
 The source review is not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. No database migration was applied by this audit. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. The new budget guard is a forward-only migration candidate on this review branch and requires its own disposable clean replay plus separately approved Staging rollout.
