@@ -3,13 +3,13 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit, canonical Neon replay, read-only Staging inspection, targeted rollback preparation and current-head CI are complete: 383/383 repository tests passed, including 16 Accounting acceptance tests. Full Staging backup, database rollout and browser Preview acceptance remain open.
+**Status:** Source audit, canonical Neon replay, verified Staging logical backup, all three approved Staging migrations and post-rollout database verification are complete. CI previously passed 383/383 tests, including 16 Accounting acceptance tests. A READY Vercel Preview and browser role acceptance remain open.
 
 ## 1. Scope and safety
 
 The linked Vercel project is on the Hobby plan. The current project-level Ignored Build Step was confirmed in the deployment log: `case "$VERCEL_GIT_COMMIT_REF" in work/*) exit 0 ;; *) exit 1 ;; esac`. It deliberately skips every `work/*` branch; the latest deployment was therefore canceled before build. A separate earlier attempt also hit the account's `api-deployments-free-per-day` limit (more than 100 deployments in 24 hours). A `preview/*` ref is eligible under the ignore rule, but no such branch has been created yet and a fresh build must first be confirmed available.
 
-**Latest CI evidence:** GitHub Actions runs #862 (push) and #863 (pull request) on head `b36350f5b4e95ef2d2f1840044f481d894486079` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests.
+**Latest recorded CI evidence before this documentation refresh:** GitHub Actions runs #866 (push) and #867 (pull request) on head `17c629d8e5c593daab89d07edd3bc5a7f26680ca` both passed JavaScript syntax checks and the full repository suite: **383/383 (0 failed)** in each run, including all 16 Accounting acceptance tests. This documentation-only commit should receive its own CI result.
 
 **Canonical migration replay and database behavior test:** A separate child branch `bm-permissions-audit-canonical-replay-20261214` was created from the clean Neon Accounting replay branch. Both committed migration bodies were applied without owner substitutions under `SET LOCAL ROLE postgres`; their `current_user = 'postgres'` preflights passed. The trigger function owner is `postgres`, it remains `SECURITY DEFINER` with an empty `search_path`, and direct execution is revoked from `anon` and `authenticated`. The role-description migration updated all four targeted Finance role descriptions and changed no permission grants or assignments. A follow-up source/schema cross-check also removed expense and supplier-bill approvals from the Financial Approver description because those permission keys currently have no corresponding tables, approval RPCs or shipped Accounting source modules in this release baseline; the catalogue keys themselves remain untouched.
 
@@ -17,7 +17,7 @@ The linked Vercel project is on the Hobby plan. The current project-level Ignore
 
 This audit checks the relationship between the financial role catalogue, church-scoped permission evaluation, page/workspace visibility, workflow action guards and the database RPCs that enforce financial transitions.
 
-The source review and Neon replay are not evidence that the latest code has been accepted in a browser or applied to Supabase Staging. The two PR #36 migration files were applied only to a disposable Neon child; the parent PR #35 FX reversal fix was separately replayed and validated on a disposable Neon child. No migration was applied to Supabase Staging or Production. No Staging or Production data, Auth settings, financial records, feature gates, deployment, merge or Production resource was changed. Any Staging rollout still requires a verified off-platform backup, exact migration application/registration and post-deploy verification.
+The source review and Neon replay are not substitutes for browser acceptance. The approved Staging-only rollout has now been completed after a verified logical backup and exact migration-history reconciliation: the parent PR #35 FX reversal fix and both PR #36 migrations were applied individually to BelieversMeet-Staging and verified under their exact source versions. No Production schema, data, Auth setting, feature gate, deployment or resource was changed. PRs #34, #35 and #36 remain draft and unmerged.
 
 The existing PR #35 recovery work remains a separate draft. This audit branch was created from its code-bearing recovery head so that acceptance work and any follow-up correction remain isolated.
 
@@ -86,7 +86,7 @@ Expense and supplier-bill permission keys are deliberately excluded from the exp
 ### BM-ACCT-PERM-001 — Budget creator could be bypassed by an alternate submitter
 
 **Severity:** High  
-**Status:** Corrective change added; canonical `postgres`-owner replay and 10/10 runtime guard cases passed on the isolated Neon child; browser workflow acceptance remains pending.
+**Status:** Corrective change applied to Staging and structurally verified; canonical `postgres`-owner Neon replay passed 10/10 runtime guard cases. Browser workflow acceptance remains pending until a READY Preview is available.
 
 The previous budget approval function compared the reviewer with `submitted_by` but did not compare the reviewer with `created_by`. The UI made the same submitter-only comparison. A second user with submit permission could therefore submit a budget created by a user who also held approval permission, allowing the original creator to approve or return/reject their own work.
 
@@ -101,7 +101,7 @@ The database trigger is defense in depth; existing budget RPC permission, status
 ### BM-ACCT-PERM-002 — Financial role descriptions did not match their grants and management boundaries
 
 **Severity:** Medium  
-**Status:** Both metadata updates passed the canonical `postgres`-owner preflight on the isolated Neon child; permission grants and assignments remain unchanged.
+**Status:** Role-description migration applied to Staging and verified; all six role rows, 139 permission rows and six assignment rows remain present with no grant or assignment changes.
 
 The Finance Administrator description still said it managed financial roles even though the actual role grant had been removed, and the Financial Approver description omitted its expanded approval powers and period-reopen grant. The updated `20261214201500_accounting_financial_role_descriptions.sql` corrects all four targeted descriptions without changing permission rows or assignments. A disposable branch query confirmed that neither Finance Administrator nor Financial Approver has `accounting.roles.manage`.
 
@@ -149,7 +149,7 @@ The metadata-only role-description migration now updates Accountant, Treasurer a
 ### BM-ACCT-PERM-005 — Browser and live Staging acceptance are still outstanding
 
 **Severity:** Release gate  
-**Status:** The product owner has approved the Staging-only rollout, conditional on a verified off-platform backup and exact migration-history reconciliation. Browser acceptance remains blocked on a genuinely eligible Vercel Preview.
+**Status:** The approved three-migration Staging rollout and post-deploy database verification are complete. Browser acceptance remains blocked on a genuinely eligible Vercel Preview.
 
 Static checks, migration replay and SQL behavior tests do not prove that a real user sees the correct screens or that responsive navigation, disabled states, queues and denial messages work in the browser. The Vercel ignored-build rule and deployment-rate limit currently prevent a fresh eligible Preview build. The Staging rollout is approved only for the three reviewed migrations, and only after backup and ledger reconciliation; Production is not authorized or in scope.
 
@@ -185,39 +185,51 @@ The Neon connection is authenticated as `neondb_owner`; that owner has membershi
 
 The canonical role catalogue query confirmed: Finance Administrator 45 permissions, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15. Finance Administrator and Financial Approver retain `accounting.periods.reopen`; neither has `accounting.roles.manage`. The other four standard roles have neither grant. The period-reopen grant is an approved policy decision, now protected by a six-role grant-matrix regression test. The corrected role descriptions were verified, and the migration made no permission-row or user-assignment changes.
 
-## 8. Required evidence before Staging rollout
+## 8. Staging rollout verification — 14 December 2026
 
-### Read-only Staging verification — 14 December 2026
+### Verified pre-migration logical backup
 
-The connected `BelieversMeet-Staging` project is currently active and healthy. Read-only inspection found 141 tables across `public` and `private`, 93 recorded migration entries, and all expected core Accounting tables. RLS is enabled on every inspected public Accounting table. User-facing operational tables have church-scoped permission policies; the Security Advisor reports no direct policy for two internal-only tables (`accounting_currency_catalog_imports` and `accounting_fx_account_fund_positions`). The Accounting frontend modules do not query either table directly, so they remain backend/internal tables rather than user-facing read surfaces.
+The backup was created locally using PostgreSQL 17.12 `pg_dump` through the Supabase Session Pooler and validated with `pg_restore --list`.
 
-The live Staging role catalogue matches the isolated Neon role totals: Finance Administrator 45, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22 and Financial Viewer 15; 139 role-permission rows across six roles. It currently has five active and one revoked financial-role assignments. No submitted budgets or closed periods are present, so browser workflow cases must use clearly disposable test data rather than actual church finance activity.
+- Project: `BelieversMeet-Staging` (`namosoubpvwbspuczzqj`).
+- Archive: `BelieversMeet-Staging-pre-accounting-rollout-20261214-205812.dump`.
+- Size: 2,581,852 bytes.
+- Archive entries: 2,699.
+- SHA-256: `51EB4BE355321B32BBA963373049566D5CB97412CE3E4474E49D5129A4394D4E`.
+- Exported schemas: `public`, `private`, `private_storage`, and `supabase_migrations`.
+- Limitation: Supabase-managed Auth/Storage schemas and uploaded Storage object contents are not included. These three migrations did not modify those objects.
 
-**Critical live gap confirmed:** Staging's `accounting_approve_budget` RPC checks that the reviewer is not the submitter, but it does not check the original `created_by`. The new `accounting_guard_budget_review_separation()` function and its `BEFORE UPDATE OF status` trigger are absent from Staging. The branch's UI guard cannot replace this database-level protection. The budget guard migration must be separately approved and applied to Staging before accepting the maker-checker correction as live.
+### Migration-history reconciliation
 
-**Role descriptions are also stale in Staging.** Accountant still describes supplier-bill management, and Financial Approver still describes expense and supplier-bill approvals as active responsibilities. The metadata-only `20261214201500_accounting_financial_role_descriptions.sql` has passed canonical Neon replay but has not been applied to Staging.
+The existing audit-actions migration row was recorded under version `20261214082803`, although its source migration version is `20261214113000`. Before changing the ledger, the live `accounting_audit_log_action_chk` definition was compared against the source file: **71 source actions, 71 live actions, exact ordered match**. Its DDL was not rerun. The existing row's version was corrected to `20261214113000`.
 
-**The stacked FX reversal correction is also pending.** Staging has the expected `accounting_journal_lines_10_native_compat_trg` and its function already validates a zero-native `reversal_snapshot` against an original `fx_revaluation` line, but its `accounting_journal_lines_account_native_amount_chk` constraint still permits zero native movement only for `fx_revaluation`, not for `reversal_snapshot`. The parent source-recovery migration `20261214170000_accounting_fx_valuation_reversal_snapshot_fix.sql` is therefore needed before accepting FX valuation reversal behavior on Staging. Its preflight prerequisites (constraint and compatibility trigger) are present, but no migration was run during this inspection.
+### Applied migrations — Staging only
 
-**Migration-history reconciliation is required before any Staging apply.** Staging records 93 migrations. Some local migration filenames are not recorded under the same version/name even though corresponding objects already exist (for example, the Church Admin financial-role management predicate and related RPCs exist although the local migration filename is absent from the recorded list). The native-multicurrency audit-actions migration is recorded under version `20261214082803`, but its row name is `20261214113000_accounting_native_multicurrency_audit_actions`. A direct comparison confirmed the live `accounting_audit_log_action_chk` contains the exact 71-action list from that migration, in the same order. After the full backup, correct that record's version to `20261214113000` without re-running its DDL. The three new target versions remain absent. Do not replay missing recovery migration files blindly; reconcile the live catalog with the Staging migration ledger and reviewed migration sources first.
+The product owner approved these three migrations after backup and history reconciliation. They were applied individually in source timestamp order:
 
-The existing `accounting_reopen_period` RPC was verified in Staging with its 10–500 character reason check, actor/closer separation, reverse-chronological constraint, prepared/closed fiscal-year-close protections and audit event including the reason. Its two authorised role grants are present. No data, migration, role assignment, function, policy or deployment was changed by this inspection.
+1. `20261214170000_accounting_fx_valuation_reversal_snapshot_fix`
+2. `20261214191500_accounting_budget_creator_checker_guard`
+3. `20261214201500_accounting_financial_role_descriptions`
 
-The Supabase Security Advisor reports authenticated-executable `SECURITY DEFINER` RPCs in this application, which is the current server-side workflow pattern. No Accounting `SECURITY DEFINER` function was reported as anonymously executable. The inspected budget and period workflow RPCs run as `postgres` with an empty `search_path`, derive the caller through `auth.uid()` and call the church-scoped permission assertion; the budget creator/submitter distinction remains the specific Staging gap described above.
+Supabase generated its own migration timestamps for each call. Each row was then reconciled to its exact Git source version after confirming no collision. Final inspection confirms the four related migration versions (including the corrected audit-actions row) are each present exactly once:
+- `20261214113000`
+- `20261214170000`
+- `20261214191500`
+- `20261214201500`
 
-**Backup constraint:** the connected Supabase organization is on the Free plan. Supabase's current guidance does not provide automatic daily database backups for Free projects and recommends a manual logical export. The connected Supabase tools do not expose a backup/export operation or the Staging database password, so a full off-platform backup has not yet been created. A PowerShell helper is available as `backup-believersmeet-staging.ps1` for a native PostgreSQL 17 logical export of the application schemas and migration ledger. A targeted rollback script, `supabase/recovery/staging-accounting-acceptance-targeted-rollback-20261214.sql`, is also committed. It restores the captured pre-change FX CHECK constraint, removes only the budget guard trigger/function, restores the four captured role descriptions, and removes the three corresponding migration-ledger rows so a later controlled re-apply is possible. The rollback script is an object-level rollback aid, **not** a substitute for the logical backup.
+### Post-rollout database verification
 
-- GitHub Actions runs #846 (push) and #847 (pull request) passed JavaScript syntax and the full repository test suite: 383/383 each, including all 16 Accounting acceptance tests.
-- Canonical disposable PostgreSQL replay passed both committed migration preflights under `current_user = 'postgres'`.
-- Runtime negative cases denied creator and submitter approve/return/reject actions and preserved `submitted` status; anonymous approval was also denied.
-- Runtime positive cases confirmed an independent reviewer can approve, return and reject.
-- Browser evidence still needs to cover each role on desktop and mobile, including disabled/hidden actions, approval queues, no-access states and role revocation; Vercel eligible Preview remains blocked by the build-rate limit and ignored branch rule.
-- Church isolation still needs verification with at least two disposable approved churches.
-- Apply the parent FX reversal snapshot constraint fix, budget creator/submitter trigger guard and metadata-only role-description migration to Staging only after explicit rollout approval and migration-ledger reconciliation.
-- Financial Approver period reopening is approved alongside Finance Administrator; the role grant is unchanged and has a regression assertion. Browser verification remains open.
-- Create and verify the native PostgreSQL logical dump before any Staging DDL. The PowerShell helper exports `public`, `private`, `private_storage` and `supabase_migrations`; it does not export Supabase-managed Auth/Storage schemas or Storage file objects, which are outside these three migrations.
-- Reconcile the exact migration versions after applying only the three selected migrations; do not bulk-push the local migration directory.
-- Complete the Staging rollout, post-deploy checks and browser acceptance before marking this workstream closed.
+- **FX reversal:** `accounting_journal_lines_account_native_amount_chk` now permits a zero-native `reversal_snapshot` only when `reversal_of_line_id IS NOT NULL`. The existing FX compatibility trigger remains present.
+- **Budget maker-checker:** The new `BEFORE UPDATE OF status` trigger exists on `public.accounting_budgets` for submitted-to-approved/returned/rejected transitions. Its function is owned by `postgres`, is `SECURITY DEFINER` with `search_path = ''`, and direct EXECUTE is revoked from `PUBLIC`, `anon`, `authenticated` and `service_role`.
+- **Role descriptions:** Finance Administrator, Accountant, Treasurer and Financial Approver descriptions now match the current released workflows and role boundaries.
+- **Unchanged data/catalogue counts:** 6 role rows, 139 role-permission rows, 6 financial-role assignment rows, 3 budgets and 20 journal lines.
+- **Runtime evidence:** The canonical disposable Neon replay passed 10/10 maker-checker behavior cases. On Staging, this rollout was verified by catalog/function/trigger/constraint/ledger inspection; no synthetic financial rows or users were created.
+
+### Post-rollout Supabase Advisor notes
+
+The project-wide security scan still reports warning groups requiring separate review: 6 anonymously executable SECURITY DEFINER functions, 254 authenticated-executable SECURITY DEFINER functions, leaked-password protection disabled, and 51 RLS-enabled tables without policies. Direct privilege checks confirm the new budget guard helper is not executable by `anon`, `authenticated` or `service_role`, and the helper did not appear in the exposed SECURITY DEFINER findings. These broader findings were not changed by this three-migration rollout.
+
+The post-rollout performance scan also reports broader project-level indexing/policy notices. They are outside the scope of these three migrations and should be triaged separately rather than folded into this narrow rollout.
 
 ## 9. Current branch changes
 
