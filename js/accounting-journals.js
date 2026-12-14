@@ -662,9 +662,11 @@
                 const departmentLabel = department ? (department.department_code ? `${department.department_code} · ${department.department_name}` : department.department_name) : '—';
                 const nativeCode = line.account_currency || account?.currency_code || journal?.functional_currency;
                 const isForeign = nativeCode && nativeCode !== journal?.functional_currency;
-                const nativeSide = Number(line.account_debit_amount || 0) > 0
+                const hasNativeDebit = !/^0(?:\.0+)?$/.test(String(line.account_debit_amount ?? '0'));
+                const hasNativeCredit = !/^0(?:\.0+)?$/.test(String(line.account_credit_amount ?? '0'));
+                const nativeSide = hasNativeDebit
                     ? `Debit ${formatMoney(line.account_debit_amount, nativeCode)}`
-                    : Number(line.account_credit_amount || 0) > 0
+                    : hasNativeCredit
                         ? `Credit ${formatMoney(line.account_credit_amount, nativeCode)}` : 'Identity movement';
                 const rateText = isForeign && line.account_rate_to_functional
                     ? `1 ${nativeCode} = ${Number(line.account_rate_to_functional).toLocaleString(undefined, { maximumFractionDigits: 12 })} ${journal?.functional_currency} · ${line.account_rate_basis || 'rate'} · ${line.account_rate_effective_date || 'date unavailable'}` : '';
