@@ -192,7 +192,7 @@ BEGIN
     RETURN v_reversal_id;
 END;
 $function$
-
+;
 
 ALTER FUNCTION public.accounting_reverse_journal(uuid, date, text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.accounting_reverse_journal(uuid, date, text) FROM PUBLIC, anon, authenticated, service_role;
