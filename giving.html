@@ -198,7 +198,7 @@
         <option value="USD">US Dollar (USD)</option>
     </select>
     <p class="text-xs text-gray-500 mt-1">
-        Support your church from Uganda or anywhere around the world.
+        Online checkout accepts UGX or USD and the supported payer countries listed below, subject to the church's Pesapal setup.
     </p>
 </div>
 
@@ -603,6 +603,7 @@
         autoPlaceholder: 'polite',
         formatAsYouType: true,
         formatOnDisplay: true,
+        onlyCountries: ['ug', 'us', 'gb', 'ca', 'au', 'de', 'fr', 'nl', 'ie', 'za', 'ke', 'tz', 'rw', 'ng', 'gh'],
         preferredCountries: ['ug', 'ke', 'tz', 'rw', 'us', 'gb'],
         loadUtils: () =>
             import('https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js')
