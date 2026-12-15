@@ -99,8 +99,8 @@ test('Giving History treats Pesapal INVALID as provider review and warns donors 
   const ordinaryFailure = history.indexOf("if (!response.ok || result.success !== true || result.verified !== true)");
   assert.ok(review >= 0 && ordinaryFailure > review);
   const branch = history.slice(review, ordinaryFailure);
-  assert.match(branch, /result\\.provider_status === 'INVALID'/);
+  assert.match(branch, /result\.provider_status === 'INVALID'/);
   assert.match(branch, /Do not pay again/);
-  assert.match(branch, /showNotice\\([\\s\\S]*?'warning'/);
-  assert.match(branch, /await loadHistory\\(\\)/);
+  assert.match(branch, /showNotice\([\s\S]*?'warning'/);
+  assert.match(branch, /await loadHistory\(\)/);
 });
