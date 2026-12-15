@@ -101,8 +101,17 @@
         const isCreate = mode === 'create';
         const isEdit = mode === 'edit';
         const isCorrection = mode === 'correct';
-        const defaultBase = selected?.base_currency || state.functionalCurrency || '';
-        const defaultQuote = selected?.quote_currency || (state.currencyMeta?.options?.({ enabledOnly: true }) || []).find((c) => c.currencyCode !== defaultBase)?.currencyCode || '';
+        const enabledCurrencies = state.currencyMeta?.options?.({ enabledOnly: true }) || [];
+        // Most payment recognition needs the foreign/source currency converted into
+        // the church's functional currency. Default to that direction, but keep both
+        // selectors editable and never infer an inverse rate.
+        const defaultBase = selected?.base_currency ||
+            enabledCurrencies.find((currency) => currency.currencyCode !== state.functionalCurrency)?.currencyCode ||
+            state.functionalCurrency || '';
+        const defaultQuote = selected?.quote_currency ||
+            (state.functionalCurrency && defaultBase !== state.functionalCurrency
+                ? state.functionalCurrency
+                : enabledCurrencies.find((currency) => currency.currencyCode !== defaultBase)?.currencyCode) || '';
         const title = isCreate ? 'Propose exchange rate' : isEdit ? 'Amend your draft rate' : 'Append rate correction';
         const saveLabel = isCreate ? 'Create draft' : isEdit ? 'Save draft changes' : 'Create correction draft';
 
