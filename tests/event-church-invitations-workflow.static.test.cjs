@@ -106,7 +106,7 @@ test('only the invited church active Church Admin may accept or decline; Super A
     const end = migration.indexOf('$function$;', start);
     assert.ok(start >= 0 && end > start);
     const respondFn = migration.slice(start, end);
-    assert.match(respondFn, /FROM public\.profiles AS actor[\s\S]*actor\.church_id = v_invitation\.invited_church_id[\s\S]*actor\.role = 'church_admin'[\s\S]*actor\.status = 'active'[\s\S]*actor\.is_blocked IS FALSE[\s\S]*actor_church\.status = 'approved'/);
+    assert.match(respondFn, /FROM public\.profiles AS actor[\s\S]*actor\.church_id = v_invitation\.invited_church_id[\s\S]*actor\.role = 'church_admin'[\s\S]*actor\.status = 'active'[\s\S]*COALESCE\(actor\.is_blocked, false\) = false[\s\S]*actor_church\.status = 'approved'/);
     assert.doesNotMatch(respondFn, /public\.can_manage_church_content\(v_invitation\.invited_church_id\)/);
     assert.match(inboxUi, /function buildInvitationCard\(invitation, candidates, canRespond\)/);
     assert.match(inboxUi, /if \(isPending && canRespond\)/);
