@@ -39,7 +39,7 @@
             styles[safeStatus] + '">' + labels[safeStatus] + '</span>';
     }
 
-    function buildInvitationCard(invitation, candidates) {
+    function buildInvitationCard(invitation, candidates, canRespond) {
         const status = invitation.status || 'pending';
         const isPending = status === 'pending';
         const coordinatorOptions = [
@@ -62,7 +62,7 @@
         }
 
         let decisionControls = '';
-        if (isPending) {
+        if (isPending && canRespond) {
             decisionControls = '<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">' +
                 '<label class="block text-xs font-semibold text-slate-600">Event coordinator' +
                 '<select data-coordinator class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" required>' +
@@ -78,6 +78,8 @@
                 'class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">Accept invitation</button>' +
                 '<button type="button" data-decline-button onclick="respondToChurchEventInvitation(\'' + escapeInvitationText(invitation.invitation_id) + '\', \'declined\')" class="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Decline</button>' +
                 '</div>';
+        } else if (isPending) {
+            decisionControls = '<p class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">Read-only oversight: only an active Church Admin of the invited church can accept or decline this invitation.</p>';
         } else {
             decisionControls = '<div class="mt-3 text-xs text-slate-600">' +
                 (participation.length ? participation.join(' · ') : (invitation.legacy_access ? 'Existing event access retained.' : 'No participation details recorded.')) +
@@ -98,7 +100,7 @@
             '</article>';
     }
 
-    window.loadChurchEventInvitationInbox = async function (churchId) {
+    window.loadChurchEventInvitationInbox = async function (churchId, canRespond = true) {
         const container = document.getElementById('church-event-invitation-inbox');
         if (!container) return;
 
@@ -124,7 +126,7 @@
             }
 
             let candidates = [];
-            if (rows.some((invitation) => invitation.status === 'pending')) {
+            if (canRespond && rows.some((invitation) => invitation.status === 'pending')) {
                 const result = await window.sbClient.rpc(
                     'get_church_event_coordinator_candidates',
                     { p_church_id: normalizedChurchId }
@@ -134,7 +136,7 @@
             }
 
             container.innerHTML = '<div class="space-y-4">' +
-                rows.map((invitation) => buildInvitationCard(invitation, candidates)).join('') +
+                rows.map((invitation) => buildInvitationCard(invitation, candidates, canRespond)).join('') +
                 '</div>';
         } catch (error) {
             console.error('[church-event-invitations] Inbox load failed:', error);

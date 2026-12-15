@@ -437,8 +437,21 @@ BEGIN
             USING ERRCODE = 'P0002';
     END IF;
 
-    IF NOT public.can_manage_church_content(v_invitation.invited_church_id) THEN
-        RAISE EXCEPTION 'Only an authorised administrator of the invited church may respond.'
+    -- Response authority belongs to the invited church itself.
+    -- Platform administrators retain read-only oversight and cannot decide for it.
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS actor
+        JOIN public.churches AS actor_church
+          ON actor_church.id = actor.church_id
+        WHERE actor.id = auth.uid()
+          AND actor.church_id = v_invitation.invited_church_id
+          AND actor.role = 'church_admin'
+          AND actor.status = 'active'
+          AND actor.is_blocked IS FALSE
+          AND actor_church.status = 'approved'
+    ) THEN
+        RAISE EXCEPTION 'Only an active Church Admin of the invited church may respond.'
             USING ERRCODE = '42501';
     END IF;
 

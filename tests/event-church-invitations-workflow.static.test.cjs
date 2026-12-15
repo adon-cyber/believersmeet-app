@@ -101,9 +101,24 @@ test('invited Church Admin inbox supports accept, decline and coordinator/headco
     assert.match(inboxUi, /escapeInvitationText/);
 });
 
+test('only the invited church active Church Admin may accept or decline; Super Admin oversight is read-only', () => {
+    const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.respond_to_event_church_invitation');
+    const end = migration.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start);
+    const respondFn = migration.slice(start, end);
+    assert.match(respondFn, /FROM public\.profiles AS actor[\s\S]*actor\.church_id = v_invitation\.invited_church_id[\s\S]*actor\.role = 'church_admin'[\s\S]*actor\.status = 'active'[\s\S]*actor\.is_blocked IS FALSE[\s\S]*actor_church\.status = 'approved'/);
+    assert.doesNotMatch(respondFn, /public\.can_manage_church_content\(v_invitation\.invited_church_id\)/);
+    assert.match(inboxUi, /function buildInvitationCard\(invitation, candidates, canRespond\)/);
+    assert.match(inboxUi, /if \(isPending && canRespond\)/);
+    assert.match(inboxUi, /Read-only oversight: only an active Church Admin of the invited church/);
+    assert.match(inboxUi, /if \(canRespond && rows\.some/);
+    assert.match(adminPage, /loadChurchEventInvitationInbox\(activeDashboardChurchId, !isSuperAdmin && currentUserProfile\?\.role === 'church_admin'/);
+    assert.match(adminPage, /loadChurchEventInvitationInbox\(churchId, !isSuperAdmin && currentUserProfile\?\.role === 'church_admin'/);
+});
+
 test('Admin Console mounts and reloads the church invitation inbox for the selected church', () => {
     assert.match(adminPage, /id="church-event-invitation-inbox"/);
     assert.match(adminPage, /js\/church-event-invitations\.js/);
-    assert.match(adminPage, /loadChurchEventInvitationInbox\(activeDashboardChurchId\)/);
+    assert.match(adminPage, /loadChurchEventInvitationInbox\(activeDashboardChurchId, !isSuperAdmin/);
     assert.match(adminPage, /refreshChurchEventInvitationInbox/);
 });
