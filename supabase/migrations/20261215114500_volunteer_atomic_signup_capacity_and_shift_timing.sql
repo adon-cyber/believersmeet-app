@@ -47,10 +47,12 @@ SELECT
     max_capacity,
     is_active,
     role,
-    starts_at
-FROM public.volunteer_roster;
+    starts_at,
+    event_id
+FROM public.volunteer_roster
+WHERE event_id IS NULL OR public.can_view_event(event_id);
 
-GRANT SELECT (role, starts_at)
+GRANT SELECT (role, starts_at, event_id)
     ON TABLE public.volunteer_roster TO anon, authenticated;
 GRANT INSERT (role, starts_at)
     ON TABLE public.volunteer_roster TO authenticated;
@@ -136,6 +138,14 @@ BEGIN
     IF v_slot.is_active IS NOT TRUE THEN
         RAISE EXCEPTION 'This serving opportunity is no longer open.'
             USING ERRCODE = '55000';
+    END IF;
+
+    -- Event-scoped volunteer shifts follow the same visibility rule as their event.
+    -- An invite-only event's shifts cannot be claimed before the invited church accepts.
+    IF v_slot.event_id IS NOT NULL
+       AND NOT public.can_view_event(v_slot.event_id) THEN
+        RAISE EXCEPTION 'You are not authorised to volunteer for this event.'
+            USING ERRCODE = '42501';
     END IF;
 
     IF v_slot.church_id IS NULL
