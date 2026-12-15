@@ -410,7 +410,7 @@ DECLARE
     v_host_church_name text;
     v_actor uuid := auth.uid();
 BEGIN
-    IF p_decision NOT IN ('accepted', 'declined') THEN
+    IF p_decision IS NULL OR p_decision NOT IN ('accepted', 'declined') THEN
         RAISE EXCEPTION 'Choose Accept or Decline.'
             USING ERRCODE = '22023';
     END IF;
