@@ -91,6 +91,7 @@
 
     <script src="js/workspace-nav.js?v=20261211-church-owned-brand-v2"></script>
     <script src="js/notifications.js"></script>
+    <script src="js/volunteer-timezone.js"></script>
     <script>
         let currentUser = null;
         let allSlots = [];
@@ -136,7 +137,7 @@
             try {
                 console.log('🚨 FORCING RAW FETCH FROM volunteer_roster...');
                 
-                const rosterColumns = volunteerAtomicSignupEnabled ? 'id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active' : 'id, title, description, event_date, church_id, max_capacity, is_active';
+                const rosterColumns = volunteerAtomicSignupEnabled ? 'id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active, timezone_name' : 'id, title, description, event_date, church_id, max_capacity, is_active';
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
                     .select(rosterColumns);
@@ -219,10 +220,14 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateValue = slot.starts_at || slot.event_date;
-                const dateObj = dateValue ? new Date(dateValue) : null;
-                const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Date to be announced';
-                const timeStr = slot.starts_at && dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time to be confirmed';
+                const schedule = window.BelieversMeetVolunteerTime?.formatSchedule(slot) || {
+                    dateLabel: 'Date to be announced',
+                    timeLabel: 'Time to be confirmed',
+                    timezoneLabel: 'Church timezone not configured'
+                };
+                const dateStr = schedule.dateLabel;
+                const timeStr = schedule.timeLabel;
+                const timezoneStr = schedule.timezoneLabel;
 
                 const roleName = slot.role || 'General Volunteer';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
@@ -289,10 +294,12 @@
 
                             ${signupsListHtml}
 
-                            <div class="text-xs font-medium text-blue-400 flex items-center gap-2 pt-1">
+                            <div class="text-xs font-medium text-blue-400 flex flex-wrap items-center gap-2 pt-1">
                                 <span><i class="far fa-calendar-alt"></i> ${escapeHTML(dateStr)}</span>
                                 <span>•</span>
                                 <span><i class="far fa-clock"></i> ${escapeHTML(timeStr)}</span>
+                                <span>•</span>
+                                <span class="text-slate-400">${escapeHTML(timezoneStr)}</span>
                             </div>
                         </div>
                         ${buttonHtml}

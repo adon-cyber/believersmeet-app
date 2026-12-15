@@ -6,6 +6,7 @@
     <title>Admin Dashboard | BelieversMeet</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
+    <script src="js/volunteer-timezone.js"></script>
     <script src="js/app-utils.js"></script>
     <script src="js/theme.js"></script>
     <!-- Upgraded to Tailwind v3 to support slate colors, backdrop-blur, and arbitrary variants -->
@@ -4067,9 +4068,15 @@ if (!isSuperAdmin && !adminChurchId) {
                         </thead>
                         <tbody class="divide-y divide-slate-800 text-sm">
                             ${slots.map(slot => {
-                                const dateValue = slot.starts_at || slot.event_date;
-                                const dateObj = dateValue ? new Date(dateValue) : null;
-                                const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleString() : 'TBD';
+                                const schedule = window.BelieversMeetVolunteerTime?.formatSchedule({
+                                    ...slot,
+                                    timezone_name: activeChurchTimezone
+                                }) || {
+                                    dateLabel: 'Date to be announced',
+                                    timeLabel: 'Time to be confirmed',
+                                    timezoneLabel: 'Church timezone not configured'
+                                };
+                                const dateStr = schedule.dateLabel + ' · ' + schedule.timeLabel + ' · ' + schedule.timezoneLabel;
                                 const signupCount = Array.isArray(slot.volunteer_signups) ? slot.volunteer_signups.length : 0;
                                 const capacity = Math.max(1, Number(slot.max_capacity || 5));
                                 const isFull = signupCount >= capacity;

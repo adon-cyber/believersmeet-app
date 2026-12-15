@@ -2,11 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 
 const migration = read('supabase/migrations/20261215153000_church_timezone_for_serving_schedule.sql');
 const adminPage = read('admin.html');
+const volunteerPage = read('volunteer.html');
+const eventsPage = read('events.html');
+const timezoneHelper = read('js/volunteer-timezone.js');
 
 test('church timezone migration adds an IANA timezone and backfills Accounting timezone choices', () => {
     assert.match(migration, /ADD COLUMN IF NOT EXISTS timezone_name text/i);
@@ -52,4 +56,59 @@ test('serving slot can be a general church slot or attached to a managed event',
     assert.match(adminPage, /rpc\('get_managed_events'/);
     assert.match(adminPage, /payload\.event_id = selectedEventId/);
     assert.match(adminPage, /Save the church IANA timezone before creating a timed serving slot/);
+});
+
+
+test('member volunteer boards receive church timezone only through approved security-invoker views', () => {
+    assert.match(migration, /CREATE OR REPLACE VIEW public\\.church_directory[\\s\\S]*security_barrier = true, security_invoker = true[\\s\\S]*timezone_name[\\s\\S]*FROM public\\.churches[\\s\\S]*WHERE status = 'approved'/i);
+    assert.match(migration, /GRANT SELECT \\(timezone_name\\)[\\s\\S]*ON TABLE public\\.churches TO anon, authenticated/i);
+    assert.match(migration, /CREATE OR REPLACE VIEW public\\.church_volunteer_roster[\\s\\S]*security_barrier = true, security_invoker = true[\\s\\S]*public\\.church_directory[\\s\\S]*cd\\.timezone_name/i);
+    assert.match(volunteerPage, /BelieversMeetVolunteerTime\\.formatSchedule\\(slot\\)/);
+    assert.match(eventsPage, /BelieversMeetVolunteerTime\\.formatSchedule\\(slot\\)/);
+    assert.match(volunteerPage, /starts_at, church_id, max_capacity, is_active, timezone_name/);
+    assert.match(eventsPage, /starts_at, role, church_id, event_id, timezone_name/);
+    assert.match(adminPage, /timezone_name: activeChurchTimezone/);
+    assert.match(volunteerPage, /js\\/volunteer-timezone\\.js/);
+    assert.match(eventsPage, /js\\/volunteer-timezone\\.js/);
+    assert.match(adminPage, /js\\/volunteer-timezone\\.js/);
+});
+
+test('volunteer shift time is formatted in the church timezone, not the viewer timezone', () => {
+    const sandbox = { window: {}, Intl, Date };
+    vm.runInNewContext(timezoneHelper, sandbox, { filename: 'js/volunteer-timezone.js' });
+    const formatter = sandbox.window.BelieversMeetVolunteerTime;
+    assert.ok(formatter && typeof formatter.formatSchedule === 'function');
+
+    const startsAt = '2026-12-22T13:00:00.000Z';
+    const kampala = formatter.formatSchedule({
+        starts_at: startsAt,
+        event_date: '2026-12-22',
+        timezone_name: 'Africa/Kampala'
+    });
+    const expectedKampalaTime = new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Africa/Kampala'
+    }).format(new Date(startsAt));
+    assert.equal(kampala.timeLabel, expectedKampalaTime);
+    assert.match(kampala.timezoneLabel, /Africa\\/Kampala/);
+
+    const london = formatter.formatSchedule({
+        starts_at: startsAt,
+        event_date: '2026-12-22',
+        timezone_name: 'Europe/London'
+    });
+    const expectedLondonTime = new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/London'
+    }).format(new Date(startsAt));
+    assert.equal(london.timeLabel, expectedLondonTime);
+    assert.notEqual(kampala.timeLabel, london.timeLabel);
+
+    const missingTimezone = formatter.formatSchedule({
+        starts_at: startsAt,
+        event_date: '2026-12-22'
+    });
+    assert.equal(missingTimezone.timeLabel, 'Church timezone not configured');
 });

@@ -9,6 +9,7 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/app-utils.js"></script>
+    <script src="js/volunteer-timezone.js"></script>
     <script src="js/auth-guard.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -2697,7 +2698,7 @@ async function handleCreateEvent(e) {
         ).trim();
         const isValidChurchId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetChurchId);
         const rosterColumns = VOLUNTEER_ATOMIC_SIGNUP_ENABLED
-          ? 'id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id, event_id'
+          ? 'id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id, event_id, timezone_name'
           : 'id, title, description, max_capacity, is_active, event_date, church_id';
 
         const ownChurchPromise = isValidChurchId
@@ -2796,10 +2797,14 @@ async function handleCreateEvent(e) {
 
       let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-6 col-span-full">';
       slots.forEach(slot => {
-        const dateValue = slot.starts_at || slot.event_date;
-        const dateObj = dateValue ? new Date(dateValue) : null;
-        const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Date to be announced';
-        const timeStr = slot.starts_at && dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time to be confirmed';
+        const schedule = window.BelieversMeetVolunteerTime?.formatSchedule(slot) || {
+          dateLabel: 'Date to be announced',
+          timeLabel: 'Time to be confirmed',
+          timezoneLabel: 'Church timezone not configured'
+        };
+        const dateStr = schedule.dateLabel;
+        const timeStr = schedule.timeLabel;
+        const timezoneStr = schedule.timezoneLabel;
         const roleName = slot.role || 'General Volunteer';
         const spotsNeeded = slot.max_capacity || 5;
 
@@ -2815,9 +2820,10 @@ async function handleCreateEvent(e) {
               <h3 class="text-xl font-bold text-white">${escapeHtml(slot.title || 'Volunteer Slot')}</h3>
               <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(slot.description || 'Sign up to serve!')}</p>
               
-              <div class="flex items-center justify-between text-xs font-medium text-slate-400 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-400 pt-1">
                 <span><i class="far fa-clock mr-1"></i> Time: ${escapeHtml(timeStr)}</span>
                 <span class="text-slate-400"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateStr)}</span>
+                <span class="text-slate-500">${escapeHtml(timezoneStr)}</span>
               </div>
             </div>
             <div>

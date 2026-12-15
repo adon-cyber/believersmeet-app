@@ -22,6 +22,53 @@ UPDATE public.churches AS c
 COMMENT ON COLUMN public.churches.timezone_name IS
     'IANA timezone used to interpret church-local event and volunteer schedule entry.';
 
+
+-- Expose only approved church timezones through the existing safe directory view.
+-- The base churches table remains protected by its current RLS policies.
+CREATE OR REPLACE VIEW public.church_directory
+WITH (security_barrier = true, security_invoker = true)
+AS
+SELECT
+    id,
+    name,
+    location,
+    description,
+    created_at,
+    latitude,
+    longitude,
+    address,
+    logo_url,
+    live_stream_id,
+    is_live,
+    timezone_name
+FROM public.churches
+WHERE status = 'approved';
+
+GRANT SELECT (timezone_name)
+    ON TABLE public.churches TO anon, authenticated;
+
+-- Carry the approved church timezone to volunteer boards without exposing
+-- additional church records or bypassing the invoker views' underlying RLS.
+CREATE OR REPLACE VIEW public.church_volunteer_roster
+WITH (security_barrier = true, security_invoker = true)
+AS
+SELECT
+    r.id,
+    r.title,
+    r.description,
+    r.event_date,
+    r.church_id,
+    r.max_capacity,
+    r.is_active,
+    r.role,
+    r.starts_at,
+    r.event_id,
+    cd.timezone_name
+FROM public.volunteer_roster AS r
+LEFT JOIN public.church_directory AS cd
+    ON cd.id = r.church_id
+WHERE r.event_id IS NULL OR public.can_view_event(r.event_id);
+
 CREATE TABLE IF NOT EXISTS public.church_timezone_audit (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE CASCADE,
