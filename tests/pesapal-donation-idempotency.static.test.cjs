@@ -12,6 +12,8 @@ test('donation attempt ledger is private and unavailable to browser roles', () =
   const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /CREATE TABLE IF NOT EXISTS private\.donation_checkout_attempts/);
+  assert.match(sql, /REVOKE ALL ON SCHEMA private\\s+FROM PUBLIC, anon;/);
+  assert.doesNotMatch(sql, /REVOKE ALL ON SCHEMA private\\s+FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /request_id uuid PRIMARY KEY/);
   assert.match(sql, /request_fingerprint text NOT NULL/);
   assert.match(sql, /merchant_reference text NOT NULL UNIQUE/);

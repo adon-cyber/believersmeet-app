@@ -2,8 +2,11 @@ BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS private;
 
+-- Preserve the existing authenticated USAGE grant on private. Staging uses
+-- narrowly granted private helpers directly from RLS and Storage policies.
+-- The new ledger remains inaccessible through its own table-level privileges.
 REVOKE ALL ON SCHEMA private
-FROM PUBLIC, anon, authenticated;
+FROM PUBLIC, anon;
 
 CREATE TABLE IF NOT EXISTS private.donation_checkout_attempts (
     request_id uuid PRIMARY KEY,
