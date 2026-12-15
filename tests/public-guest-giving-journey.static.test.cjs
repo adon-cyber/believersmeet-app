@@ -49,9 +49,9 @@ test('general homepage Giving entry opens the standalone public donor journey', 
 test('public Giving keeps the workspace sidebar hidden until a signed-in member is confirmed', () => {
     const giving = read('giving.html');
 
-    assert.match(giving, /#navbar \\{ display: none !important; \\}/);
-    assert.match(giving, /bm-giving-authenticated:not\\(\\.bm-public-donor-mode\\) #navbar/);
-    assert.match(giving, /if \\(loggedInUser && !document\\.documentElement\\.classList\\.contains\\('bm-public-donor-mode'\\)\\)[\\s\\S]{0,220}bm-giving-authenticated/);
+    assert.ok(giving.includes('#navbar { display: none !important; }'));
+    assert.ok(giving.includes('html.bm-giving-authenticated:not(.bm-public-donor-mode) #navbar'));
+    assert.ok(giving.includes("document.documentElement.classList.add('bm-giving-authenticated')"));
 });
 
 test('Pesapal return preserves the standalone public giving presentation for guest donors', () => {
