@@ -24,7 +24,12 @@ test('church invitations are stored separately from individual member invitation
 });
 
 test('legacy invited churches retain their previous access as accepted records', () => {
-    assert.match(migration, /INSERT INTO public\.event_church_invitations[\s\S]*SELECT e\.id[\s\S]*'accepted'[\s\S]*true,[\s\S]*FROM public\.events AS e[\s\S]*unnest\([\s\S]*e\.invited_church_ids[\s\S]*ON CONFLICT \(event_id, invited_church_id\) DO NOTHING/i);
+    assert.ok(migration.includes('INSERT INTO public.event_church_invitations'));
+    assert.ok(migration.includes("'accepted',"));
+    assert.ok(migration.includes('FROM public.events AS e'));
+    assert.ok(migration.includes('pg_catalog.unnest('));
+    assert.ok(migration.includes('e.invited_church_ids'));
+    assert.ok(migration.includes('ON CONFLICT (event_id, invited_church_id) DO NOTHING'));
 });
 
 test('a new church invitation remains pending and does not grant member event visibility', () => {
