@@ -89,3 +89,21 @@ test('volunteer feature stays compatible and read-only until the Preview migrati
   assert.match(adminPage, /volunteerAtomicSignupEnabled\s*\?\s*'get_admin_volunteer_roster_v2'\s*:\s*'get_admin_volunteer_roster'/);
   assert.match(adminPage, /if \(!\(await loadVolunteerAtomicCapability\(\)\)\)/);
 });
+
+
+test('event volunteer slots are visible only through an event the member can access', () => {
+  assert.match(migration, /event_id,\s*FROM public\.volunteer_roster\s*WHERE event_id IS NULL OR public\.can_view_event\(event_id\)/i);
+  assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);
+  const signupStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot');
+  const signupEnd = migration.indexOf('$function$;', signupStart);
+  const signupFn = migration.slice(signupStart, signupEnd);
+  assert.match(signupFn, /v_slot\.event_id IS NOT NULL[\s\S]*NOT public\.can_view_event\(v_slot\.event_id\)/i);
+  assert.match(eventsPage, /from\('events'\)[\s\S]*select\('id'\)/);
+  assert.match(eventsPage, /\.in\('event_id', visibleEventIds\)/);
+  assert.match(eventsPage, /slotsById\.set\(slot\.id, slot\)/);
+});
+
+test('volunteer page has no public debug fetch helper or non-functional test button', () => {
+  assert.doesNotMatch(volunteerPage, /window\.forceLoadVolunteerSlots/);
+  assert.doesNotMatch(volunteerPage, /Test Button/);
+});
