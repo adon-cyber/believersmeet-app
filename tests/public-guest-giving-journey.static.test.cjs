@@ -69,6 +69,8 @@ test('phone calling code and payer country are explained as separate details', (
 
     assert.match(giving, /Choose the calling code beside the phone field/);
     assert.match(giving, /Country \/ Region You Are Paying From/);
+    assert.match(giving, /onlyCountries: \['ug', 'us', 'gb', 'ca', 'au', 'de', 'fr', 'nl', 'ie', 'za', 'ke', 'tz', 'rw', 'ng', 'gh'\]/);
+    assert.match(giving, /Online checkout accepts UGX or USD and the supported payer countries listed below/);
 });
 
 test('the checkout API supports guests but only permits approved churches with Pesapal setup', () => {
