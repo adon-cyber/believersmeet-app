@@ -19,7 +19,7 @@ test('volunteer metadata adds ministry role and timezone-aware serving start', (
   assert.match(migration, /ALTER COLUMN role SET DEFAULT 'General Volunteer'[\s\S]*ALTER COLUMN role SET NOT NULL/i);
   assert.match(migration, /security_barrier = true, security_invoker = true/i);
   assert.match(migration, /SELECT[\s\S]*role,[\s\S]*starts_at[\s\S]*FROM public\.volunteer_roster/i);
-  assert.match(migration, /GRANT SELECT \(role, starts_at\)[\s\S]*TO anon, authenticated/i);
+  assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);
 });
 
 test('volunteer signup serializes capacity checks by locking the selected slot', () => {
@@ -92,7 +92,7 @@ test('volunteer feature stays compatible and read-only until the Preview migrati
 
 
 test('event volunteer slots are visible only through an event the member can access', () => {
-  assert.match(migration, /event_id,\s*FROM public\.volunteer_roster\s*WHERE event_id IS NULL OR public\.can_view_event\(event_id\)/i);
+  assert.match(migration, /event_id\s+FROM public\.volunteer_roster\s+WHERE event_id IS NULL OR public\.can_view_event\(event_id\)/i);
   assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);
   const signupStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot');
   const signupEnd = migration.indexOf('$function$;', signupStart);
