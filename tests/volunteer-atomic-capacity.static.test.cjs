@@ -52,7 +52,7 @@ test('volunteer member board uses atomic signup and cancellation RPCs', () => {
   assert.match(volunteerPage, /rpc\('cancel_my_volunteer_signup'/);
   assert.doesNotMatch(volunteerPage, /from\('volunteer_signups'\)\s*\.insert/i);
   assert.doesNotMatch(volunteerPage, /from\('volunteer_signups'\)\s*\.delete/i);
-  assert.match(volunteerPage, /slot\.starts_at \|\| slot\.event_date/);
+  assert.match(volunteerPage, /BelieversMeetVolunteerTime\?\.formatSchedule\(slot\)/);
 });
 
 test('events volunteer board uses atomic signup and cancellation RPCs', () => {
@@ -60,7 +60,7 @@ test('events volunteer board uses atomic signup and cancellation RPCs', () => {
   assert.match(eventsPage, /rpc\('cancel_my_volunteer_signup'/);
   assert.doesNotMatch(eventsPage, /from\('volunteer_signups'\)\s*\.insert/i);
   assert.doesNotMatch(eventsPage, /from\('volunteer_signups'\)\s*\.delete/i);
-  assert.match(eventsPage, /slot\.starts_at \|\| slot\.event_date/);
+  assert.match(eventsPage, /BelieversMeetVolunteerTime\?\.formatSchedule\(slot\)/);
 });
 
 test('church admin creates and reviews role/time/capacity-aware serving slots', () => {
