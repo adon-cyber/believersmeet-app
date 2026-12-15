@@ -14,7 +14,17 @@
 | Preview | Several READY Previews exist, each for a specific commit. The 15 December Staging Preview base commit was a20d0b779c28a0d19536849b711b3f7b5d70e36c. PR #32's exact head had a READY Preview. PR #38's READY Preview was for an older commit, not its latest head. |
 | Vercel quota | Hobby daily deployment API limit had been reached on 15 December. No upgrade/payment is assumed; preserve future Preview attempts for high-value current commits. |
 
-## 2. Staging feature baseline
+## 2. Live Staging database and Edge Function state (read-only inspection, 15 December 2026)
+
+A read-only PostgreSQL catalogue inspection of BelieversMeet-Staging returned 119 public tables + 23 private tables = 142 total, all with RLS enabled; 37 also had FORCE ROW LEVEL SECURITY. It found 3 public views and 398 SQL functions across public/private. Six Edge Functions were ACTIVE: member-signup v12, notification-dispatch v2, notification-push-config v2, youtube-search v3, agora-token v2 and group-agora-token v6.
+
+This evidence is distinct from the Git Staging source snapshot at commit c56312f (12 December). Live Staging contains private attendance, notification-delivery, chat-identity and donation checkout idempotency structures; the live notification-dispatch and notification-push-config Edge Functions were not in that tracked source tree. Treat this as source/deployment drift to reconcile, not permission to regenerate, replay or drop objects.
+
+The live database also contains retired Singles Corner tables even though Singles Corner is disabled and removed from active navigation. Their presence is historical database state, not an active user-facing module.
+
+See DATABASE_DICTIONARY.md, RPC_CATALOG.md, API_CONTRACT_CATALOG.md and ROLE_PERMISSION_MATRIX.md for exact catalogue details.
+
+## 3. Staging feature baseline
 
 Feature families present in the documented Staging source:
 - Public homepage, public church directory/profiles, legal pages and church discovery.
@@ -29,7 +39,7 @@ Feature families present in the documented Staging source:
 
 Source presence does not mean every feature is browser-accepted, provider-certified or active in Production.
 
-## 3. Important current limitations
+## 4. Important current limitations
 
 ### Pesapal and payments
 - Donation code distinguishes PENDING, COMPLETED, FAILED, REVERSED and provider INVALID/review behavior. The explicit Pesapal HTTP 200 / status 500 / Pending Payment response remains non-terminal.
@@ -59,7 +69,7 @@ Source presence does not mean every feature is browser-accepted, provider-certif
 - In-app notifications and realtime behavior exist in source. Full email/push sender setup and delivery acceptance remain operational dependencies.
 - Singles Corner is disabled and removed from active navigation. Keep it retired.
 
-## 4. Open draft pull requests checked 15 December 2026
+## 5. Open draft pull requests checked 15 December 2026
 
 These pull requests were open and marked draft during review. None was merged by this documentation task.
 
@@ -80,7 +90,7 @@ These pull requests were open and marked draft during review. None was merged by
 
 PRs may be based on staging, an intermediate Preview branch or another work branch. Review exact base and head commits before integrating a chain of work.
 
-## 5. Current READY Preview references
+## 6. Current READY Preview references
 
 | Purpose | Commit | Result | What it proves |
 |---|---|---|---|
@@ -90,7 +100,7 @@ PRs may be based on staging, an intermediate Preview branch or another work bran
 
 A READY Preview is evidence only for its exact commit. Recheck the deployment record/URL before using it.
 
-## 6. Staging database and migration history
+## 7. Staging database and migration history
 
 A Staging read-only preflight for event-ticket recovery recorded 18/18 expected function fingerprints and 36/36 named structural checks present; seven core event-ticket/accounting tables had RLS enabled. A selected five-version event-ticket migration-ledger repair was completed on 15 December after original SQL files were restored and SHA-256 checked. It was metadata-only and did not execute SQL.
 
@@ -98,7 +108,7 @@ The five versions were 20261129170000, 20261129180000, 20261129190000, 202611292
 
 The recorded Staging migration ledger contained 102 rows with latest version 20261215094919 at the time of the check. This is a database-ledger observation, not proof that every repository migration file is reconciled. 20261130231700 and other differences were deliberately not mass-repaired. Continue one migration/source/schema match at a time.
 
-## 7. Recommended roadmap
+## 8. Recommended roadmap
 
 ### Priority 1 — Financial correctness and payment reliability
 - Finish Pesapal donation and event-ticket Sandbox verification with repeatable references and server-side records.
@@ -126,7 +136,7 @@ The recorded Staging migration ledger contained 102 rows with latest version 202
 - Finalise Privacy Notice, Terms and transactional email sender review with qualified/legal and provider approval.
 - Do not attempt a broad Production release until the complete Staging acceptance package is signed off.
 
-## 8. Acceptance gates by domain
+## 9. Acceptance gates by domain
 
 | Domain | Minimum release evidence |
 |---|---|
@@ -141,7 +151,7 @@ The recorded Staging migration ledger contained 102 rows with latest version 202
 | Video | Remote audio/video between separate authenticated users/devices; invitation, token, expiry, leave/end and failure cases. |
 | Production | Exact source SHA, separate Production DB review, secrets/config check, backup/rollback and explicit owner approval. |
 
-## 9. Items intentionally not assumed
+## 10. Items intentionally not assumed
 
 - A READY Preview does not mean the change is merged into staging or released to Production.
 - A UI screen does not prove the underlying table/RPC exists in the target database.

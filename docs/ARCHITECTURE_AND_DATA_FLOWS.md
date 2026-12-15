@@ -180,3 +180,5 @@ Supabase Realtime is used where a live experience is required, including notific
 - There is no evidence in package scripts of a full frontend bundler, TypeScript app build or end-to-end test harness for the HTML application.
 - Database functions and policies carry significant business logic. SQL migrations must be reviewed and reconciled with the target environment before application.
 - A successful API response, browser callback or static test is not a substitute for provider verification, database state validation or manual browser acceptance.
+
+For exact request fields, methods, auth modes and response contracts, use API_CONTRACT_CATALOG.md. The live Staging Edge Function versions and current database function grants are captured there and in RPC_CATALOG.md.

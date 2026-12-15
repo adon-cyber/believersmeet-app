@@ -8,6 +8,8 @@ BelieversMeet is multi-tenant. Church-owned data normally carries a church relat
 
 ## 2. Main data domains
 
+**Live Staging database note (15 December 2026):** a read-only catalogue query found 119 public tables and 23 private tables (142 total), all with RLS enabled; 37 also use FORCE ROW LEVEL SECURITY. This live inventory is broader than the 12 December Git Staging tree. The complete table/column/constraint/policy inventory is in DATABASE_DICTIONARY.md. Do not treat Git migration filenames alone as the live schema.
+
 This is a conceptual inventory of the Staging source and migration families, not an exhaustive schema dump. Confirm exact live columns, constraints, policies, indexes and migration state against the specific environment before writing SQL.
 
 | Domain | Representative tables / objects | Purpose |
@@ -28,6 +30,8 @@ This is a conceptual inventory of the Staging source and migration families, not
 Other records and database objects exist beyond this representative list. A migration name is evidence that a change was authored; it is not proof that the target database has that change applied.
 
 ## 3. Privileged and private schemas
+
+The current live Staging private schema also contains dedicated chat identity, church attendance schedules/sessions/records/audit, donation checkout idempotency, notification preferences/push subscriptions/delivery outbox/attempts, private event check-ins, signup attribution, moderation/platform-announcement audit and profile authorization helpers. Some of these were not present in the 12 December tracked Staging source tree; reconcile each to its migration/source before replaying or changing it.
 
 The source contains a private schema for internal authorisation/state such as private.platform_admins, member-signup rate-limit material and controlled profile/role authorisation records. A private event check-in table is also used for secure admission records. A dedicated private Storage authorisation helper was introduced to avoid Storage policies directly querying restricted public church rows in an unsafe way.
 
@@ -116,3 +120,7 @@ Before a feature is accepted:
 9. Repeat the audit in the target environment; Staging and Production are not interchangeable.
 
 No penetration test or comprehensive independent security certification is claimed by this handbook.
+
+## 12. Detailed database and permission references
+
+Use DATABASE_DICTIONARY.md for the 142-table live Staging catalogue, RPC_CATALOG.md for SQL function signatures/grants, and ROLE_PERMISSION_MATRIX.md for financial role definitions and permission keys. The live catalogue found 52 RLS-enabled tables without explicit policies (29 public and 23 private); the read-only privilege check found no direct anon/authenticated table grants on those tables. This is an audit observation, not blanket permission to add policies. Review service-role, views, Storage and SECURITY DEFINER access paths separately.

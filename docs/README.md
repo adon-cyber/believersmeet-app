@@ -13,8 +13,12 @@ This handbook is the durable product and technical reference for BelieversMeet. 
 2. [Architecture and data flows](ARCHITECTURE_AND_DATA_FLOWS.md) — web application, Vercel, Supabase, integrations, trust boundaries and diagrams.
 3. [Feature catalogue and workflows](FEATURE_CATALOG_AND_WORKFLOWS.md) — public, member, church, Super Admin, events, giving, communications and accounting.
 4. [Data model and security](DATA_MODEL_AND_SECURITY.md) — principal data domains, database responsibilities, authorization, RLS, storage, identity and security caveats.
-5. [Integrations, operations and releases](INTEGRATIONS_OPERATIONS_AND_RELEASES.md) — provider integrations, environments, secrets, testing, deployment, backups and incident handling.
-6. [Implementation status and roadmap](IMPLEMENTATION_STATUS_AND_ROADMAP.md) — what is in Staging, Preview-only or draft work, known gaps, release gates and priorities.
+5. [Live Staging database dictionary](DATABASE_DICTIONARY.md) — all current public/private tables, columns, constraints, policies, RLS and views.
+6. [PostgreSQL RPC catalogue](RPC_CATALOG.md) — SQL function signatures, return types, security-definer status and execution grants.
+7. [API and Edge Function contracts](API_CONTRACT_CATALOG.md) — Vercel routes, live Edge Functions, methods, authentication and request/response fields.
+8. [Role and permission matrix](ROLE_PERMISSION_MATRIX.md) — platform role boundaries and the actual church financial-role permission map.
+9. [Integrations, operations and releases](INTEGRATIONS_OPERATIONS_AND_RELEASES.md) — provider integrations, environments, secrets, testing, deployment, backups and incident handling.
+10. [Implementation status and roadmap](IMPLEMENTATION_STATUS_AND_ROADMAP.md) — what is in Staging, Preview-only or draft work, known gaps, release gates and priorities.
 
 ## What this handbook is and is not
 
@@ -65,3 +69,7 @@ The repository's default branch is Main, but the active engineering baseline has
 - Singles Corner is disabled and must not be presented as an active product module.
 
 For date-sensitive deployment status and open work, use the status chapter and the separate [Vercel deployment and undeployed-work register PR #41](https://github.com/adon-cyber/believersmeet-app/pull/41).
+
+## Live Staging database reference
+
+The live Staging database was introspected read-only on 15 December 2026 and returned 119 public tables, 23 private tables, 3 public views and 398 public/private SQL functions. This live inventory is broader than the 12 December tracked Staging source snapshot. See DATABASE_DICTIONARY.md and IMPLEMENTATION_STATUS_AND_ROADMAP.md.
