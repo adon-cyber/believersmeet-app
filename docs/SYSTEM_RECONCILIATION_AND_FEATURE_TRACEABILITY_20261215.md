@@ -29,7 +29,7 @@ No database writes, migration replay, Vercel deployment, Production change, PR m
 
 The application inventory is complete for root-level HTML pages and the listed JavaScript/API source directories at the stated baseline. It does not prove every page has passed browser acceptance, every external provider is configured, or every feature is available to all roles.
 
-The 39 live-only migration versions are not all unexplained. Twenty-nine have corresponding files in open draft PR branches (#30, #32, #35 and #36); one is present on the separate staging-preview integration branch; five are the versions involved in the previously authorised metadata-only ledger repair; and four still need their exact SQL-source provenance identified. The 79 source-only versions must also be reviewed before any migration replay. Neither count is an instruction to apply or repair migrations.
+The 39 live-only migration versions are not all unexplained. Twenty-nine have exact-version files in open draft PR branches (#30, #32, #35 and #36); one is present on the separate staging-preview integration branch; five are the versions involved in the previously authorised metadata-only ledger repair; one exact source file is on the document-storage work branch; two have exact SQL-content matches in PR #32 under later version numbers; and one Attendance migration was recovered verbatim from the live ledger and archived here. The 79 source-only versions were also checked for current object footprints; many are reflected in the live schema, while some old names/shapes have been superseded. Neither discrepancy count is an instruction to apply or repair migrations.
 
 ## 2. Complete application-page inventory
 
@@ -208,7 +208,9 @@ The source tree at c56312f contains 142 SQL migration files with 142 unique vers
 | Open PR #36 | 2 | 20261214191500, 20261214201500 |
 | Separate staging-preview integration branch | 1 | 20261215094919 (donation checkout attempt idempotency) |
 | Previously authorised metadata-only repair | 5 | 20261129170000, 20261129180000, 20261129190000, 20261129200000, 20261130100000 |
-| Provenance still unresolved | 4 | 20261210190843, 20261213182044, 20261213183519, 20261213183930 |
+| Exact source on standalone work branch | 1 | 20261210190843 (document storage authorization helper). |
+| Exact SQL matches in PR #32 under a later version | 2 | 20261213183519 matches PR #32's 20261213200000 consent-follow-up file; 20261213183930 matches PR #32's 20261213220000 Attendance hardening file. |
+| Recovered verbatim from live ledger and archived | 1 | 20261213182044 (original Attendance foundation). |
 | **Total live-only versions** | **39** | |
 
 The five repair versions above were previously restored from a verified backup archive and repaired in Staging migration metadata only, under explicit user approval. Their SQL was not replayed. PR #39 records the evidence. This audit does not broaden that narrow authorization.
@@ -275,3 +277,35 @@ A feature PR should include its documentation updates, tests and acceptance evid
 
 ---
 **Review boundary:** read-only inspection of canonical Staging Git source, open PR metadata/files, and live Staging catalogue/Edge Function metadata/source where available. Production was not queried or changed as part of this reconciliation.
+
+
+### 7.4 Forensic provenance resolution for the four previously unmatched live versions
+
+A read-only query of \`supabase_migrations.schema_migrations\` exposed the stored migration names and full statement text. This allowed the four previously unresolved versions to be identified:
+
+| Live version | Ledger name | Source evidence | Finding |
+|---|---|---|---|
+| 20261210190843 | document_storage_upload_authorization_helper | Exact 2,771-character SQL match on branch \`work/document-storage-authz-fix-20261210\`, file \`supabase/migrations/20261210190843_document_storage_upload_authorization_helper.sql\`. | Source is preserved on that work branch. No associated pull request was found. The live helper exists in \`private_storage\` and the three church-application document Storage policies are present. |
+| 20261213182044 | church_service_and_group_attendance | Exact applied SQL recovered from the live Staging migration ledger; 40,005 characters; one recorded statement; MD5 \`53148d59d422bf5a0c54247db019c6a7\`. Archived as [20261213182044_church_service_and_group_attendance_original.sql.disabled](archived-attendance/20261213182044_church_service_and_group_attendance_original.sql.disabled). | This is the original applied design, not the earlier archived alternative. It creates the private schedules/sessions/records/audit-log model and its RPC suite. |
+| 20261213183519 | consent_aware_connection_followup | Exact 12,765-character SQL match in PR #32 at \`supabase/migrations/20261213200000_consent_aware_connection_followup.sql\`. | Same SQL content, different migration version. Live columns \`next_follow_up_at\`, \`last_contact_at\`, \`follow_up_outcome\` and the check constraint exist. |
+| 20261213183930 | harden_attendance_group_scope | Exact 5,751-character SQL match in PR #32 at \`supabase/migrations/20261213220000_harden_attendance_group_scope.sql\`. | Same SQL content, different migration version. It replaces the private Attendance permission helper with stricter group/church/type validation. |
+
+The existing file \`docs/archived-attendance/20261213213200_church_service_and_group_attendance.sql.disabled\` is a different, older Attendance design: it uses series/entries objects, whereas the live applied model uses schedules/records. It must not be cited as the applied migration. The PR #32 migration \`20261213190000_church_service_and_group_attendance.sql\` is another revised source copy (40,892 characters) and differs from the live 13182044 SQL. It includes stricter validation in the manager helper; the live database obtains that hardening through the separate 13183930 migration.
+
+The current live Attendance catalogue contains four private tables—\`church_attendance_schedules\`, \`church_attendance_sessions\`, \`church_attendance_records\` and \`church_attendance_audit_log\`. All four have RLS enabled. No direct table policies were present in the catalogue; the reviewed access path is through the Attendance RPC set and private helper functions. The private permission helper and Attendance functions are SECURITY DEFINER, making their internal authorization checks a critical security boundary. Keep access through the reviewed RPC contract; do not grant direct client table access as a shortcut.
+
+### 7.5 Source-only migration footprint review
+
+The 79 source-only migration files are **not equivalent to 79 unapplied schema changes**. A targeted read-only comparison checked the core table, column, function, trigger and policy footprints against live Staging. Many of the objects described by the source-only files are present, but some original names or data shapes have been replaced by later implementations:
+
+- Core public tables and feature tables from the older migration sequence are present, including churches, events, profiles, groups, messages, prayer, giving, event registrations, counselling, documents, announcements, notifications, donations, volunteer, directory and transaction objects. The original public \`users\` table is absent; the current identity model is Supabase Auth users plus \`public.profiles\`.
+- The historical event invitation fields \`events.host_church_id\` and \`events.invited_church_ids\` are present. Church stream settings use \`live_stream_id\` and \`is_live\`. Profile service/location fields and the event-registration coupon/attendee columns are present.
+- The original event-registration coupon field in the migration is \`coupon_number\`, not \`coupon_code\`. The current event-registration table retains \`coupon_number\`, \`amount_paid\`, \`is_free\`, attendee details and \`photo_url\`.
+- The earlier Pesapal donation migration added a tracking ID to \`donations\`; the current design keeps that tracking field but also uses the more general \`transactions\` table for merchant references, payment method, payment type and payer country. Do not add old transaction fields back to \`donations\` simply because the older migration list contains them.
+- The old volunteer-roster role/total-spots shape is not present. The current roster uses fields such as \`event_date\`, \`max_capacity\` and \`is_active\`; signup capacity and serving schedule workflows have evolved.
+- Several legacy helper names are absent because the authorization model evolved: \`is_admin\` is not present as a callable helper; current platform authority uses \`is_platform_admin\` and \`is_super_admin\`. Old \`has_valid_church_subscription\` and \`current_user_can_access_church_features\` helpers are absent; the live entitlement model includes \`private.church_has_subscription_entitlement\`, \`get_my_subscription_entitlement\` and \`get_my_church_subscription\`. The older \`handle_updated_at\` helper is replaced by newer timestamp-trigger helpers.
+- The older \`enforce_event_registration_updates\` trigger function is absent. Current event-registration protections include the scoped own-or-managed RLS policies and triggers \`enforce_admin_only_event_coupons\`, \`check_event_active_before_registration\` and \`event_ticket_guard_registration_delete\`. The prior policy names have also been replaced by current scoped policy names.
+
+This comparison demonstrates why a migration file with no ledger row must be reviewed against the current schema and later migration history before any repair decision. A table may exist with a newer shape; an old column may have moved to another table; an RPC may have been renamed; and an RLS policy may have been replaced by a narrower one. The source-only list remains a migration-provenance and reproducibility concern, but this inspection does not justify bulk replay or blanket metadata repair.
+
+The recovered Attendance SQL is retained under \`docs/archived-attendance/\` with a \`.sql.disabled\` suffix as historical evidence only. Do not move it into the executable \`supabase/migrations/\` directory or replay it. Its exact contents and live-ledger identity are documented in the archive README.

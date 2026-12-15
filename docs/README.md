@@ -79,3 +79,8 @@ The live Staging database was introspected read-only on 15 December 2026 and ret
 ## Mandatory feature documentation
 
 Every new or materially changed feature must update its relevant feature/workflow, architecture, database, RPC, API, permissions/security, integration and release-status documentation in the same PR. Record exact source commit, target environment, tests and acceptance evidence. Mark incomplete work as draft or pending; never describe a feature as live based only on a branch file or migration. See [the system reconciliation and feature traceability register](SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md#10-mandatory-documentation-rule-for-future-features).
+
+
+## Historical migration archives
+
+The \`docs/archived-attendance/\` folder preserves historical Attendance SQL evidence using the \`.sql.disabled\` suffix. Its README identifies which SQL came from the live Staging migration ledger and which file represents a different, non-applied alternative design. These files are documentation archives, not executable migrations.

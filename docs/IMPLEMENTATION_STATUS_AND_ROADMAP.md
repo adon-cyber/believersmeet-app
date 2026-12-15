@@ -178,3 +178,10 @@ Current delivery state must remain branch-specific:
 See [SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md](SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md) for the complete 52-page catalogue, all 37 module names, route contracts, critical RPC caller map, migration version lists, PR provenance map and the required documentation rule for future feature changes.
 
 No database write, migration replay, Vercel deployment, merge or Production action was performed by this review.
+
+
+## 11. Migration provenance update
+
+The four live-only ledger versions previously marked “unresolved” now have known origins or preserved source evidence. The exact SQL for the original live Attendance foundation (20261213182044) was recovered from the Staging migration ledger and preserved in \`docs/archived-attendance/\` as a non-executable \`.sql.disabled\` archive. The older archived Attendance design is not the applied schema. PR #32's current Attendance migration has a different SQL body and version; the live Attendance security hardening is independently matched to the PR #32 hardening migration.
+
+A targeted footprint audit of the 79 source-only migration files found that most core table/column/function/policy effects are represented in the current schema, but with important legacy removals and model changes (Auth users plus profiles rather than public.users; subscription entitlement helpers replacing old access functions; event-registration security triggers replacing an earlier update trigger; and a new volunteer-roster shape). The migration ledger remains incomplete as a provenance record. Do not use the raw 79/39 counts to justify bulk replay or blanket repair.
