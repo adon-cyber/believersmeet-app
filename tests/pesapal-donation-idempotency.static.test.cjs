@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(
 ).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
 test('donation attempt ledger is private and unavailable to browser roles', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /CREATE TABLE IF NOT EXISTS private\.donation_checkout_attempts/);
   assert.match(sql, /REVOKE ALL ON SCHEMA private\s+FROM PUBLIC, anon;/);
@@ -25,7 +25,7 @@ test('donation attempt ledger is private and unavailable to browser roles', () =
 });
 
 test('donation reservation serializes duplicate requests and locks the existing attempt', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /ON CONFLICT \(request_id\) DO NOTHING/);
   assert.match(sql, /WHERE request_id = p_request_id\s+FOR UPDATE/);
@@ -39,7 +39,7 @@ test('donation reservation serializes duplicate requests and locks the existing 
 });
 
 test('only the service role can execute the donation attempt RPCs', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.begin_donation_checkout_attempt\([\s\S]*?\) FROM PUBLIC, anon, authenticated, service_role/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.begin_donation_checkout_attempt\([\s\S]*?\) TO service_role/);
@@ -50,7 +50,7 @@ test('only the service role can execute the donation attempt RPCs', () => {
 });
 
 test('safe pre-submission retry preserves the failed transaction and creates a fresh transaction', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
   const api = read('api/pesapal-checkout.js');
 
   const retryStart = sql.indexOf("IF v_attempt.state = 'FAILED_BEFORE_SUBMISSION' THEN");
@@ -68,7 +68,7 @@ test('safe pre-submission retry preserves the failed transaction and creates a f
 });
 
 test('ambiguous submission remains blocked and successful attempt stores its redirect', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /state = 'AMBIGUOUS'/);
   assert.match(sql, /state = 'SUBMITTED'/);
@@ -189,7 +189,7 @@ test('shared Pesapal IPN uses conditional status updates and requests retry on c
 
 
 test('stale reservations are reclaimable only through an expired owner lease', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /state text NOT NULL DEFAULT 'RESERVED'/);
   assert.match(sql, /lease_expires_at timestamptz/);
@@ -211,7 +211,7 @@ test('provider submission requires the active reservation lease before fetch', (
 });
 
 test('completed, failed and reversed transactions are never sent back to a saved redirect', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /v_transaction_status IN \('COMPLETED', 'FAILED', 'REVERSED'\)/);
   assert.match(sql, /'state', 'TERMINAL'/);
@@ -219,7 +219,7 @@ test('completed, failed and reversed transactions are never sent back to a saved
 });
 
 test('ambiguous attempts with a provider tracking ID can be verified instead of redirected', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
   const api = read('api/pesapal-checkout.js');
   const giving = read('giving.html');
 
@@ -230,7 +230,7 @@ test('ambiguous attempts with a provider tracking ID can be verified instead of 
 });
 
 test('pre-submission failure is retryable only after a conditional PENDING-to-FAILED update', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
   const api = read('api/pesapal-checkout.js');
   const giving = read('giving.html');
 
@@ -276,7 +276,7 @@ test('shared IPN concurrency conflicts request Pesapal retry and preserve event-
 });
 
 test('finalizer cannot mark a terminal or non-pending transaction safe to retry', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /v_attempt\.state <> 'RESERVED'/);
   assert.match(sql, /AND status = 'PENDING'\s+AND pesapal_tracking_id IS NULL/);
@@ -298,7 +298,7 @@ test('only a server-confirmed pre-submission failure allows changing the saved d
 });
 
 test('a live reservation is distinguished from a potentially submitted Pesapal order', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
   const api = read('api/pesapal-checkout.js');
 
   assert.match(sql, /'state', 'RESERVED'/);
@@ -308,7 +308,7 @@ test('a live reservation is distinguished from a potentially submitted Pesapal o
 });
 
 test('submitted redirect reuse requires the same tracking ID recorded on the transaction', () => {
-  const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const sql = read('supabase/migrations/20261215094919_donation_checkout_attempt_idempotency.sql');
 
   assert.match(sql, /v_transaction_tracking_id = v_attempt\.pesapal_tracking_id/);
   const terminalGuard = sql.slice(
