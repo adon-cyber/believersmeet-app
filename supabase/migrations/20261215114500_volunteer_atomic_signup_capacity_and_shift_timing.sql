@@ -99,7 +99,7 @@ WHERE event_id IS NULL OR public.can_view_event(event_id);
 
 GRANT SELECT (role, starts_at, event_id)
     ON TABLE public.volunteer_roster TO anon, authenticated;
-GRANT INSERT (role, starts_at)
+GRANT INSERT (role, starts_at, event_id)
     ON TABLE public.volunteer_roster TO authenticated;
 
 -- Browser clients must not bypass the capacity lock by inserting directly.

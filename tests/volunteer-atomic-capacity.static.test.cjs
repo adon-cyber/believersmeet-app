@@ -20,6 +20,7 @@ test('volunteer metadata adds ministry role and timezone-aware serving start', (
   assert.match(migration, /security_barrier = true, security_invoker = true/i);
   assert.match(migration, /SELECT[\s\S]*role,[\s\S]*starts_at[\s\S]*FROM public\.volunteer_roster/i);
   assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);
+  assert.match(migration, /GRANT INSERT \(role, starts_at, event_id\)[\s\S]*TO authenticated/i);
 });
 
 test('volunteer signup serializes capacity checks by locking the selected slot', () => {
