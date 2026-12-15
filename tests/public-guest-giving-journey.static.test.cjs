@@ -46,6 +46,14 @@ test('general homepage Giving entry opens the standalone public donor journey', 
     assert.match(giving, /Browse churches/);
 });
 
+test('public Giving keeps the workspace sidebar hidden until a signed-in member is confirmed', () => {
+    const giving = read('giving.html');
+
+    assert.match(giving, /#navbar \\{ display: none !important; \\}/);
+    assert.match(giving, /bm-giving-authenticated:not\\(\\.bm-public-donor-mode\\) #navbar/);
+    assert.match(giving, /if \\(loggedInUser && !document\\.documentElement\\.classList\\.contains\\('bm-public-donor-mode'\\)\\)[\\s\\S]{0,220}bm-giving-authenticated/);
+});
+
 test('Pesapal return preserves the standalone public giving presentation for guest donors', () => {
     const giving = read('giving.html');
 
