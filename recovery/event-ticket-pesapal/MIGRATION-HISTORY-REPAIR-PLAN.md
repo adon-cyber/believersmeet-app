@@ -1,6 +1,6 @@
 # Migration-History Reconciliation Plan (Approval-Gated)
 
-Status: proposal only. The 2026-12-15 fresh read-only Staging preflight passed the targeted function, object, RLS, trigger, and privilege checks. No migration repair has been run. See `STAGING-READONLY-PREFLIGHT-20261215.md`.
+Status: approved by the operator on 2026-12-15 for exactly the five candidate versions listed below. The 2026-12-15 fresh read-only Staging preflight passed the targeted function, object, RLS, trigger, and privilege checks. The metadata repair has **not yet been executed** because the available session has no shell/CLI attached to the user's workstation; it must be run from the linked local BelieversMeet repository using the documented Supabase CLI command. See `STAGING-READONLY-PREFLIGHT-20261215.md`.
 
 ## Why this is needed
 
@@ -43,7 +43,7 @@ A metadata-only repair may be considered for the exact versions proven already a
 Illustrative shape only (DO NOT RUN without the preconditions and explicit approval above):
 
 ```powershell
-supabase migration repair --status applied 20261129170000 20261129180000 20261129190000 20261129200000 20261130100000 --linked
+supabase migration repair 20261129170000 20261129180000 20261129190000 20261129200000 20261130100000 --status applied --linked
 ```
 
 Before executing, confirm the installed CLI's supported syntax with `supabase migration repair --help`, and confirm that the linked project is Staging. If the CLI syntax or linked target differs, stop.
