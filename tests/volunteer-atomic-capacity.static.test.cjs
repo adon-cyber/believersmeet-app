@@ -6,6 +6,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 
 const migration = read('supabase/migrations/20261215114500_volunteer_atomic_signup_capacity_and_shift_timing.sql');
+const legacySecurityMigration = read('supabase/migrations/20261106190000_secure_volunteer_roster_access.sql');
 const volunteerPage = read('volunteer.html');
 const eventsPage = read('events.html');
 const adminPage = read('admin.html');
@@ -166,4 +167,26 @@ test('serving time inputs use the church IANA timezone and optional event link',
   assert.match(adminPage, /id="slot-event-select"/);
   assert.match(adminPage, /payload\.event_id = selectedEventId/);
   assert.match(adminPage, /rpc\('get_managed_events'/);
+});
+
+
+test('active accounts with a nullable legacy block flag are treated consistently in volunteer summaries', () => {
+  const summaryStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_volunteer_slot_summaries');
+  const summaryEnd = migration.indexOf('$function$;', summaryStart);
+  assert.ok(summaryStart >= 0 && summaryEnd > summaryStart);
+  const summaryFn = migration.slice(summaryStart, summaryEnd);
+  assert.match(summaryFn, /COALESCE\\(p\\.is_blocked, false\\) = false/);
+  const signupStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot');
+  const signupEnd = migration.indexOf('$function$;', signupStart);
+  const signupFn = migration.slice(signupStart, signupEnd);
+  assert.match(signupFn, /COALESCE\\(p\\.is_blocked, false\\) = false/);
+});
+
+test('Church Admins retain only the scoped volunteer-slot delete permission after policy cleanup', () => {
+  assert.match(
+    legacySecurityMigration,
+    /CREATE POLICY volunteer_roster_manager_delete[\\s\\S]*FOR DELETE TO authenticated[\\s\\S]*USING[\\s\\S]*church_id IS NOT NULL[\\s\\S]*public\\.can_manage_church_content\\(church_id\\)/i
+  );
+  assert.doesNotMatch(migration, /DROP POLICY IF EXISTS volunteer_roster_manager_delete/i);
+  assert.match(adminPage, /from\\('volunteer_roster'\\)[\\s\\S]*\\.delete\\(\\)/);
 });
