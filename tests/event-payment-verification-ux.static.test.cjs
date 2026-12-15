@@ -94,6 +94,8 @@ test('event-ticket verification uses a conditional status update before accounti
     updateBlock,
     /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)\s*\.select\('id'\)\s*\.maybeSingle\(\)/
   );
+  assert.match(updateBlock, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(updateBlock, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
   assert.match(updateBlock, /if \(updateError\)[\s\S]*res\.status\(503\)[\s\S]*retryable: true/);
   assert.match(updateBlock, /if \(!updatedTransaction\)[\s\S]*res\.status\(409\)[\s\S]*retryable: true/);
   assert.match(updateBlock, /do not submit another payment/i);
