@@ -15,8 +15,8 @@ const volunteerCapabilityApi = read('api/volunteer-capabilities.js');
 test('volunteer metadata adds ministry role and timezone-aware serving start', () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer'/i);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS starts_at timestamptz/i);
-  assert.match(migration, /UPDATE public\\.volunteer_roster[\\s\\S]*SET role = 'General Volunteer'[\\s\\S]*WHERE role IS NULL/i);
-  assert.match(migration, /ALTER COLUMN role SET DEFAULT 'General Volunteer'[\\s\\S]*ALTER COLUMN role SET NOT NULL/i);
+  assert.match(migration, /UPDATE public\.volunteer_roster[\s\S]*SET role = 'General Volunteer'[\s\S]*WHERE role IS NULL/i);
+  assert.match(migration, /ALTER COLUMN role SET DEFAULT 'General Volunteer'[\s\S]*ALTER COLUMN role SET NOT NULL/i);
   assert.match(migration, /security_barrier = true, security_invoker = true/i);
   assert.match(migration, /SELECT[\s\S]*role,[\s\S]*starts_at[\s\S]*FROM public\.volunteer_roster/i);
   assert.match(migration, /GRANT SELECT \(role, starts_at\)[\s\S]*TO anon, authenticated/i);
