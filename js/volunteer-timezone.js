@@ -2,7 +2,7 @@
     'use strict';
 
     function formatDateOnly(value) {
-        const match = String(value ?? '').slice(0, 10).match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+        const match = String(value ?? '').slice(0, 10).match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/);
         if (!match) return 'Date to be announced';
 
         const year = Number(match[1]);

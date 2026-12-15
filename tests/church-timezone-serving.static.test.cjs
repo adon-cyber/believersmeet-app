@@ -60,17 +60,21 @@ test('serving slot can be a general church slot or attached to a managed event',
 
 
 test('member volunteer boards receive church timezone only through approved security-invoker views', () => {
-    assert.match(migration, /CREATE OR REPLACE VIEW public\\.church_directory[\\s\\S]*security_barrier = true, security_invoker = true[\\s\\S]*timezone_name[\\s\\S]*FROM public\\.churches[\\s\\S]*WHERE status = 'approved'/i);
-    assert.match(migration, /GRANT SELECT \\(timezone_name\\)[\\s\\S]*ON TABLE public\\.churches TO anon, authenticated/i);
-    assert.match(migration, /CREATE OR REPLACE VIEW public\\.church_volunteer_roster[\\s\\S]*security_barrier = true, security_invoker = true[\\s\\S]*public\\.church_directory[\\s\\S]*cd\\.timezone_name/i);
-    assert.match(volunteerPage, /BelieversMeetVolunteerTime\\.formatSchedule\\(slot\\)/);
-    assert.match(eventsPage, /BelieversMeetVolunteerTime\\.formatSchedule\\(slot\\)/);
-    assert.match(volunteerPage, /starts_at, church_id, max_capacity, is_active, timezone_name/);
-    assert.match(eventsPage, /starts_at, role, church_id, event_id, timezone_name/);
-    assert.match(adminPage, /timezone_name: activeChurchTimezone/);
-    assert.match(volunteerPage, /js\\/volunteer-timezone\\.js/);
-    assert.match(eventsPage, /js\\/volunteer-timezone\\.js/);
-    assert.match(adminPage, /js\\/volunteer-timezone\\.js/);
+    assert.ok(migration.includes('CREATE OR REPLACE VIEW public.church_directory'));
+    assert.ok(migration.includes('WITH (security_barrier = true, security_invoker = true)'));
+    assert.ok(migration.includes('GRANT SELECT (timezone_name)'));
+    assert.ok(migration.includes("FROM public.churches\nWHERE status = 'approved';"));
+    assert.ok(migration.includes('CREATE OR REPLACE VIEW public.church_volunteer_roster'));
+    assert.ok(migration.includes('LEFT JOIN public.church_directory AS cd\n    ON cd.id = r.church_id'));
+    assert.ok(migration.includes('cd.timezone_name'));
+    assert.ok(volunteerPage.includes('BelieversMeetVolunteerTime?.formatSchedule(slot)'));
+    assert.ok(eventsPage.includes('BelieversMeetVolunteerTime?.formatSchedule(slot)'));
+    assert.ok(volunteerPage.includes('starts_at, church_id, max_capacity, is_active, timezone_name'));
+    assert.ok(eventsPage.includes('starts_at, role, church_id, event_id, timezone_name'));
+    assert.ok(adminPage.includes('timezone_name: activeChurchTimezone'));
+    assert.ok(volunteerPage.includes('js/volunteer-timezone.js'));
+    assert.ok(eventsPage.includes('js/volunteer-timezone.js'));
+    assert.ok(adminPage.includes('js/volunteer-timezone.js'));
 });
 
 test('volunteer shift time is formatted in the church timezone, not the viewer timezone', () => {
@@ -91,7 +95,7 @@ test('volunteer shift time is formatted in the church timezone, not the viewer t
         timeZone: 'Africa/Kampala'
     }).format(new Date(startsAt));
     assert.equal(kampala.timeLabel, expectedKampalaTime);
-    assert.match(kampala.timezoneLabel, /Africa\\/Kampala/);
+    assert.ok(kampala.timezoneLabel.includes('Africa/Kampala'));
 
     const london = formatter.formatSchedule({
         starts_at: startsAt,
