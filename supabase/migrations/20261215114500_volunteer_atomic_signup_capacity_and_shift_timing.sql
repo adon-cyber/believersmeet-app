@@ -178,7 +178,7 @@ AS $function$
           FROM public.profiles AS p
           WHERE p.id = auth.uid()
             AND p.status = 'active'
-            AND p.is_blocked IS FALSE
+            AND COALESCE(p.is_blocked, false) = false
       )
       AND r.id = ANY(COALESCE(p_slot_ids, ARRAY[]::uuid[]))
       AND r.is_active IS TRUE
