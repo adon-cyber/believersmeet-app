@@ -1,0 +1,277 @@
+# BelieversMeet — System Reconciliation and Feature Traceability
+
+**Review date:** 15 December 2026  
+**Repository:** adon-cyber/believersmeet-app  
+**Canonical Staging source baseline:** c56312f9340277c75a2ca2aa6114f67e72340f8e  
+**Live database inspected:** BelieversMeet-Staging, project namosoubpvwbspuczzqj  
+**Supplemental branch evidence:** current open pull requests and staging-preview/pesapal-idempotency-e2e-20261215  
+**Review mode:** read-only source, GitHub and database catalogue inspection.
+
+This document answers four questions: which application pages and technical components exist; which ones are actually connected to their backend; what differs between canonical Staging source and live Staging; and which newer features are still in draft branches. It is an inventory and reconciliation record, not release approval.
+
+No database writes, migration replay, Vercel deployment, Production change, PR merge or paid-plan upgrade was performed.
+
+## 1. Executive findings
+
+| Inventory | Verified count / position |
+|---|---:|
+| Root HTML pages in canonical Staging | 52 |
+| JavaScript files in canonical Staging | 37 |
+| Vercel API route files | 7 |
+| Active live Staging Supabase Edge Functions | 6 |
+| Edge Function folders in canonical Staging source | 4 |
+| Public + private Staging database tables | 142 |
+| Canonical Staging migration files | 142 |
+| Live Staging migration-ledger rows | 102 |
+| Exact migration version matches between source and ledger | 63 |
+| Source migration versions without a ledger row | 79 |
+| Live migration versions without a file on canonical Staging | 39 |
+
+The application inventory is complete for root-level HTML pages and the listed JavaScript/API source directories at the stated baseline. It does not prove every page has passed browser acceptance, every external provider is configured, or every feature is available to all roles.
+
+The 39 live-only migration versions are not all unexplained. Twenty-nine have corresponding files in open draft PR branches (#30, #32, #35 and #36); one is present on the separate staging-preview integration branch; five are the versions involved in the previously authorised metadata-only ledger repair; and four still need their exact SQL-source provenance identified. The 79 source-only versions must also be reviewed before any migration replay. Neither count is an instruction to apply or repair migrations.
+
+## 2. Complete application-page inventory
+
+### 2.1 Public, identity, onboarding and policy pages
+
+| Page | Purpose / observed route role |
+|---|---|
+| index.html | Public BelieversMeet homepage and church/community discovery entry point. |
+| signup.html | “Get Started” choice gateway. It routes people to church registration or member joining; it is not itself the account form. |
+| login.html | Existing-account sign-in. |
+| forgot-password.html | Password recovery request. |
+| reset-password.html | Password reset completion. |
+| change-password.html | Authenticated password change. |
+| join-church.html | Member account setup and church join-code flow. It contains a form, invokes the member-signup Edge Function, and calls join_church_by_code. |
+| register-church.html | Two-step church application and Church Admin account flow. It includes registration currency lookup, application-document upload and registration-detail RPC calls. |
+| church-status.html | Church application/review status surface. |
+| public-church.html | Public church directory and public church profile. |
+| public-profile.html | Public member profile view. |
+| member-profile.html | Member profile detail view. |
+| profile.html | Current user's profile and profile settings surface. |
+| edit-profile.html | Profile edit screen. |
+| settings.html | Account/profile settings screen. |
+| member-menu.html | Central member navigation/menu. |
+| system-flow.html | Public “How BelieversMeet Works” guide. |
+| terms-of-use.html | Terms of Use. |
+| privacy-notice.html | Privacy Notice. |
+| about-developer.html | Legacy developer information page. It remains linked from the signup page footer despite the earlier product direction to remove developer details. |
+| activate-trial.html | Trial-activation status/result page. |
+| subscription-expired.html | Expired-trial/subscription information page. |
+
+Important onboarding distinction: signup.html is a two-path gateway. The actual member form and join-code processing are in join-church.html; the Church Admin application is in register-church.html. The absence of a form in signup.html is therefore not, by itself, evidence of a broken signup flow.
+
+### 2.2 Community, discipleship, communication and ministry pages
+
+| Page | Purpose / observed route role |
+|---|---|
+| feed.html | Community feed and member posts. |
+| directory.html | Church business and skills directory. |
+| groups.html | Small groups and membership. |
+| group-chat.html | Group messaging. |
+| chat.html | Direct messaging/inbox. |
+| prayer-wall.html | Prayer requests and responses. |
+| testimonies.html | Testimonies and praise reports. |
+| sermons.html | Sermons and worship media. |
+| gallery.html | Church photo gallery. |
+| programmes.html | Church programmes and upcoming activities. |
+| counseling.html | Member counselling request/booking surface. |
+| documents.html | Church resource/document library. |
+| video-call.html | One-to-one video calling. |
+| group-video-call.html | Group video calling. |
+| events.html | Event discovery, participation and registrations. |
+| volunteer.html | Volunteer and serving board. |
+| leadership-inbox.html | Leadership request and counselling inbox. |
+| leadership-routing.html | Leadership and request-routing workflow. |
+
+### 2.3 Church operations, administration, giving and finance pages
+
+| Page | Purpose / observed route role |
+|---|---|
+| church-dashboard.html | Church Leadership workspace/dashboard. |
+| admin.html | Church Admin console. Source contains separate panels/forms for church documents, Pesapal settings, rosters, gallery/media, announcements, events and other church operations. |
+| super-admin.html | Separate Platform Super Admin control centre. It is not interchangeable with Church Admin. The platform-level gate uses is_super_admin. |
+| admin-events.html | Compatibility redirect to admin.html?tab=registrations; not a separate event application. |
+| admin-bulletins.html | Compatibility redirect to admin.html?tab=dashboard; not a separate announcements application. |
+| admin-counseling.html | Compatibility redirect to admin.html?tab=counseling; not a separate counselling application. |
+| giving.html | Member/guest giving and Pesapal donation checkout. |
+| giving-history.html | Donor giving history. |
+| payment-success.html | Donation payment-status verification/result surface. |
+| event-payment-success.html | Event-ticket payment-status verification/result surface. |
+| accounting.html | Church Accounting workspace and modules for journals, budgets, reconciliation, exchange rates, FX valuation and reports. |
+| accounting-team.html | Church Finance Team and financial-role assignment surface. |
+
+The three admin-*.html compatibility routes deliberately redirect into tabs in admin.html. They should be documented as aliases, not counted as three independent admin applications. The full inventory still contains 52 root-level HTML files.
+
+### 2.4 Navigation coverage
+
+The shared workspace navigation source contains route targets for the main church-workspace areas: accounting, finance team, Church Admin, church dashboard, chat, directory, documents, events, feed, gallery, giving, giving history, groups, leadership inbox/routing, prayer wall, programmes, profile/settings, sermons, testimonies, volunteer and Super Admin. The generic navigation source also contains member-facing routes including feed, groups, chat, directory, events, gallery, giving, prayer, sermons, testimonies and profile.
+
+Navigation is role/context-aware; a page not present in a generic menu is not necessarily missing. Some pages are public entry points, authentication callbacks, deep links, aliases or role-restricted workspaces.
+
+### 2.5 Newer page not in the canonical Staging baseline
+
+attendance.html is present in PR #32's open work branch, together with js/attendance.js and attendance-related database changes. It is **not** one of the 52 pages on canonical Staging commit c56312f. Treat Attendance as draft/branch work, not as an already released Staging page. Its live database structures and the UI source must be reconciled together before describing it as generally available.
+
+## 3. JavaScript module inventory
+
+The 37 JavaScript files on canonical Staging are grouped below. Many HTML pages also contain inline JavaScript, so the number 37 is a count of external files, not the total amount of browser code.
+
+**Shared application shell, identity, security and utilities (17):**  
+AgoraRTC.js; app-utils.js; auth-guard.js; bible-service.js; church-branding.js; church-profile-settings.js; emergency-nav.js; footer.js; go-back.js; nav.js; notifications.js; supabase-config.js; supabase.js; system-verification.js; theme.js; utils.js; workspace-nav.js.
+
+**Feature and administration modules (8):**  
+admin-events.js; feed.js; group-video-call.js; leadership-inbox.js; public-church.js; super-admin.js; super-admin-billing.js; video-call.js.
+
+**Accounting modules (12):**  
+accounting.js; accounting-admin-ui.js; accounting-budgets.js; accounting-currency.js; accounting-exchange-rates.js; accounting-financial-position.js; accounting-fx-valuation.js; accounting-income-expenditure.js; accounting-journals.js; accounting-reconciliation-v2.js; accounting-reconciliation-v4_2.js; accounting-reports.js.
+
+The current accounting.html page loads accounting-reconciliation-v2.js. The separate accounting-reconciliation-v4_2.js file exists in the repository, but it was not found in the inspected accounting.html script list. Treat it as retained/legacy or candidate-unused code until its intended loader and runtime role are confirmed; do not treat its mere presence as proof that the V4.2 path is active.
+
+**Additional modules on draft branches, not canonical Staging:**  
+- PR #32 adds attendance.js, notification-preferences.js and voice-message-recorder.js.
+- PR #38 adds church-event-invitations.js and volunteer-timezone.js.
+
+## 4. Vercel API routes
+
+The seven API route files in canonical Staging are:
+
+| HTTP route | Source file | Purpose |
+|---|---|---|
+| POST /api/pesapal-checkout | api/pesapal-checkout.js | Donation checkout and server-side Pesapal order submission. |
+| POST /api/pesapal-verify | api/pesapal-verify.js | Donation payment-status verification. |
+| GET/POST /api/pesapal-ipn | api/pesapal-ipn.js | Pesapal notification handling for giving and event-ticket transactions. |
+| GET/POST /api/pesapal-settings | api/pesapal-settings.js | Church merchant configuration and Super Admin/settings checks. |
+| POST /api/pesapal-event-ticket-checkout | api/pesapal-event-ticket-checkout.js | Event-ticket order/checkout, subject to feature flags and accounting readiness. |
+| POST /api/pesapal-event-ticket-verify | api/pesapal-event-ticket-verify.js | Event-ticket payment verification and fulfillment. |
+| GET /api/youtube-search?q=... | api/youtube-search.js | Server-side YouTube search proxy. |
+
+The event-ticket routes are a separate payment path from donations. Their code requires payment identity, accounting readiness, supported ticket currency, idempotency and verified provider outcomes. The route files being present does not establish that all flags, merchant settings or E2E acceptance requirements are satisfied.
+
+## 5. Live Staging Supabase Edge Functions and source alignment
+
+Six Edge Functions were ACTIVE in the live Staging project on 15 December 2026:
+
+| Function | Live version | JWT verification | Canonical Staging source |
+|---|---:|---|---|
+| member-signup | 12 | false; function performs its own request validation and controls | Older tracked copy exists; live version 12 exactly matches the source copy in PR #32, not the canonical Staging baseline. |
+| notification-dispatch | 2 | false; internal secret-based worker authorization is used | Not in canonical Staging tree; exact live source text matches PR #32. |
+| notification-push-config | 2 | true | Not in canonical Staging tree; exact live source text matches PR #32. |
+| youtube-search | 3 | true | Exact live source text matches canonical Staging source. |
+| agora-token | 2 | true | Exact live source text matches canonical Staging source. |
+| group-agora-token | 6 | true | Tracked source folder exists in canonical Staging. The provider's function-bundle retrieval failed during this review, so byte-for-byte comparison was not completed. |
+
+This resolves the earlier “missing notification source” question more precisely: notification-dispatch and notification-push-config are missing from the **canonical Staging baseline**, but source is present and exactly matches live in the unmerged PR #32 branch. The same is true for the live member-signup v12 referral-attribution additions. These are not source files to recreate from memory; review and integrate the existing PR #32 source and migration chain.
+
+No Edge Function was deployed or changed during this review.
+
+## 6. Critical RPC and API caller map
+
+This map identifies the main source-to-backend connections. It is a traceability index for critical flows, not a claim that every one of the 255 catalogued public callable RPCs has a browser caller. Some accounting modules use dynamic RPC-name dispatch, and some functions are internal/server-to-server contracts.
+
+| Feature area | Browser/API caller | Verified backend call examples |
+|---|---|---|
+| Platform authority and workspace routing | nav.js, workspace-nav.js, auth-guard.js, super-admin.js, super-admin-billing.js | is_super_admin; can_manage_church_content; has_church_financial_permission; get_my_church_subscription. |
+| Member church joining | join-church.html | member-signup Edge Function; join_church_by_code. |
+| Church application and registration | register-church.html | get_enabled_church_registration_currencies; add_my_church_application_document; get_my_church_registration_details. |
+| Super Admin governance | super-admin.js | super_admin_list_violation_reports; super_admin_list_churches; list_church_applications_v2; get_super_admin_church_stats; approve_church_application; reject_church_application; request_changes_church_application. |
+| Super Admin billing | super-admin-billing.js | super_admin_get_billing_dashboard_summary; super_admin_list_subscription_dashboard; super_admin_list_billing_invoices; super_admin_list_billing_payments, plus action-specific billing RPCs. |
+| Feed and content visibility | feed.js | get_feed_author_profiles; get_church_prayer_moderation; get_visible_events; additional feed/moderation operations. |
+| Prayer and notifications | notifications.js | expire_video_call_invitation; get_church_pending_prayer_notifications; notification state/delivery operations. |
+| Church-owned identity | church-profile-settings.js | update_my_church_logo. |
+| Church events and registrations | admin-events.js and inline admin.html logic | get_managed_events; get_event_registration_stats; get_event_invitable_churches; get_event_roster; remove_event_registration; event invitation and volunteer roster functions. |
+| Leadership and counselling | leadership-inbox.js and inline counselling/admin pages | get_my_leadership_inbox_counts; get_my_leadership_inbox; update_counseling_appointment_status; update_my_leadership_request_status. |
+| Group video calling | group-video-call.js | group-agora-token Edge Function; get_group_member_roster; end_group_video_call; can_end_group_video_call. |
+| One-to-one video calling | video-call.js and notifications.js | respond_to_video_call_invitation; invitation expiry/status RPCs; agora-token Edge Function. |
+| Donation accounting | api/pesapal-verify.js and api/pesapal-ipn.js | accounting_process_pesapal_transaction. |
+| Event-ticket accounting and fulfillment | api/pesapal-event-ticket-checkout.js, api/pesapal-event-ticket-verify.js and api/pesapal-ipn.js | event_ticket_create_order; accounting_event_ticket_checkout_is_ready; event_ticket_attach_transaction; accounting_process_event_ticket_transaction; event_ticket_process_verified_transaction; event_ticket_mark_fulfillment_failed. |
+| Accounting setup and settings | accounting-admin-ui.js | create_accounting_account; create_accounting_fund; initialize_church_accounting; accounting_update_journal_approval_threshold; accounting_set_fund_net_asset_mapping; update_church_accounting_settings; fiscal close/period operations. |
+| Accounting budgets and reports | accounting-budgets.js, accounting-reports.js, accounting-income-expenditure.js, accounting-financial-position.js | has_church_financial_permission; accounting_trial_balance; budget and report RPCs, including dynamically dispatched names. |
+| Accounting exchange rates and reconciliation | accounting-exchange-rates.js, accounting-reconciliation-v2.js | accounting_configure_monetary_account; accounting_enable_church_currency; accounting_disable_church_currency; accounting_create_exchange_rate; accounting_approve_exchange_rate; reconciliation V2 list/create/match/submit/approve/complete/cancel RPCs. |
+
+The direct caller scan confirms a real backend connection for the main critical flows listed above. It does not replace a runtime test of every action, each role, every dynamic RPC dispatch branch or each external provider.
+
+## 7. Migration source versus live Staging ledger
+
+### 7.1 Exact comparison
+
+The source tree at c56312f contains 142 SQL migration files with 142 unique version prefixes. The live Staging ledger returned 102 unique versions. Sixty-three versions are present in both places. Seventy-nine source file versions have no matching row in the live ledger, and 39 live ledger versions have no matching file in the canonical Staging tree.
+
+### 7.2 Live-only versions and current provenance
+
+| Provenance | Count | Versions / branch |
+|---|---:|---|
+| Open PR #30 | 1 | 20261211092845 |
+| Open PR #32 | 25 | 20261212105820, 20261212134356, 20261212134427, 20261212134526, 20261212135656, 20261212140517, 20261212141308, 20261212141326, 20261212143812, 20261212144455, 20261212144638, 20261212144936, 20261212145131, 20261212145206, 20261212145841, 20261213054241, 20261213173039, 20261213173151, 20261213193645, 20261213194559, 20261213195405, 20261213195851, 20261213200009, 20261213202455, 20261214113000 |
+| Open PR #35 | 1 | 20261214170000 |
+| Open PR #36 | 2 | 20261214191500, 20261214201500 |
+| Separate staging-preview integration branch | 1 | 20261215094919 (donation checkout attempt idempotency) |
+| Previously authorised metadata-only repair | 5 | 20261129170000, 20261129180000, 20261129190000, 20261129200000, 20261130100000 |
+| Provenance still unresolved | 4 | 20261210190843, 20261213182044, 20261213183519, 20261213183930 |
+| **Total live-only versions** | **39** | |
+
+The five repair versions above were previously restored from a verified backup archive and repaired in Staging migration metadata only, under explicit user approval. Their SQL was not replayed. PR #39 records the evidence. This audit does not broaden that narrow authorization.
+
+The 29 versions represented in PR #30/#32/#35/#36 belong to unmerged work. Their presence in the live ledger does not mean the related PRs have been reviewed, accepted or merged into canonical Staging source. The donation idempotency version is on the separate Preview integration branch, not canonical Staging.
+
+### 7.3 Source-only versions
+
+These 79 SQL filenames are present in canonical Staging source but have no matching live Staging ledger row:
+
+20260728122300, 20260728122500, 20260728122700, 202607281230, 202607281231, 20260729000000, 20260729010000, 20260729020000, 20260729030000, 20260729040000, 20260729050000, 20260729060000, 20260729070000, 20260729080000, 20260730110000, 20260730120000, 20260730130000, 20260730140000, 20260806223500, 20260808221000, 20260808223000, 20260808230000, 20260808235000, 20260809060000, 20260809121500, 20260813223000, 20260814064500, 20260814070000, 20260814100000, 20260814120000, 20260814130000, 20260815120000, 20260815130000, 20260815140000, 20260815150000, 20260815160000, 20260815170000, 20260815190000, 20260815200000, 20260815210000, 20260815220000, 20260816170000, 20260816180000, 20260816210000, 20260817120000, 20260821190000, 20260821193000, 20260821200000, 20260824120000, 20261028080000, 20261028090000, 20261028100000, 20261028120000, 20261029102000, 20261029103000, 20261029110000, 20261029112000, 20261029113000, 20261029120000, 20261029130000, 20261029140000, 20261102090000, 20261102100000, 20261103090000, 20261104100000, 20261106160000, 20261106170000, 20261106180000, 20261106190000, 20261106200000, 20261106200100, 20261107090000, 20261107130000, 20261109090000, 20261127170000, 20261127190000, 20261128150000, 20261128160000, 20261130231700.
+
+A missing migration-ledger row is not proof that its SQL effects are absent. Some objects may have arrived through an earlier schema restore, a different approved migration path or a separate branch. Compare SQL effects, constraints, functions, grants and live schema before deciding whether a row should be repaired, a file archived, or a migration applied. Do not bulk-replay this list.
+
+## 8. Open feature and delivery branches
+
+All entries below were open draft PRs at the review point. None is a release approval.
+
+| PR | Scope | Branch relationship / release note |
+|---|---|---|
+| #28 | Shared UI spacing standardisation. | Based on canonical Staging. |
+| #30 | Church-owned identity/branding and completed Privacy Notice. | Based on canonical Staging; includes migration 20261211092845 and member-signup source evolution. |
+| #32 | Profile identity, approved cross-church connections, chat replies/identity, voice messages, Super Admin announcement/moderation audit, Attendance, referral attribution and notification delivery/preferences. | Based on canonical Staging; exact live source matches were confirmed for member-signup and the two notification functions. PR head had a READY Preview at the recorded SHA. |
+| #33 | Super Admin workspace navigation polish. | Based on canonical Staging; preserve the separate platform-level administration authority and navigation. |
+| #34 | Guided native-multicurrency setup UI. | Stacked on PR #32; do not treat as independently integrated into canonical Staging. |
+| #35 | Recovery of native multicurrency SQL/source and accounting workflows. | Stacked on PR #34; includes additional accounting migrations and source-recovery evidence. |
+| #36 | Accounting permission and workflow acceptance audit, including budget creator/checker controls and role descriptions. | Stacked on PR #35. |
+| #37 | Audited giving mappings and FX direction defaults. | Based on staging-preview/pesapal-idempotency-e2e-20261215, not canonical Staging. |
+| #38 | Church-to-church event invitation acceptance and timezone-aware volunteer scheduling. | Based on the Preview integration branch; adds church-event-invitations.js, volunteer-timezone.js and three later migrations. The new migration objects were absent in the 15 December live Staging inspection. |
+| #39 | Event-ticket Pesapal SQL recovery evidence. | Based on the Preview integration branch; documentation/evidence work, not permission to replay SQL. |
+| #40 | Bounded event-ticket Pesapal network timeouts and ambiguous-submit handling. | Based on the Preview integration branch; complete CI, current-head Preview and Sandbox/browser E2E remain acceptance requirements. |
+| #41 | Vercel deployment and undeployed-work register. | Based on the Preview integration branch. |
+| #42 | BelieversMeet System Handbook. | Based on canonical Staging; this audit is being added to this PR. |
+
+The dependency chain #32 → #34 → #35 → #36 must be reviewed as a chain. PRs #37–#41 use the separate staging-preview integration branch as their base; their ancestry must be reconciled deliberately before they are integrated into canonical Staging. Do not merge a stacked or Preview-based PR as though it were an independent Staging change.
+
+## 9. Findings and next actions
+
+1. **Core page inventory:** 52 root HTML pages are present on the canonical Staging baseline. The three admin compatibility pages are redirects into tabs of admin.html, not missing applications. Signup is a route-selection page; the two actual onboarding forms are present.
+2. **Legacy developer details:** about-developer.html still exists and is linked from signup.html. This conflicts with the earlier direction to remove developer information from the working product; remove the link/page through a separately reviewed UI change.
+3. **Accounting reconciliation module clarity:** accounting.html loads reconciliation V2; the additional V4.2 file was not found in the accounting page's script list. Confirm intended use and either document the supported path or safely retire the unused variant in a dedicated source change.
+4. **Attendance is draft UI:** attendance.html and attendance.js exist in PR #32 but are absent from canonical Staging. Keep the feature marked draft until the UI, permission rules, database migrations and role-based acceptance are integrated.
+5. **Notification source recovery:** the live notification-dispatch v2 and notification-push-config v2 sources exactly match PR #32. Integrate through the reviewed PR chain; do not recreate the functions from scratch.
+6. **Member signup source alignment:** deployed member-signup v12 exactly matches PR #32 and includes referral attribution not present in the canonical Staging copy. The matching database migration is in PR #32.
+7. **Migration provenance:** the four versions 20261210190843, 20261213182044, 20261213183519 and 20261213183930 need their original SQL source/owner mapped. The five metadata-repair versions remain separately documented. No migration action is implied.
+8. **Event church invitations and timezone volunteers:** PR #38 is the current draft implementation. It is not part of canonical Staging and its database objects were not present in the live Staging catalogue review.
+9. **Native multicurrency:** PRs #34–#36 contain guided UI, recovered SQL and permissions/acceptance work. Do not mark the full native-currency workflow released until the dependency chain and end-to-end accounting tests pass.
+10. **Preview/deployment constraint:** Vercel Hobby daily deployment limits had been reached on 15 December. Preserve the current Preview evidence and do not pay/upgrade or attempt repeated deployment retries. No new Preview or Production deployment was made for this audit.
+
+## 10. Mandatory documentation rule for future features
+
+Every new or materially changed BelieversMeet feature must update its relevant documentation in the same feature PR—not in a later memory-only note.
+
+- Update FEATURE_CATALOG_AND_WORKFLOWS.md with purpose, user roles, eligibility, end-to-end flow, states, error/empty states and known limitations.
+- Update ARCHITECTURE_AND_DATA_FLOWS.md when the feature adds a new page, service, integration, security boundary or data flow.
+- Update DATABASE_DICTIONARY.md for new/changed tables, columns, constraints, indexes, views, RLS policies or triggers.
+- Update RPC_CATALOG.md for new/changed SQL functions, signatures, execution grants, security-definer/invoker status and callers.
+- Update API_CONTRACT_CATALOG.md for Vercel routes or Edge Functions, including auth mode, methods, input/output, errors and secrets by name only.
+- Update ROLE_PERMISSION_MATRIX.md and DATA_MODEL_AND_SECURITY.md whenever role checks, tenant boundaries, grants, RLS, Storage access or privileged code changes.
+- Update INTEGRATIONS_OPERATIONS_AND_RELEASES.md and IMPLEMENTATION_STATUS_AND_ROADMAP.md for provider configuration, feature gates, migrations, tests, branch/Preview status, release gates and rollback notes.
+- Record the exact source commit/PR and target environment. Label the feature as draft, in Staging source, database verified, Preview verified, manually accepted or Production released only when the evidence supports that state.
+
+A feature PR should include its documentation updates, tests and acceptance evidence as part of the change. If the feature is incomplete, document what remains instead of writing it as though it is live.
+
+---
+**Review boundary:** read-only inspection of canonical Staging Git source, open PR metadata/files, and live Staging catalogue/Edge Function metadata/source where available. Production was not queried or changed as part of this reconciliation.

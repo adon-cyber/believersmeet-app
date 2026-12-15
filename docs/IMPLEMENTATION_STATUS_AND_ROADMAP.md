@@ -18,7 +18,7 @@
 
 A read-only PostgreSQL catalogue inspection of BelieversMeet-Staging returned 119 public tables + 23 private tables = 142 total, all with RLS enabled; 37 also had FORCE ROW LEVEL SECURITY. It found 3 public views and 398 SQL functions across public/private. Six Edge Functions were ACTIVE: member-signup v12, notification-dispatch v2, notification-push-config v2, youtube-search v3, agora-token v2 and group-agora-token v6.
 
-This evidence is distinct from the Git Staging source snapshot at commit c56312f (12 December). Live Staging contains private attendance, notification-delivery, chat-identity and donation checkout idempotency structures; the live notification-dispatch and notification-push-config Edge Functions were not in that tracked source tree. Treat this as source/deployment drift to reconcile, not permission to regenerate, replay or drop objects.
+This evidence is distinct from the Git Staging source snapshot at commit c56312f (12 December). Live Staging contains private attendance, notification-delivery, chat-identity and donation checkout idempotency structures. The notification-dispatch v2 and notification-push-config v2 functions are absent from that canonical baseline but their exact deployed source text matches the unmerged PR #32 branch; live member-signup v12 also exactly matches PR #32 and adds referral attribution. Treat these as branch/source alignment work, not permission to recreate, replay or drop objects.
 
 The live database also contains retired Singles Corner tables even though Singles Corner is disabled and removed from active navigation. Their presence is historical database state, not an active user-facing module.
 
@@ -161,3 +161,20 @@ The recorded Staging migration ledger contained 102 rows with latest version 202
 - A currency in the ISO catalogue does not prove it is enabled by the merchant or supported by a specific accounting routine.
 - A green syntax/static check does not prove a full browser, payment, media or security test.
 - This documentation does not authorise a merge, migration, environment change or Production deployment.
+
+## 10. Whole-application inventory and feature traceability
+
+The 15 December read-only repository reconciliation inventoried **52 root HTML pages, 37 JavaScript modules, seven Vercel API routes and six active live Staging Edge Functions**. It traced the main onboarding, authority, church administration, leadership, chat/video, Pesapal and Accounting caller paths and compared all 142 source migration versions with the 102-row live Staging ledger.
+
+The page inventory confirms the member, public church, church workspace, Church Admin, Platform Super Admin, giving, event-ticket, accounting, ministry, leadership, communications and policy surfaces. It also identifies three admin compatibility redirects, the signup choice gateway, a lingering developer-information link, the Attendance page present only in PR #32, and an accounting reconciliation module whose active loader needs clarification.
+
+Current delivery state must remain branch-specific:
+- PR #32 contains the source matching live notification-dispatch v2, notification-push-config v2 and member-signup v12; it remains open/draft.
+- PRs #34–#36 are a dependent native-multicurrency/accounting chain.
+- PR #38 contains church-to-church event invitations and timezone-aware volunteer scheduling; this is not part of the canonical Staging baseline.
+- PRs #37–#41 are based on a separate Preview integration branch and require deliberate ancestry reconciliation before Staging integration.
+- Four live migration versions remain without an identified file in the inspected canonical/active PR trees; five other versions are separately covered by the approved metadata-only repair evidence.
+
+See [SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md](SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md) for the complete 52-page catalogue, all 37 module names, route contracts, critical RPC caller map, migration version lists, PR provenance map and the required documentation rule for future feature changes.
+
+No database write, migration replay, Vercel deployment, merge or Production action was performed by this review.

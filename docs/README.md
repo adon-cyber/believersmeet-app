@@ -19,6 +19,7 @@ This handbook is the durable product and technical reference for BelieversMeet. 
 8. [Role and permission matrix](ROLE_PERMISSION_MATRIX.md) — platform role boundaries and the actual church financial-role permission map.
 9. [Integrations, operations and releases](INTEGRATIONS_OPERATIONS_AND_RELEASES.md) — provider integrations, environments, secrets, testing, deployment, backups and incident handling.
 10. [Implementation status and roadmap](IMPLEMENTATION_STATUS_AND_ROADMAP.md) — what is in Staging, Preview-only or draft work, known gaps, release gates and priorities.
+11. [System reconciliation and feature traceability](SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md) — all 52 root pages, JavaScript modules, API/Edge Function callers, migration/source drift, open feature PRs and the mandatory documentation rule.
 
 ## What this handbook is and is not
 
@@ -73,3 +74,8 @@ For date-sensitive deployment status and open work, use the status chapter and t
 ## Live Staging database reference
 
 The live Staging database was introspected read-only on 15 December 2026 and returned 119 public tables, 23 private tables, 3 public views and 398 public/private SQL functions. This live inventory is broader than the 12 December tracked Staging source snapshot. See DATABASE_DICTIONARY.md and IMPLEMENTATION_STATUS_AND_ROADMAP.md.
+
+
+## Mandatory feature documentation
+
+Every new or materially changed feature must update its relevant feature/workflow, architecture, database, RPC, API, permissions/security, integration and release-status documentation in the same PR. Record exact source commit, target environment, tests and acceptance evidence. Mark incomplete work as draft or pending; never describe a feature as live based only on a branch file or migration. See [the system reconciliation and feature traceability register](SYSTEM_RECONCILIATION_AND_FEATURE_TRACEABILITY_20261215.md#10-mandatory-documentation-rule-for-future-features).
