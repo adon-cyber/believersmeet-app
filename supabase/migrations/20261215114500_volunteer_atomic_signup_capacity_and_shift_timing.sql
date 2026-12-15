@@ -8,6 +8,16 @@ ALTER TABLE public.volunteer_roster
     ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer',
     ADD COLUMN IF NOT EXISTS starts_at timestamptz;
 
+-- role existed in an earlier volunteer schema with a different default and
+-- nullable definition. ADD COLUMN IF NOT EXISTS does not normalize that case.
+UPDATE public.volunteer_roster
+SET role = 'General Volunteer'
+WHERE role IS NULL;
+
+ALTER TABLE public.volunteer_roster
+    ALTER COLUMN role SET DEFAULT 'General Volunteer',
+    ALTER COLUMN role SET NOT NULL;
+
 DO $constraint$
 BEGIN
     IF NOT EXISTS (
