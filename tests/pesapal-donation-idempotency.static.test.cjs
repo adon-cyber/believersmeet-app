@@ -329,3 +329,19 @@ test('submitted redirect reuse requires the same tracking ID recorded on the tra
   assert.match(submittedBranch, /'state', 'VERIFY'/);
   assert.match(submittedBranch, /'state', 'PENDING'/);
 });
+
+
+test('donation Pending Payment response reloads the latest saved transaction before reporting status', () => {
+  const verify = read('api/pesapal-verify.js');
+  const pending = verify.indexOf("if (statusData.__pesapalPendingPayment === true)");
+  const nextStatusBlock = verify.indexOf("const savedStatus = String(latestTransaction.status", pending);
+  const latestRead = verify.indexOf(".from('transactions')", pending);
+  const returnBlock = verify.indexOf("return res.status(202).json({", pending);
+  assert.ok(pending >= 0 && latestRead > pending && nextStatusBlock > latestRead && returnBlock > nextStatusBlock);
+  const branch = verify.slice(pending, returnBlock);
+  assert.match(branch, /\\.eq\\('id', transaction\\.id\\)\\s*\\.maybeSingle\\(\\)/);
+  assert.match(branch, /latestTransaction\\.merchant_reference !== merchantReference/);
+  assert.match(branch, /latestTransaction\\.pesapal_tracking_id !== orderTrackingId/);
+  assert.match(branch, /latestTransaction\\.status/);
+  assert.doesNotMatch(branch, /transaction\\.status/);
+});
