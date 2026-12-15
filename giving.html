@@ -62,6 +62,12 @@
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <style>
+    /* Keep workspace navigation hidden until this page confirms an authenticated member. */
+    #navbar { display: none !important; }
+    html.bm-giving-authenticated:not(.bm-public-donor-mode) #navbar {
+        display: block !important;
+    }
+
     /* Public donation checkout is a standalone donor journey, not the member workspace. */
     html.bm-public-donor-mode body {
         padding-top: 0 !important;
@@ -624,6 +630,12 @@
         const { data: { user } } = await window.sbClient.auth.getUser();
 loggedInUser = user || null;
 requestedPublicGivingChurchId = new URLSearchParams(window.location.search).get('church_id') || null;
+
+// The general Giving route preserves the workspace shell for signed-in members.
+// Public church checkout and guest/Pesapal-return journeys stay standalone.
+if (loggedInUser && !document.documentElement.classList.contains('bm-public-donor-mode')) {
+    document.documentElement.classList.add('bm-giving-authenticated');
+}
 
 if (!requestedPublicGivingChurchId) {
     const backLink = document.getElementById('public-donor-back');
