@@ -200,3 +200,18 @@ CI/Preview checks at the review point:
 - PR #36 JavaScript syntax check and Vercel status succeeded.
 
 PR #32's three Attendance/follow-up migration files with new version numbers overlap live migration versions 20261213182044, 20261213183519 and 20261213183930. Reconcile those before any migration run after integrating the branch. See the system reconciliation and feature traceability register for the exact comparison and evidence.
+
+
+## 13. Giving History and source-only migration follow-up (15 December 2026)
+
+The effect-level review has now scanned all 79 migration files that are present in canonical Staging source but absent from the 102-row live Staging migration ledger. Most principal object effects are represented by later live structures, policies or RPCs; several older migrations describe models that are no longer active. The detailed classifications and the important exceptions are in the system reconciliation register and Data Model and Security chapter.
+
+A confirmed donor-access mismatch was found: Giving History filters `public.transactions` by the signed-in user's ID, while the live table's sole SELECT policy permits only an eligible Church Admin for the transaction's church. Draft PR [#43](https://github.com/adon-cyber/believersmeet-app/pull/43) proposes a separate owner-only SELECT policy without changing the existing Church Admin policy or adding table/write grants.
+
+PR #43 validation:
+- GitHub Actions run [#49624263234](https://github.com/adon-cyber/believersmeet-app/actions/runs/49624263234): JavaScript syntax passed; **263 Node tests passed, 0 failed, 0 skipped**.
+- Vercel Preview is unavailable because the account reached its daily deployment API limit.
+- Supabase Preview was skipped.
+- PR #43 remains **open/draft**; its migration has not been applied to Staging.
+
+No database write, ledger repair, migration replay, merge, deployment, or Production action was performed by this follow-up.
