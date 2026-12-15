@@ -17,6 +17,7 @@
         }
         let isSuperAdmin = false;
         let canAccessAdminPanel = false;
+        let canAccessAccounting = false;
         let currentChurchId = null;
         try {
             let attempts = 0;
@@ -47,11 +48,25 @@
                     const accountActive = profile?.status === 'active' && profile?.is_blocked !== true;
                     currentChurchId = profile?.church_id || null;
 
-                    // Match the roles supported by admin.html. Church-level admin
-                    // links require an active, unblocked profile. Platform-admin
-                    // access comes only from the database allowlist RPC, never an email check.
+                    // Church Admin navigation excludes the separate Finance role.
+                    // Platform-admin access comes only from the database allowlist RPC.
                     canAccessAdminPanel = isSuperAdmin || (accountActive &&
-                        ['church_admin', 'admin', 'finance', 'super_admin', 'super-admin'].includes(profileRole));
+                        ['church_admin', 'admin', 'super_admin', 'super-admin'].includes(profileRole));
+                    canAccessAccounting = isSuperAdmin || (accountActive &&
+                        ['finance', 'church_admin', 'admin'].includes(profileRole));
+
+                    if (accountActive && currentChurchId) {
+                        const { data: accountingPermission, error: accountingPermissionError } =
+                            await window.sbClient.rpc('has_church_financial_permission', {
+                                p_church_id: currentChurchId,
+                                p_permission_key: 'accounting.accounts.read'
+                            });
+                        if (accountingPermissionError) {
+                            console.warn('Accounting navigation permission check failed:', accountingPermissionError);
+                        } else {
+                            canAccessAccounting = canAccessAccounting || accountingPermission === true;
+                        }
+                    }
                 }
             }
         } catch (err) {
@@ -73,6 +88,9 @@
             { href: 'profile.html', label: 'My Profile', icon: 'fa-user' }
         ];
 
+        if (canAccessAccounting) {
+            options.push({ href: 'accounting.html', label: 'Accounting', icon: 'fa-calculator' });
+        }
         if (isSuperAdmin) {
             options.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-alt' });
         }
