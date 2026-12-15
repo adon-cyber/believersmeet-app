@@ -345,3 +345,23 @@ test('donation Pending Payment response reloads the latest saved transaction bef
   assert.match(branch, /latestTransaction\.status/);
   assert.doesNotMatch(branch, /transaction\.status/);
 });
+
+
+test('donation verification bounds Pesapal authentication and status calls without changing payment state on timeout', () => {
+  const verify = read('api/pesapal-verify.js');
+  assert.match(verify, /async function fetchPesapalJsonWithTimeout/);
+  assert.match(verify, /new AbortController\(\)/);
+  assert.match(verify, /controller\.signal/);
+  assert.match(verify, /finally\s*\{\s*clearTimeout\(timeoutId\)/);
+  assert.match(verify, /'Pesapal authentication',\s*false,\s*12000/);
+  assert.match(verify, /'Pesapal transaction status',\s*true,\s*18000/);
+
+  const timeoutCatch = verify.indexOf("const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT'");
+  assert.ok(timeoutCatch >= 0);
+  const catchBlock = verify.slice(timeoutCatch);
+  assert.match(catchBlock, /res\.status\(providerTimedOut \? 503 : 500\)/);
+  assert.match(catchBlock, /retryable: providerTimedOut/);
+  assert.match(catchBlock, /payment_state_unchanged: providerTimedOut/);
+  assert.match(catchBlock, /BelieversMeet has not changed this donation payment status/);
+  assert.match(catchBlock, /Do not submit another payment/);
+});
