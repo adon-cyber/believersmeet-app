@@ -91,6 +91,31 @@ test('volunteer feature stays compatible and read-only until the Preview migrati
 });
 
 
+
+test('legacy permissive volunteer policies are removed and event shifts remain church-scoped', () => {
+  for (const policy of [
+    '"Allow everyone to read volunteer_roster"',
+    '"Allow admins to insert volunteer_roster"',
+    '"Allow admins to update volunteer_roster"',
+    '"Allow admins to delete volunteer_roster"',
+    '"Allow users to sign up for open slots"',
+    '"Allow users to sign up and manage their volunteer slots"',
+    '"Allow everyone to read volunteer_signups"',
+    '"Allow authenticated users to insert their own signup"',
+    '"Allow users to delete their own signup or admins to delete any"'
+  ]) {
+    assert.ok(migration.includes('DROP POLICY IF EXISTS ' + policy), 'Expected cleanup for ' + policy);
+  }
+
+  const insertStart = migration.indexOf('CREATE POLICY volunteer_roster_manager_insert');
+  const insertEnd = migration.indexOf(';', insertStart);
+  const insertPolicy = migration.slice(insertStart, insertEnd);
+  assert.match(insertPolicy, /public\.can_manage_church_content\(church_id\)/);
+  assert.match(insertPolicy, /event_id IS NULL/);
+  assert.match(insertPolicy, /COALESCE\(e\.church_id, e\.host_church_id\) = volunteer_roster\.church_id/);
+  assert.match(insertPolicy, /public\.can_manage_event\(e\.id\)/);
+});
+
 test('event volunteer slots are visible only through an event the member can access', () => {
   assert.match(migration, /event_id\s+FROM public\.volunteer_roster\s+WHERE event_id IS NULL OR public\.can_view_event\(event_id\)/i);
   assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);

@@ -4,6 +4,51 @@
 
 BEGIN;
 
+-- Remove permissive policies left by the original volunteer prototype.
+-- PostgreSQL combines permissive policies with OR, so retaining an older
+-- "everyone can read" policy would defeat the later scoped policies.
+DROP POLICY IF EXISTS "Allow everyone to read volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to insert volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to update volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to delete volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow users to sign up for open slots"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow users to sign up and manage their volunteer slots"
+    ON public.volunteer_roster;
+
+DROP POLICY IF EXISTS "Allow everyone to read volunteer_signups"
+    ON public.volunteer_signups;
+DROP POLICY IF EXISTS "Allow authenticated users to insert their own signup"
+    ON public.volunteer_signups;
+DROP POLICY IF EXISTS "Allow users to delete their own signup or admins to delete any"
+    ON public.volunteer_signups;
+
+-- Event-linked serving slots must belong to the church that manages the event.
+-- General church serving slots (event_id IS NULL) remain supported.
+DROP POLICY IF EXISTS volunteer_roster_manager_insert
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_manager_insert
+ON public.volunteer_roster
+FOR INSERT TO authenticated
+WITH CHECK (
+    church_id IS NOT NULL
+    AND public.can_manage_church_content(church_id)
+    AND (
+        event_id IS NULL
+        OR EXISTS (
+            SELECT 1
+            FROM public.events AS e
+            WHERE e.id = volunteer_roster.event_id
+              AND COALESCE(e.church_id, e.host_church_id) = volunteer_roster.church_id
+              AND public.can_manage_event(e.id)
+        )
+    )
+);
+
 ALTER TABLE public.volunteer_roster
     ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer',
     ADD COLUMN IF NOT EXISTS starts_at timestamptz;
