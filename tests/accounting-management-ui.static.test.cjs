@@ -172,3 +172,15 @@ test('Giving-category accounting mappings are permission-gated, validated and sa
     assert.match(admin, /givingCategoryMappingMarkup\(\)/);
     assert.doesNotMatch(admin, /from\(['"]accounting_giving_category_mappings['"]\)\s*\.(insert|update|upsert|delete)\s*\(/i);
 });
+
+
+test('FX rate creation defaults from foreign source currency to church functional currency', () => {
+    const exchange = read('js/accounting-exchange-rates.js');
+    assert.match(exchange, /Rates are stored as quote-currency units for one base-currency unit/);
+    assert.match(exchange, /const enabledCurrencies = state\.currencyMeta\?\.options\?\.\(\{ enabledOnly: true \}\) \|\| \[\]/);
+    assert.match(exchange, /enabledCurrencies\.find\(\(currency\) => currency\.currencyCode !== state\.functionalCurrency\)/);
+    assert.match(exchange, /const defaultQuote = selected\?\.quote_currency \|\|/);
+    assert.match(exchange, /defaultBase !== state\.functionalCurrency/);
+    assert.match(exchange, /state\.functionalCurrency\s*\n\s*\? state\.functionalCurrency/);
+    assert.match(exchange, /Never invert implicitly/);
+});
