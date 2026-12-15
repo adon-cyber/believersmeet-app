@@ -270,27 +270,48 @@ export default async function handler(req, res) {
         );
 
         if (statusData.__pesapalPendingPayment === true) {
-            const savedStatus = String(transaction.status || 'PENDING').toUpperCase();
+            // The original transaction snapshot may be stale because an IPN can
+            // complete or reverse the donation while this Pesapal request is in flight.
+            const { data: latestTransaction, error: latestTransactionError } = await supabaseAdmin
+                .from('transactions')
+                .select('status, merchant_reference, pesapal_tracking_id, amount, currency')
+                .eq('id', transaction.id)
+                .maybeSingle();
+
+            if (
+                latestTransactionError ||
+                !latestTransaction ||
+                latestTransaction.merchant_reference !== merchantReference ||
+                (latestTransaction.pesapal_tracking_id &&
+                    latestTransaction.pesapal_tracking_id !== orderTrackingId)
+            ) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'The latest donation payment record could not be matched safely. Do not pay again; contact your church finance team.'
+                });
+            }
+
+            const savedStatus = String(latestTransaction.status || 'PENDING').toUpperCase();
             const safeSavedStatus = ['COMPLETED', 'FAILED', 'REVERSED'].includes(savedStatus)
                 ? savedStatus
                 : 'PENDING';
-            const transactionCurrency = String(transaction.currency || 'UGX').toUpperCase();
+            const transactionCurrency = String(latestTransaction.currency || 'UGX').toUpperCase();
 
             // Do not change the transaction when Pesapal has not confirmed a
-            // final status. Preserve any status already recorded by an earlier
-            // verified callback or IPN.
+            // final status. Return the latest database state, not the snapshot
+            // read before the provider request.
             return res.status(202).json({
                 success: true,
                 verified: safeSavedStatus !== 'PENDING',
                 pending: safeSavedStatus === 'PENDING',
                 status: safeSavedStatus,
-                merchant_reference: transaction.merchant_reference,
+                merchant_reference: latestTransaction.merchant_reference,
                 order_tracking_id: orderTrackingId,
-                amount: Number(transaction.amount),
+                amount: Number(latestTransaction.amount),
                 currency: transactionCurrency,
                 message: safeSavedStatus === 'PENDING'
                     ? 'Pesapal is still processing this payment. Do not submit another payment for the same donation. Check the status again shortly or contact your church finance team.'
-                    : 'Pesapal returned a pending response, so the previously verified payment status has been preserved. Contact your church finance team if the displayed status needs review.'
+                    : 'Pesapal returned a pending response, but the latest saved payment status has been preserved. Contact your church finance team if the displayed status needs review.'
             });
         }
 
