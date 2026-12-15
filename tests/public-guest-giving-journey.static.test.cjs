@@ -40,9 +40,9 @@ test('general homepage Giving entry opens the standalone public donor journey', 
     const home = read('index.html');
     const giving = read('giving.html');
 
-    assert.match(home, /href="giving\.html\?public=1"/);
+    assert.match(home, /href="giving\.html"/);
     assert.match(home, /Guest giving does not require an account/);
-    assert.match(giving, /params\.get\('public'\) === '1'/);
+    assert.match(giving, /if \(!loggedInUser\) \{[\s\S]{0,320}bm-public-donor-mode/);
     assert.match(giving, /Browse churches/);
 });
 
