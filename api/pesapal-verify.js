@@ -80,20 +80,49 @@ async function readPesapalJson(response, label, allowPending = false) {
     return payload;
 }
 
-async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
-        method: 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            consumer_key: consumerKey,
-            consumer_secret: consumerSecret
-        })
-    });
+async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = false, timeoutMs = 18000) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    const data = await readPesapalJson(response, 'Pesapal authentication');
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        return await readPesapalJson(response, label, allowPending);
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(
+                `${label} timed out. No donation payment status was changed; check this same payment again shortly. Do not submit another payment.`
+            );
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
+async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
+    const data = await fetchPesapalJsonWithTimeout(
+        `${baseUrl}/api/Auth/RequestToken`,
+        {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                consumer_key: consumerKey,
+                consumer_secret: consumerSecret
+            })
+        },
+        'Pesapal authentication',
+        false,
+        12000
+    );
 
     if (!data.token) {
         throw new Error('Pesapal authentication did not return an access token.');
@@ -253,21 +282,23 @@ export default async function handler(req, res) {
         statusUrl.searchParams.set('orderTrackingId', orderTrackingId);
 
         diagnosticStage = 'pesapal_status_request';
-        const statusResponse = await fetch(statusUrl.toString(), {
-            method: 'GET',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`
-            }
-        });
+        diagnosticStage = 'pesapal_status_request';
+        const statusData = await fetchPesapalJsonWithTimeout(
+            statusUrl.toString(),
+            {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                }
+            },
+            'Pesapal transaction status',
+            true,
+            18000
+        );
 
         diagnosticStage = 'pesapal_status_response';
-        const statusData = await readPesapalJson(
-            statusResponse,
-            'Pesapal transaction status',
-            true
-        );
 
         if (statusData.__pesapalPendingPayment === true) {
             // The original transaction snapshot may be stale because an IPN can
@@ -533,15 +564,24 @@ export default async function handler(req, res) {
         });
 
     } catch (error) {
+        const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT';
         console.error('Pesapal verification error:', {
             stage: diagnosticStage,
+            code: providerTimedOut ? 'PESAPAL_TIMEOUT' : undefined,
             name: error?.name || 'Error',
-            message: error?.message || 'Unknown error'
+            message: providerTimedOut
+                ? 'Pesapal did not respond before the verification timeout.'
+                : (error?.message || 'Unknown error')
         });
 
-        return res.status(500).json({
+        return res.status(providerTimedOut ? 503 : 500).json({
             success: false,
-            error: 'Unable to verify this payment right now. Please try again shortly or contact your church.'
+            verified: false,
+            retryable: providerTimedOut,
+            payment_state_unchanged: providerTimedOut,
+            error: providerTimedOut
+                ? 'Pesapal is taking longer than expected to respond. BelieversMeet has not changed this donation payment status. Check this same payment again shortly. Do not submit another payment.'
+                : 'Unable to verify this payment right now. Please try again shortly or contact your church.'
         });
     }
 }
