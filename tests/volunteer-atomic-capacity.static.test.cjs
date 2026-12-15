@@ -123,7 +123,7 @@ test('base volunteer roster SELECT policies and count-only summaries enforce eve
   const anonEnd = migration.indexOf(';', anonStart);
   const anonPolicy = migration.slice(anonStart, anonEnd);
   assert.match(anonPolicy, /event_id IS NULL OR public\.can_view_event\(event_id\)/);
-  assert.match(anonPolicy, /event_id IS NULL OR public\\.can_view_event\\(event_id\\)/);
+  assert.match(anonPolicy, /FOR SELECT TO anon/);
 
   const authStart = migration.indexOf('CREATE POLICY volunteer_roster_authenticated_select');
   const authEnd = migration.indexOf(';', authStart);
