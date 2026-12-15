@@ -591,4 +591,38 @@ REVOKE ALL ON FUNCTION public.get_event_invitable_churches(uuid)
 GRANT EXECUTE ON FUNCTION public.get_event_invitable_churches(uuid)
     TO authenticated;
 
+
+CREATE OR REPLACE FUNCTION public.get_church_event_coordinator_candidates(
+    p_church_id uuid
+)
+RETURNS TABLE (profile_id uuid, full_name text, role text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF p_church_id IS NULL
+       OR NOT public.can_manage_church_content(p_church_id) THEN
+        RAISE EXCEPTION 'You are not authorised to select an event coordinator for this church.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id, COALESCE(p.full_name, p.username, p.display_name, 'Church member')::text, p.role::text
+    FROM public.profiles AS p
+    WHERE p.church_id = p_church_id
+      AND p.status = 'active'
+      AND COALESCE(p.is_blocked, false) = false
+      AND NOT public.is_platform_admin(p.id)
+    ORDER BY p.full_name NULLS LAST, p.id;
+END;
+$function$;
+
+ALTER FUNCTION public.get_church_event_coordinator_candidates(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_church_event_coordinator_candidates(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_church_event_coordinator_candidates(uuid)
+    TO authenticated;
+
 COMMIT;
