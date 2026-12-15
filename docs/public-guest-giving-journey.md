@@ -38,7 +38,7 @@ The guest-facing copy now discloses this before the donor proceeds. It does not 
 ## Eligibility and payment constraints
 
 - The destination must be an approved church in the public church directory.
-- The church must have completed Pesapal setup; otherwise the API rejects online checkout.
+- The church must have completed Pesapal setup; otherwise the API rejects online checkout. The public church profile should make this prerequisite clear before a visitor starts entering donor details.
 - The current online giving API accepts UGX and USD and validates amount precision, donor contact fields and allowed payer country.
 - The currently accepted payer-country codes are UG, US, GB, CA, AU, DE, FR, NL, IE, ZA, KE, TZ, RW, NG and GH. The phone calling-code selector and payer-country dropdown are aligned to this supported set.
 - Guest payments remain pending until the server verifies Pesapal status.
