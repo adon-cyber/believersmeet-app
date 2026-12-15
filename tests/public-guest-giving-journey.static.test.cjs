@@ -59,6 +59,8 @@ test('direct bank and mobile-money instructions are distinguished from Pesapal c
     const giving = read('giving.html');
 
     assert.match(church, /Prefer a direct transfer\? Use the church details below/);
+    assert.match(church, /Online Pesapal checkout is available only when this church has completed its payment setup/);
+    assert.match(church, /Direct transfers are separate from Pesapal checkout/);
     assert.match(giving, /Prefer not to use Pesapal\?/);
     assert.match(giving, /separate from online checkout/);
     assert.match(giving, /manual-giving-intro/);
