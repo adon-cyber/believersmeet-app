@@ -76,7 +76,7 @@
                 '<button type="button" data-accept-button onclick="respondToChurchEventInvitation(\'' + escapeInvitationText(invitation.invitation_id) + '\', \'accepted\')" ' +
                 (candidates.length ? '' : 'disabled title="There are no active church members to assign as coordinator." ') +
                 'class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">Accept invitation</button>' +
-                '<button type="button" onclick="respondToChurchEventInvitation(\'' + escapeInvitationText(invitation.invitation_id) + '\', \'declined\')" class="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Decline</button>' +
+                '<button type="button" data-decline-button onclick="respondToChurchEventInvitation(\'' + escapeInvitationText(invitation.invitation_id) + '\', \'declined\')" class="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Decline</button>' +
                 '</div>';
         } else {
             decisionControls = '<div class="mt-3 text-xs text-slate-600">' +
@@ -108,6 +108,7 @@
             return;
         }
 
+        container.dataset.churchId = normalizedChurchId;
         container.innerHTML = '<p class="py-4 text-sm text-slate-500">Loading church invitations...</p>';
         try {
             const { data: invitations, error } = await window.sbClient.rpc(
@@ -169,7 +170,7 @@
             return;
         }
 
-        const button = card.querySelector(decision === 'accepted' ? '[data-accept-button]' : 'button');
+        const button = card.querySelector(decision === 'accepted' ? '[data-accept-button]' : '[data-decline-button]');
         const originalText = button?.textContent || '';
         if (button) {
             button.disabled = true;
@@ -186,11 +187,7 @@
             });
             if (error) throw error;
 
-            await window.loadChurchEventInvitationInbox(
-                window.activeDashboardChurchId ||
-                window.currentUserProfile?.church_id ||
-                ''
-            );
+            await window.loadChurchEventInvitationInbox(container.dataset.churchId || '');
         } catch (error) {
             console.error('[church-event-invitations] Response failed:', error);
             alert('Could not save your response: ' + (error?.message || 'Unexpected error.'));
