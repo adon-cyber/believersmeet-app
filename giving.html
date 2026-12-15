@@ -9,7 +9,7 @@
         (function () {
             const params = new URLSearchParams(window.location.search);
             const isPesapalReturn = params.has('OrderTrackingId') && params.has('OrderMerchantReference');
-            if (params.has('church_id') || params.get('public') === '1' || isPesapalReturn) {
+            if (params.has('church_id') || isPesapalReturn) {
                 document.documentElement.classList.add('bm-public-donor-mode');
             }
         })();
