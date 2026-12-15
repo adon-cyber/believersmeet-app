@@ -38,7 +38,7 @@ test('volunteer signup serializes capacity checks by locking the selected slot',
 
 test('browser clients cannot bypass capacity with direct volunteer signup writes', () => {
   assert.match(migration, /REVOKE INSERT ON TABLE public\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(migration, /REVOKE INSERT \(\s*slot_id, user_id, full_name, user_email, slot_title, slot_name\\s*\\)\\s*ON TABLE public\\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /REVOKE INSERT \(\s*slot_id, user_id, full_name, user_email, slot_title, slot_name\s*\)\s*ON TABLE public\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /REVOKE DELETE ON TABLE public\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.sign_up_for_volunteer_slot\(uuid\)[\s\S]*GRANT EXECUTE ON FUNCTION public\.sign_up_for_volunteer_slot\(uuid\)[\s\S]*TO authenticated/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.cancel_my_volunteer_signup\(uuid\)[\s\S]*GRANT EXECUTE ON FUNCTION public\.cancel_my_volunteer_signup\(uuid\)[\s\S]*TO authenticated/i);
