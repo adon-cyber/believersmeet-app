@@ -339,9 +339,9 @@ test('donation Pending Payment response reloads the latest saved transaction bef
   const returnBlock = verify.indexOf("return res.status(202).json({", pending);
   assert.ok(pending >= 0 && latestRead > pending && nextStatusBlock > latestRead && returnBlock > nextStatusBlock);
   const branch = verify.slice(pending, returnBlock);
-  assert.match(branch, /\\.eq\\('id', transaction\\.id\\)\\s*\\.maybeSingle\\(\\)/);
-  assert.match(branch, /latestTransaction\\.merchant_reference !== merchantReference/);
-  assert.match(branch, /latestTransaction\\.pesapal_tracking_id !== orderTrackingId/);
-  assert.match(branch, /latestTransaction\\.status/);
-  assert.doesNotMatch(branch, /transaction\\.status/);
+  assert.match(branch, /\.eq\('id', transaction\.id\)\s*\.maybeSingle\(\)/);
+  assert.match(branch, /latestTransaction\.merchant_reference !== merchantReference/);
+  assert.match(branch, /latestTransaction\.pesapal_tracking_id !== orderTrackingId/);
+  assert.match(branch, /latestTransaction\.status/);
+  assert.doesNotMatch(branch, /transaction\.status/);
 });
