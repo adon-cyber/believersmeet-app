@@ -54,6 +54,7 @@ The guest-facing copy now discloses this before the donor proceeds. It does not 
 - Phone calling-code selection is distinguished from the country/region payer field.
 - Direct transfer instructions are explicitly distinguished from Pesapal checkout.
 - Guest return from Pesapal is shown using the standalone public donor shell.
+- The shared workspace navigation is suppressed while the Giving page resolves authentication. Public visitors never see the member sidebar; the workspace shell is revealed only for signed-in members using the general Giving route.
 
 ## Release boundary
 
