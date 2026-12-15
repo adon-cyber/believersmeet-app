@@ -411,29 +411,41 @@ export default async function handler(req, res) {
             verifiedStatus !== 'REVERSED'
         ) {
             nextStatus = 'COMPLETED';
+        } else if (
+            transaction.status === 'FAILED' &&
+            verifiedStatus === 'PENDING'
+        ) {
+            // A late provider Pending response must not reopen a failed payment.
+            nextStatus = 'FAILED';
         } else if (transaction.status === 'REVERSED') {
             nextStatus = 'REVERSED';
         }
 
         diagnosticStage = 'transaction_status_update';
-        const { error: updateError } = await supabaseAdmin
-            .from('transactions')
-            .update({
-                status: nextStatus,
-                pesapal_tracking_id: orderTrackingId,
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', transaction.id);
+        const { data: updatedTransaction, error: updateError } =
+            await supabaseAdmin
+                .from('transactions')
+                .update({
+                    status: nextStatus,
+                    pesapal_tracking_id: orderTrackingId,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', transaction.id)
+                .eq('status', transaction.status)
+                .select('id')
+                .maybeSingle();
 
-        if (updateError) {
+        if (updateError || !updatedTransaction) {
             console.error(
                 'Verified status could not be saved:',
-                updateError.message
+                updateError?.message || 'Transaction status changed concurrently.'
             );
 
-            return res.status(500).json({
+            return res.status(updateError ? 500 : 409).json({
                 success: false,
-                error: 'Payment was checked, but its status could not be saved. Please refresh or contact the church.'
+                error: updateError
+                    ? 'Payment was checked, but its status could not be saved. Please refresh or contact the church.'
+                    : 'The payment status changed during verification. Check the same donation again; do not submit another payment.'
             });
         }
 

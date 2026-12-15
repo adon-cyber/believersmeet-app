@@ -513,6 +513,9 @@
                 <span id="modal-payment-status" class="font-bold text-amber-600 uppercase">Checking</span>
             </div>
         </div>
+        <button id="modal-check-status-btn" type="button" onclick="recheckDonationPaymentStatus()" class="hidden w-full mb-3 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold py-3 px-6 rounded-xl transition-colors">
+            <i class="fas fa-rotate mr-2"></i>Check status again
+        </button>
         <button onclick="closeSuccessModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-colors">
             Continue
         </button>
@@ -833,6 +836,220 @@ if (donorPhoneInput && profile?.phone) {
 }
 
 
+
+    // Retain one unresolved donation attempt across refreshes and retries.
+    const DONATION_CHECKOUT_ATTEMPT_KEY =
+        'believersmeet:donation-checkout-attempt:v1';
+
+    const DONATION_CHECKOUT_REQUEST_ID_PATTERN =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    async function getOrCreateDonationCheckoutAttempt(details) {
+        const locks = window.navigator?.locks;
+        if (!locks || typeof locks.request !== 'function') {
+            throw new Error(
+                'This browser does not support multi-tab-safe donation checkout. Please use an updated browser.'
+            );
+        }
+
+        return locks.request(
+            'believersmeet:donation-checkout-attempt',
+            { mode: 'exclusive' },
+            async () => {
+                if (!window.crypto?.subtle?.digest) {
+                    throw new Error(
+                        'Secure browser hashing is unavailable. Please update your browser before donating.'
+                    );
+                }
+
+                const fingerprintPayload = JSON.stringify(details);
+                const fingerprintDigest = await window.crypto.subtle.digest(
+                    'SHA-256',
+                    new TextEncoder().encode(fingerprintPayload)
+                );
+
+                const fingerprint = Array.from(new Uint8Array(fingerprintDigest))
+                    .map(byte => byte.toString(16).padStart(2, '0'))
+                    .join('');
+
+                let existing = null;
+
+                try {
+                    const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+                    existing = stored ? JSON.parse(stored) : null;
+                } catch {
+                    throw new Error(
+                        'Secure browser storage is unavailable. Enable browser storage before starting a donation.'
+                    );
+                }
+
+                if (existing) {
+                    if (
+                        !DONATION_CHECKOUT_REQUEST_ID_PATTERN.test(String(existing.request_id || '')) ||
+                        typeof existing.fingerprint !== 'string'
+                    ) {
+                        throw new Error(
+                            'A previous donation attempt cannot be safely identified. Contact church finance before starting another payment.'
+                        );
+                    }
+
+                    if (
+                        existing.safe_to_retry === true &&
+                        existing.fingerprint !== fingerprint
+                    ) {
+                        // The server confirmed Pesapal was never contacted, so a
+                        // changed donation can safely start with a new request ID.
+                        window.localStorage.removeItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+                        existing = null;
+                    } else if (existing.fingerprint !== fingerprint) {
+                        const reference = existing.merchant_reference
+                            ? ' Reference: ' + existing.merchant_reference + '.'
+                            : '';
+
+                        throw new Error(
+                            'A previous donation attempt is unresolved.' + reference +
+                            ' Do not change the donation details or start another payment until its status has been checked by your church finance team.'
+                        );
+                    }
+
+                    if (existing) {
+                        if (existing.safe_to_retry === true) {
+                            // Consume the one safe-retry allowance before leaving
+                            // the cross-tab lock so another tab cannot start a
+                            // different checkout while this request is in flight.
+                            existing.safe_to_retry = false;
+                            try {
+                                window.localStorage.setItem(
+                                    DONATION_CHECKOUT_ATTEMPT_KEY,
+                                    JSON.stringify(existing)
+                                );
+                            } catch {
+                                throw new Error(
+                                    'The donation retry could not be locked safely. Enable browser storage and retry.'
+                                );
+                            }
+                        }
+
+                        return existing;
+                    }
+                }
+
+                if (!window.crypto || typeof window.crypto.randomUUID !== 'function') {
+                    throw new Error(
+                        'This browser cannot create a secure checkout request. Please update your browser before donating.'
+                    );
+                }
+
+                const attempt = {
+                    request_id: window.crypto.randomUUID(),
+                    fingerprint,
+                    merchant_reference: null,
+                    order_tracking_id: null,
+                    safe_to_retry: false,
+                    created_at: new Date().toISOString()
+                };
+
+                try {
+                    window.localStorage.setItem(
+                        DONATION_CHECKOUT_ATTEMPT_KEY,
+                        JSON.stringify(attempt)
+                    );
+                } catch {
+                    throw new Error(
+                        'The donation attempt could not be saved securely. Enable browser storage and retry.'
+                    );
+                }
+
+                return attempt;
+            }
+        );
+    }
+
+    function saveDonationCheckoutReference(requestId, merchantReference, orderTrackingId = null) {
+        try {
+            const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            const attempt = stored ? JSON.parse(stored) : null;
+
+            if (attempt && attempt.request_id === requestId) {
+                if (merchantReference) attempt.merchant_reference = merchantReference;
+                if (orderTrackingId) attempt.order_tracking_id = orderTrackingId;
+                attempt.safe_to_retry = false;
+
+                window.localStorage.setItem(
+                    DONATION_CHECKOUT_ATTEMPT_KEY,
+                    JSON.stringify(attempt)
+                );
+            }
+        } catch (error) {
+            console.warn(
+                'Could not update the saved donation reference.',
+                error?.message || error
+            );
+        }
+    }
+
+    function saveDonationTrackingIdForReference(merchantReference, orderTrackingId) {
+        if (!merchantReference || !orderTrackingId) return;
+
+        try {
+            const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            const attempt = stored ? JSON.parse(stored) : null;
+
+            if (attempt && attempt.merchant_reference === merchantReference) {
+                attempt.order_tracking_id = orderTrackingId;
+                window.localStorage.setItem(
+                    DONATION_CHECKOUT_ATTEMPT_KEY,
+                    JSON.stringify(attempt)
+                );
+            }
+        } catch (error) {
+            console.warn(
+                'Could not save the Pesapal tracking ID.',
+                error?.message || error
+            );
+        }
+    }
+
+    function markDonationCheckoutAttemptSafeToRetry(requestId) {
+        try {
+            const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            const attempt = stored ? JSON.parse(stored) : null;
+
+            if (attempt && attempt.request_id === requestId) {
+                attempt.safe_to_retry = true;
+                window.localStorage.setItem(
+                    DONATION_CHECKOUT_ATTEMPT_KEY,
+                    JSON.stringify(attempt)
+                );
+            }
+        } catch (error) {
+            console.warn(
+                'Could not mark the confirmed pre-submission failure as retryable.',
+                error?.message || error
+            );
+        }
+    }
+
+    function clearDonationCheckoutAttempt(merchantReference) {
+        try {
+            const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            const attempt = stored ? JSON.parse(stored) : null;
+
+            if (
+                attempt &&
+                attempt.merchant_reference &&
+                attempt.merchant_reference === merchantReference
+            ) {
+                window.localStorage.removeItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            }
+        } catch (error) {
+            console.warn(
+                'Could not clear the verified donation attempt.',
+                error?.message || error
+            );
+        }
+    }
+
     // Task 2 & 3: Database Logic, Unique Transaction Reference Generation & Pesapal v3.0 API Integration
     async function handleProceedToGive(event) {
     event.preventDefault();
@@ -933,12 +1150,25 @@ if (donorPhoneInput && profile?.phone) {
             headers.Authorization = `Bearer ${accessToken}`;
         }
 
-        // The server creates the pending transaction.
+        const checkoutAttempt = await getOrCreateDonationCheckoutAttempt({
+            user_id: loggedInUser?.id || null,
+            church_id: selectedChurchId,
+            amount: finalAmount,
+            currency,
+            category,
+            payer_name: payerName.replace(/\s+/g, ' ').trim(),
+            payer_email: payerEmail.toLowerCase(),
+            payer_phone: payerPhone.trim(),
+            payer_country: payerCountry.toUpperCase()
+        });
+
+        // The server creates or reuses the pending transaction.
         // Never insert or mark transactions completed in browser code.
         const response = await fetch('/api/pesapal-checkout', {
             method: 'POST',
             headers,
             body: JSON.stringify({
+                checkout_request_id: checkoutAttempt.request_id,
                 amount: finalAmount,
                 currency,
                 category,
@@ -952,11 +1182,72 @@ if (donorPhoneInput && profile?.phone) {
 
         const data = await response.json();
 
+        if (data?.retryable_before_submission === true) {
+            markDonationCheckoutAttemptSafeToRetry(checkoutAttempt.request_id);
+        }
+
+        if (data?.state === 'TERMINAL') {
+            if (['COMPLETED', 'FAILED'].includes(String(data.status || '').toUpperCase())) {
+                clearDonationCheckoutAttempt(data.merchant_reference);
+            }
+
+            const terminalStatus = String(data.status || 'UNKNOWN').toUpperCase();
+            alert(
+                terminalStatus === 'COMPLETED'
+                    ? 'This donation has already been confirmed. Do not pay again. Reference: ' + data.merchant_reference
+                    : terminalStatus === 'FAILED'
+                        ? 'Pesapal confirmed that this previous attempt failed. You may start a new donation attempt. Reference: ' + data.merchant_reference
+                        : 'This donation is ' + terminalStatus + '. Do not pay again until church finance has reviewed it. Reference: ' + data.merchant_reference
+            );
+            return;
+        }
+
+        if (data?.state === 'VERIFY' && data.order_tracking_id && data.merchant_reference) {
+            saveDonationCheckoutReference(
+                checkoutAttempt.request_id,
+                data.merchant_reference,
+                data.order_tracking_id
+            );
+            await handlePesapalSuccessCallback(
+                data.merchant_reference,
+                data.order_tracking_id
+            );
+            return;
+        }
+
+        if (data?.reserved === true || data?.pending === true) {
+            saveDonationCheckoutReference(
+                checkoutAttempt.request_id,
+                data.merchant_reference || null,
+                data.order_tracking_id || null
+            );
+
+            proceedBtn.disabled = false;
+            proceedBtn.innerHTML =
+                '<i class="fas fa-clock"></i> ' +
+                '<span>Check donation status</span>';
+
+            alert(
+                (data.error || 'This donation attempt is still being checked.') +
+                (data.merchant_reference
+                    ? '\nReference: ' + data.merchant_reference
+                    : '') +
+                '\nDo not submit another payment. You may use this same button to check the existing attempt again.'
+            );
+            return;
+        }
+
         if (!response.ok || !data.success || !data.redirect_url) {
             throw new Error(
                 data.error || 'Unable to initialize the Pesapal payment.'
             );
         }
+
+        saveDonationCheckoutReference(
+            checkoutAttempt.request_id,
+            data.merchant_reference,
+            data.order_tracking_id || null
+        );
 
         console.log(
             'Pesapal checkout initialized:',
@@ -1001,6 +1292,8 @@ if (donorPhoneInput && profile?.phone) {
     }
 
     async function handlePesapalSuccessCallback(transactionReference, orderTrackingId) {
+        saveDonationTrackingIdForReference(transactionReference, orderTrackingId);
+
         const modal = document.getElementById('success-donation-modal');
         const iconContainer = document.getElementById('modal-result-icon');
         const icon = document.getElementById('modal-result-icon-symbol');
@@ -1009,6 +1302,9 @@ if (donorPhoneInput && profile?.phone) {
         const statusNode = document.getElementById('modal-payment-status');
         const referenceNode = document.getElementById('modal-tx-ref');
         const amountNode = document.getElementById('modal-amount');
+        const retryStatusButton = document.getElementById('modal-check-status-btn');
+        const showStatusRetry = () => retryStatusButton?.classList.remove('hidden');
+        retryStatusButton?.classList.add('hidden');
 
         if (!modal || !iconContainer || !icon || !titleNode ||
             !messageNode || !statusNode || !referenceNode || !amountNode) {
@@ -1125,6 +1421,7 @@ if (donorPhoneInput && profile?.phone) {
                     );
                 }
 
+                showStatusRetry();
                 return;
             }
 
@@ -1136,6 +1433,7 @@ if (donorPhoneInput && profile?.phone) {
                     'warning',
                     formatAmount(result.amount, result.currency)
                 );
+                showStatusRetry();
                 return;
             }
 
@@ -1147,6 +1445,7 @@ if (donorPhoneInput && profile?.phone) {
                     'warning',
                     formatAmount(result.amount, result.currency)
                 );
+                showStatusRetry();
                 return;
             }
 
@@ -1157,6 +1456,7 @@ if (donorPhoneInput && profile?.phone) {
                     'Not confirmed',
                     'warning'
                 );
+                showStatusRetry();
                 return;
             }
 
@@ -1176,6 +1476,10 @@ if (donorPhoneInput && profile?.phone) {
             const paymentStatus = String(result.status || '').toUpperCase();
             const amountText = formatAmount(result.amount, result.currency);
 
+            if (paymentStatus === 'COMPLETED' || paymentStatus === 'FAILED') {
+                clearDonationCheckoutAttempt(transactionReference);
+            }
+
             amountNode.textContent = amountText;
 
             switch (paymentStatus) {
@@ -1192,11 +1496,12 @@ if (donorPhoneInput && profile?.phone) {
                 case 'PENDING':
                     renderResult(
                         'Payment is still pending',
-                        'Pesapal has not confirmed this payment yet. Please do not submit another payment for the same donation. Check again shortly or contact your church finance team.',
+                        'Pesapal has not confirmed this payment yet. Please do not submit another payment for the same donation. Use Check status again to re-query this same payment.',
                         'Pending',
                         'warning',
                         amountText
                     );
+                    showStatusRetry();
                     break;
 
                 case 'FAILED':
@@ -1217,6 +1522,7 @@ if (donorPhoneInput && profile?.phone) {
                         'warning',
                         amountText
                     );
+                    showStatusRetry();
                     break;
 
                 default:
@@ -1238,8 +1544,38 @@ if (donorPhoneInput && profile?.phone) {
                 'Not confirmed',
                 'warning'
             );
+            showStatusRetry();
         }
     }
+
+    async function recheckDonationPaymentStatus() {
+        let attempt = null;
+
+        try {
+            const stored = window.localStorage.getItem(DONATION_CHECKOUT_ATTEMPT_KEY);
+            attempt = stored ? JSON.parse(stored) : null;
+        } catch {
+            alert('The saved payment reference could not be read. Contact church finance before making another payment.');
+            return;
+        }
+
+        if (
+            !attempt?.merchant_reference ||
+            !attempt?.order_tracking_id
+        ) {
+            alert(
+                'Pesapal has not provided a tracking ID for this attempt yet. Do not pay again. Contact church finance and provide reference ' +
+                (attempt?.merchant_reference || 'not yet available') + '.'
+            );
+            return;
+        }
+
+        await handlePesapalSuccessCallback(
+            attempt.merchant_reference,
+            attempt.order_tracking_id
+        );
+    }
+
     function closeSuccessModal() {
         document.getElementById('success-donation-modal').classList.add('hidden');
         // Reset form

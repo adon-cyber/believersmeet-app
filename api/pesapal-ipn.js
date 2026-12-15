@@ -374,18 +374,30 @@ export default async function handler(req, res) {
             mappedStatus: verifiedStatus,
             savedStatus: nextStatus
         });
-        const { error: updateError } = await supabase
-            .from('transactions')
-            .update({
-                status: nextStatus,
-                pesapal_tracking_id: trackingId,
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', transaction.id);
+        const { data: updatedTransaction, error: updateError } =
+            await supabase
+                .from('transactions')
+                .update({
+                    status: nextStatus,
+                    pesapal_tracking_id: trackingId,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', transaction.id)
+                .eq('status', transaction.status)
+                .select('id')
+                .maybeSingle();
 
-        if (updateError) {
-            console.error('IPN transaction update failed:', updateError.message);
-            throw new Error('Could not save the verified payment status.');
+        if (updateError || !updatedTransaction) {
+            console.error(
+                'IPN transaction update failed:',
+                updateError?.message || 'Transaction status changed concurrently.'
+            );
+
+            throw new Error(
+                updateError
+                    ? 'Could not save the verified payment status.'
+                    : 'Transaction status changed concurrently; notification retry is required.'
+            );
         }
 
         if (transaction.payment_type === 'event_ticket') {
