@@ -116,6 +116,19 @@ test('only the invited church active Church Admin may accept or decline; Super A
     assert.match(adminPage, /loadChurchEventInvitationInbox\(churchId, !isSuperAdmin && currentUserProfile\?\.role === 'church_admin'/);
 });
 
+
+test('invitation write paths lock the event before the invitation to avoid re-invite/response deadlocks', () => {
+    const inviteStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.invite_church_to_event');
+    const inviteEnd = migration.indexOf('$function$;', inviteStart);
+    const inviteFn = migration.slice(inviteStart, inviteEnd);
+    assert.match(inviteFn, /FROM public\\.events AS e[\\s\\S]*FOR UPDATE[\\s\\S]*FROM public\\.event_church_invitations AS i[\\s\\S]*FOR UPDATE/i);
+
+    const respondStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.respond_to_event_church_invitation');
+    const respondEnd = migration.indexOf('$function$;', respondStart);
+    const respondFn = migration.slice(respondStart, respondEnd);
+    assert.match(respondFn, /SELECT i\\.event_id[\\s\\S]*FROM public\\.events AS e[\\s\\S]*FOR UPDATE[\\s\\S]*SELECT i\\.[\\s\\S]*FROM public\\.event_church_invitations AS i[\\s\\S]*FOR UPDATE/i);
+});
+
 test('Admin Console mounts and reloads the church invitation inbox for the selected church', () => {
     assert.match(adminPage, /id="church-event-invitation-inbox"/);
     assert.match(adminPage, /js\/church-event-invitations\.js/);

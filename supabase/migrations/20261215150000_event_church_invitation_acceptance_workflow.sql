@@ -405,6 +405,7 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_invitation public.event_church_invitations%ROWTYPE;
+    v_invitation_event_id uuid;
     v_event_title text;
     v_invited_church_name text;
     v_host_church_name text;
@@ -424,6 +425,28 @@ BEGIN
        AND p_expected_headcount NOT BETWEEN 0 AND 50000 THEN
         RAISE EXCEPTION 'Expected headcount must be between 0 and 50,000.'
             USING ERRCODE = '22023';
+    END IF;
+
+    -- Match invite_church_to_event's lock order (event, then invitation).
+    -- This avoids deadlocks when a host re-invites while the church responds.
+    SELECT i.event_id
+      INTO v_invitation_event_id
+      FROM public.event_church_invitations AS i
+     WHERE i.id = p_invitation_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The church invitation could not be found.'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM 1
+      FROM public.events AS e
+     WHERE e.id = v_invitation_event_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The event for this church invitation could not be found.'
+            USING ERRCODE = 'P0002';
     END IF;
 
     SELECT i.*
