@@ -107,3 +107,15 @@ test('volunteer page has no public debug fetch helper or non-functional test but
   assert.doesNotMatch(volunteerPage, /window\.forceLoadVolunteerSlots/);
   assert.doesNotMatch(volunteerPage, /Test Button/);
 });
+
+
+test('serving time inputs use the church IANA timezone and optional event link', () => {
+  assert.match(adminPage, /rpc\(\s*'get_church_timezone'/);
+  assert.match(adminPage, /rpc\(\s*'set_church_timezone'/);
+  assert.match(adminPage, /parseChurchLocalDateTime\(slotDateTime, activeChurchTimezone\)/);
+  assert.match(adminPage, /candidates\.length === 0/);
+  assert.match(adminPage, /candidates\.length > 1/);
+  assert.match(adminPage, /id="slot-event-select"/);
+  assert.match(adminPage, /payload\.event_id = selectedEventId/);
+  assert.match(adminPage, /rpc\('get_managed_events'/);
+});
