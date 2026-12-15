@@ -346,7 +346,23 @@ document.addEventListener('keydown', function (event) {
                         <i class="fas fa-hands-helping text-blue-400"></i> Volunteer Roster - Create Serving Slot
                     </h3>
                     <form id="roster-create-form" class="space-y-5">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="mb-5 rounded-xl border border-slate-700 bg-slate-900/50 p-4">
+                    <label for="church-timezone-name" class="block text-sm font-semibold text-slate-200">Church time zone (IANA)</label>
+                    <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                        <input type="text" id="church-timezone-name" list="church-timezone-options" maxlength="128" placeholder="e.g. Africa/Kampala" autocomplete="off" class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                        <button type="button" onclick="saveChurchTimezone()" class="rounded-lg border border-blue-500/40 bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">Save time zone</button>
+                    </div>
+                    <datalist id="church-timezone-options">
+                        <option value="Africa/Kampala"></option><option value="Africa/Nairobi"></option><option value="Africa/Dar_es_Salaam"></option>
+                        <option value="Africa/Johannesburg"></option><option value="Europe/London"></option><option value="Europe/Paris"></option>
+                        <option value="America/New_York"></option><option value="America/Los_Angeles"></option><option value="Asia/Dubai"></option>
+                        <option value="Asia/Kolkata"></option><option value="Asia/Singapore"></option><option value="Australia/Sydney"></option>
+                        <option value="Pacific/Auckland"></option>
+                    </datalist>
+                    <p id="church-timezone-status" class="mt-2 text-xs text-amber-300" role="status" aria-live="polite">Load a church to view its serving schedule timezone.</p>
+                    <p class="mt-1 text-xs text-slate-500">Use the church’s IANA time zone, not the device time zone. Example: Africa/Kampala.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-slate-300 mb-2">Slot Title</label>
                                 <input type="text" id="roster-title-input" placeholder="e.g. Usher / Greeter" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-inner text-sm">
@@ -358,6 +374,12 @@ document.addEventListener('keydown', function (event) {
                             <div>
                                 <label for="roster-role-input" class="block text-sm font-medium text-slate-300 mb-2">Ministry Role</label>
                                 <input type="text" id="roster-role-input" maxlength="60" value="General Volunteer" placeholder="e.g. Usher, Choir, Hospitality" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-inner text-sm">
+                            </div>
+                            <div>
+                                <label for="slot-event-select" class="block text-sm font-medium text-slate-300 mb-2">Attach to event (optional)</label>
+                                <select id="slot-event-select" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                    <option value="">General church serving opportunity</option>
+                                </select>
                             </div>
                         </div>
                         <div class="mb-3">
@@ -1028,6 +1050,7 @@ document.addEventListener('keydown', function (event) {
         let activeDashboardChurchId = null;
         let volunteerAtomicSignupEnabled = false;
         let volunteerAtomicCapabilityLoaded = false;
+        let activeChurchTimezone = null;
         async function loadVolunteerAtomicCapability() {
             if (volunteerAtomicCapabilityLoaded) return volunteerAtomicSignupEnabled;
             volunteerAtomicCapabilityLoaded = true;
@@ -1045,6 +1068,187 @@ document.addEventListener('keydown', function (event) {
                 status.className = volunteerAtomicSignupEnabled ? 'text-xs text-emerald-300' : 'text-xs text-amber-300';
             }
             return volunteerAtomicSignupEnabled;
+        }
+
+        async function loadVolunteerConfigurationForChurch(churchId) {
+            const status = document.getElementById('church-timezone-status');
+            const timezoneInput = document.getElementById('church-timezone-name');
+            const eventSelect = document.getElementById('slot-event-select');
+            activeChurchTimezone = null;
+
+            if (!churchId) {
+                if (status) status.textContent = 'Select a church to configure its serving schedule timezone.';
+                if (timezoneInput) timezoneInput.value = '';
+                return;
+            }
+
+            try {
+                const { data: timezone, error } = await window.sbClient.rpc(
+                    'get_church_timezone',
+                    { p_church_id: churchId }
+                );
+                if (error) throw error;
+                activeChurchTimezone = typeof timezone === 'string' ? timezone : null;
+                if (timezoneInput) timezoneInput.value = activeChurchTimezone || '';
+                if (status) {
+                    status.textContent = activeChurchTimezone
+                        ? 'Serving times are entered in ' + activeChurchTimezone + ' (church local time).'
+                        : 'Set this church’s IANA timezone before creating timed serving slots. Example: Africa/Kampala.';
+                    status.className = activeChurchTimezone
+                        ? 'mt-2 text-xs text-emerald-300'
+                        : 'mt-2 text-xs text-amber-300';
+                }
+            } catch (error) {
+                activeChurchTimezone = null;
+                if (timezoneInput) timezoneInput.value = '';
+                if (status) {
+                    status.textContent = 'Church timezone setup is unavailable until the timezone migration is installed.';
+                    status.className = 'mt-2 text-xs text-amber-300';
+                }
+                console.info('[admin] church timezone is not available in this database yet:', error?.message || error);
+            }
+
+            if (eventSelect) {
+                eventSelect.innerHTML = '<option value="">General church serving opportunity</option>';
+                try {
+                    const { data: events, error } = await window.sbClient.rpc('get_managed_events', {
+                        p_church_id: isSuperAdmin ? churchId : null
+                    });
+                    if (error) throw error;
+                    const futureEvents = (events || [])
+                        .filter((eventItem) => eventItem.event_date && new Date(eventItem.event_date).getTime() >= Date.now())
+                        .sort((a, b) => new Date(a.event_date) - new Date(b.event_date));
+                    eventSelect.innerHTML += futureEvents.map((eventItem) =>
+                        '<option value="' + escapeHTML(eventItem.id) + '">' +
+                        escapeHTML(eventItem.title || 'Church event') + ' · ' +
+                        escapeHTML(new Date(eventItem.event_date).toLocaleString()) +
+                        '</option>'
+                    ).join('');
+                } catch (error) {
+                    console.warn('[admin] managed event choices could not be loaded:', error);
+                    eventSelect.innerHTML = '<option value="">General church serving opportunity</option>';
+                }
+            }
+        }
+
+        async function saveChurchTimezone() {
+            const churchId = activeDashboardChurchId ||
+                (currentUserProfile ? currentUserProfile.church_id : null);
+            const input = document.getElementById('church-timezone-name');
+            const status = document.getElementById('church-timezone-status');
+            const timezoneName = input?.value?.trim() || '';
+
+            if (!churchId) {
+                alert('Select an approved church before saving its timezone.');
+                return;
+            }
+            if (!timezoneName) {
+                alert('Enter the church IANA timezone, for example Africa/Kampala.');
+                return;
+            }
+            try {
+                // Validate the IANA identifier in this browser before the database
+                // performs the authoritative pg_timezone_names validation.
+                new Intl.DateTimeFormat('en', { timeZone: timezoneName }).format(new Date());
+                const { data, error } = await window.sbClient.rpc('set_church_timezone', {
+                    p_church_id: churchId,
+                    p_timezone_name: timezoneName
+                });
+                if (error) throw error;
+                activeChurchTimezone = data?.timezone_name || timezoneName;
+                input.value = activeChurchTimezone;
+                if (status) {
+                    status.textContent = 'Saved. New serving times will use ' + activeChurchTimezone + '.';
+                    status.className = 'mt-2 text-xs text-emerald-300';
+                }
+                showNotification('Church timezone saved.', 'success');
+            } catch (error) {
+                if (status) {
+                    status.textContent = error?.message || 'Could not save the church timezone.';
+                    status.className = 'mt-2 text-xs text-rose-300';
+                }
+                showNotification(error?.message || 'Could not save the church timezone.', 'error');
+            }
+        }
+
+        function parseChurchLocalDateTime(value, timeZone) {
+            const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+            if (!match || !timeZone) {
+                throw new Error('Choose a serving date and time, and save the church timezone first.');
+            }
+
+            const [, y, m, d, h, min] = match;
+            const parts = { year: Number(y), month: Number(m), day: Number(d), hour: Number(h), minute: Number(min) };
+            const naiveUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, 0);
+            const check = new Date(naiveUtc);
+            if (check.getUTCFullYear() !== parts.year || check.getUTCMonth() !== parts.month - 1 ||
+                check.getUTCDate() !== parts.day || check.getUTCHours() !== parts.hour ||
+                check.getUTCMinutes() !== parts.minute) {
+                throw new Error('Enter a valid calendar date and time.');
+            }
+
+            let formatter;
+            try {
+                formatter = new Intl.DateTimeFormat('en-CA', {
+                    timeZone,
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hourCycle: 'h23'
+                });
+            } catch (error) {
+                throw new Error('The church timezone is not recognised. Save a valid IANA timezone first.');
+            }
+
+            const formatLocalKey = (timestamp) => {
+                const fields = {};
+                for (const part of formatter.formatToParts(new Date(timestamp))) {
+                    if (part.type !== 'literal') fields[part.type] = Number(part.value);
+                }
+                return [
+                    fields.year,
+                    String(fields.month).padStart(2, '0'),
+                    String(fields.day).padStart(2, '0'),
+                    String(fields.hour).padStart(2, '0'),
+                    String(fields.minute).padStart(2, '0')
+                ].join('-');
+            };
+            const targetKey = [y, m, d, h, min].join('-');
+            const offsets = new Set();
+
+            // Sample offsets around the requested wall-clock time so DST changes
+            // are considered without relying on the administrator's own timezone.
+            for (let hours = -48; hours <= 48; hours += 6) {
+                const sample = naiveUtc + hours * 60 * 60 * 1000;
+                const fields = {};
+                for (const part of formatter.formatToParts(new Date(sample))) {
+                    if (part.type !== 'literal') fields[part.type] = Number(part.value);
+                }
+                const wallClockAsUtc = Date.UTC(
+                    fields.year, fields.month - 1, fields.day,
+                    fields.hour, fields.minute, fields.second
+                );
+                offsets.add(wallClockAsUtc - sample);
+            }
+
+            const candidates = [];
+            for (const offset of offsets) {
+                const candidate = naiveUtc - offset;
+                if (formatLocalKey(candidate) === targetKey && !candidates.includes(candidate)) {
+                    candidates.push(candidate);
+                }
+            }
+
+            if (candidates.length === 0) {
+                throw new Error('That local time does not exist in ' + timeZone + ' because of a clock change. Choose another time.');
+            }
+            if (candidates.length > 1) {
+                throw new Error('That local time occurs twice in ' + timeZone + ' because of a clock change. Choose a different time to avoid ambiguity.');
+            }
+            return new Date(candidates[0]);
         }
 
                 async function loadAdminEventRegistrationsSection() {
@@ -2190,6 +2394,7 @@ await loadChurchesDropdown();
             }
 
             if (activeDashboardChurchId) {
+                await loadVolunteerConfigurationForChurch(activeDashboardChurchId);
                 if (typeof window.loadChurchEventInvitationInbox === 'function') {
                     await window.loadChurchEventInvitationInbox(activeDashboardChurchId);
                 }
@@ -2261,6 +2466,7 @@ await loadChurchesDropdown();
         function changeManagedChurch(churchId) {
             activeDashboardChurchId = churchId;
             if (churchId) {
+                loadVolunteerConfigurationForChurch(churchId);
                 loadChurchDetails(churchId);
                 if (typeof window.loadChurchEventInvitationInbox === 'function') {
                     window.loadChurchEventInvitationInbox(churchId);
@@ -3947,12 +4153,19 @@ if (!isSuperAdmin && !adminChurchId) {
             const submitBtn = document.getElementById('roster-create-btn');
 
             const title = titleInput?.value?.trim() || 'New Volunteer Slot';
-            const slotDateTime = document.getElementById('slot-date')?.value || '';
-            const startsAt = slotDateTime ? new Date(slotDateTime) : null;
+            const slotDateTime = dateInput?.value || '';
+            let startsAt = null;
+            try {
+                startsAt = parseChurchLocalDateTime(slotDateTime, activeChurchTimezone);
+            } catch (timeError) {
+                alert(timeError.message);
+                return;
+            }
             const description = descInput ? descInput.value.trim() : '';
             const role = roleInput?.value?.trim() || 'General Volunteer';
             const maxCapacity = parseInt(document.getElementById('slot-capacity')?.value, 10) || 5;
             if (!slotDateTime || !startsAt || Number.isNaN(startsAt.getTime())) { alert('Choose a valid serving date and time.'); return; }
+            if (!activeChurchTimezone) { alert('Save the church IANA timezone before creating a timed serving slot.'); return; }
             if (!Number.isInteger(maxCapacity) || maxCapacity < 1) { alert('Volunteer capacity must be at least one.'); return; }
             const churchId = activeDashboardChurchId || (currentUserProfile ? currentUserProfile.church_id : null) || localStorage.getItem('church_id') || null;
 
@@ -3966,6 +4179,8 @@ if (!isSuperAdmin && !adminChurchId) {
                 starts_at: startsAt.toISOString()
             };
             if (churchId) payload.church_id = churchId;
+            const selectedEventId = document.getElementById('slot-event-select')?.value || '';
+            if (selectedEventId) payload.event_id = selectedEventId;
 
             if (submitBtn) {
                 submitBtn.disabled = true;
