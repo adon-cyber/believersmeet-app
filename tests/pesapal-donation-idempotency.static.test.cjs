@@ -168,10 +168,11 @@ test('giving page persists a digest rather than raw donor details', () => {
 test('donation verifier uses conditional status updates to avoid stale overwrites', () => {
   const verify = read('api/pesapal-verify.js');
 
-  assert.match(
-    verify,
-    /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)\s*\.select\('id'\)\s*\.maybeSingle\(\)/
-  );
+  assert.match(verify, /let transactionUpdate = supabaseAdmin/);
+  assert.match(verify, /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)/);
+  assert.match(verify, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', orderTrackingId\)/);
+  assert.match(verify, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
+  assert.match(verify, /transactionUpdate[\s\S]*?\.select\('id'\)\s*\.maybeSingle\(\)/);
   assert.match(verify, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(verify, /payment status changed during verification/);
   assert.match(verify, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', orderTrackingId\)/);
@@ -181,10 +182,11 @@ test('donation verifier uses conditional status updates to avoid stale overwrite
 test('shared Pesapal IPN uses conditional status updates and requests retry on concurrent changes', () => {
   const ipn = read('api/pesapal-ipn.js');
 
-  assert.match(
-    ipn,
-    /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)\s*\.select\('id'\)\s*\.maybeSingle\(\)/
-  );
+  assert.match(ipn, /let transactionUpdate = supabase/);
+  assert.match(ipn, /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)/);
+  assert.match(ipn, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(ipn, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
+  assert.match(ipn, /transactionUpdate[\s\S]*?\.select\('id'\)\s*\.maybeSingle\(\)/);
   assert.match(ipn, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(ipn, /notification retry is required/);
   assert.match(ipn, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
