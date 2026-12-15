@@ -318,23 +318,18 @@ BEGIN
                 'Previously failed donation is not in a safe state for retry.';
         END IF;
 
-        UPDATE public.transactions
-        SET
-            status = 'PENDING',
-            pesapal_tracking_id = NULL,
-            updated_at = pg_catalog.now()
-        WHERE id = v_transaction_id
-          AND merchant_reference = v_attempt.merchant_reference
-          AND status = 'FAILED'
-          AND pesapal_tracking_id IS NULL;
-
-        IF NOT FOUND THEN
+        -- Preserve the original FAILED transaction as an immutable payment-attempt
+        -- record. The accounting trigger intentionally blocks Pesapal
+        -- FAILED -> PENDING transitions, so a safe retry receives a new
+        -- merchant reference and a new transaction row.
+        IF p_merchant_reference = v_attempt.merchant_reference THEN
             RAISE EXCEPTION
-                'The previously failed donation could not be safely reopened.';
+                'A fresh merchant reference is required for a safe donation retry.';
         END IF;
 
         UPDATE private.donation_checkout_attempts
         SET
+            merchant_reference = p_merchant_reference,
             state = 'RESERVED',
             lease_id = p_lease_id,
             lease_expires_at = pg_catalog.now() + interval '2 minutes',
@@ -344,9 +339,21 @@ BEGIN
             updated_at = pg_catalog.now()
         WHERE request_id = p_request_id;
 
+        INSERT INTO public.transactions (
+            user_id, church_id, merchant_reference, amount, currency,
+            payment_type, payment_method, status, payer_name, payer_email,
+            payer_phone, payer_country, description
+        )
+        VALUES (
+            p_user_id, p_church_id, p_merchant_reference, p_amount, p_currency,
+            p_payment_type, 'pesapal', 'PENDING', p_payer_name, p_payer_email,
+            p_payer_phone, p_payer_country, p_description
+        )
+        RETURNING id INTO v_transaction_id;
+
         RETURN pg_catalog.jsonb_build_object(
             'state', 'SUBMIT',
-            'merchant_reference', v_attempt.merchant_reference,
+            'merchant_reference', p_merchant_reference,
             'transaction_id', v_transaction_id,
             'lease_id', p_lease_id
         );

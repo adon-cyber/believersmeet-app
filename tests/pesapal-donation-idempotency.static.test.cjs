@@ -47,13 +47,22 @@ test('only the service role can execute the donation attempt RPCs', () => {
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.finalize_donation_checkout_attempt\([\s\S]*?\) TO service_role/);
 });
 
-test('safe retry reopens the same transaction instead of inserting a second one', () => {
+test('safe pre-submission retry preserves the failed transaction and creates a fresh transaction', () => {
   const sql = read('supabase/migrations/20261215061615_donation_checkout_attempt_idempotency.sql');
+  const api = read('api/pesapal-checkout.js');
 
-  assert.match(sql, /v_attempt\.state = 'FAILED_BEFORE_SUBMISSION'/);
-  assert.match(sql, /WHERE id = v_transaction_id\s+AND merchant_reference = v_attempt\.merchant_reference\s+AND status = 'FAILED'\s+AND pesapal_tracking_id IS NULL/);
-  assert.match(sql, /'transaction_id', v_transaction_id/);
-  assert.match(sql, /state = 'RESERVED'/);
+  const retryStart = sql.indexOf("IF v_attempt.state = 'FAILED_BEFORE_SUBMISSION' THEN");
+  const retryEnd = sql.indexOf("RAISE EXCEPTION 'Donation checkout attempt has an unsupported state.'", retryStart);
+  const retryBranch = sql.slice(retryStart, retryEnd);
+
+  assert.ok(retryStart >= 0 && retryEnd > retryStart);
+  assert.match(retryBranch, /v_transaction_status <> 'FAILED'/);
+  assert.match(retryBranch, /p_merchant_reference = v_attempt\.merchant_reference/);
+  assert.match(retryBranch, /UPDATE private\.donation_checkout_attempts[\s\S]*?merchant_reference = p_merchant_reference/);
+  assert.match(retryBranch, /INSERT INTO public\.transactions/);
+  assert.doesNotMatch(retryBranch, /UPDATE public\.transactions[\s\S]*?status = 'PENDING'/);
+  assert.match(retryBranch, /'merchant_reference', p_merchant_reference/);
+  assert.match(api, /candidateMerchantReference = `BM-GIVE-\$\{randomUUID\(\)\}`/);
 });
 
 test('ambiguous submission remains blocked and successful attempt stores its redirect', () => {
