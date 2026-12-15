@@ -48,10 +48,14 @@
         const canManageLeadershipRouting = active &&
             role === 'church_admin' &&
             canManageChurchContent === true;
-        // Preserve the roles already recognized by the shared legacy navigation.
+        // Dashboard visibility remains broader than the Church Admin console.
+        // Finance staff receive Accounting, not the Admin Panel navigation entry.
         // These links are navigation only; destination pages/RPCs remain the access authority.
-        const canSeeAdmin = isPlatformAdmin || (active && [
+        const canSeeChurchDashboard = isPlatformAdmin || (active && [
             'church_admin', 'admin', 'finance', 'super_admin', 'super-admin'
+        ].includes(role));
+        const canSeeAdminPanel = isPlatformAdmin || (active && [
+            'church_admin', 'admin', 'super_admin', 'super-admin'
         ].includes(role));
         const canSeeAccounting = isPlatformAdmin || (active && (
             ['finance', 'church_admin', 'admin'].includes(role) || canAccessAccounting === true
@@ -62,7 +66,7 @@
                 label: 'Workspace', icon: 'fa-compass', open: true,
                 items: [
                     { href: 'feed.html', label: 'Launchpad', icon: 'fa-house' },
-                    ...(canSeeAdmin ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
+                    ...(canSeeChurchDashboard ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
                 ]
             },
             {
@@ -106,9 +110,9 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin) {
+        if (canSeeAdminPanel || canManageLeadershipRouting || isPlatformAdmin) {
             const adminItems = [];
-            if (canSeeAdmin || canManageChurchContent) {
+            if (canSeeAdminPanel) {
                 adminItems.push(
                     { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
                 );
