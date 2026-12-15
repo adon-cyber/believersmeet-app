@@ -471,7 +471,7 @@ BEGIN
           AND actor.church_id = v_invitation.invited_church_id
           AND actor.role = 'church_admin'
           AND actor.status = 'active'
-          AND actor.is_blocked IS FALSE
+          AND COALESCE(actor.is_blocked, false) = false
           AND actor_church.status = 'approved'
     ) THEN
         RAISE EXCEPTION 'Only an active Church Admin of the invited church may respond.'
