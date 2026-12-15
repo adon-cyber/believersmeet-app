@@ -2684,62 +2684,94 @@ async function handleCreateEvent(e) {
 
     async function fetchRosterData() {
       console.log('Fetching volunteer roster data...');
-      
+
       try {
-        const { data: { user } } = await window.sbClient.auth.getUser();
+        const { data: { user }, error: userError } = await window.sbClient.auth.getUser();
+        if (userError) throw userError;
 
-        // 1. Build query without fragile joins
-        const rosterColumns = VOLUNTEER_ATOMIC_SIGNUP_ENABLED ? 'id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id' : 'id, title, description, max_capacity, is_active, event_date, church_id';
-        let query = window.sbClient
-         .from('church_volunteer_roster')
-          .select(rosterColumns);
+        const targetChurchId = String(
+          currentUserProfile?.church_id ||
+          window.currentChurchId ||
+          localStorage.getItem('church_id') ||
+          ''
+        ).trim();
+        const isValidChurchId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetChurchId);
+        const rosterColumns = VOLUNTEER_ATOMIC_SIGNUP_ENABLED
+          ? 'id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id, event_id'
+          : 'id, title, description, max_capacity, is_active, event_date, church_id';
 
-        // 2. Only apply church_id filter IF it is a valid non-empty string
-        const targetChurchId = currentUserProfile?.church_id || window.currentChurchId || localStorage.getItem('church_id');
-        if (targetChurchId && targetChurchId !== 'undefined' && targetChurchId !== 'null') {
-          query = query.eq('church_id', targetChurchId);
-        }
+        const ownChurchPromise = isValidChurchId
+          ? window.sbClient
+              .from('church_volunteer_roster')
+              .select(rosterColumns)
+              .eq('church_id', targetChurchId)
+              .eq('is_active', true)
+          : (!VOLUNTEER_ATOMIC_SIGNUP_ENABLED
+              ? window.sbClient
+                  .from('church_volunteer_roster')
+                  .select(rosterColumns)
+                  .eq('is_active', true)
+              : Promise.resolve({ data: [], error: null }));
 
-        const { data, error } = await query;
-
-        if (error) {
-          console.error('🚨 Supabase 400 Query Error:', {
-            message: error.message,
-            details: error.details,
-            hint: error.hint,
-            code: error.code
-          });
-          
-          const container = document.getElementById('volunteer-roster-container') || document.getElementById('volunteer-slots-list') || document.getElementById('volunteer-container');
-          if (container) {
-            container.innerHTML = `<div class="col-span-full alert alert-danger bg-red-950/40 border border-red-800/40 p-4 rounded-xl text-red-200">Database error (${error.code || '400'}): ${error.message}</div>`;
+        let eventRowsPromise = Promise.resolve({ data: [], error: null });
+        if (VOLUNTEER_ATOMIC_SIGNUP_ENABLED) {
+          // The events RLS policy returns only events this member can actually view.
+          // Their event-specific serving shifts may be hosted by another church.
+          const { data: visibleEvents, error: visibleEventsError } = await window.sbClient
+            .from('events')
+            .select('id');
+          if (visibleEventsError) throw visibleEventsError;
+          const visibleEventIds = (visibleEvents || [])
+            .map((eventRow) => eventRow.id)
+            .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || '')));
+          if (visibleEventIds.length) {
+            eventRowsPromise = window.sbClient
+              .from('church_volunteer_roster')
+              .select(rosterColumns)
+              .in('event_id', visibleEventIds)
+              .eq('is_active', true);
           }
-          return;
         }
 
-        // Fetch user's existing signups to determine which slots they are signed up for
+        const [ownRowsResult, eventRowsResult] = await Promise.all([
+          ownChurchPromise,
+          eventRowsPromise
+        ]);
+        const rosterError = ownRowsResult.error || eventRowsResult.error;
+        if (rosterError) throw rosterError;
+
+        const slotsById = new Map();
+        for (const slot of [...(ownRowsResult.data || []), ...(eventRowsResult.data || [])]) {
+          if (slot?.id) slotsById.set(slot.id, slot);
+        }
+        const data = [...slotsById.values()];
+
+        // Fetch only the current member's own signup IDs.
         let userSignups = [];
         if (user) {
-          const { data: signupsData } = await window.sbClient
+          const { data: signupsData, error: signupsError } = await window.sbClient
             .from('volunteer_signups')
             .select('slot_id')
             .eq('user_id', user.id);
-          if (signupsData) {
-            userSignups = signupsData;
-          }
+          if (signupsError) throw signupsError;
+          userSignups = signupsData || [];
         }
 
-        console.log('✅ Roster data successfully fetched:', data);
+        console.log('Volunteer serving opportunities loaded:', data);
 
-        // 3. Trigger rendering of fetched data
         if (typeof renderVolunteerSlots === 'function') {
-          renderVolunteerSlots(data || [], userSignups);
+          renderVolunteerSlots(data, userSignups);
         } else {
-          renderFallbackRoster(data || [], userSignups);
+          renderFallbackRoster(data, userSignups);
         }
-
       } catch (err) {
-        console.error('Unexpected crash in fetchRosterData:', err);
+        console.error('Volunteer roster fetch failed:', err);
+        const container = document.getElementById('volunteer-roster-container') ||
+          document.getElementById('volunteer-slots-list') ||
+          document.getElementById('volunteer-container');
+        if (container) {
+          container.innerHTML = `<div class="col-span-full rounded-xl border border-red-800/40 bg-red-950/40 p-4 text-sm text-red-200">${escapeHtml(err?.message || 'The volunteer roster could not be loaded.')}</div>`;
+        }
       }
     }
 
