@@ -152,3 +152,23 @@ test('Accounting administration and calculation scripts parse without syntax err
         assert.doesNotThrow(() => new vm.Script(read(file)), file + ' must parse');
     }
 });
+
+
+test('Giving-category accounting mappings are permission-gated, validated and saved through the audited RPC', () => {
+    const admin = read('js/accounting-admin-ui.js');
+    assert.match(admin, /GIVING_CATEGORIES = \['Tithes', 'Offerings', 'Building Fund', 'Missions & Outreach', 'Special Seed'\]/);
+    assert.match(admin, /from\(['"]accounting_giving_category_mappings['"]\)/);
+    assert.match(admin, /can\('accounting\\.settings\\.read'\)/);
+    assert.match(admin, /can\('accounting\\.settings\\.manage'\)/);
+    assert.match(admin, /account\\.account_type === 'income'/);
+    assert.match(admin, /account\\.normal_balance === 'credit'/);
+    assert.match(admin, /account\\.account_type === 'asset'/);
+    assert.match(admin, /account\\.normal_balance === 'debit'/);
+    assert.match(admin, /account\\.allow_direct_posting === true/);
+    assert.match(admin, /account\\.currency_code === currency/);
+    assert.match(admin, /accounting_upsert_giving_category_mapping/);
+    assert.match(admin, /p_department_id: mapping\\?\\.department_id \\|\\| null/);
+    assert.match(admin, /p_is_active: active/);
+    assert.match(admin, /givingCategoryMappingMarkup\(\)/);
+    assert.doesNotMatch(admin, /from\(['"]accounting_giving_category_mappings['"]\)\s*\.(insert|update|upsert|delete)\s*\(/i);
+});
