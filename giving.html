@@ -624,17 +624,20 @@
 loggedInUser = user || null;
 requestedPublicGivingChurchId = new URLSearchParams(window.location.search).get('church_id') || null;
 
+if (!requestedPublicGivingChurchId) {
+    const backLink = document.getElementById('public-donor-back');
+    const backLabel = backLink?.querySelector('span');
+    if (backLink) {
+        backLink.href = 'public-church.html';
+        if (backLabel) backLabel.textContent = 'Browse churches';
+    }
+}
+
 if (!loggedInUser) {
     // A signed-out visitor is a supported donor, including on the general Giving link
     // and after returning from Pesapal (whose callback URL has no original query string).
     document.documentElement.classList.add('bm-public-donor-mode');
     document.getElementById('guest-giving-explainer')?.classList.remove('hidden');
-    const backLink = document.getElementById('public-donor-back');
-    const backLabel = backLink?.querySelector('span');
-    if (!requestedPublicGivingChurchId && backLink) {
-        backLink.href = 'public-church.html';
-        if (backLabel) backLabel.textContent = 'Browse churches';
-    }
 }
 
 const givingHistoryLink = document.getElementById('giving-history-link');
@@ -789,11 +792,6 @@ if (donorPhoneInput && profile?.phone) {
         const selectedName = selectedId
             ? (selectEl?.selectedOptions?.[0]?.textContent || 'the selected church')
             : null;
-
-        if (!selectedId) {
-            note.textContent = 'Select an approved church to receive your donation.';
-            return;
-        }
 
         if (!selectedId) {
             note.textContent = loggedInUser
