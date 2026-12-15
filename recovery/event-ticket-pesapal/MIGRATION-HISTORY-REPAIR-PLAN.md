@@ -1,6 +1,6 @@
 # Migration-History Reconciliation Plan (Approval-Gated)
 
-Status: proposal only. No migration repair has been run.
+Status: proposal only. The 2026-12-15 fresh read-only Staging preflight passed the targeted function, object, RLS, trigger, and privilege checks. No migration repair has been run. See `STAGING-READONLY-PREFLIGHT-20261215.md`.
 
 ## Why this is needed
 
@@ -19,6 +19,12 @@ This is a migration-history mismatch. It is not evidence that the historical SQL
 | `20261130100000` | `event_ticket_multicurrency_foundation` | Replaces selected functions with multicurrency-aware versions |
 
 The later ledgered migration `20261209091855_prevent_event_ticket_checkout_without_accounting_readiness.sql` was verified against the current Staging checkout-readiness and order-creation functions. Do not add a repair entry for the unarchived `20261130231700` candidate based only on inferred behavior; first locate and verify its exact source and ledger/object history.
+
+## Fresh preflight result (2026-12-15)
+
+The Staging project ref and health were reconfirmed. The migration ledger still has 97 rows with latest version `20261215094919`; all five candidate historical versions remain absent. All 18 expected function fingerprints matched after line-ending normalization, and all 36 named structural objects checked were present (13 validated constraints, 6 valid indexes, 11 enabled triggers, 6 columns). All seven core tables had RLS enabled. Critical RPC grants were consistent with the service-role and authenticated-member paths. Full details are in `STAGING-READONLY-PREFLIGHT-20261215.md`.
+
+These results make the candidate list suitable for final review, but they do not themselves authorize any mutation.
 
 ## Preconditions before any repair
 
