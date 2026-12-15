@@ -402,7 +402,7 @@ if (authenticatedUser && profile?.church_id) {
         if (reservationError) {
             const missingReservationRpc =
                 reservationError.code === 'PGRST202' ||
-                /begin_donation_checkout_attempt[\\s\\S]*(?:could not find|not found|schema cache)|could not find the function[\\s\\S]*begin_donation_checkout_attempt/i
+                /begin_donation_checkout_attempt[\s\S]*(?:could not find|not found|schema cache)|could not find the function[\s\S]*begin_donation_checkout_attempt/i
                     .test(String(reservationError.message || ''));
 
             console.error('[pesapal-checkout] Donation reservation failed:', {

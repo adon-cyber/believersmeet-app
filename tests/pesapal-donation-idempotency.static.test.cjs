@@ -83,9 +83,9 @@ test('donation checkout API uses the atomic reservation RPC rather than direct t
   assert.match(api, /rpc\('begin_donation_checkout_attempt'/);
   assert.match(api, /p_lease_id:\s*checkoutLeaseId/);
   assert.match(api, /reservationCallStarted = true/);
-  assert.match(api, /reservationError\\.code === 'PGRST202'/);
+  assert.match(api, /reservationError\.code === 'PGRST202'/);
   assert.match(api, /No Pesapal order was submitted/);
-  assert.match(api, /res\\.status\\(missingReservationRpc \\? 503 : 500\\)/);
+  assert.match(api, /res\.status\(missingReservationRpc \? 503 : 500\)/);
   assert.ok(
     api.indexOf("rpc('begin_donation_checkout_attempt'") <
     api.indexOf('/api/Transactions/SubmitOrderRequest')
