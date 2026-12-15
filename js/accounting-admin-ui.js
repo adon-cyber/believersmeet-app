@@ -25,6 +25,8 @@
         'accounting.journals.read'
     ];
 
+    const GIVING_CATEGORIES = ['Tithes', 'Offerings', 'Building Fund', 'Missions & Outreach', 'Special Seed'];
+
     const state = {
         client: null,
         user: null,
@@ -36,6 +38,7 @@
         periods: [],
         currencies: [],
         fundMappings: [],
+        givingMappings: [],
         closeRuns: [],
         closeJournalStatuses: {},
         busy: false
@@ -147,6 +150,12 @@
                 .eq('church_id', state.churchId)
             : Promise.resolve({ data: [], error: null }));
 
+        requests.push(can('accounting.settings.read')
+            ? state.client.from('accounting_giving_category_mappings')
+                .select('id,giving_category,income_account_id,clearing_account_id,fund_id,department_id,is_active')
+                .eq('church_id', state.churchId)
+            : Promise.resolve({ data: [], error: null }));
+
         requests.push(can('accounting.fiscal_year.read')
             ? state.client.from('accounting_fiscal_year_close_runs')
                 .select('id,fiscal_year_start,fiscal_year_end,final_period_id,status,reason,journal_id,prepared_by,prepared_at,closed_by,closed_at')
@@ -154,8 +163,8 @@
                 .order('fiscal_year_start', { ascending: false }).limit(20)
             : Promise.resolve({ data: [], error: null }));
 
-        const [settings, accounts, funds, periods, currencies, fundMappings, closeRuns] = await Promise.all(requests);
-        for (const result of [settings, accounts, funds, periods, currencies, fundMappings, closeRuns]) {
+        const [settings, accounts, funds, periods, currencies, fundMappings, givingMappings, closeRuns] = await Promise.all(requests);
+        for (const result of [settings, accounts, funds, periods, currencies, fundMappings, givingMappings, closeRuns]) {
             if (result.error) throw result.error;
         }
         state.settings = settings.data || null;
@@ -164,6 +173,7 @@
         state.periods = periods.data || [];
         state.currencies = currencies.data || [];
         state.fundMappings = fundMappings.data || [];
+        state.givingMappings = givingMappings.data || [];
         state.closeRuns = closeRuns.data || [];
 
         state.closeJournalStatuses = {};
@@ -281,6 +291,94 @@
             '<label class="flex-1 text-xs font-semibold text-slate-300">Threshold (' + escapeHtml(currency) + ')<input name="threshold" type="number" min="0" step="' + step + '" required value="' + escapeHtml(Number.isFinite(threshold) ? threshold : 0) + '" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white"></label>' +
             '<button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">Save approval threshold</button></form>' +
             '<p class="mt-2 text-xs text-slate-500">The server validates the current ISO 4217 minor-unit exponent and records every threshold change in the accounting audit log.</p></section>';
+    }
+
+    function givingCategoryMappingMarkup() {
+        if (!can('accounting.settings.read')) return '';
+
+        const currency = String(state.settings?.functional_currency || '').trim().toUpperCase();
+        const canManage = can('accounting.settings.manage');
+        const referenceDataReady = can('accounting.accounts.read') && can('accounting.funds.read');
+        const mappingByCategory = new Map(state.givingMappings.map((mapping) => [mapping.giving_category, mapping]));
+        const incomeAccounts = state.accounts.filter((account) =>
+            account.account_type === 'income' &&
+            account.normal_balance === 'credit' &&
+            account.allow_direct_posting === true &&
+            account.is_active === true &&
+            account.currency_code === currency
+        );
+        const clearingAccounts = state.accounts.filter((account) =>
+            account.account_type === 'asset' &&
+            account.normal_balance === 'debit' &&
+            account.allow_direct_posting === true &&
+            account.is_active === true &&
+            account.currency_code === currency
+        );
+        const funds = state.funds.filter((fund) => fund.is_active === true);
+
+        const accountLabel = (account) =>
+            escapeHtml(account.account_code) + ' · ' + escapeHtml(account.account_name);
+        const optionsFor = (items, selectedId, placeholder, labelFor) =>
+            '<option value="">Select ' + escapeHtml(placeholder) + '</option>' +
+            items.map((item) =>
+                '<option value="' + escapeHtml(item.id) + '"' +
+                (item.id === selectedId ? ' selected' : '') + '>' + labelFor(item) + '</option>'
+            ).join('');
+
+        const rows = GIVING_CATEGORIES.map((category) => {
+            const mapping = mappingByCategory.get(category) || null;
+            const status = mapping?.is_active === true
+                ? '<span class="rounded-full border border-emerald-800 bg-emerald-950/30 px-2 py-1 text-xs font-semibold text-emerald-200">Configured</span>'
+                : mapping
+                    ? '<span class="rounded-full border border-amber-800 bg-amber-950/30 px-2 py-1 text-xs font-semibold text-amber-200">Inactive</span>'
+                    : '<span class="rounded-full border border-amber-800 bg-amber-950/30 px-2 py-1 text-xs font-semibold text-amber-200">Needs mapping</span>';
+
+            let editor = '';
+            if (canManage && referenceDataReady && currency && incomeAccounts.length && clearingAccounts.length && funds.length) {
+                editor = '<form data-giving-mapping-form data-giving-category="' + escapeHtml(category) + '" class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">' +
+                    '<label class="text-xs font-semibold text-slate-300">Income account<select name="income_account_id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">' +
+                    optionsFor(incomeAccounts, mapping?.income_account_id, 'income account', accountLabel) + '</select></label>' +
+                    '<label class="text-xs font-semibold text-slate-300">Pesapal clearing account<select name="clearing_account_id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">' +
+                    optionsFor(clearingAccounts, mapping?.clearing_account_id, 'clearing account', accountLabel) + '</select></label>' +
+                    '<label class="text-xs font-semibold text-slate-300">Fund<select name="fund_id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">' +
+                    optionsFor(funds, mapping?.fund_id, 'fund', (fund) => escapeHtml(fund.fund_code) + ' · ' + escapeHtml(fund.fund_name)) + '</select></label>' +
+                    '<label class="flex items-center gap-2 text-xs text-slate-300 lg:col-span-2"><input type="checkbox" name="is_active" class="rounded border-slate-600 bg-slate-950"' +
+                    (mapping ? (mapping.is_active === true ? ' checked' : '') : ' checked') +
+                    '> Active for future verified Pesapal donations</label>' +
+                    '<button type="submit" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500">Save ' + escapeHtml(category) + ' mapping</button>' +
+                    '</form>';
+            }
+
+            const selectedIncome = incomeAccounts.find((account) => account.id === mapping?.income_account_id);
+            const selectedClearing = clearingAccounts.find((account) => account.id === mapping?.clearing_account_id);
+            const selectedFund = funds.find((fund) => fund.id === mapping?.fund_id);
+            const summary = mapping
+                ? '<p class="mt-1 text-[11px] text-slate-500">Current: ' +
+                    escapeHtml(selectedIncome ? selectedIncome.account_code + ' · ' + selectedIncome.account_name : 'Income account unavailable') +
+                    ' / ' + escapeHtml(selectedClearing ? selectedClearing.account_code + ' · ' + selectedClearing.account_name : 'Clearing account unavailable') +
+                    ' / ' + escapeHtml(selectedFund ? selectedFund.fund_name : 'Fund unavailable') + '</p>'
+                : '<p class="mt-1 text-[11px] text-slate-500">No account or fund has been selected for this category.</p>';
+
+            return '<div class="border-t border-slate-800 py-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-semibold text-slate-100">' +
+                escapeHtml(category) + '</p>' + summary + '</div>' + status + '</div>' + editor + '</div>';
+        }).join('');
+
+        let readiness = '';
+        if (!currency) {
+            readiness = '<p class="mt-3 rounded-lg border border-amber-800 bg-amber-950/25 p-3 text-xs text-amber-100">Initialize church accounting before configuring giving-category mappings.</p>';
+        } else if (canManage && !referenceDataReady) {
+            readiness = '<p class="mt-3 rounded-lg border border-amber-800 bg-amber-950/25 p-3 text-xs text-amber-100">Your account also needs accounting.accounts.read and accounting.funds.read to select validated ledger accounts and funds.</p>';
+        } else if (canManage && (!incomeAccounts.length || !clearingAccounts.length || !funds.length)) {
+            readiness = '<p class="mt-3 rounded-lg border border-amber-800 bg-amber-950/25 p-3 text-xs text-amber-100">Create or activate an income account, an asset clearing account and a fund in the church functional currency before saving a mapping.</p>';
+        } else if (!canManage) {
+            readiness = '<p class="mt-3 text-xs text-slate-500">Read-only view. A Finance Administrator with accounting.settings.manage can update these mappings.</p>';
+        }
+
+        return '<section class="bm-card rounded-2xl p-5"><p class="bm-kicker">Giving and Pesapal</p><h3 class="mt-1 text-base font-bold text-white">Giving-category accounting mappings</h3>' +
+            '<p class="mt-2 text-sm leading-6 text-slate-400">Each verified donation category needs an active income account, Pesapal clearing account and fund in the church functional currency. The server validates account type, balance, posting permission and church ownership, then records the change in the accounting audit log. No mapping is created automatically.</p>' +
+            rows + readiness +
+            '<p class="mt-3 text-xs leading-5 text-slate-500">After correcting a mapping, an existing completed payment in the review queue must be checked again using the same payment reference so accounting capture can retry. Do not submit a second donation to repair an earlier one.</p>' +
+            '</section>';
     }
 
     function fundNetAssetMappingMarkup() {
@@ -458,6 +556,7 @@
                 ? '<section class="bm-card rounded-2xl p-5"><p class="bm-kicker">Fund accounting</p><h3 class="mt-1 text-base font-bold text-white">Church funds</h3>' + fundForm() + (can('accounting.funds.read') ? '<div class="mt-3 text-xs text-slate-500">Active funds available in the dashboard list: ' + state.funds.length + '</div>' : '') + '</section>'
                 : '') +
             '</div>' +
+            givingCategoryMappingMarkup() +
             fundNetAssetMappingMarkup() +
             fiscalYearCloseMarkup() +
             (can('accounting.periods.read') || can('accounting.periods.manage') || can('accounting.periods.reopen')
@@ -501,6 +600,11 @@
                 .select('id,fund_id,net_asset_account_id,change_reason')
                 .eq('church_id', state.churchId)
             : Promise.resolve({ data: [], error: null }));
+        tasks.push(can('accounting.settings.read')
+            ? state.client.from('accounting_giving_category_mappings')
+                .select('id,giving_category,income_account_id,clearing_account_id,fund_id,department_id,is_active')
+                .eq('church_id', state.churchId)
+            : Promise.resolve({ data: [], error: null }));
         tasks.push(can('accounting.fiscal_year.read')
             ? state.client.from('accounting_fiscal_year_close_runs')
                 .select('id,fiscal_year_start,fiscal_year_end,final_period_id,status,reason,journal_id,prepared_by,prepared_at,closed_by,closed_at')
@@ -508,8 +612,8 @@
                 .order('fiscal_year_start', { ascending: false }).limit(20)
             : Promise.resolve({ data: [], error: null }));
 
-        const [settings, accounts, funds, periods, currencies, fundMappings, closeRuns] = await Promise.all(tasks);
-        for (const item of [settings, accounts, funds, periods, currencies, fundMappings, closeRuns]) {
+        const [settings, accounts, funds, periods, currencies, fundMappings, givingMappings, closeRuns] = await Promise.all(tasks);
+        for (const item of [settings, accounts, funds, periods, currencies, fundMappings, givingMappings, closeRuns]) {
             if (item.error) throw item.error;
         }
 
@@ -519,6 +623,7 @@
         state.periods = periods.data || [];
         state.currencies = currencies.data || [];
         state.fundMappings = fundMappings.data || [];
+        state.givingMappings = givingMappings.data || [];
         state.closeRuns = closeRuns.data || [];
         state.closeJournalStatuses = {};
 
@@ -630,6 +735,57 @@
                 });
                 if (result.error) throw result.error;
                 successMessage = 'Journal approval threshold updated and recorded in the accounting audit log.';
+            } else if (action === 'giving-mapping') {
+                if (!can('accounting.settings.manage') || !can('accounting.settings.read')) {
+                    throw new Error('You do not have permission to configure giving-category accounting mappings.');
+                }
+                if (!can('accounting.accounts.read') || !can('accounting.funds.read')) {
+                    throw new Error('Your Finance permissions must include account and fund read access to configure a giving mapping.');
+                }
+                const category = String(form.dataset.givingCategory || '').trim();
+                const incomeAccountId = String(values.get('income_account_id') || '');
+                const clearingAccountId = String(values.get('clearing_account_id') || '');
+                const fundId = String(values.get('fund_id') || '');
+                const mapping = state.givingMappings.find((item) => item.giving_category === category);
+                if (!GIVING_CATEGORIES.includes(category) || !incomeAccountId || !clearingAccountId || !fundId) {
+                    throw new Error('Choose a supported giving category, income account, clearing account and fund.');
+                }
+                const incomeAccount = state.accounts.find((account) =>
+                    account.id === incomeAccountId &&
+                    account.account_type === 'income' &&
+                    account.normal_balance === 'credit' &&
+                    account.allow_direct_posting === true &&
+                    account.is_active === true &&
+                    account.currency_code === state.settings?.functional_currency
+                );
+                const clearingAccount = state.accounts.find((account) =>
+                    account.id === clearingAccountId &&
+                    account.account_type === 'asset' &&
+                    account.normal_balance === 'debit' &&
+                    account.allow_direct_posting === true &&
+                    account.is_active === true &&
+                    account.currency_code === state.settings?.functional_currency
+                );
+                const fund = state.funds.find((item) => item.id === fundId && item.is_active === true);
+                if (!incomeAccount || !clearingAccount || !fund) {
+                    throw new Error('The selected income account, clearing account or fund is not active and valid for this church.');
+                }
+                const active = values.get('is_active') === 'on';
+                const description = (mapping ? 'Update' : 'Create') + ' the ' + category +
+                    ' mapping using ' + incomeAccount.account_name + ', ' + clearingAccount.account_name +
+                    ' and ' + fund.fund_name + (active ? ' and activate it' : ' and leave it inactive') + '?';
+                if (!window.confirm(description + ' This affects future accounting capture of verified donations in this category.')) return;
+                const result = await state.client.rpc('accounting_upsert_giving_category_mapping', {
+                    p_church_id: state.churchId,
+                    p_giving_category: category,
+                    p_income_account_id: incomeAccountId,
+                    p_clearing_account_id: clearingAccountId,
+                    p_fund_id: fundId,
+                    p_department_id: mapping?.department_id || null,
+                    p_is_active: active
+                });
+                if (result.error) throw result.error;
+                successMessage = 'Giving-category mapping saved and audited. Existing completed payments in review must be checked again using the same payment reference; do not create a second payment.';
             } else if (action === 'fund-mapping') {
                 if (!can('accounting.fiscal_year.configure')) throw new Error('You do not have permission to configure fund net-asset mappings.');
                 const fundId = String(form.dataset.fundId || '');
@@ -796,6 +952,7 @@
             else if (form.matches('[data-initialize-form]')) { event.preventDefault(); await runForm(form, 'initialize'); }
             else if (form.matches('[data-timezone-form]')) { event.preventDefault(); await runForm(form, 'timezone'); }
             else if (form.matches('[data-approval-threshold-form]')) { event.preventDefault(); await runForm(form, 'approval-threshold'); }
+            else if (form.matches('[data-giving-mapping-form]')) { event.preventDefault(); await runForm(form, 'giving-mapping'); }
             else if (form.matches('[data-fund-mapping-form]')) { event.preventDefault(); await runForm(form, 'fund-mapping'); }
             else if (form.matches('[data-fiscal-year-prepare-form]')) { event.preventDefault(); await runForm(form, 'prepare-fiscal-year'); }
         });
