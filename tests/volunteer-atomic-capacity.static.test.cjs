@@ -10,6 +10,7 @@ const volunteerPage = read('volunteer.html');
 const eventsPage = read('events.html');
 const adminPage = read('admin.html');
 const capabilityApi = read('api/pesapal-event-ticket-capabilities.js');
+const volunteerCapabilityApi = read('api/volunteer-capabilities.js');
 
 test('volunteer metadata adds ministry role and timezone-aware serving start', () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer'/i);
@@ -72,4 +73,17 @@ test('paid ticket UI follows the Preview server capability, not a stale hostname
   assert.match(capabilityApi, /EVENT_TICKET_ACCOUNTING_READY === 'true'/);
   assert.match(eventsPage, /fetch\('\/api\/pesapal-event-ticket-capabilities'/);
   assert.doesNotMatch(eventsPage, /believersmeet-app-git-staging-adoniakasango-3522s-projects\.vercel\.app/);
+});
+
+test('volunteer feature stays compatible and read-only until the Preview migration is enabled', () => {
+  assert.match(volunteerCapabilityApi, /VERCEL_ENV[\s\S]*preview/i);
+  assert.match(volunteerCapabilityApi, /VOLUNTEER_ATOMIC_SIGNUP_ENABLED === 'true'/);
+  assert.match(volunteerPage, /fetch\('\/api\/volunteer-capabilities'/);
+  assert.match(volunteerPage, /const rosterColumns = volunteerAtomicSignupEnabled/);
+  assert.match(volunteerPage, /if \(!volunteerAtomicSignupEnabled\)/);
+  assert.match(eventsPage, /fetch\('\/api\/volunteer-capabilities'/);
+  assert.match(eventsPage, /const rosterColumns = VOLUNTEER_ATOMIC_SIGNUP_ENABLED/);
+  assert.match(eventsPage, /if \(!VOLUNTEER_ATOMIC_SIGNUP_ENABLED\)/);
+  assert.match(adminPage, /volunteerAtomicSignupEnabled\s*\?\s*'get_admin_volunteer_roster_v2'\s*:\s*'get_admin_volunteer_roster'/);
+  assert.match(adminPage, /if \(!\(await loadVolunteerAtomicCapability\(\)\)\)/);
 });

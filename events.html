@@ -1185,8 +1185,18 @@
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
     let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+    let VOLUNTEER_ATOMIC_SIGNUP_ENABLED = false;
     let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
+
+    async function loadVolunteerAtomicCapability() {
+        VOLUNTEER_ATOMIC_SIGNUP_ENABLED = false;
+        try {
+            const response = await fetch('/api/volunteer-capabilities', { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const result = await response.json().catch(() => ({}));
+            VOLUNTEER_ATOMIC_SIGNUP_ENABLED = response.ok && result?.atomic_signup_enabled === true;
+        } catch (error) { console.warn('[events] volunteer signup capability is unavailable:', error); }
+    }
 
     async function loadEventTicketCheckoutCapability() {
         EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
@@ -1292,6 +1302,7 @@
         }
 
         await loadEventTicketCheckoutCapability();
+        await loadVolunteerAtomicCapability();
         loadEvents();
         loadAdminEventsDropdown();
         initRealtimeSync();
@@ -2678,9 +2689,10 @@ async function handleCreateEvent(e) {
         const { data: { user } } = await window.sbClient.auth.getUser();
 
         // 1. Build query without fragile joins
+        const rosterColumns = VOLUNTEER_ATOMIC_SIGNUP_ENABLED ? 'id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id' : 'id, title, description, max_capacity, is_active, event_date, church_id';
         let query = window.sbClient
          .from('church_volunteer_roster')
-          .select('id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id');
+          .select(rosterColumns);
 
         // 2. Only apply church_id filter IF it is a valid non-empty string
         const targetChurchId = currentUserProfile?.church_id || window.currentChurchId || localStorage.getItem('church_id');
@@ -2777,7 +2789,9 @@ async function handleCreateEvent(e) {
               </div>
             </div>
             <div>
-              ${isUserSignedUp 
+              ${!VOLUNTEER_ATOMIC_SIGNUP_ENABLED
+                ? `<div class="flex items-center gap-2"><span class="text-xs font-bold text-slate-400 bg-slate-800 px-3 py-2 rounded-lg">${isUserSignedUp ? 'Already signed up' : 'Signup paused'}</span><button type="button" disabled class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">Preview validation in progress</button></div>`
+                : isUserSignedUp 
                 ? `<div class="d-flex gap-2 align-items-center flex items-center gap-2">
                      <span class="badge bg-success py-2 px-3 bg-emerald-600 text-white text-xs font-bold rounded-lg flex items-center gap-1"><i class="bi bi-check-circle-fill fas fa-check-circle me-1"></i> Signed Up</span>
                      <button class="btn btn-sm btn-outline-danger px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 rounded-lg text-xs font-bold transition" onclick="cancelVolunteerSignup('${slot.id}', '${escapeHtml(slot.title || '').replace(/'/g, "\\'")}')">Opt Out</button>
@@ -2796,6 +2810,7 @@ async function handleCreateEvent(e) {
 
     // Signup and cancellation are guarded by atomic database RPCs.
     async function cancelVolunteerSignup(slotId, slotTitle) {
+      if (!VOLUNTEER_ATOMIC_SIGNUP_ENABLED) { showSuccessToast('Volunteer signup changes are temporarily paused while the Preview database is validated.', true); return; }
       if (!confirm('Are you sure you want to opt out of "' + (slotTitle || 'this slot') + '"?')) return;
       try {
         const { data, error } = await window.sbClient.rpc('cancel_my_volunteer_signup', { p_slot_id: slotId });
@@ -2810,6 +2825,7 @@ async function handleCreateEvent(e) {
     }
 
     window.signUpForVolunteerSlot = async function(slotId, slotTitle, btnElement) {
+      if (!VOLUNTEER_ATOMIC_SIGNUP_ENABLED) { showSuccessToast('Volunteer signups are temporarily paused while the Preview database is validated.', true); return; }
       const originalText = btnElement?.textContent || 'Sign Up to Serve';
       if (btnElement) { btnElement.disabled = true; btnElement.textContent = 'Confirming place...'; }
       try {

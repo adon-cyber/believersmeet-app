@@ -371,6 +371,7 @@ document.addEventListener('keydown', function (event) {
                         <button id="roster-create-btn" type="submit" class="w-full py-3 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] transition-all shadow-lg shadow-blue-500/20 border border-blue-400/20 flex items-center justify-center space-x-2 text-sm">
                             <span><i class="fas fa-plus-circle mr-1"></i> Create Slot</span>
                         </button>
+                        <p id="volunteer-atomic-feature-status" class="text-xs text-amber-300 mt-2" role="status" aria-live="polite">Checking whether atomic volunteer signup is enabled...</p>
                     </form>
                 </div>
 
@@ -1008,6 +1009,26 @@ document.addEventListener('keydown', function (event) {
         let currentUserProfile = null;
         let isSuperAdmin = false;
         let activeDashboardChurchId = null;
+        let volunteerAtomicSignupEnabled = false;
+        let volunteerAtomicCapabilityLoaded = false;
+        async function loadVolunteerAtomicCapability() {
+            if (volunteerAtomicCapabilityLoaded) return volunteerAtomicSignupEnabled;
+            volunteerAtomicCapabilityLoaded = true;
+            volunteerAtomicSignupEnabled = false;
+            try {
+                const response = await fetch('/api/volunteer-capabilities', { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const result = await response.json().catch(() => ({}));
+                volunteerAtomicSignupEnabled = response.ok && result?.atomic_signup_enabled === true;
+            } catch (error) { console.warn('[admin] volunteer signup capability is unavailable:', error); }
+            const createButton = document.getElementById('roster-create-btn');
+            const status = document.getElementById('volunteer-atomic-feature-status');
+            if (createButton) { createButton.disabled = !volunteerAtomicSignupEnabled; createButton.title = volunteerAtomicSignupEnabled ? '' : 'Available after the isolated Preview database migration is validated.'; }
+            if (status) {
+                status.textContent = volunteerAtomicSignupEnabled ? 'Atomic signup and time-aware serving slots are enabled in this environment.' : 'Serving opportunities remain viewable, but creating or changing slots is paused until the isolated Preview database migration is validated.';
+                status.className = volunteerAtomicSignupEnabled ? 'text-xs text-emerald-300' : 'text-xs text-amber-300';
+            }
+            return volunteerAtomicSignupEnabled;
+        }
 
                 async function loadAdminEventRegistrationsSection() {
             const eventsSelectorContainer =
@@ -3743,6 +3764,7 @@ try {
             }
         }
         async function loadAdminRosterSlots() {
+            await loadVolunteerAtomicCapability();
             const container = document.getElementById('admin-roster-container');
             if (!container) return;
 
@@ -3760,10 +3782,9 @@ if (!isSuperAdmin && !adminChurchId) {
         </div>`;
     return;
 }
+                const rosterRpcName = volunteerAtomicSignupEnabled ? 'get_admin_volunteer_roster_v2' : 'get_admin_volunteer_roster';
                 const { data: rosterData, error: rosterError } =
-                    await window.sbClient.rpc('get_admin_volunteer_roster_v2', {
-                        p_church_id: adminChurchId
-                    });
+                    await window.sbClient.rpc(rosterRpcName, { p_church_id: adminChurchId });
 
                 if (rosterError) throw rosterError;
 
@@ -3849,6 +3870,11 @@ if (!isSuperAdmin && !adminChurchId) {
         }
 
         async function deleteRosterSlot(slotId) {
+            if (!(await loadVolunteerAtomicCapability())) {
+                if (typeof showNotification === 'function') showNotification('Volunteer slot changes are paused until the isolated Preview database migration is validated.', 'warning');
+                else alert('Volunteer slot changes are paused until the isolated Preview database migration is validated.');
+                return;
+            }
             if (!confirm("Are you sure you want to delete this volunteer serving slot?")) {
                 return;
             }
@@ -3875,6 +3901,11 @@ if (!isSuperAdmin && !adminChurchId) {
 
         document.getElementById('roster-create-form')?.addEventListener('submit', async function(e) {
             if (e) e.preventDefault();
+            if (!(await loadVolunteerAtomicCapability())) {
+                if (typeof showNotification === 'function') showNotification('Volunteer slot creation is paused until the isolated Preview database migration is validated.', 'warning');
+                else alert('Volunteer slot creation is paused until the isolated Preview database migration is validated.');
+                return;
+            }
             const titleInput = document.getElementById('roster-title-input');
             const dateInput = document.getElementById('slot-date');
             const descInput = document.getElementById('roster-description-input');

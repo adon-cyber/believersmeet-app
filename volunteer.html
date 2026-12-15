@@ -95,6 +95,16 @@
         let currentUser = null;
         let allSlots = [];
         let currentRoleFilter = 'all';
+        let volunteerAtomicSignupEnabled = false;
+        async function loadVolunteerAtomicCapability() {
+            volunteerAtomicSignupEnabled = false;
+            try {
+                const response = await fetch('/api/volunteer-capabilities', { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const result = await response.json().catch(() => ({}));
+                volunteerAtomicSignupEnabled = response.ok && result?.atomic_signup_enabled === true;
+            } catch (error) { console.warn('[volunteer] atomic signup capability is unavailable:', error); }
+            return volunteerAtomicSignupEnabled;
+        }
 
         async function initPage() {
             let attempts = 0;
@@ -113,8 +123,8 @@
                 return;
             }
             currentUser = user;
-
-            loadVolunteerSlots();
+            await loadVolunteerAtomicCapability();
+            await loadVolunteerSlots();
         }
 
         async function loadVolunteerSlots() {
@@ -126,9 +136,10 @@
             try {
                 console.log('🚨 FORCING RAW FETCH FROM volunteer_roster...');
                 
+                const rosterColumns = volunteerAtomicSignupEnabled ? 'id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active' : 'id, title, description, event_date, church_id, max_capacity, is_active';
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
-                    .select('id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active');
+                    .select(rosterColumns);
 
                 if (rosterError) throw rosterError;
 
@@ -270,7 +281,10 @@
                 let badgeHtml = '';
                 let buttonHtml = '';
 
-                if (isSignedUpByMe) {
+                if (!volunteerAtomicSignupEnabled) {
+                    badgeHtml = isSignedUpByMe ? '<span class="text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">You Signed Up</span>' : '<span class="text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-700/50 border border-slate-600 px-3 py-1 rounded-full">Signup paused</span>';
+                    buttonHtml = '<button type="button" disabled class="w-full py-3 px-4 rounded-xl font-semibold text-slate-400 bg-slate-800/70 cursor-not-allowed border border-slate-700 text-sm">Volunteer signup temporarily paused during Preview validation</button>';
+                } else if (isSignedUpByMe) {
                     badgeHtml = `<span class="text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full"><i class="fas fa-check-circle mr-1"></i> You Signed Up</span>`;
                     buttonHtml = `
                         <button onclick="cancelOrChangeShift('${slot.id}', '${escapeHTML(slot.title).replace(/'/g, "\\'")}')" class="w-full py-3 px-4 rounded-xl font-semibold text-red-300 bg-red-950/40 hover:bg-red-900/50 active:scale-[0.99] transition-all shadow-lg border border-red-800/40 flex items-center justify-center space-x-2 text-sm">
@@ -387,6 +401,7 @@ async function renderVolunteerSlotsWithState(slots, container) {
 }
 
         async function handleVolunteerSignup(slotId, slotTitle, btnElement) {
+            if (!volunteerAtomicSignupEnabled) { alert('Volunteer signups are temporarily paused while the Preview database is being validated.'); return; }
             const originalText = btnElement?.textContent || 'Sign Up to Serve';
             if (btnElement) { btnElement.disabled = true; btnElement.textContent = 'Confirming place...'; }
             try {
@@ -423,6 +438,7 @@ async function renderVolunteerSlotsWithState(slots, container) {
         }
 
         async function cancelOrChangeShift(slotId, slotTitle) {
+            if (!volunteerAtomicSignupEnabled) { alert('Volunteer signup changes are temporarily paused while the Preview database is being validated.'); return; }
             if (!confirm('Do you want to cancel your signup for "' + (slotTitle || 'this slot') + '"? This will free the place for another volunteer.')) return;
             try {
                 const db = window.sbClient || window.supabaseClient || window.supabase;
