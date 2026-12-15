@@ -51,6 +51,7 @@ test('public Giving keeps the workspace sidebar hidden until a signed-in member 
 
     assert.ok(giving.includes('#navbar { display: none !important; }'));
     assert.ok(giving.includes('html.bm-giving-authenticated:not(.bm-public-donor-mode) #navbar'));
+    assert.ok(giving.includes("if (loggedInUser && !document.documentElement.classList.contains('bm-public-donor-mode'))"));
     assert.ok(giving.includes("document.documentElement.classList.add('bm-giving-authenticated')"));
 });
 
