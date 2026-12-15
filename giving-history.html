@@ -683,6 +683,18 @@
                         throw new Error('The payment verification service returned an unreadable response.');
                     }
 
+                    if (
+                        result.payment_review_required === true &&
+                        result.provider_status === 'INVALID'
+                    ) {
+                        showNotice(
+                            result.error || 'Pesapal returned an INVALID status. This payment has not been marked as failed. Do not pay again; contact your church finance team for provider review.',
+                            'warning'
+                        );
+                        await loadHistory();
+                        return;
+                    }
+
                     const accountingPending = response.status === 503 &&
                         result.verified === true &&
                         result.payment_status_saved === true;

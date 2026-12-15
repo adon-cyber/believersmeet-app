@@ -80,20 +80,49 @@ async function readPesapalJson(response, label, allowPending = false) {
     return payload;
 }
 
-async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
-        method: 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            consumer_key: consumerKey,
-            consumer_secret: consumerSecret
-        })
-    });
+async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = false, timeoutMs = 18000) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    const data = await readPesapalJson(response, 'Pesapal authentication');
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        return await readPesapalJson(response, label, allowPending);
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(
+                `${label} timed out. No donation payment status was changed; check this same payment again shortly. Do not submit another payment.`
+            );
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
+async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
+    const data = await fetchPesapalJsonWithTimeout(
+        `${baseUrl}/api/Auth/RequestToken`,
+        {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                consumer_key: consumerKey,
+                consumer_secret: consumerSecret
+            })
+        },
+        'Pesapal authentication',
+        false,
+        12000
+    );
 
     if (!data.token) {
         throw new Error('Pesapal authentication did not return an access token.');
@@ -253,44 +282,67 @@ export default async function handler(req, res) {
         statusUrl.searchParams.set('orderTrackingId', orderTrackingId);
 
         diagnosticStage = 'pesapal_status_request';
-        const statusResponse = await fetch(statusUrl.toString(), {
-            method: 'GET',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`
-            }
-        });
-
-        diagnosticStage = 'pesapal_status_response';
-        const statusData = await readPesapalJson(
-            statusResponse,
+        diagnosticStage = 'pesapal_status_request';
+        const statusData = await fetchPesapalJsonWithTimeout(
+            statusUrl.toString(),
+            {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                }
+            },
             'Pesapal transaction status',
-            true
+            true,
+            18000
         );
 
+        diagnosticStage = 'pesapal_status_response';
+
         if (statusData.__pesapalPendingPayment === true) {
-            const savedStatus = String(transaction.status || 'PENDING').toUpperCase();
+            // The original transaction snapshot may be stale because an IPN can
+            // complete or reverse the donation while this Pesapal request is in flight.
+            const { data: latestTransaction, error: latestTransactionError } = await supabaseAdmin
+                .from('transactions')
+                .select('status, merchant_reference, pesapal_tracking_id, amount, currency')
+                .eq('id', transaction.id)
+                .maybeSingle();
+
+            if (
+                latestTransactionError ||
+                !latestTransaction ||
+                latestTransaction.merchant_reference !== merchantReference ||
+                (latestTransaction.pesapal_tracking_id &&
+                    latestTransaction.pesapal_tracking_id !== orderTrackingId)
+            ) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'The latest donation payment record could not be matched safely. Do not pay again; contact your church finance team.'
+                });
+            }
+
+            const savedStatus = String(latestTransaction.status || 'PENDING').toUpperCase();
             const safeSavedStatus = ['COMPLETED', 'FAILED', 'REVERSED'].includes(savedStatus)
                 ? savedStatus
                 : 'PENDING';
-            const transactionCurrency = String(transaction.currency || 'UGX').toUpperCase();
+            const transactionCurrency = String(latestTransaction.currency || 'UGX').toUpperCase();
 
             // Do not change the transaction when Pesapal has not confirmed a
-            // final status. Preserve any status already recorded by an earlier
-            // verified callback or IPN.
+            // final status. Return the latest database state, not the snapshot
+            // read before the provider request.
             return res.status(202).json({
                 success: true,
                 verified: safeSavedStatus !== 'PENDING',
                 pending: safeSavedStatus === 'PENDING',
                 status: safeSavedStatus,
-                merchant_reference: transaction.merchant_reference,
+                merchant_reference: latestTransaction.merchant_reference,
                 order_tracking_id: orderTrackingId,
-                amount: Number(transaction.amount),
+                amount: Number(latestTransaction.amount),
                 currency: transactionCurrency,
                 message: safeSavedStatus === 'PENDING'
                     ? 'Pesapal is still processing this payment. Do not submit another payment for the same donation. Check the status again shortly or contact your church finance team.'
-                    : 'Pesapal returned a pending response, so the previously verified payment status has been preserved. Contact your church finance team if the displayed status needs review.'
+                    : 'Pesapal returned a pending response, but the latest saved payment status has been preserved. Contact your church finance team if the displayed status needs review.'
             });
         }
 
@@ -422,18 +474,26 @@ export default async function handler(req, res) {
         }
 
         diagnosticStage = 'transaction_status_update';
-        const { data: updatedTransaction, error: updateError } =
-            await supabaseAdmin
-                .from('transactions')
-                .update({
-                    status: nextStatus,
-                    pesapal_tracking_id: orderTrackingId,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', transaction.id)
-                .eq('status', transaction.status)
-                .select('id')
-                .maybeSingle();
+        let transactionUpdate = supabaseAdmin
+            .from('transactions')
+            .update({
+                status: nextStatus,
+                pesapal_tracking_id: orderTrackingId,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', transaction.id)
+            .eq('status', transaction.status);
+
+        // Preserve the original tracking-ID snapshot as part of the compare-and-set.
+        // This prevents two concurrent verifiers from attaching different provider IDs
+        // when checkout could not persist the first response.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', orderTrackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
+            .select('id')
+            .maybeSingle();
 
         if (updateError || !updatedTransaction) {
             console.error(
@@ -504,15 +564,24 @@ export default async function handler(req, res) {
         });
 
     } catch (error) {
+        const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT';
         console.error('Pesapal verification error:', {
             stage: diagnosticStage,
+            code: providerTimedOut ? 'PESAPAL_TIMEOUT' : undefined,
             name: error?.name || 'Error',
-            message: error?.message || 'Unknown error'
+            message: providerTimedOut
+                ? 'Pesapal did not respond before the verification timeout.'
+                : (error?.message || 'Unknown error')
         });
 
-        return res.status(500).json({
+        return res.status(providerTimedOut ? 503 : 500).json({
             success: false,
-            error: 'Unable to verify this payment right now. Please try again shortly or contact your church.'
+            verified: false,
+            retryable: providerTimedOut,
+            payment_state_unchanged: providerTimedOut,
+            error: providerTimedOut
+                ? 'Pesapal is taking longer than expected to respond. BelieversMeet has not changed this donation payment status. Check this same payment again shortly. Do not submit another payment.'
+                : 'Unable to verify this payment right now. Please try again shortly or contact your church.'
         });
     }
 }

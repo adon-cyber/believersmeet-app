@@ -316,11 +316,41 @@ export default async function handler(req, res) {
         if (transaction.status === 'FAILED' && providerStatus === 'PENDING') nextStatus = 'FAILED';
 
         stage = 'transaction_status_update';
-        const { error: updateError } = await admin
+        let transactionUpdate = admin
             .from('transactions')
             .update({ status: nextStatus, pesapal_tracking_id: trackingId, updated_at: new Date().toISOString() })
-            .eq('id', transaction.id);
-        if (updateError) throw new Error('Verified payment status could not be saved.');
+            .eq('id', transaction.id)
+            .eq('status', transaction.status);
+
+        // Compare the tracking-ID snapshot too. If the initial checkout could not
+        // persist its provider response, only one concurrent verifier may attach
+        // the missing tracking ID to this transaction.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', trackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
+            .select('id')
+            .maybeSingle();
+
+        if (updateError) {
+            console.error('[event-ticket-verify] verified status could not be saved:', updateError.message);
+            return res.status(503).json({
+                success: false,
+                verified: true,
+                retryable: true,
+                error: 'Pesapal returned a verified status, but BelieversMeet could not save it yet. Check this same ticket payment again; do not submit another payment.'
+            });
+        }
+
+        if (!updatedTransaction) {
+            return res.status(409).json({
+                success: false,
+                verified: true,
+                retryable: true,
+                error: 'The ticket-payment status changed while this check was in progress. Check this same payment again; do not submit another payment.'
+            });
+        }
 
         let fulfillment = null;
         if (['COMPLETED', 'FAILED', 'REVERSED'].includes(nextStatus)) {

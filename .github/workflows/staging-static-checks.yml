@@ -1,23 +1,26 @@
-name: Staging JavaScript syntax
+name: Staging and Preview JavaScript regression checks
 
 on:
   push:
     branches:
       - staging
+      - 'staging-preview/**'
+      - 'preview/**'
   pull_request:
     branches:
       - staging
+      - 'staging-preview/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: staging-js-syntax-${{ github.ref }}
+  group: staging-preview-static-checks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  javascript-syntax:
-    name: javascript-syntax
+  javascript-and-regression:
+    name: JavaScript syntax and Node regression tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,5 +46,5 @@ jobs:
             node --check "${file}"
           done
 
-      - name: Run payment-status regression tests
+      - name: Run full Node regression suite
         run: node --test tests/*.test.cjs

@@ -4,6 +4,83 @@
 
 BEGIN;
 
+-- Remove permissive policies left by the original volunteer prototype.
+-- PostgreSQL combines permissive policies with OR, so retaining an older
+-- "everyone can read" policy would defeat the later scoped policies.
+DROP POLICY IF EXISTS "Allow everyone to read volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to insert volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to update volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow admins to delete volunteer_roster"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow users to sign up for open slots"
+    ON public.volunteer_roster;
+DROP POLICY IF EXISTS "Allow users to sign up and manage their volunteer slots"
+    ON public.volunteer_roster;
+
+DROP POLICY IF EXISTS "Allow everyone to read volunteer_signups"
+    ON public.volunteer_signups;
+DROP POLICY IF EXISTS "Allow authenticated users to insert their own signup"
+    ON public.volunteer_signups;
+DROP POLICY IF EXISTS "Allow users to delete their own signup or admins to delete any"
+    ON public.volunteer_signups;
+
+-- Enforce event visibility on the base table too. The public-safe view is
+-- not an authorization boundary by itself because clients also have column
+-- SELECT grants on volunteer_roster.
+DROP POLICY IF EXISTS volunteer_roster_anon_active_select
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_anon_active_select
+ON public.volunteer_roster
+FOR SELECT TO anon
+USING (
+    church_id IS NOT NULL
+    AND is_active IS TRUE
+    AND public.is_approved_public_church(church_id)
+    AND (event_id IS NULL OR public.can_view_event(event_id))
+);
+
+DROP POLICY IF EXISTS volunteer_roster_authenticated_select
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_authenticated_select
+ON public.volunteer_roster
+FOR SELECT TO authenticated
+USING (
+    church_id IS NOT NULL
+    AND (
+        (
+            is_active IS TRUE
+            AND public.is_approved_public_church(church_id)
+            AND (event_id IS NULL OR public.can_view_event(event_id))
+        )
+        OR public.can_manage_church_content(church_id)
+    )
+);
+
+-- Event-linked serving slots must belong to the church that manages the event.
+-- General church serving slots (event_id IS NULL) remain supported.
+DROP POLICY IF EXISTS volunteer_roster_manager_insert
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_manager_insert
+ON public.volunteer_roster
+FOR INSERT TO authenticated
+WITH CHECK (
+    church_id IS NOT NULL
+    AND public.can_manage_church_content(church_id)
+    AND (
+        event_id IS NULL
+        OR EXISTS (
+            SELECT 1
+            FROM public.events AS e
+            WHERE e.id = volunteer_roster.event_id
+              AND COALESCE(e.church_id, e.host_church_id) = volunteer_roster.church_id
+              AND public.can_manage_event(e.id)
+        )
+    )
+);
+
 ALTER TABLE public.volunteer_roster
     ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer',
     ADD COLUMN IF NOT EXISTS starts_at timestamptz;
@@ -47,12 +124,14 @@ SELECT
     max_capacity,
     is_active,
     role,
-    starts_at
-FROM public.volunteer_roster;
+    starts_at,
+    event_id
+FROM public.volunteer_roster
+WHERE event_id IS NULL OR public.can_view_event(event_id);
 
-GRANT SELECT (role, starts_at)
+GRANT SELECT (role, starts_at, event_id)
     ON TABLE public.volunteer_roster TO anon, authenticated;
-GRANT INSERT (role, starts_at)
+GRANT INSERT (role, starts_at, event_id)
     ON TABLE public.volunteer_roster TO authenticated;
 
 -- Browser clients must not bypass the capacity lock by inserting directly.
@@ -71,6 +150,49 @@ DROP POLICY IF EXISTS volunteer_signups_own_delete
     ON public.volunteer_signups;
 REVOKE DELETE ON TABLE public.volunteer_signups
     FROM PUBLIC, anon, authenticated;
+
+-- Count-only summaries obey the same event visibility rule as the roster.
+CREATE OR REPLACE FUNCTION public.get_volunteer_slot_summaries(
+    p_slot_ids uuid[]
+)
+RETURNS TABLE (
+    slot_id uuid,
+    signup_count bigint,
+    is_signed_up_by_me boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        r.id,
+        COUNT(s.id),
+        COALESCE(BOOL_OR(s.user_id = auth.uid()), FALSE)
+    FROM public.volunteer_roster AS r
+    LEFT JOIN public.volunteer_signups AS s
+        ON s.slot_id = r.id
+    WHERE auth.uid() IS NOT NULL
+      AND EXISTS (
+          SELECT 1
+          FROM public.profiles AS p
+          WHERE p.id = auth.uid()
+            AND p.status = 'active'
+            AND COALESCE(p.is_blocked, false) = false
+      )
+      AND r.id = ANY(COALESCE(p_slot_ids, ARRAY[]::uuid[]))
+      AND r.is_active IS TRUE
+      AND r.church_id IS NOT NULL
+      AND public.is_approved_public_church(r.church_id)
+      AND (r.event_id IS NULL OR public.can_view_event(r.event_id))
+    GROUP BY r.id;
+$function$;
+
+ALTER FUNCTION public.get_volunteer_slot_summaries(uuid[]) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_volunteer_slot_summaries(uuid[])
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_volunteer_slot_summaries(uuid[])
+    TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot(
     p_slot_id uuid
@@ -136,6 +258,14 @@ BEGIN
     IF v_slot.is_active IS NOT TRUE THEN
         RAISE EXCEPTION 'This serving opportunity is no longer open.'
             USING ERRCODE = '55000';
+    END IF;
+
+    -- Event-scoped volunteer shifts follow the same visibility rule as their event.
+    -- An invite-only event's shifts cannot be claimed before the invited church accepts.
+    IF v_slot.event_id IS NOT NULL
+       AND NOT public.can_view_event(v_slot.event_id) THEN
+        RAISE EXCEPTION 'You are not authorised to volunteer for this event.'
+            USING ERRCODE = '42501';
     END IF;
 
     IF v_slot.church_id IS NULL

@@ -168,23 +168,29 @@ test('giving page persists a digest rather than raw donor details', () => {
 test('donation verifier uses conditional status updates to avoid stale overwrites', () => {
   const verify = read('api/pesapal-verify.js');
 
-  assert.match(
-    verify,
-    /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)\s*\.select\('id'\)\s*\.maybeSingle\(\)/
-  );
+  assert.match(verify, /let transactionUpdate = supabaseAdmin/);
+  assert.match(verify, /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)/);
+  assert.match(verify, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', orderTrackingId\)/);
+  assert.match(verify, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
+  assert.match(verify, /transactionUpdate[\s\S]*?\.select\('id'\)\s*\.maybeSingle\(\)/);
   assert.match(verify, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(verify, /payment status changed during verification/);
+  assert.match(verify, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', orderTrackingId\)/);
+  assert.match(verify, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
 });
 
 test('shared Pesapal IPN uses conditional status updates and requests retry on concurrent changes', () => {
   const ipn = read('api/pesapal-ipn.js');
 
-  assert.match(
-    ipn,
-    /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)\s*\.select\('id'\)\s*\.maybeSingle\(\)/
-  );
+  assert.match(ipn, /let transactionUpdate = supabase/);
+  assert.match(ipn, /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)/);
+  assert.match(ipn, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(ipn, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
+  assert.match(ipn, /transactionUpdate[\s\S]*?\.select\('id'\)\s*\.maybeSingle\(\)/);
   assert.match(ipn, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(ipn, /notification retry is required/);
+  assert.match(ipn, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(ipn, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
 });
 
 
@@ -322,4 +328,58 @@ test('submitted redirect reuse requires the same tracking ID recorded on the tra
   assert.match(terminalGuard, /'state', 'TERMINAL'/);
   assert.match(submittedBranch, /'state', 'VERIFY'/);
   assert.match(submittedBranch, /'state', 'PENDING'/);
+});
+
+
+test('donation Pending Payment response reloads the latest saved transaction before reporting status', () => {
+  const verify = read('api/pesapal-verify.js');
+  const pending = verify.indexOf("if (statusData.__pesapalPendingPayment === true)");
+  const nextStatusBlock = verify.indexOf("const savedStatus = String(latestTransaction.status", pending);
+  const latestRead = verify.indexOf(".from('transactions')", pending);
+  const returnBlock = verify.indexOf("return res.status(202).json({", pending);
+  assert.ok(pending >= 0 && latestRead > pending && nextStatusBlock > latestRead && returnBlock > nextStatusBlock);
+  const branch = verify.slice(pending, returnBlock);
+  assert.match(branch, /\.eq\('id', transaction\.id\)\s*\.maybeSingle\(\)/);
+  assert.match(branch, /latestTransaction\.merchant_reference !== merchantReference/);
+  assert.match(branch, /latestTransaction\.pesapal_tracking_id !== orderTrackingId/);
+  assert.match(branch, /latestTransaction\.status/);
+  assert.doesNotMatch(branch, /transaction\.status/);
+});
+
+
+test('donation verification bounds Pesapal authentication and status calls without changing payment state on timeout', () => {
+  const verify = read('api/pesapal-verify.js');
+  assert.match(verify, /async function fetchPesapalJsonWithTimeout/);
+  assert.match(verify, /new AbortController\(\)/);
+  assert.match(verify, /controller\.signal/);
+  assert.match(verify, /finally\s*\{\s*clearTimeout\(timeoutId\)/);
+  assert.match(verify, /'Pesapal authentication',\s*false,\s*12000/);
+  assert.match(verify, /'Pesapal transaction status',\s*true,\s*18000/);
+
+  const timeoutCatch = verify.indexOf("const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT'");
+  assert.ok(timeoutCatch >= 0);
+  const catchBlock = verify.slice(timeoutCatch);
+  assert.match(catchBlock, /res\.status\(providerTimedOut \? 503 : 500\)/);
+  assert.match(catchBlock, /retryable: providerTimedOut/);
+  assert.match(catchBlock, /payment_state_unchanged: providerTimedOut/);
+  assert.match(catchBlock, /BelieversMeet has not changed this donation payment status/);
+  assert.match(catchBlock, /Do not submit another payment/);
+});
+
+
+test('shared Pesapal IPN bounds authentication and status requests and returns a retryable acknowledgement on timeout', () => {
+  const ipn = read('api/pesapal-ipn.js');
+
+  assert.ok(ipn.includes('async function fetchPesapalResponseWithTimeout('));
+  assert.ok(ipn.includes('new AbortController()'));
+  assert.ok(ipn.includes('setTimeout(() => controller.abort(), timeoutMs)'));
+  assert.ok(ipn.includes('const responseText = await response.text()'));
+  assert.ok(ipn.includes('finally {'));
+  assert.ok(ipn.includes('clearTimeout(timeoutId)'));
+  assert.ok(ipn.includes("'Pesapal authentication',\n        12000"));
+  assert.ok(ipn.includes("'Pesapal transaction verification',\n            18000"));
+  assert.ok(ipn.includes("timeoutError.code = 'PESAPAL_TIMEOUT'"));
+  assert.ok(ipn.includes('No payment status was changed; Pesapal should retry this notification.'));
+  assert.ok(ipn.includes("return res.status(500).json"));
+  assert.ok(ipn.includes("const payment = await readJson(statusResponse, 'Pesapal transaction verification', true)"));
 });

@@ -36,8 +36,35 @@ async function readJson(response, label, allowPending = false) {
     return data;
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Keep the timeout active through body consumption as well as headers.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out. No payment status was changed; Pesapal should retry this notification.`);
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function getPesapalToken(key, secret, baseUrl) {
-    const response = await fetch(
+    const response = await fetchPesapalResponseWithTimeout(
         `${baseUrl}/api/Auth/RequestToken`,
         {
             method: 'POST',
@@ -49,9 +76,10 @@ async function getPesapalToken(key, secret, baseUrl) {
                 consumer_key: key,
                 consumer_secret: secret
             })
-        }
+        },
+        'Pesapal authentication',
+        12000
     );
-
     const data = await readJson(response, 'Pesapal authentication');
 
     if (!data.token) {
@@ -254,20 +282,20 @@ export default async function handler(req, res) {
         );
         statusUrl.searchParams.set('orderTrackingId', trackingId);
 
-        const statusResponse = await fetch(statusUrl.toString(), {
-            method: 'GET',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`
-            }
-        });
-
-        const payment = await readJson(
-            statusResponse,
+        const statusResponse = await fetchPesapalResponseWithTimeout(
+            statusUrl.toString(),
+            {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                }
+            },
             'Pesapal transaction verification',
-            true
+            18000
         );
+        const payment = await readJson(statusResponse, 'Pesapal transaction verification', true);
 
         // A verified provider Pending Payment response is not a failure for
         // either donations or event tickets. Acknowledge the notification but
@@ -374,18 +402,26 @@ export default async function handler(req, res) {
             mappedStatus: verifiedStatus,
             savedStatus: nextStatus
         });
-        const { data: updatedTransaction, error: updateError } =
-            await supabase
-                .from('transactions')
-                .update({
-                    status: nextStatus,
-                    pesapal_tracking_id: trackingId,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', transaction.id)
-                .eq('status', transaction.status)
-                .select('id')
-                .maybeSingle();
+        let transactionUpdate = supabase
+            .from('transactions')
+            .update({
+                status: nextStatus,
+                pesapal_tracking_id: trackingId,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', transaction.id)
+            .eq('status', transaction.status);
+
+        // Match the original tracking-ID snapshot too. For donation IPNs this
+        // safely links a missing ID once; event-ticket IPNs already require the
+        // exact tracking ID to have been persisted by checkout.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', trackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
+            .select('id')
+            .maybeSingle();
 
         if (updateError || !updatedTransaction) {
             console.error(

@@ -82,3 +82,20 @@ test('a timed-out Pesapal response happens before any transaction update or fulf
   assert.ok(transactionUpdate > statusRequest, 'transaction update must happen only after a provider response');
   assert.ok(fulfillment > statusRequest, 'ticket fulfilment must happen only after a provider response');
 });
+
+
+test('event-ticket verification uses a conditional status update before accounting and fulfillment', () => {
+  const api = read('api/pesapal-event-ticket-verify.js');
+  const updateStart = api.indexOf('let transactionUpdate = admin');
+  const updateEnd = api.indexOf('let fulfillment = null', updateStart);
+  assert.ok(updateStart >= 0 && updateEnd > updateStart);
+  const updateBlock = api.slice(updateStart, updateEnd);
+  assert.match(updateBlock, /\.eq\('id', transaction\.id\)\s*\.eq\('status', transaction\.status\)/);
+  assert.match(updateBlock, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(updateBlock, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
+  assert.match(updateBlock, /transactionUpdate[\s\S]*?\.select\('id'\)\s*\.maybeSingle\(\)/);
+  assert.match(updateBlock, /if \(updateError\)[\s\S]*res\.status\(503\)[\s\S]*retryable: true/);
+  assert.match(updateBlock, /if \(!updatedTransaction\)[\s\S]*res\.status\(409\)[\s\S]*retryable: true/);
+  assert.match(updateBlock, /do not submit another payment/i);
+  assert.ok(api.indexOf('accountAndFulfill(admin, transaction.id, nextStatus)') > updateEnd);
+});

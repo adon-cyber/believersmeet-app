@@ -91,6 +91,7 @@
 
     <script src="js/workspace-nav.js?v=20261211-church-owned-brand-v2"></script>
     <script src="js/notifications.js"></script>
+    <script src="js/volunteer-timezone.js"></script>
     <script>
         let currentUser = null;
         let allSlots = [];
@@ -136,7 +137,7 @@
             try {
                 console.log('🚨 FORCING RAW FETCH FROM volunteer_roster...');
                 
-                const rosterColumns = volunteerAtomicSignupEnabled ? 'id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active' : 'id, title, description, event_date, church_id, max_capacity, is_active';
+                const rosterColumns = volunteerAtomicSignupEnabled ? 'id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active, timezone_name' : 'id, title, description, event_date, church_id, max_capacity, is_active';
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
                     .select(rosterColumns);
@@ -183,53 +184,6 @@
             }
         }
 
-        // Attach to window so we can trigger it manually from console if needed
-        window.forceLoadVolunteerSlots = async function() {
-          const container = document.getElementById('volunteer-slots-list') || 
-                            document.getElementById('volunteer-slots-container') ||
-                            document.getElementById('public-volunteer-slots') ||
-                            document.querySelector('.card-body');
-          
-          if (!container) {
-            console.error('🚨 CRITICAL UI ERROR: Could not find HTML container for volunteer slots!');
-            return;
-          }
-
-          container.innerHTML = '<div class="alert alert-warning text-dark">Attempting to force-load database slots...</div>';
-
-          try {
-            console.log('🚨 FORCING RAW FETCH FROM volunteer_roster...');
-            
-            const { data: slots, error } = await window.sbClient
-    .from('church_volunteer_roster')
-    .select('id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active');
-            if (error) throw error;
-
-            if (!slots || slots.length === 0) {
-              container.innerHTML = '<div class="alert alert-danger border border-danger text-dark">Query worked, but 0 slots were returned from the database.</div>';
-              return;
-            }
-
-            let html = '<div class="row g-2">';
-            slots.forEach(slot => {
-              html += `
-                <div class="col-12 p-3 mb-2 bg-dark border border-warning text-white rounded">
-                  <h5 class="text-warning">🛠️ DB ENTRY: ${slot.title || 'Untitled'}</h5>
-                  <p class="small mb-1">ID: ${slot.id}</p>
-                  <p class="small mb-2">Church ID: ${slot.church_id || 'NULL'} | Cap: ${slot.max_capacity}</p>
-                  <button class="btn btn-warning w-100 text-dark fw-bold">Test Button</button>
-                </div>
-              `;
-            });
-            html += '</div>';
-            container.innerHTML = html;
-
-          } catch (err) {
-            console.error('🚨 FORCE FETCH CRASHED:', err);
-            container.innerHTML = `<div class="alert alert-danger text-dark">Fetch crashed: ${err.message}</div>`;
-          }
-        };
-
         function filterRole(role) {
             currentRoleFilter = role;
             // Update button styles
@@ -266,10 +220,14 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateValue = slot.starts_at || slot.event_date;
-                const dateObj = dateValue ? new Date(dateValue) : null;
-                const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Date to be announced';
-                const timeStr = slot.starts_at && dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time to be confirmed';
+                const schedule = window.BelieversMeetVolunteerTime?.formatSchedule(slot) || {
+                    dateLabel: 'Date to be announced',
+                    timeLabel: 'Time to be confirmed',
+                    timezoneLabel: 'Church timezone not configured'
+                };
+                const dateStr = schedule.dateLabel;
+                const timeStr = schedule.timeLabel;
+                const timezoneStr = schedule.timezoneLabel;
 
                 const roleName = slot.role || 'General Volunteer';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
@@ -336,10 +294,12 @@
 
                             ${signupsListHtml}
 
-                            <div class="text-xs font-medium text-blue-400 flex items-center gap-2 pt-1">
+                            <div class="text-xs font-medium text-blue-400 flex flex-wrap items-center gap-2 pt-1">
                                 <span><i class="far fa-calendar-alt"></i> ${escapeHTML(dateStr)}</span>
                                 <span>•</span>
                                 <span><i class="far fa-clock"></i> ${escapeHTML(timeStr)}</span>
+                                <span>•</span>
+                                <span class="text-slate-400">${escapeHTML(timezoneStr)}</span>
                             </div>
                         </div>
                         ${buttonHtml}
