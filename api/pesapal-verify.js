@@ -422,18 +422,26 @@ export default async function handler(req, res) {
         }
 
         diagnosticStage = 'transaction_status_update';
-        const { data: updatedTransaction, error: updateError } =
-            await supabaseAdmin
-                .from('transactions')
-                .update({
-                    status: nextStatus,
-                    pesapal_tracking_id: orderTrackingId,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', transaction.id)
-                .eq('status', transaction.status)
-                .select('id')
-                .maybeSingle();
+        let transactionUpdate = supabaseAdmin
+            .from('transactions')
+            .update({
+                status: nextStatus,
+                pesapal_tracking_id: orderTrackingId,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', transaction.id)
+            .eq('status', transaction.status);
+
+        // Preserve the original tracking-ID snapshot as part of the compare-and-set.
+        // This prevents two concurrent verifiers from attaching different provider IDs
+        // when checkout could not persist the first response.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', orderTrackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
+            .select('id')
+            .maybeSingle();
 
         if (updateError || !updatedTransaction) {
             console.error(
