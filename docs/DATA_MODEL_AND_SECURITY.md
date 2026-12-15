@@ -124,3 +124,22 @@ No penetration test or comprehensive independent security certification is claim
 ## 12. Detailed database and permission references
 
 Use DATABASE_DICTIONARY.md for the 142-table live Staging catalogue, RPC_CATALOG.md for SQL function signatures/grants, and ROLE_PERMISSION_MATRIX.md for financial role definitions and permission keys. The live catalogue found 52 RLS-enabled tables without explicit policies (29 public and 23 private); the read-only privilege check found no direct anon/authenticated table grants on those tables. This is an audit observation, not blanket permission to add policies. Review service-role, views, Storage and SECURITY DEFINER access paths separately.
+
+
+## 13. Giving History donor row access — Staging finding and proposed correction
+
+**Observed in live Staging on 15 December 2026:** `public.transactions` has RLS enabled and the browser-facing `authenticated` role has SELECT privileges on the fields used by Giving History. Its only SELECT policy is `transactions_church_admin_read`, which calls `public.can_church_admin_view_transactions(church_id)`. That helper accepts an active, unblocked Church Admin associated with the same approved church as the transaction.
+
+The signed-in `giving-history.html` page instead queries `public.transactions` and filters by the authenticated user's `user_id`. The live policy therefore blocks ordinary donors from reading their own transaction rows. This is an authorization mismatch between the page and the current database policy.
+
+Draft PR [#43](https://github.com/adon-cyber/believersmeet-app/pull/43) proposes an additive permissive SELECT policy for `authenticated`:
+
+`user_id = (SELECT auth.uid())`
+
+The existing Church Admin policy remains in place. The proposal does not change table grants, add write access, expose NULL-owner guest transactions, or add cross-church Super Admin visibility. It does not alter Pesapal or accounting processing. Its migration is source-only and has **not** been applied to Staging.
+
+The older `public.donations` table is not the active Pesapal path: live Staging has no policies or direct browser privileges on that table, while the current checkout, verification, IPN and Giving History flows use `public.transactions`. Do not recreate legacy donation policies to solve this page's issue.
+
+The old `public.worship_songs` table has broad legacy policy predicates, but direct browser table privileges are absent and the `music-uploads` Storage bucket is absent. Treat this as a dormant legacy surface; any reactivation needs new scoped authorization and Storage review.
+
+**Acceptance before applying PR #43:** test an ordinary signed-in donor reading their own rows and being denied another user's rows; verify a NULL-owner guest transaction is not returned; confirm the Church Admin policy is unchanged; and confirm there are no new anon/write grants. The current PR's Node regression suite passed 263/263 tests, but browser role testing and Preview acceptance remain pending.
