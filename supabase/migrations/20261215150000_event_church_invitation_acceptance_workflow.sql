@@ -95,9 +95,12 @@ ON CONFLICT (event_id, invited_church_id) DO NOTHING;
 
 -- The old two-argument RPC is replaced. Inviting no longer grants event access;
 -- the target church must accept from its Church Admin inbox first.
+DROP FUNCTION IF EXISTS public.invite_church_to_event(uuid, uuid);
+
 CREATE OR REPLACE FUNCTION public.invite_church_to_event(
     p_event_id uuid,
-    p_target_church_id uuid
+    p_target_church_id uuid,
+    p_invitation_note text DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -112,9 +115,16 @@ DECLARE
     v_actor uuid := auth.uid();
     v_event_title text;
     v_host_name text;
+    v_invitation_note text := NULLIF(pg_catalog.btrim(p_invitation_note), '');
 BEGIN
     IF p_event_id IS NULL OR p_target_church_id IS NULL THEN
         RAISE EXCEPTION 'An event and invited church are required.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF v_invitation_note IS NOT NULL
+       AND pg_catalog.char_length(v_invitation_note) > 2000 THEN
+        RAISE EXCEPTION 'Invitation note cannot exceed 2,000 characters.'
             USING ERRCODE = '22023';
     END IF;
 
@@ -177,14 +187,14 @@ BEGIN
         )
         VALUES (
             p_event_id, v_host_church_id, p_target_church_id, 'pending',
-            NULL, v_actor
+            v_invitation_note, v_actor
         )
         RETURNING id INTO v_invitation_id;
     ELSE
         UPDATE public.event_church_invitations
            SET host_church_id = v_host_church_id,
                status = 'pending',
-               invitation_note = NULL,
+               invitation_note = v_invitation_note,
                response_note = NULL,
                coordinator_user_id = NULL,
                expected_headcount = NULL,
@@ -237,10 +247,10 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.invite_church_to_event(uuid, uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.invite_church_to_event(uuid, uuid)
+ALTER FUNCTION public.invite_church_to_event(uuid, uuid, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.invite_church_to_event(uuid, uuid, text)
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.invite_church_to_event(uuid, uuid)
+GRANT EXECUTE ON FUNCTION public.invite_church_to_event(uuid, uuid, text)
     TO authenticated;
 
 -- Only the event host/admin can see partner church responses.
