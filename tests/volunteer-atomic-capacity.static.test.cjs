@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
+
+const migration = read('supabase/migrations/20261215114500_volunteer_atomic_signup_capacity_and_shift_timing.sql');
+const volunteerPage = read('volunteer.html');
+const eventsPage = read('events.html');
+const adminPage = read('admin.html');
+const capabilityApi = read('api/pesapal-event-ticket-capabilities.js');
+
+test('volunteer metadata adds ministry role and timezone-aware serving start', () => {
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'General Volunteer'/i);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS starts_at timestamptz/i);
+  assert.match(migration, /security_barrier = true, security_invoker = true/i);
+  assert.match(migration, /SELECT[\s\S]*role,[\s\S]*starts_at[\s\S]*FROM public\.volunteer_roster/i);
+  assert.match(migration, /GRANT SELECT \(role, starts_at\)[\s\S]*TO anon, authenticated/i);
+});
+
+test('volunteer signup serializes capacity checks by locking the selected slot', () => {
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot');
+  const end = migration.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start);
+  const fn = migration.slice(start, end);
+  assert.match(fn, /auth\.uid\(\)/);
+  assert.match(fn, /p\.status = 'active'/);
+  assert.match(fn, /COALESCE\(p\.is_blocked, false\) = false/);
+  assert.match(fn, /FOR UPDATE/);
+  assert.match(fn, /COUNT\(\*\)/);
+  assert.match(fn, /v_signup_count >= v_capacity/);
+  assert.match(fn, /VOLUNTEER_SLOT_FULL/);
+  assert.match(fn, /public\.is_approved_public_church\(v_slot\.church_id\)/);
+  assert.match(fn, /INSERT INTO public\.volunteer_signups/);
+});
+
+test('browser clients cannot bypass capacity with direct volunteer signup writes', () => {
+  assert.match(migration, /REVOKE INSERT ON TABLE public\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /REVOKE DELETE ON TABLE public\.volunteer_signups[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.sign_up_for_volunteer_slot\(uuid\)[\s\S]*GRANT EXECUTE ON FUNCTION public\.sign_up_for_volunteer_slot\(uuid\)[\s\S]*TO authenticated/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.cancel_my_volunteer_signup\(uuid\)[\s\S]*GRANT EXECUTE ON FUNCTION public\.cancel_my_volunteer_signup\(uuid\)[\s\S]*TO authenticated/i);
+});
+
+test('volunteer member board uses atomic signup and cancellation RPCs', () => {
+  assert.match(volunteerPage, /rpc\('sign_up_for_volunteer_slot'/);
+  assert.match(volunteerPage, /rpc\('cancel_my_volunteer_signup'/);
+  assert.doesNotMatch(volunteerPage, /from\('volunteer_signups'\)\s*\.insert/i);
+  assert.doesNotMatch(volunteerPage, /from\('volunteer_signups'\)\s*\.delete/i);
+  assert.match(volunteerPage, /slot\.starts_at \|\| slot\.event_date/);
+});
+
+test('events volunteer board uses atomic signup and cancellation RPCs', () => {
+  assert.match(eventsPage, /rpc\('sign_up_for_volunteer_slot'/);
+  assert.match(eventsPage, /rpc\('cancel_my_volunteer_signup'/);
+  assert.doesNotMatch(eventsPage, /from\('volunteer_signups'\)\s*\.insert/i);
+  assert.doesNotMatch(eventsPage, /from\('volunteer_signups'\)\s*\.delete/i);
+  assert.match(eventsPage, /slot\.starts_at \|\| slot\.event_date/);
+});
+
+test('church admin creates and reviews role/time/capacity-aware serving slots', () => {
+  assert.match(adminPage, /id="roster-role-input"/);
+  assert.match(adminPage, /get_admin_volunteer_roster_v2/);
+  assert.match(adminPage, /starts_at: startsAt\.toISOString\(\)/);
+  assert.match(adminPage, /Places: \$\{signupCount\} \/ \$\{capacity\}/);
+});
+
+test('paid ticket UI follows the Preview server capability, not a stale hostname', () => {
+  assert.match(capabilityApi, /VERCEL_ENV[\s\S]*preview/i);
+  assert.match(capabilityApi, /EVENT_TICKET_CHECKOUT_ENABLED === 'true'/);
+  assert.match(capabilityApi, /EVENT_TICKET_ACCOUNTING_READY === 'true'/);
+  assert.match(eventsPage, /fetch\('\/api\/pesapal-event-ticket-capabilities'/);
+  assert.doesNotMatch(eventsPage, /believersmeet-app-git-staging-adoniakasango-3522s-projects\.vercel\.app/);
+});

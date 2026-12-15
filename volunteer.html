@@ -27,7 +27,7 @@
                 <h1 class="text-3xl font-bold text-slate-100 mb-2 flex items-center gap-2">
                     <i class="fas fa-hands-helping text-blue-400"></i> Volunteer & Serving Board
                 </h1>
-                <p class="text-slate-300 text-base">Step up and serve! Browse available ministry roles (Usher, Choir, Technical/Media, Hospitality, Greeter), check needed vs filled spots, and sign up.</p>
+                <p class="text-slate-300 text-base">Step up and serve! Browse serving opportunities, check live availability, and join more than one opportunity when your schedule allows.</p>
             </div>
             <button onclick="loadVolunteerSlots()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-semibold transition border border-slate-700 flex items-center gap-2">
                 🔄 Refresh Roster
@@ -128,7 +128,7 @@
                 
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
-                    .select('id, title, description, event_date, church_id, max_capacity, is_active');
+                    .select('id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active');
 
                 if (rosterError) throw rosterError;
 
@@ -191,7 +191,7 @@
             
             const { data: slots, error } = await window.sbClient
     .from('church_volunteer_roster')
-    .select('id, title, description, event_date, church_id, max_capacity, is_active');
+    .select('id, title, role, description, event_date, starts_at, church_id, max_capacity, is_active');
             if (error) throw error;
 
             if (!slots || slots.length === 0) {
@@ -255,11 +255,12 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateObj = new Date(slot.event_date);
-                const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dateValue = slot.starts_at || slot.event_date;
+                const dateObj = dateValue ? new Date(dateValue) : null;
+                const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Date to be announced';
+                const timeStr = slot.starts_at && dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time to be confirmed';
 
-                const roleName = slot.role || 'Usher';
+                const roleName = slot.role || 'General Volunteer';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
                 const summary = slot.signup_summary || {};
                 const filledSpots = Number(summary.signup_count || 0);
@@ -386,127 +387,34 @@ async function renderVolunteerSlotsWithState(slots, container) {
 }
 
         async function handleVolunteerSignup(slotId, slotTitle, btnElement) {
+            const originalText = btnElement?.textContent || 'Sign Up to Serve';
+            if (btnElement) { btnElement.disabled = true; btnElement.textContent = 'Confirming place...'; }
             try {
                 const db = window.sbClient || window.supabaseClient || window.supabase;
-                if (!db || !db.auth) {
-                    alert('Database client not initialized. Please refresh the page.');
-                    return;
+                if (!db?.auth) throw new Error('Database connection is unavailable. Refresh the page.');
+                const { data: authData, error: authError } = await db.auth.getUser();
+                if (authError || !authData?.user) throw new Error('Please log in to sign up for a volunteer opportunity.');
+                const { data, error } = await db.rpc('sign_up_for_volunteer_slot', { p_slot_id: slotId });
+                if (error) {
+                    const message = String(error.message || '');
+                    if (message.includes('VOLUNTEER_SLOT_FULL')) throw new Error('This serving slot has reached capacity. Please choose another opportunity.');
+                    if (message.includes('VOLUNTEER_ALREADY_SIGNED_UP')) throw new Error('You are already signed up for this serving slot.');
+                    throw error;
                 }
-                const { data: { user }, error: authErr } = await db.auth.getUser();
-                if (authErr || !user) {
-                    alert('Please log in to sign up for a volunteer slot.');
-                    return;
-                }
-
-                // 1. Check capacity & prevent overbooking before inserting
-                const { data: targetSlot, error: slotErr } = await db
-                .from('church_volunteer_roster')
-.select('id, title, max_capacity, is_active')
-.eq('id', slotId)
-.single();
-                if (slotErr || !targetSlot) {
-                    alert('Could not find the selected volunteer slot.');
-                    return;
-                }
-
-                const { data: summaries, error: summaryErr } = await db
-                    .rpc('get_volunteer_slot_summaries', {
-                        p_slot_ids: [slotId]
-                    });
-
-                if (summaryErr) throw summaryErr;
-
-                const summary = summaries?.[0] || {
-                    signup_count: 0,
-                    is_signed_up_by_me: false
-                };
-
-                const maxCap = targetSlot.max_capacity || targetSlot.spots || targetSlot.total_spots || 5;
-
-                if (Number(summary.signup_count || 0) >= maxCap) {
-                    alert(`Sorry, "${slotTitle}" is already at full capacity (${maxCap}/${maxCap}). Please choose another slot.`);
-                    await loadVolunteerSlots();
-                    return;
-                }
-
-                if (summary.is_signed_up_by_me) {
-                    alert(`You are already signed up for "${slotTitle}"!`);
-                    await loadVolunteerSlots();
-                    return;
-                }
-
-                // This query returns only the current member's own signups.
-                const { data: userActiveSignups, error: userActiveErr } = await db
-                    .from('volunteer_signups')
-                    .select('slot_id')
-                    .eq('user_id', user.id);
-
-                if (userActiveErr) throw userActiveErr;
-                // Disable button and show loading state to prevent rapid double clicks
-                if (btnElement) {
-                    btnElement.disabled = true;
-                    btnElement.style.opacity = '0.7';
-                    btnElement.innerHTML = '<span><i class="fas fa-spinner fa-spin mr-1"></i> Processing...</span>';
-                }
-
-                // Try inserting the new signup FIRST before deleting the old one, to ensure we don't leave user with nothing if insert fails.
-                const payload = {
-                    slot_id: slotId,
-                    user_id: user.id,
-                    slot_title: slotTitle,
-                    slot_name: slotTitle,
-                    user_email: user.email,
-                    full_name: user.user_metadata?.full_name || user.email
-                };
-
-                const { error: insertErr } = await db.from('volunteer_signups').insert([payload]);
-
-                if (insertErr) {
-                    if (insertErr.code === '23505' || insertErr.message.includes('unique_user_slot')) {
-                        alert(`You are already signed up for this slot.`);
-                    } else {
-                        console.error('Signup error:', insertErr);
-                        alert('Could not complete signup: ' + insertErr.message);
-                    }
-                    await loadVolunteerSlots();
-                    return;
-                }
-
-                // 4. If insert succeeded, safely remove any PREVIOUS/OTHER active signups for this user so they only have ONE active slot
-                if (userActiveSignups && userActiveSignups.length > 0) {
-                    const oldSignupsToRemove = userActiveSignups.filter(s => s.slot_id !== slotId);
-                    if (oldSignupsToRemove.length > 0) {
-                        const oldSlotIds = oldSignupsToRemove.map(s => s.slot_id);
-                        const { error: deleteOldErr } = await db
-                            .from('volunteer_signups')
-                            .delete()
-                            .eq('user_id', user.id)
-                            .in('slot_id', oldSlotIds);
-
-                        if (deleteOldErr) {
-                            console.warn('Warning: Successfully signed up for new slot, but cleaning up previous slot encountered an issue:', deleteOldErr);
-                        }
-                    }
-                }
-
-                // 5. Success feedback & reload counts
+                const result = Array.isArray(data) ? data[0] : data;
+                if (!result?.signup_id) throw new Error('The server did not confirm your volunteer signup.');
                 const modalMessage = document.getElementById('success-modal-message');
-                if (modalMessage) {
-                    modalMessage.textContent = `You have successfully switched/signed up for "${slotTitle}". Only this slot remains active for you!`;
-                }
+                if (modalMessage) modalMessage.textContent = 'Your place for "' + (slotTitle || 'this serving opportunity') + '" is confirmed. You can also join other opportunities when your schedule allows.';
                 const modalEl = document.getElementById('success-modal');
-                if (modalEl) {
-                    modalEl.classList.remove('hidden');
-                } else {
-                    alert(`Successfully signed up for "${slotTitle}"!`);
-                }
-
+                if (modalEl) modalEl.classList.remove('hidden');
+                else alert('You are confirmed for "' + (slotTitle || 'this serving opportunity') + '".');
                 await loadVolunteerSlots();
-
             } catch (err) {
-                console.error('Unexpected signup error:', err);
-                alert('An unexpected error occurred during signup: ' + err.message);
+                console.error('Volunteer signup failed:', err);
+                alert(err?.message || 'Could not complete your signup. Please try again.');
                 await loadVolunteerSlots();
+            } finally {
+                if (btnElement?.isConnected) { btnElement.disabled = false; btnElement.textContent = originalText; }
             }
         }
 
@@ -515,34 +423,24 @@ async function renderVolunteerSlotsWithState(slots, container) {
         }
 
         async function cancelOrChangeShift(slotId, slotTitle) {
-
-            if (!confirm(`Do you want to cancel or change your sign-up for '${slotTitle}'? This will free up the shift for another volunteer.`)) {
-                return;
-            }
-
+            if (!confirm('Do you want to cancel your signup for "' + (slotTitle || 'this slot') + '"? This will free the place for another volunteer.')) return;
             try {
-                const { error } = await window.sbClient
-                    .from('volunteer_signups')
-                    .delete()
-                    .eq('slot_id', slotId)
-                    .eq('user_id', currentUser.id);
-
+                const db = window.sbClient || window.supabaseClient || window.supabase;
+                if (!db?.auth) throw new Error('Database connection is unavailable. Refresh the page.');
+                const { data: authData, error: authError } = await db.auth.getUser();
+                if (authError || !authData?.user) throw new Error('Please log in to manage your volunteer signup.');
+                const { data, error } = await db.rpc('cancel_my_volunteer_signup', { p_slot_id: slotId });
                 if (error) throw error;
-
+                if (data !== true) throw new Error('No active signup was found for this serving slot.');
                 if (typeof window.sendNotification === 'function') {
-                    await window.sendNotification(
-                        currentUser.id,
-                        'Shift Cancelled',
-                        `Your sign-up for ${slotTitle} has been successfully cancelled.`
-                    );
+                    await window.sendNotification(authData.user.id, 'Shift Cancelled', 'Your sign-up for ' + (slotTitle || 'the serving opportunity') + ' has been cancelled.').catch(() => {});
                 }
-
-                alert("Your shift sign-up has been cancelled successfully.");
+                alert('Your volunteer signup has been cancelled.');
                 await loadVolunteerSlots();
             } catch (err) {
-                console.error("Cancel shift error:", err);
-                alert("Failed to cancel shift: " + err.message);
-                loadVolunteerSlots();
+                console.error('Volunteer cancellation failed:', err);
+                alert(err?.message || 'Could not cancel this signup.');
+                await loadVolunteerSlots();
             }
         }
 

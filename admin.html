@@ -355,6 +355,10 @@ document.addEventListener('keydown', function (event) {
                                 <label class="block text-sm font-medium text-slate-300 mb-2">Event Date & Time</label>
                                 <input type="datetime-local" id="slot-date" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-inner text-sm">
                             </div>
+                            <div>
+                                <label for="roster-role-input" class="block text-sm font-medium text-slate-300 mb-2">Ministry Role</label>
+                                <input type="text" id="roster-role-input" maxlength="60" value="General Volunteer" placeholder="e.g. Usher, Choir, Hospitality" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-inner text-sm">
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="slot-capacity" class="block text-sm font-medium text-slate-300 mb-2">Volunteers Needed (Capacity)</label>
@@ -3757,7 +3761,7 @@ if (!isSuperAdmin && !adminChurchId) {
     return;
 }
                 const { data: rosterData, error: rosterError } =
-                    await window.sbClient.rpc('get_admin_volunteer_roster', {
+                    await window.sbClient.rpc('get_admin_volunteer_roster_v2', {
                         p_church_id: adminChurchId
                     });
 
@@ -3802,11 +3806,15 @@ if (!isSuperAdmin && !adminChurchId) {
                         </thead>
                         <tbody class="divide-y divide-slate-800 text-sm">
                             ${slots.map(slot => {
-                                const dateStr = slot.event_date ? new Date(slot.event_date).toLocaleString() : 'N/A';
-                                const isAssigned = !!slot.assigned_user_id;
-                                const statusBadge = isAssigned 
-                                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold">Status: Filled</span>`
-                                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg text-xs font-semibold">Status: Open</span>`;
+                                const dateValue = slot.starts_at || slot.event_date;
+                                const dateObj = dateValue ? new Date(dateValue) : null;
+                                const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleString() : 'TBD';
+                                const signupCount = Array.isArray(slot.volunteer_signups) ? slot.volunteer_signups.length : 0;
+                                const capacity = Math.max(1, Number(slot.max_capacity || 5));
+                                const isFull = signupCount >= capacity;
+                                const statusBadge = isFull
+                                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg text-xs font-semibold">Full: ${signupCount} / ${capacity}</span>`
+                                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-semibold">Places: ${signupCount} / ${capacity}</span>`;
 
                                 return `
                                     <tr class="hover:bg-slate-800/40 transition">
@@ -3814,6 +3822,7 @@ if (!isSuperAdmin && !adminChurchId) {
                                             <div class="font-bold text-slate-100">
                                              <h5 class="text-primary text-decoration-underline" style="cursor: pointer;" onclick="window.viewSlotMembers('${slot.id}', '${slot.title || slot.name}')">${slot.title || slot.name}</h5>
                                          </div>
+                                            <div class="text-xs text-blue-300 mt-0.5">${escapeHTML(slot.role || 'General Volunteer')}</div>
                                             <div class="text-xs text-slate-400 mt-0.5">${escapeHTML(slot.description || 'No description')}</div>
                                         </td>
                                         <td class="p-3 align-top text-slate-300 whitespace-nowrap text-xs">
@@ -3869,20 +3878,27 @@ if (!isSuperAdmin && !adminChurchId) {
             const titleInput = document.getElementById('roster-title-input');
             const dateInput = document.getElementById('slot-date');
             const descInput = document.getElementById('roster-description-input');
+            const roleInput = document.getElementById('roster-role-input');
             const submitBtn = document.getElementById('roster-create-btn');
 
             const title = titleInput?.value?.trim() || 'New Volunteer Slot';
-            const slotDate = document.getElementById('slot-date')?.value || new Date().toISOString().split('T')[0];
+            const slotDateTime = document.getElementById('slot-date')?.value || '';
+            const startsAt = slotDateTime ? new Date(slotDateTime) : null;
             const description = descInput ? descInput.value.trim() : '';
-            const maxCapacity = parseInt(document.getElementById('slot-capacity')?.value) || 5;
+            const role = roleInput?.value?.trim() || 'General Volunteer';
+            const maxCapacity = parseInt(document.getElementById('slot-capacity')?.value, 10) || 5;
+            if (!slotDateTime || !startsAt || Number.isNaN(startsAt.getTime())) { alert('Choose a valid serving date and time.'); return; }
+            if (!Number.isInteger(maxCapacity) || maxCapacity < 1) { alert('Volunteer capacity must be at least one.'); return; }
             const churchId = activeDashboardChurchId || (currentUserProfile ? currentUserProfile.church_id : null) || localStorage.getItem('church_id') || null;
 
             const payload = {
                 title,
+                role,
                 description,
                 max_capacity: maxCapacity,
                 is_active: true,
-                event_date: slotDate
+                event_date: slotDateTime.split('T')[0],
+                starts_at: startsAt.toISOString()
             };
             if (churchId) payload.church_id = churchId;
 
@@ -3906,6 +3922,7 @@ if (!isSuperAdmin && !adminChurchId) {
                 if (titleInput) titleInput.value = '';
                 if (dateInput) dateInput.value = '';
                 if (descInput) descInput.value = '';
+                if (roleInput) roleInput.value = 'General Volunteer';
                 loadAdminRosterSlots();
             } catch (err) {
                 console.error("Error creating roster slot:", err);

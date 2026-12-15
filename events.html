@@ -1184,10 +1184,22 @@
     let currentCategory = 'All';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
-    const EVENT_TICKET_CHECKOUT_UI_ENABLED =
-        window.location.hostname === 'believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app';
+    let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
     let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
+
+    async function loadEventTicketCheckoutCapability() {
+        EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+        try {
+            const response = await fetch('/api/pesapal-event-ticket-capabilities', {
+                method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store'
+            });
+            const result = await response.json().catch(() => ({}));
+            EVENT_TICKET_CHECKOUT_UI_ENABLED = response.ok && result?.enabled === true;
+        } catch (error) {
+            console.warn('[events] paid ticket checkout capability is unavailable:', error);
+        }
+    }
 
     async function initApp() {
         let attempts = 0;
@@ -1279,6 +1291,7 @@
             filterCategory(requestedCategory, categoryButton);
         }
 
+        await loadEventTicketCheckoutCapability();
         loadEvents();
         loadAdminEventsDropdown();
         initRealtimeSync();
@@ -2667,7 +2680,7 @@ async function handleCreateEvent(e) {
         // 1. Build query without fragile joins
         let query = window.sbClient
          .from('church_volunteer_roster')
-          .select('id, title, description, max_capacity, is_active, event_date, church_id');
+          .select('id, title, description, max_capacity, is_active, event_date, starts_at, role, church_id');
 
         // 2. Only apply church_id filter IF it is a valid non-empty string
         const targetChurchId = currentUserProfile?.church_id || window.currentChurchId || localStorage.getItem('church_id');
@@ -2697,8 +2710,8 @@ async function handleCreateEvent(e) {
         if (user) {
           const { data: signupsData } = await window.sbClient
             .from('volunteer_signups')
-            .select('*')
-            .or(`user_id.eq.${user.id},user_email.eq.${user.email}`);
+            .select('slot_id')
+            .eq('user_id', user.id);
           if (signupsData) {
             userSignups = signupsData;
           }
@@ -2739,10 +2752,11 @@ async function handleCreateEvent(e) {
 
       let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-6 col-span-full">';
       slots.forEach(slot => {
-        const dateObj = slot.event_date ? new Date(slot.event_date) : new Date();
-        const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const roleName = slot.title || 'Volunteer Slot';
+        const dateValue = slot.starts_at || slot.event_date;
+        const dateObj = dateValue ? new Date(dateValue) : null;
+        const dateStr = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Date to be announced';
+        const timeStr = slot.starts_at && dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time to be confirmed';
+        const roleName = slot.role || 'General Volunteer';
         const spotsNeeded = slot.max_capacity || 5;
 
         const isUserSignedUp = userSignups.some(s => s.slot_id === slot.id);
@@ -2780,191 +2794,61 @@ async function handleCreateEvent(e) {
       container.innerHTML = html;
     }
 
-    // 1. OPT OUT / CANCEL SIGNUP
+    // Signup and cancellation are guarded by atomic database RPCs.
     async function cancelVolunteerSignup(slotId, slotTitle) {
-      if (!confirm(`Are you sure you want to opt out of "${slotTitle || 'this slot'}"?`)) return;
-
+      if (!confirm('Are you sure you want to opt out of "' + (slotTitle || 'this slot') + '"?')) return;
       try {
-        // 1. Safely get the database client
-        const db = typeof getDbClient === 'function' ? getDbClient() : (window.sbClient || window.supabase);
-        if (!db || !db.auth) {
-          console.error("Database client missing.");
-          alert("Database connection error. Please refresh the page.");
-          return;
-        }
-
-        // 2. Safely get the logged-in user
-        const { data: authData, error: authError } = await db.auth.getUser();
-        if (authError || !authData?.user) {
-          alert("You must be logged in to opt out.");
-          return;
-        }
-        const user = authData.user;
-
-        const { error } = await db
-          .from('volunteer_signups')
-          .delete()
-          .eq('slot_id', slotId)
-          .or(`user_id.eq.${user.id},user_email.eq.${user.email}`);
-
+        const { data, error } = await window.sbClient.rpc('cancel_my_volunteer_signup', { p_slot_id: slotId });
         if (error) throw error;
-
-        alert(`You have opted out of "${slotTitle || 'the slot'}".`);
-        if (typeof loadVolunteerRoster === 'function') {
-          loadVolunteerRoster();
-        } else {
-          location.reload();
-        }
+        if (data !== true) alert('No active signup was found for this serving slot.');
+        else alert('You have opted out of "' + (slotTitle || 'the slot') + '".');
+        await loadVolunteerRoster();
       } catch (err) {
-        console.error('Error opting out:', err);
-        alert('Could not opt out: ' + err.message);
+        console.error('Volunteer cancellation failed:', err);
+        alert('Could not opt out: ' + (err?.message || 'Please try again.'));
       }
     }
 
-    // 2. SIGN UP WITH SWITCH SLOT SUPPORT
     window.signUpForVolunteerSlot = async function(slotId, slotTitle, btnElement) {
+      const originalText = btnElement?.textContent || 'Sign Up to Serve';
+      if (btnElement) { btnElement.disabled = true; btnElement.textContent = 'Confirming place...'; }
       try {
-        // 1. Get the exact global Supabase client
-        const db = (typeof getDbClient === 'function') ? getDbClient() : (window.sbClient || window.supabase);
-        
-        // 2. Strict check: If db or db.auth is missing, stop immediately
-        if (!db || typeof db.auth === 'undefined') {
-          console.error('Supabase client or auth module is missing. Found:', db);
-          alert('Database connection not found. Please refresh the page.');
-          return;
+        const { data, error } = await window.sbClient.rpc('sign_up_for_volunteer_slot', { p_slot_id: slotId });
+        if (error) {
+          const message = String(error.message || '');
+          if (message.includes('VOLUNTEER_SLOT_FULL')) throw new Error('This serving slot has reached capacity. Please choose another opportunity.');
+          if (message.includes('VOLUNTEER_ALREADY_SIGNED_UP')) throw new Error('You are already signed up for this serving slot.');
+          throw error;
         }
-
-        // 3. Safely call getUser()
-        const { data: authData, error: authError } = await db.auth.getUser();
-        
-        if (authError || !authData || !authData.user) {
-          alert('You must be logged in to sign up as a volunteer.');
-          return;
-        }
-        
-        const user = authData.user;
-        const userId = user.id;
-
-        // Check if user is already signed up for any slot
-        const { data: existingSignups } = await db
-          .from('volunteer_signups')
-          .select('*')
-          .or(`user_id.eq.${userId},user_email.eq.${user.email}`);
-
-        if (existingSignups && existingSignups.length > 0) {
-          const alreadyThisSlot = existingSignups.some(s => s.slot_id === slotId);
-          if (alreadyThisSlot) {
-            alert(`You are already signed up for "${slotTitle}".`);
-            return;
-          }
-
-          // Switching slots
-          const currentSlotName = existingSignups[0].slot_title || existingSignups[0].slot_name || 'another slot';
-          const switchConfirmed = confirm(`You are currently signed up for "${currentSlotName}". Do you want to switch your signup to "${slotTitle}"?`);
-
-          if (!switchConfirmed) return;
-
-          // Remove previous signups first
-          await db
-            .from('volunteer_signups')
-            .delete()
-            .or(`user_id.eq.${userId},user_email.eq.${user.email}`);
-        }
-
-        // Insert new signup
-        const payload = {
-          slot_id: slotId,
-          user_id: userId,
-          slot_title: slotTitle || 'Volunteer Slot',
-          slot_name: slotTitle || 'Volunteer Slot',
-          user_email: user.email || ''
-        };
-
-        const { error: insertError } = await db.from('volunteer_signups').insert([payload]);
-        if (insertError) {
-          if (insertError.code === '23505' || (insertError.message && insertError.message.includes('unique_user_slot'))) {
-            alert('You are already signed up for this volunteer slot!');
-            return;
-          }
-          throw insertError;
-        }
-
-        alert(`Successfully signed up for "${slotTitle}"!`);
-        if (typeof loadVolunteerRoster === 'function') {
-          loadVolunteerRoster();
-        } else {
-          location.reload();
-        }
-
+        const result = Array.isArray(data) ? data[0] : data;
+        if (!result?.signup_id) throw new Error('The server did not confirm your volunteer signup.');
+        alert('You are confirmed for "' + (slotTitle || 'this serving opportunity') + '".');
+        await loadVolunteerRoster();
       } catch (err) {
-        console.error('Error signing up for slot:', err);
-        alert('Failed to complete action: ' + err.message);
+        console.error('Volunteer signup failed:', err);
+        alert(err?.message || 'Could not complete your signup. Please try again.');
+        await loadVolunteerRoster();
+      } finally {
+        if (btnElement?.isConnected) { btnElement.disabled = false; btnElement.textContent = originalText; }
       }
     };
 
     async function cancelVolunteerSlot(slotId, slotTitle) {
-        if (!confirm(`Do you want to cancel your sign-up for '${slotTitle || 'this slot'}'? This will free up the shift for another volunteer.`)) {
-            return;
+      if (!confirm('Do you want to cancel your sign-up for "' + (slotTitle || 'this slot') + '"?')) return;
+      try {
+        const { data, error } = await window.sbClient.rpc('cancel_my_volunteer_signup', { p_slot_id: slotId });
+        if (error) throw error;
+        if (data !== true) throw new Error('No active signup was found for this slot.');
+        if (typeof window.sendNotification === 'function' && loggedInUser?.id) {
+          await window.sendNotification(loggedInUser.id, 'Shift Cancelled', 'Your sign-up for ' + (slotTitle || 'the slot') + ' has been cancelled.').catch(() => {});
         }
-
-        try {
-            // 1. Safely get the database client
-            const db = typeof getDbClient === 'function' ? getDbClient() : (window.sbClient || window.supabase);
-            if (!db || !db.auth) {
-                console.error("Database client missing.");
-                alert("Database connection error. Please refresh the page.");
-                return;
-            }
-
-            // 2. Safely get the logged-in user
-            const { data: authData, error: authError } = await db.auth.getUser();
-            if (authError || !authData?.user) {
-                alert("You must be logged in to opt out.");
-                return;
-            }
-            const userId = authData.user.id;
-
-            // 3. Proceed with the delete operation
-            const { error: deleteError } = await db
-                .from('event_volunteers')
-                .delete()
-                .match({ event_id: slotId, user_id: userId })
-                .catch(() => ({ error: null })); // Fallback if table name differs
-
-            const { error } = await db
-                .from('volunteer_signups')
-                .delete()
-                .eq('slot_id', slotId)
-                .eq('user_id', userId);
-
-            if (error) throw error;
-
-            if (typeof window.sendNotification === 'function') {
-                await window.sendNotification(
-                    userId,
-                    'Shift Cancelled',
-                    `Your sign-up for ${slotTitle || 'the slot'} has been successfully cancelled.`
-                ).catch(() => {});
-            }
-
-            if (typeof showSuccessToast === 'function') {
-                showSuccessToast(`Cancelled sign-up for ${slotTitle || 'the slot'}.`);
-            } else {
-                alert(`Successfully opted out of ${slotTitle || 'the slot'}.`);
-            }
-
-            if (typeof loadVolunteerRoster === 'function') {
-                loadVolunteerRoster();
-            } else {
-                location.reload();
-            }
-        } catch (err) {
-            console.error("Cancel shift error:", err);
-            alert("Could not opt out: " + err.message);
-            if (typeof loadVolunteerRoster === 'function') {
-                loadVolunteerRoster();
-            }
-        }
+        showSuccessToast('Cancelled your signup for ' + (slotTitle || 'the slot') + '.');
+        await loadVolunteerRoster();
+      } catch (err) {
+        console.error('Volunteer cancellation failed:', err);
+        alert(err?.message || 'Could not cancel this signup.');
+        await loadVolunteerRoster();
+      }
     }
 
     function openCouponModal() {
