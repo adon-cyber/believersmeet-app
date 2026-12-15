@@ -185,3 +185,18 @@ No database write, migration replay, Vercel deployment, merge or Production acti
 The four live-only ledger versions previously marked “unresolved” now have known origins or preserved source evidence. The exact SQL for the original live Attendance foundation (20261213182044) was recovered from the Staging migration ledger and preserved in \`docs/archived-attendance/\` as a non-executable \`.sql.disabled\` archive. The older archived Attendance design is not the applied schema. PR #32's current Attendance migration has a different SQL body and version; the live Attendance security hardening is independently matched to the PR #32 hardening migration.
 
 A targeted footprint audit of the 79 source-only migration files found that most core table/column/function/policy effects are represented in the current schema, but with important legacy removals and model changes (Auth users plus profiles rather than public.users; subscription entitlement helpers replacing old access functions; event-registration security triggers replacing an earlier update trigger; and a new volunteer-roster shape). The migration ledger remains incomplete as a provenance record. Do not use the raw 79/39 counts to justify bulk replay or blanket repair.
+
+
+## 12. Accounting migration provenance and staged dependency chain
+
+The native multicurrency/reconciliation code recovery is tracked in PRs #34–#36, stacked on PR #32. Read the chain in order. PR #35 contains four migrations with no matching live migration-ledger rows, but all 23 table names and every function name declared by those files were found in the live Staging catalogue. Two additional PR #35 versions (20261213202455 and 20261214170000) are already in the ledger. PR #36's two migration versions are also in the ledger and exactly match its source files.
+
+Live Staging has RLS enabled on all 23 accounting tables reviewed. The FX account/fund positions table has no direct RLS policy and no direct anon/authenticated table privileges; maintain the RPC/SECURITY DEFINER access boundary. The native multicurrency journal feature flag is false in both current Accounting settings rows (0/2 enabled). Do not present native multicurrency journals as generally enabled.
+
+CI/Preview checks at the review point:
+- PR #32 JavaScript syntax check and Vercel commit status succeeded; its exact recorded head had a READY Preview.
+- PR #34 Vercel status succeeded; no GitHub pull-request workflow run was returned for the exact head in the inspected result.
+- PR #35 JavaScript syntax check succeeded, but Vercel failed at the Hobby build-rate-limit boundary. Do not upgrade/pay for a deployment.
+- PR #36 JavaScript syntax check and Vercel status succeeded.
+
+PR #32's three Attendance/follow-up migration files with new version numbers overlap live migration versions 20261213182044, 20261213183519 and 20261213183930. Reconcile those before any migration run after integrating the branch. See the system reconciliation and feature traceability register for the exact comparison and evidence.

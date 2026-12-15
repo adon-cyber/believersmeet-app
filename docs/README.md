@@ -84,3 +84,8 @@ Every new or materially changed feature must update its relevant feature/workflo
 ## Historical migration archives
 
 The \`docs/archived-attendance/\` folder preserves historical Attendance SQL evidence using the \`.sql.disabled\` suffix. Its README identifies which SQL came from the live Staging migration ledger and which file represents a different, non-applied alternative design. These files are documentation archives, not executable migrations.
+
+
+## Current migration and accounting review
+
+The full reconciliation now identifies all four previously unmatched live Staging migration versions. It also documents the source-only migration footprint review, the Attendance archive, the PR #32 version collisions, and the native-multicurrency/reconciliation source-recovery status in PRs #35/#36. Read the system reconciliation register before any Staging migration run or merge in the dependent PR chain.

@@ -309,3 +309,61 @@ The 79 source-only migration files are **not equivalent to 79 unapplied schema c
 This comparison demonstrates why a migration file with no ledger row must be reviewed against the current schema and later migration history before any repair decision. A table may exist with a newer shape; an old column may have moved to another table; an RPC may have been renamed; and an RLS policy may have been replaced by a narrower one. The source-only list remains a migration-provenance and reproducibility concern, but this inspection does not justify bulk replay or blanket metadata repair.
 
 The recovered Attendance SQL is retained under \`docs/archived-attendance/\` with a \`.sql.disabled\` suffix as historical evidence only. Do not move it into the executable \`supabase/migrations/\` directory or replay it. Its exact contents and live-ledger identity are documented in the archive README.
+
+
+### 7.6 Native-multicurrency and reconciliation source-recovery check (PR #35 / #36)
+
+PR #35 contains six accounting migration files. A read-only comparison against the live Staging migration ledger found two versions recorded there and four without corresponding ledger rows:
+
+| PR #35 migration | Live ledger state | Live object-footprint check |
+|---|---|---|
+| 20261209091853 — recovered support foundation | No row | All table and function names declared by the migration were found in the live catalogue. |
+| 20261209091854 — native multicurrency foundation | No row | All table and function names declared by the migration were found in the live catalogue. |
+| 20261209091856 — native journal and FX workflows | No row | All function names declared by the migration were found in the live catalogue. |
+| 20261211142153 — reconciliation, fiscal close and event-ticket workflows | No row | Both table names and all declared function names were found in the live catalogue. |
+| 20261213202455 — native multicurrency feature gate | Recorded | The migration version is present in the live ledger. |
+| 20261214170000 — FX valuation reversal snapshot fix | Recorded | The migration version is present in the live ledger. |
+
+Across the four unledgered PR #35 migrations, all **23 distinct table names** and all function names parsed from those files were present in the live Staging catalogue. This is strong object-footprint evidence that the effects exist, but it is not proof that every column, constraint, trigger, grant, index and function body is byte-for-byte equal to the recovered source. Do not replay these four migrations or add their ledger rows based only on the object-name check. Compare the full live definitions and constraints first.
+
+The 23 accounting tables reviewed all had RLS enabled. Twenty-two had an explicit RLS policy; public.accounting_fx_account_fund_positions had no direct table policy. A separate privilege check confirmed that neither anon nor authenticated has direct SELECT/INSERT/UPDATE/DELETE privileges on that table. The current design therefore relies on privileged accounting functions and guards for those positions; do not expose direct table access to make a screen work.
+
+The live accounting_settings.native_multicurrency_journals_enabled flag is false in both current settings rows (0 of 2 enabled). Native multicurrency journals remain feature-gated in the inspected Staging data. The existence of its setup functions or tables does not mean the feature is enabled for a church or ready for general use.
+
+PR #36 contains two migration files: 20261214191500_accounting_budget_creator_checker_guard.sql and 20261214201500_accounting_financial_role_descriptions.sql. Both versions are already recorded in the live ledger, and the SQL text in PR #36 exactly matches the corresponding stored migration statements after newline normalization.
+
+### 7.7 Attendance RPC access boundary
+
+The four live private Attendance tables are RLS-enabled and have no direct anon/authenticated table privileges. The public Attendance RPC functions inspected have EXECUTE for authenticated and not anon. The private helpers private.can_manage_attendance, private.attendance_profile_in_session and private.generate_attendance_sessions are not directly executable by authenticated or anon. The public functions and private helpers run as SECURITY DEFINER, so their authorization logic is part of the critical trust boundary.
+
+The database catalogue therefore supports the intended pattern: client calls go through authenticated, permission-checked RPCs; the private Attendance tables are not directly exposed to browser roles. This is a read-only permission result, not a full adversarial security test of every Attendance function branch.
+
+
+
+### 8.1 Dependent-branch review order and latest checks
+
+The current accounting dependency chain is:
+
+PR #32 (Staging) → PR #34 (based on #32) → PR #35 (based on #34) → PR #36 (based on #35).
+
+All four were open, draft, unmerged and reported mergeable by GitHub at this review. “Mergeable” is a conflict-status signal, not feature acceptance or deployment approval.
+
+| PR | Current exact-head checks observed | Review position |
+|---|---|---|
+| #32 | Staging JavaScript syntax workflow passed; Vercel commit status succeeded; a READY Preview for the exact recorded head was previously verified. | Review first. Reconcile the three differently-versioned Attendance/follow-up migrations before any Staging migration run. |
+| #34 | Vercel commit status succeeded; no pull_request workflow run was returned for this exact head during this check. | Review only on top of #32; it adds the guided setup UI. |
+| #35 | Staging JavaScript syntax workflow passed; Vercel status failed with the Hobby build-rate-limit / upgrade link. | Review after #34. Do not pay/upgrade; the Vercel failure is a deployment quota block, not evidence of a JavaScript syntax failure. Four recovered migrations have live object footprints but no matching ledger rows. |
+| #36 | Staging JavaScript syntax workflow passed; Vercel commit status succeeded. | Review last in this chain; its two migration versions are already recorded live and their exact SQL matches the ledger. |
+
+The separate PRs #37–#41 are based on staging-preview/pesapal-idempotency-e2e-20261215, not canonical Staging. They form a different integration train and must not be treated as children of #32–#36. Reconcile their base ancestry deliberately before integrating them into Staging.
+
+#### PR #32 migration-version collision note
+
+PR #32 contains 28 SQL migration files. Twenty-five of its migration versions are already present in the live ledger. Three other files have migration versions not present in the live ledger, but their effects overlap with recorded versions:
+
+- PR #32 20261213190000_church_service_and_group_attendance.sql is a revised Attendance foundation. Compared line-by-line with live ledger version 20261213182044, it differs in three function blocks (manager scope and session/group checks). The live DB separately records 20261213183930, whose exact SQL matches PR #32 20261213220000_harden_attendance_group_scope.sql; this already installs the stricter helper logic.
+- PR #32 20261213200000_consent_aware_connection_followup.sql is an exact SQL-content match to live version 20261213183519, but has a different migration version.
+- PR #32 20261213220000_harden_attendance_group_scope.sql is an exact SQL-content match to live version 20261213183930, but has a different migration version.
+
+These are not missing features. They are duplicate/re-versioned migration sources whose history must be reconciled before the next database migration run. In particular, a db push after merging #32 would see the three new version numbers as pending even though the related effects are already present. Do not rely on the filename, IF NOT EXISTS clauses or a successful preview as proof that automatic replay is the correct action. First compare the complete effects and decide how to preserve a single coherent migration history.
+
