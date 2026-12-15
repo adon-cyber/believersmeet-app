@@ -400,10 +400,21 @@ if (authenticatedUser && profile?.church_id) {
             });
 
         if (reservationError) {
-            console.error('[pesapal-checkout] Donation reservation failed:', reservationError.message);
-            return res.status(500).json({
+            const missingReservationRpc =
+                reservationError.code === 'PGRST202' ||
+                /begin_donation_checkout_attempt[\\s\\S]*(?:could not find|not found|schema cache)|could not find the function[\\s\\S]*begin_donation_checkout_attempt/i
+                    .test(String(reservationError.message || ''));
+
+            console.error('[pesapal-checkout] Donation reservation failed:', {
+                code: reservationError.code || null,
+                message: reservationError.message || 'Unknown reservation error'
+            });
+
+            return res.status(missingReservationRpc ? 503 : 500).json({
                 success: false,
-                error: 'We could not safely reserve this donation attempt. Please retry using the same page.'
+                error: missingReservationRpc
+                    ? 'Online donations are not ready in this Preview environment because its secure reservation database migration has not been installed. No Pesapal order was submitted. Please do not retry until this Preview environment is prepared.'
+                    : 'We could not safely reserve this donation attempt, so no Pesapal order was submitted. Please try again on this same page after the issue is resolved.'
             });
         }
 
