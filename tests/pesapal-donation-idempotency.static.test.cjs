@@ -370,14 +370,16 @@ test('donation verification bounds Pesapal authentication and status calls witho
 test('shared Pesapal IPN bounds authentication and status requests and returns a retryable acknowledgement on timeout', () => {
   const ipn = read('api/pesapal-ipn.js');
 
-  assert.match(ipn, /async function fetchPesapalJsonWithTimeout\\(/);
-  assert.match(ipn, /new AbortController\\(\\)/);
-  assert.match(ipn, /setTimeout\\(\\(\\) => controller\\.abort\\(\\), timeoutMs\\)/);
-  assert.match(ipn, /await response\\.text\\(\\)/);
-  assert.match(ipn, /finally\\s*\\{\\s*clearTimeout\\(timeoutId\\)/);
-  assert.match(ipn, /'Pesapal authentication',[\\s\\S]*?12000/);
-  assert.match(ipn, /'Pesapal transaction verification',[\\s\\S]*?18000/);
-  assert.match(ipn, /timeoutError\\.code = 'PESAPAL_TIMEOUT'/);
-  assert.match(ipn, /No payment status was changed; Pesapal should retry this notification/);
-  assert.match(ipn, /return res\\.status\\(500\\)\\.json/);
+  assert.ok(ipn.includes('async function fetchPesapalResponseWithTimeout('));
+  assert.ok(ipn.includes('new AbortController()'));
+  assert.ok(ipn.includes('setTimeout(() => controller.abort(), timeoutMs)'));
+  assert.ok(ipn.includes('const responseText = await response.text()'));
+  assert.ok(ipn.includes('finally {'));
+  assert.ok(ipn.includes('clearTimeout(timeoutId)'));
+  assert.ok(ipn.includes("'Pesapal authentication',\n        12000"));
+  assert.ok(ipn.includes("'Pesapal transaction verification',\n            18000"));
+  assert.ok(ipn.includes("timeoutError.code = 'PESAPAL_TIMEOUT'"));
+  assert.ok(ipn.includes('No payment status was changed; Pesapal should retry this notification.'));
+  assert.ok(ipn.includes("return res.status(500).json"));
+  assert.ok(ipn.includes("const payment = await readJson(statusResponse, 'Pesapal transaction verification', true)"));
 });
