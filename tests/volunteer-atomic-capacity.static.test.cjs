@@ -117,6 +117,28 @@ test('legacy permissive volunteer policies are removed and event shifts remain c
   assert.match(insertPolicy, /public\.can_manage_event\(e\.id\)/);
 });
 
+
+test('base volunteer roster SELECT policies and count-only summaries enforce event visibility', () => {
+  const anonStart = migration.indexOf('CREATE POLICY volunteer_roster_anon_active_select');
+  const anonEnd = migration.indexOf(';', anonStart);
+  const anonPolicy = migration.slice(anonStart, anonEnd);
+  assert.match(anonPolicy, /FOR SELECT TO anon/);
+  assert.match(anonPolicy, /event_id IS NULL OR public\\.can_view_event\\(event_id\\)/);
+
+  const authStart = migration.indexOf('CREATE POLICY volunteer_roster_authenticated_select');
+  const authEnd = migration.indexOf(';', authStart);
+  const authPolicy = migration.slice(authStart, authEnd);
+  assert.match(authPolicy, /FOR SELECT TO authenticated/);
+  assert.match(authPolicy, /event_id IS NULL OR public\\.can_view_event\\(event_id\\)/);
+  assert.match(authPolicy, /OR public\\.can_manage_church_content\\(church_id\\)/);
+
+  const summaryStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_volunteer_slot_summaries');
+  const summaryEnd = migration.indexOf('$function$;', summaryStart);
+  assert.ok(summaryStart >= 0 && summaryEnd > summaryStart);
+  const summaryFn = migration.slice(summaryStart, summaryEnd);
+  assert.match(summaryFn, /r\\.event_id IS NULL OR public\\.can_view_event\\(r\\.event_id\\)/);
+});
+
 test('event volunteer slots are visible only through an event the member can access', () => {
   assert.match(migration, /event_id\s+FROM public\.volunteer_roster\s+WHERE event_id IS NULL OR public\.can_view_event\(event_id\)/i);
   assert.match(migration, /GRANT SELECT \(role, starts_at, event_id\)[\s\S]*TO anon, authenticated/i);

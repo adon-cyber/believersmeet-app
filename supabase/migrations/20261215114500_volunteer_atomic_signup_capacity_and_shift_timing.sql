@@ -27,6 +27,38 @@ DROP POLICY IF EXISTS "Allow authenticated users to insert their own signup"
 DROP POLICY IF EXISTS "Allow users to delete their own signup or admins to delete any"
     ON public.volunteer_signups;
 
+-- Enforce event visibility on the base table too. The public-safe view is
+-- not an authorization boundary by itself because clients also have column
+-- SELECT grants on volunteer_roster.
+DROP POLICY IF EXISTS volunteer_roster_anon_active_select
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_anon_active_select
+ON public.volunteer_roster
+FOR SELECT TO anon
+USING (
+    church_id IS NOT NULL
+    AND is_active IS TRUE
+    AND public.is_approved_public_church(church_id)
+    AND (event_id IS NULL OR public.can_view_event(event_id))
+);
+
+DROP POLICY IF EXISTS volunteer_roster_authenticated_select
+    ON public.volunteer_roster;
+CREATE POLICY volunteer_roster_authenticated_select
+ON public.volunteer_roster
+FOR SELECT TO authenticated
+USING (
+    church_id IS NOT NULL
+    AND (
+        (
+            is_active IS TRUE
+            AND public.is_approved_public_church(church_id)
+            AND (event_id IS NULL OR public.can_view_event(event_id))
+        )
+        OR public.can_manage_church_content(church_id)
+    )
+);
+
 -- Event-linked serving slots must belong to the church that manages the event.
 -- General church serving slots (event_id IS NULL) remain supported.
 DROP POLICY IF EXISTS volunteer_roster_manager_insert
@@ -118,6 +150,49 @@ DROP POLICY IF EXISTS volunteer_signups_own_delete
     ON public.volunteer_signups;
 REVOKE DELETE ON TABLE public.volunteer_signups
     FROM PUBLIC, anon, authenticated;
+
+-- Count-only summaries obey the same event visibility rule as the roster.
+CREATE OR REPLACE FUNCTION public.get_volunteer_slot_summaries(
+    p_slot_ids uuid[]
+)
+RETURNS TABLE (
+    slot_id uuid,
+    signup_count bigint,
+    is_signed_up_by_me boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        r.id,
+        COUNT(s.id),
+        COALESCE(BOOL_OR(s.user_id = auth.uid()), FALSE)
+    FROM public.volunteer_roster AS r
+    LEFT JOIN public.volunteer_signups AS s
+        ON s.slot_id = r.id
+    WHERE auth.uid() IS NOT NULL
+      AND EXISTS (
+          SELECT 1
+          FROM public.profiles AS p
+          WHERE p.id = auth.uid()
+            AND p.status = 'active'
+            AND p.is_blocked IS FALSE
+      )
+      AND r.id = ANY(COALESCE(p_slot_ids, ARRAY[]::uuid[]))
+      AND r.is_active IS TRUE
+      AND r.church_id IS NOT NULL
+      AND public.is_approved_public_church(r.church_id)
+      AND (r.event_id IS NULL OR public.can_view_event(r.event_id))
+    GROUP BY r.id;
+$function$;
+
+ALTER FUNCTION public.get_volunteer_slot_summaries(uuid[]) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_volunteer_slot_summaries(uuid[])
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_volunteer_slot_summaries(uuid[])
+    TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.sign_up_for_volunteer_slot(
     p_slot_id uuid
