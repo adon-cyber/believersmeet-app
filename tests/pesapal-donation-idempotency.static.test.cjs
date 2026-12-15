@@ -174,6 +174,8 @@ test('donation verifier uses conditional status updates to avoid stale overwrite
   );
   assert.match(verify, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(verify, /payment status changed during verification/);
+  assert.match(verify, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', orderTrackingId\)/);
+  assert.match(verify, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
 });
 
 test('shared Pesapal IPN uses conditional status updates and requests retry on concurrent changes', () => {
@@ -185,6 +187,8 @@ test('shared Pesapal IPN uses conditional status updates and requests retry on c
   );
   assert.match(ipn, /if \(updateError \|\| !updatedTransaction\)/);
   assert.match(ipn, /notification retry is required/);
+  assert.match(ipn, /transaction\.pesapal_tracking_id\s*\?\s*transactionUpdate\.eq\('pesapal_tracking_id', trackingId\)/);
+  assert.match(ipn, /transactionUpdate\.is\('pesapal_tracking_id', null\)/);
 });
 
 
