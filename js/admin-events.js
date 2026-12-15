@@ -227,7 +227,7 @@ function resetAdminEventMemberPicker(eventId) {
     state.status = 'idle';
 }
 
-async function inviteChurchToEvent(eventId, targetChurchId) {
+async function inviteChurchToEvent(eventId, targetChurchId, invitationNote = '') {
     if (!eventId || !targetChurchId) {
         alert('Please select an event and a target church.');
         return false;
@@ -237,7 +237,8 @@ async function inviteChurchToEvent(eventId, targetChurchId) {
         'invite_church_to_event',
         {
             p_event_id: eventId,
-            p_target_church_id: targetChurchId
+            p_target_church_id: targetChurchId,
+            p_invitation_note: invitationNote
         }
     );
 
@@ -252,7 +253,7 @@ async function inviteChurchToEvent(eventId, targetChurchId) {
         return false;
     }
 
-    alert('Church successfully invited to event!');
+    alert('Invitation sent. The invited Church Admin must accept before members of that church can access the event.');
     await loadAdminEvents();
     return true;
 }
@@ -421,43 +422,70 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
         for (const evt of events) {
             const [
                 statsResult,
-                churchesResult
+                churchesResult,
+                invitationsResult
             ] = await Promise.all([
                 window.sbClient.rpc('get_event_registration_stats', {
                     p_event_ids: [evt.id]
                 }),
                 window.sbClient.rpc('get_event_invitable_churches', {
                     p_event_id: evt.id
+                }),
+                window.sbClient.rpc('get_event_church_invitations', {
+                    p_event_id: evt.id
                 })
             ]);
 
             if (statsResult.error) throw statsResult.error;
             if (churchesResult.error) throw churchesResult.error;
+            if (invitationsResult.error) throw invitationsResult.error;
 
             const attendeeCount =
                 Number(statsResult.data?.[0]?.registration_count || 0);
 
             const churches = churchesResult.data || [];
             const memberSearchState = getAdminEventMemberSearchState(evt.id);
-            const invitedIds = evt.invited_church_ids || [];
+            const churchInvitations = invitationsResult.data || [];
 
             const churchMap = {};
             churches.forEach(c => {
                 churchMap[c.id] = c;
             });
 
-            const invitedHtml = invitedIds.length === 0
-                ? '<p class="text-sm text-gray-400 italic">No other churches invited.</p>'
-                : invitedIds.map(id => {
-                    const church = churchMap[id];
+            const invitationStatusStyles = {
+                pending: 'bg-amber-50 text-amber-800 border-amber-200',
+                accepted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                declined: 'bg-rose-50 text-rose-800 border-rose-200',
+                withdrawn: 'bg-slate-100 text-slate-600 border-slate-200'
+            };
+            const invitationStatusLabels = {
+                pending: 'Awaiting response',
+                accepted: 'Accepted',
+                declined: 'Declined',
+                withdrawn: 'Withdrawn'
+            };
+            const invitedHtml = churchInvitations.length === 0
+                ? '<p class="text-sm text-gray-400 italic">No church invitations have been sent for this event.</p>'
+                : churchInvitations.map(invitation => {
+                    const status = invitation.status || 'pending';
+                    const statusStyle = invitationStatusStyles[status] || invitationStatusStyles.withdrawn;
+                    const details = [];
+                    if (invitation.expected_headcount !== null && invitation.expected_headcount !== undefined) {
+                        details.push(escapeHTML(String(invitation.expected_headcount)) + ' expected');
+                    }
+                    if (invitation.coordinator_name) details.push('Coordinator: ' + escapeHTML(invitation.coordinator_name));
+                    if (invitation.legacy_access) details.push('Existing access retained');
                     return `
-                        <div class="flex items-center justify-between bg-white p-2.5 rounded-lg border border-gray-200 text-sm">
-                            <span class="font-medium text-gray-800">
-                                ${escapeHTML(church?.name || 'Unavailable church')}
-                            </span>
-                            <span class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded">
-                                Invited
-                            </span>
+                        <div class="bg-white p-3 rounded-lg border border-gray-200 text-sm space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-gray-800">${escapeHTML(invitation.invited_church_name || 'Unavailable church')}</span>
+                                <span class="text-[11px] font-semibold border px-2 py-1 rounded-full ${statusStyle}">
+                                    ${escapeHTML(invitationStatusLabels[status] || status)}
+                                </span>
+                            </div>
+                            ${details.length ? '<p class="text-xs text-gray-500">' + details.join(' · ') + '</p>' : ''}
+                            ${invitation.invitation_note ? '<p class="text-xs text-gray-600">' + escapeHTML(invitation.invitation_note) + '</p>' : ''}
+                            ${invitation.response_note ? '<p class="text-xs text-slate-600">Response: ' + escapeHTML(invitation.response_note) + '</p>' : ''}
                         </div>`;
                 }).join('');
 
@@ -504,7 +532,7 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                             <h4 class="font-semibold text-gray-800 mb-3">
-                                Invited Churches (${invitedIds.length})
+                                Invited Churches (${churchInvitations.length})
                             </h4>
                             <div class="bg-gray-50 rounded-xl p-4 border max-h-48 overflow-y-auto space-y-2">
                                 ${invitedHtml}
@@ -521,6 +549,8 @@ async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin
                                     <option value="">Choose church...</option>
                                     ${churchOptions}
                                 </select>
+                                <label for="invite-church-note-${evt.id}" class="block mt-3 mb-1 text-xs font-medium text-gray-600">Invitation message (optional)</label>
+                                <textarea id="invite-church-note-${evt.id}" maxlength="2000" rows="2" placeholder="Share why you are inviting this church or any participation details..." class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></textarea>
                                 <button type="submit"
                                     class="w-full mt-3 bg-emerald-600 text-white py-2 px-4 rounded-lg text-sm">
                                     Invite Church
@@ -588,7 +618,8 @@ async function handleChurchInviteSubmit(event, eventId) {
     const select = document.getElementById(`invite-church-select-${eventId}`);
     if (!select) return;
     const targetChurchId = select.value;
-    await inviteChurchToEvent(eventId, targetChurchId);
+    const invitationNote = document.getElementById(`invite-church-note-${eventId}`)?.value?.trim() || '';
+    await inviteChurchToEvent(eventId, targetChurchId, invitationNote);
 }
 
 async function handleInviteSubmit(event, eventId) {
