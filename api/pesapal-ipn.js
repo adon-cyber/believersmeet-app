@@ -374,18 +374,26 @@ export default async function handler(req, res) {
             mappedStatus: verifiedStatus,
             savedStatus: nextStatus
         });
-        const { data: updatedTransaction, error: updateError } =
-            await supabase
-                .from('transactions')
-                .update({
-                    status: nextStatus,
-                    pesapal_tracking_id: trackingId,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', transaction.id)
-                .eq('status', transaction.status)
-                .select('id')
-                .maybeSingle();
+        let transactionUpdate = supabase
+            .from('transactions')
+            .update({
+                status: nextStatus,
+                pesapal_tracking_id: trackingId,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', transaction.id)
+            .eq('status', transaction.status);
+
+        // Match the original tracking-ID snapshot too. For donation IPNs this
+        // safely links a missing ID once; event-ticket IPNs already require the
+        // exact tracking ID to have been persisted by checkout.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', trackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
+            .select('id')
+            .maybeSingle();
 
         if (updateError || !updatedTransaction) {
             console.error(
