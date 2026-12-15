@@ -316,11 +316,20 @@ export default async function handler(req, res) {
         if (transaction.status === 'FAILED' && providerStatus === 'PENDING') nextStatus = 'FAILED';
 
         stage = 'transaction_status_update';
-        const { data: updatedTransaction, error: updateError } = await admin
+        let transactionUpdate = admin
             .from('transactions')
             .update({ status: nextStatus, pesapal_tracking_id: trackingId, updated_at: new Date().toISOString() })
             .eq('id', transaction.id)
-            .eq('status', transaction.status)
+            .eq('status', transaction.status);
+
+        // Compare the tracking-ID snapshot too. If the initial checkout could not
+        // persist its provider response, only one concurrent verifier may attach
+        // the missing tracking ID to this transaction.
+        transactionUpdate = transaction.pesapal_tracking_id
+            ? transactionUpdate.eq('pesapal_tracking_id', trackingId)
+            : transactionUpdate.is('pesapal_tracking_id', null);
+
+        const { data: updatedTransaction, error: updateError } = await transactionUpdate
             .select('id')
             .maybeSingle();
 
