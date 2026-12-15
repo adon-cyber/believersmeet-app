@@ -85,7 +85,7 @@ test('the checkout API supports guests but only permits approved churches with P
 
 test('Giving page inline scripts remain syntactically valid after the guest-flow changes', () => {
     const giving = read('giving.html');
-    const inlineScripts = [...giving.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const inlineScripts = [...giving.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
 
     assert.ok(inlineScripts.length > 0, 'Giving page should contain inline application scripts');
     inlineScripts.forEach((match, index) => {
