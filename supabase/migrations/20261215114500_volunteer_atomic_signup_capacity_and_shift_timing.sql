@@ -50,6 +50,11 @@ DROP POLICY IF EXISTS volunteer_signups_own_insert
     ON public.volunteer_signups;
 REVOKE INSERT ON TABLE public.volunteer_signups
     FROM PUBLIC, anon, authenticated;
+REVOKE INSERT (
+    slot_id, user_id, full_name, user_email, slot_title, slot_name
+)
+ON TABLE public.volunteer_signups
+FROM PUBLIC, anon, authenticated;
 
 -- Browser clients use the narrowly scoped cancellation RPC as well.
 DROP POLICY IF EXISTS volunteer_signups_own_delete
