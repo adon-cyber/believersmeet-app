@@ -14,7 +14,29 @@ function getBaseUrl(environment) {
     throw new Error('Unsupported Pesapal environment.');
 }
 
-async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = false, timeoutMs = 15000) {
+async function readJson(response, label, allowPending = false) {
+    const text = await response.text();
+
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error(`${label} returned an invalid response.`);
+    }
+
+    const providerStatus = String(data?.status ?? '');
+    const providerMessage = String(data?.error?.message || data?.message || '').trim();
+    if (response.ok && allowPending && providerStatus === '500' && providerMessage.toLowerCase() === 'pending payment') {
+        return { __pesapalPendingPayment: true };
+    }
+    if (!response.ok || providerStatus !== '200') {
+        throw new Error(providerMessage || `${label} request failed.`);
+    }
+
+    return data;
+}
+
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -23,25 +45,12 @@ async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = f
             ...options,
             signal: controller.signal
         });
-        const text = await response.text();
-
-        let data;
-        try {
-            data = JSON.parse(text);
-        } catch {
-            throw new Error(`${label} returned an invalid response.`);
-        }
-
-        const providerStatus = String(data?.status ?? '');
-        const providerMessage = String(data?.error?.message || data?.message || '').trim();
-        if (response.ok && allowPending && providerStatus === '500' && providerMessage.toLowerCase() === 'pending payment') {
-            return { __pesapalPendingPayment: true };
-        }
-        if (!response.ok || providerStatus !== '200') {
-            throw new Error(providerMessage || `${label} request failed.`);
-        }
-
-        return data;
+        // Keep the timeout active through body consumption as well as headers.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            text: async () => responseText
+        };
     } catch (error) {
         if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
             const timeoutError = new Error(`${label} timed out. No payment status was changed; Pesapal should retry this notification.`);
@@ -55,7 +64,7 @@ async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = f
 }
 
 async function getPesapalToken(key, secret, baseUrl) {
-    const data = await fetchPesapalJsonWithTimeout(
+    const response = await fetchPesapalResponseWithTimeout(
         `${baseUrl}/api/Auth/RequestToken`,
         {
             method: 'POST',
@@ -69,9 +78,9 @@ async function getPesapalToken(key, secret, baseUrl) {
             })
         },
         'Pesapal authentication',
-        false,
         12000
     );
+    const data = await readJson(response, 'Pesapal authentication');
 
     if (!data.token) {
         throw new Error('Pesapal did not return an access token.');
@@ -273,7 +282,7 @@ export default async function handler(req, res) {
         );
         statusUrl.searchParams.set('orderTrackingId', trackingId);
 
-        const payment = await fetchPesapalJsonWithTimeout(
+        const statusResponse = await fetchPesapalResponseWithTimeout(
             statusUrl.toString(),
             {
                 method: 'GET',
@@ -284,9 +293,9 @@ export default async function handler(req, res) {
                 }
             },
             'Pesapal transaction verification',
-            true,
             18000
         );
+        const payment = await readJson(statusResponse, 'Pesapal transaction verification', true);
 
         // A verified provider Pending Payment response is not a failure for
         // either donations or event tickets. Acknowledge the notification but
