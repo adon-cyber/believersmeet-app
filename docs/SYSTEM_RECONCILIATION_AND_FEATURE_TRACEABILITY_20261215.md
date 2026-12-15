@@ -367,3 +367,47 @@ PR #32 contains 28 SQL migration files. Twenty-five of its migration versions ar
 
 These are not missing features. They are duplicate/re-versioned migration sources whose history must be reconciled before the next database migration run. In particular, a db push after merging #32 would see the three new version numbers as pending even though the related effects are already present. Do not rely on the filename, IF NOT EXISTS clauses or a successful preview as proof that automatic replay is the correct action. First compare the complete effects and decide how to preserve a single coherent migration history.
 
+
+
+## 9. Effect-level reconciliation of all 79 source-only migrations (15 December 2026)
+
+All **79 source-only migration files** in the canonical Staging tree were inventoried and scanned for their principal DDL and side effects. The scan was followed by targeted live-catalogue checks for tables, RLS state, policy predicates, direct browser privileges, selected RPC signatures, triggers, columns and Storage buckets. This is an effect-level reconciliation, not a claim that every historical function body and constraint has been byte-compared against every live definition.
+
+### 9.1 Effects represented in the live Staging model
+
+The older migrations mostly describe historical foundations or policies whose responsibilities now exist in a later model. Verified examples include:
+
+- Church onboarding: current church application history, submission-rule triggers, resubmission/status RPCs and church-owned profile identity enforcement.
+- Event registration: current owner/manager-scoped registration policies, active-event checks, coupon validation and ticket-delete guards.
+- Super Admin: the private platform-admin allowlist and current Super Admin/role-management RPCs are live, while the older role-label and legacy-user model must not be replayed blindly.
+- Messaging and groups: participant-scoped direct-message policies, group-member policies, membership/roster RPCs, reply-scope validation and notification triggers.
+- Announcements and moderation: scoped announcement policies and Super Admin violation/moderation audit RPCs.
+- Prayer and leadership: scoped prayer request/response policies, moderation RPCs and workflow-routing triggers.
+- Documents and media: current document table policies and private Storage helpers are present; the old public music-upload bucket is not.
+- Subscription access: the old `has_valid_church_subscription(uuid)` and `current_user_can_access_church_features()` helper signatures are absent. The live model instead contains `private.church_has_subscription_entitlement(uuid,timestamptz)` and the public `get_my_subscription_entitlement()` contract. This is a model replacement, not a reason to recreate the old functions.
+- Church service/location fields: the older profile migration adds `sunday_service_time`, `midweek_service_time`, `physical_address` and `map_embed_url`; all four columns are present on `public.profiles`.
+- Live stream setup: the old migration adds `live_stream_id` and `is_live`; both columns are present on `public.churches`. The source file's `live_stream_url` label was not the actual migration column.
+
+The old `public.users` table and `public.is_admin()` helper are absent from live Staging. The active model uses `auth.users`, `public.profiles`, `public.is_platform_admin(uuid)` and `public.is_super_admin()`. Any migration that targets the legacy table or helper needs call-site and object-provenance review before it is considered executable.
+
+### 9.2 Dormant legacy objects and true exceptions
+
+| Object / source family | Read-only Staging observation | Assessment |
+|---|---|---|
+| `public.donations` and early donation policies | Table exists with RLS enabled but no RLS policies and no direct anon/authenticated table privileges. Active Vercel Pesapal checkout, verification, IPN and Giving History code use `public.transactions`. | Legacy model is not the active payment path. Do not restore old donation-table policies as a shortcut. |
+| `public.worship_songs` and old music upload migration | Table exists with four broad legacy policies; several use `true` predicates. Direct anon/authenticated table privileges are absent, and the `music-uploads` Storage bucket is absent. | Dormant legacy surface. No current browser table access was found in the privilege check; if reactivated, replace the permissive authorization with church-scoped policies and a deliberately private/public Storage design. |
+| `public.event_invitations` | Table exists with RLS enabled but no RLS policies or direct authenticated table privileges. Individual-invitation RPCs exist. | Do not treat the table itself as an active browser workflow. The fuller church-to-church invitation acceptance path remains in draft PR #38 on a separate Preview integration branch. |
+| `public.transactions` | RLS is enabled; its only live SELECT policy is `transactions_church_admin_read`, which calls `can_church_admin_view_transactions(church_id)`. That helper permits only an active, unblocked Church Admin of the approved church. | Confirmed mismatch: signed-in Giving History queries transactions by the current user's `user_id`, but an ordinary donor cannot read their own row under the current policy. |
+| Early `public.users` / `is_admin()` foundation | Neither the legacy table nor legacy helper is present. | Superseded by Auth + profiles + platform-admin allowlist. Do not replay the old migration family without a caller-by-caller review. |
+
+### 9.3 Giving History correction proposal
+
+PR [#43 — Fix: allow donors to read their own Giving History](https://github.com/adon-cyber/believersmeet-app/pull/43) is an open draft based directly on canonical Staging. It proposes one additive permissive SELECT policy on `public.transactions`:
+
+`user_id = (SELECT auth.uid())`
+
+The existing Church Admin SELECT policy is preserved. The proposal adds no table grants and no INSERT/UPDATE/DELETE policy. Rows with a NULL `user_id` (guest transactions) remain outside signed-in Giving History. Payment processing, accounting capture, ticket fulfilment and Super Admin cross-church access are unchanged.
+
+GitHub Actions run [#49624263234](https://github.com/adon-cyber/believersmeet-app/actions/runs/49624263234) passed on the PR head: JavaScript syntax succeeded and the full Node suite reported **263 passed, 0 failed, 0 skipped**. Vercel could not produce a Preview because the account's daily deployment API limit was reached; Supabase Preview was skipped. The migration has not been applied.
+
+This is a targeted source proposal, not a Staging database repair. Review and explicit authorization are required before applying it. The effect-level reconciliation does not authorise bulk replay, bulk ledger repair or merging any dependent PR.
