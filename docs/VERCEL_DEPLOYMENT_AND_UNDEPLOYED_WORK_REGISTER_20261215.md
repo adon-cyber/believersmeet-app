@@ -117,5 +117,9 @@ The following PRs are merged into the Git `staging` branch, but they are **not i
 - This document is a point-in-time register. Update it whenever a PR head changes, a Preview becomes READY, a Staging migration is applied, or a Production deployment is approved.
 
 ---
+## 8. Where this register is maintained
+
+This register is committed at `docs/VERCEL_DEPLOYMENT_AND_UNDEPLOYED_WORK_REGISTER_20261215.md` in draft documentation PR [#41](https://github.com/adon-cyber/believersmeet-app/pull/41), branch `work/vercel-deployment-register-20261215`. Its documentation commit has no Vercel deployment record, as expected for this documentation-only `work/*` branch.
+
 **Last checked:** 15 December 2026.  
-**Primary reference:** Vercel deployment history for `believersmeet-app` and GitHub PRs #3, #9–#40.
+**Primary reference:** Vercel deployment history for `believersmeet-app` and GitHub PRs #3, #9–#41.
