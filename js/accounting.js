@@ -25,6 +25,9 @@
         permissionRefreshInProgress: false
     };
 
+    let financialRoleNotificationChannel = null;
+    let financialRoleReloadStarted = false;
+
     const $ = (id) => document.getElementById(id);
 
     function escapeHtml(value) {
@@ -257,6 +260,51 @@
         } finally {
             state.permissionRefreshInProgress = false;
         }
+    }
+
+    function subscribeToFinancialRoleNotifications() {
+        const userId = state.user?.id;
+        if (!state.client || !userId || typeof state.client.channel !== 'function') return;
+        if (financialRoleNotificationChannel) return;
+
+        financialRoleNotificationChannel = state.client
+            .channel(`accounting-financial-role-notifications-${userId}`)
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'notifications',
+                filter: `user_id=eq.${userId}`
+            }, (payload) => {
+                if (
+                    payload.new?.user_id !== userId ||
+                    payload.new?.type !== 'financial_role' ||
+                    financialRoleReloadStarted
+                ) {
+                    return;
+                }
+
+                // The notification is inserted in the same transaction as the
+                // role change. Reload only after that committed server event so
+                // every Accounting module receives a fresh permission snapshot.
+                financialRoleReloadStarted = true;
+                setAlert(
+                    'Your financial access has changed. Refreshing Accounting with your updated permissions.',
+                    'info'
+                );
+                window.location.reload();
+            })
+            .subscribe((status) => {
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Accounting financial-role notification subscription:', status);
+                }
+            });
+
+        window.addEventListener('pagehide', () => {
+            if (!financialRoleNotificationChannel) return;
+            const channel = financialRoleNotificationChannel;
+            financialRoleNotificationChannel = null;
+            void state.client.removeChannel(channel);
+        }, { once: true });
     }
 
     function applyResponsiveDashboardLayout() {
@@ -940,6 +988,7 @@
             const authorized = await authorizePage();
             if (authorized) {
                 await loadDashboard();
+                subscribeToFinancialRoleNotifications();
 
                 const journalModule = window.BelieversMeetAccountingJournals;
 
