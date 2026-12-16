@@ -19,7 +19,7 @@
 
 The Vercel project `believersmeet-app` (project ID `prj_3To323LfYDXJHcdh5IUbcuSlo0PM`) rejected a fresh deployment request with HTTP 402, resource `api-deployments-free-per-day`, reporting more than 100 deployments and a 24-hour retry window. Do not bypass the quota, change billing, alter ignored-build rules or repeatedly submit deployment requests while the limit remains active.
 
-The familiar general Staging URL currently resolves to an older deployment/source commit `f5731ad958f23727101d179f632b23f75ecd0eff`. It is not a current release-candidate URL.
+The familiar general Staging alias currently resolves to deployment `dpl_2k2uiru1cpcsLQFGEcZvY6buLvBY` (URL `believersmeet-pk9o1t851-adoniakasango-3522s-projects.vercel.app`), whose source is commit `f5731ad958f23727101d179f632b23f75ecd0eff` on branch `preview/chat-profile-superadmin-integration-20261216`—not the `staging` branch and not the integrated release candidate. The branch-scoped Pesapal IPN/callback configuration recorded for `staging` does not automatically apply to this older Preview-branch deployment. Keep the general alias unchanged until the integrated `staging` source and its payment configuration are ready.
 
 ## 3. Active review candidates
 
