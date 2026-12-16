@@ -3,12 +3,13 @@
 ## Source and release boundary
 
 - Review ref: `preview/pesapal-payment-hardening-acceptance-20261216`
-- Current source head: `f0bdbee26efca01bd480d42feb8cb330cc9c3619`
+- Current source head: `9d8da6fdcab4bb70a553a9505828fcd02b28aca0`
 - Related timeout review: PR #40, still draft and unmerged.
-- Automated validation: GitHub Actions run #966 — 299 tests passed, 0 failed, 0 skipped.
+- Automated validation: GitHub Actions run #967 — 304 tests passed, 0 failed, 0 skipped.
 - Latest READY Vercel Preview observed for this ref: `dpl_GJvW9XPMrcL9LWRoAJfKJzxfUeS7`, commit `d297f91c9378b03e0c4796a7611aa10ff8e5b05e`, URL: https://believersmeet-d7m0zxfi1-adoniakasango-3522s-projects.vercel.app.
 - That Preview is behind the current source head. The later donation-verification, merchant-settings and regression-test commits do not have a matching READY deployment because Vercel returned the daily build-rate-limit status. Do not treat the earlier Preview as containing the complete current source.
 - No merge, Production deployment, live Pesapal charge, environment-variable change or Supabase migration was performed in this tranche.
+- The latest event-ticket checkout implementation and its network-timeout regression test were synchronized with the current PR #40 branch before run #967.
 
 ## Provider request timeouts
 
