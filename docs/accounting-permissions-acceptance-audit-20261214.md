@@ -96,7 +96,7 @@ The previous budget approval function compared the reviewer with `submitted_by` 
 - `js/accounting-budgets.js` now applies the same creator-and-submitter rule when rendering review actions and immediately before invoking the review RPC.
 - `tests/accounting-permissions-acceptance.static.test.cjs` adds source-contract checks.
 
-The database trigger is defense in depth; existing budget RPC permission, status and audit checks remain required. This migration has not been applied to Staging or Production.
+The database trigger is defense in depth; existing budget RPC permission, status and audit checks remain required. This migration was applied to BelieversMeet-Staging on 14 December 2026 after the verified pre-migration backup and ledger reconciliation described in Section 8. It has not been applied to Production.
 
 ### BM-ACCT-PERM-002 — Financial role descriptions did not match their grants and management boundaries
 
@@ -239,3 +239,69 @@ The post-rollout performance scan also reports broader project-level indexing/po
 - `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for the four Finance role descriptions.
 - `tests/accounting-permissions-acceptance.static.test.cjs`: 16 source-contract and syntax tests covering permission boundaries, the complete six-role grant matrix, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period-reopen reason/audit protections.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
+
+## 10. Latest read-only Staging verification — 16 December 2026
+
+This check was performed against BelieversMeet-Staging project `namosoubpvwbspuczzqj` using read-only catalog, policy, privilege and aggregate queries. No synthetic users, role assignments, accounting records or workflow transitions were created.
+
+### Migration and role catalogue
+
+The Staging migration ledger contains each of the three approved Accounting rollout versions:
+- `20261214170000_accounting_fx_valuation_reversal_snapshot_fix`
+- `20261214191500_accounting_budget_creator_checker_guard`
+- `20261214201500_accounting_financial_role_descriptions`
+
+Live catalogue results match the six-role baseline and counts:
+- Finance Administrator: 45 permissions
+- Accountant: 24
+- Treasurer: 23
+- Budget Manager: 10
+- Financial Approver: 22
+- Financial Viewer: 15
+
+Only Finance Administrator and Financial Approver have `accounting.periods.reopen`. Neither has `accounting.roles.manage`. Finance Administrator, Treasurer and Financial Approver have delegated budget approval; Budget Manager does not. Accountant and Financial Viewer do not have any current assignment in Staging.
+
+### Assignment coverage and acceptance limitation
+
+Staging currently has six financial-role assignment rows: five active and one revoked. The active rows comprise two Finance Administrator assignments across two churches, one Treasurer, one Budget Manager and one Financial Approver. One additional Financial Approver assignment is revoked. This is not sufficient live account coverage for a six-role browser test: Accountant and Financial Viewer have no assigned test user, and the available active assignments do not prove the full role-union, revocation-refresh or cross-church UI scenarios.
+
+The six-role role catalogue is therefore verified in the database, but the role-by-role browser matrix remains a release gate. Do not reuse real financial users or create synthetic Staging identities as a substitute for the approved disposable test setup.
+
+### RLS and direct table privileges
+
+All ten inspected role and Accounting tables have RLS enabled and one authenticated SELECT policy each:
+- `church_financial_roles`, `church_financial_role_permissions`, `church_financial_user_roles`, `church_financial_role_audit`
+- `accounting_budgets`, `accounting_journals`, `accounting_periods`, `accounting_reconciliations`, `accounting_exchange_rates`, `accounting_fx_valuation_runs`
+
+The SELECT policies use the church-scoped financial permission helper where appropriate. Role assignments are readable only by the user themself, an authorized same-church Church Admin manager, or a user with the explicit role-read permission. Role audit history is readable only by the authorized role manager or a user with `accounting.audit.read`. The role and permission catalogues expose only active roles and the authenticated read catalogue.
+
+For all ten tables, the `authenticated` database role has SELECT but no direct INSERT, UPDATE or DELETE privilege. The `anon` role has no SELECT or write privilege. Financial changes therefore use the permission-checked RPCs rather than direct browser table writes.
+
+### Live RPC and budget guard checks
+
+- `has_church_financial_permission` is owned by `postgres`, is `SECURITY DEFINER` with an empty search path, and requires the current `auth.uid()` profile to be active, unblocked, in the same church as the requested context, with an approved church and an active, non-revoked role assignment granting the requested permission. No platform Super Admin bypass is present.
+- `can_manage_church_financial_roles` is restricted to the active, unblocked Church Admin of the same approved church. The roster, assignment and revocation RPCs are `SECURITY DEFINER`, have an empty search path and are executable by `authenticated`, not `anon` or `service_role`.
+- Assignment and revocation require a 10–500 character reason and write an audit entry. The bootstrap path is restricted to the first Finance Administrator assignment for that church; the revocation path prevents removing the last active Finance Administrator.
+- The budget review guard trigger exists once on `public.accounting_budgets`. Its function is owned by `postgres`, uses `SECURITY DEFINER` and an empty search path, and has no direct execute grant to `anon`, `authenticated` or `service_role`. The trigger blocks the original creator and the submitter from approving, returning or rejecting a submitted budget.
+- User-facing budget, journal, reconciliation and period RPCs are authenticated-only; internal assertion/transition helpers are not directly executable by authenticated clients. The inspected functions use an empty search path.
+
+### Workflow control verification
+
+Read-only inspection of live function definitions confirms:
+- Budget approval requires `accounting.budgets.approve`, a submitted budget and a different submitter; the database trigger adds the original-creator check for approval, return and rejection.
+- Journal approval requires the independent journal-approval permission and rejects the journal creator. Posting is separately permissioned and enforces required approval plus balanced journal/line totals.
+- V2 reconciliation approval requires `accounting.reconciliation.approve` and rejects both the preparer and submitter. Completion is a separate post-approval transition.
+- Period closing uses `accounting.periods.manage`; reopening uses `accounting.periods.reopen`, requires a 10–500 character reason, rejects the user who closed the period, enforces reverse chronological reopening, protects prepared/closed fiscal-year close runs and records the audit event.
+
+These are live database structure and function-definition checks, not impersonated role execution or browser acceptance.
+
+### Current CI and Preview state
+
+- Current PR #36 head: `bbd2233b8e2502bf1359353d7ddfb1952276489b`; base is PR #35's `work/accounting-multicurrency-source-recovery-20261214`.
+- GitHub Actions push run #866 completed successfully on this head: **383 tests passed, 0 failed, 0 skipped**; all 16 Accounting acceptance tests are included.
+- The matching Vercel deployment for the `work/*` branch is `CANCELED` because the project Ignored Build Step deliberately skips `work/*`. It is not a READY Preview. No browser role test can be honestly marked complete from this deployment.
+- PR #36 remains open, draft and unmerged. No Production change was made.
+
+### Remaining release gates
+
+The next Accounting acceptance step is a genuine `preview/*` build of this source stack when Vercel permits it, followed by six-role desktop/mobile browser verification with approved disposable accounts. The matrix must cover Finance Team assignment and revocation by Church Admin only, same-church scope, two-church isolation, role union, approval queues and maker-checker, period close/reopen, and stale-session permission refresh. Keep the broader project-wide Supabase Advisor findings as a separately tracked security-review workstream; do not weaken the current role guard or widen table privileges to bypass the missing browser test.
