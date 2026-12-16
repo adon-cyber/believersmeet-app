@@ -206,8 +206,8 @@ SELECT public.issue_church_registration_otp_challenge(
 );
 
 UPDATE private.church_registration_otp_challenges
-   SET issued_at = pg_catalog.clock_timestamp() - INTERVAL '1 minute',
-       expires_at = pg_catalog.clock_timestamp() - INTERVAL '1 second'
+   SET issued_at = pg_catalog.date_trunc('second', pg_catalog.clock_timestamp()) - INTERVAL '20 minutes',
+       expires_at = pg_catalog.date_trunc('second', pg_catalog.clock_timestamp()) - INTERVAL '5 minutes'
  WHERE normalized_email = 'expired-test@example.test'
    AND consumed_at IS NULL;
 
@@ -216,14 +216,8 @@ DECLARE
     v_issued_at timestamptz;
     v_timestamp bigint;
 BEGIN
-    SELECT issued_at
-      INTO v_issued_at
-      FROM private.church_registration_otp_challenges
-     WHERE normalized_email = 'expired-test@example.test'
-     ORDER BY issued_at DESC
-     LIMIT 1;
-
-    v_timestamp := pg_catalog.floor(extract(epoch FROM v_issued_at))::bigint;
+    -- Keep the JWT OTP recent so this assertion isolates challenge expiry.
+    v_timestamp := pg_catalog.floor(extract(epoch FROM pg_catalog.clock_timestamp()))::bigint;
 
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
