@@ -144,12 +144,25 @@ Do not bundle consent with general BelieversMeet marketing, unrelated notices or
 
 All permissions must be enforced by Postgres RLS and scoped SECURITY DEFINER RPCs/Edge Functions. UI navigation and hidden controls are not security boundaries.
 
-### Use existing permission helpers
+### Use existing permission helpers — with an explicit platform-admin exclusion
 
-- Church-level administration must use the existing server-side church-content management authority (currently `public.can_manage_church_content(church_id)`) after a fresh exact-definition review.
-- Assigned-worker access is a new visitor-specific authorization check. Do not reuse `public.can_view_assigned_church_request` because it is explicitly limited to Pastors/Deacons and request categories for new-believer/prayer-guidance, prayer requests and counselling.
-- Do not use the financial role/permission catalogue for non-financial visitor access.
-- No direct table grants are needed for browser roles. The private tables should remain reachable only through controlled functions/Edge Functions.
+A fresh read-only inspection of the live Staging definition showed that `public.can_manage_church_content(p_church_id)` returns true for either the same-church Church Admin **or** `public.is_super_admin()`. It also checks approved church state and subscription entitlement.
+
+That helper must **not** be called alone to authorise access to visitor contact details, because it would grant Super Admin the same visitor PII access as a Church Admin. Instead, add a narrowly scoped visitor-specific helper, for example `private.can_manage_church_visitors(p_church_id)`, which checks all of the following explicitly:
+
+- `auth.uid()` is not null;
+- the current profile ID equals `auth.uid()`;
+- `profiles.church_id = p_church_id`;
+- `profiles.role = 'church_admin'` (no `is_super_admin()` alternative);
+- profile status is `active` and `is_blocked IS FALSE`;
+- the owning church status is `approved`;
+- the existing private subscription-entitlement helper returns true.
+
+The helper is `SECURITY DEFINER`, owned by the database owner, uses an empty search path, and is executable only by the required database functions/owner. Do not grant it directly to browser roles. This intentionally keeps platform governance separate from church visitor-contact administration.
+
+Assigned-worker access remains a separate visitor-specific check. Do not reuse `public.can_view_assigned_church_request` because it is explicitly limited to Pastors/Deacons and request categories for new-believer/prayer-guidance, prayer requests and counselling.
+
+Do not use the financial role/permission catalogue for non-financial visitor access. No direct table grants are needed for browser roles; private tables should remain reachable only through controlled functions/Edge Functions.
 
 ## 5. Membership linking
 
