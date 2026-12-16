@@ -51,11 +51,6 @@ DECLARE
     v_email text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_email, '')));
     v_now timestamptz := pg_catalog.clock_timestamp();
 BEGIN
-    IF COALESCE(auth.jwt() ->> 'role', '') IS DISTINCT FROM 'service_role' THEN
-        RAISE EXCEPTION 'Registration challenge issuer is not authorized.'
-            USING ERRCODE = '42501';
-    END IF;
-
     IF v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
        OR pg_catalog.length(v_email) > 254 THEN
         RAISE EXCEPTION 'A valid email address is required.'

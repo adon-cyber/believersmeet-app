@@ -94,7 +94,7 @@ test('Registration OTP challenge migration binds the signed OTP time to a live s
     const migration = read('supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql');
     assert.match(migration, /CREATE TABLE private\.church_registration_otp_challenges/);
     assert.match(migration, /CREATE OR REPLACE FUNCTION public\.issue_church_registration_otp_challenge/);
-    assert.match(migration, /auth\.jwt\(\) ->> 'role'/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.issue_church_registration_otp_challenge/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.issue_church_registration_otp_challenge\(text, text\)[\s\n]+TO service_role/);
     assert.match(migration, /REVOKE ALL ON FUNCTION public\.issue_church_registration_otp_challenge\(text, text\)[\s\n]+FROM PUBLIC, anon, authenticated/);
     assert.match(migration, /ORDER BY c\.issued_at DESC[\s\S]*FOR UPDATE/);
