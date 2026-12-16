@@ -1,6 +1,6 @@
 # BelieversMeet Deployment Queue
 
-**Updated:** 16 December 2026 (Africa/Kampala) — Giving History RLS repair applied; How It Works, Public Church and guest Giving integrated; exact-SHA CI/Preview pending
+**Updated:** 16 December 2026 (Africa/Kampala) — full integrated Preview deployed; How It Works, Public Church, guest Giving and Giving History fix included; manual acceptance open
 **Repository:** `adon-cyber/believersmeet-app`
 **Purpose:** Maintain an exact release and deployment record. This queue does not itself authorise merging, database rollout, alias reassignment or Production release.
 
@@ -17,26 +17,41 @@
 
 ## 2. Vercel capacity and current deployment state
 
-Vercel is accepting deployments. The integrated PR #46 branch now carries the Giving History member-read RLS correction.
+The shared general Preview now serves the latest integrated PR #46 source, including How It Works, Public Church, guest Giving and the Giving History RLS correction.
 
 - **Canonical general Preview URL:** `https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app/`
 - **Integrated review branch:** `preview/chat-profile-superadmin-integration-20261216`
-- **Giving History code-fix commit:** `afcb67b29e6e5199d65101249aa17f166c4a207d`
-- **Code-fix Preview deployment:** `dpl_7MHEXMj7yrX6VFfjyTdG8fCrFjJK`, URL `https://believersmeet-bh0nfqtva-adoniakasango-3522s-projects.vercel.app`, state **READY**, target `null` (normal Preview).
-- The general Preview alias was deliberately reassigned to that READY deployment and the Vercel alias lookup confirmed the mapping. The general alias is the canonical shared review link; it is manually reassigned after each user-authorised update once its exact-SHA CI and Preview build checks pass. Do not use a branch-specific URL as the general link.
-- Git branch `staging` was not merged or changed by this update. PR #46 remains open and draft.
+- **Exact source SHA:** `5d0e400bb8e5c72f687a23baeaf9a3840e5ae7de`
+- **Vercel deployment:** `dpl_AuJekQtagXmiRnZbygxyyLSQhQLw`
+- **Unique deployment URL:** `https://believersmeet-4egcxsa8a-adoniakasango-3522s-projects.vercel.app`
+- **Deployment status:** **READY**, target `null` (normal Preview, not Production).
+- The general Preview alias was reassigned to this exact-SHA READY deployment and verified through Vercel. Use the general alias above for all shared reviews; the unique deployment URL and branch alias are not substitutes.
+- Git branch `staging` was not merged or changed. PR #46 remains open, draft and unmerged.
 
-The three required workflows passed on the exact code-fix commit `afcb67b29e6e5199d65101249aa17f166c4a207d`: Chat/Profile/Super Admin regression; Staging JavaScript syntax and repository regression (**330 tests passed, 0 failed**); and PostgreSQL 17 Church Registration OTP challenge runtime.
+The three required GitHub Actions workflows passed on exact SHA `5d0e400bb8e5c72f687a23baeaf9a3840e5ae7de`:
+- Chat/Profile/Super Admin integration: run `49861869515` — **success**.
+- Staging JavaScript syntax and repository regression: run `49861869589` — **344 tests passed, 0 failed**.
+- Church Registration OTP challenge SQL runtime: run `49861869624` — **success**.
 
-The branch-scoped Preview configuration contains:
-- `PESAPAL_IPN_URL` on the stable branch Preview alias `/api/pesapal-ipn`;
-- `PESAPAL_CALLBACK_URL` on the same alias `/giving.html`;
-- `PESAPAL_EVENT_CALLBACK_URL` on the same alias `/event-payment-success.html`;
+The latest integrated Preview includes:
+- Existing application foundation and integrated Chat/Profile/Super Admin/navigation, Admin/Accounting/Budgeting visual updates.
+- Church Admin registration OTP challenge source and the already-applied Staging challenge migration/Edge Function.
+- Pesapal donation idempotency, bounded provider requests, IPN/verification and event-ticket checkout capability/timeout work.
+- Giving History member-read RLS correction and the dedicated owner-read regression.
+- Refreshed `system-flow.html` (How It Works), including public discovery, verified onboarding, membership approval, member participation, guest/member giving and role-based administration.
+- Homepage desktop and mobile navigation to both How It Works and Find a Church; Public Church return navigation to Home and How It Works.
+- `public-church.html` and `js/public-church.js` approved public directory/profile functionality, retained on safe display views.
+- Guest Giving UX from PR #44, selectively integrated without replacing the newer idempotent checkout RPC or server-side provider verification.
+
+The Preview's branch-scoped Pesapal configuration remains:
+- `PESAPAL_IPN_URL` at the stable branch Preview alias `/api/pesapal-ipn`;
+- `PESAPAL_CALLBACK_URL` at the same alias `/giving.html`;
+- `PESAPAL_EVENT_CALLBACK_URL` at the same alias `/event-payment-success.html`;
 - Preview-only `EVENT_TICKET_CHECKOUT_ENABLED=true` and `EVENT_TICKET_ACCOUNTING_READY=true`.
 
-The payment credentials and `PESAPAL_ENV` remain existing Vercel secrets, not copied into this document. The variable inventory confirms those keys exist for Preview, but secret values are not read or printed. Verify the merchant is Sandbox before payment acceptance.
+Payment credentials and `PESAPAL_ENV` remain Vercel secrets and are not copied into this document. The variable names/scopes are not a confirmation that a live payment cycle was tested. Verify Sandbox mode before provider acceptance.
 
-Production remains separate. The alias `believersmeet-app.vercel.app` was verified to remain on deployment `dpl_7pF7U6GaxxxDHkpcNQSaD4EuCDcC`; no Production deployment or alias change was made. Future documentation-only commits may generate a successor Preview build; after each such authorised update the general alias must be reverified against the latest READY exact-SHA deployment.
+Production remains separate. The alias `believersmeet-app.vercel.app` was verified to remain on deployment `dpl_7pF7U6GaxxxDHkpcNQSaD4EuCDcC`; no Production deployment or alias change was made. The general Preview alias will be reassigned after each further user-authorised integrated source update only when exact-SHA CI and a READY Preview build are verified.
 
 ## 2A. Giving History member-read correction — 16 December 2026
 
@@ -44,21 +59,23 @@ Production remains separate. The alias `believersmeet-app.vercel.app` was verifi
 
 **Correction:** Staging migration `20261216172750_giving_history_member_read_policy` adds the SELECT policy `transactions_member_read_own`, with the predicate `user_id = (SELECT auth.uid())`. The existing church-admin SELECT policy is retained. No browser INSERT/UPDATE/DELETE grant is added; guest and other members' transactions remain outside the member's visibility.
 
-**Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Source regression passed on exact commit `afcb67b29e6e5199d65101249aa17f166c4a207d` (330 tests, 0 failures), and READY Preview deployment `dpl_7MHEXMj7yrX6VFfjyTdG8fCrFjJK` was assigned to and verified behind the general Preview alias. A signed-in browser refresh and receipt check remain required.
+**Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Regression is green on exact commit `5d0e400bb8e5c72f687a23baeaf9a3840e5ae7de` (344 tests passed, 0 failed). The latest general Preview deployment `dpl_AuJekQtagXmiRnZbygxyyLSQhQLw` includes this fix and is READY. A signed-in browser refresh, history display, receipt printing and payment-status check remain required.
 
 ## 2B. Public Church, How It Works and guest Giving integration — 16 December 2026
 
-- The pages `system-flow.html` (How It Works), `public-church.html` (approved church directory/profile) and `js/public-church.js` are included in the integrated release. This update refreshes the How It Works page to match the current visitor, onboarding, church approval, member, giving and role-based administration flows; it removes the retired Singles Corner reference.
-- Homepage desktop navigation and the compact mobile Explore menu link to both How It Works and Find a Church. Public Church now links back to Home and How It Works. Find a Church still opens the approved public directory and the directory reads safe public views.
-- The guest-giving UX from PR #44 is selectively integrated into PR #46: guest no-account disclosure, public-profile church preselection, explicit receiving-church label, separate online Pesapal versus direct-transfer guidance, and a clean guest Pesapal-return presentation. The current idempotent donation reservation RPC and server-side payment verification remain intact; the older PR #44 checkout implementation is not copied over them.
-- Added `docs/public-guest-giving-journey.md`, `tests/public-guest-giving-journey.static.test.cjs`, and `tests/how-it-works-public-church.static.test.cjs`. Exact-SHA regression and fresh general Preview deployment are required before accepting this scope.
-- Browser acceptance remains required for desktop/mobile navigation, public directory load and church selection, guest checkout return, signed-in member routing, and direct-transfer versus Pesapal messaging.
+- `system-flow.html` (How It Works), `public-church.html` (approved church directory/profile) and `js/public-church.js` are explicitly included in PR #46's integrated source and in the current READY general Preview.
+- How It Works is updated to reflect the present product: public church discovery and visit planning, verified account creation, church membership/approval, member participation, messaging/media, volunteer/ministry participation, guest/member giving, payment-status guidance and role-based administration. The retired Singles Corner wording is removed.
+- Homepage desktop navigation and mobile Explore menu expose both How It Works and Find a Church. Public Church provides direct Home and How It Works navigation. The existing safe public-directory view queries and published-only profile data are retained.
+- Guest-giving UX from PR #44 is selectively integrated into PR #46: no-account guest disclosure, selected church preselection, receiving-church wording, separate Pesapal versus direct bank/mobile transfer guidance and a clean standalone guest return from Pesapal. The newer idempotent donation reservation RPC, server-side verification and current transaction ownership logic are preserved.
+- Added `docs/public-guest-giving-journey.md`, `tests/public-guest-giving-journey.static.test.cjs` and `tests/how-it-works-public-church.static.test.cjs`.
+- Exact-SHA CI on `5d0e400bb8e5c72f687a23baeaf9a3840e5ae7de` passed: all three required workflows succeeded; the JavaScript suite reported **344 passed, 0 failed**. READY Preview `dpl_AuJekQtagXmiRnZbygxyyLSQhQLw` is assigned to the general Preview alias and verified.
+- Manual browser acceptance remains open for desktop/mobile navigation, public directory load and selected church profiles, guest checkout callback, signed-in member giving destination, direct-transfer versus Pesapal wording and actual provider Sandbox payment statuses. No real charge has been made as part of this source integration.
 
 ## 3. Active review candidates
 
 | PR | Workstream | Current branch / head | Base | Latest verified checks | Queue decision |
 |---|---|---|---|---|---|
-| #46 | Integrated Chat/Profile/Super Admin, Church Admin OTP and Pesapal donation/event-ticket hardening | `preview/chat-profile-superadmin-integration-20261216` / `1a916f6d61698e6ecd9d281e96d2013b91035fa6` | `staging` | **All 3 required workflows passed on exact SHA**: focused Chat/Profile/Super Admin regression, full JavaScript/payment Node tests, and PostgreSQL 17 OTP challenge runtime. Preview `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` is READY. OTP migration `20261216170039` and challenge Edge Function v1 are live on Staging. Branch-scoped Pesapal callbacks/IPN and Preview-only event-ticket flags are set. | Integrated release candidate. Browser/email/OTP and Pesapal Sandbox lifecycle acceptance remain open. **Not yet the general link.** Volunteer/invitation migrations are deliberately excluded. |
+| #46 | Integrated BelieversMeet experience: discovery, community, giving and governance | `preview/chat-profile-superadmin-integration-20261216` / `5d0e400bb8e5c72f687a23baeaf9a3840e5ae7de` | `staging` | **All 3 required workflows passed on exact SHA**: Chat/Profile/Super Admin integration, Staging JavaScript regression (**344/344**), and PostgreSQL 17 Church Admin OTP challenge runtime. READY Preview `dpl_AuJekQtagXmiRnZbygxyyLSQhQLw` is the current general Preview target. Contains How It Works, Public Church, guest Giving, Giving History RLS repair, Chat/Profile/Super Admin, Admin/Accounting/Budgeting UI, OTP and Pesapal integration. | Integrated review candidate is live on general Preview. PR remains open/draft/unmerged. Browser, email/OTP and Pesapal Sandbox lifecycle acceptance remain open. Volunteer/invitation migrations remain excluded until their separate prerequisite/schema review. |
 | #36 | Accounting permissions/workflow acceptance audit plus live role-change refresh | `work/accounting-permissions-acceptance-audit-20261214` / `a7d7df288e6e6215a5a3f323d9cbd447b7a0e669` | `work/accounting-multicurrency-source-recovery-20261214` | Run #1018: **384/384** tests, zero failures, on exact head | Remains in Accounting stack (#34 → #35 → #36). New source-only migration `20261216153000_accounting_financial_role_realtime_refresh.sql` privately notifies the affected member on role grant/revoke and reloads Accounting permissions. Migration is **not applied to Staging**. No automatic deployment; six-role/two-account browser acceptance and stack integration remain manual. |
 | #38 | Church event invitation inbox and timezone-aware volunteers | `work/church-invitations-volunteer-20261215` / `9b7ca97f6894dc8db52ae3b2e11662ddbd664f5c` | `staging-preview/pesapal-idempotency-e2e-20261215` | Run #891: **324/324** tests passed on this head | Dedicated branch `preview/event-invitations-volunteer-acceptance-20261216` exists for a controlled **visual/page-load-only** Preview when capacity allows. Candidate invitation/timezone/volunteer schema is absent from shared Staging; volunteer writes remain feature-gated. Never perform invitation, timezone or volunteer functional writes against shared Staging. Manual deployment/acceptance only. |
 | #40 | Event-ticket Pesapal request timeouts | `work/pesapal-event-ticket-network-timeouts-20261215` / `fc69e5f65fa5cc2243e2cc9e3f3c7a2fea25466e` | `staging-preview/pesapal-idempotency-e2e-20261215` | Run #1004: **300/300** tests passed on exact head; workflow triggers cover staging-preview/preview PR bases | Manual acceptance workstream. Integrate its accepted changes, together with the existing donation/event-ticket Pesapal checkout, verification and IPN work, into the single integrated Staging candidate. Do not publish this branch as the canonical general link. |
@@ -67,9 +84,9 @@ All four PRs are open and draft as of this snapshot. Recheck the live PR status 
 
 ## 4. Integrated release / deployment monitor policy
 
-The previous PR #46-only automatic Preview rule is withdrawn. The user wants the next shared release link to be the general Staging URL with all agreed integrated changes—including Pesapal—rather than a standalone feature Preview. The existing monitor must remain paused or monitor-only until a single integrated Staging candidate is explicitly recorded.
+The previous PR #46-only automatic Preview rule is withdrawn. The user wants the next shared release link to be the general Staging URL with all agreed integrated changes—including Pesapal—rather than a standalone feature Preview. The existing monitor remains monitor-only. User-authorised manual releases may publish each exact-SHA integrated Preview and reassign the general Preview alias after its required workflows pass and Vercel reports READY; this does not merge the review branch into Git `staging`.
 
-No deployment is authorised by this section. Before a final integrated release is scheduled, the queue must identify:
+No automated deployment is authorised by this section. For each manual general Preview refresh, record the exact integrated review-branch SHA, required checks, READY Preview and verified alias. Before a final Git `staging` merge or Production release is scheduled, the queue must also identify:
 - the exact integrated `staging` branch SHA;
 - the merged/accepted scope, including PR #46 and the Pesapal work represented by PR #40 and the preceding donation/event checkout/IPN fixes;
 - all required workflows passing on that exact integrated SHA;
@@ -82,7 +99,7 @@ The monitor may report Vercel quota availability and current integrated-release 
 The earlier PR #46 Preview error—`PESAPAL_IPN_URL` missing during `giving.html` initialization—was caused by branch-scope mismatch. The integrated Preview branch must receive its own `PESAPAL_IPN_URL`, `PESAPAL_CALLBACK_URL` and `PESAPAL_EVENT_CALLBACK_URL`, all pointing to that branch's stable Preview alias. The final general Staging branch continues to use its existing Staging-scoped values. Do not expose Pesapal secret values or copy callback URLs between different deployment origins.
 
 
-## 5. General Staging release gate
+## 5. Git Staging merge and Production release gates
 
 The general Preview URL is the canonical shared review link and may be reassigned after each user-authorised integrated source update once exact-SHA CI passes and a normal Preview deployment is READY. This incremental Preview update is separate from merging the review branch into Git `staging` and separate from any Production release. The Git `staging` merge and Production release still require their own release gates. The Preview alias is never a substitute for:
 
