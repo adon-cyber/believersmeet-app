@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - staging
+      - 'preview/**'
+      - 'staging-preview/**'
   pull_request:
     branches:
       - staging
+      - 'preview/**'
+      - 'staging-preview/**'
 
 permissions:
   contents: read

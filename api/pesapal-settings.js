@@ -43,6 +43,36 @@ function makeError(statusCode, message, diagnosticCode = null) {
     return error;
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Do not release the timeout until the full response body has been read.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            status: response.status,
+            headers: response.headers,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 function getPesapalBaseUrl(environment) {
     if (environment === 'live') return 'https://pay.pesapal.com/v3';
     if (environment === 'sandbox') return 'https://cybqa.pesapal.com/pesapalv3';
@@ -143,7 +173,7 @@ async function readPesapalJson(response, label) {
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
     let response;
     try {
-        response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+        response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
@@ -153,8 +183,11 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
                 consumer_key: consumerKey,
                 consumer_secret: consumerSecret
             })
-        });
-    } catch {
+        }, 'Pesapal authentication', 12000);
+    } catch (error) {
+        if (error?.code === 'PESAPAL_TIMEOUT') {
+            throw makeError(503, 'Pesapal authentication timed out. Please retry.', 'pesapal_timeout');
+        }
         throw makeError(502, 'Could not reach Pesapal. Please try again.', 'pesapal_network_error');
     }
 
@@ -169,14 +202,17 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
 async function getRegisteredPesapalIpns(token, baseUrl) {
     let response;
     try {
-        response = await fetch(`${baseUrl}/api/URLSetup/GetIpnList`, {
+        response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/GetIpnList`, {
             method: 'GET',
             headers: {
                 Accept: 'application/json',
                 Authorization: `Bearer ${token}`
             }
-        });
-    } catch {
+        }, 'Pesapal registered IPN list', 12000);
+    } catch (error) {
+        if (error?.code === 'PESAPAL_TIMEOUT') {
+            throw makeError(503, 'Pesapal IPN lookup timed out. Please retry.', 'ipn_list_timeout');
+        }
         throw makeError(502, 'Could not retrieve the Pesapal IPN registrations.', 'ipn_list_network_error');
     }
 
@@ -198,7 +234,7 @@ async function getRegisteredPesapalIpns(token, baseUrl) {
 async function registerPesapalIpn(token, ipnUrl, baseUrl) {
     let response;
     try {
-        response = await fetch(`${baseUrl}/api/URLSetup/RegisterIPN`, {
+        response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/RegisterIPN`, {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
@@ -209,8 +245,11 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
                 url: ipnUrl.toString(),
                 ipn_notification_type: 'GET'
             })
-        });
-    } catch {
+        }, 'Pesapal IPN registration', 15000);
+    } catch (error) {
+        if (error?.code === 'PESAPAL_TIMEOUT') {
+            throw makeError(503, 'Pesapal IPN registration timed out. Verify the IPN list before retrying.', 'ipn_register_timeout');
+        }
         throw makeError(502, 'Could not register the Pesapal notification URL. Please retry.', 'ipn_register_network_error');
     }
 

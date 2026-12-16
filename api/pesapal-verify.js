@@ -80,8 +80,38 @@ async function readPesapalJson(response, label, allowPending = false) {
     return payload;
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Include response-body reading inside the timeout, not just response headers.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            status: response.status,
+            headers: response.headers,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -91,7 +121,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
             consumer_key: consumerKey,
             consumer_secret: consumerSecret
         })
-    });
+    }, 'Pesapal authentication', 12000);
 
     const data = await readPesapalJson(response, 'Pesapal authentication');
 
@@ -253,14 +283,14 @@ export default async function handler(req, res) {
         statusUrl.searchParams.set('orderTrackingId', orderTrackingId);
 
         diagnosticStage = 'pesapal_status_request';
-        const statusResponse = await fetch(statusUrl.toString(), {
+        const statusResponse = await fetchPesapalResponseWithTimeout(statusUrl.toString(), {
             method: 'GET',
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`
             }
-        });
+        }, 'Pesapal transaction status', 18000);
 
         diagnosticStage = 'pesapal_status_response';
         const statusData = await readPesapalJson(
@@ -411,29 +441,41 @@ export default async function handler(req, res) {
             verifiedStatus !== 'REVERSED'
         ) {
             nextStatus = 'COMPLETED';
+        } else if (
+            transaction.status === 'FAILED' &&
+            verifiedStatus === 'PENDING'
+        ) {
+            // A late provider Pending response must not reopen a failed payment.
+            nextStatus = 'FAILED';
         } else if (transaction.status === 'REVERSED') {
             nextStatus = 'REVERSED';
         }
 
         diagnosticStage = 'transaction_status_update';
-        const { error: updateError } = await supabaseAdmin
-            .from('transactions')
-            .update({
-                status: nextStatus,
-                pesapal_tracking_id: orderTrackingId,
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', transaction.id);
+        const { data: updatedTransaction, error: updateError } =
+            await supabaseAdmin
+                .from('transactions')
+                .update({
+                    status: nextStatus,
+                    pesapal_tracking_id: orderTrackingId,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', transaction.id)
+                .eq('status', transaction.status)
+                .select('id')
+                .maybeSingle();
 
-        if (updateError) {
+        if (updateError || !updatedTransaction) {
             console.error(
                 'Verified status could not be saved:',
-                updateError.message
+                updateError?.message || 'Transaction status changed concurrently.'
             );
 
-            return res.status(500).json({
+            return res.status(updateError ? 500 : 409).json({
                 success: false,
-                error: 'Payment was checked, but its status could not be saved. Please refresh or contact the church.'
+                error: updateError
+                    ? 'Payment was checked, but its status could not be saved. Please refresh or contact the church.'
+                    : 'The payment status changed during verification. Check the same donation again; do not submit another payment.'
             });
         }
 

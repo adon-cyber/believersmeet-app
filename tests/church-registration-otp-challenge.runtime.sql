@@ -34,7 +34,7 @@ AS $function$
 $function$;
 
 -- Apply the exact migration under test.
-\i supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql
+\i supabase/migrations/20261216170039_bind_church_application_otp_to_registration_challenge.sql
 
 -- Confirm table privacy and issuer execution contract.
 DO $test$

@@ -1184,8 +1184,22 @@
     let currentCategory = 'All';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
-    const EVENT_TICKET_CHECKOUT_UI_ENABLED =
-        window.location.hostname === 'believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app';
+    let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+
+    async function loadEventTicketCheckoutCapability() {
+        EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+        try {
+            const response = await fetch('/api/pesapal-event-ticket-capabilities', {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store'
+            });
+            const result = await response.json().catch(() => ({}));
+            EVENT_TICKET_CHECKOUT_UI_ENABLED = response.ok && result?.enabled === true;
+        } catch (error) {
+            console.warn('[events] paid ticket checkout capability is unavailable:', error);
+        }
+    }
     let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
 
@@ -1212,6 +1226,7 @@
             .maybeSingle();
         
         currentUserProfile = profile;
+        await loadEventTicketCheckoutCapability();
 
         if (profile) {
             const createEventBtn = document.getElementById('createEventBtn');

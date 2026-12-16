@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n');
 
 test('unaffiliated signed-in donors may choose an approved church; affiliated members cannot redirect giving', () => {
   const source = read('api/pesapal-checkout.js');
@@ -18,9 +18,10 @@ test('unaffiliated signed-in donors may choose an approved church; affiliated me
 test('donation verification preserves explicit Pesapal Pending Payment without mutating the transaction', () => {
   const source = read('api/pesapal-verify.js');
   const pending = source.indexOf('statusData.__pesapalPendingPayment === true');
-  const update = source.indexOf(".update({\n                status: nextStatus", pending);
+  const update = source.indexOf("const { data: updatedTransaction, error: updateError }", pending);
   assert.ok(pending >= 0, 'donation verifier recognizes the provider pending marker');
   assert.ok(update > pending, 'transaction status update occurs only after the pending branch');
+  assert.match(source, /\.eq\('status', transaction\.status\)/);
   const branch = source.slice(pending, update);
   assert.match(branch, /status: safeSavedStatus/);
   assert.match(branch, /Do not submit another payment/);
@@ -33,9 +34,10 @@ test('donation verification treats Pesapal INVALID as review, not failure', () =
   assert.match(source, /if \(status === 'FAILED'\) return 'FAILED'/);
   assert.doesNotMatch(source, /status === 'FAILED' \|\| status === 'INVALID'/);
   const invalid = source.indexOf("providerDescription === 'INVALID'");
-  const update = source.indexOf(".update({\n                status: nextStatus", invalid);
+  const update = source.indexOf("const { data: updatedTransaction, error: updateError }", invalid);
   assert.ok(invalid >= 0);
   assert.ok(update > invalid);
+  assert.match(source, /\.eq\('status', transaction\.status\)/);
   const branch = source.slice(invalid, update);
   assert.match(branch, /payment_review_required: true/);
   assert.match(branch, /status: transaction\.status/);
