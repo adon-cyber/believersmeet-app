@@ -8,16 +8,16 @@ This section supersedes older status statements below wherever they differ. It s
 |---|---|
 | Staging project | BelieversMeet-Staging: `namosoubpvwbspuczzqj` |
 | Member signup Edge Function | Version **13** deployed; preflight-only, no Auth user creation or `email_confirm: true` |
-| Member OTP browser UI | Present in READY Preview commit `83a35d763096f9b0143d023eae67b1ba6a725976`; real inbox/browser acceptance pending |
-| Church Admin OTP server guard | Migration `20261216101942` applied; both new-application and resubmission core RPCs guarded |
-| Church Admin OTP browser UI | Present in the same READY Preview; the exact current PR head is not deployed, but no application HTML/CSS/JS differs between the Preview SHA and current PR head |
+| Member OTP browser UI | OTP-first source is on PR #46 review branch; READY Preview is older than latest branch source, so real inbox/browser acceptance must use a fresh exact-SHA Preview |
+| Church Admin OTP server guard | Migration `20261216101942` is applied; core RPCs require confirmed email plus an `amr` OTP method within 15 minutes. Read-only review found this accepts any recent email OTP, not a challenge bound to this registration attempt; a one-time server-owned challenge is still required before declaring the server gate complete |
+| Church Admin OTP browser UI | PR #46 now resets any OTP proof inherited from an earlier authenticated session and requires a fresh code in the registration flow. This browser fix passed CI, but the READY Preview predates it; browser acceptance is pending |
 | Email templates | Confirm sign-up OTP template and custom SMTP are reported configured; existing-account **Magic link or OTP** template still needs final confirmation and real send test |
 | PR #46 | Open, draft, unmerged; target `staging` |
-| PR #46 documentation head immediately before this release-register correction | `de42b15cbd2142c26b4830b17f7932e191148216` |
-| Last application-code commit before the documentation-only follow-ups | `9b0c4cb9d94fa307c013ec8d22ff0bc661c5e4db` |
-| READY Preview for PR #46 application source | `83a35d763096f9b0143d023eae67b1ba6a725976` — https://believersmeet-d3d84gd0e-adoniakasango-3522s-projects.vercel.app |
-| PR #46 exact-head deployment | Not available; Vercel returns daily build-rate-limit. Fourteen repository commits separate the READY Preview from the current docs head; they touch only documentation, workflow/tests and the Church Admin migration filename/provenance correction, with no application HTML/CSS/JS changes |
-| PR #46 CI | Latest integration run before this release-register-only correction, #49782928760: **78 passed, 0 failed, 0 skipped**; full regression run #49774204924: **286 passed, 0 failed**; syntax checks passed |
+| PR #46 head at the time of this register update | `676ce0a6e7e342436214dffcd655b2f1f796817c` (documentation-only follow-up after the latest OTP source/test commits) |
+| Latest Church Admin OTP application-code commit | `87ed15c1834c30bc5c307bdaa3a2dadb28bf84b7`; regression test `daeedc843dec186362643892505093ad42bc85b7`; later PR commits are documentation updates |
+| Latest READY Preview found for PR #46 branch | commit `77a74a6917b30539c7ad23b97ab703ea3fc71071` — https://believersmeet-hqsnchdt9-adoniakasango-3522s-projects.vercel.app; it predates the later OTP browser fix |
+| PR #46 exact-head deployment | Not available. A fresh deployment request for the exact head was rejected with HTTP 402, resource `api-deployments-free-per-day` (more than 100 deployments; retry after 24 hours). Do not bypass the quota or use an older Preview as proof of current-head deployment |
+| PR #46 CI | Latest completed checks before this register update: workflow #147 **79/79** focused integration tests and #990 **287/287** repository-wide regression tests, zero failures, on commit `f77add8a463b0cb6f201ef534359239aec35941e`. CI for current docs head `676ce0a6e7e342436214dffcd655b2f1f796817c` was still running at snapshot time |
 | PR #40 Pesapal source acceptance | Separate review ref `preview/pesapal-payment-hardening-acceptance-20261216`; code/test head `9d8da6fdcab4bb70a553a9505828fcd02b28aca0`; run #967: **304 passed, 0 failed, 0 skipped** |
 | PR #40 Preview | READY Preview exists at https://believersmeet-d7m0zxfi1-adoniakasango-3522s-projects.vercel.app for older commit `d297f91c9378b03e0c4796a7611aa10ff8e5b05e`; later donation-verification/settings timeout changes are not deployed there |
 | PR #36 Accounting source/database audit | Staging role/RLS/grants and workflow definitions checked read-only; run #968: **383 passed, 0 failed, 0 skipped** |
@@ -29,9 +29,12 @@ This section supersedes older status statements below wherever they differ. It s
 ### Current workstream acceptance status
 
 **P0.1 — Identity and email verification**
-- Member Edge Function v13 and Church Admin database OTP guard are deployed to Staging.
-- Member and Church Admin OTP browser UI can be reviewed on the READY Preview above because its application HTML/CSS/JS matches the current PR head.
-- Still open: inspect the existing-account Magic link or OTP template, verify real inbox delivery and logo/link, and complete new-member/new-Church-Admin/already-signed-in browser cases including wrong, expired, resent and stale OTP.
+- Member Edge Function v13 is deployed to Staging and remains preflight-only; no privileged Auth user creation or auto-confirmation occurs there.
+- Migration `20261216101942` is applied. The live `auth.users` trigger creates a basic profile row with null `church_id`; it does not attach the applicant to a church. Church attachment occurs later through `submit_church_application`.
+- The current browser source resets any OTP timestamp inherited from an earlier session and requires a new OTP during Church Admin registration. CI is green (79 focused tests and 287 full regression checks), but the READY Preview predates this source change.
+- **Server-side gap remains:** `private.assert_recent_email_otp()` accepts a signed `otp`, `email/signup` or `magiclink` `amr` timestamp within 15 minutes without proving that the OTP occurred after a server-issued challenge for this registration. Direct RPC access may therefore reuse a recent OTP from an earlier sign-in. Do not mark P0.1 accepted yet.
+- Required next change: create a server-owned, short-lived, single-use registration challenge bound to applicant identity/email; issue it immediately before sending OTP; require the signed JWT OTP timestamp to be at or after challenge issuance; and consume it atomically in both submit/resubmit RPCs. Test earlier OTP rejection, correct challenge acceptance, wrong account/email, expiry and replay.
+- Still open: fresh exact-SHA Preview; verify both Confirm sign-up and Magic link or OTP templates, actual inbox delivery and logo/link; browser-test clean and already-authenticated users, including wrong, expired, resent and stale codes.
 
 **P0.2 — Pesapal, Giving and payment integrity**
 - Donation checkout idempotency migration `20261215094919` is recorded as applied to Staging; it was not replayed.
@@ -46,9 +49,9 @@ This section supersedes older status statements below wherever they differ. It s
 - Still open: approved disposable role identities and six-role desktop/mobile browser matrix, including Church Admin role assignment/revocation, cross-church isolation, role refresh and period-end cases.
 
 **P0.4 — Super Admin and shared workspace navigation**
-- PR #46 contains the shared sidebar-only application navigation; Super Admin remains a separate platform governance workspace with DB allowlist/server-backed checks and governance destinations in the gated sidebar.
-- The READY Preview above contains the same application code as current PR #46. Focused integration tests include 78 passing checks.
-- Still open: live Super Admin/non-Super-Admin role browser checks and desktop/mobile navigation acceptance.
+- Ordinary authenticated workspaces retain the shared expandable sidebar. Super Admin uses its own dedicated top navigation: Dashboard, Administration dropdown and Logout. The Administration dropdown provides Billing, Church Approvals, Platform Users & Roles, Announcements & Broadcasts, Terms & Violation Reports, Moderation Register, Growth & Referral Insights and Audit History.
+- The generic member workspace navigation loader must not be injected into `super-admin.html`; server-side Super Admin allowlist checks remain authoritative.
+- Still open: verify Super Admin/non-Super-Admin access, each governance panel, and desktop/mobile behaviour on a current READY Preview.
 
 **Admin, Accounting and Budgeting visual redesign**
 - PR #46 uses the Ocean Teal / Sea-Glass / Amber design system: deep blue-teal navigation, light sea-glass canvas, white workspace cards, amber accents, readable forms/tables, keyboard focus states and reduced-motion treatment.
@@ -73,8 +76,8 @@ This section supersedes older status statements below wherever they differ. It s
 - Read-only data impact preflight: 4 events contain 6 legacy invited-church entries, with no duplicate event/church pairs, self-invites, orphan IDs or non-approved targets. Three volunteer slots have three signup rows; none is event-linked, and no missing-slot, inactive-slot or capacity anomaly was found.
 - Do not test the new invitation acceptance or atomic-capacity write workflows against shared Staging, and do not apply candidate migrations until the full dependency order, verified backup, legacy-array backfill, exact grants/RLS, rollback/recovery and explicit rollout approval are complete.
 ### Immediate release gates
-- Use the READY PR #46 Preview above for front-end review of the unchanged application files, while recording deployed SHA `83a35d...`; do not call it an exact deployment of PR head `9b0c4cb...`.
-- Obtain an exact-current-head Preview when Vercel permits; do not pay to bypass the limit or change deployment filters merely to force a build.
+- Do not use the older PR #46 READY Preview to accept the newer Church Admin OTP source. It predates the OTP registration change; obtain a new READY Preview for the exact current application-code SHA before browser acceptance.
+- Obtain a fresh Preview after the Vercel daily deployment API limit resets; do not pay to bypass the limit or change deployment filters merely to force a build. The general Staging alias currently points to older source and is not evidence for PR #46.
 - Complete the actual inbox/OTP, payment Sandbox, six-role Accounting, Super Admin, chat media/replies, events/invited-church and volunteer browser cases.
 - Keep all review PRs draft/unmerged until their stated acceptance gates pass. Production remains out of scope and untouched.
 
