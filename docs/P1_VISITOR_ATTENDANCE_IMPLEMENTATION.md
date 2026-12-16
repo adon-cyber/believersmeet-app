@@ -1,6 +1,6 @@
 # P1 — Visitor Management and Smart Attendance
 
-**Status:** Kickoff and repository audit documented; implementation not yet deployed  
+**Status:** P1-A, P1-B, P1-C and P1-F source implementation complete; not deployed  
 **Date:** 16 December 2026 (Africa/Kampala)  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Working branch:** `work/p1-visitor-attendance-20261216`  
@@ -209,7 +209,8 @@ Each slice requires focused static/runtime tests, role-based allow/deny tests an
 - The current parent head's three reported CI workflows completed successfully: Staging JavaScript syntax, BelieversMeet Chat/Profile/Super Admin integration, and Church Registration OTP challenge SQL tests.
 - P1-A Attendance UI recovery, P1-B visitor database/API foundation, P1-C visitor management workspace and P1-F verified membership linking are implemented as candidate source on `work/p1-visitor-attendance-20261216`. P1-C includes the Church Admin visitor register, assigned-worker-only follow-up view, opt-in settings, staff-assisted capture, return-visit recording, immediate consent withdrawal, public welcome form, church QR code and an opt-in-only Public Church CTA. P1-F includes the verified same-church member picker, identity-confirmation reason and duplicate/cross-church/platform-admin protections. A native daily retention schedule and 36-hour fail-closed intake health gate are included. All remain branch-only; the candidate migration and Edge Function have not been applied/deployed to Staging. PR #47 remains a stacked draft against the PR #46 review branch. Exact-head CI and a matching Vercel Preview/browser acceptance are still required.
 - P1 has not been merged into the general Preview branch, deployed to Vercel, applied to Staging or released to Production.
+- Exact-head validation on commit `049f92d631b06d2aa71fba5dcb95dc5ec7d708e1`: PostgreSQL 17 runtime run #46 passed; repository JavaScript/static run #1112 passed 363 tests (0 failed, 0 skipped).
 - Do not apply a proposed P1 migration to shared Staging until the complete Staging schema/ledger comparison, backup/recovery plan, role matrix and migration dependency review have been completed and separately authorised.
 - Production remains excluded.
 
-**Next engineering task:** complete the exact-HEAD PostgreSQL 17 and repository regression runs after the member-linking UI/RPC changes. Then inspect the integrated Preview in a real browser, resolve any UI/service-session contract issues, complete the attendance QR/check-in and reporting work, and only then prepare a separately approved Staging migration/Edge Function rollout. Do not apply the branch migration or deploy the function as part of this review.
+**Next engineering task:** inspect the integrated P1 Preview in a real browser when Vercel can produce a matching READY deployment, resolve any UI/service-session contract issues, complete the attendance QR/manual check-in, service schedules and reporting work, then prepare a separately approved Staging migration/Edge Function rollout. Do not apply the branch migration or deploy the function as part of this review.
