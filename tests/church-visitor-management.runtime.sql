@@ -380,6 +380,8 @@ SELECT public.submit_church_visitor_intake(
     pg_catalog.repeat('a', 64),
     '11111111-1111-4111-8111-111111111102'
 );
+RESET ROLE;
+
 DO $test$
 DECLARE
     v_count bigint;
@@ -390,7 +392,12 @@ BEGIN
     IF v_count <> 1 THEN
         RAISE EXCEPTION 'Idempotent retry must not create a duplicate visitor';
     END IF;
+END;
+$test$;
 
+SET ROLE service_role;
+DO $test$
+BEGIN
     BEGIN
         PERFORM public.submit_church_visitor_intake(
             'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
