@@ -62,9 +62,9 @@ test('Authenticated workspace navigation is sidebar-only and sidebar icons have 
     assert.doesNotMatch(navigation, /bm-workspace-shortcuts|bm-workspace-shortcut/);
     assert.doesNotMatch(navigation, /bm-workspace-app-launcher|bm-workspace-app-grid/);
     assert.doesNotMatch(navigation, /aria-label="Quick navigation"/);
-    assert.doesNotMatch(navigation, /href="chat\\.html" class="bm-workspace-icon-button"/);
-    assert.match(css, /\\.bm-workspace-link > i/);
-    assert.match(css, /\\.bm-workspace-section > summary > i:first-child/);
+    assert.doesNotMatch(navigation, /href="chat\.html" class="bm-workspace-icon-button"/);
+    assert.match(css, /\.bm-workspace-link > i/);
+    assert.match(css, /\.bm-workspace-section > summary > i:first-child/);
     assert.doesNotMatch(css, /bm-workspace-shortcuts|bm-workspace-app-launcher|bm-workspace-app-grid/);
 });
 
