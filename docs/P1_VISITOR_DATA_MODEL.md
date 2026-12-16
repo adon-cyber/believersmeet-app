@@ -1,0 +1,212 @@
+# P1 Visitor Data Model and Access Contract
+
+**Status:** design proposal for review; not executable SQL  
+**Date:** 16 December 2026 (Africa/Kampala)  
+**Repository:** `adon-cyber/believersmeet-app`  
+**Working branch:** `work/p1-visitor-attendance-20261216`  
+**Staging target:** BelieversMeet-Staging (`namosoubpvwbspuczzqj`) — read-only review only
+
+## 1. Design decision
+
+BelieversMeet already has three related but separate foundations:
+
+1. Private service and small-group attendance with an anonymous visitor count.
+2. Consent-based new-believer/prayer-guidance connection requests and assigned pastoral follow-up.
+3. Public church discovery and event registration/ticket admission.
+
+P1 must connect these experiences without merging their records or weakening their access rules.
+
+**Recommended direction:** add a dedicated, private, church-scoped visitor journey for people who explicitly request welcome/follow-up. Keep anonymous attendance totals in the existing attendance session record. Keep event-ticket admission in its current private ticket-check-in ledger. Keep prayer, counselling and new-believer follow-up in their existing purpose-specific workflows.
+
+A person who does not consent to follow-up must not have their name, phone or email stored in the visitor CRM. They may still be counted in the existing anonymous visitor total by an authorised attendance manager.
+
+## 2. Proposed private data model
+
+The following are logical entities and suggested fields. Names and exact data types are subject to SQL review and isolated runtime validation. Nothing in this document has been applied to Staging.
+
+### 2.1 Visitor profile — `private.church_visitors`
+
+| Field | Purpose |
+|---|---|
+| `id` | Random UUID primary key |
+| `church_id` | Owning approved church; required for every record |
+| `display_name` | Visitor-provided name; required only for a consented follow-up record |
+| `email` | Optional contact email; collect only for the stated follow-up purpose |
+| `phone` | Optional contact phone; collect only for the stated follow-up purpose |
+| `preferred_contact_method` | Optional channel explicitly selected by the visitor |
+| `follow_up_consent_at` | Timestamp of the visitor's affirmative consent |
+| `consent_version` | Version or identifier of the consent text shown at submission |
+| `consent_purpose` | Fixed, narrow purpose such as church welcome/follow-up; not general marketing |
+| `consent_withdrawn_at` | Timestamp if permission is withdrawn |
+| `capture_source` | Controlled values such as QR, staff-assisted, or event referral |
+| `linked_profile_id` | Nullable canonical verified BelieversMeet profile after a separate human-confirmed linking step |
+| `created_at`, `updated_at` | Server-controlled timestamps |
+
+**Important constraints:**
+- Only create an identifiable visitor profile after affirmative follow-up consent. Do not create a visitor profile with a false/default consent value just to store a name.
+- Do not store date of birth, gender, home address, health data, counselling content, welfare details, children's details or unrelated notes in this table.
+- Do not automatically merge two visitor records because their names, phone numbers or email addresses look similar. Families may share contact details and different people may share names.
+- Keep duplicate candidates as separate records until an authorised human reviews them.
+- Do not add browser-readable policies or direct grants on this private table.
+
+### 2.2 Visit history — `private.church_visitor_visits`
+
+| Field | Purpose |
+|---|---|
+| `id` | Random UUID primary key |
+| `church_id` | Denormalised tenant key used in every scope check |
+| `visitor_id` | Visitor profile reference |
+| `attendance_session_id` | Optional reference to an existing church-service session |
+| `source_event_id` | Optional event attribution; does not represent ticket admission |
+| `visit_type` | Controlled values for service, event-originated visit or other church visit |
+| `visited_at` | Actual visit timestamp |
+| `recorded_by` | Optional authorised staff profile |
+| `created_at` | Server timestamp |
+
+- Each real return visit is a separate visit record.
+- For a service session, the server validates that the session belongs to the same church and is a church-service session, not a small group owned by another church.
+- Event attribution is informational. Event registration and ticket admission continue to use their existing records.
+- If a visitor has not consented to identified follow-up, do not create a visit row tied to a person. Keep only the anonymous aggregate count already supported by Attendance.
+- Add a transaction-safe duplicate guard for the same visitor and service session, while still allowing legitimate later visits and separate events.
+
+### 2.3 Follow-up assignment — `private.church_visitor_assignments`
+
+| Field | Purpose |
+|---|---|
+| `id` | Random UUID primary key |
+| `church_id`, `visitor_id` | Required owning scope |
+| `assigned_profile_id` | Active same-church worker receiving this specific assignment |
+| `assigned_by` | Authenticated administrator who created/reassigned the work |
+| `assigned_at` | Server timestamp |
+| `due_at` | Optional follow-up deadline |
+| `status` | Controlled lifecycle: active, completed, declined, revoked |
+| `closed_at`, `closed_by` | Closure metadata |
+
+- Only an authorised church administrator may create, revoke or reassign visitor work.
+- A worker receives access only to the visitor record explicitly assigned to them, not to the entire church visitor list.
+- Assignment requires an active, unblocked profile in the same approved church. The server must recheck this when reading or updating the assignment.
+- Revocation, worker blocking, deactivation or loss of church membership removes access.
+- Do not introduce a new broad profile role in this first release. Explicit assignment is the access grant.
+
+### 2.4 Follow-up activity — `private.church_visitor_followup_log`
+
+Suggested append-only events:
+- `assigned`, `reassigned`, `follow_up_scheduled`
+- `contact_attempted`, `contacted`, `meeting_scheduled`
+- `completed`, `declined`, `assignment_revoked`
+- `consent_withdrawn`
+
+Store only operational metadata: actor, visitor, assignment, contact method, controlled outcome, next due date, bounded operational note and server timestamp. The operational note must explicitly forbid counselling assessments, diagnosis, safeguarding reports, welfare case details and sensitive family information. Those belong in their separately governed workflows.
+
+### 2.5 Audit history — `private.church_visitor_audit_log`
+
+Append-only record of creation, assignment changes, contact-data changes, consent withdrawal, member linking, anonymisation/deletion and authorised corrections. Store actor, church, visitor reference, action, timestamp, reason and minimal before/after metadata. Avoid copying raw contact details into audit snapshots.
+
+## 3. Consent and public intake contract
+
+### Visitor-facing experience
+
+A public church QR code or public church page can open a short, mobile-first welcome form. It should clearly state:
+- which church will receive the details;
+- that providing details is optional;
+- that details are used only for the requested church welcome/follow-up;
+- what contact methods are available;
+- how to withdraw the request.
+
+The form should separate two choices:
+1. **Continue without follow-up:** no name or contact detail is sent or retained in the visitor CRM. The church may record an anonymous count using the existing Attendance workflow.
+2. **Request a welcome/follow-up:** the visitor affirmatively consents, supplies a name and at least one chosen contact method, and submits the form.
+
+Do not bundle consent with general BelieversMeet marketing, unrelated notices or a church's other ministry follow-up.
+
+### Server-side intake
+
+- Use a dedicated server-side endpoint/Edge Function; never expose a Supabase service-role key in browser code.
+- No public read access and no direct `anon` table INSERT/UPDATE/DELETE privileges on visitor tables.
+- Validate that the target church is approved and accepts visitor intake.
+- Bound text lengths, contact formats, request size and submission frequency.
+- Rate-limit by a privacy-preserving server-side IP fingerprint and use a generic response to avoid visitor enumeration.
+- Verify the consent flag, exact consent version and required contact detail before saving.
+- Return only a generic acknowledgement and non-sensitive status; never return the visitor row or a contact-list lookup result to an anonymous browser.
+- Keep secrets and trusted writes within the server runtime. Log only safe diagnostic identifiers, not raw contact data.
+- Do not depend on a paid CAPTCHA, SMS or WhatsApp provider for the first release.
+
+## 4. Permission matrix
+
+| Actor | Read | Create | Update/action |
+|---|---|---|---|
+| Anonymous visitor | No visitor records | Submit one consented intake through the rate-limited server endpoint | No access after submission; no lookup or enumeration |
+| Unassigned member | No visitor PII or follow-up | No | No |
+| Assigned worker | Only records assigned to their active profile in their own approved church | No new visitor identity record | Record limited follow-up activity and close their assigned work within the permitted lifecycle |
+| Church Admin / authorised visitor supervisor | All visitor records for their own approved church | Staff-assisted consented record with evidence, or review of public intake | Assign/revoke/reassign, review, correct and perform audited membership linking |
+| Member linked to a visitor record | Their own approved profile/member information, not the church's internal notes | No | Request correction/withdrawal through an authorised route; no self-promotion of access |
+| Super Admin | No routine visitor PII access by default | No | Platform-level intervention only through a separately authorised, reasoned and audited support process |
+
+All permissions must be enforced by Postgres RLS and scoped SECURITY DEFINER RPCs/Edge Functions. UI navigation and hidden controls are not security boundaries.
+
+### Use existing permission helpers
+
+- Church-level administration must use the existing server-side church-content management authority (currently `public.can_manage_church_content(church_id)`) after a fresh exact-definition review.
+- Assigned-worker access is a new visitor-specific authorization check. Do not reuse `public.can_view_assigned_church_request` because it is explicitly limited to Pastors/Deacons and request categories for new-believer/prayer-guidance, prayer requests and counselling.
+- Do not use the financial role/permission catalogue for non-financial visitor access.
+- No direct table grants are needed for browser roles. The private tables should remain reachable only through controlled functions/Edge Functions.
+
+## 5. Membership linking
+
+- Creating a visitor record never creates a Supabase Auth user or a public member profile.
+- Membership registration and church joining continue through the existing verified-email/OTP process.
+- Linking is a separate audited operation after the person has a verified account and the church confirms the match.
+- Exact same-email matching can propose a candidate for human review, but similarity alone cannot link or merge records. Phone numbers may be shared by family members.
+- The link RPC checks that the visitor and target profile belong to the same church, that the account is active/unblocked, that the required email/phone verification state is present, and that the actor is authorised.
+- Keep the visit history and a traceable link/unlink audit. Do not silently discard the visitor record or create a duplicate Auth identity.
+
+## 6. Retention, withdrawal and sensitive-data safeguards
+
+- The church's retention period must be explicitly approved before public intake is enabled. This design does not invent a number of days or years.
+- A visitor can withdraw follow-up consent. The operational response should stop further contact and initiate deletion or anonymisation of contact data according to the church-approved retention/legal process.
+- Keep minimal non-identifying attendance aggregates if appropriate and approved; do not keep contact details in the audit trail.
+- Do not store or expose children's records, counselling notes, pastoral case assessments, prayer content, welfare/benevolence details or medical information in the visitor CRM.
+- Reports must use aggregate counts and appropriate role scope. Exporting names, phone numbers or emails requires a defined business purpose, permission and audit event.
+- No third-party marketing use or cross-church sharing.
+
+## 7. Core state transitions
+
+Suggested profile journey:
+- `submitted` → `unassigned` → `assigned` → `contact_attempted` → `contacted` → `follow_up_scheduled` → `completed`
+- A visitor may return at any point; each return adds a visit event without creating a new identity.
+- `declined`, `consent_withdrawn` or `assignment_revoked` stop the relevant follow-up path.
+- Membership linking is an independent audited milestone, not an automatic status change based on attendance count.
+
+Use controlled server-side transitions; the browser cannot set arbitrary statuses or forge actors/timestamps.
+
+## 8. Acceptance tests before Staging rollout
+
+1. Anonymous intake accepts only an approved church, valid bounded input and current affirmative consent.
+2. Invalid or absent consent causes no identifiable visitor record to be stored.
+3. Anonymous clients cannot read, enumerate, modify or delete visitor records.
+4. Rate-limited/replayed submissions do not create duplicate visitor profiles or visit records.
+5. Church A administrators and workers cannot read or change Church B records.
+6. Unassigned same-church workers cannot read visitor contact details.
+7. Assigned worker can see only assigned records and cannot reassign or reveal the church-wide register.
+8. Removing the assignment or deactivating/blocking the worker immediately prevents further reads/actions.
+9. Follow-up events record the authenticated actor and server timestamp; arbitrary statuses and excessive notes are rejected.
+10. Consent withdrawal stops future contact and follows the approved anonymisation/deletion rules.
+11. A visitor's second or later visit adds history without creating another identity.
+12. A verified member can be linked only after human confirmation; wrong-church, inactive, unverified or duplicate links are rejected and audited.
+13. Visitor intake cannot alter attendance counts, event tickets, Pesapal transactions, prayer requests or counselling records.
+14. Logs and reports do not expose raw contact data to unauthorised roles.
+15. Mobile form works on a slower connection and safely handles retries.
+
+## 9. Decisions still required before executable SQL
+
+- Final consent wording and version owner.
+- Church-approved retention period and withdrawal/deletion procedure.
+- Whether public visitor intake is enabled by every approved church automatically or opt-in by a Church Admin.
+- Whether a church can define one or more designated welcome-team assignees or use any active same-church member.
+- Whether initial visitor QR entry is church-specific only or also offered from an event public page.
+- Whether the church service timezone is available for all tenant accounts; missing timezone must be explicitly configured, never guessed.
+- Confirm the exact live church-admin permission helper and relevant status fields on the final pre-migration Staging baseline.
+
+## 10. Non-deployment statement
+
+This is a design proposal only. No visitor migration, table, RPC, policy, Edge Function, Vercel route, environment setting or browser intake form has been implemented or deployed by this document. The existing attendance database and workflows remain unchanged. Production is excluded.
