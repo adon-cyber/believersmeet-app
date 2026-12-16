@@ -1,3 +1,9 @@
+# BelieversMeet Deployment Queue
+
+**Updated:** 16 December 2026 (Africa/Kampala)
+**Repository:** `adon-cyber/believersmeet-app`
+**Purpose:** Maintain an exact release and deployment record. This queue does not itself authorise merging, database rollout, alias reassignment or Production release.
+
 ## 1. Deployment policy
 
 1. **One general Staging link for the integrated product.** The user explicitly requested on 16 December 2026 that the next shared link be the familiar general Staging URL with the integrated application and Pesapal—not a collection of partial feature-branch URLs. Individual Preview links may be used for internal workstream review only; they must never be presented as the canonical all-features link.
@@ -7,6 +13,8 @@
 5. **No backend rollout by deployment automation.** Do not apply Supabase migrations, deploy Edge Functions, change Auth/Storage settings, feature flags, environment variables or payment configuration. Do not run test writes against shared Staging.
 6. **Keep known blockers visible.** A green CI result does not mean browser acceptance, payment Sandbox acceptance, database rollout readiness or release approval.
 7. **Production remains separate.** Production resources, configuration, aliases and deployments are out of scope for this queue.
+
+
 ## 2. Current Vercel blocker
 
 The Vercel project `believersmeet-app` (project ID `prj_3To323LfYDXJHcdh5IUbcuSlo0PM`) rejected a fresh deployment request with HTTP 402, resource `api-deployments-free-per-day`, reporting more than 100 deployments and a 24-hour retry window. Do not bypass the quota, change billing, alter ignored-build rules or repeatedly submit deployment requests while the limit remains active.
@@ -24,45 +32,7 @@ The familiar general Staging URL currently resolves to an older deployment/sourc
 
 All four PRs are open and draft as of this snapshot. Recheck the live PR status and SHA before every action; this document is not a substitute for current repository state.
 
-## 4. Automatic deployment rule — PR #46 only
-
-The scheduled condition-watch task may create one **Preview** deployment when all of the following are true:
-
-- PR #46 remains open and targets `staging`.
-- The current PR head is still on `preview/chat-profile-superadmin-integration-20261216`.
-- The focused Chat/Profile/Super Admin regression workflow, the repository-wide JavaScript/payment regression workflow, and the Church Registration OTP challenge PostgreSQL runtime workflow all completed successfully for the exact current head SHA.
-- No deployment for that SHA is already READY or in progress.
-- Vercel accepts the deployment request.
-
-Use the connected Vercel project above and Git source `adon-cy/believersmeet-app`, the exact PR branch and exact current head SHA. Omit the deployment target so Vercel creates a normal Preview. Verify the returned deployment points to the same SHA and report its URL and state.
-
-If Vercel returns `api-deployments-free-per-day` / HTTP 402, do not retry within the same check; leave the queue blocked for the next daily check. If PR status, branch, required checks or source SHA cannot be verified, do not deploy. If a duplicate exact-SHA deployment exists, inspect it and report its existing state instead.
-
-The automation must never:
-- use Vercel target `staging` or `production`;
-- assign or change any alias;
-- merge or update a Git branch;
-- change project settings, ignored build steps, billing, environment variables or secrets;
-- apply Supabase migrations or deploy Supabase functions;
-- claim browser acceptance or security closure from a READY build alone.
-
-**Security note:** P0.1 remains open. The browser now requires a fresh Church Admin registration OTP, but live Staging inspection found the server RPC guard accepts any recent email OTP claim within 15 minutes rather than a server-issued, registration-bound, single-use challenge. A Preview can support controlled review, but P0.1 must not be marked accepted until that server-side challenge is implemented and tested.
-
-## 5. General Staging release gate
-
-The general Staging URL remains the single canonical shared link. It may be updated only once, after the complete integrated candidate is ready—not after a single PR Preview. It may be updated only after:
-
-1. The agreed application workstreams are deliberately integrated into the `staging` branch in dependency order. This must include the current Chat/Profile/Super Admin/OTP package and the full Pesapal donation and event-ticket checkout, verification, IPN, idempotency and timeout work (including PR #40 or its accepted successor). Other dependent workstreams are included when they are part of the signed-off release scope.
-2. CI passes on the final integrated `staging` SHA.
-3. Database migration provenance, backup, dependency order, RLS/grants, rollback and data-impact checks are reviewed. No candidate migrations are applied automatically.
-4. P0 security and payment gates are accepted. Pesapal Sandbox acceptance covers pending, completed, failed, reversed, duplicate IPN and timeout/retry behaviour for donations and event tickets. Accounting role and maker-checker acceptance is recorded where included in the release scope; feature flags remain correctly scoped.
-5. Vercel environment inventory confirms the required Pesapal configuration is present in the correct Staging deployment scope: `PESAPAL_IPN_URL`, `PESAPAL_CALLBACK_URL`, `PESAPAL_EVENT_CALLBACK_URL`, `PESAPAL_ENV`, `PESAPAL_CONSUMER_KEY` and `PESAPAL_CONSUMER_SECRET`. Verify names, scopes and non-empty configuration without printing secret values. Callback and IPN endpoints must match the final general Staging origin.
-6. A deliberate Staging-target deployment is authorised for that final integrated SHA, and the general Staging alias is then assigned to it as the canonical shared link. Record its URL, exact SHA and post-deployment smoke tests.
-
-Production is never part of this queue. Production release requires a separate release candidate, approval and rollback plan.
-## 6. Queue maintenance
-
-Whenever a PR, branch head, workflow result, migration state, Preview deployment or acceptance gate changes, update this file and the release-readiness register. Keep completed items with their deployed SHA and acceptance evidence rather than deleting the history.## 4. Integrated release / deployment monitor policy
+## 4. Integrated release / deployment monitor policy
 
 The previous PR #46-only automatic Preview rule is withdrawn. The user wants the next shared release link to be the general Staging URL with all agreed integrated changes—including Pesapal—rather than a standalone feature Preview. The existing monitor must remain paused or monitor-only until a single integrated Staging candidate is explicitly recorded.
 
@@ -77,17 +47,21 @@ No deployment is authorised by this section. Before a final integrated release i
 The monitor may report Vercel quota availability and current integrated-release readiness. It must not create a one-off Preview deployment, assign or change the general Staging alias, merge PRs, modify branches, change environment variables, apply migrations, deploy Edge Functions or touch Production.
 
 The error observed on the PR #46 Preview at commit `e52ec9b7f79b2a97dc0c80075255a4ee36f0d594`—`PESAPAL_IPN_URL` missing during `giving.html` initialization—is recorded as a deployment-scope mismatch. The read-only Vercel environment inventory showed the non-production IPN/callback URLs scoped to other Preview branches (including `staging` and `staging-preview/pesapal-idempotency-e2e-20261215`), not to the PR #46 branch. Do not copy branch-specific callback URLs into a different branch or expose secret values. Validate the final general Staging configuration against its own deployment origin.
+
+
 ## 5. General Staging release gate
 
-The general Staging URL is a separate release milestone. It may be updated only after:
+The general Staging URL remains the single canonical shared link. It may be updated only once, after the complete integrated candidate is ready—not after a single PR Preview. It may be updated only after:
 
-1. The relevant PRs are deliberately integrated into the `staging` branch in dependency order.
+1. The agreed application workstreams are deliberately integrated into the `staging` branch in dependency order. This must include the current Chat/Profile/Super Admin/OTP package and the full Pesapal donation and event-ticket checkout, verification, IPN, idempotency and timeout work (including PR #40 or its accepted successor). Other dependent workstreams are included when they are part of the signed-off release scope.
 2. CI passes on the final integrated `staging` SHA.
 3. Database migration provenance, backup, dependency order, RLS/grants, rollback and data-impact checks are reviewed. No candidate migrations are applied automatically.
-4. P0 security and payment gates are accepted; Accounting role and maker-checker acceptance is recorded; feature flags remain correctly scoped.
-5. A deliberate Staging-target deployment is authorised and its URL, exact SHA and post-deployment smoke tests are recorded.
+4. P0 security and payment gates are accepted. Pesapal Sandbox acceptance covers pending, completed, failed, reversed, duplicate IPN and timeout/retry behaviour for donations and event tickets. Accounting role and maker-checker acceptance is recorded where included in the release scope; feature flags remain correctly scoped.
+5. Vercel environment inventory confirms the required Pesapal configuration is present in the correct Staging deployment scope: `PESAPAL_IPN_URL`, `PESAPAL_CALLBACK_URL`, `PESAPAL_EVENT_CALLBACK_URL`, `PESAPAL_ENV`, `PESAPAL_CONSUMER_KEY` and `PESAPAL_CONSUMER_SECRET`. Verify names, scopes and non-empty configuration without printing secret values. Callback and IPN endpoints must match the final general Staging origin.
+6. A deliberate Staging-target deployment is authorised for that final integrated SHA, and the general Staging alias is then assigned to it as the canonical shared link. Record its URL, exact SHA and post-deployment smoke tests.
 
 Production is never part of this queue. Production release requires a separate release candidate, approval and rollback plan.
+
 
 ## 6. Queue maintenance
 
