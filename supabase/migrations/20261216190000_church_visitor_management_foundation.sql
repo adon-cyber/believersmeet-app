@@ -478,6 +478,7 @@ CREATE OR REPLACE FUNCTION public.create_church_visitor(
     p_preferred_contact_method text,
     p_capture_source text,
     p_consent_version text,
+    p_consent_confirmed boolean,
     p_event_id uuid DEFAULT NULL
 )
 RETURNS uuid
@@ -516,6 +517,10 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
 
+    IF p_consent_confirmed IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Confirm that the visitor explicitly requested church welcome and follow-up.'
+            USING ERRCODE = '42501';
+    END IF;
     IF p_consent_version IS DISTINCT FROM v_setting.consent_version THEN
         RAISE EXCEPTION 'The visitor consent version is out of date.'
             USING ERRCODE = '22023';
@@ -544,13 +549,13 @@ BEGIN
         RAISE EXCEPTION 'Enter a valid phone number.'
             USING ERRCODE = '22023';
     END IF;
-    IF p_preferred_contact_method NOT IN ('email', 'phone')
+    IF p_preferred_contact_method IS NULL OR p_preferred_contact_method NOT IN ('email', 'phone')
        OR (p_preferred_contact_method = 'email' AND v_email IS NULL)
        OR (p_preferred_contact_method = 'phone' AND v_phone IS NULL) THEN
         RAISE EXCEPTION 'Choose a contact method that has been provided.'
             USING ERRCODE = '22023';
     END IF;
-    IF p_capture_source NOT IN ('staff_assisted', 'event_referral') THEN
+    IF p_capture_source IS NULL OR p_capture_source NOT IN ('staff_assisted', 'event_referral') THEN
         RAISE EXCEPTION 'Choose a valid staff-assisted visitor source.'
             USING ERRCODE = '22023';
     END IF;
@@ -590,10 +595,10 @@ BEGIN
     RETURN v_visitor_id;
 END;
 $function$;
-ALTER FUNCTION public.create_church_visitor(text, text, text, text, text, text, uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.create_church_visitor(text, text, text, text, text, text, uuid)
+ALTER FUNCTION public.create_church_visitor(text, text, text, text, text, text, boolean, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.create_church_visitor(text, text, text, text, text, text, boolean, uuid)
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_church_visitor(text, text, text, text, text, text, uuid)
+GRANT EXECUTE ON FUNCTION public.create_church_visitor(text, text, text, text, text, text, boolean, uuid)
     TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.submit_church_visitor_intake(
@@ -604,6 +609,7 @@ CREATE OR REPLACE FUNCTION public.submit_church_visitor_intake(
     p_preferred_contact_method text,
     p_capture_source text,
     p_consent_version text,
+    p_consent_given boolean,
     p_event_id uuid,
     p_ip_fingerprint text,
     p_idempotency_key uuid
@@ -623,6 +629,10 @@ DECLARE
     v_count integer;
     v_visitor_id uuid;
 BEGIN
+    IF p_consent_given IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Explicit consent is required to submit an identifiable visitor request.'
+            USING ERRCODE = '42501';
+    END IF;
     IF p_church_id IS NULL OR p_idempotency_key IS NULL
        OR COALESCE(p_ip_fingerprint, '') !~ '^[0-9a-f]{64}$' THEN
         RAISE EXCEPTION 'The visitor request could not be validated.'
@@ -669,13 +679,13 @@ BEGIN
         RAISE EXCEPTION 'Enter a valid phone number.'
             USING ERRCODE = '22023';
     END IF;
-    IF p_preferred_contact_method NOT IN ('email', 'phone')
+    IF p_preferred_contact_method IS NULL OR p_preferred_contact_method NOT IN ('email', 'phone')
        OR (p_preferred_contact_method = 'email' AND v_email IS NULL)
        OR (p_preferred_contact_method = 'phone' AND v_phone IS NULL) THEN
         RAISE EXCEPTION 'Choose a contact method that has been provided.'
             USING ERRCODE = '22023';
     END IF;
-    IF p_capture_source NOT IN ('church_qr', 'public_church', 'event_referral') THEN
+    IF p_capture_source IS NULL OR p_capture_source NOT IN ('church_qr', 'public_church', 'event_referral') THEN
         RAISE EXCEPTION 'Choose a valid visitor intake source.'
             USING ERRCODE = '22023';
     END IF;
@@ -763,10 +773,10 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object('success', true, 'received', true);
 END;
 $function$;
-ALTER FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, uuid, text, uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, uuid, text, uuid)
+ALTER FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, boolean, uuid, text, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, boolean, uuid, text, uuid)
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, uuid, text, uuid)
+GRANT EXECUTE ON FUNCTION public.submit_church_visitor_intake(uuid, text, text, text, text, text, text, boolean, uuid, text, uuid)
     TO service_role;
 
 CREATE OR REPLACE FUNCTION public.get_church_visitors(
@@ -1072,7 +1082,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    IF p_action NOT IN (
+    IF p_action IS NULL OR p_action NOT IN (
         'follow_up_scheduled', 'contact_attempted', 'contacted',
         'meeting_scheduled', 'completed', 'declined'
     ) THEN
@@ -1095,7 +1105,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
     IF p_action IN ('contact_attempted', 'contacted', 'meeting_scheduled')
-       AND v_contact NOT IN ('phone', 'email', 'in_person', 'message', 'other') THEN
+       AND (v_contact IS NULL OR v_contact NOT IN ('phone', 'email', 'in_person', 'message', 'other')) THEN
         RAISE EXCEPTION 'Choose the contact method used.'
             USING ERRCODE = '22023';
     END IF;
