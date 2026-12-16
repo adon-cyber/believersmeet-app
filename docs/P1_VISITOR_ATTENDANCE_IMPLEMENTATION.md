@@ -17,26 +17,40 @@ A visitor must be recordable without creating a Supabase Auth account. Becoming 
 
 This work extends Events, Profiles, Membership, Groups and Volunteer capabilities. It does not replace event registration, paid ticket fulfilment, the event-ticket check-in ledger or the existing member join flow.
 
-## 2. Repository audit at kickoff
+## 2. Repository and live Staging audit
 
-The audit was performed against integrated review commit `9a7cc2aa288714d7edfad0ac6168d3d94e7c611e` (PR #46 head). The recursive Git tree was complete (not truncated).
+The source-tree audit was performed against integrated review commit `9a7cc2aa288714d7edfad0ac6168d3d94e7c611e` (PR #46 head). The recursive Git tree was complete, not truncated. The project was separately inspected through read-only metadata queries against **BelieversMeet-Staging** (`namosoubpvwbspuczzqj`, PostgreSQL 17.11).
 
 ### Existing foundations to reuse
 
-| Area | Existing source | P1 treatment |
+| Area | Existing source/state | P1 treatment |
 |---|---|---|
-| Events and event registration | `events.html`, `js/admin-events.js`, `public.events`, `public.event_registrations` | Reuse event identity and registration context where appropriate. Do not repurpose ticket purchases/registrations as a general visitor CRM. |
-| Paid/free event admission | `private.event_checkins`, `public.event_ticket_check_in(uuid,text)`, migration `20261208141907_secure_event_ticket_checkin.sql` | Preserve as the authoritative one-time ticket admission ledger. Do not duplicate or weaken it. |
-| Volunteer coordination | `volunteer.html`, `public.volunteer_roster`, volunteer signup/summary RPCs and security migration `20261106190000_secure_volunteer_roster_access.sql` | Reuse for future volunteer participation links; volunteer signup is not service attendance. |
-| Member identity and church joining | `join-church.html`, `public.profiles`, verified-email and join-code flow | Preserve one Auth identity and verified membership linking. Visitor capture must not create profiles or Auth users by default. |
-| Church public information | `public-church.html`, `js/public-church.js` | Reuse approved public church discovery and public-safe church identity. Do not expose visitor/contact records publicly. |
-| Church service/location metadata | `20260816180000_add_church_visit_columns_to_profiles.sql` | This migration adds church service-time, address and map fields. It is not a visitor register or attendance ledger. |
+| Events and event registration | `events.html`, `js/admin-events.js`, `public.events`, `public.event_registrations` | Reuse event context where appropriate. Do not repurpose ticket purchases or registrations as a visitor CRM. |
+| Paid/free event admission | `private.event_checkins`, `public.event_ticket_check_in(uuid,text)`, migration `20261208141907_secure_event_ticket_checkin.sql` | Preserve as the authoritative event-ticket admission ledger. It is not Sunday service attendance. |
+| Service and group attendance database | Four Staging private tables: `church_attendance_schedules`, `church_attendance_sessions`, `church_attendance_records`, `church_attendance_audit_log` | Reuse the existing schema and protected RPCs. Do not create duplicate attendance tables. |
+| Attendance migration provenance | Live ledger versions `20261213182044_church_service_and_group_attendance` and `20261213183930_harden_attendance_group_scope` | The original 40,005-character applied base SQL is archived outside migrations in PR #42 evidence at `docs/archived-attendance/20261213182044_church_service_and_group_attendance_original.sql.disabled`, MD5 `53148d59d422bf5a0c54247db019c6a7`. The live hardening SQL is an exact content match to PR #32 file `20261213220000_harden_attendance_group_scope.sql`, but the migration version differs. Never replay either source or assign a mismatched migration version. |
+| Attendance UI source | `attendance.html` and `js/attendance.js` exist on the separate PR #32 work branch (`work/church-status-profile-friend-requests-20261212`), not in integrated PR #46 source head | Recover and review these existing files, adapt them to the current shared navigation, and test them before integration. PR #32 is a draft source branch, not evidence that the UI is deployed on the general Preview. |
+| Existing attendance RPC API | Eleven public authenticated-only RPCs: create/expand schedule, list sessions/groups, load roster, mark attendance, issue/use QR code, change session state, set aggregate visitor count, and read personal history. Three private helpers enforce manager, member-roster and session-generation checks. | Keep all browser access on the reviewed RPC contract. Do not grant direct client access to private attendance tables. Review SECURITY DEFINER bodies whenever they are changed. |
+| Volunteer coordination | `volunteer.html`, `public.volunteer_roster`, signup/summary RPCs and security migration `20261106190000_secure_volunteer_roster_access.sql` | Reuse for serving assignments. Volunteer signup is not attendance. |
+| Member identity and church joining | `join-church.html`, `public.profiles`, verified-email and join-code flow | Preserve one Auth identity and verified membership linking. Visitor capture must not create Auth users or member profiles by default. |
+| Church public information | `public-church.html`, `js/public-church.js` | Reuse approved public church discovery and public-safe church identity. Do not expose visitor contact/follow-up records publicly. |
 
-### Gaps confirmed by the repository inventory
+### Live attendance security observations
 
-The recursive tree contains no dedicated visitor-management or service-attendance HTML page, frontend module, visitor/attendance-specific migration filename, or visitor/attendance regression test. Existing event-ticket check-in is specific to a paid ticket or separately issued free-event coupon and requires the event manager permission path. It does not record ordinary Sunday service attendance, visitor follow-up or a visitor-to-member journey.
+- All four `private.church_attendance_*` tables are RLS-enabled. The focused live catalogue query found no direct table grants for `anon`, `authenticated`, `service_role` or `PUBLIC`, and no row policies.
+- The eleven public attendance RPCs were recorded with EXECUTE for `authenticated` and not `anon`; private helper ACLs were restricted to the database owner. All inspected functions are `SECURITY DEFINER` with an empty search path, so their internal authorization logic is a critical security boundary.
+- The live manager helper verifies the service/group type and group ownership before administrator shortcuts. It requires active, unblocked profiles, approved churches and subscription entitlement for church-scoped management; pastors can manage church services and assigned group leadership can manage its own group.
+- Member roster and QR self-check-in are restricted to active, unblocked members in the relevant church/group. Check-in codes are random, stored as hashes, expire at the check-in close, and duplicate check-in is idempotent. Manual attendance changes are audited and corrections require a reason.
+- The database records visitors only as an anonymous integer `visitor_count` on a service session. It does not provide individual visitor identities, consent records, assigned follow-up or a return-visit history.
 
-This is a source-tree audit, not a claim that every live Staging object has been inspected. Before proposing SQL, compare the complete Staging schema and migration ledger against this source baseline.
+### Confirmed P1 gaps
+
+The integrated PR #46 source tree does not include the Attendance page/module, even though the Staging attendance database layer is already applied. The relevant UI files are in PR #32's draft branch and must be recovered and reconciled into this P1 stream. The main product gap is therefore not a new attendance database: it is restoring the missing UI and extending the existing aggregate-only visitor count into a consent-aware, church-scoped visitor register and follow-up journey.
+
+No visitor-specific table or visitor CRM RPC was found in the focused Staging catalogue. Do not treat the existing connection-request follow-up log or pastoral-care request tables as a visitor CRM without a separate purpose/access review. The profile migration `20260816180000_add_church_visit_columns_to_profiles.sql` adds church service-time and location metadata; it is not a visitor register.
+
+The audit did not inspect visitor/member row data. No Staging schema, data, migration ledger, setting, function, or Production resource was changed.
+
 
 ## 3. Product scope
 
@@ -118,8 +132,8 @@ The exact role-to-action mapping must be derived from the current Staging role c
 
 ## 6. Delivery slices
 
-1. **P1-A — Evidence and access contract:** finish table/RPC/role discovery; define data dictionary, ownership, retention and allowed/denied test cases.
-2. **P1-B — Visitor data foundation:** draft migration, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first.
+1. **P1-A — Attendance recovery and visitor access contract:** recover the reviewed attendance UI from PR #32 into this branch, restore the authenticated navigation link, add regression tests, and finish visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
+2. **P1-B — Visitor data foundation:** design a separate minimal visitor/visit/follow-up model, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
 3. **P1-C — Visitor workspace:** church-scoped visitor list, profile, capture, assignment and follow-up timeline.
 4. **P1-D — Service schedules and sessions:** schedules, timezone-safe session creation and session management.
 5. **P1-E — Attendance check-in:** protected QR/manual check-in, duplicate protection, audit trail and correction controls.
@@ -153,4 +167,4 @@ Each slice requires focused static/runtime tests, role-based allow/deny tests an
 - Do not apply a proposed P1 migration to shared Staging until the complete Staging schema/ledger comparison, backup/recovery plan, role matrix and migration dependency review have been completed and separately authorised.
 - Production remains excluded.
 
-**Next engineering task:** complete P1-A by inspecting the live Staging table/function/RLS/grant definitions for `profiles`, church-role assignments, `events`, `event_registrations` and volunteer/member relationships; then publish the approved visitor/attendance data dictionary and permission matrix before writing executable SQL.
+**Next engineering task:** recover the existing `attendance.html` and `js/attendance.js` from PR #32, align the shared navigation and How It Works link, and add focused regression tests. In parallel, complete the visitor-specific access/data contract. No new attendance migration is required for this recovery slice.
