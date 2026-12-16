@@ -107,7 +107,7 @@ BEGIN
             WHEN v_action = 'granted'
                 THEN 'You have been assigned the ' || v_role_name || ' role. Your Accounting workspace will refresh with the updated access.'
             ELSE
-                THEN 'Your ' || v_role_name || ' role has been removed. Your Accounting workspace will refresh with the updated access.'
+                'Your ' || v_role_name || ' role has been removed. Your Accounting workspace will refresh with the updated access.'
         END,
         false,
         'financial_role',
