@@ -30,7 +30,7 @@ test('Group chat separates personal group identity from church branding', () => 
     const group = read('group-chat.html');
     const profile = read('profile.html');
 
-    assert.match(group, /Group Chat Identity/);
+    assert.match(group, /personal group-chat identity/i);
     assert.match(profile, /id="chat-identity-form"/);
     assert.match(profile, /chat-identity-name/);
     assert.match(profile, /chat-identity-photo/);
