@@ -33,15 +33,24 @@ test('Church Admin workspace uses scoped visitor RPCs and never queries private 
         'get_church_visitor_intake_settings',
         'configure_church_visitor_intake',
         'get_church_visitor_followup_workers',
+        'get_church_visitor_linkable_members',
         'get_church_visitors',
         'create_church_visitor',
         'assign_church_visitor',
         'record_church_visitor_visit',
-        'withdraw_church_visitor_consent'
+        'withdraw_church_visitor_consent',
+        'link_church_visitor_to_member'
     ]) assert.ok(client.includes("rpc('" + rpc + "'"), 'missing RPC: ' + rpc);
     assert.ok(client.includes("profile?.role === 'church_admin'"));
     assert.ok(client.includes('p_consent_confirmed: true'));
     assert.ok(client.includes("p_capture_source: 'staff_assisted'"));
+    assert.ok(client.includes('data-link-visitor'));
+    assert.ok(client.includes('p_profile_id: profileId'));
+    assert.ok(client.includes('p_reason: reason'));
+    assert.ok(client.includes('linked_profile_name'));
+    assert.ok(client.includes('Link to verified member'));
+    assert.ok(client.includes('How was identity confirmed?'));
+    assert.ok(client.includes('Link this visitor record to the selected verified member?'));
     assert.ok(!/\.from\(\s*['"]church_visitors['"]/.test(client));
     assert.ok(!/\.from\(\s*['"]private\.church_visitor/.test(client));
 });
@@ -49,11 +58,6 @@ test('Church Admin workspace uses scoped visitor RPCs and never queries private 
 test('Assigned-worker page loads only current assignments and records limited follow-up activity', () => {
     assert.ok(client.includes("rpc('get_my_assigned_church_visitors'"));
     assert.ok(client.includes("rpc('record_my_church_visitor_followup'"));
-    assert.ok(client.includes("rpc('get_church_visitor_linkable_members'"));
-    assert.ok(client.includes("rpc('link_church_visitor_to_member'"));
-    assert.ok(client.includes('data-link-visitor'));
-    assert.ok(client.includes('How was the identity confirmed?'));
-    assert.ok(client.includes('human confirmation'));
 
     assert.ok(client.includes('p_assignment_id: form.dataset.followupForm'));
     assert.ok(client.includes('p_operational_note: form.elements.note.value.trim() || null'));
