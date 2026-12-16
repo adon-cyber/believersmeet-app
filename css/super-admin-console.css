@@ -462,7 +462,6 @@ body.bm-super-admin-console :is(#super-admin-billing-section, #super-admin-churc
 .bm-violation-unblock-button { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
 .bm-violation-table-row td { vertical-align: top !important; }
 @media (max-width: 620px) {
-    .bm-super-admin-topbar-inner { padding: 10px 14px; }
     .bm-super-admin-legal-links { grid-template-columns: minmax(0, 1fr); }
     .bm-violation-summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .bm-violation-summary-stats > div { padding: 10px 8px; }
