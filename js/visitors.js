@@ -157,7 +157,21 @@
         if (enabled) {
             const link = new URL('visitor-welcome.html', location.href);
             link.searchParams.set('church_id', churchId);
+            link.searchParams.set('source', 'church_qr');
             el('visitor-public-link').value = link.toString();
+            const qrOutput = el('visitor-qr-output');
+            qrOutput.innerHTML = '';
+            if (window.QRCode) {
+                new window.QRCode(qrOutput, {
+                    text: link.toString(),
+                    width: 156,
+                    height: 156,
+                    correctLevel: window.QRCode.CorrectLevel?.M || 0
+                });
+            } else {
+                qrOutput.textContent = 'QR code is unavailable in this browser. Use the link above.';
+                qrOutput.classList.add('p-3', 'text-xs', 'text-slate-500');
+            }
             panel.classList.remove('hidden');
         } else panel.classList.add('hidden');
     }

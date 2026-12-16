@@ -246,6 +246,29 @@ async function fetchChurchDetails() {
     renderChurch(data, givingError ? null : givingData);
 }
 
+async function updateVisitorWelcomeButton(churchId) {
+    const button = document.getElementById('request-church-welcome-btn');
+    if (!button) return;
+
+    button.hidden = true;
+    button.classList.remove('inline-flex');
+    if (!publicSupabase || !churchId) return;
+
+    try {
+        const { data, error } = await publicSupabase.rpc('get_public_church_visitor_intake_config', {
+            p_church_id: churchId
+        });
+        if (error || !data?.consent_version || !data?.consent_text) return;
+
+        button.href = 'visitor-welcome.html?church_id=' +
+            encodeURIComponent(churchId) + '&source=public_church';
+        button.hidden = false;
+        button.classList.add('inline-flex');
+    } catch (_) {
+        // Public visitor welcome remains hidden unless the church has opted in.
+    }
+}
+
 function renderChurch(church, givingData = null) {
     currentChurchId = church.id;
 
@@ -265,13 +288,7 @@ function renderChurch(church, givingData = null) {
     document.getElementById('church-name').textContent = churchName;
     document.getElementById('header-church-name').textContent = churchName;
     document.getElementById('church-address').innerHTML = `<i class="fas fa-location-dot mr-2 text-blue-200"></i> ${escapeHTML(address)}`;
-    const welcomeRequestLink = document.getElementById('request-church-welcome-btn');
-    if (welcomeRequestLink) {
-        welcomeRequestLink.href = 'visitor-welcome.html?church_id=' +
-            encodeURIComponent(church.id) + '&source=public_church';
-        welcomeRequestLink.hidden = false;
-        welcomeRequestLink.classList.add('inline-flex');
-    }
+    void updateVisitorWelcomeButton(church.id);
 
     const logoEl = document.getElementById('church-logo');
     if (logoEl) {

@@ -61,6 +61,11 @@ test('Church Admin visitor form and public welcome form both require explicit co
     assert.ok(page.includes('visitor-consent-text'));
     assert.ok(page.includes('visitor-retention-days'));
     assert.ok(page.includes('Enable public visitor intake for this church'));
+    assert.ok(page.includes('visitor-qr-output'));
+    assert.ok(page.includes('qrcodejs'));
+    assert.ok(client.includes("link.searchParams.set('source', 'church_qr')"));
+    assert.ok(client.includes('new window.QRCode(qrOutput'));
+
     assert.ok(welcomePage.includes('welcome-consent'));
     assert.ok(welcomePage.includes('I agree to this church using the contact details'));
     assert.ok(welcomePage.includes('You may visit without submitting this form.'));
@@ -72,6 +77,9 @@ test('Church Admin visitor form and public welcome form both require explicit co
 
 test('Public welcome route is linked from the approved Public Church profile without exposing the register', () => {
     assert.ok(publicChurch.includes('request-church-welcome-btn'));
+    assert.ok(publicChurchClient.includes('updateVisitorWelcomeButton(church.id)'));
+    assert.ok(publicChurchClient.includes('get_public_church_visitor_intake_config'));
+    assert.ok(publicChurchClient.includes("button.hidden = true"));
     assert.ok(publicChurchClient.includes('visitor-welcome.html?church_id='));
     assert.ok(publicChurchClient.includes("welcomeRequestLink.hidden = false"));
     assert.ok(!/get_church_visitors|church_visitors/.test(publicChurchClient));
