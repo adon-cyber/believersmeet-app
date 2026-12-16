@@ -7,9 +7,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const themePath = 'css/admin-accounting-design-v2.css?v=20261216-evergreen-v1';
+const themePath = 'css/operations-suite-visual-v3.css?v=20261216-ocean-mint-v3';
 
-test('Church Admin Console loads the new Evergreen/Ivory/Copper design after its prior visual layers', () => {
+test('Church Admin Console loads the Ocean Teal/Sea-Glass/Amber redesign after its prior visual layers', () => {
     const html = read('admin.html');
     const shared = html.indexOf('css/admin-workspace-ui.css?v=20261211-admin-visual-v3');
     const page = html.indexOf('css/admin-console-visual.css?v=20261211-admin-console-v5');
@@ -22,7 +22,7 @@ test('Church Admin Console loads the new Evergreen/Ivory/Copper design after its
     assert.match(html, /bm-admin-console/);
 });
 
-test('Accounting and Budgets load the same new finance design after their existing visual layers', () => {
+test('Accounting and Budgets load the Ocean Teal/Sea-Glass/Amber design after their existing visual layers', () => {
     const html = read('accounting.html');
     const prior = html.indexOf('css/accounting-workspace-ui.css?v=20261211-accounting-ui-v3');
     const theme = html.indexOf(themePath);
@@ -42,12 +42,12 @@ test('Accounting and Budgets load the same new finance design after their existi
     ]) assert.ok(html.includes(script), script + ' must remain loaded');
 });
 
-test('New design defines a coordinated evergreen, ivory and copper theme scoped to Admin and Accounting', () => {
-    const css = read('css/admin-accounting-design-v2.css');
+test('New design defines a coordinated ocean teal, sea-glass and amber theme scoped to Admin and Accounting', () => {
+    const css = read('css/operations-suite-visual-v3.css');
 
-    assert.match(css, /--bm-suite-pine:\s*#174b3d/);
-    assert.match(css, /--bm-suite-canvas:\s*#f1f2e9/);
-    assert.match(css, /--bm-suite-copper:\s*#b56d43/);
+    assert.match(css, /--bm-ops-deep:\s*#102e39/);
+    assert.match(css, /--bm-ops-canvas:\s*#edf4f3/);
+    assert.match(css, /--bm-ops-amber:\s*#d99a45/);
     assert.match(css, /body\.bm-admin-console/);
     assert.match(css, /body\.bm-accounting-page/);
     assert.match(css, /#budget-workspace/);
@@ -56,7 +56,7 @@ test('New design defines a coordinated evergreen, ivory and copper theme scoped 
 });
 
 test('Redesign includes refreshed workspace navigation, cards, forms, tables, actions and focus states', () => {
-    const css = read('css/admin-accounting-design-v2.css');
+    const css = read('css/operations-suite-visual-v3.css');
 
     for (const selector of [
         '.bm-workspace-topbar',
