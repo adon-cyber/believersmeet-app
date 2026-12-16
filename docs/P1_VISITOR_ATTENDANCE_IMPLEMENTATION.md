@@ -161,14 +161,27 @@ The design uses a separate private visitor profile, visit-history, assignment, f
 
 The design is not ready for executable migration authoring until the open decisions in that document are resolved: consent wording/version, retention and withdrawal procedure, church opt-in behaviour, assignment scope, event entry point and missing church timezone handling. No retention duration or new broad role has been invented.
 
+## 5B. Current implementation progress
+
+The current feature branch now contains the visitor backend and the first usable workflow:
+
+- **P1-A Attendance recovery:** existing Staging service/group Attendance UI restored, with navigation and How It Works entry. The attendance database is reused; no duplicate attendance tables are created.
+- **P1-B Visitor foundation:** separate private visitor/visit/assignment/follow-up/audit tables, consent-bound staff and public intake RPCs, same-church RLS/access helpers, verified member-linking RPC and service-only intake Edge Function are implemented in the candidate migration/source.
+- **Retention gate:** native `pg_cron` schedule `believersmeet-church-visitor-retention` runs daily at 23:15 GMT (02:15 Africa/Kampala). The migration registers the job and performs an initial sweep. A heartbeat older than 36 hours blocks both public and staff-assisted identifiable intake and prevents Church Admin opt-in. The workspace displays last-run health.
+- **P1-C Visitor workspace:** Church Admin settings, consented staff capture, church-scoped register, verified worker assignments, follow-up worker view, contact/activity workflow, return visits, consent withdrawal, public welcome form and QR code are implemented. Public Church shows the welcome CTA only when the church opts in.
+- **P1-F Membership linking:** the backend and Church Admin member picker require an active, verified, email-confirmed same-church member; platform-admin allowlist accounts, Church Admin accounts, duplicate links and cross-church targets are excluded. Linking requires a human-confirmation reason and preserves the visitor/visit history.
+- **Remaining:** report/export views and aggregate participation analytics are not implemented yet. A fresh Preview/browser acceptance, Staging rollout approval and post-deploy operational check remain release gates.
+
+All above changes are committed to the isolated P1 branch only. The candidate migration and Edge Function have not been applied/deployed to Staging or Production.
+
 ## 6. Delivery slices
 
 1. **P1-A — Attendance recovery and visitor access contract:** the existing UI recovery slice is committed on this branch, including navigation, How It Works and a focused static regression test. Remaining P1-A work is CI validation and exact-integrated-Preview browser acceptance, plus visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
-2. **P1-B — Visitor data foundation:** resolve the decisions listed in `docs/P1_VISITOR_DATA_MODEL.md`, then convert the approved model into dedicated private tables, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
-3. **P1-C — Visitor workspace:** church-scoped visitor list, profile, capture, assignment and follow-up timeline.
+2. **P1-B — Visitor data foundation:** candidate private tables, RLS, consent-bound RPCs, service intake endpoint, retention scheduler and isolated PostgreSQL runtime coverage are implemented on the feature branch. Keep Staging unchanged until exact-head checks, schema reconciliation and a separately approved rollout.
+3. **P1-C — Visitor workspace:** first Church Admin register, consent settings, staff capture, assigned follow-up view, QR/public welcome entry point and return-visit actions are implemented on the feature branch; complete browser acceptance and polish.
 4. **P1-D — Service schedules and sessions:** schedules, timezone-safe session creation and session management.
 5. **P1-E — Attendance check-in:** protected QR/manual check-in, duplicate protection, audit trail and correction controls.
-6. **P1-F — Member linking:** verified membership linking, history preservation and duplicate-link prevention.
+6. **P1-F — Member linking:** the verified-member picker and link RPC are implemented; finish two-account browser acceptance and link correction/unlink review.
 7. **P1-G — Reports and integration:** attendance/follow-up reporting, member navigation and complete general Preview integration.
 
 Each slice requires focused static/runtime tests, role-based allow/deny tests and documentation. The general Preview alias must only be refreshed after the exact integrated commit passes required CI and a matching Preview deployment is READY. A feature-branch URL is not a substitute for the general Preview.
