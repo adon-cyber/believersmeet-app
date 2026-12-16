@@ -336,6 +336,30 @@ test('fiscal-year finalization requires a different user from the preparer', () 
     assert.match(fn, /v_run\.prepared_by\s*=\s*v_actor/);
 });
 
+test('financial role grants and revocations notify the affected user and refresh Accounting permissions in real time', () => {
+    const migration = read('supabase/migrations/20261216153000_accounting_financial_role_realtime_refresh.sql');
+    assert.match(migration, /CREATE FUNCTION public\.notify_church_financial_role_change\(\)/);
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /SET search_path TO ''/);
+    assert.match(migration, /AFTER INSERT OR UPDATE OF revoked_at/);
+    assert.match(migration, /OLD\.revoked_at IS NOT NULL OR NEW\.revoked_at IS NULL/);
+    assert.match(migration, /INSERT INTO public\.notifications/);
+    assert.match(migration, /NEW\.granted_by/);
+    assert.match(migration, /NEW\.revoked_by/);
+    assert.match(migration, /'financial_role'/);
+    assert.match(migration, /supabase_realtime/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.notify_church_financial_role_change\(\)/);
+
+    const dashboard = read('js/accounting.js');
+    assert.match(dashboard, /function subscribeToFinancialRoleNotifications\(\)/);
+    assert.match(dashboard, /table:\s*'notifications'/);
+    assert.match(dashboard, /filter:\s*.+userId/);
+    assert.match(dashboard, /payload\.new\?\.type !== 'financial_role'/);
+    assert.match(dashboard, /financialRoleReloadStarted/);
+    assert.match(dashboard, /window\.location\.reload\(\)/);
+    assert.match(dashboard, /await loadDashboard\(\);\s*subscribeToFinancialRoleNotifications\(\);/);
+});
+
 test('Accounting permission-sensitive modules parse without syntax errors', () => {
     const files = [
         'js/accounting.js',
