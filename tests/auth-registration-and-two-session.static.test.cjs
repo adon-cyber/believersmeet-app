@@ -179,12 +179,12 @@ test('Church Admin OTP verification automatically submits the completed church a
     const draft = html.slice(html.indexOf('function collectDraft'), html.indexOf('function saveDraft'));
     assert.match(draft, /termsAccepted: \$\('terms-acceptance'\)\?\.checked === true/);
     assert.match(html, /terms-acceptance'\)\.checked = draft\.termsAccepted === true/);
-    assert.match(html, /Your completed church application will then be sent automatically/);
+    assert.match(html, /application can be submitted only after verification/);
 });
 
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
     const html = read('register-church.html');
-    const start = html.indexOf('function showEmailVerification(email)');
+    const start = html.indexOf('function showEmailVerification(email, mode = \'signup\')');
     const end = html.indexOf('\n    function ', start + 20);
     assert.ok(start >= 0 && end > start, 'email verification renderer must exist');
     const renderer = html.slice(start, end);
