@@ -49,6 +49,12 @@ test('Church Admin workspace uses scoped visitor RPCs and never queries private 
 test('Assigned-worker page loads only current assignments and records limited follow-up activity', () => {
     assert.ok(client.includes("rpc('get_my_assigned_church_visitors'"));
     assert.ok(client.includes("rpc('record_my_church_visitor_followup'"));
+    assert.ok(client.includes("rpc('get_church_visitor_linkable_members'"));
+    assert.ok(client.includes("rpc('link_church_visitor_to_member'"));
+    assert.ok(client.includes('data-link-visitor'));
+    assert.ok(client.includes('How was the identity confirmed?'));
+    assert.ok(client.includes('human confirmation'));
+
     assert.ok(client.includes('p_assignment_id: form.dataset.followupForm'));
     assert.ok(client.includes('p_operational_note: form.elements.note.value.trim() || null'));
     assert.ok(client.includes('Unassigned members cannot browse the church visitor register.'));
