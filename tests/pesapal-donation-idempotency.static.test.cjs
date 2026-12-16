@@ -102,7 +102,7 @@ test('donation checkout API finalizes provider success and preserves ambiguous a
   assert.match(api, /normalizedSubmissionClaim\?\.state !== 'SUBMITTING'/);
   assert.ok(
     api.indexOf("rpc('mark_donation_checkout_submitting'") <
-    api.indexOf("fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`")
+    api.indexOf("fetchPesapalResponseWithTimeout(`${baseUrl}/api/Transactions/SubmitOrderRequest`")
   );
   assert.match(api, /rpc\('finalize_donation_checkout_attempt'/);
   assert.match(api, /p_lease_id:\s*checkoutLeaseId/);
@@ -198,11 +198,11 @@ test('stale reservations are reclaimable only through an expired owner lease', (
   assert.match(sql, /state = 'SUBMITTING'/);
 });
 
-test('provider submission requires the active reservation lease before fetch', () => {
+test('provider submission requires the active reservation lease before bounded fetch', () => {
   const api = read('api/pesapal-checkout.js');
 
   const claim = api.indexOf("rpc('mark_donation_checkout_submitting'");
-  const submit = api.indexOf("fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`");
+  const submit = api.indexOf("fetchPesapalResponseWithTimeout(`${baseUrl}/api/Transactions/SubmitOrderRequest`");
 
   assert.ok(claim >= 0);
   assert.ok(submit > claim);
