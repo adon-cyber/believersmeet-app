@@ -1,6 +1,6 @@
 # P1 Visitor Data Model and Access Contract
 
-**Status:** design proposal for review; not executable SQL  
+**Status:** implemented as a source-only candidate on PR #47; not applied to Staging or Production  
 **Date:** 16 December 2026 (Africa/Kampala)  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Working branch:** `work/p1-visitor-attendance-20261216`  
@@ -168,9 +168,9 @@ Do not use the financial role/permission catalogue for non-financial visitor acc
 
 - Creating a visitor record never creates a Supabase Auth user or a public member profile.
 - Membership registration and church joining continue through the existing verified-email/OTP process.
-- Linking is a separate audited operation after the person has a verified account and the church confirms the match.
+- Linking is a separate audited operation after the person has a verified account and the church confirms the match. The Church Admin records a short identity-confirmation reason; the operation does not create an Auth user or alter membership.
 - Exact same-email matching can propose a candidate for human review, but similarity alone cannot link or merge records. Phone numbers may be shared by family members.
-- The link RPC checks that the visitor and target profile belong to the same church, that the account is active/unblocked, that the required email/phone verification state is present, and that the actor is authorised.
+- The Church Admin-only picker and link RPC expose only active, verified, email-confirmed, unblocked member profiles in the same church; Church Admin profiles and all platform-admin allowlist IDs are excluded. The server rechecks these conditions during linking.
 - Keep the visit history and a traceable link/unlink audit. Do not silently discard the visitor record or create a duplicate Auth identity.
 
 ## 6. Retention, withdrawal and sensitive-data safeguards
@@ -222,7 +222,7 @@ The following are the safest practical defaults for the first release:
 2. **Assignment is explicit and narrow.** A Church Admin may assign a specific consented visitor record to an active, unblocked member of the same approved church. The assignee sees only that visitor while the assignment is active. This does not add a new profile role or grant a visitor-directory view.
 3. **Entry points start church-specific.** The first release supports a church QR code and a public-church page welcome link. An event page may open the same church intake form and pass an event-origin reference for attribution only; the server verifies that event belongs to the church. It does not create an event registration, ticket, or event admission check-in.
 4. **Attendance time is inherited from the session.** When the visit is linked to a service session, use the existing validated session timestamp and church timezone. Do not infer a missing church timezone from the visitor's device or from a nearby church.
-5. **No guessed retention period.** Each church must explicitly approve its visitor data retention period and withdrawal/deletion procedure. Visitor intake remains disabled until this is configured. BelieversMeet should not invent a universal period in code.
+5. **Church-approved retention with an enforced health gate.** Each church chooses a retention period in the supported 30–3,650 day range and approves its withdrawal/deletion procedure. The visitor retention job runs daily at 02:15 Africa/Kampala. Public and staff-assisted intake remain blocked unless a successful retention heartbeat is no older than 36 hours.
 
 ### Draft visitor consent text for review
 
@@ -237,8 +237,8 @@ The final text and consent version owner should be approved by the church before
 - Approve the final consent wording and who owns/version-controls it.
 - Each church approves its own retention duration and withdrawal/deletion procedure.
 - The Church Admin explicitly enables intake only after the above settings are complete.
-- Confirm the exact live helper definition and church/profile status fields again immediately before migration authoring, against the migration baseline then current.
+- Complete the final live schema/ledger and role-permission comparison against the migration baseline immediately before a separately authorised Staging rollout.
 
 ## 10. Non-deployment statement
 
-This is a design proposal only. No visitor migration, table, RPC, policy, Edge Function, Vercel route, environment setting or browser intake form has been implemented or deployed by this document. The existing attendance database and workflows remain unchanged. Production is excluded.
+The visitor data model, private-table migration, consent-bound RPCs, retention schedule, server intake Edge Function, and Church Admin/assigned-worker/public welcome UI now exist as candidate source on `work/p1-visitor-attendance-20261216` / PR #47. They have **not** been applied or deployed to BelieversMeet-Staging, the general Preview alias or Production. The existing Staging attendance tables and workflows have not been modified. A fresh Preview/browser acceptance and separately authorised Staging schema, migration-history, permission and backup review are still required before rollout. Production remains excluded.
