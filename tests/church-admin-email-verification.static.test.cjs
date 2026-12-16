@@ -25,7 +25,7 @@ test('Church Admin registration requires fresh email OTP for new and existing se
 });
 
 test('Church Admin application RPCs require a recent server-verified email OTP claim', () => {
-    const migration = read('supabase/migrations/20261216100000_require_recent_email_otp_for_church_applications.sql');
+    const migration = read('supabase/migrations/20261216101942_require_recent_email_otp_for_church_applications.sql');
     assert.match(migration, /CREATE OR REPLACE FUNCTION private\.assert_recent_email_otp\(\)/);
     assert.match(migration, /u\.email_confirmed_at IS NOT NULL/);
     assert.match(migration, /auth\.jwt\(\) -> 'amr'/);

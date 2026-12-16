@@ -11,7 +11,7 @@ on:
       - 'chat.html'
       - 'join-church.html'
       - 'register-church.html'
-      - 'supabase/migrations/20261216100000_require_recent_email_otp_for_church_applications.sql'
+      - 'supabase/migrations/20261216101942_require_recent_email_otp_for_church_applications.sql'
       - 'tests/church-admin-email-verification.static.test.cjs'
       - 'supabase/functions/member-signup/index.ts'
       - 'tests/auth-registration-and-two-session.static.test.cjs'
