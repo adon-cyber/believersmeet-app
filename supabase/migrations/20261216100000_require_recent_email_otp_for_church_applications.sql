@@ -37,7 +37,7 @@ BEGIN
           ) AS auth_method(item)
          WHERE auth_method.item ->> 'method' IN ('otp', 'email/signup', 'magiclink')
            AND CASE
-               WHEN auth_method.item ->> 'timestamp' ~ '^[0-9]+
+               WHEN pg_catalog.jsonb_typeof(auth_method.item -> 'timestamp') = 'number'
                THEN pg_catalog.to_timestamp(
                    (auth_method.item ->> 'timestamp')::double precision
                ) >= pg_catalog.statement_timestamp() - INTERVAL '15 minutes'
