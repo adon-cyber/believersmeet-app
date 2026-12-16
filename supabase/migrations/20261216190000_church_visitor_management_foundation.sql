@@ -44,7 +44,7 @@ CREATE TABLE private.church_visitors (
     display_name text NOT NULL,
     email text,
     phone text,
-    preferred_contact_method text NOT NULL,
+    preferred_contact_method text,
     consent_purpose text NOT NULL DEFAULT 'church_welcome_followup',
     consent_version text NOT NULL,
     consent_given_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
