@@ -356,6 +356,35 @@
         // Usually headers have a flex container with profile.html link or logout button
         let targetContainer = null;
 
+        // The shared workspace shell has a stable action container. Prefer it
+        // over legacy header heuristics so the bell cannot be stranded in page content.
+        const sharedWorkspaceNavbar = document.getElementById('navbar');
+        const workspaceNavLoaded = Array.from(document.scripts).some(script => {
+            if (!script.src) return false;
+            try {
+                return new URL(script.src, window.location.href).pathname.endsWith('/js/workspace-nav.js');
+            } catch (_) {
+                return false;
+            }
+        });
+
+        if (sharedWorkspaceNavbar && workspaceNavLoaded) {
+            targetContainer = sharedWorkspaceNavbar.querySelector('.bm-workspace-topbar-actions');
+            if (!targetContainer) {
+                const observer = new MutationObserver(() => {
+                    if (sharedWorkspaceNavbar.querySelector('.bm-workspace-topbar-actions')) {
+                        observer.disconnect();
+                        injectNotificationBellUI();
+                    }
+                });
+                observer.observe(sharedWorkspaceNavbar, { childList: true, subtree: true });
+                setTimeout(() => observer.disconnect(), 15000);
+                return;
+            }
+        }
+
+
+        if (!targetContainer) {
         // Strategy 1: Look for the right-side icons container (contains profile link or logout button)
         const logoutBtns = document.querySelectorAll('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
         for (const btn of logoutBtns) {
@@ -396,6 +425,8 @@
             if (headerFlex) {
                 targetContainer = headerFlex.lastElementChild;
             }
+        }
+
         }
 
         if (!targetContainer) {
@@ -449,10 +480,19 @@
             </div>
         `;
 
-        // Insert before logout button if present and a valid child of targetContainer, otherwise append
+        // Keep the bell beside the account controls in the shared shell.
+        const workspaceAnchor = targetContainer.querySelector('.bm-workspace-notification-anchor');
+        const workspaceProfileLink = targetContainer.querySelector('#bm-workspace-profile-link');
+
+        // Insert before a logout control on legacy pages, or before the profile
+        // control in the new workspace shell. Append only when neither exists.
         const logoutBtn = targetContainer.querySelector('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
         if (logoutBtn && logoutBtn.parentNode === targetContainer) {
             targetContainer.insertBefore(bellWrapper, logoutBtn);
+        } else if (workspaceAnchor && workspaceAnchor.parentNode === targetContainer) {
+            targetContainer.insertBefore(bellWrapper, workspaceAnchor);
+        } else if (workspaceProfileLink && workspaceProfileLink.parentNode === targetContainer) {
+            targetContainer.insertBefore(bellWrapper, workspaceProfileLink);
         } else {
             targetContainer.appendChild(bellWrapper);
         }
