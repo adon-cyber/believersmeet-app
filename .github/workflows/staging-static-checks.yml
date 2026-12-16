@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - staging
+      - 'staging-preview/**'
+      - 'preview/**'
   pull_request:
     branches:
       - staging
