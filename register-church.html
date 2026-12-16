@@ -1288,24 +1288,6 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         setStep(1);
     }
 
-    function getRecentEmailOtpTimestamp(session) {
-        // UX hint only; the server independently verifies the signed JWT amr claim.
-        try {
-            const payloadPart = String(session?.access_token || '').split('.')[1];
-            if (!payloadPart) return 0;
-            const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-            const payload = JSON.parse(window.atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
-            const allowed = new Set(['otp', 'email/signup', 'magiclink']);
-            const timestamps = (Array.isArray(payload.amr) ? payload.amr : [])
-                .filter(item => allowed.has(String(item?.method || '')))
-                .map(item => Number(item?.timestamp) * 1000)
-                .filter(value => Number.isFinite(value) && value > 0);
-            return timestamps.length ? Math.max(...timestamps) : 0;
-        } catch (_) {
-            return 0;
-        }
-    }
-
     async function initializeRegistration() {
         let clearedOrphanedSession = false;
         try {
@@ -1336,7 +1318,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     clearedOrphanedSession = orphanedUserSession;
                 } else {
                     currentUser = userResult?.user || sessionData.session.user || null;
-                    churchEmailOtpVerifiedAt = getRecentEmailOtpTimestamp(sessionData.session);
+                    // Require a fresh OTP challenge for this registration attempt. A recent login OTP is not reused.
+                    churchEmailOtpVerifiedAt = 0;
                 }
             }
             savedDraft = readDraft();
