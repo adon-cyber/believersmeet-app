@@ -86,15 +86,28 @@ CREATE TABLE private.church_visitors (
         ),
     CONSTRAINT church_visitors_contact_chk
         CHECK (
-            (email IS NOT NULL OR phone IS NOT NULL)
-            AND (
-                (preferred_contact_method = 'email' AND email IS NOT NULL)
-                OR
-                (preferred_contact_method = 'phone' AND phone IS NOT NULL)
+            consent_withdrawn_at IS NOT NULL
+            OR retention_anonymized_at IS NOT NULL
+            OR (
+                (email IS NOT NULL OR phone IS NOT NULL)
+                AND (
+                    (preferred_contact_method = 'email' AND email IS NOT NULL)
+                    OR
+                    (preferred_contact_method = 'phone' AND phone IS NOT NULL)
+                )
             )
         ),
     CONSTRAINT church_visitors_preferred_contact_chk
-        CHECK (preferred_contact_method IN ('email', 'phone')),
+        CHECK (
+            consent_withdrawn_at IS NOT NULL
+            OR retention_anonymized_at IS NOT NULL
+            OR preferred_contact_method IN ('email', 'phone')
+        ),
+    CONSTRAINT church_visitors_withdrawn_contact_cleared_chk
+        CHECK (
+            consent_withdrawn_at IS NULL
+            OR (email IS NULL AND phone IS NULL AND preferred_contact_method IS NULL)
+        ),
     CONSTRAINT church_visitors_consent_purpose_chk
         CHECK (consent_purpose = 'church_welcome_followup'),
     CONSTRAINT church_visitors_consent_version_chk
@@ -882,17 +895,17 @@ BEGIN
         ON v.church_id = a.church_id AND v.id = a.visitor_id
       JOIN public.profiles p
         ON p.id = a.assigned_profile_id
-     WHERE a.assigned_profile_id = auth.uid()
-       AND a.status = 'active'
-       AND v.consent_withdrawn_at IS NULL
-       AND v.retention_anonymized_at IS NULL
-       AND private.can_access_assigned_church_visitor(v.id)
       LEFT JOIN LATERAL (
           SELECT pg_catalog.count(*) AS visit_count,
                  pg_catalog.max(x.visited_at) AS last_visit_at
             FROM private.church_visitor_visits x
            WHERE x.visitor_id = v.id
       ) vis ON true
+     WHERE a.assigned_profile_id = auth.uid()
+       AND a.status = 'active'
+       AND v.consent_withdrawn_at IS NULL
+       AND v.retention_anonymized_at IS NULL
+       AND private.can_access_assigned_church_visitor(v.id)
      ORDER BY a.due_at NULLS LAST, a.assigned_at DESC
      LIMIT p_limit OFFSET p_offset;
 END;
