@@ -77,8 +77,38 @@ function getPesapalBaseUrl(environment) {
     throw new Error('This church has an unsupported Pesapal environment setting.');
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Keep the timer active until the complete provider response body is read.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            status: response.status,
+            headers: response.headers,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -88,7 +118,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
             consumer_key: consumerKey,
             consumer_secret: consumerSecret
         })
-    });
+    }, 'Pesapal authentication', 12000);
 
     const data = await readPesapalJson(response, 'Pesapal authentication');
     if (!data.token) throw new Error('Pesapal authentication did not return an access token.');
@@ -96,7 +126,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
 }
 
 async function registerPesapalIpn(token, ipnUrl, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/RegisterIPN`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/RegisterIPN`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -107,7 +137,7 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
             url: ipnUrl,
             ipn_notification_type: 'GET'
         })
-    });
+    }, 'Pesapal IPN registration', 15000);
 
     const data = await readPesapalJson(response, 'Pesapal IPN registration');
     if (typeof data.ipn_id !== 'string' || !data.ipn_id.trim()) {
@@ -137,13 +167,13 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
 }
 
 async function getRegisteredPesapalIpns(token, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/GetIpnList`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/GetIpnList`, {
         method: 'GET',
         headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${token}`
         }
-    });
+    }, 'Pesapal registered IPN list', 12000);
 
     const responseText = await response.text();
     let payload;
@@ -649,7 +679,7 @@ if (authenticatedUser && profile?.church_id) {
         // From this point onward, a network failure can be ambiguous: Pesapal
         // may have accepted the order even if this server never receives JSON.
         orderSubmissionMayHaveReachedPesapal = true;
-        const orderResponse = await fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
+        const orderResponse = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
@@ -657,7 +687,7 @@ if (authenticatedUser && profile?.church_id) {
                 Authorization: `Bearer ${token}`
             },
             body: JSON.stringify(orderPayload)
-        });
+        }, 'Pesapal donation order submission', 18000);
 
         const orderData = await readPesapalJson(orderResponse, 'Pesapal order submission');
         if (!orderData.redirect_url || !orderData.order_tracking_id) {
