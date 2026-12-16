@@ -235,8 +235,8 @@ DECLARE
 BEGIN
     SELECT pg_catalog.count(*) INTO v_count
       FROM public.get_church_visitor_followup_workers();
-    IF v_count <> 6 THEN
-        RAISE EXCEPTION 'Church Admin should see active same-church worker roster; got %', v_count;
+    IF v_count <> 3 THEN
+        RAISE EXCEPTION 'Church Admin should see active, verified, non-platform-admin same-church workers; got %', v_count;
     END IF;
 END;
 $test$;

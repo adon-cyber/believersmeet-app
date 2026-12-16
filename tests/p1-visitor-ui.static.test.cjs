@@ -103,6 +103,8 @@ test('Public config and eligible worker directory RPCs have separate scopes', ()
     assert.ok(workerList.includes('private.can_manage_church_visitors(v_church_id)'));
     assert.ok(workerList.includes("p.status = 'active'"));
     assert.ok(workerList.includes('COALESCE(p.is_blocked, false) IS FALSE'));
+    assert.ok(workerList.includes('p.is_verified IS TRUE'));
+    assert.ok(workerList.includes("p.role NOT IN ('super_admin', 'super-admin')"));
     assert.ok(!workerList.toLowerCase().includes('email'));
     assert.ok(!workerList.toLowerCase().includes('phone'));
 });

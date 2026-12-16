@@ -603,6 +603,8 @@ BEGIN
      WHERE p.church_id = v_church_id
        AND p.status = 'active'
        AND COALESCE(p.is_blocked, false) IS FALSE
+       AND p.is_verified IS TRUE
+       AND p.role NOT IN ('super_admin', 'super-admin')
      ORDER BY COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
                        NULLIF(pg_catalog.btrim(p.full_name), ''),
                        'Church member'),
@@ -1106,8 +1108,10 @@ BEGIN
            AND p.church_id = v_church_id
            AND p.status = 'active'
            AND COALESCE(p.is_blocked, false) IS FALSE
+           AND p.is_verified IS TRUE
+           AND p.role NOT IN ('super_admin', 'super-admin')
     ) THEN
-        RAISE EXCEPTION 'The follow-up worker must be an active, unblocked member of this church.'
+        RAISE EXCEPTION 'The follow-up worker must be an active, verified, unblocked member of this church.'
             USING ERRCODE = '42501';
     END IF;
     IF p_due_at IS NOT NULL AND (
