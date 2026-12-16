@@ -65,6 +65,7 @@ test('identifiable visitor capture requires affirmative consent and service-side
     assert.ok(migration.includes("'15 23 * * *'"));
     assert.ok(migration.includes("INTERVAL '36 hours'"));
     assert.ok(migration.includes('public.run_church_visitor_retention()'));
+    assert.ok(migration.includes('A separate audited correction workflow is required'));
     assert.ok(migration.includes('retention_job_ready'));
 });
 

@@ -1587,9 +1587,11 @@ AS $function$
 DECLARE
     v_actor uuid := auth.uid();
     v_church_id uuid;
+    v_existing_link_profile_id uuid;
     v_reason text := NULLIF(pg_catalog.btrim(COALESCE(p_reason, '')), '');
 BEGIN
-    SELECT v.church_id INTO v_church_id
+    SELECT v.church_id, v.linked_profile_id
+      INTO v_church_id, v_existing_link_profile_id
       FROM private.church_visitors v
      WHERE v.id = p_visitor_id
        AND v.consent_withdrawn_at IS NULL
@@ -1603,6 +1605,13 @@ BEGIN
     IF v_reason IS NULL OR pg_catalog.length(v_reason) NOT BETWEEN 5 AND 250 THEN
         RAISE EXCEPTION 'Record a short reason confirming how the person''s identity was verified.'
             USING ERRCODE = '22023';
+    END IF;
+    IF v_existing_link_profile_id IS NOT NULL THEN
+        IF v_existing_link_profile_id = p_profile_id THEN
+            RETURN true;
+        END IF;
+        RAISE EXCEPTION 'This visitor is already linked to a different member. A separate audited correction workflow is required; the original link cannot be overwritten.'
+            USING ERRCODE = '55000';
     END IF;
     IF NOT EXISTS (
         SELECT 1

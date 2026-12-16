@@ -784,6 +784,23 @@ BEGIN
         'Confirmed identity with the individual'
     );
 
+    -- Repeating the same link is idempotent; changing it requires a distinct audited correction workflow.
+    PERFORM public.link_church_visitor_to_member(
+        v_link_visitor_id,
+        '22222222-2222-4222-8222-222222222222',
+        'Confirmed identity with the individual'
+    );
+
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            v_link_visitor_id,
+            '33333333-3333-4333-8333-333333333333',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'An existing visitor-member link was incorrectly overwritten without a correction workflow';
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+    END;
+
     SELECT pg_catalog.count(*) INTO v_count
       FROM public.get_church_visitor_linkable_members();
     IF v_count <> 1 OR EXISTS (
