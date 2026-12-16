@@ -52,7 +52,7 @@ test('Church registration and ordinary member signup normalize email before Auth
     assert.match(joinPage, /client\.auth\.signUp\(/);
     assert.match(joinPage, /emailRedirectTo:\s*redirectUrl/);
     assert.match(joinPage, /account_identity_type:\s*'member'/);
-    assert.match(login, /login-email'\.value\.trim\(\)\.toLowerCase\(\)/);
+    assert.match(login, /login-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
 });
 test('Two-session database guard serializes logins and retains no more than two sessions', () => {
     const migration = read('supabase/migrations/20261211172024_enforce_two_auth_sessions_per_user.sql');
