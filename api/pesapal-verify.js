@@ -80,8 +80,38 @@ async function readPesapalJson(response, label, allowPending = false) {
     return payload;
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Include response-body reading inside the timeout, not just response headers.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            status: response.status,
+            headers: response.headers,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -91,7 +121,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
             consumer_key: consumerKey,
             consumer_secret: consumerSecret
         })
-    });
+    }, 'Pesapal authentication', 12000);
 
     const data = await readPesapalJson(response, 'Pesapal authentication');
 
@@ -253,14 +283,14 @@ export default async function handler(req, res) {
         statusUrl.searchParams.set('orderTrackingId', orderTrackingId);
 
         diagnosticStage = 'pesapal_status_request';
-        const statusResponse = await fetch(statusUrl.toString(), {
+        const statusResponse = await fetchPesapalResponseWithTimeout(statusUrl.toString(), {
             method: 'GET',
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`
             }
-        });
+        }, 'Pesapal transaction status', 18000);
 
         diagnosticStage = 'pesapal_status_response';
         const statusData = await readPesapalJson(
