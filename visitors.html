@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin">
+    <title>Visitors & Follow-Up | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body.bm-visitors-page { background:#f3f6fa !important; color:#162235 !important; }
+        .bm-visitor-card { min-width:0; background:#fff; border:1px solid #e2e8f0; border-radius:16px; box-shadow:0 5px 18px rgba(15,23,42,.045); }
+        .bm-visitor-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+        .bm-visitor-label { display:block; margin-bottom:.4rem; color:#475569; font-size:.75rem; font-weight:750; }
+        .bm-visitor-input { width:100%; min-height:42px; padding:.65rem .8rem; color:#172033 !important; background:#fff !important; border:1px solid #cbd5e1 !important; border-radius:10px; font-size:.85rem; }
+        .bm-visitor-input:focus { outline:2px solid rgba(37,99,235,.25); border-color:#2563eb !important; }
+        .bm-visitor-primary { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:8px; padding:.65rem .9rem; border-radius:10px; color:white !important; background:#2457c5; font-size:.78rem; font-weight:800; }
+        .bm-visitor-primary:hover { background:#1d469e; }
+        .bm-visitor-secondary { display:inline-flex; min-height:38px; align-items:center; justify-content:center; gap:7px; padding:.6rem .85rem; border:1px solid #dbe4ef; border-radius:10px; color:#334155 !important; background:#fff; font-size:.75rem; font-weight:750; }
+        .bm-visitor-secondary:hover { background:#f8fafc; }
+        .bm-visitor-secondary:disabled, .bm-visitor-primary:disabled { opacity:.55; cursor:not-allowed; }
+        .bm-visitor-pill { display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px; font-size:.65rem; font-weight:800; }
+        .bm-visitor-table-wrap { overflow-x:auto; }
+        .bm-visitor-table { width:100%; min-width:860px; border-collapse:collapse; }
+        .bm-visitor-table th { padding:11px 12px; background:#f8fafc; color:#64748b; text-align:left; font-size:.65rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+        .bm-visitor-table td { padding:12px; border-top:1px solid #eef2f7; color:#334155; font-size:.78rem; vertical-align:top; }
+        .bm-visitor-empty { padding:28px 16px; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; background:#f8fafc; text-align:center; font-size:.8rem; }
+        .bm-visitor-stat { padding:13px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
+        .bm-visitor-stat strong { display:block; margin-top:3px; color:#14243a; font-size:1.45rem; font-weight:850; }
+        .bm-visitor-feedback { padding:12px 14px; border:1px solid #bfdbfe; border-radius:11px; background:#eff6ff; color:#1e40af; font-size:.78rem; line-height:1.55; }
+        .bm-visitor-feedback.is-error { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
+        .bm-visitor-feedback.is-success { border-color:#bbf7d0; background:#f0fdf4; color:#166534; }
+        .bm-visitor-row-actions { display:flex; flex-wrap:wrap; gap:7px; }
+        .bm-visitors-page :where(button,input,select,textarea,a):focus-visible { outline:3px solid rgba(37,99,235,.25); outline-offset:2px; }
+        @media(max-width:767px) { .bm-visitor-card { border-radius:13px; } .bm-visitors-page main { padding-inline:12px !important; } }
+    </style>
+</head>
+<body class="bm-admin-workspace-page bm-visitors-page min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+    <span id="inbox-count-badge" class="hidden" style="display:none!important" aria-hidden="true">0</span>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <section class="mb-6 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 p-6 text-white shadow-lg sm:p-8">
+            <div class="flex flex-wrap items-start justify-between gap-5">
+                <div class="max-w-3xl">
+                    <p class="text-xs font-extrabold uppercase tracking-[.16em] text-blue-200">Church community operations</p>
+                    <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Visitors & Follow-Up</h1>
+                    <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100">Welcome people with care, follow up only when they ask, record return visits and connect verified members without duplicating accounts.</p>
+                </div>
+                <div id="visitor-access-badge" class="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-blue-50" role="status">Checking your access…</div>
+            </div>
+        </section>
+
+        <div id="visitor-page-feedback" class="mb-5 hidden" role="status" aria-live="polite"></div>
+
+        <section id="visitor-no-church" class="bm-visitor-card hidden p-6">
+            <h2 class="text-lg font-extrabold text-slate-900">A church connection is required</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Your account is not currently linked to an active church. Join a church before using church visitor follow-up.</p>
+            <a href="join-church.html" class="bm-visitor-primary mt-4">Join a church</a>
+        </section>
+
+        <section id="visitor-admin-workspace" class="hidden space-y-6">
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div class="bm-visitor-stat"><span class="text-xs font-semibold text-slate-500">Consent-based visitors</span><strong id="visitor-stat-total">0</strong></div>
+                <div class="bm-visitor-stat"><span class="text-xs font-semibold text-slate-500">Follow-ups due</span><strong id="visitor-stat-due">0</strong></div>
+                <div class="bm-visitor-stat"><span class="text-xs font-semibold text-slate-500">Return visits recorded</span><strong id="visitor-stat-visits">0</strong></div>
+            </div>
+
+            <section class="bm-visitor-card p-5 sm:p-6" aria-labelledby="visitor-intake-settings-heading">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="bm-visitor-eyebrow">Church-owned configuration</p>
+                        <h2 id="visitor-intake-settings-heading" class="mt-1 text-lg font-extrabold text-slate-900">Public visitor intake</h2>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Intake starts disabled. Enable it only after your church approves its consent wording and retention period. Visitors can still attend without submitting this form.</p>
+                    </div>
+                    <span id="visitor-intake-status" class="bm-visitor-pill bg-slate-100 text-slate-700">Disabled by default</span>
+                </div>
+                <form id="visitor-settings-form" class="mt-5 grid gap-4 lg:grid-cols-2">
+                    <div class="lg:col-span-2">
+                        <label for="visitor-consent-text" class="bm-visitor-label">Church-approved consent wording</label>
+                        <textarea id="visitor-consent-text" class="bm-visitor-input" rows="4" minlength="40" maxlength="2000" required>By requesting a church welcome, I agree that this church may use the contact details I provide to contact me about my visit and ways to connect with this church. This is optional and is not permission for general marketing. I can withdraw my request by contacting the church through its published contact details.</textarea>
+                        <p class="mt-1 text-[11px] leading-5 text-slate-500">Review and adapt this wording for your church before enabling intake. It is shown to the visitor before consent is recorded.</p>
+                    </div>
+                    <div>
+                        <label for="visitor-consent-version" class="bm-visitor-label">Consent version</label>
+                        <input id="visitor-consent-version" class="bm-visitor-input" maxlength="40" value="welcome-v1" required>
+                    </div>
+                    <div>
+                        <label for="visitor-retention-days" class="bm-visitor-label">Contact-data retention (days)</label>
+                        <input id="visitor-retention-days" class="bm-visitor-input" type="number" min="30" max="3650" placeholder="Set a church-approved period" required>
+                        <p class="mt-1 text-[11px] text-slate-500">Choose a retention period approved by your church.</p>
+                    </div>
+                    <div class="lg:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <label class="flex items-start gap-2 text-sm font-semibold text-slate-700">
+                            <input id="visitor-intake-enabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600">
+                            Enable public visitor intake for this church
+                        </label>
+                        <button id="visitor-settings-save" class="bm-visitor-primary" type="submit"><i class="fas fa-save" aria-hidden="true"></i> Save church settings</button>
+                    </div>
+                </form>
+                <div id="visitor-public-link-panel" class="mt-4 hidden rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <p class="text-sm font-extrabold text-blue-950">Your church visitor welcome link</p>
+                    <p class="mt-1 text-xs text-blue-800">Share this church-specific link or use it to create a QR code. It does not expose the visitor register.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <input id="visitor-public-link" class="bm-visitor-input min-w-[220px] flex-1" readonly>
+                        <button id="visitor-copy-public-link" type="button" class="bm-visitor-secondary">Copy link</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bm-visitor-card p-5 sm:p-6" aria-labelledby="visitor-staff-capture-heading">
+                <div>
+                    <p class="bm-visitor-eyebrow">Staff-assisted capture</p>
+                    <h2 id="visitor-staff-capture-heading" class="mt-1 text-lg font-extrabold text-slate-900">Record a visitor who requested follow-up</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">Ask permission first. Store a name and contact method only when the visitor explicitly requests a church welcome. Do not enter pastoral-care notes here.</p>
+                </div>
+                <form id="visitor-staff-form" class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <label for="visitor-staff-name" class="bm-visitor-label">Visitor name</label>
+                        <input id="visitor-staff-name" class="bm-visitor-input" maxlength="120" autocomplete="name" required>
+                    </div>
+                    <div>
+                        <label for="visitor-staff-phone" class="bm-visitor-label">Phone (optional)</label>
+                        <input id="visitor-staff-phone" class="bm-visitor-input" type="tel" maxlength="25" autocomplete="tel" placeholder="+256…">
+                    </div>
+                    <div>
+                        <label for="visitor-staff-email" class="bm-visitor-label">Email (optional)</label>
+                        <input id="visitor-staff-email" class="bm-visitor-input" type="email" maxlength="254" autocomplete="email">
+                    </div>
+                    <div>
+                        <label for="visitor-staff-preference" class="bm-visitor-label">Preferred contact</label>
+                        <select id="visitor-staff-preference" class="bm-visitor-input" required>
+                            <option value="phone">Phone</option>
+                            <option value="email">Email</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 lg:col-span-3">
+                        <input id="visitor-staff-consent" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600" required>
+                        <label for="visitor-staff-consent" class="text-xs leading-5 text-amber-950">The visitor has explicitly requested church welcome/follow-up and agreed to the current consent wording. I have not collected these details for general marketing.</label>
+                    </div>
+                    <div class="lg:col-span-3 flex justify-end">
+                        <button id="visitor-staff-submit" class="bm-visitor-primary" type="submit"><i class="fas fa-user-plus" aria-hidden="true"></i> Save consented visitor</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="bm-visitor-card p-5 sm:p-6" aria-labelledby="visitor-register-heading">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="bm-visitor-eyebrow">Church-scoped register</p>
+                        <h2 id="visitor-register-heading" class="mt-1 text-lg font-extrabold text-slate-900">Visitors and return visits</h2>
+                        <p class="mt-1 text-xs text-slate-500">Only visitors who asked for follow-up appear in this register.</p>
+                    </div>
+                    <button id="visitor-register-refresh" type="button" class="bm-visitor-secondary"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
+                </div>
+                <div class="mt-4 grid gap-3 md:grid-cols-[1fr_280px]">
+                    <div class="rounded-xl border border-slate-200 p-3">
+                        <label for="visitor-service-session" class="bm-visitor-label">Service session for visit recording</label>
+                        <select id="visitor-service-session" class="bm-visitor-input">
+                            <option value="">Loading service sessions…</option>
+                        </select>
+                        <p class="mt-1 text-[11px] text-slate-500">Service sessions are taken from the existing Attendance system. This does not modify ticket admission.</p>
+                    </div>
+                    <div class="rounded-xl border border-blue-100 bg-blue-50 p-3">
+                        <p class="text-xs font-extrabold text-blue-950">Visitor privacy</p>
+                        <p class="mt-1 text-[11px] leading-5 text-blue-800">Do not store prayer details, counselling notes, medical information or safeguarding reports in this workspace.</p>
+                    </div>
+                </div>
+                <div id="visitor-register-list" class="mt-4">
+                    <div class="bm-visitor-empty">Loading visitors…</div>
+                </div>
+            </section>
+        </section>
+
+        <section id="visitor-worker-workspace" class="hidden space-y-5">
+            <section class="bm-visitor-card p-5 sm:p-6">
+                <p class="bm-visitor-eyebrow">Assigned follow-up only</p>
+                <h2 class="mt-1 text-lg font-extrabold text-slate-900">Your welcome follow-ups</h2>
+                <p class="mt-1 text-xs leading-5 text-slate-500">You can view only the visitors specifically assigned to you. Do not record counselling, safeguarding or welfare notes here.</p>
+            </section>
+            <div id="visitor-assigned-list" class="grid gap-4">
+                <div class="bm-visitor-empty">Loading your assigned follow-ups…</div>
+            </div>
+        </section>
+
+        <section id="visitor-restricted-workspace" class="bm-visitor-card hidden p-6">
+            <h2 class="text-lg font-extrabold text-slate-900">Visitor contact access is restricted</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">This workspace does not grant platform administrators routine access to visitor contact details. Visitor follow-up access is limited to the church's active Church Admin and workers assigned to a specific consented visitor.</p>
+        </section>
+
+        <div class="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500">
+            <strong class="text-slate-700">Privacy and accountability:</strong> anonymous visitor totals remain in Attendance. Identifiable visitor records require explicit consent, belong to one church, and are visible only to authorised church administrators and the worker assigned to that record.
+        </div>
+    </main>
+
+    <script src="js/visitors.js?v=20261216-p1-visitors-v1"></script>
+</body>
+</html>
