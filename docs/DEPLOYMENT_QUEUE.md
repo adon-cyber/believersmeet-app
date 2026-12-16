@@ -17,26 +17,26 @@
 
 ## 2. Vercel capacity and current deployment state
 
-Vercel is accepting deployments again. A normal Preview for the current integrated PR #46 exact SHA is READY:
+Vercel is accepting deployments. The integrated PR #46 branch now carries the Giving History member-read RLS correction.
 
-- Deployment: `dpl_G5t1hp4buXighFuHGfdsghSKHdGC`
-- URL: `https://believersmeet-c7et8ntyr-adoniakasango-3522s-projects.vercel.app`
-- Stable branch Preview alias: `believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app`
-- Branch: `preview/chat-profile-superadmin-integration-20261216`
-- Exact source SHA: `1a916f6d61698e6ecd9d281e96d2013b91035fa6`
-- State: **READY** (target null / normal Preview)
+- **Canonical general Preview URL:** `https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app/`
+- **Integrated review branch:** `preview/chat-profile-superadmin-integration-20261216`
+- **Giving History code-fix commit:** `afcb67b29e6e5199d65101249aa17f166c4a207d`
+- **Code-fix Preview deployment:** `dpl_7MHEXMj7yrX6VFfjyTdG8fCrFjJK`, URL `https://believersmeet-bh0nfqtva-adoniakasango-3522s-projects.vercel.app`, state **READY**, target `null` (normal Preview).
+- The general Preview alias was deliberately reassigned to that READY deployment and the Vercel alias lookup confirmed the mapping. The general alias is the canonical shared review link; it is manually reassigned after each user-authorised update once its exact-SHA CI and Preview build checks pass. Do not use a branch-specific URL as the general link.
+- Git branch `staging` was not merged or changed by this update. PR #46 remains open and draft.
 
-The three required PR #46 workflows all completed successfully on that exact SHA: Chat/Profile/Super Admin regression, Staging JavaScript/payment regression, and PostgreSQL 17 Church Admin OTP challenge runtime tests.
+The three required workflows passed on the exact code-fix commit `afcb67b29e6e5199d65101249aa17f166c4a207d`: Chat/Profile/Super Admin regression; Staging JavaScript syntax and repository regression (**330 tests passed, 0 failed**); and PostgreSQL 17 Church Registration OTP challenge runtime.
 
-The branch-scoped Preview configuration now contains:
+The branch-scoped Preview configuration contains:
 - `PESAPAL_IPN_URL` on the stable branch Preview alias `/api/pesapal-ipn`;
 - `PESAPAL_CALLBACK_URL` on the same alias `/giving.html`;
 - `PESAPAL_EVENT_CALLBACK_URL` on the same alias `/event-payment-success.html`;
 - Preview-only `EVENT_TICKET_CHECKOUT_ENABLED=true` and `EVENT_TICKET_ACCOUNTING_READY=true`.
 
-The payment credentials and `PESAPAL_ENV` remain existing Vercel secrets, not copied into this document. The variable inventory confirms those keys exist for Preview, but secret values are not read or printed. Verify the merchant is Sandbox before testing.
+The payment credentials and `PESAPAL_ENV` remain existing Vercel secrets, not copied into this document. The variable inventory confirms those keys exist for Preview, but secret values are not read or printed. Verify the merchant is Sandbox before payment acceptance.
 
-The general Staging alias remains unchanged and still resolves to deployment `dpl_2k2uiru1cpcsLQFGEcZvY6buLvBY`, source SHA `f5731ad958f23727101d179f632b23f75ecd0eff`. The Staging branch also has a newer separate READY build at SHA `c56312f9340277c75a2ca2aa6114f67e72340f8e`, but it does not contain this integrated PR #46 head. Do not update the general alias until the integrated release candidate and its manual acceptance gates are complete.
+Production remains separate. The alias `believersmeet-app.vercel.app` was verified to remain on deployment `dpl_7pF7U6GaxxxDHkpcNQSaD4EuCDcC`; no Production deployment or alias change was made. Future documentation-only commits may generate a successor Preview build; after each such authorised update the general alias must be reverified against the latest READY exact-SHA deployment.
 
 ## 2A. Giving History member-read correction — 16 December 2026
 
@@ -44,7 +44,7 @@ The general Staging alias remains unchanged and still resolves to deployment `dp
 
 **Correction:** Staging migration `20261216172750_giving_history_member_read_policy` adds the SELECT policy `transactions_member_read_own`, with the predicate `user_id = (SELECT auth.uid())`. The existing church-admin SELECT policy is retained. No browser INSERT/UPDATE/DELETE grant is added; guest and other members' transactions remain outside the member's visibility.
 
-**Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Source regression and exact-SHA Preview deployment checks follow. A signed-in browser refresh and receipt check remain required.
+**Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Source regression passed on exact commit `afcb67b29e6e5199d65101249aa17f166c4a207d` (330 tests, 0 failures), and READY Preview deployment `dpl_7MHEXMj7yrX6VFfjyTdG8fCrFjJK` was assigned to and verified behind the general Preview alias. A signed-in browser refresh and receipt check remain required.
 
 ## 3. Active review candidates
 
