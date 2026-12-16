@@ -39,7 +39,7 @@ test('Church Admin workspace uses scoped visitor RPCs and never queries private 
         'record_church_visitor_visit',
         'withdraw_church_visitor_consent'
     ]) assert.ok(client.includes("rpc('" + rpc + "'"), 'missing RPC: ' + rpc);
-    assert.ok(client.includes("profile.role === 'church_admin'"));
+    assert.ok(client.includes("profile?.role === 'church_admin'"));
     assert.ok(client.includes('p_consent_confirmed: true'));
     assert.ok(client.includes("p_capture_source: 'staff_assisted'"));
     assert.ok(!/\.from\(\s*['"]church_visitors['"]/.test(client));
@@ -53,7 +53,7 @@ test('Assigned-worker page loads only current assignments and records limited fo
     assert.ok(client.includes('p_operational_note: form.elements.note.value.trim() || null'));
     assert.ok(client.includes('Unassigned members cannot browse the church visitor register.'));
     assert.ok(client.includes("data-action=\"worker-withdraw\""));
-    assert.ok(page.includes('No counselling or sensitive case details.'));
+    assert.ok(client.includes('No counselling or sensitive case details.'));
 });
 
 test('Church Admin visitor form and public welcome form both require explicit consent', () => {
@@ -63,8 +63,8 @@ test('Church Admin visitor form and public welcome form both require explicit co
     assert.ok(page.includes('Enable public visitor intake for this church'));
     assert.ok(welcomePage.includes('welcome-consent'));
     assert.ok(welcomePage.includes('I agree to this church using the contact details'));
-    assert.ok(welcomePage.includes('You can visit without submitting this form.'));
-    assert.ok(welcomeClient.includes("consent:"));
+    assert.ok(welcomePage.includes('You may visit without submitting this form.'));
+    assert.ok(welcomeClient.includes("const consent ="));
     assert.ok(welcomeClient.includes('consentGiven: true'));
     assert.ok(welcomeClient.includes("functions.invoke('church-visitor-intake'"));
     assert.ok(welcomeClient.includes("get_public_church_visitor_intake_config"));
