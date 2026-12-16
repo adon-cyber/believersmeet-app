@@ -206,7 +206,8 @@ SELECT public.issue_church_registration_otp_challenge(
 );
 
 UPDATE private.church_registration_otp_challenges
-   SET expires_at = pg_catalog.clock_timestamp() - INTERVAL '1 second'
+   SET issued_at = pg_catalog.clock_timestamp() - INTERVAL '1 minute',
+       expires_at = pg_catalog.clock_timestamp() - INTERVAL '1 second'
  WHERE normalized_email = 'expired-test@example.test'
    AND consumed_at IS NULL;
 
