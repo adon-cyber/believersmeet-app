@@ -24,6 +24,24 @@ test('Church Admin registration requires fresh email OTP for new and existing se
     assert.ok(!page.includes('if (!session) {\n                    showEmailVerification(email);\n                    return;\n                }\n                saveDraft(false);'));
 });
 
+test('An existing Auth session cannot reuse an earlier OTP for a new church application', () => {
+    const page = read('register-church.html');
+    assert.ok(!page.includes('getRecentEmailOtpTimestamp'));
+    const initialize = page.slice(
+        page.indexOf('async function initializeRegistration'),
+        page.indexOf("if (currentProfile.church_id)")
+    );
+    assert.match(initialize, /churchEmailOtpVerifiedAt = 0;/);
+    const otpGateStart = page.indexOf('if (!churchEmailOtpVerifiedAt');
+    const otpGateEnd = page.indexOf('const profile = await waitForProfile', otpGateStart);
+    assert.ok(otpGateStart >= 0 && otpGateEnd > otpGateStart);
+    assert.match(page.slice(otpGateStart, otpGateEnd), /await requestChurchApplicationOtp\(client, applicantEmail\)/);
+    const verifyStart = page.indexOf('client.auth.verifyOtp({');
+    const verifyEnd = page.indexOf('catch (verifyError)', verifyStart);
+    assert.ok(verifyStart >= 0 && verifyEnd > verifyStart);
+    assert.match(page.slice(verifyStart, verifyEnd), /churchEmailOtpVerifiedAt = Date\.now\(\)/);
+});
+
 test('Church Admin application RPCs require a recent server-verified email OTP claim', () => {
     const migration = read('supabase/migrations/20261216101942_require_recent_email_otp_for_church_applications.sql');
     assert.match(migration, /CREATE OR REPLACE FUNCTION private\.assert_recent_email_otp\(\)/);
