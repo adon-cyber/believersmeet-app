@@ -1,0 +1,778 @@
+/* BelieversMeet Admin + Finance Suite — Evergreen / Ivory / Copper redesign.
+   Scoped to church Admin and Accounting pages only.
+   Presentation rules only: no permission, accounting, posting, or data behaviour changes. */
+
+:root {
+  --bm-suite-ink: #20342d;
+  --bm-suite-ink-soft: #42574e;
+  --bm-suite-muted: #74847a;
+  --bm-suite-canvas: #f1f2e9;
+  --bm-suite-paper: #fffef9;
+  --bm-suite-paper-soft: #f8f8f0;
+  --bm-suite-line: #dce3d7;
+  --bm-suite-pine: #174b3d;
+  --bm-suite-pine-dark: #10382f;
+  --bm-suite-pine-soft: #e4efe8;
+  --bm-suite-copper: #b56d43;
+  --bm-suite-copper-soft: #f7ece3;
+  --bm-suite-gold: #d8b66b;
+  --bm-suite-danger: #a63d42;
+  --bm-suite-shadow: 0 12px 32px rgba(32, 52, 45, .075);
+}
+
+/* ------------------------------ ADMIN CONSOLE ------------------------------ */
+html:has(body.bm-admin-console) {
+  color-scheme: light;
+  background: var(--bm-suite-canvas) !important;
+}
+
+body.bm-admin-console {
+  background: var(--bm-suite-canvas) !important;
+  background-image: none !important;
+  color: var(--bm-suite-ink) !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+body.bm-admin-console .bm-workspace-topbar {
+  color: #f7f7ef !important;
+  background: var(--bm-suite-pine-dark) !important;
+  border-bottom: 1px solid rgba(216, 182, 107, .32) !important;
+  box-shadow: 0 8px 24px rgba(16, 56, 47, .18) !important;
+}
+
+body.bm-admin-console .bm-workspace-brand,
+body.bm-admin-console .bm-workspace-brand-area,
+body.bm-admin-console .bm-workspace-topbar-actions,
+body.bm-admin-console .bm-workspace-topbar :is(a, button, span) {
+  color: #f7f7ef !important;
+}
+
+body.bm-admin-console .bm-workspace-menu-toggle {
+  color: #f7f7ef !important;
+  background: rgba(255, 255, 255, .09) !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  border-radius: 13px !important;
+}
+
+body.bm-admin-console .bm-workspace-sidebar {
+  color: #edf3eb !important;
+  background: #173d34 !important;
+  border-right: 1px solid rgba(216, 182, 107, .24) !important;
+  box-shadow: 8px 0 28px rgba(16, 56, 47, .10) !important;
+}
+
+body.bm-admin-console .bm-workspace-section > summary {
+  color: #d9e7dc !important;
+}
+
+body.bm-admin-console .bm-workspace-section > summary > i:first-child,
+body.bm-admin-console .bm-workspace-section-chevron {
+  color: #d8b66b !important;
+}
+
+body.bm-admin-console .bm-workspace-link {
+  color: #d6e3d9 !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+}
+
+body.bm-admin-console .bm-workspace-link:hover {
+  color: #fffdf5 !important;
+  background: rgba(255, 255, 255, .08) !important;
+}
+
+body.bm-admin-console .bm-workspace-link.is-active {
+  color: #173d34 !important;
+  background: #f0ead9 !important;
+  border-color: rgba(216, 182, 107, .62) !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .10) !important;
+}
+
+body.bm-admin-console .bm-workspace-link.is-active > i {
+  color: var(--bm-suite-copper) !important;
+}
+
+body.bm-admin-console main {
+  max-width: 1580px !important;
+  padding-top: clamp(22px, 2.5vw, 38px) !important;
+  padding-bottom: 3.5rem !important;
+}
+
+body.bm-admin-console main .bm-page-hero--admin {
+  position: relative !important;
+  isolation: isolate;
+  overflow: hidden !important;
+  color: #fffdf6 !important;
+  background:
+    radial-gradient(circle at 92% 14%, rgba(216, 182, 107, .22), transparent 25%),
+    radial-gradient(circle at 4% 115%, rgba(181, 109, 67, .32), transparent 35%),
+    linear-gradient(125deg, #12392f 0%, #1b5544 56%, #2c6851 100%) !important;
+  border: 1px solid rgba(216, 182, 107, .42) !important;
+  border-radius: 25px !important;
+  box-shadow: 0 18px 42px rgba(16, 56, 47, .18) !important;
+}
+
+body.bm-admin-console .bm-page-hero--admin::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -42px;
+  bottom: -100px;
+  width: 270px;
+  height: 270px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px rgba(255, 255, 255, .035), 0 0 0 54px rgba(255, 255, 255, .025);
+}
+
+body.bm-admin-console .bm-page-hero--admin :is(h1, p, span, i) {
+  color: #fffdf6 !important;
+}
+
+body.bm-admin-console .bm-page-hero--admin .bm-page-hero__eyebrow {
+  color: #ecd9a9 !important;
+  letter-spacing: .16em !important;
+}
+
+body.bm-admin-console .bm-page-hero__icon {
+  color: #f4dfad !important;
+  background: rgba(255, 255, 255, .12) !important;
+  border: 1px solid rgba(255, 255, 255, .2) !important;
+  border-radius: 19px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16) !important;
+}
+
+body.bm-admin-console #church-financial-roles-entry > a {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-paper) !important;
+  border: 1px solid #cbdccf !important;
+  box-shadow: var(--bm-suite-shadow) !important;
+}
+
+body.bm-admin-console #church-financial-roles-entry > a:hover {
+  color: var(--bm-suite-pine-dark) !important;
+  background: var(--bm-suite-pine-soft) !important;
+}
+
+body.bm-admin-console #church-financial-roles-entry p {
+  color: var(--bm-suite-muted) !important;
+}
+
+body.bm-admin-console #admin-tabs:not(.hidden) {
+  display: flex !important;
+  gap: .42rem !important;
+  padding: .65rem !important;
+  border: 1px solid var(--bm-suite-line) !important;
+  border-radius: 17px !important;
+  background: var(--bm-suite-paper) !important;
+  box-shadow: 0 8px 22px rgba(32, 52, 45, .055) !important;
+}
+
+body.bm-admin-console #admin-tabs button {
+  color: var(--bm-suite-ink-soft) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  padding: .72rem .92rem !important;
+  font-weight: 700 !important;
+  transition: background .16s ease, color .16s ease, border-color .16s ease !important;
+}
+
+body.bm-admin-console #admin-tabs button:hover {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-pine-soft) !important;
+}
+
+body.bm-admin-console #admin-tabs button.border-blue-500,
+body.bm-admin-console #admin-tabs button[aria-selected="true"] {
+  color: #fffdf7 !important;
+  background: var(--bm-suite-pine) !important;
+  border-color: var(--bm-suite-pine) !important;
+  box-shadow: 0 5px 14px rgba(23, 75, 61, .18) !important;
+}
+
+body.bm-admin-console main :is(.bg-slate-800\/60, .bg-slate-800\/50, .bg-slate-900\/60, .bg-slate-900\/50) {
+  color: var(--bm-suite-ink) !important;
+  background: var(--bm-suite-paper) !important;
+  background-image: none !important;
+  border-color: var(--bm-suite-line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--bm-suite-shadow) !important;
+  backdrop-filter: none !important;
+}
+
+body.bm-admin-console main :is(.bg-slate-800\/60, .bg-slate-800\/50, .bg-slate-900\/60, .bg-slate-900\/50)
+:is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300) {
+  color: var(--bm-suite-ink) !important;
+}
+
+body.bm-admin-console main :is(.bg-slate-800\/60, .bg-slate-800\/50, .bg-slate-900\/60, .bg-slate-900\/50)
+:is(.text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500) {
+  color: var(--bm-suite-muted) !important;
+}
+
+body.bm-admin-console main :is(h2, h3, h4) {
+  letter-spacing: -.018em;
+}
+
+body.bm-admin-console main :is(.border-slate-800, .border-slate-700, .border-slate-700\/70, .border-slate-700\/80) {
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-admin-console main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
+  color: var(--bm-suite-ink) !important;
+  background: #fffefb !important;
+  border: 1px solid #cbd6ca !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 1px 2px rgba(32, 52, 45, .035) !important;
+}
+
+body.bm-admin-console main :is(input, textarea)::placeholder {
+  color: #87958b !important;
+}
+
+body.bm-admin-console main :is(input, select, textarea):focus {
+  border-color: var(--bm-suite-pine) !important;
+  box-shadow: 0 0 0 3px rgba(23, 75, 61, .14) !important;
+  outline: none !important;
+}
+
+body.bm-admin-console main label {
+  color: var(--bm-suite-ink-soft) !important;
+  font-weight: 650 !important;
+}
+
+body.bm-admin-console main button:not(.bm-workspace-icon-button):not(.bm-workspace-menu-toggle) {
+  border-radius: 11px !important;
+  font-weight: 700 !important;
+  transition: transform .14s ease, box-shadow .14s ease, background .14s ease !important;
+}
+
+body.bm-admin-console main button.bg-blue-600,
+body.bm-admin-console main button.bg-blue-700,
+body.bm-admin-console main button.bg-indigo-600,
+body.bm-admin-console main button[class*="bg-blue-600"],
+body.bm-admin-console main button[class*="bg-indigo-600"] {
+  color: #fffdf7 !important;
+  background: var(--bm-suite-pine) !important;
+  border-color: var(--bm-suite-pine) !important;
+  box-shadow: 0 5px 13px rgba(23, 75, 61, .16) !important;
+}
+
+body.bm-admin-console main button.bg-blue-600:hover:not(:disabled),
+body.bm-admin-console main button.bg-blue-700:hover:not(:disabled),
+body.bm-admin-console main button.bg-indigo-600:hover:not(:disabled) {
+  background: var(--bm-suite-pine-dark) !important;
+  transform: translateY(-1px);
+}
+
+body.bm-admin-console main button.bg-slate-800,
+body.bm-admin-console main button.bg-slate-700,
+body.bm-admin-console main button.border-slate-700 {
+  color: var(--bm-suite-ink-soft) !important;
+  background: var(--bm-suite-paper-soft) !important;
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-admin-console main button.bg-slate-800:hover:not(:disabled),
+body.bm-admin-console main button.bg-slate-700:hover:not(:disabled) {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-pine-soft) !important;
+}
+
+body.bm-admin-console main button:disabled {
+  opacity: .62 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+body.bm-admin-console main :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(181, 109, 67, .62) !important;
+  outline-offset: 3px !important;
+}
+
+body.bm-admin-console main table {
+  color: var(--bm-suite-ink) !important;
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-admin-console main thead {
+  background: #edf1e8 !important;
+}
+
+body.bm-admin-console main th {
+  color: #53675b !important;
+  background: #edf1e8 !important;
+  border-color: var(--bm-suite-line) !important;
+  font-size: .71rem !important;
+  font-weight: 800 !important;
+  letter-spacing: .065em !important;
+  text-transform: uppercase;
+}
+
+body.bm-admin-console main td {
+  color: var(--bm-suite-ink-soft) !important;
+  border-color: #e8ece4 !important;
+}
+
+body.bm-admin-console main tbody tr:hover td {
+  background: #f4f6ef !important;
+}
+
+body.bm-admin-console .bm-admin-event-card {
+  background: var(--bm-suite-paper) !important;
+  border: 1px solid var(--bm-suite-line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 6px 18px rgba(32, 52, 45, .06) !important;
+}
+
+body.bm-admin-console .bm-admin-event-card:hover,
+body.bm-admin-console .bm-admin-event-card.is-selected {
+  border-color: #9db9a5 !important;
+  background: #f7faf4 !important;
+  box-shadow: 0 10px 24px rgba(23, 75, 61, .11) !important;
+}
+
+body.bm-admin-console .bm-admin-event-card-title {
+  color: var(--bm-suite-ink) !important;
+}
+
+body.bm-admin-console .bm-admin-section-action {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-pine-soft) !important;
+  border: 1px solid #c8dacf !important;
+}
+
+body.bm-admin-console .bm-admin-section-action:hover:not(:disabled) {
+  color: #fff !important;
+  background: var(--bm-suite-pine) !important;
+}
+
+/* ------------------------------- ACCOUNTING -------------------------------- */
+html:has(body.bm-accounting-page) {
+  color-scheme: light;
+  background: var(--bm-suite-canvas) !important;
+}
+
+body.bm-accounting-page {
+  color: var(--bm-suite-ink) !important;
+  background: var(--bm-suite-canvas) !important;
+  background-image: none !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.62;
+}
+
+body.bm-accounting-page main {
+  max-width: 1660px !important;
+  padding-top: clamp(24px, 2.5vw, 38px) !important;
+  padding-bottom: 4rem !important;
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffdf6 !important;
+  padding: clamp(23px, 3vw, 36px) !important;
+  border: 1px solid rgba(216, 182, 107, .42) !important;
+  border-radius: 25px !important;
+  background:
+    radial-gradient(circle at 90% 12%, rgba(216, 182, 107, .22), transparent 26%),
+    radial-gradient(circle at 4% 110%, rgba(181, 109, 67, .30), transparent 34%),
+    linear-gradient(125deg, #12392f 0%, #1b5544 57%, #2b6a52 100%) !important;
+  box-shadow: 0 18px 42px rgba(16, 56, 47, .18) !important;
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -34px;
+  top: -125px;
+  width: 290px;
+  height: 290px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 26px rgba(255, 255, 255, .035), 0 0 0 58px rgba(255, 255, 255, .025);
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading :is(h1, p, span, button) {
+  position: relative;
+  z-index: 1;
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading h1 {
+  color: #fffdf6 !important;
+  letter-spacing: -.04em !important;
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading .bm-kicker {
+  color: #ead39c !important;
+  letter-spacing: .16em !important;
+}
+
+body.bm-accounting-page .bm-accounting-dashboard-heading #church-context,
+body.bm-accounting-page .bm-accounting-dashboard-heading #last-updated {
+  color: #d8e7dd !important;
+}
+
+body.bm-accounting-page #refresh-button {
+  color: #173d34 !important;
+  background: #f0ead9 !important;
+  border: 1px solid rgba(240, 234, 217, .8) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .14) !important;
+}
+
+body.bm-accounting-page #refresh-button:hover:not(:disabled) {
+  color: #10382f !important;
+  background: #fff8e8 !important;
+}
+
+body.bm-accounting-page main .bm-card,
+body.bm-accounting-page #accounting-admin-tools,
+body.bm-accounting-page #budget-workspace {
+  color: var(--bm-suite-ink) !important;
+  background: var(--bm-suite-paper) !important;
+  background-image: none !important;
+  border: 1px solid var(--bm-suite-line) !important;
+  border-radius: 19px !important;
+  box-shadow: var(--bm-suite-shadow) !important;
+}
+
+body.bm-accounting-page main .bm-card:hover {
+  border-color: #c6d5c8 !important;
+  box-shadow: 0 15px 34px rgba(32, 52, 45, .095) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(h1, h2, h3, h4, h5, h6),
+body.bm-accounting-page #budget-workspace :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--bm-suite-ink) !important;
+  letter-spacing: -.022em;
+}
+
+body.bm-accounting-page main .bm-card .bm-kicker,
+body.bm-accounting-page #budget-workspace .bm-kicker {
+  color: var(--bm-suite-pine) !important;
+  font-size: .69rem !important;
+  font-weight: 850 !important;
+  letter-spacing: .13em !important;
+  text-transform: uppercase;
+}
+
+body.bm-accounting-page main .bm-card :is(p, span, strong, small, label, td, th, li),
+body.bm-accounting-page #budget-workspace :is(p, span, strong, small, label, td, th, li) {
+  color: var(--bm-suite-ink-soft);
+}
+
+body.bm-accounting-page main .bm-card :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300),
+body.bm-accounting-page #budget-workspace :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-gray-100, .text-gray-200, .text-gray-300) {
+  color: var(--bm-suite-ink) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500),
+body.bm-accounting-page #budget-workspace :is(.text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500) {
+  color: var(--bm-suite-muted) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.border-slate-800, .border-slate-700, .border-slate-600),
+body.bm-accounting-page #budget-workspace :is(.border-slate-800, .border-slate-700, .border-slate-600) {
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.divide-slate-800\/80, .divide-slate-700) > :not([hidden]) ~ :not([hidden]),
+body.bm-accounting-page #budget-workspace :is(.divide-slate-800\/80, .divide-slate-700) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.bg-slate-950, .bg-slate-950\/50, .bg-slate-950\/40, .bg-slate-900, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40, .bg-slate-800, .bg-slate-800\/70, .bg-slate-800\/60, .bg-slate-800\/50),
+body.bm-accounting-page #budget-workspace :is(.bg-slate-950, .bg-slate-950\/50, .bg-slate-950\/40, .bg-slate-900, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40, .bg-slate-800, .bg-slate-800\/70, .bg-slate-800\/60, .bg-slate-800\/50) {
+  color: var(--bm-suite-ink) !important;
+  background: var(--bm-suite-paper-soft) !important;
+  background-image: none !important;
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.bg-blue-950\/50, .bg-blue-950\/40, .bg-blue-950\/30, .bg-blue-950\/25),
+body.bm-accounting-page #budget-workspace :is(.bg-blue-950\/50, .bg-blue-950\/40, .bg-blue-950\/30, .bg-blue-950\/25) {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-pine-soft) !important;
+  border-color: #c8dacf !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-blue-200, .text-blue-300, .text-blue-400),
+body.bm-accounting-page #budget-workspace :is(.text-blue-200, .text-blue-300, .text-blue-400) {
+  color: var(--bm-suite-pine) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.bg-emerald-950\/30, .bg-emerald-950\/25, .bg-emerald-900\/30),
+body.bm-accounting-page #budget-workspace :is(.bg-emerald-950\/30, .bg-emerald-950\/25, .bg-emerald-900\/30) {
+  color: #176247 !important;
+  background: #e5f2e9 !important;
+  border-color: #c6dfce !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.bg-amber-950\/30, .bg-amber-950\/25, .bg-amber-950\/20),
+body.bm-accounting-page #budget-workspace :is(.bg-amber-950\/30, .bg-amber-950\/25, .bg-amber-950\/20) {
+  color: #8a552d !important;
+  background: var(--bm-suite-copper-soft) !important;
+  border-color: #ead0bb !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.bg-rose-950\/30, .bg-rose-950\/25, .bg-rose-950\/20),
+body.bm-accounting-page #budget-workspace :is(.bg-rose-950\/30, .bg-rose-950\/25, .bg-rose-950\/20) {
+  color: #963f43 !important;
+  background: #f8e8e7 !important;
+  border-color: #ebc7c5 !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-emerald-200, .text-emerald-300, .text-emerald-400),
+body.bm-accounting-page #budget-workspace :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
+  color: #26734f !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-amber-200, .text-amber-300),
+body.bm-accounting-page #budget-workspace :is(.text-amber-200, .text-amber-300) {
+  color: #9a5b2f !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-rose-200, .text-rose-300),
+body.bm-accounting-page #budget-workspace :is(.text-rose-200, .text-rose-300) {
+  color: #a33f45 !important;
+}
+
+body.bm-accounting-page main .bm-card :is(.text-violet-200, .text-violet-300),
+body.bm-accounting-page #budget-workspace :is(.text-violet-200, .text-violet-300) {
+  color: #76518d !important;
+}
+
+body.bm-accounting-page main .bm-card :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea),
+body.bm-accounting-page #budget-workspace :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea),
+body.bm-accounting-page #accounting-admin-tools :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea) {
+  box-sizing: border-box;
+  color: var(--bm-suite-ink) !important;
+  background: #fffefb !important;
+  border: 1px solid #cbd6ca !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 1px 2px rgba(32, 52, 45, .035) !important;
+}
+
+body.bm-accounting-page main .bm-card :is(input, textarea)::placeholder,
+body.bm-accounting-page #budget-workspace :is(input, textarea)::placeholder,
+body.bm-accounting-page #accounting-admin-tools :is(input, textarea)::placeholder {
+  color: #87958b !important;
+}
+
+body.bm-accounting-page main .bm-card :is(input, select, textarea):focus,
+body.bm-accounting-page #budget-workspace :is(input, select, textarea):focus,
+body.bm-accounting-page #accounting-admin-tools :is(input, select, textarea):focus {
+  border-color: var(--bm-suite-pine) !important;
+  box-shadow: 0 0 0 3px rgba(23, 75, 61, .14) !important;
+  outline: none !important;
+}
+
+body.bm-accounting-page main .bm-card label,
+body.bm-accounting-page #budget-workspace label,
+body.bm-accounting-page #accounting-admin-tools label {
+  color: var(--bm-suite-ink-soft) !important;
+  font-weight: 650 !important;
+}
+
+body.bm-accounting-page main .bm-card button,
+body.bm-accounting-page #budget-workspace button,
+body.bm-accounting-page #accounting-admin-tools button {
+  border-radius: 11px !important;
+  font-weight: 700 !important;
+  transition: transform .14s ease, box-shadow .14s ease, background .14s ease !important;
+}
+
+body.bm-accounting-page main .bm-card button.bg-blue-600,
+body.bm-accounting-page main .bm-card button.bg-blue-700,
+body.bm-accounting-page #budget-workspace button.bg-blue-600,
+body.bm-accounting-page #budget-workspace button.bg-blue-700,
+body.bm-accounting-page #accounting-admin-tools button.bg-blue-600 {
+  color: #fffdf7 !important;
+  background: var(--bm-suite-pine) !important;
+  border-color: var(--bm-suite-pine) !important;
+  box-shadow: 0 5px 13px rgba(23, 75, 61, .16) !important;
+}
+
+body.bm-accounting-page main .bm-card button.bg-blue-600:hover:not(:disabled),
+body.bm-accounting-page #budget-workspace button.bg-blue-600:hover:not(:disabled),
+body.bm-accounting-page #accounting-admin-tools button.bg-blue-600:hover:not(:disabled) {
+  background: var(--bm-suite-pine-dark) !important;
+  transform: translateY(-1px);
+}
+
+body.bm-accounting-page main .bm-card button.bg-emerald-600,
+body.bm-accounting-page #budget-workspace button.bg-emerald-600 {
+  color: #fff !important;
+  background: #357a56 !important;
+  border-color: #357a56 !important;
+}
+
+body.bm-accounting-page main .bm-card button.border-blue-700,
+body.bm-accounting-page main .bm-card button.border-blue-800,
+body.bm-accounting-page #budget-workspace button.border-blue-700,
+body.bm-accounting-page #budget-workspace button.border-blue-800 {
+  color: var(--bm-suite-pine) !important;
+  background: var(--bm-suite-pine-soft) !important;
+  border-color: #c8dacf !important;
+}
+
+body.bm-accounting-page main .bm-card button.border-amber-700,
+body.bm-accounting-page main .bm-card button.border-amber-800,
+body.bm-accounting-page #budget-workspace button.border-amber-700,
+body.bm-accounting-page #budget-workspace button.border-amber-800 {
+  color: #8a552d !important;
+  background: var(--bm-suite-copper-soft) !important;
+  border-color: #ead0bb !important;
+}
+
+body.bm-accounting-page main .bm-card button.border-rose-800,
+body.bm-accounting-page #budget-workspace button.border-rose-800 {
+  color: #963f43 !important;
+  background: #f8e8e7 !important;
+  border-color: #ebc7c5 !important;
+}
+
+body.bm-accounting-page main .bm-card button.border-slate-700,
+body.bm-accounting-page main .bm-card button.border-slate-600,
+body.bm-accounting-page #budget-workspace button.border-slate-700,
+body.bm-accounting-page #budget-workspace button.border-slate-600 {
+  color: var(--bm-suite-ink-soft) !important;
+  background: var(--bm-suite-paper-soft) !important;
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-accounting-page main .bm-card button:disabled,
+body.bm-accounting-page #budget-workspace button:disabled,
+body.bm-accounting-page #accounting-admin-tools button:disabled {
+  color: #8c988e !important;
+  background: #eef0e9 !important;
+  border-color: #dce3d7 !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+body.bm-accounting-page main .bm-table,
+body.bm-accounting-page #budget-workspace table {
+  color: var(--bm-suite-ink) !important;
+  border-color: var(--bm-suite-line) !important;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+body.bm-accounting-page main .bm-table th,
+body.bm-accounting-page #budget-workspace th {
+  color: #52675b !important;
+  background: #edf1e8 !important;
+  border-color: var(--bm-suite-line) !important;
+  font-size: .7rem !important;
+  font-weight: 850 !important;
+  letter-spacing: .065em !important;
+  text-transform: uppercase;
+}
+
+body.bm-accounting-page main .bm-table td,
+body.bm-accounting-page #budget-workspace td {
+  color: var(--bm-suite-ink-soft) !important;
+  border-color: #e8ece4 !important;
+}
+
+body.bm-accounting-page main .bm-table tbody tr:hover,
+body.bm-accounting-page #budget-workspace tbody tr:hover {
+  background: #f4f6ef !important;
+}
+
+body.bm-accounting-page #budget-workspace {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--bm-suite-copper) !important;
+}
+
+body.bm-accounting-page #budget-workspace > .space-y-4 > div:first-child {
+  padding: .1rem 0 .85rem;
+  border-bottom: 1px solid var(--bm-suite-line);
+}
+
+body.bm-accounting-page #budget-workspace [role="status"] {
+  border-radius: 12px;
+}
+
+body.bm-accounting-page #page-alert:not(.hidden) {
+  color: var(--bm-suite-ink) !important;
+  background: #f7f2e6 !important;
+  border: 1px solid #e8d9b7 !important;
+  border-left: 4px solid var(--bm-suite-copper) !important;
+  border-radius: 13px !important;
+}
+
+body.bm-accounting-page #page-alert[class*="text-rose-"]:not(.hidden) {
+  color: #963f43 !important;
+  background: #f8e8e7 !important;
+  border-color: #ebc7c5 !important;
+}
+
+body.bm-accounting-page #access-denied:not(.hidden) {
+  color: #963f43 !important;
+  background: #f8e8e7 !important;
+  border-color: #ebc7c5 !important;
+}
+
+body.bm-accounting-page #access-denied :is(h2, p) {
+  color: #963f43 !important;
+}
+
+body.bm-accounting-page .bm-card :is(.rounded-full.border, .rounded-full.border-slate-700) {
+  border-color: var(--bm-suite-line) !important;
+}
+
+body.bm-accounting-page main :is(a, button, input, select, textarea):focus-visible,
+body.bm-accounting-page #budget-workspace :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(181, 109, 67, .62) !important;
+  outline-offset: 3px !important;
+}
+
+@media (max-width: 760px) {
+  body.bm-admin-console main .bm-page-hero--admin {
+    border-radius: 19px !important;
+  }
+
+  body.bm-admin-console #admin-tabs:not(.hidden) {
+    padding: .45rem !important;
+    gap: .28rem !important;
+  }
+
+  body.bm-admin-console #admin-tabs button {
+    padding: .62rem .72rem !important;
+    font-size: .78rem !important;
+  }
+
+  body.bm-accounting-page main {
+    padding-top: 1.25rem !important;
+  }
+
+  body.bm-accounting-page .bm-accounting-dashboard-heading {
+    border-radius: 19px !important;
+    padding: 22px !important;
+  }
+
+  body.bm-accounting-page #budget-workspace {
+    padding: 1rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.bm-admin-console *,
+  body.bm-accounting-page *,
+  body.bm-admin-console *::before,
+  body.bm-accounting-page *::before,
+  body.bm-admin-console *::after,
+  body.bm-accounting-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
