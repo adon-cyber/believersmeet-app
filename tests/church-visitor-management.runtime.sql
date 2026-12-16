@@ -1,0 +1,548 @@
+\\set ON_ERROR_STOP on
+
+-- Isolated PostgreSQL 17 Supabase-compatible fixture. This does not connect to Staging.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+
+CREATE SCHEMA auth;
+CREATE SCHEMA private;
+
+CREATE TABLE auth.users (
+    id uuid PRIMARY KEY,
+    email text NOT NULL UNIQUE,
+    email_confirmed_at timestamptz
+);
+
+CREATE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+CREATE TABLE public.churches (
+    id uuid PRIMARY KEY,
+    name text NOT NULL,
+    status text NOT NULL
+);
+
+CREATE TABLE public.profiles (
+    id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    church_id uuid REFERENCES public.churches(id),
+    role text NOT NULL DEFAULT 'member',
+    status text NOT NULL DEFAULT 'active',
+    is_blocked boolean NOT NULL DEFAULT false,
+    is_verified boolean NOT NULL DEFAULT false,
+    full_name text
+);
+
+CREATE TABLE public.events (
+    id uuid PRIMARY KEY,
+    church_id uuid REFERENCES public.churches(id),
+    host_church_id uuid REFERENCES public.churches(id)
+);
+
+CREATE TABLE private.church_attendance_sessions (
+    id uuid PRIMARY KEY,
+    church_id uuid NOT NULL REFERENCES public.churches(id),
+    session_type text NOT NULL,
+    group_id uuid,
+    status text NOT NULL
+);
+
+CREATE FUNCTION private.church_has_subscription_entitlement(
+    p_church_id uuid,
+    p_as_of timestamptz DEFAULT pg_catalog.statement_timestamp()
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT p_church_id IS NOT NULL
+       AND EXISTS (
+           SELECT 1 FROM public.churches c
+            WHERE c.id = p_church_id
+              AND c.status = 'approved'
+       )
+       AND p_as_of IS NOT NULL;
+$function$;
+
+-- Apply the exact candidate migration.
+\\i supabase/migrations/20261216190000_church_visitor_management_foundation.sql
+
+-- Runtime fixtures: two approved churches, two administrators, one worker and one platform admin.
+INSERT INTO public.churches (id, name, status) VALUES
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Church Alpha', 'approved'),
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Church Beta', 'approved');
+
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+    ('11111111-1111-4111-8111-111111111111', 'admin-alpha@example.test', pg_catalog.clock_timestamp()),
+    ('22222222-2222-4222-8222-222222222222', 'worker-alpha@example.test', pg_catalog.clock_timestamp()),
+    ('33333333-3333-4333-8333-333333333333', 'unassigned-alpha@example.test', pg_catalog.clock_timestamp()),
+    ('44444444-4444-4444-8444-444444444444', 'admin-beta@example.test', pg_catalog.clock_timestamp()),
+    ('55555555-5555-4555-8555-555555555555', 'platform-admin@example.test', pg_catalog.clock_timestamp()),
+    ('66666666-6666-4666-8666-666666666666', 'unverified-alpha@example.test', NULL);
+
+INSERT INTO public.profiles (id, church_id, role, status, is_blocked, is_verified, full_name) VALUES
+    ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'church_admin', 'active', false, true, 'Alpha Admin'),
+    ('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, true, 'Alpha Worker'),
+    ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, true, 'Alpha Member'),
+    ('44444444-4444-4444-8444-444444444444', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'church_admin', 'active', false, true, 'Beta Admin'),
+    ('55555555-5555-4555-8555-555555555555', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'super_admin', 'active', false, true, 'Platform Admin'),
+    ('66666666-6666-4666-8666-666666666666', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, false, 'Unverified Member');
+
+INSERT INTO public.events (id, church_id, host_church_id) VALUES
+    ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', NULL),
+    ('ffffffff-ffff-4fff-8fff-ffffffffffff', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', NULL);
+
+INSERT INTO private.church_attendance_sessions (id, church_id, session_type, group_id, status)
+VALUES (
+    '99999999-9999-4999-8999-999999999999',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'church_service',
+    NULL,
+    'closed'
+);
+
+-- The tables are private, RLS-enabled and inaccessible directly to API roles.
+DO $test$
+DECLARE
+    v_name text;
+BEGIN
+    FOREACH v_name IN ARRAY ARRAY[
+        'church_visitor_intake_settings',
+        'church_visitors',
+        'church_visitor_visits',
+        'church_visitor_assignments',
+        'church_visitor_followup_log',
+        'church_visitor_audit_log',
+        'church_visitor_intake_rate_limits'
+    ] LOOP
+        IF NOT (
+            SELECT c.relrowsecurity
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'private' AND c.relname = v_name
+        ) THEN
+            RAISE EXCEPTION 'RLS is not enabled on private.%', v_name;
+        END IF;
+    END LOOP;
+
+    IF pg_catalog.has_table_privilege('anon', 'private.church_visitors', 'SELECT')
+       OR pg_catalog.has_table_privilege('authenticated', 'private.church_visitors', 'SELECT')
+       OR pg_catalog.has_table_privilege('service_role', 'private.church_visitors', 'SELECT') THEN
+        RAISE EXCEPTION 'API roles must not have direct visitor-table SELECT';
+    END IF;
+
+    IF pg_catalog.has_function_privilege('anon', 'public.submit_church_visitor_intake(uuid,text,text,text,text,text,text,boolean,uuid,text,uuid)', 'EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated', 'public.submit_church_visitor_intake(uuid,text,text,text,text,text,text,boolean,uuid,text,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Public or authenticated browser roles must not execute the service intake RPC';
+    END IF;
+    IF NOT pg_catalog.has_function_privilege('service_role', 'public.submit_church_visitor_intake(uuid,text,text,text,text,text,text,boolean,uuid,text,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Service role must be able to execute the visitor intake RPC';
+    END IF;
+
+    IF pg_catalog.has_function_privilege('anon', 'public.create_church_visitor(text,text,text,text,text,text,boolean,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Anonymous visitors must not call the staff-assisted visitor RPC';
+    END IF;
+    IF NOT pg_catalog.has_function_privilege('authenticated', 'public.create_church_visitor(text,text,text,text,text,text,boolean,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Authenticated Church Admin must be able to execute the staff-assisted RPC';
+    END IF;
+
+    IF pg_catalog.has_function_privilege('authenticated', 'private.can_manage_church_visitors(uuid)', 'EXECUTE')
+       OR pg_catalog.has_function_privilege('anon', 'private.can_access_assigned_church_visitor(uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Internal visitor authorization helpers must not be callable directly by browser roles';
+    END IF;
+END;
+$test$;
+
+-- Intake is disabled until a Church Admin explicitly sets consent and retention.
+DO $test$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM private.church_visitor_intake_settings
+         WHERE church_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+           AND intake_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Visitor intake must default to disabled';
+    END IF;
+END;
+$test$;
+
+-- Super Admin cannot use the visitor-specific Church Admin permission helper.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '55555555-5555-4555-8555-555555555555', false);
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.get_church_visitors(50, 0);
+        RAISE EXCEPTION 'Super Admin was incorrectly granted visitor PII access';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
+
+-- Configure explicit consent wording and retention as the same-church Church Admin.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+SELECT public.configure_church_visitor_intake(
+    true,
+    'welcome-v1',
+    'By requesting a church welcome, I agree that Church Alpha may use my chosen contact details to contact me about my visit and ways to connect with this church. This is optional.',
+    30
+);
+SELECT public.create_church_visitor(
+    'Grace Visitor',
+    'grace@example.test',
+    '+256 700 111 222',
+    'phone',
+    'staff_assisted',
+    'welcome-v1',
+    true,
+    NULL
+) AS visitor_id \\gset
+SELECT public.assign_church_visitor(
+    :'visitor_id'::uuid,
+    '22222222-2222-4222-8222-222222222222',
+    pg_catalog.clock_timestamp() + INTERVAL '2 days'
+) AS assignment_id \\gset
+DO $test$
+DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count FROM public.get_church_visitors(50, 0);
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Church Admin should see its own visitor record; got %', v_count;
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+-- An unassigned worker has no visitor rows and cannot act on another worker's assignment.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', false);
+DO $test$
+DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_my_assigned_church_visitors(50, 0);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'Unassigned worker must not see visitor contact details';
+    END IF;
+
+    BEGIN
+        PERFORM public.withdraw_church_visitor_consent(:'visitor_id'::uuid);
+        RAISE EXCEPTION 'Unassigned worker was incorrectly allowed to withdraw consent';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
+
+-- The assigned worker can see only their record, add follow-up, and record service attendance.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+DO $test$
+DECLARE
+    v_count bigint;
+    v_visit_id uuid;
+    v_duplicate_visit_id uuid;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_my_assigned_church_visitors(50, 0);
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Assigned worker should see exactly their visitor; got %', v_count;
+    END IF;
+
+    PERFORM public.record_my_church_visitor_followup(
+        :'assignment_id'::uuid,
+        'contacted',
+        NULL,
+        'phone',
+        'contacted',
+        'Welcome call completed'
+    );
+
+    v_visit_id := public.record_church_visitor_visit(
+        :'visitor_id'::uuid,
+        'service',
+        '99999999-9999-4999-8999-999999999999',
+        NULL,
+        pg_catalog.clock_timestamp()
+    );
+    v_duplicate_visit_id := public.record_church_visitor_visit(
+        :'visitor_id'::uuid,
+        'service',
+        '99999999-9999-4999-8999-999999999999',
+        NULL,
+        pg_catalog.clock_timestamp()
+    );
+
+    IF v_visit_id IS NULL OR v_duplicate_visit_id IS DISTINCT FROM v_visit_id THEN
+        RAISE EXCEPTION 'Repeated service visit should be idempotent';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+-- A church administrator from Church Beta sees no Church Alpha visitors.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
+DO $test$
+DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count FROM public.get_church_visitors(50, 0);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'Church Beta must not see Church Alpha visitor records';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+-- A cross-church event reference is rejected by the server-side intake RPC.
+SET ROLE service_role;
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM public.submit_church_visitor_intake(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'Wrong Event Visitor',
+            'wrong-event@example.test',
+            NULL,
+            'email',
+            'event_referral',
+            'welcome-v1',
+            true,
+            'ffffffff-ffff-4fff-8fff-ffffffffffff',
+            pg_catalog.repeat('a', 64),
+            '11111111-1111-4111-8111-111111111101'
+        );
+        RAISE EXCEPTION 'An event from another church was incorrectly accepted';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+
+-- Explicit consent and idempotency are required for public intake.
+SELECT public.submit_church_visitor_intake(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'QR Visitor',
+    'qr-visitor@example.test',
+    NULL,
+    'email',
+    'church_qr',
+    'welcome-v1',
+    true,
+    NULL,
+    pg_catalog.repeat('a', 64),
+    '11111111-1111-4111-8111-111111111102'
+);
+SELECT public.submit_church_visitor_intake(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'Changed Retry Payload',
+    'changed@example.test',
+    NULL,
+    'email',
+    'church_qr',
+    'welcome-v1',
+    true,
+    NULL,
+    pg_catalog.repeat('a', 64),
+    '11111111-1111-4111-8111-111111111102'
+);
+DO $test$
+DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM private.church_visitors
+     WHERE intake_idempotency_key = '11111111-1111-4111-8111-111111111102';
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Idempotent retry must not create a duplicate visitor';
+    END IF;
+
+    BEGIN
+        PERFORM public.submit_church_visitor_intake(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'No Consent Visitor',
+            'no-consent@example.test',
+            NULL,
+            'email',
+            'church_qr',
+            'welcome-v1',
+            false,
+            NULL,
+            pg_catalog.repeat('a', 64),
+            '11111111-1111-4111-8111-111111111103'
+        );
+        RAISE EXCEPTION 'An intake without explicit consent was incorrectly accepted';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+
+-- Rate limiting: one IP fingerprint may create at most eight new intakes per 15-minute window.
+DO $test$
+DECLARE
+    v_index integer;
+BEGIN
+    FOR v_index IN 1..7 LOOP
+        PERFORM public.submit_church_visitor_intake(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'Rate Visitor ' || v_index::text,
+            'rate-' || v_index::text || '@example.test',
+            NULL,
+            'email',
+            'church_qr',
+            'welcome-v1',
+            true,
+            NULL,
+            pg_catalog.repeat('a', 64),
+            pg_catalog.md5('visitor-rate-' || v_index::text)::uuid
+        );
+    END LOOP;
+
+    BEGIN
+        PERFORM public.submit_church_visitor_intake(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'Rate Visitor Nine',
+            'rate-nine@example.test',
+            NULL,
+            'email',
+            'church_qr',
+            'welcome-v1',
+            true,
+            NULL,
+            pg_catalog.repeat('a', 64),
+            '11111111-1111-4111-8111-111111111109'
+        );
+        RAISE EXCEPTION 'Visitor intake IP rate limit was not enforced';
+    EXCEPTION
+        WHEN SQLSTATE '55000' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
+
+-- Wrong church, inactive, unverified or blocked account cannot be linked to a visitor.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+SELECT public.create_church_visitor(
+    'Link Candidate',
+    'link-candidate@example.test',
+    NULL,
+    'email',
+    'staff_assisted',
+    'welcome-v1',
+    true,
+    NULL
+) AS link_visitor_id \\gset
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            :'link_visitor_id'::uuid,
+            '66666666-6666-4666-8666-666666666666',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'An unverified member account was incorrectly linked';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    PERFORM public.link_church_visitor_to_member(
+        :'link_visitor_id'::uuid,
+        '22222222-2222-4222-8222-222222222222',
+        'Confirmed identity with the individual'
+    );
+END;
+$test$;
+
+-- Withdrawal immediately clears contact details and revokes the assignment.
+SELECT public.withdraw_church_visitor_consent(:'visitor_id'::uuid);
+RESET ROLE;
+
+DO $test$
+DECLARE
+    v_email text;
+    v_phone text;
+    v_preferred text;
+    v_withdrawn timestamptz;
+    v_status text;
+BEGIN
+    SELECT email, phone, preferred_contact_method, consent_withdrawn_at
+      INTO v_email, v_phone, v_preferred, v_withdrawn
+      FROM private.church_visitors
+     WHERE id = :'visitor_id'::uuid;
+    IF v_email IS NOT NULL OR v_phone IS NOT NULL OR v_preferred IS NOT NULL
+       OR v_withdrawn IS NULL THEN
+        RAISE EXCEPTION 'Consent withdrawal must clear visitor contact details';
+    END IF;
+
+    SELECT status INTO v_status
+      FROM private.church_visitor_assignments
+     WHERE visitor_id = :'visitor_id'::uuid;
+    IF v_status IS DISTINCT FROM 'revoked' THEN
+        RAISE EXCEPTION 'Consent withdrawal must revoke active follow-up assignment';
+    END IF;
+END;
+$test$;
+
+-- Retention anonymization clears contact data and operational notes without deleting the visit ledger.
+SET ROLE service_role;
+DO $test$
+DECLARE
+    v_visitor_id uuid;
+BEGIN
+    SELECT id INTO v_visitor_id
+      FROM private.church_visitors
+     WHERE display_name = 'QR Visitor'
+     ORDER BY created_at
+     LIMIT 1;
+
+    UPDATE private.church_visitors
+       SET consent_given_at = pg_catalog.clock_timestamp() - INTERVAL '60 days'
+     WHERE id = v_visitor_id;
+
+    IF private.anonymize_expired_church_visitors() < 1 THEN
+        RAISE EXCEPTION 'Expired visitor record was not anonymized';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+DO $test$
+DECLARE
+    v_name text;
+    v_email text;
+    v_phone text;
+    v_anonymized timestamptz;
+BEGIN
+    SELECT display_name, email, phone, retention_anonymized_at
+      INTO v_name, v_email, v_phone, v_anonymized
+      FROM private.church_visitors
+     WHERE display_name = 'Former visitor'
+     ORDER BY created_at
+     LIMIT 1;
+    IF v_name IS DISTINCT FROM 'Former visitor'
+       OR v_email IS NOT NULL OR v_phone IS NOT NULL
+       OR v_anonymized IS NULL THEN
+        RAISE EXCEPTION 'Retention job must anonymize expired visitor contact details';
+    END IF;
+END;
+$test$;
+
+SELECT
+    'PASS: private tables and grants, opt-in configuration, explicit consent, Church Admin-only access, assigned-worker scope, cross-church isolation, event scope, idempotent visits/intake, rate limit, verified member linking, consent withdrawal and retention anonymization'
+    AS result;
