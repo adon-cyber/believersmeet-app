@@ -13,11 +13,11 @@ This section supersedes older status statements below wherever they differ. It s
 | Church Admin OTP browser UI | Present in the same READY Preview; the exact current PR head is not deployed, but no application HTML/CSS/JS differs between the Preview SHA and current PR head |
 | Email templates | Confirm sign-up OTP template and custom SMTP are reported configured; existing-account **Magic link or OTP** template still needs final confirmation and real send test |
 | PR #46 | Open, draft, unmerged; target `staging` |
-| PR #46 current branch head (documentation follow-ups included) | `de42b15cbd2142c26b4830b17f7932e191148216` |
+| PR #46 documentation head immediately before this release-register correction | `de42b15cbd2142c26b4830b17f7932e191148216` |
 | Last application-code commit before the documentation-only follow-ups | `9b0c4cb9d94fa307c013ec8d22ff0bc661c5e4db` |
 | READY Preview for PR #46 application source | `83a35d763096f9b0143d023eae67b1ba6a725976` — https://believersmeet-d3d84gd0e-adoniakasango-3522s-projects.vercel.app |
 | PR #46 exact-head deployment | Not available; Vercel returns daily build-rate-limit. Fourteen repository commits separate the READY Preview from the current docs head; they touch only documentation, workflow/tests and the Church Admin migration filename/provenance correction, with no application HTML/CSS/JS changes |
-| PR #46 CI | Latest integration run #49782566109: **78 passed, 0 failed, 0 skipped**; previous full regression run #49774204924: **286 passed, 0 failed**; syntax checks passed |
+| PR #46 CI | Latest integration run before this release-register-only correction, #49782928760: **78 passed, 0 failed, 0 skipped**; full regression run #49774204924: **286 passed, 0 failed**; syntax checks passed |
 | PR #40 Pesapal source acceptance | Separate review ref `preview/pesapal-payment-hardening-acceptance-20261216`; code/test head `9d8da6fdcab4bb70a553a9505828fcd02b28aca0`; run #967: **304 passed, 0 failed, 0 skipped** |
 | PR #40 Preview | READY Preview exists at https://believersmeet-d7m0zxfi1-adoniakasango-3522s-projects.vercel.app for older commit `d297f91c9378b03e0c4796a7611aa10ff8e5b05e`; later donation-verification/settings timeout changes are not deployed there |
 | PR #36 Accounting source/database audit | Staging role/RLS/grants and workflow definitions checked read-only; run #968: **383 passed, 0 failed, 0 skipped** |
