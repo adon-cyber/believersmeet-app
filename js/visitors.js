@@ -148,11 +148,30 @@
         el('visitor-consent-text').value = s.consent_text ||
             'By requesting a church welcome, I agree that this church may use the contact details I provide to contact me about my visit and ways to connect with this church. This is optional and is not permission for general marketing. I can withdraw my request by contacting the church through its published contact details.';
         el('visitor-retention-days').value = s.retention_days || '';
-        el('visitor-intake-enabled').checked = s.intake_enabled === true;
-        const enabled = s.intake_enabled === true;
+        const retentionReady = s.retention_job_ready === true;
+        const retentionLastRun = s.retention_job_last_run_at ? dateText(s.retention_job_last_run_at) : 'No successful run recorded';
+        const configuredEnabled = s.intake_enabled === true;
+        const enabled = configuredEnabled && retentionReady;
+        el('visitor-intake-enabled').checked = enabled;
+
+        const health = el('visitor-retention-health');
+        if (retentionReady) {
+            health.className = 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800';
+            health.textContent = 'Automatic retention is healthy. Last successful run: ' + retentionLastRun +
+                '. Schedule: daily at 02:15 Africa/Kampala. New visitor intake is protected by this check.';
+        } else {
+            health.className = 'mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900';
+            health.textContent = 'Automatic retention is not healthy yet. Last successful run: ' + retentionLastRun +
+                '. Public and staff-assisted contact capture stay disabled until the retention job reports a successful run within 36 hours. Schedule: daily at 02:15 Africa/Kampala.';
+        }
+
         const pill = el('visitor-intake-status');
-        pill.className = 'bm-visitor-pill ' + (enabled ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700');
-        pill.textContent = enabled ? 'Public intake enabled' : 'Disabled by default';
+        pill.className = 'bm-visitor-pill ' + (enabled
+            ? 'bg-emerald-50 text-emerald-800'
+            : retentionReady ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-900');
+        pill.textContent = enabled
+            ? 'Public intake enabled'
+            : retentionReady ? 'Retention healthy · intake disabled' : 'Retention job needs attention';
         const panel = el('visitor-public-link-panel');
         if (enabled) {
             const link = new URL('visitor-welcome.html', location.href);
@@ -196,7 +215,7 @@
                 p_consent_text: text,
                 p_retention_days: retention
             });
-            feedback(enabled ? 'Visitor intake enabled. Share the church-specific welcome link.' : 'Public intake disabled. Existing records remain available to authorised church staff.', 'success');
+            feedback(enabled ? 'Visitor intake enabled. Share the church-specific welcome link.' : 'Public intake disabled. Existing records remain available to authorised church staff. New contact capture remains blocked if the daily retention heartbeat is stale.', 'success');
             await loadAdmin();
         } catch (e) {
             feedback(e?.message || 'Could not save intake settings.', 'error');

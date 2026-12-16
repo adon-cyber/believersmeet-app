@@ -59,6 +59,12 @@ test('identifiable visitor capture requires affirmative consent and service-side
     assert.ok(migration.includes("INTERVAL '15 minutes'"));
     assert.ok(migration.includes('IF v_count >= 8'));
     assert.ok(migration.includes('public.anonymize_expired_church_visitors'));
+    assert.ok(migration.includes('CREATE TABLE private.church_visitor_retention_control'));
+    assert.ok(migration.includes("cron.schedule("));
+    assert.ok(migration.includes("'15 23 * * *'"));
+    assert.ok(migration.includes("INTERVAL '36 hours'"));
+    assert.ok(migration.includes('public.run_church_visitor_retention()'));
+    assert.ok(migration.includes('retention_job_ready'));
 });
 
 test('public intake edge function uses a server HMAC IP fingerprint and never returns visitor PII', () => {

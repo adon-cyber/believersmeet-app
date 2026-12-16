@@ -61,6 +61,11 @@ test('Church Admin visitor form and public welcome form both require explicit co
     assert.ok(page.includes('visitor-consent-text'));
     assert.ok(page.includes('visitor-retention-days'));
     assert.ok(page.includes('Enable public visitor intake for this church'));
+    assert.ok(page.includes('visitor-retention-health'));
+    assert.ok(client.includes('s.retention_job_ready === true'));
+    assert.ok(client.includes('daily at 02:15 Africa/Kampala'));
+    assert.ok(client.includes('36 hours'));
+
     assert.ok(page.includes('visitor-qr-output'));
     assert.ok(page.includes('qrcodejs'));
     assert.ok(client.includes("link.searchParams.set('source', 'church_qr')"));
