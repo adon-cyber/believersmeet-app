@@ -28,6 +28,42 @@ BEGIN
         RAISE EXCEPTION 'Preflight failed: public.notifications must be in supabase_realtime';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_class AS relation
+          JOIN pg_catalog.pg_namespace AS namespace
+            ON namespace.oid = relation.relnamespace
+         WHERE namespace.nspname = 'public'
+           AND relation.relname = 'notifications'
+           AND relation.relrowsecurity IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Preflight failed: notifications row-level security must be enabled';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_policies AS policy
+         WHERE policy.schemaname = 'public'
+           AND policy.tablename = 'notifications'
+           AND policy.policyname = 'notifications_select_own'
+           AND policy.cmd = 'SELECT'
+           AND policy.qual ILIKE '%user_id%'
+           AND policy.qual ILIKE '%auth.uid%'
+    ) THEN
+        RAISE EXCEPTION 'Preflight failed: notifications must retain its user-only SELECT policy';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_policies AS policy
+         WHERE policy.schemaname = 'public'
+           AND policy.tablename = 'notifications'
+           AND policy.cmd = 'INSERT'
+           AND 'authenticated' = ANY(policy.roles)
+    ) THEN
+        RAISE EXCEPTION 'Preflight failed: authenticated clients must not insert arbitrary notifications';
+    END IF;
+
     IF pg_catalog.to_regprocedure('public.notify_church_financial_role_change()') IS NOT NULL
        OR EXISTS (
            SELECT 1
@@ -80,10 +116,10 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    SELECT role.display_name
+    SELECT financial_role.display_name
       INTO v_role_name
-      FROM public.church_financial_roles AS role
-     WHERE role.id = v_role_id;
+      FROM public.church_financial_roles AS financial_role
+     WHERE financial_role.id = v_role_id;
 
     v_role_name := COALESCE(NULLIF(pg_catalog.btrim(v_role_name), ''), 'financial');
 
