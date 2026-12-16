@@ -15,7 +15,7 @@
 
 ## 2. Member signup — OTP required
 
-The old Staging `member-signup` Edge Function (deployed version 12 at the 16 December review) used the privileged Auth admin API with `email_confirm: true`. That marks the address confirmed without proving mailbox ownership. The old browser flow then signed in and linked the profile to the church. This is a verified authentication bypass and must not be reintroduced.
+Staging's former `member-signup` Edge Function version 12 used the privileged Auth admin API with `email_confirm: true`. That marked the address confirmed without proving mailbox ownership, and the old browser flow then linked the profile to a church. This was a verified authentication bypass. It has been superseded by Staging Edge Function version 13, which performs eligibility/rate-limit preflight only and does not create or auto-confirm Auth users.
 
 The corrected implementation on the current review branch follows this sequence:
 
@@ -27,7 +27,7 @@ The corrected implementation on the current review branch follows this sequence:
 
 The member signup function must not use `auth.admin.createUser()` with `email_confirm: true`, and the browser must not sign in and join the church before OTP verification.
 
-**Deployment boundary:** this corrected flow is committed on the Staging review branch but was not yet deployed to the Staging site/Edge Function at this document's update. The deployed Staging Edge Function was still version 12. Deploy the matching browser page and Edge Function together; deploying only one side can break registration. Keep this status in sync with the release register.
+**Staging deployment status (16 December 2026):** Edge Function `member-signup` version 13 is deployed to BelieversMeet-Staging and has been verified to return the eligibility preflight response without calling `auth.admin.createUser`. The matching member OTP browser flow is present in the READY Preview at commit `b6396e39f14d528bd4f797409293881aacc84f02`. The real inbox/browser acceptance test is still outstanding. A later review-branch commit adds Church Admin hardening but does not yet have a Preview deployment.
 
 ## 3. Church Admin registration — OTP required
 
@@ -39,12 +39,15 @@ Church Admin registration also uses an OTP-first journey:
 - The verified email must match the email on the saved non-sensitive registration draft.
 - The church application is submitted only after verification and normal application validation.
 
-**Previously reported bypass and remediation:** the old `register-church.html` could continue when `auth.signUp()` returned a session, and an already-signed-in member could submit a church application without a fresh OTP challenge. The Staging fix now requests OTP sign-in for existing accounts, fails closed on unexpected signUp sessions, and the application RPCs require a confirmed Auth email plus a recent signed JWT `amr` claim showing an email OTP within 15 minutes.
+**Previously reported bypass and Staging remediation:** the old `register-church.html` could continue when `auth.signUp()` returned a session, and an already-signed-in member could submit a church application without a fresh OTP challenge. The review-branch fix now requests OTP sign-in for existing accounts, fails closed on unexpected `signUp()` sessions, and the application RPCs require a confirmed Auth email plus a recent signed JWT `amr` claim showing an email OTP within 15 minutes. Migration `20261216101942_require_recent_email_otp_for_church_applications` was applied to BelieversMeet-Staging on 16 December 2026. A rollback-only SQL test confirmed that a password-only claim is rejected and a recent OTP claim is accepted.
 
 Required hardening:
 - New applicants use the Confirm sign up OTP. If signup unexpectedly returns a session, discard it and request a fresh passwordless email OTP with `shouldCreateUser: false`.
 - Already-signed-in members must also complete a fresh email OTP challenge before a new or resubmitted church application. Use the Supabase Magic link or OTP template with `{{ .Token }}` and `{{ .RedirectTo }}`.
-- Both application RPCs call an internal server-side guard requiring `auth.users.email_confirmed_at` and a recent signed JWT `amr` method (`otp`, `email/signup` or `magiclink`) within 15 minutes. Browser state and prior password login are insufficient.
+- Both core application RPCs call an internal server-side guard requiring `auth.users.email_confirmed_at` and a recent signed JWT `amr` method (`otp`, `email/signup` or `magiclink`) within 15 minutes. The 8-argument phone wrappers delegate to these guarded core functions. Browser state and prior password login are insufficient.
+- The helper is in the private schema, has a fixed empty search path, and has no direct EXECUTE grant to `anon` or `authenticated`.
+- The Church Admin page changes are committed on the review branch but are not in the current READY Preview yet; Vercel rejected the newest commit under the Free-plan daily deployment limit. Do not treat the browser flow as accepted until the exact new Preview is available.
+- The separate Supabase **Magic link or OTP** template still needs to be checked/configured with the six-digit `{{ .Token }}` and the intended Staging return URL. Real inbox and browser acceptance remain outstanding.
 - Preserve the existing email-duplicate handling, safe draft behaviour, OTP resend limits and Super Admin application review workflow.
 - Test clean browser profiles and browsers that already have a different account signed in.
 
@@ -131,7 +134,8 @@ This policy does not prevent password sharing; use MFA and sign-in notifications
 - [ ] Receive a real email and verify the OTP, expiry and resend behaviour.
 - [ ] Verify the email logo loads in the actual received email.
 - [ ] Confirm an unverified member cannot sign in or join a church.
-- [ ] Confirm a Church Admin applicant with only a password session cannot submit or resubmit without a fresh email OTP.
+- [x] Staging database guard applied to new and resubmitted Church Admin applications; rollback-only claim test rejects password-only auth and accepts recent OTP.
+- [ ] Confirm a Church Admin applicant with only a password session cannot submit or resubmit through the browser without a fresh email OTP.
 - [ ] Confirm the Magic link or OTP template sends the six-digit code and returns to the correct Staging form.
 - [ ] Confirm a stale OTP claim older than 15 minutes is rejected by both application RPCs.
 - [ ] Confirm wrong, expired, duplicate and resent codes behave safely.

@@ -88,8 +88,9 @@ Acceptance:
 - Supabase Confirm Email is enabled and the Email provider is enabled (verified by dashboard screenshots).
 - Custom SMTP is enabled with `believersmeeta@gmail.com`, `smtp.gmail.com`, port 465 and the same Gmail username. An App Password named “BelieversMeet Supabase Staging” exists in the Google account; its secret is not recorded here. A successful end-to-end delivery test is still required.
 - The confirmation template contains `{{ .Token }}` and a confirmation link. The preview currently shows a broken logo image; resolve the public image URL and verify the actual received email.
-- The member OTP implementation is committed on the current review branch, but the deployed Staging `member-signup` Edge Function is still version 12 and retains the old auto-confirm behaviour. The new frontend and matching Edge Function must be deployed together.
-- Church Admin registration was reported to continue without OTP. Source review found a session-return fast path and no explicit email-confirmation check in the church-application RPCs. Treat this as a release-blocking defect until the browser and backend guards are both fixed and tested.
+- Staging `member-signup` Edge Function version 13 is deployed and acts as eligibility/rate-limit preflight only; it no longer auto-confirms accounts. The matching member OTP UI is present in READY Preview commit `b6396e39f14d528bd4f797409293881aacc84f02`. A real inbox/browser signup test is still outstanding.
+- Church Admin server-side hardening is applied in Staging migration `20261216101942_require_recent_email_otp_for_church_applications`. Both new-application and resubmission core RPCs require `auth.users.email_confirmed_at` and a recent signed JWT email OTP claim (15-minute window); phone wrappers delegate to the guarded core functions. A rollback-only test confirmed password-only claims are rejected and OTP claims accepted.
+- The matching Church Admin browser changes are committed on the review branch, but the latest branch head is not deployed. The Vercel daily deployment limit is still blocking a fresh Preview. The Magic link or OTP template and real end-to-end browser/inbox test remain outstanding.
 
 #### P0.2 Pesapal, Giving and payment integrity
 

@@ -1,9 +1,37 @@
 # BelieversMeet Release Readiness Register
 
-**Snapshot date:** 9 December 2026 (Africa/Kampala)  
+## 0. Current Staging security and deployment update — 16 December 2026
+
+This update supersedes older authentication and deployment statements below where they differ.
+
+| Control | Verified state |
+|---|---|
+| Supabase project | BelieversMeet-Staging: `namosoubpvwbspuczzqj` |
+| Member signup Edge Function | Version **13** deployed; preflight-only, no Auth user creation or `email_confirm: true` |
+| Member OTP browser flow | Present in READY Preview commit `b6396e39f14d528bd4f797409293881aacc84f02`; real inbox/browser acceptance pending |
+| Church Admin application guard | Migration version `20261216101942` applied; guards both new application and resubmission core RPCs |
+| Guard behaviour | Rollback-only SQL test rejected a password-only JWT claim and accepted a recent OTP claim; helper is private and not directly executable by anon/authenticated |
+| Church Admin browser hardening | Committed on review branch; not yet in a READY Preview |
+| Supabase Email confirmation | Enabled; Email provider enabled; custom Gmail SMTP configured in Staging according to dashboard screenshots |
+| Existing-account OTP template | Magic link or OTP template still needs final confirmation/configuration and real send test |
+| PR #46 | Open, draft, unmerged; target `staging` |
+| Latest review-branch head | `70827d2b2e8f3ede14c1cfe68249d012f9e6a00e` |
+| Latest READY Preview | Commit `b6396e39f14d528bd4f797409293881aacc84f02`, URL: https://believersmeet-jn5sm0j9l-adoniakasango-3522s-projects.vercel.app |
+| Latest-head Preview | No deployment found; Vercel reports `api-deployments-free-per-day` |
+| CI on latest branch head | Push integration, PR integration and Staging JavaScript/payment-status workflows passed |
+
+### Immediate release gates
+- Do not use an older Preview as evidence that the latest Church Admin page is deployed.
+- Configure/check the Supabase **Magic link or OTP** template for the existing-account OTP sign-in path.
+- Obtain a fresh Preview for the latest review-branch head, then browser-test new Church Admin signup, existing signed-in applicant, incorrect/expired/resend OTP, submission, resubmission and denial when OTP is absent/stale.
+- Real member OTP email delivery and church joining still require a complete inbox/browser acceptance test.
+- Production app, Supabase, Edge Functions, Vercel configuration and user data remain untouched.
+
+
+**Snapshot date:** 16 December 2026 (Africa/Kampala); original audit sections below retain their historical 9 December context  
 **Repository:** adon-cyber/believersmeet-app  
 **Release path:** staging → controlled Production review  
-**Status:** Staging source consolidated; controlled browser acceptance and release prerequisites remain. **Not approved for Production promotion.**
+**Status:** Staging source and security updates continue on PR #46; exact-SHA Preview and browser acceptance remain outstanding. **Not approved for Production promotion.**
 
 > This register is the current source of truth for release state. It distinguishes source code, applied database migrations, Vercel deployments, external configuration, manual acceptance and Production readiness. Earlier review sections are historical unless repeated here.
 
