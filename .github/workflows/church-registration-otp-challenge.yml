@@ -1,0 +1,57 @@
+name: Church Registration OTP challenge SQL tests
+
+on:
+  push:
+    branches:
+      - staging
+      - 'preview/**'
+    paths:
+      - 'supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql'
+      - 'tests/church-registration-otp-challenge.runtime.sql'
+      - '.github/workflows/church-registration-otp-challenge.yml'
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - 'supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql'
+      - 'tests/church-registration-otp-challenge.runtime.sql'
+      - '.github/workflows/church-registration-otp-challenge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  challenge-runtime:
+    name: church-registration-otp-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Execute challenge migration and runtime cases
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/church-registration-otp-challenge.runtime.sql
