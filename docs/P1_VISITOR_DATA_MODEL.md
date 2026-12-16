@@ -197,15 +197,30 @@ Use controlled server-side transitions; the browser cannot set arbitrary statuse
 14. Logs and reports do not expose raw contact data to unauthorised roles.
 15. Mobile form works on a slower connection and safely handles retries.
 
-## 9. Decisions still required before executable SQL
+## 9. Recommended implementation defaults and remaining policy gates
 
-- Final consent wording and version owner.
-- Church-approved retention period and withdrawal/deletion procedure.
-- Whether public visitor intake is enabled by every approved church automatically or opt-in by a Church Admin.
-- Whether a church can define one or more designated welcome-team assignees or use any active same-church member.
-- Whether initial visitor QR entry is church-specific only or also offered from an event public page.
-- Whether the church service timezone is available for all tenant accounts; missing timezone must be explicitly configured, never guessed.
-- Confirm the exact live church-admin permission helper and relevant status fields on the final pre-migration Staging baseline.
+The following are the safest practical defaults for the first release:
+
+1. **Church intake is opt-in.** Public visitor intake is disabled for each church until a Church Admin explicitly enables it, the church's consent text is approved and a retention period/process is configured. Approved status alone does not turn on intake.
+2. **Assignment is explicit and narrow.** A Church Admin may assign a specific consented visitor record to an active, unblocked member of the same approved church. The assignee sees only that visitor while the assignment is active. This does not add a new profile role or grant a visitor-directory view.
+3. **Entry points start church-specific.** The first release supports a church QR code and a public-church page welcome link. An event page may open the same church intake form and pass an event-origin reference for attribution only; the server verifies that event belongs to the church. It does not create an event registration, ticket, or event admission check-in.
+4. **Attendance time is inherited from the session.** When the visit is linked to a service session, use the existing validated session timestamp and church timezone. Do not infer a missing church timezone from the visitor's device or from a nearby church.
+5. **No guessed retention period.** Each church must explicitly approve its visitor data retention period and withdrawal/deletion procedure. Visitor intake remains disabled until this is configured. BelieversMeet should not invent a universal period in code.
+
+### Draft visitor consent text for review
+
+> **Request a church welcome**
+>
+> By selecting “Request a church welcome”, I agree that **{Church Name}** may use the contact details I provide to contact me about my visit and ways to connect with this church. This is optional and is not permission for general marketing. I can withdraw my request by contacting the church through its published contact details.
+
+The final text and consent version owner should be approved by the church before the form is enabled. The form must make the anonymous/no-follow-up option equally clear.
+
+### Remaining approval gates
+
+- Approve the final consent wording and who owns/version-controls it.
+- Each church approves its own retention duration and withdrawal/deletion procedure.
+- The Church Admin explicitly enables intake only after the above settings are complete.
+- Confirm the exact live helper definition and church/profile status fields again immediately before migration authoring, against the migration baseline then current.
 
 ## 10. Non-deployment statement
 
