@@ -76,5 +76,6 @@ test('Super Admin governance panels remain in the redesigned shared workspace', 
     assert.match(js, /loadSuperAdminRoleAudit/);
     assert.match(js, /loadSuperAdminModerationAudit/);
     assert.match(js, /loadSignupAttributionSummary/);
-    assert.match(feed, /Official Announcements/);
+    assert.match(feed, /Platform announcements are independent of church membership/);
+    assert.match(feed, /isPlatformAnnouncement/);
 });
