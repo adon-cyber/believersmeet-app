@@ -93,6 +93,7 @@
                 items: [
                     { href: 'sermons.html', label: 'Sermons & Media', icon: 'fa-book-bible' },
                     { href: 'programmes.html', label: 'Programmes', icon: 'fa-calendar-check' },
+                    ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
