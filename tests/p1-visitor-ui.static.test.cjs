@@ -81,7 +81,7 @@ test('Public welcome route is linked from the approved Public Church profile wit
     assert.ok(publicChurchClient.includes('get_public_church_visitor_intake_config'));
     assert.ok(publicChurchClient.includes("button.hidden = true"));
     assert.ok(publicChurchClient.includes('visitor-welcome.html?church_id='));
-    assert.ok(publicChurchClient.includes("welcomeRequestLink.hidden = false"));
+    assert.ok(publicChurchClient.includes("button.hidden = false"));
     assert.ok(!/get_church_visitors|church_visitors/.test(publicChurchClient));
 });
 
