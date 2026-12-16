@@ -119,7 +119,7 @@ test('Shared workspace shell loads and anchors the notification bell in its top 
     const notifications = read('js/notifications.js');
 
     assert.match(workspaceNav, /function ensureWorkspaceNotifications\(\)/);
-    assert.match(workspaceNav, /js\\/notifications\\.js\\?v=/);
+    assert.ok(workspaceNav.includes('js/notifications.js?v='));
     assert.match(workspaceNav, /ensureWorkspaceNotifications\(\);/);
     assert.match(notifications, /querySelector\('\.bm-workspace-topbar-actions'\)/);
     assert.match(notifications, /workspaceNavLoaded/);
