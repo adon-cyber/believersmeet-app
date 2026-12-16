@@ -1378,7 +1378,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
     IF v_reason IS NULL OR pg_catalog.length(v_reason) NOT BETWEEN 5 AND 250 THEN
-        RAISE EXCEPTION 'Record a short reason confirming how the person's identity was verified.'
+        RAISE EXCEPTION 'Record a short reason confirming how the person''s identity was verified.'
             USING ERRCODE = '22023';
     END IF;
     IF NOT EXISTS (
