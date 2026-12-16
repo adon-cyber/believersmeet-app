@@ -72,7 +72,7 @@ AS $function$
 $function$;
 
 -- Apply the exact candidate migration.
-\\i supabase/migrations/20261216190000_church_visitor_management_foundation.sql
+\i supabase/migrations/20261216190000_church_visitor_management_foundation.sql
 
 -- Runtime fixtures: two approved churches, two administrators, one worker and one platform admin.
 INSERT INTO public.churches (id, name, status) VALUES
