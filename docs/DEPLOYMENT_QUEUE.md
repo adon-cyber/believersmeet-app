@@ -1,6 +1,6 @@
 # BelieversMeet Deployment Queue
 
-**Updated:** 16 December 2026 (Africa/Kampala) — Giving History member-read RLS repair applied to Staging; integrated Preview update pending exact-SHA CI/deployment
+**Updated:** 16 December 2026 (Africa/Kampala) — Giving History RLS repair applied; How It Works, Public Church and guest Giving integrated; exact-SHA CI/Preview pending
 **Repository:** `adon-cyber/believersmeet-app`
 **Purpose:** Maintain an exact release and deployment record. This queue does not itself authorise merging, database rollout, alias reassignment or Production release.
 
@@ -45,6 +45,14 @@ Production remains separate. The alias `believersmeet-app.vercel.app` was verifi
 **Correction:** Staging migration `20261216172750_giving_history_member_read_policy` adds the SELECT policy `transactions_member_read_own`, with the predicate `user_id = (SELECT auth.uid())`. The existing church-admin SELECT policy is retained. No browser INSERT/UPDATE/DELETE grant is added; guest and other members' transactions remain outside the member's visibility.
 
 **Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Source regression passed on exact commit `afcb67b29e6e5199d65101249aa17f166c4a207d` (330 tests, 0 failures), and READY Preview deployment `dpl_7MHEXMj7yrX6VFfjyTdG8fCrFjJK` was assigned to and verified behind the general Preview alias. A signed-in browser refresh and receipt check remain required.
+
+## 2B. Public Church, How It Works and guest Giving integration — 16 December 2026
+
+- The pages `system-flow.html` (How It Works), `public-church.html` (approved church directory/profile) and `js/public-church.js` are included in the integrated release. This update refreshes the How It Works page to match the current visitor, onboarding, church approval, member, giving and role-based administration flows; it removes the retired Singles Corner reference.
+- Homepage desktop navigation and the compact mobile Explore menu link to both How It Works and Find a Church. Public Church now links back to Home and How It Works. Find a Church still opens the approved public directory and the directory reads safe public views.
+- The guest-giving UX from PR #44 is selectively integrated into PR #46: guest no-account disclosure, public-profile church preselection, explicit receiving-church label, separate online Pesapal versus direct-transfer guidance, and a clean guest Pesapal-return presentation. The current idempotent donation reservation RPC and server-side payment verification remain intact; the older PR #44 checkout implementation is not copied over them.
+- Added `docs/public-guest-giving-journey.md`, `tests/public-guest-giving-journey.static.test.cjs`, and `tests/how-it-works-public-church.static.test.cjs`. Exact-SHA regression and fresh general Preview deployment are required before accepting this scope.
+- Browser acceptance remains required for desktop/mobile navigation, public directory load and church selection, guest checkout return, signed-in member routing, and direct-transfer versus Pesapal messaging.
 
 ## 3. Active review candidates
 

@@ -8,7 +8,8 @@
         // Set this before the workspace navigation script is loaded.
         (function () {
             const params = new URLSearchParams(window.location.search);
-            if (params.has('church_id')) {
+            const isPesapalReturn = params.has('OrderTrackingId') && params.has('OrderMerchantReference');
+            if (params.has('church_id') || isPesapalReturn) {
                 document.documentElement.classList.add('bm-public-donor-mode');
             }
         })();
@@ -61,6 +62,12 @@
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
 <style>
+    /* Keep the workspace shell hidden until Supabase confirms an authenticated member. */
+    #navbar { display: none !important; }
+    html.bm-giving-authenticated:not(.bm-public-donor-mode) #navbar {
+        display: block !important;
+    }
+
     /* Public donation checkout is a standalone donor journey, not the member workspace. */
     html.bm-public-donor-mode body {
         padding-top: 0 !important;
@@ -169,18 +176,18 @@
                 <i class="fas fa-hand-holding-heart"></i>
             </div>
             <div>
-                <h2 class="text-2xl font-bold text-gray-900">Online Donation Gateway</h2>
-                <p class="text-sm text-gray-500">Secure automated giving via Pesapal</p>
+                <h2 class="text-2xl font-bold text-gray-900">Secure Online Giving</h2>
+                <p class="text-sm text-gray-500">Choose who receives your gift, then continue to Pesapal. You do not need a BelieversMeet account.</p>
             </div>
         </div>
 
         <form id="donation-form" onsubmit="handleProceedToGive(event)" class="space-y-6">
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Select Church</label>
+                <label class="block text-sm font-bold text-gray-700 mb-2">Receiving Church</label>
                 <select id="giving-church-select" onchange="onChurchSelectionChange(this.value)" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-gray-50 font-medium" required>
-                    <option value="">Loading churches...</option>
+                    <option value="">Loading approved churches...</option>
                 </select>
-                <p id="giving-destination-note" class="mt-2 text-xs leading-5 text-slate-500" aria-live="polite">Choose an approved church to receive your donation.</p>
+                <p id="giving-destination-note" class="mt-2 text-xs leading-5 text-slate-500" aria-live="polite">Choose the approved church that should receive your gift.</p>
             </div>
 
             <div>
@@ -197,7 +204,7 @@
         <option value="USD">US Dollar (USD)</option>
     </select>
     <p class="text-xs text-gray-500 mt-1">
-        Support your church from Uganda or anywhere around the world.
+        Online checkout accepts UGX or USD and the supported payer countries listed below, subject to the church's Pesapal setup.
     </p>
 </div>
 
@@ -257,12 +264,14 @@
             </div>
             
 <div class="space-y-4 border-t border-gray-200 pt-5">
+    <div id="guest-giving-explainer" class="hidden rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950" role="status">
+        <p class="font-bold"><i class="fas fa-user-check mr-2" aria-hidden="true"></i>Give as a guest — no account or sign-in required</p>
+        <p class="mt-1 leading-relaxed">Enter your contact details for Pesapal checkout and the donation record. Guest gifts are not linked to a BelieversMeet account, so they will not appear in My Giving History.</p>
+    </div>
     <div>
-        <h3 class="text-lg font-bold text-gray-900">
-            Donor Information
-        </h3>
+        <h3 class="text-lg font-bold text-gray-900">Donor Information</h3>
         <p class="text-sm text-gray-500">
-            Enter your contact details for your donation receipt. See the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline">Privacy Notice</a> for how donor information is handled.
+            These details identify the donor on the payment record and are used for Pesapal checkout. See the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline">Privacy Notice</a> for how donor information is handled.
         </p>
     </div>
 
@@ -308,15 +317,10 @@
             required
             placeholder="7XX XXX XXX"
             class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500">
-        <p class="text-xs text-gray-500 mt-1">
-            Select your country code and enter your phone number.
-        </p>
+        <p class="text-xs text-gray-500 mt-1">Choose the calling code beside the phone field, then enter your number. The country below records where you are paying from.</p>
     </div>
     <div>
-        <label for="donor-country"
-            class="block text-sm font-bold text-gray-700 mb-2">
-            Country
-        </label>
+        <label for="donor-country" class="block text-sm font-bold text-gray-700 mb-2">Country / Region You Are Paying From</label>
     
         <select
             id="donor-country"
@@ -349,14 +353,17 @@
             <div class="pt-4">
                 <button type="submit" id="proceed-give-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-3 text-lg">
                     <i class="fas fa-lock text-sm"></i>
-                    <span>Proceed to Give</span>
+                    <span>Continue to Secure Payment</span>
                 </button>
             </div>
         </form>
     </div>
 
+    <p id="manual-giving-intro" class="hidden mt-8 text-sm leading-relaxed text-slate-600">
+        Prefer not to use Pesapal? These are direct bank or mobile-money instructions published by the church. They are separate from online checkout and are completed with the church's payment provider.
+    </p>
     <!-- Payment Methods Grid Layout (Manual Bank / Mobile Money info) -->
-    <div id="manual-giving-methods" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-8">
+    <div id="manual-giving-methods" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-3">
 
         <!-- Card 1: Bank Transfer -->
         <div id="bank-giving-card" class="hidden bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden">
@@ -591,6 +598,7 @@
     let currentGivingData = null;
     let selectedAmountValue = 0;
     let selectedGivingChurchId = null;
+    let requestedPublicGivingChurchId = null;
     let currentGivingProfile = null;
     let currentGivingIsSuperAdmin = false;
     let currentGivingCanManage = false;
@@ -604,6 +612,7 @@
         autoPlaceholder: 'polite',
         formatAsYouType: true,
         formatOnDisplay: true,
+        onlyCountries: ['ug', 'us', 'gb', 'ca', 'au', 'de', 'fr', 'nl', 'ie', 'za', 'ke', 'tz', 'rw', 'ng', 'gh'],
         preferredCountries: ['ug', 'ke', 'tz', 'rw', 'us', 'gb'],
         loadUtils: () =>
             import('https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js')
@@ -623,6 +632,29 @@
 
         const { data: { user } } = await window.sbClient.auth.getUser();
 loggedInUser = user || null;
+requestedPublicGivingChurchId = new URLSearchParams(window.location.search).get('church_id') || null;
+
+// The general Giving route preserves the workspace shell for signed-in members.
+// Public church checkout and guest/Pesapal-return journeys stay standalone.
+if (loggedInUser && !document.documentElement.classList.contains('bm-public-donor-mode')) {
+    document.documentElement.classList.add('bm-giving-authenticated');
+}
+
+if (!requestedPublicGivingChurchId) {
+    const backLink = document.getElementById('public-donor-back');
+    const backLabel = backLink?.querySelector('span');
+    if (backLink) {
+        backLink.href = 'public-church.html';
+        if (backLabel) backLabel.textContent = 'Browse churches';
+    }
+}
+
+if (!loggedInUser) {
+    // A signed-out visitor is a supported donor, including on the general Giving link
+    // and after returning from Pesapal (whose callback URL has no original query string).
+    document.documentElement.classList.add('bm-public-donor-mode');
+    document.getElementById('guest-giving-explainer')?.classList.remove('hidden');
+}
 
 const givingHistoryLink = document.getElementById('giving-history-link');
 if (givingHistoryLink) {
@@ -707,7 +739,7 @@ if (donorPhoneInput && profile?.phone) {
 
     handleGivingCurrencyChange();
 
-    const requestedChurchId = new URLSearchParams(window.location.search).get('church_id');
+    const requestedChurchId = requestedPublicGivingChurchId;
     const profileChurchId = profile?.church_id || null;
 
     // Ordinary signed-in users and church staff stay on their own church.
@@ -745,7 +777,7 @@ if (donorPhoneInput && profile?.phone) {
                 return;
             }
 
-            selectEl.innerHTML = '<option value="">Select a church</option>';
+            selectEl.innerHTML = '<option value="">Choose the church to receive your gift</option>';
             churches.forEach(church => {
                 const opt = document.createElement('option');
                 opt.value = church.id;
@@ -778,14 +810,19 @@ if (donorPhoneInput && profile?.phone) {
             : null;
 
         if (!selectedId) {
-            note.textContent = 'Select an approved church to receive your donation.';
+            note.textContent = loggedInUser
+                ? 'Choose the approved church that should receive your gift.'
+                : 'Choose the approved church you want to support. You can give as a guest; no sign-in or account creation is required.';
             return;
         }
 
         if (currentGivingProfile?.church_id && !currentGivingIsSuperAdmin) {
-            note.textContent = `Your account is linked to ${selectedName}. Your online gift will be directed to that church.`;
+            note.textContent = `Your signed-in account is linked to ${selectedName}. Gifts made from this account are directed to this church, even when you open another church's public page.`;
+        } else if (!loggedInUser && requestedPublicGivingChurchId &&
+            String(selectedId) === String(requestedPublicGivingChurchId)) {
+            note.textContent = `You came from ${selectedName}'s public church profile, so it is preselected as the receiving church. Change the selection only if you intend to support a different approved church.`;
         } else {
-            note.textContent = `Your online gift will be directed to ${selectedName}.`;
+            note.textContent = `Your online gift will be directed to ${selectedName}. You can change the receiving church before continuing.`;
         }
     }
 
@@ -1684,6 +1721,7 @@ if (donorPhoneInput && profile?.phone) {
         document.getElementById('airtel-giving-card')?.classList.toggle('hidden', !hasAirtel);
 
         const anyMethod = hasBank || hasMomo || hasAirtel;
+        document.getElementById('manual-giving-intro')?.classList.toggle('hidden', !anyMethod);
         document.getElementById('manual-giving-methods')?.classList.toggle('hidden', !anyMethod);
 
         const emptyMessage = document.getElementById('no-giving-details');
