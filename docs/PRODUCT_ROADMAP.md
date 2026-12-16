@@ -8,6 +8,17 @@
 
 > This roadmap guides product sequencing. It is not a claim that every listed capability has passed acceptance, and it is not permission to deploy to or change Production. The current release-readiness register remains the source of truth for release approval.
 
+
+**P0 implementation and Staging evidence snapshot (16 December 2026):**
+- **P0.1 Identity/OTP:** Staging Edge Function `member-signup` v13 is preflight-only; member and Church Admin OTP browser code is present in the READY Preview above. Church Admin submission/resubmission RPCs enforce confirmed Auth email plus recent server-signed JWT OTP evidence (15 minutes). Inbox delivery, template review and browser acceptance are still open.
+- **P0.2 Pesapal/payment integrity:** the separate payment-hardening acceptance ref has 304 passing automated tests and includes donation idempotency, pending-state preservation and bounded requests across donation checkout/verification/settings, event-ticket checkout/verification and IPN. The READY Preview for that branch is behind its latest code/test head; Sandbox lifecycle acceptance is still open. No live charge was made.
+- **P0.3 Accounting/Budgeting:** Staging role catalogue, table RLS/grants, budget maker-checker trigger, journal/reconciliation separation and period-end RPC controls were checked read-only. PR #36 CI has 383 passing tests. Staging has no assigned Accountant or Financial Viewer test identity yet; the six-role browser matrix remains open.
+- **P0.4 Super Admin/navigation and workspace redesign:** PR #46 includes the shared sidebar-only navigation, server-allowlist-gated Super Admin governance panels and an Ocean Teal / Sea-Glass / Amber redesign scoped to Admin, Accounting and the Budgeting workspace. Automated visual/security regressions pass; desktop/mobile browser sign-off remains open.
+- **P0.5 Chat/profile:** all 19 related Staging migrations are recorded applied. The voice and attachment buckets are private, bounded to 8 MiB and 15 MiB respectively, and have authenticated owner/participant/group-scope policies. Direct/group media, replies, profile directory and connection-request code is in the READY Preview; two-account, mobile, upload/playback/download and reply-identity browser tests remain open.
+- **P0.6 Events/invited churches/volunteers:** invitation and volunteer work remains a separate review and migration rollout gate; do not assume its branch migrations are deployed merely because source files exist. Validate the receiving-church journey and volunteer lifecycle independently.
+- **P0.7 Database/RLS/migration provenance:** the migration ledger checks above were read-only. Continue endpoint-by-endpoint review; do not bulk replay mismatched migration files or relax security to work around missing test identities.
+- **P0.8 Release gate:** use the READY Preview for browser review of the unchanged frontend source while recording its exact SHA; obtain an exact-current-head deployment before claiming the whole PR is deployed or signing release readiness.
+
 ## 1. Product vision
 
 BelieversMeet will be a connected platform that helps churches operate responsibly and helps believers participate, grow, serve and stay connected.
@@ -88,9 +99,9 @@ Acceptance:
 - Supabase Confirm Email is enabled and the Email provider is enabled (verified by dashboard screenshots).
 - Custom SMTP is enabled with `believersmeeta@gmail.com`, `smtp.gmail.com`, port 465 and the same Gmail username. An App Password named “BelieversMeet Supabase Staging” exists in the Google account; its secret is not recorded here. A successful end-to-end delivery test is still required.
 - The confirmation template contains `{{ .Token }}` and a confirmation link. The preview currently shows a broken logo image; resolve the public image URL and verify the actual received email.
-- Staging `member-signup` Edge Function version 13 is deployed and acts as eligibility/rate-limit preflight only; it no longer auto-confirms accounts. The matching member OTP UI is present in READY Preview commit `b6396e39f14d528bd4f797409293881aacc84f02`. A real inbox/browser signup test is still outstanding.
+- Staging `member-signup` Edge Function version 13 is deployed and acts as eligibility/rate-limit preflight only; it no longer auto-confirms accounts. The matching member OTP UI is present in READY Preview commit `83a35d763096f9b0143d023eae67b1ba6a725976` (`https://believersmeet-d3d84gd0e-adoniakasango-3522s-projects.vercel.app`). A real inbox/browser signup test is still outstanding.
 - Church Admin server-side hardening is applied in Staging migration `20261216101942_require_recent_email_otp_for_church_applications`. Both new-application and resubmission core RPCs require `auth.users.email_confirmed_at` and a recent signed JWT email OTP claim (15-minute window); phone wrappers delegate to the guarded core functions. A rollback-only test confirmed password-only claims are rejected and OTP claims accepted.
-- The matching Church Admin browser changes are committed on the review branch, but the latest branch head is not deployed. The Vercel daily deployment limit is still blocking a fresh Preview. The Magic link or OTP template and real end-to-end browser/inbox test remain outstanding.
+- The matching Church Admin browser changes are included in the READY Preview at commit `83a35d763096f9b0143d023eae67b1ba6a725976`. The current PR #46 source head is `9b0c4cb9d94fa307c013ec8d22ff0bc661c5e4db`; the nine commits after the Preview contain documentation, workflow/test updates and a migration filename/provenance correction only, with no HTML/CSS/JS differences. The exact current head has no matching deployment because Vercel returned the daily build-rate-limit status. The Magic link or OTP template and real end-to-end browser/inbox test remain outstanding.
 
 #### P0.2 Pesapal, Giving and payment integrity
 
@@ -215,7 +226,7 @@ Required sequence:
 7. Update the Staging release register and record known gaps.
 8. Obtain explicit approval before merge or any Production action.
 
-**Current release blocker:** on 16 December 2026, Vercel rejected a new Preview deployment because the Free-plan daily deployment allowance had been exceeded. PR #46 remains open, draft and unmerged. The latest relevant review workflow passed 61 tests, but that does not replace Preview/browser acceptance. Do not promote an older deployment or claim the latest code is live.
+**Current release state (16 December 2026):** PR #46 remains open, draft and unmerged. Its latest source head is `9b0c4cb9d94fa307c013ec8d22ff0bc661c5e4db`. A READY Preview exists at `https://believersmeet-d3d84gd0e-adoniakasango-3522s-projects.vercel.app` for commit `83a35d763096f9b0143d023eae67b1ba6a725976`. A compare confirms no application HTML/CSS/JS differences between that Preview commit and the current PR head; only documentation, workflow/tests and the Church Admin migration filename/provenance differ. The latest source head has no exact-SHA Preview because Vercel reports the daily build-rate-limit status. GitHub Actions passed 78 focused Chat/Profile/Super Admin integration tests and 286 full repository regression tests. This is enough to begin front-end review on the READY Preview, but not to certify browser acceptance or an exact-SHA release. Do not claim the exact repository head is deployed.
 
 ### P1 — Visitor journey and church attendance
 
