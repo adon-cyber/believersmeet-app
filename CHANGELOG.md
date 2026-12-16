@@ -5,7 +5,7 @@ Notable BelieversMeet changes are recorded here. Entries describe changes that h
 ## Unreleased
 
 - Add the phased BelieversMeet product roadmap covering platform hardening, visitor-to-member journeys, attendance, pastoral care, family safeguarding, multi-branch operations, service planning, mobile/offline access, finance intelligence and a permission-scoped AI assistant.
-- Replace obsolete Auth guidance that described member email auto-confirmation with the OTP-required member onboarding design; document the reported Church Admin session-bypass defect and its server-side remediation requirement.
+- Replace obsolete Auth guidance that described member email auto-confirmation with the OTP-required member onboarding design; add Church Admin fresh-OTP sign-in for existing sessions and server-side 15-minute JWT `amr` guards on application submission/resubmission.
 - Add Staging-only development guidance and release safeguards.
 - Add a reusable Staging verification checklist.
 - Add a pull-request checklist and a JavaScript syntax workflow scoped to `staging`.

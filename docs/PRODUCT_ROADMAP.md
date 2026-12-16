@@ -71,7 +71,7 @@ Work:
 - Complete the member OTP flow on the Staging review branch: server-side eligibility/rate-limit preflight, Supabase Auth sign-up, six-digit OTP verification, then church-code revalidation and church joining.
 - Remove all member signup paths that create a user with `email_confirm: true` or otherwise mark an address confirmed without mailbox proof.
 - Harden Church Admin registration. The current browser flow can continue when `signUp()` returns a session instead of forcing the OTP screen; this must not be treated as proof of email ownership.
-- Add a server-side confirmation check to the church application submission and resubmission RPCs. Check the authoritative Auth user record (including `auth.users.email_confirmed_at`) or an equally strong server-verifiable signal; never trust a browser flag.
+- Add a server-side confirmation check to the church application submission and resubmission RPCs: require `auth.users.email_confirmed_at` plus a recent Supabase JWT `amr` email-OTP claim (15-minute window). An existing password session or browser flag alone is insufficient.
 - Preserve duplicate-email handling, normalised email addresses, saved non-sensitive drafts, referral data and signup rate limits.
 - Keep the six-digit OTP, resend cooldown, server rate limits and safe redirect allow-list aligned.
 - Ensure successful verification returns to the correct hosted Staging page and does not accidentally link the wrong account or church.

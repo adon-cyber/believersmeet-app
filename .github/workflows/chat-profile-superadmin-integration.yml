@@ -10,6 +10,9 @@ on:
     paths:
       - 'chat.html'
       - 'join-church.html'
+      - 'register-church.html'
+      - 'supabase/migrations/20261216100000_require_recent_email_otp_for_church_applications.sql'
+      - 'tests/church-admin-email-verification.static.test.cjs'
       - 'supabase/functions/member-signup/index.ts'
       - 'tests/auth-registration-and-two-session.static.test.cjs'
       - 'docs/member-email-verification-no-domain.md'
@@ -75,4 +78,6 @@ jobs:
             tests/admin-workspace-ui.static.test.cjs \
             tests/admin-events-accounting-visual.static.test.cjs \
             tests/accounting-management-ui.static.test.cjs \
-            tests/auth-registration-and-two-session.static.test.cjs
+            tests/auth-registration-and-two-session.static.test.cjs \
+            tests/church-approval-channel.static.test.cjs \
+            tests/church-admin-email-verification.static.test.cjs

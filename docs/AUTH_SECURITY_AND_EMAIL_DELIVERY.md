@@ -39,11 +39,12 @@ Church Admin registration also uses an OTP-first journey:
 - The verified email must match the email on the saved non-sensitive registration draft.
 - The church application is submitted only after verification and normal application validation.
 
-**Known defect requiring a P0 fix:** the current `register-church.html` source has a fast path that continues when `auth.signUp()` returns a session. It must not treat the presence of a session as proof of email confirmation. A Church Admin registration was reported on 16 December 2026 to proceed without OTP. The source review also found that the church-application submission RPCs validate identity/profile eligibility but do not explicitly check `auth.users.email_confirmed_at`.
+**Previously reported bypass and remediation:** the old `register-church.html` could continue when `auth.signUp()` returned a session, and an already-signed-in member could submit a church application without a fresh OTP challenge. The Staging fix now requests OTP sign-in for existing accounts, fails closed on unexpected signUp sessions, and the application RPCs require a confirmed Auth email plus a recent signed JWT `amr` claim showing an email OTP within 15 minutes.
 
 Required hardening:
-- After signup, require an unambiguous verified-email state before exposing the application submission path. If a newly created account unexpectedly receives a session without verified email, stop the flow and fail closed.
-- Add a server-side check in both new application submission and resubmission paths using the authoritative Auth user record or an equally strong server-verifiable signal. A browser boolean or a session alone is not sufficient.
+- New applicants use the Confirm sign up OTP. If signup unexpectedly returns a session, discard it and request a fresh passwordless email OTP with `shouldCreateUser: false`.
+- Already-signed-in members must also complete a fresh email OTP challenge before a new or resubmitted church application. Use the Supabase Magic link or OTP template with `{{ .Token }}` and `{{ .RedirectTo }}`.
+- Both application RPCs call an internal server-side guard requiring `auth.users.email_confirmed_at` and a recent signed JWT `amr` method (`otp`, `email/signup` or `magiclink`) within 15 minutes. Browser state and prior password login are insufficient.
 - Preserve the existing email-duplicate handling, safe draft behaviour, OTP resend limits and Super Admin application review workflow.
 - Test clean browser profiles and browsers that already have a different account signed in.
 
@@ -71,6 +72,14 @@ For the OTP-first flow, do not replace the app-navigation link with `{{ .Confirm
 The email template preview showed the logo image as broken on 16 December. The logo URL must be publicly reachable over HTTPS from an external email client; test the exact URL independently and then inspect a real received email. Supabase's template preview showing `{{ .Token }}` literally is not proof that the delivered message will contain the literal placeholder; the actual send must be tested.
 
 Do not add link-tracking or URL-rewriting to Auth confirmation emails unless specifically tested with the OTP-first redirect flow.
+
+### Existing-account OTP sign-in template
+
+Church applicants who are already signed in must prove current mailbox access too. The app uses `signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo } })` and then `verifyOtp({ email, token, type: 'email' })`. This uses the separate **Magic link or OTP** email template, not the **Confirm sign up** template.
+
+Configure the Magic link or OTP template to include `{{ .Token }}` for the six-digit code and `{{ .RedirectTo }}` for the app's `register-church.html?verify=1` code-entry link. Keep the copy clear that the code verifies mailbox access for a Church Admin application. Do not use `{{ .ConfirmationURL }}` as the app-entry button for this OTP-first flow.
+
+The database checks the signed JWT `amr` claim and requires an email OTP method within 15 minutes, in addition to `auth.users.email_confirmed_at`. The browser's OTP timestamp is only a user-experience hint; the database claim check is authoritative.
 
 ## 6. Staging SMTP configuration snapshot
 
@@ -122,7 +131,9 @@ This policy does not prevent password sharing; use MFA and sign-in notifications
 - [ ] Receive a real email and verify the OTP, expiry and resend behaviour.
 - [ ] Verify the email logo loads in the actual received email.
 - [ ] Confirm an unverified member cannot sign in or join a church.
-- [ ] Confirm an unverified Church Admin cannot submit or resubmit a church application.
+- [ ] Confirm a Church Admin applicant with only a password session cannot submit or resubmit without a fresh email OTP.
+- [ ] Confirm the Magic link or OTP template sends the six-digit code and returns to the correct Staging form.
+- [ ] Confirm a stale OTP claim older than 15 minutes is rejected by both application RPCs.
 - [ ] Confirm wrong, expired, duplicate and resent codes behave safely.
 - [ ] Confirm a verified member joins only the church identified by the valid join code.
 - [ ] Test separate clean-browser and already-signed-in-browser scenarios.

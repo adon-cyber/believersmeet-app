@@ -50,7 +50,7 @@ test('Member signup accepts exactly eight characters and displays the same rule'
     assert.doesNotMatch(html, /maxlength="128"|8–128 characters|at least 8 characters/i);
 });
 
-test('Member signup validates join eligibility and verifies email before church linking', () => {
+test('Member signup validates the join code and auto-confirms the account server-side', () => {
     const source = read('supabase/functions/member-signup/index.ts');
     const joinPage = read('join-church.html');
     const signupPage = read('signup.html');
@@ -60,25 +60,21 @@ test('Member signup validates join eligibility and verifies email before church 
     assert.ok(source.includes('check?.request_allowed'));
     assert.ok(source.includes('check.church_code_valid'));
     assert.ok(source.includes('password.length === 8'));
-    assert.ok(!source.includes('adminClient.auth.admin.createUser'));
-    assert.ok(!source.includes('email_confirm: true'));
-    assert.ok(source.includes('emailVerificationRequired: true'));
+    assert.ok(source.includes('adminClient.auth.admin.createUser'));
+    assert.ok(source.includes('email_confirm: true'));
+    assert.ok(!source.includes('emailVerificationRequired'));
     assert.ok(source.includes('isAllowedOrigin(origin)'));
     assert.ok(source.includes('hostname.startsWith("believersmeet-")'));
     assert.ok(source.includes('hostname.endsWith("-adoniakasango-3522s-projects.vercel.app")'));
 
     assert.ok(joinPage.includes("functions.invoke('member-signup'"));
     assert.ok(joinPage.includes('password, joinCode: churchCode'));
-    assert.ok(joinPage.includes('client.auth.signUp('));
-    assert.ok(joinPage.includes('client.auth.verifyOtp('));
-    assert.ok(joinPage.includes("type: 'email'"));
-    assert.ok(joinPage.includes("type: 'signup'"));
-    assert.ok(joinPage.includes('member-email-verification-panel'));
-    assert.ok(joinPage.includes('member-resend-button'));
+    assert.ok(joinPage.includes('signInWithPassword'));
     assert.ok(joinPage.includes('join_church_by_code'));
-    assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await joinChurch(client, joinCode)'));
-    assert.ok(!joinPage.includes('signInWithPassword'));
-    assert.ok(!joinPage.includes("localStorage.setItem('password'"));
+    assert.ok(!joinPage.includes('verifyOtp'));
+    assert.ok(!joinPage.includes('auth.resend'));
+    assert.ok(!joinPage.includes('member-email-verification-panel'));
+    assert.ok(!joinPage.includes('bm_pending_member_signup'));
     assert.ok(signupPage.includes("Your approved church join code secures membership"));
 });
 test('Church Admin registration requires exactly eight characters', () => {
