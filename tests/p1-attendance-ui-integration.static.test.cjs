@@ -105,6 +105,6 @@ test('visitor CRM model is consent-based, private and separate from existing pas
     assert.ok(visitorModel.includes('Assigned-worker access is a new visitor-specific authorization check.'));
     assert.ok(visitorModel.includes('Do not use the financial role/permission catalogue for non-financial visitor access.'));
     assert.ok(visitorModel.includes('The church\'s retention period must be explicitly approved before public intake is enabled.'));
-    assert.ok(visitorModel.includes('do not create a visitor profile with a false/default consent value'));
+    assert.ok(visitorModel.includes('Do not create a visitor profile with a false/default consent value'));
     assert.ok(visitorModel.includes('No visitor migration, table, RPC, policy, Edge Function'));
 });
