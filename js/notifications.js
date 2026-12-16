@@ -385,49 +385,49 @@
 
 
         if (!targetContainer) {
-        // Strategy 1: Look for the right-side icons container (contains profile link or logout button)
-        const logoutBtns = document.querySelectorAll('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
-        for (const btn of logoutBtns) {
-            const container = btn.closest('div');
-            if (container && (container.classList.contains('flex') || container.classList.contains('items-center'))) {
-                targetContainer = container;
-                break;
-            }
-        }
-
-        // Fallback to profile links outside navigation dropdowns.
-        if (!targetContainer) {
-            const profileLinks = document.querySelectorAll('a[href*="profile.html"]');
-            for (const profileLink of profileLinks) {
-                if (profileLink.closest('#all-features-dropdown-menu, .bm-dropdown-menu')) continue;
-                const container = profileLink.closest('div.flex');
-                if (container) {
+            // Strategy 1: Look for the right-side icons container (contains profile link or logout button)
+            const logoutBtns = document.querySelectorAll('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
+            for (const btn of logoutBtns) {
+                const container = btn.closest('div');
+                if (container && (container.classList.contains('flex') || container.classList.contains('items-center'))) {
                     targetContainer = container;
                     break;
                 }
             }
-        }
-        // Strategy 2: Fallback to theme toggles if any exist
-        if (!targetContainer) {
-            const themeToggles = document.querySelectorAll('button[onclick*="toggleTheme"], button[onclick*="window.toggleTheme"]');
-            for (const toggleBtn of themeToggles) {
-                const container = toggleBtn.closest('div');
-                if (container) {
-                    targetContainer = container;
-                    break;
+
+            // Fallback to profile links outside navigation dropdowns.
+            if (!targetContainer) {
+                const profileLinks = document.querySelectorAll('a[href*="profile.html"]');
+                for (const profileLink of profileLinks) {
+                    if (profileLink.closest('#all-features-dropdown-menu, .bm-dropdown-menu')) continue;
+                    const container = profileLink.closest('div.flex');
+                    if (container) {
+                        targetContainer = container;
+                        break;
+                    }
                 }
             }
-        }
-
-        // Strategy 3: Fallback to header flex container right-end
-        if (!targetContainer) {
-            const headerFlex = document.querySelector('header .max-w-7xl, header .container, header div');
-            if (headerFlex) {
-                targetContainer = headerFlex.lastElementChild;
+            // Strategy 2: Fallback to theme toggles if any exist
+            if (!targetContainer) {
+                const themeToggles = document.querySelectorAll('button[onclick*="toggleTheme"], button[onclick*="window.toggleTheme"]');
+                for (const toggleBtn of themeToggles) {
+                    const container = toggleBtn.closest('div');
+                    if (container) {
+                        targetContainer = container;
+                        break;
+                    }
+                }
             }
-        }
 
-        }
+            // Strategy 3: Fallback to header flex container right-end
+            if (!targetContainer) {
+                const headerFlex = document.querySelector('header .max-w-7xl, header .container, header div');
+                if (headerFlex) {
+                    targetContainer = headerFlex.lastElementChild;
+                }
+            }
+
+            }
 
         if (!targetContainer) {
             // Feed navigation is rendered asynchronously by js/nav.js.
