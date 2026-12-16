@@ -1497,7 +1497,7 @@ REVOKE ALL ON FUNCTION public.withdraw_church_visitor_consent(uuid)
 GRANT EXECUTE ON FUNCTION public.withdraw_church_visitor_consent(uuid)
     TO authenticated;
 
-CREATE OR REPLACE FUNCTION private.anonymize_expired_church_visitors()
+CREATE OR REPLACE FUNCTION public.anonymize_expired_church_visitors()
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1562,10 +1562,10 @@ BEGIN
     RETURN v_count;
 END;
 $function$;
-ALTER FUNCTION private.anonymize_expired_church_visitors() OWNER TO postgres;
-REVOKE ALL ON FUNCTION private.anonymize_expired_church_visitors()
+ALTER FUNCTION public.anonymize_expired_church_visitors() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.anonymize_expired_church_visitors()
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.anonymize_expired_church_visitors()
+GRANT EXECUTE ON FUNCTION public.anonymize_expired_church_visitors()
     TO service_role;
 
 COMMIT;
