@@ -98,6 +98,7 @@ test('Registration OTP challenge migration binds the signed OTP time to a live s
     assert.match(migration, /REVOKE ALL ON FUNCTION public\.issue_church_registration_otp_challenge\(text, text\)[\s\n]+FROM PUBLIC, anon, authenticated/);
     assert.match(migration, /ORDER BY c\.issued_at DESC[\s\S]*FOR UPDATE/);
     assert.match(migration, /v_recent_email_otp_at < v_challenge_issued_at/);
+    assert.match(migration, /date_trunc\('second', pg_catalog\.clock_timestamp\(\)\)/);
     assert.match(migration, /SET consumed_at = pg_catalog\.clock_timestamp\(\)/);
     assert.match(migration, /expires_at > v_now/);
     assert.match(migration, /LANGUAGE plpgsql[\s\S]*VOLATILE/);
