@@ -79,3 +79,37 @@ test('Super Admin governance panels remain in the redesigned shared workspace', 
     assert.match(feed, /Platform announcements are independent of church membership/);
     assert.match(feed, /isPlatformAnnouncement/);
 });
+
+test('Saved chat media is never deleted because a post-insert UI refresh fails', () => {
+    const direct = read('chat.html');
+    const group = read('group-chat.html');
+
+    const directVoiceStart = direct.indexOf('async function sendDirectVoiceMessage(');
+    const directVoiceEnd = direct.indexOf('function setupDirectVoiceRecorder(', directVoiceStart);
+    assert.ok(directVoiceStart >= 0 && directVoiceEnd > directVoiceStart);
+    assert.match(direct.slice(directVoiceStart, directVoiceEnd), /Direct voice message was sent, but the conversation view could not refresh/);
+
+    const directAttachmentStart = direct.indexOf('async function sendDirectAttachment(');
+    assert.ok(directAttachmentStart >= 0);
+    const directAttachment = direct.slice(directAttachmentStart, direct.indexOf('\\n    }', directAttachmentStart) + 7);
+    assert.match(directAttachment, /let messageSaved = false/);
+    assert.match(directAttachment, /messageSaved = true/);
+    assert.match(directAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
+    assert.match(directAttachment, /Attachment sent\. Refresh the conversation if it does not appear/);
+
+    const groupVoiceStart = group.indexOf('async function sendGroupVoiceMessage(');
+    const groupVoiceEnd = group.indexOf('function setupGroupVoiceRecorder(', groupVoiceStart);
+    assert.ok(groupVoiceStart >= 0 && groupVoiceEnd > groupVoiceStart);
+    const groupVoice = group.slice(groupVoiceStart, groupVoiceEnd);
+    assert.match(groupVoice, /messageSaved = true/);
+    assert.match(groupVoice, /if \(!messageSaved\)/);
+    assert.match(groupVoice, /Group voice message was sent, but the chat view could not update/);
+
+    const groupAttachmentStart = group.indexOf('async function sendGroupAttachment(');
+    const groupAttachmentEnd = group.indexOf('function setupGroupRealtimeSubscription(', groupAttachmentStart);
+    assert.ok(groupAttachmentStart >= 0 && groupAttachmentEnd > groupAttachmentStart);
+    const groupAttachment = group.slice(groupAttachmentStart, groupAttachmentEnd);
+    assert.match(groupAttachment, /messageSaved = true/);
+    assert.match(groupAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
+    assert.match(groupAttachment, /Attachment sent\. Refresh the group if it does not appear/);
+});
