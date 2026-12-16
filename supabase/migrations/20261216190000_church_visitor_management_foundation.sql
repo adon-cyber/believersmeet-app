@@ -673,6 +673,63 @@ REVOKE ALL ON FUNCTION public.get_church_visitor_followup_workers()
 GRANT EXECUTE ON FUNCTION public.get_church_visitor_followup_workers()
     TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.get_church_visitor_linkable_members()
+RETURNS TABLE (
+    profile_id uuid,
+    display_name text,
+    role text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_church_id uuid;
+BEGIN
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles p
+     WHERE p.id = auth.uid()
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF v_church_id IS NULL OR NOT private.can_manage_church_visitors(v_church_id) THEN
+        RAISE EXCEPTION 'Only the visitor-owning Church Admin may search for verified member links.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                    NULLIF(pg_catalog.btrim(p.full_name), ''),
+                    'Church member')::text,
+           p.role::text
+      FROM public.profiles p
+      JOIN auth.users u ON u.id = p.id
+     WHERE p.church_id = v_church_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+       AND p.is_verified IS TRUE
+       AND u.email_confirmed_at IS NOT NULL
+       AND p.role NOT IN ('church_admin', 'super_admin', 'super-admin')
+       AND NOT public.is_platform_admin(p.id)
+       AND NOT EXISTS (
+            SELECT 1 FROM private.church_visitors linked
+             WHERE linked.church_id = v_church_id
+               AND linked.linked_profile_id = p.id
+       )
+     ORDER BY COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                       NULLIF(pg_catalog.btrim(p.full_name), ''),
+                       'Church member'),
+              p.id;
+END;
+$function$;
+ALTER FUNCTION public.get_church_visitor_linkable_members() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_church_visitor_linkable_members()
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_church_visitor_linkable_members()
+    TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_church_visitor(
     p_display_name text,
     p_email text,
@@ -1015,7 +1072,8 @@ RETURNS TABLE (
     assigned_profile_id uuid,
     assignment_status text,
     next_follow_up_at timestamptz,
-    linked_profile_id uuid
+    linked_profile_id uuid,
+    linked_profile_name text
 )
 LANGUAGE plpgsql
 STABLE
@@ -1045,8 +1103,12 @@ BEGIN
     SELECT v.id, v.display_name, v.email, v.phone, v.preferred_contact_method,
            v.capture_source, v.created_at,
            COALESCE(vis.visit_count, 0)::bigint, vis.last_visit_at,
-           a.id, a.assigned_profile_id, a.status, a.due_at, v.linked_profile_id
+           a.id, a.assigned_profile_id, a.status, a.due_at, v.linked_profile_id,
+           CASE WHEN v.linked_profile_id IS NULL THEN NULL ELSE
+                COALESCE(NULLIF(pg_catalog.btrim(lp.display_name), ''),
+                         NULLIF(pg_catalog.btrim(lp.full_name), ''), 'Verified member') END::text
       FROM private.church_visitors v
+      LEFT JOIN public.profiles lp ON lp.id = v.linked_profile_id
       LEFT JOIN LATERAL (
           SELECT pg_catalog.count(*) AS visit_count,
                  pg_catalog.max(x.visited_at) AS last_visit_at
@@ -1552,8 +1614,10 @@ BEGIN
            AND COALESCE(p.is_blocked, false) IS FALSE
            AND p.is_verified IS TRUE
            AND u.email_confirmed_at IS NOT NULL
+           AND p.role NOT IN ('church_admin', 'super_admin', 'super-admin')
+           AND NOT public.is_platform_admin(p.id)
     ) THEN
-        RAISE EXCEPTION 'The member must be active, unblocked, verified and belong to this church.'
+        RAISE EXCEPTION 'The member must be active, verified, email-confirmed, belong to this church and not be a platform administrator or Church Admin account.'
             USING ERRCODE = '42501';
     END IF;
     IF EXISTS (
