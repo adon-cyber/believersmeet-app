@@ -51,6 +51,29 @@ No visitor-specific table or visitor CRM RPC was found in the focused Staging ca
 
 The audit did not inspect visitor/member row data. No Staging schema, data, migration ledger, setting, function, or Production resource was changed.
 
+### Related Staging workflows — useful patterns, not the visitor CRM
+
+The read-only visitor-related catalogue review also found these existing workflows:
+
+- `public.conversion_requests` stores a person's name, phone, optional email, optional prayer request, church, category, contact details and consent fields. Its public INSERT policy requires an approved church, explicit `consent_given = true` and pending status. Its current categories are conversion/prayer-guidance requests, not ordinary first-time visitor or welcome follow-up.
+- `public.church_request_assignments`, `public.church_request_routes` and `private.church_request_followup_log` implement routed, assigned leadership follow-up. The existing follow-up RPCs accept only `new_believer` and `prayer_guidance`, require an active/unblocked Pastor or Deacon who owns the assignment, and recheck the consent and request category. Route setup is Church Admin-controlled and selects eligible Pastors/Deacons.
+- Prayer requests and counselling appointments have their own privacy and pastoral access rules. Visitor details must not be added to those records or made visible through their queues.
+
+These workflows prove that consent, church routing, assigned access and follow-up history patterns already exist. They are not a safe substitute for a visitor register: their purpose, data fields and role boundaries are different. P1 should create separate visitor-specific records and RPCs, while reusing tested design patterns rather than broadening the existing conversion or pastoral-care categories.
+
+### Visitor permission model proposed for P1 design
+
+- Anonymous intake: a small, rate-limited server endpoint for one approved church; no direct anonymous table SELECT or INSERT/UPDATE/DELETE grants. It validates church approval, consent and input bounds, and writes through a trusted server-side path.
+- Church Admin: may manage visitor records and assignments only inside the administrator's own approved church, using the existing server-side church-management authority.
+- Assigned follow-up worker: an active, unblocked profile linked to the same approved church receives access only to the visitor record(s) specifically assigned to them. Assignment is an explicit, audited delegation, not a blanket read permission. Removing the assignment, blocking the user or ending church membership removes that access.
+- Unassigned members and members of other churches: no visitor contact or follow-up access.
+- Super Admin: no routine visitor PII browsing by default.
+- The first release can support explicit assignments to suitable active church members (including a welcome-team volunteer) without inventing a new broad profile role. A later dedicated Visitor Coordinator permission may be considered only if the church's non-financial permission framework is expanded and reviewed.
+- A visitor who declines contact consent remains an anonymous attendance count. Contact details are collected only for a stated follow-up purpose, not marketing or unrelated pastoral notes.
+- Membership conversion must use verified Auth identity and a human-confirmed, audited link. Name/email similarity alone must never merge identities.
+- Define a church-approved retention period, consent withdrawal process and data deletion/anonymization policy before public intake is activated. This audit does not choose an unapproved retention duration.
+
+
 
 ## 3. Product scope
 
@@ -133,7 +156,7 @@ The exact role-to-action mapping must be derived from the current Staging role c
 ## 6. Delivery slices
 
 1. **P1-A — Attendance recovery and visitor access contract:** the existing UI recovery slice is committed on this branch, including navigation, How It Works and a focused static regression test. Remaining P1-A work is CI validation and exact-integrated-Preview browser acceptance, plus visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
-2. **P1-B — Visitor data foundation:** design a separate minimal visitor/visit/follow-up model, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
+2. **P1-B — Visitor data foundation:** finalise the visitor/visit/follow-up data dictionary and retention/consent contract described above, then design dedicated private tables, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
 3. **P1-C — Visitor workspace:** church-scoped visitor list, profile, capture, assignment and follow-up timeline.
 4. **P1-D — Service schedules and sessions:** schedules, timezone-safe session creation and session management.
 5. **P1-E — Attendance check-in:** protected QR/manual check-in, duplicate protection, audit trail and correction controls.
