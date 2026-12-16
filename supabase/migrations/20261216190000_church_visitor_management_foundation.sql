@@ -38,6 +38,21 @@ CREATE TABLE private.church_visitor_intake_settings (
         )
 );
 
+CREATE TABLE private.church_visitor_retention_control (
+    singleton_id boolean PRIMARY KEY DEFAULT true CHECK (singleton_id IS TRUE),
+    last_success_at timestamptz,
+    last_anonymized_count integer NOT NULL DEFAULT 0,
+    job_name text NOT NULL DEFAULT 'believersmeet-church-visitor-retention',
+    cron_expression text NOT NULL DEFAULT '15 23 * * *',
+    cron_timezone text NOT NULL DEFAULT 'GMT',
+    updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    CONSTRAINT church_visitor_retention_count_chk CHECK (last_anonymized_count >= 0)
+);
+
+INSERT INTO private.church_visitor_retention_control (singleton_id)
+VALUES (true)
+ON CONFLICT (singleton_id) DO NOTHING;
+
 CREATE TABLE private.church_visitors (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
@@ -299,6 +314,7 @@ CREATE INDEX church_visitor_followup_log_visitor_idx
     ON private.church_visitor_followup_log (visitor_id, created_at DESC);
 
 ALTER TABLE private.church_visitor_intake_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.church_visitor_retention_control ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.church_visitors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.church_visitor_visits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.church_visitor_assignments ENABLE ROW LEVEL SECURITY;
@@ -308,6 +324,7 @@ ALTER TABLE private.church_visitor_intake_rate_limits ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE
     private.church_visitor_intake_settings,
+    private.church_visitor_retention_control,
     private.church_visitors,
     private.church_visitor_visits,
     private.church_visitor_assignments,
@@ -316,6 +333,8 @@ REVOKE ALL ON TABLE
     private.church_visitor_intake_rate_limits
 FROM PUBLIC, anon, authenticated, service_role;
 
+COMMENT ON TABLE private.church_visitor_retention_control IS
+    'Single-row heartbeat and schedule metadata for automatic visitor retention anonymisation. A stale heartbeat blocks new intake.';
 COMMENT ON TABLE private.church_visitors IS
     'Private church-owned visitor records. An identifiable record exists only after affirmative welcome/follow-up consent.';
 COMMENT ON TABLE private.church_visitor_visits IS
@@ -411,6 +430,7 @@ AS $function$
 DECLARE
     v_actor uuid := auth.uid();
     v_church_id uuid;
+    v_retention_last_run_at timestamptz;
     v_version text := NULLIF(pg_catalog.btrim(COALESCE(p_consent_version, '')), '');
     v_text text := NULLIF(pg_catalog.btrim(COALESCE(p_consent_text, '')), '');
 BEGIN
@@ -436,6 +456,17 @@ BEGIN
        OR p_retention_days IS NULL OR p_retention_days NOT BETWEEN 30 AND 3650 THEN
         RAISE EXCEPTION 'Set consent wording, a consent version and a retention period between 30 and 3650 days.'
             USING ERRCODE = '22023';
+    END IF;
+
+    IF p_intake_enabled IS TRUE THEN
+        SELECT last_success_at INTO v_retention_last_run_at
+          FROM private.church_visitor_retention_control
+         WHERE singleton_id IS TRUE;
+        IF v_retention_last_run_at IS NULL
+           OR v_retention_last_run_at < pg_catalog.clock_timestamp() - INTERVAL '36 hours' THEN
+            RAISE EXCEPTION 'Visitor intake cannot be enabled because the automatic retention job has not reported a successful run in the last 36 hours.'
+                USING ERRCODE = '55000';
+        END IF;
     END IF;
 
     INSERT INTO private.church_visitor_intake_settings (
@@ -484,6 +515,10 @@ DECLARE
     v_actor uuid := auth.uid();
     v_church_id uuid;
     v_result jsonb;
+    v_retention_last_run_at timestamptz;
+    v_retention_ready boolean := false;
+    v_schedule text := '15 23 * * *';
+    v_timezone text := 'GMT';
 BEGIN
     SELECT p.church_id INTO v_church_id
       FROM public.profiles p
@@ -496,6 +531,13 @@ BEGIN
         RAISE EXCEPTION 'Only an active Church Admin may view visitor intake settings.'
             USING ERRCODE = '42501';
     END IF;
+
+    SELECT c.last_success_at, c.cron_expression, c.cron_timezone
+      INTO v_retention_last_run_at, v_schedule, v_timezone
+      FROM private.church_visitor_retention_control c
+     WHERE c.singleton_id IS TRUE;
+    v_retention_ready := v_retention_last_run_at IS NOT NULL
+        AND v_retention_last_run_at >= pg_catalog.clock_timestamp() - INTERVAL '36 hours';
 
     SELECT pg_catalog.jsonb_build_object(
         'church_id', s.church_id,
@@ -521,6 +563,11 @@ BEGIN
             'enabled_at', NULL,
             'updated_at', NULL
         )
+    ) || pg_catalog.jsonb_build_object(
+        'retention_job_last_run_at', v_retention_last_run_at,
+        'retention_job_ready', v_retention_ready,
+        'retention_schedule', v_schedule,
+        'retention_timezone', v_timezone
     );
 END;
 $function$;
@@ -557,6 +604,12 @@ BEGIN
      WHERE c.id = p_church_id
        AND c.status = 'approved'
        AND s.intake_enabled IS TRUE
+       AND EXISTS (
+            SELECT 1
+              FROM private.church_visitor_retention_control rc
+             WHERE rc.singleton_id IS TRUE
+               AND rc.last_success_at >= pg_catalog.clock_timestamp() - INTERVAL '36 hours'
+       )
        AND private.church_has_subscription_entitlement(
             c.id, pg_catalog.statement_timestamp()
        );
@@ -663,6 +716,14 @@ BEGIN
     IF NOT FOUND OR v_setting.consent_version IS NULL
        OR v_setting.consent_text IS NULL OR v_setting.retention_days IS NULL THEN
         RAISE EXCEPTION 'Configure the church visitor consent and retention settings before recording a visitor.'
+            USING ERRCODE = '55000';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM private.church_visitor_retention_control rc
+         WHERE rc.singleton_id IS TRUE
+           AND rc.last_success_at >= pg_catalog.clock_timestamp() - INTERVAL '36 hours'
+    ) THEN
+        RAISE EXCEPTION 'Visitor contact capture is paused because the automatic retention job is not healthy.'
             USING ERRCODE = '55000';
     END IF;
 
@@ -795,6 +856,11 @@ BEGIN
        AND s.intake_enabled IS TRUE
        AND s.consent_version = p_consent_version
        AND c.status = 'approved'
+       AND EXISTS (
+            SELECT 1 FROM private.church_visitor_retention_control rc
+             WHERE rc.singleton_id IS TRUE
+               AND rc.last_success_at >= pg_catalog.clock_timestamp() - INTERVAL '36 hours'
+       )
        AND private.church_has_subscription_entitlement(
             p_church_id, pg_catalog.statement_timestamp()
        );
@@ -1662,5 +1728,61 @@ REVOKE ALL ON FUNCTION public.anonymize_expired_church_visitors()
     FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.anonymize_expired_church_visitors()
     TO service_role;
+
+CREATE OR REPLACE FUNCTION public.run_church_visitor_retention()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_anonymized integer;
+    v_now timestamptz;
+BEGIN
+    v_anonymized := public.anonymize_expired_church_visitors();
+    v_now := pg_catalog.clock_timestamp();
+
+    UPDATE private.church_visitor_retention_control
+       SET last_success_at = v_now,
+           last_anonymized_count = v_anonymized,
+           updated_at = v_now
+     WHERE singleton_id IS TRUE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Visitor retention control row is missing.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'success', true,
+        'last_success_at', v_now,
+        'anonymized_count', v_anonymized
+    );
+END;
+$function$;
+ALTER FUNCTION public.run_church_visitor_retention() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.run_church_visitor_retention()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+-- Run once during migration so initial enablement can proceed after the first
+-- successful retention sweep. pg_cron then repeats at 23:15 GMT (02:15 Kampala).
+DO $schedule$
+DECLARE
+    v_job_id bigint;
+BEGIN
+    PERFORM cron.unschedule('believersmeet-church-visitor-retention');
+    v_job_id := cron.schedule(
+        'believersmeet-church-visitor-retention',
+        '15 23 * * *',
+        'SELECT public.run_church_visitor_retention();'
+    );
+    IF v_job_id IS NULL THEN
+        RAISE EXCEPTION 'Could not register the BelieversMeet visitor retention schedule.'
+            USING ERRCODE = '55000';
+    END IF;
+END;
+$schedule$;
+
+SELECT public.run_church_visitor_retention();
 
 COMMIT;
