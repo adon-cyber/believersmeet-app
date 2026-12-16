@@ -107,7 +107,10 @@ test('visitor CRM model is consent-based, private and separate from existing pas
     assert.ok(visitorModel.includes("`profiles.role = 'church_admin'` (no `is_super_admin()` alternative)"));
     assert.ok(visitorModel.includes('This intentionally keeps platform governance separate from church visitor-contact administration.'));
     assert.ok(visitorModel.includes('Do not use the financial role/permission catalogue for non-financial visitor access.'));
-    assert.ok(visitorModel.includes('The church\'s retention period must be explicitly approved before public intake is enabled.'));
+    assert.ok(visitorModel.includes('The church must explicitly approve a retention period between 30 and 3,650 days before public intake can be enabled.'));
+    assert.ok(visitorModel.includes('daily at **23:15 GMT / 02:15 Africa/Kampala**'));
+    assert.ok(visitorModel.includes('36 hours'));
     assert.ok(visitorModel.includes('Do not create a visitor profile with a false/default consent value'));
-    assert.ok(visitorModel.includes('No visitor migration, table, RPC, policy, Edge Function'));
+    assert.ok(visitorModel.includes('They have **not** been applied or deployed to BelieversMeet-Staging'));
+    assert.ok(visitorModel.includes('Production remains excluded.'));
 });
