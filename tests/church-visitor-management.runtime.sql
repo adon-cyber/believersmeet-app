@@ -702,6 +702,17 @@ VALUES (
 );
 DO $test$
 DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_church_visitor_linkable_members();
+    IF v_count <> 2 THEN
+        RAISE EXCEPTION 'Church Admin should see only active, verified, email-confirmed same-church members for linking; got %', v_count;
+    END IF;
+END;
+$test$;
+DO $test$
+DECLARE
     v_link_visitor_id uuid;
 BEGIN
     SELECT id_value INTO v_link_visitor_id
