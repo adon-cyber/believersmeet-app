@@ -203,6 +203,42 @@ SELECT public.configure_church_visitor_intake(
     'By requesting a church welcome, I agree that Church Alpha may use my chosen contact details to contact me about my visit and ways to connect with this church. This is optional.',
     30
 );
+-- Public visitor form configuration reveals only approved church name and current consent text.
+SET ROLE anon;
+DO $test$
+DECLARE
+    v_config jsonb;
+BEGIN
+    v_config := public.get_public_church_visitor_intake_config(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    );
+    IF v_config->>'church_name' IS DISTINCT FROM 'Church Alpha'
+       OR v_config->>'consent_version' IS DISTINCT FROM 'welcome-v1'
+       OR v_config->>'consent_text' IS NULL
+       OR v_config ? 'retention_days' THEN
+        RAISE EXCEPTION 'Public visitor config must reveal only approved church name and consent text';
+    END IF;
+
+    IF public.get_public_church_visitor_intake_config(
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    ) IS NOT NULL THEN
+        RAISE EXCEPTION 'A church without enabled visitor intake must not be exposed as open';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+DO $test$
+DECLARE
+    v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_church_visitor_followup_workers();
+    IF v_count <> 6 THEN
+        RAISE EXCEPTION 'Church Admin should see active same-church worker roster; got %', v_count;
+    END IF;
+END;
+$test$;
 INSERT INTO visitor_test_ids (id_key, id_value)
 VALUES (
     'visitor',
