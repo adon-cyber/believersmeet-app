@@ -1,0 +1,89 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const migration = read('supabase/migrations/20261216190000_church_visitor_management_foundation.sql');
+const intake = read('supabase/functions/church-visitor-intake/index.ts');
+const runtime = read('tests/church-visitor-management.runtime.sql');
+const workflow = read('.github/workflows/p1-visitor-management-runtime.yml');
+
+test('visitor database foundation remains private and does not alter the existing attendance schema', () => {
+    for (const table of [
+        'church_visitor_intake_settings',
+        'church_visitors',
+        'church_visitor_visits',
+        'church_visitor_assignments',
+        'church_visitor_followup_log',
+        'church_visitor_audit_log',
+        'church_visitor_intake_rate_limits'
+    ]) {
+        assert.ok(migration.includes('CREATE TABLE private.' + table));
+        assert.ok(migration.includes('ALTER TABLE private.' + table + ' ENABLE ROW LEVEL SECURITY'));
+    }
+    assert.ok(migration.includes('FROM PUBLIC, anon, authenticated, service_role'));
+    assert.ok(!/ALTER\s+TABLE\s+private\.church_attendance_/i.test(migration));
+    assert.ok(!/GRANT\s+SELECT[^;]*ON\s+TABLE\s+private\.church_visitors/i.test(migration));
+});
+
+test('visitor managers are same-church active Church Admins, without a Super Admin bypass', () => {
+    const helper = migration.slice(
+        migration.indexOf('CREATE OR REPLACE FUNCTION private.can_manage_church_visitors'),
+        migration.indexOf('CREATE OR REPLACE FUNCTION private.can_access_assigned_church_visitor')
+    );
+    assert.ok(helper.includes("p.role = 'church_admin'"));
+    assert.ok(helper.includes("p.status = 'active'"));
+    assert.ok(helper.includes("COALESCE(p.is_blocked, false) IS FALSE"));
+    assert.ok(helper.includes("c.status = 'approved'"));
+    assert.ok(helper.includes('private.church_has_subscription_entitlement'));
+    assert.ok(!helper.includes('is_super_admin'));
+});
+
+test('identifiable visitor capture requires affirmative consent and service-side intake controls', () => {
+    assert.match(migration, /p_consent_confirmed boolean/);
+    assert.match(migration, /p_consent_given boolean/);
+    assert.ok(migration.includes('p_consent_confirmed IS DISTINCT FROM TRUE'));
+    assert.ok(migration.includes('p_consent_given IS DISTINCT FROM TRUE'));
+    assert.ok(migration.includes('intake_enabled boolean NOT NULL DEFAULT false'));
+    assert.ok(migration.includes('intake_idempotency_key'));
+    assert.ok(migration.includes('pg_advisory_xact_lock'));
+    assert.ok(migration.includes("INTERVAL '15 minutes'"));
+    assert.ok(migration.includes('attempt_count >= 8'));
+    assert.ok(migration.includes('private.anonymize_expired_church_visitors'));
+});
+
+test('public intake edge function uses a server HMAC IP fingerprint and never returns visitor PII', () => {
+    assert.ok(intake.includes('cf-connecting-ip'));
+    assert.ok(intake.includes('crypto.subtle.importKey'));
+    assert.ok(intake.includes('name: "HMAC", hash: "SHA-256"'));
+    assert.ok(intake.includes('SERVICE_ROLE_KEY'));
+    assert.ok(intake.includes('submit_church_visitor_intake'));
+    assert.ok(intake.includes('body.consentGiven !== true'));
+    assert.ok(intake.includes('Cache-Control": "no-store"'));
+    assert.ok(intake.includes('Do not return visitor IDs, contact data'));
+    assert.ok(!/console\.(log|error)\([^\n]*(email|phone|displayName|rawBody)/i.test(intake));
+    assert.ok(intake.includes('Access-Control-Allow-Origin'));
+});
+
+test('isolated PostgreSQL runtime suite covers RLS, church/assignment boundaries, consent, idempotency and lifecycle', () => {
+    assert.ok(runtime.includes('\\i supabase/migrations/20261216190000_church_visitor_management_foundation.sql'));
+    for (const scenario of [
+        'RLS is not enabled',
+        'Super Admin was incorrectly granted visitor PII access',
+        'Unassigned worker must not see visitor contact details',
+        'Church Beta must not see Church Alpha visitor records',
+        'An event from another church was incorrectly accepted',
+        'An intake without explicit consent was incorrectly accepted',
+        'Visitor intake IP rate limit was not enforced',
+        'An unverified member account was incorrectly linked',
+        'Consent withdrawal must clear visitor contact details',
+        'Retention job must anonymize expired visitor contact details'
+    ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
+    assert.ok(workflow.includes('image: postgres:17'));
+    assert.ok(workflow.includes('work/p1-visitor-attendance-*'));
+    assert.ok(workflow.includes('tests/church-visitor-management.runtime.sql'));
+});
