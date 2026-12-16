@@ -1052,8 +1052,12 @@
             await helper.remove(window.sbClient, uploaded.path);
             throw error;
         }
-        if (directReplyTarget?.id === context.replyToMessageId) clearDirectReplyTarget();
-        await fetchMessages();
+        try {
+            if (directReplyTarget?.id === context.replyToMessageId) clearDirectReplyTarget();
+            await fetchMessages();
+        } catch (refreshError) {
+            console.warn('Direct voice message was sent, but the conversation view could not refresh:', refreshError?.message || refreshError);
+        }
     }
 
     function setupDirectVoiceRecorder() {
@@ -1143,6 +1147,7 @@
 
         const path = `direct/${currentUser.id}/${targetUser.id}/${activeDepartment}/${crypto.randomUUID()}.${extension}`;
         let uploaded = null;
+        let messageSaved = false;
         try {
             uploaded = await helper.uploadAttachment(window.sbClient, path, file);
             if (!currentUser || !targetUser ||
@@ -1162,13 +1167,24 @@
                 reply_to_message_id: context.replyToMessageId || null
             }]);
             if (error) throw error;
-            clearDirectReplyTarget();
-            await fetchMessages();
-            setDirectAttachmentStatus('Attachment sent.', 'success');
+            messageSaved = true;
+
+            try {
+                clearDirectReplyTarget();
+                await fetchMessages();
+            } catch (refreshError) {
+                console.warn('Direct chat attachment was sent, but the conversation view could not refresh:', refreshError?.message || refreshError);
+            }
+            setDirectAttachmentStatus('Attachment sent. Refresh the conversation if it does not appear.', 'success');
             window.setTimeout(() => setDirectAttachmentStatus('', 'info'), 2400);
         } catch (error) {
-            if (uploaded?.path) await helper.removeAttachment(window.sbClient, uploaded.path);
-            setDirectAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+            if (!messageSaved && uploaded?.path) {
+                await helper.removeAttachment(window.sbClient, uploaded.path);
+                setDirectAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+            } else {
+                console.warn('Direct chat attachment was saved; a later UI operation failed:', error?.message || error);
+                setDirectAttachmentStatus('Attachment sent. Refresh the conversation if it does not appear.', 'success');
+            }
         } finally {
             directAttachmentBusy = false;
             directAttachmentContext = null;
