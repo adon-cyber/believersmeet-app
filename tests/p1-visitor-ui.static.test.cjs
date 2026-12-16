@@ -67,6 +67,7 @@ test('Church Admin visitor form and public welcome form both require explicit co
     assert.ok(client.includes('new window.QRCode(qrOutput'));
 
     assert.ok(welcomePage.includes('welcome-consent'));
+    assert.ok(welcomeClient.includes("public-church.html?id="));
     assert.ok(welcomePage.includes('I agree to this church using the contact details'));
     assert.ok(welcomePage.includes('You may visit without submitting this form.'));
     assert.ok(welcomeClient.includes("const consent ="));

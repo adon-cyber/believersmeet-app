@@ -58,7 +58,7 @@
         document.getElementById('welcome-church-name').textContent = data.church_name || 'Your church';
         document.getElementById('welcome-consent-text').textContent = data.consent_text;
         document.getElementById('welcome-public-church-link').href =
-            'public-church.html?church_id=' + encodeURIComponent(churchId);
+            'public-church.html?id=' + encodeURIComponent(churchId);
         document.getElementById('welcome-form-card').classList.remove('hidden');
         document.getElementById('welcome-form').addEventListener('submit', submitWelcome);
     }
@@ -67,7 +67,7 @@
         document.getElementById('welcome-church-name').textContent = 'Church welcome';
         document.getElementById('welcome-disabled').classList.remove('hidden');
         document.getElementById('welcome-public-church-link').href = uuidPattern.test(churchId)
-            ? 'public-church.html?church_id=' + encodeURIComponent(churchId)
+            ? 'public-church.html?id=' + encodeURIComponent(churchId)
             : 'public-church.html';
         feedback(message, 'info');
     }
