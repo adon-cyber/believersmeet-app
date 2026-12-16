@@ -91,3 +91,20 @@ test('event ticket admission remains separate from service and group attendance'
     assert.ok(page.includes('does not reuse event-ticket admission records.'));
     assert.ok(how.includes('Member QR check-in is separate from event ticket admission.'));
 });
+
+const visitorModel = read('docs/P1_VISITOR_DATA_MODEL.md');
+
+test('visitor CRM model is consent-based, private and separate from existing pastoral/attendance data', () => {
+    assert.ok(visitorModel.includes('private.church_visitors'));
+    assert.ok(visitorModel.includes('private.church_visitor_visits'));
+    assert.ok(visitorModel.includes('private.church_visitor_assignments'));
+    assert.ok(visitorModel.includes('private.church_visitor_followup_log'));
+    assert.ok(visitorModel.includes('private.church_visitor_audit_log'));
+    assert.ok(visitorModel.includes('Only create an identifiable visitor profile after affirmative follow-up consent.'));
+    assert.ok(visitorModel.includes('No public read access and no direct'));
+    assert.ok(visitorModel.includes('Assigned-worker access is a new visitor-specific authorization check.'));
+    assert.ok(visitorModel.includes('Do not use the financial role/permission catalogue for non-financial visitor access.'));
+    assert.ok(visitorModel.includes('The church\'s retention period must be explicitly approved before public intake is enabled.'));
+    assert.ok(visitorModel.includes('do not create a visitor profile with a false/default consent value'));
+    assert.ok(visitorModel.includes('No visitor migration, table, RPC, policy, Edge Function'));
+});
