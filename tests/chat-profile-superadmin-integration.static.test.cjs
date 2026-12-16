@@ -113,3 +113,16 @@ test('Saved chat media is never deleted because a post-insert UI refresh fails',
     assert.match(groupAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
     assert.match(groupAttachment, /Attachment sent\. Refresh the group if it does not appear/);
 });
+
+test('Shared workspace shell loads and anchors the notification bell in its top bar', () => {
+    const workspaceNav = read('js/workspace-nav.js');
+    const notifications = read('js/notifications.js');
+
+    assert.match(workspaceNav, /function ensureWorkspaceNotifications\(\)/);
+    assert.match(workspaceNav, /js\\/notifications\\.js\\?v=/);
+    assert.match(workspaceNav, /ensureWorkspaceNotifications\(\);/);
+    assert.match(notifications, /querySelector\('\.bm-workspace-topbar-actions'\)/);
+    assert.match(notifications, /workspaceNavLoaded/);
+    assert.match(notifications, /workspaceAnchor && workspaceAnchor\.parentNode === targetContainer/);
+    assert.match(notifications, /workspaceProfileLink && workspaceProfileLink\.parentNode === targetContainer/);
+});
