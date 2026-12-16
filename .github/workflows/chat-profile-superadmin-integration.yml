@@ -21,6 +21,12 @@ on:
       - 'css/chat-messaging.css'
       - 'css/voice-messages.css'
       - 'css/super-admin-console.css'
+      - 'css/admin-accounting-design-v2.css'
+      - 'admin.html'
+      - 'accounting.html'
+      - 'js/accounting-admin-ui.js'
+      - 'js/accounting-budgets.js'
+      - 'tests/finance-admin-redesign.static.test.cjs'
       - 'supabase/migrations/20261212*.sql'
       - 'tests/profile-settings-friend-requests.static.test.cjs'
       - 'tests/super-admin-workspace-ui.static.test.cjs'
@@ -59,4 +65,8 @@ jobs:
           node --test \
             tests/profile-settings-friend-requests.static.test.cjs \
             tests/super-admin-workspace-ui.static.test.cjs \
-            tests/chat-profile-superadmin-integration.static.test.cjs
+            tests/chat-profile-superadmin-integration.static.test.cjs \
+            tests/finance-admin-redesign.static.test.cjs \
+            tests/admin-workspace-ui.static.test.cjs \
+            tests/admin-events-accounting-visual.static.test.cjs \
+            tests/accounting-management-ui.static.test.cjs
