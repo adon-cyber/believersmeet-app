@@ -35,15 +35,17 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-client
-
       - name: Execute challenge migration and runtime cases
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
-            --set ON_ERROR_STOP=1 \
-            --file tests/church-registration-otp-challenge.runtime.sql
+          # Use psql from the official Postgres image. This avoids apt repository
+          # availability on hosted runners while exercising the same PostgreSQL 17 service.
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/church-registration-otp-challenge.runtime.sql
