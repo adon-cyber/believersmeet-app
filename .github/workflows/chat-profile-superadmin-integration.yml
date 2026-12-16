@@ -22,6 +22,7 @@ on:
       - 'css/voice-messages.css'
       - 'css/super-admin-console.css'
       - 'css/admin-accounting-design-v2.css'
+      - 'css/operations-suite-visual-v3.css'
       - 'admin.html'
       - 'accounting.html'
       - 'js/accounting-admin-ui.js'
