@@ -93,7 +93,7 @@ BEGIN
      WHERE normalized_email = 'otp-test@example.test'
        AND consumed_at IS NULL;
 
-    v_timestamp := pg_catalog.floor(pg_catalog.extract(epoch FROM v_issued_at))::bigint;
+    v_timestamp := pg_catalog.floor(extract(epoch FROM v_issued_at))::bigint;
 
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
@@ -171,7 +171,7 @@ SELECT public.issue_church_registration_otp_challenge(
 
 DO $test$
 DECLARE
-    v_timestamp bigint := pg_catalog.floor(pg_catalog.extract(epoch FROM pg_catalog.clock_timestamp()))::bigint;
+    v_timestamp bigint := pg_catalog.floor(extract(epoch FROM pg_catalog.clock_timestamp()))::bigint;
 BEGIN
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
@@ -222,7 +222,7 @@ BEGIN
      ORDER BY issued_at DESC
      LIMIT 1;
 
-    v_timestamp := pg_catalog.floor(pg_catalog.extract(epoch FROM v_issued_at))::bigint;
+    v_timestamp := pg_catalog.floor(extract(epoch FROM v_issued_at))::bigint;
 
     PERFORM pg_catalog.set_config(
         'request.jwt.claim.sub',
