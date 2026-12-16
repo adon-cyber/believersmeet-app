@@ -6,6 +6,7 @@
     let churchId = null;
     let intakeSettings = null;
     let workers = [];
+    let linkableMembers = [];
     let services = [];
     let visitors = [];
     let assigned = [];
@@ -110,6 +111,7 @@
         el('visitor-register-refresh').addEventListener('click', loadAdmin);
         el('visitor-register-list').addEventListener('click', adminClick);
         el('visitor-register-list').addEventListener('submit', assignSubmit);
+        el('visitor-register-list').addEventListener('submit', linkMemberSubmit);
         el('visitor-copy-public-link').addEventListener('click', copyLink);
     }
 
@@ -118,6 +120,7 @@
         const results = await Promise.allSettled([
             rpc('get_church_visitor_intake_settings'),
             rpc('get_church_visitor_followup_workers'),
+            rpc('get_church_visitor_linkable_members'),
             rpc('get_church_visitors', { p_limit: 100, p_offset: 0 }),
             loadServices()
         ]);
@@ -129,13 +132,15 @@
 
         workers = results[1].status === 'fulfilled' && Array.isArray(results[1].value)
             ? results[1].value : [];
-        visitors = results[2].status === 'fulfilled' && Array.isArray(results[2].value)
+        linkableMembers = results[2].status === 'fulfilled' && Array.isArray(results[2].value)
             ? results[2].value : [];
+        visitors = results[3].status === 'fulfilled' && Array.isArray(results[3].value)
+            ? results[3].value : [];
 
-        if (results[2].status === 'rejected') {
+        if (results[3].status === 'rejected') {
             el('visitor-register-list').innerHTML =
                 '<div class="bm-visitor-empty text-rose-700">The church visitor register could not be loaded.</div>';
-            feedback(results[2].reason?.message || 'Could not load visitors.', 'error');
+            feedback(results[3].reason?.message || 'Could not load visitors.', 'error');
         } else renderRegister();
 
         updateStats();
@@ -285,7 +290,7 @@
         ).join('');
 
         root.innerHTML = '<div class="bm-visitor-table-wrap"><table class="bm-visitor-table">' +
-            '<thead><tr><th>Visitor</th><th>Contact</th><th>Visits</th><th>Follow-up assignment</th><th>Actions</th></tr></thead><tbody>' +
+            '<thead><tr><th>Visitor</th><th>Contact</th><th>Visits</th><th>Follow-up assignment</th><th>Member link</th><th>Actions</th></tr></thead><tbody>' +
             visitors.map(v => {
                 const selectedWorker = workers.find(w => w.profile_id === v.assigned_profile_id);
                 const phone = v.phone ? '<a class="font-semibold text-blue-700 hover:underline" href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '';
@@ -302,6 +307,17 @@
                     '</select><input class="bm-visitor-input" name="dueAt" type="datetime-local" aria-label="Follow-up due date">' +
                     '<button class="bm-visitor-secondary w-full" type="submit">' + (v.assignment_status === 'active' ? 'Reassign / update due date' : 'Assign follow-up') + '</button>' +
                     currentWorker + '</form></td>' +
+                    '<td>' + (v.linked_profile_id
+                        ? '<span class="bm-visitor-pill bg-emerald-50 text-emerald-800">Linked</span><span class="mt-1 block text-[10px] text-slate-600">' + esc(v.linked_profile_name || 'Verified member') + '</span>'
+                        : '<details class="min-w-[190px]"><summary class="cursor-pointer text-xs font-bold text-blue-700">Link to verified member</summary>' +
+                          (linkableMembers.length
+                            ? '<form class="mt-2 space-y-2" data-link-visitor="' + esc(v.visitor_id) + '">' +
+                              '<select class="bm-visitor-input" name="profileId" required><option value="">Choose member</option>' +
+                              linkableMembers.map(member => '<option value="' + esc(member.profile_id) + '">' + esc(member.display_name) + ' · ' + esc(member.role) + '</option>').join('') +
+                              '</select><input class="bm-visitor-input" name="reason" minlength="5" maxlength="250" required placeholder="How was identity confirmed?" aria-label="Identity confirmation reason">' +
+                              '<button type="submit" class="bm-visitor-secondary w-full">Confirm member link</button></form>'
+                            : '<p class="mt-2 text-[10px] leading-4 text-slate-500">No eligible unlinked verified members are available.</p>') +
+                          '</details>') + '</td>' +
                     '<td><div class="bm-visitor-row-actions">' +
                     '<button type="button" class="bm-visitor-secondary" data-action="visit-other" data-visitor-id="' + esc(v.visitor_id) + '">Record visit</button>' +
                     '<button type="button" class="bm-visitor-secondary" data-action="visit-service" data-visitor-id="' + esc(v.visitor_id) + '"' + (services.length ? '' : ' disabled') + '>Service attendance</button>' +
@@ -309,6 +325,36 @@
                     '</div></td></tr>';
             }).join('') + '</tbody></table></div>';
         updateStats();
+    }
+
+    async function linkMemberSubmit(event) {
+        const form = event.target.closest('form[data-link-visitor]');
+        if (!form) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const profileId = form.elements.profileId.value;
+            const reason = form.elements.reason.value.trim();
+            if (!profileId) throw new Error('Choose an eligible verified member of this church.');
+            if (reason.length < 5 || reason.length > 250) {
+                throw new Error('Explain briefly how the member identity was confirmed (5–250 characters).');
+            }
+            if (!window.confirm('Link this visitor record to the selected verified member? This action is audited and does not create or change the member account.')) {
+                return;
+            }
+            await rpc('link_church_visitor_to_member', {
+                p_visitor_id: form.dataset.linkVisitor,
+                p_profile_id: profileId,
+                p_reason: reason
+            });
+            feedback('Visitor linked to the verified member. The original visitor and visit history is preserved.', 'success');
+            await loadAdmin();
+        } catch (e) {
+            feedback(e?.message || 'Could not link the visitor to the member.', 'error');
+        } finally {
+            button.disabled = false;
+        }
     }
 
     async function assignSubmit(event) {
