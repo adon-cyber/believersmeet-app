@@ -683,7 +683,7 @@ END;
 $test$;
 RESET ROLE;
 
--- Wrong church, inactive, unverified or blocked account cannot be linked to a visitor.
+-- Wrong church, inactive, unverified, unconfirmed, duplicate or platform-admin accounts cannot be linked.
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 INSERT INTO visitor_test_ids (id_key, id_value)
@@ -702,30 +702,68 @@ VALUES (
 );
 DO $test$
 DECLARE
+    v_link_visitor_id uuid;
+    v_duplicate_visitor_id uuid;
     v_count bigint;
+    v_linked_name text;
 BEGIN
+    SELECT id_value INTO v_link_visitor_id
+      FROM pg_temp.visitor_test_ids WHERE id_key = 'link_visitor';
+
     SELECT pg_catalog.count(*) INTO v_count
       FROM public.get_church_visitor_linkable_members();
     IF v_count <> 2 THEN
         RAISE EXCEPTION 'Church Admin should see only active, verified, email-confirmed same-church members for linking; got %', v_count;
     END IF;
-END;
-$test$;
-DO $test$
-DECLARE
-    v_link_visitor_id uuid;
-BEGIN
-    SELECT id_value INTO v_link_visitor_id
-      FROM pg_temp.visitor_test_ids WHERE id_key = 'link_visitor';
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.get_church_visitor_linkable_members()
+         WHERE profile_id = '22222222-2222-4222-8222-222222222222'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.get_church_visitor_linkable_members()
+         WHERE profile_id = '33333333-3333-4333-8333-333333333333'
+    ) THEN
+        RAISE EXCEPTION 'The member picker must contain only the two eligible verified Church Alpha members.';
+    END IF;
+
     BEGIN
         PERFORM public.link_church_visitor_to_member(
             v_link_visitor_id,
             '66666666-6666-4666-8666-666666666666',
             'Confirmed identity with the individual'
         );
-        RAISE EXCEPTION 'An unverified member account was incorrectly linked';
-    EXCEPTION
-        WHEN SQLSTATE '42501' THEN NULL;
+        RAISE EXCEPTION 'An unverified and unconfirmed member account was incorrectly linked';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            v_link_visitor_id,
+            '44444444-4444-4444-8444-444444444444',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'A member from another church was incorrectly linked';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            v_link_visitor_id,
+            '77777777-7777-4777-8777-777777777777',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'An allowlisted platform-admin Church Admin profile was incorrectly linked';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            v_link_visitor_id,
+            '55555555-5555-4555-8555-555555555555',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'A platform administrator was incorrectly linked';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
 
     PERFORM public.link_church_visitor_to_member(
@@ -733,6 +771,43 @@ BEGIN
         '22222222-2222-4222-8222-222222222222',
         'Confirmed identity with the individual'
     );
+
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_church_visitor_linkable_members();
+    IF v_count <> 1 OR EXISTS (
+        SELECT 1 FROM public.get_church_visitor_linkable_members()
+         WHERE profile_id = '22222222-2222-4222-8222-222222222222'
+    ) THEN
+        RAISE EXCEPTION 'A linked member must disappear from the available member picker.';
+    END IF;
+
+    SELECT linked_profile_name INTO v_linked_name
+      FROM public.get_church_visitors(100, 0)
+     WHERE visitor_id = v_link_visitor_id;
+    IF v_linked_name IS DISTINCT FROM 'Alpha Worker' THEN
+        RAISE EXCEPTION 'Church visitor register should show the verified linked member name; got %', v_linked_name;
+    END IF;
+
+    v_duplicate_visitor_id := public.create_church_visitor(
+        'Duplicate Link Candidate',
+        'duplicate-link@example.test',
+        NULL,
+        'email',
+        'staff_assisted',
+        'welcome-v1',
+        true,
+        NULL
+    );
+
+    BEGIN
+        PERFORM public.link_church_visitor_to_member(
+            v_duplicate_visitor_id,
+            '22222222-2222-4222-8222-222222222222',
+            'Confirmed identity with the individual'
+        );
+        RAISE EXCEPTION 'The same member was incorrectly linked to two visitor records';
+    EXCEPTION WHEN SQLSTATE '23505' THEN NULL;
+    END;
 END;
 $test$;
 
