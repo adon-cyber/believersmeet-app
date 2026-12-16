@@ -53,9 +53,9 @@ CREATE TABLE private.church_visitors (
     source_event_id uuid REFERENCES public.events(id) ON DELETE SET NULL,
     created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     intake_idempotency_key uuid,
-    linked_profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    linked_profile_id uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
     linked_at timestamptz,
-    linked_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+    linked_by uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
     retention_anonymized_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
@@ -138,7 +138,7 @@ CREATE TABLE private.church_visitor_visits (
     attendance_session_id uuid
         REFERENCES private.church_attendance_sessions(id) ON DELETE RESTRICT,
     source_event_id uuid
-        REFERENCES public.events(id) ON DELETE SET NULL,
+        REFERENCES public.events(id) ON DELETE RESTRICT,
     visit_type text NOT NULL,
     visited_at timestamptz NOT NULL,
     recorded_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -346,6 +346,7 @@ AS $function$
              WHERE p.id = auth.uid()
                AND p.church_id = p_church_id
                AND p.role = 'church_admin'
+               AND NOT public.is_platform_admin(p.id)
                AND p.status = 'active'
                AND COALESCE(p.is_blocked, false) IS FALSE
                AND c.status = 'approved'
@@ -385,6 +386,7 @@ AS $function$
                AND v.retention_anonymized_at IS NULL
                AND p.status = 'active'
                AND COALESCE(p.is_blocked, false) IS FALSE
+               AND NOT public.is_platform_admin(p.id)
                AND c.status = 'approved'
                AND private.church_has_subscription_entitlement(
                     v.church_id, pg_catalog.statement_timestamp()
@@ -605,6 +607,7 @@ BEGIN
        AND COALESCE(p.is_blocked, false) IS FALSE
        AND p.is_verified IS TRUE
        AND p.role NOT IN ('super_admin', 'super-admin')
+       AND NOT public.is_platform_admin(p.id)
      ORDER BY COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
                        NULLIF(pg_catalog.btrim(p.full_name), ''),
                        'Church member'),
@@ -1110,6 +1113,7 @@ BEGIN
            AND COALESCE(p.is_blocked, false) IS FALSE
            AND p.is_verified IS TRUE
            AND p.role NOT IN ('super_admin', 'super-admin')
+           AND NOT public.is_platform_admin(p.id)
     ) THEN
         RAISE EXCEPTION 'The follow-up worker must be an active, verified, unblocked member of this church.'
             USING ERRCODE = '42501';

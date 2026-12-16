@@ -7,6 +7,7 @@ CREATE ROLE service_role NOLOGIN;
 
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
+CREATE TABLE private.platform_admins (user_id uuid PRIMARY KEY);
 
 CREATE TABLE auth.users (
     id uuid PRIMARY KEY,
@@ -20,6 +21,16 @@ LANGUAGE sql
 STABLE
 AS $function$
     SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+CREATE FUNCTION public.is_platform_admin(p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (SELECT 1 FROM private.platform_admins pa WHERE pa.user_id = p_user_id);
 $function$;
 
 CREATE TABLE public.churches (
@@ -86,7 +97,12 @@ INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
     ('33333333-3333-4333-8333-333333333333', 'unassigned-alpha@example.test', pg_catalog.clock_timestamp()),
     ('44444444-4444-4444-8444-444444444444', 'admin-beta@example.test', pg_catalog.clock_timestamp()),
     ('55555555-5555-4555-8555-555555555555', 'platform-admin@example.test', pg_catalog.clock_timestamp()),
-    ('66666666-6666-4666-8666-666666666666', 'unverified-alpha@example.test', NULL);
+    ('66666666-6666-4666-8666-666666666666', 'unverified-alpha@example.test', NULL),
+    ('77777777-7777-4777-8777-777777777777', 'allowlisted-admin@example.test', pg_catalog.clock_timestamp());
+
+INSERT INTO private.platform_admins (user_id) VALUES
+    ('55555555-5555-4555-8555-555555555555'),
+    ('77777777-7777-4777-8777-777777777777');
 
 INSERT INTO public.profiles (id, church_id, role, status, is_blocked, is_verified, full_name) VALUES
     ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'church_admin', 'active', false, true, 'Alpha Admin'),
@@ -94,7 +110,8 @@ INSERT INTO public.profiles (id, church_id, role, status, is_blocked, is_verifie
     ('33333333-3333-4333-8333-333333333333', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, true, 'Alpha Member'),
     ('44444444-4444-4444-8444-444444444444', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'church_admin', 'active', false, true, 'Beta Admin'),
     ('55555555-5555-4555-8555-555555555555', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'super_admin', 'active', false, true, 'Platform Admin'),
-    ('66666666-6666-4666-8666-666666666666', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, false, 'Unverified Member');
+    ('66666666-6666-4666-8666-666666666666', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'member', 'active', false, false, 'Unverified Member'),
+    ('77777777-7777-4777-8777-777777777777', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'church_admin', 'active', false, true, 'Allowlisted Church Admin');
 
 INSERT INTO public.events (id, church_id, host_church_id) VALUES
     ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', NULL),
@@ -166,6 +183,19 @@ BEGIN
     END IF;
 END;
 $test$;
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '77777777-7777-4777-8777-777777777777', false);
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.get_church_visitors(50, 0);
+        RAISE EXCEPTION 'An allowlisted platform administrator with a Church Admin profile was incorrectly granted visitor access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
 
 -- Intake is disabled until a Church Admin explicitly sets consent and retention.
 DO $test$
@@ -264,6 +294,18 @@ VALUES (
     )
 );
 DO $test$
+BEGIN
+    BEGIN
+        PERFORM public.assign_church_visitor(
+            (SELECT id_value FROM visitor_test_ids WHERE id_key = 'visitor'),
+            '77777777-7777-4777-8777-777777777777', NULL
+        );
+        RAISE EXCEPTION 'An allowlisted platform administrator was incorrectly assignable as a visitor follow-up worker';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+DO $test$
 DECLARE
     v_count bigint;
 BEGIN
@@ -345,6 +387,23 @@ BEGIN
 
     IF v_visit_id IS NULL OR v_duplicate_visit_id IS DISTINCT FROM v_visit_id THEN
         RAISE EXCEPTION 'Repeated service visit should be idempotent';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+UPDATE private.church_visitor_assignments
+   SET assigned_profile_id = '77777777-7777-4777-8777-777777777777'
+ WHERE visitor_id = (SELECT id_value FROM visitor_test_ids WHERE id_key = 'visitor')
+   AND status = 'active';
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '77777777-7777-4777-8777-777777777777', false);
+DO $test$
+DECLARE v_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count FROM public.get_my_assigned_church_visitors(50, 0);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'An allowlisted platform administrator must not see even a manually assigned visitor record';
     END IF;
 END;
 $test$;

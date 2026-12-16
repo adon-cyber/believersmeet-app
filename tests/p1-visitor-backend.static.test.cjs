@@ -40,7 +40,12 @@ test('visitor managers are same-church active Church Admins, without a Super Adm
     assert.ok(helper.includes("COALESCE(p.is_blocked, false) IS FALSE"));
     assert.ok(helper.includes("c.status = 'approved'"));
     assert.ok(helper.includes('private.church_has_subscription_entitlement'));
+    assert.ok(helper.includes('NOT public.is_platform_admin(p.id)'));
     assert.ok(!helper.includes('is_super_admin'));
+    const assignedHelper = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION private.can_access_assigned_church_visitor'), migration.indexOf('CREATE OR REPLACE FUNCTION public.configure_church_visitor_intake'));
+    assert.ok(assignedHelper.includes('NOT public.is_platform_admin(p.id)'));
+    const workerDirectory = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_followup_workers'), migration.indexOf('CREATE OR REPLACE FUNCTION public.create_church_visitor'));
+    assert.ok(workerDirectory.includes('NOT public.is_platform_admin(p.id)'));
 });
 
 test('identifiable visitor capture requires affirmative consent and service-side intake controls', () => {
@@ -81,7 +86,8 @@ test('isolated PostgreSQL runtime suite covers RLS, church/assignment boundaries
         'Visitor intake IP rate limit was not enforced',
         'An unverified member account was incorrectly linked',
         'Consent withdrawal must clear visitor contact details',
-        'Retention job must anonymize expired visitor contact details'
+        'Retention job must anonymize expired visitor contact details',
+        'allowlisted platform administrator'
     ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
     assert.ok(workflow.includes('image: postgres:17'));
     assert.ok(workflow.includes('work/p1-visitor-attendance-*'));
