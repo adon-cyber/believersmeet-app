@@ -52,6 +52,22 @@ test('Super Admin governance destinations all live in the role-checked sidebar',
     assert.equal([...ids].length, [...html.matchAll(/\bid="([^"]+)"/g)].length, 'HTML IDs must be unique');
 });
 
+test('Authenticated workspace navigation is sidebar-only and sidebar icons have a guaranteed icon font', () => {
+    const navigation = read('js/workspace-nav.js');
+    const css = read('css/workspace-nav.css');
+
+    assert.match(navigation, /class="bm-workspace-sidebar"/);
+    assert.match(navigation, /ensureIconStylesheet/);
+    assert.match(navigation, /bm-workspace-link/);
+    assert.doesNotMatch(navigation, /bm-workspace-shortcuts|bm-workspace-shortcut/);
+    assert.doesNotMatch(navigation, /bm-workspace-app-launcher|bm-workspace-app-grid/);
+    assert.doesNotMatch(navigation, /aria-label="Quick navigation"/);
+    assert.doesNotMatch(navigation, /href="chat\\.html" class="bm-workspace-icon-button"/);
+    assert.match(css, /\\.bm-workspace-link > i/);
+    assert.match(css, /\\.bm-workspace-section > summary > i:first-child/);
+    assert.doesNotMatch(css, /bm-workspace-shortcuts|bm-workspace-app-launcher|bm-workspace-app-grid/);
+});
+
 test('Super Admin access badge reflects the database allowlist check instead of claiming verification up front', () => {
     const html = read('super-admin.html');
     const js = read('js/super-admin.js');
