@@ -207,6 +207,17 @@
 
         const startsOn = byId('attendance-start-date').value;
         const endsOn = byId('attendance-end-date').value || null;
+        const churchTimeZone = byId('attendance-time-zone').value.trim();
+        if (!byId('attendance-time-zone-confirmed').checked) {
+            showPageFeedback('Confirm that the selected time zone, weekday, date and start time are the church’s local schedule before creating sessions.', 'error');
+            return;
+        }
+        try {
+            new Intl.DateTimeFormat('en-US', { timeZone: churchTimeZone }).format(new Date());
+        } catch (_) {
+            showPageFeedback('Enter a valid IANA time zone such as Africa/Kampala, Europe/London or America/New_York.', 'error');
+            return;
+        }
         if (endsOn && startsOn && endsOn < startsOn) {
             showPageFeedback('The schedule end date cannot be earlier than the start date.', 'error');
             return;
@@ -222,7 +233,7 @@
                 p_session_type: type,
                 p_title: byId('attendance-session-title').value.trim(),
                 p_location: byId('attendance-session-location').value.trim() || null,
-                p_time_zone: byId('attendance-time-zone').value.trim(),
+                p_time_zone: churchTimeZone,
                 p_day_of_week: Number(byId('attendance-weekday').value),
                 p_local_start_time: byId('attendance-start-time').value,
                 p_duration_minutes: Number(byId('attendance-duration').value),
@@ -234,6 +245,7 @@
             byId('attendance-schedule-form').reset();
             byId('attendance-start-date').value = localDateString();
             byId('attendance-time-zone').value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            byId('attendance-time-zone-confirmed').checked = false;
             byId('attendance-session-type').value = 'church_service';
             updateGroupFieldVisibility();
             if (scheduleId) {

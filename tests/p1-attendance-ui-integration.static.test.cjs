@@ -71,6 +71,11 @@ test('service and group management surfaces roster, corrections, QR and personal
     assert.ok(page.includes('Corrections require a reason.'));
     assert.ok(page.includes('Church-scoped & private'));
     assert.ok(client.includes('attendance_mark_member'));
+    assert.ok(page.includes('attendance-time-zone-confirmed'));
+    assert.ok(page.includes('church-local date'));
+    assert.ok(client.includes("new Intl.DateTimeFormat('en-US', { timeZone: churchTimeZone })"));
+    assert.ok(client.includes("Confirm that the selected time zone, weekday, date and start time are the church’s local schedule"));
+    assert.ok(client.includes("byId('attendance-time-zone-confirmed').checked = false"));
 });
 
 test('the existing visitor counter remains anonymous and does not pretend to be a visitor register', () => {
