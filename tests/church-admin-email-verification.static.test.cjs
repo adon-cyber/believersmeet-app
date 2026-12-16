@@ -109,6 +109,8 @@ test('Challenge issuer Edge Function is app-origin limited and uses server-side 
     const config = read('supabase/config.toml');
     assert.match(config, /\[functions\.church-registration-otp-challenge\][\s\S]*?verify_jwt = false/);
     assert.match(fn, /isAllowedOrigin\(origin\)/);
+    assert.match(fn, /https:\/\/believersmeet-app-git-staging-adoniakasango-3522s-projects\.vercel\.app/);
+    assert.doesNotMatch(fn, /https:\/\/believersmeet-app\.vercel\.app/);
     assert.match(fn, /cf-connecting-ip/);
     assert.match(fn, /crypto\.subtle\.sign\("HMAC"/);
     assert.match(fn, /SUPABASE_SERVICE_ROLE_KEY/);
