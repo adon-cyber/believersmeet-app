@@ -236,7 +236,9 @@ Required sequence:
 
 **Outcome:** churches can welcome newcomers and understand participation from first visit onward.
 
-Build this as one connected journey, extending existing member, event and attendance foundations:
+**P1 implementation kickoff evidence (16 December 2026):** BelieversMeet-Staging already has a private church-service/small-group attendance foundation: four RLS-enabled private tables, eleven authenticated-only public attendance RPCs and private authorization/session-generation helpers. The current P1 review branch recovers the missing `attendance.html` and `js/attendance.js` UI from earlier PR #32 work and reconnects it to the shared workspace navigation and How It Works page. Existing visitor capture is currently only an anonymous integer count per session; no individual visitor record, consent record, assigned follow-up or return-visit history was found in the focused Staging schema audit. Keep service attendance, event-ticket admission and individual visitor management distinct. P1 engineering is underway on `work/p1-visitor-attendance-20261216`, branched from integrated PR #46; it does not create duplicate attendance tables or change Staging/Production.
+
+Build this as one connected journey, extending the existing Staging attendance foundation and member/event systems:
 
 - Visitor capture by QR code, staff entry or event registration.
 - Clear visitor consent and minimal data collection.
@@ -427,6 +429,6 @@ A feature is **released to Production** only after the controlled release proces
 4. Complete Accounting and Budgeting role, maker-checker and period-end acceptance.
 5. Complete Super Admin, shared navigation, chat media/replies and profile acceptance.
 6. Reconcile Staging migrations and security boundaries; update the release register.
-7. Only after the P0 foundation is accepted, begin the connected Visitor → Follow-up → Attendance → Membership journey.
+7. P1 is now underway on the isolated `work/p1-visitor-attendance-20261216` branch: recover and test the existing Attendance UI, then design the separate consent-aware Visitor → Follow-up → Return Visit → Membership workflow. Keep P0 release/browser acceptance gates tracked independently; do not change Production or duplicate the Staging attendance database.
 
 **Guiding rule:** make the existing BelieversMeet experience trustworthy and connected before making it bigger.
