@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Isolated PostgreSQL 17 Supabase-compatible fixture. This does not connect to Staging.
 CREATE ROLE anon NOLOGIN;
@@ -108,6 +108,12 @@ VALUES (
     'closed'
 );
 
+CREATE TEMP TABLE visitor_test_ids (
+    id_key text PRIMARY KEY,
+    id_value uuid NOT NULL
+);
+GRANT SELECT, INSERT, UPDATE ON visitor_test_ids TO authenticated, service_role;
+
 -- The tables are private, RLS-enabled and inaccessible directly to API roles.
 DO $test$
 DECLARE
@@ -197,21 +203,29 @@ SELECT public.configure_church_visitor_intake(
     'By requesting a church welcome, I agree that Church Alpha may use my chosen contact details to contact me about my visit and ways to connect with this church. This is optional.',
     30
 );
-SELECT public.create_church_visitor(
-    'Grace Visitor',
-    'grace@example.test',
-    '+256 700 111 222',
-    'phone',
-    'staff_assisted',
-    'welcome-v1',
-    true,
-    NULL
-) AS visitor_id \\gset
-SELECT public.assign_church_visitor(
-    :'visitor_id'::uuid,
-    '22222222-2222-4222-8222-222222222222',
-    pg_catalog.clock_timestamp() + INTERVAL '2 days'
-) AS assignment_id \\gset
+INSERT INTO visitor_test_ids (id_key, id_value)
+VALUES (
+    'visitor',
+    public.create_church_visitor(
+        'Grace Visitor',
+        'grace@example.test',
+        '+256 700 111 222',
+        'phone',
+        'staff_assisted',
+        'welcome-v1',
+        true,
+        NULL
+    )
+);
+INSERT INTO visitor_test_ids (id_key, id_value)
+VALUES (
+    'assignment',
+    public.assign_church_visitor(
+        (SELECT id_value FROM visitor_test_ids WHERE id_key = 'visitor'),
+        '22222222-2222-4222-8222-222222222222',
+        pg_catalog.clock_timestamp() + INTERVAL '2 days'
+    )
+);
 DO $test$
 DECLARE
     v_count bigint;
@@ -230,7 +244,9 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-3
 DO $test$
 DECLARE
     v_count bigint;
+    v_visitor_id uuid;
 BEGIN
+    SELECT id_value INTO v_visitor_id FROM pg_temp.visitor_test_ids WHERE id_key = 'visitor';
     SELECT pg_catalog.count(*) INTO v_count
       FROM public.get_my_assigned_church_visitors(50, 0);
     IF v_count <> 0 THEN
@@ -238,7 +254,7 @@ BEGIN
     END IF;
 
     BEGIN
-        PERFORM public.withdraw_church_visitor_consent(:'visitor_id'::uuid);
+        PERFORM public.withdraw_church_visitor_consent(v_visitor_id);
         RAISE EXCEPTION 'Unassigned worker was incorrectly allowed to withdraw consent';
     EXCEPTION
         WHEN SQLSTATE '42501' THEN NULL;
@@ -255,7 +271,11 @@ DECLARE
     v_count bigint;
     v_visit_id uuid;
     v_duplicate_visit_id uuid;
+    v_visitor_id uuid;
+    v_assignment_id uuid;
 BEGIN
+    SELECT id_value INTO v_visitor_id FROM pg_temp.visitor_test_ids WHERE id_key = 'visitor';
+    SELECT id_value INTO v_assignment_id FROM pg_temp.visitor_test_ids WHERE id_key = 'assignment';
     SELECT pg_catalog.count(*) INTO v_count
       FROM public.get_my_assigned_church_visitors(50, 0);
     IF v_count <> 1 THEN
@@ -263,7 +283,7 @@ BEGIN
     END IF;
 
     PERFORM public.record_my_church_visitor_followup(
-        :'assignment_id'::uuid,
+        v_assignment_id,
         'contacted',
         NULL,
         'phone',
@@ -272,14 +292,14 @@ BEGIN
     );
 
     v_visit_id := public.record_church_visitor_visit(
-        :'visitor_id'::uuid,
+        v_visitor_id,
         'service',
         '99999999-9999-4999-8999-999999999999',
         NULL,
         pg_catalog.clock_timestamp()
     );
     v_duplicate_visit_id := public.record_church_visitor_visit(
-        :'visitor_id'::uuid,
+        v_visitor_id,
         'service',
         '99999999-9999-4999-8999-999999999999',
         NULL,
@@ -438,21 +458,29 @@ RESET ROLE;
 -- Wrong church, inactive, unverified or blocked account cannot be linked to a visitor.
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
-SELECT public.create_church_visitor(
-    'Link Candidate',
-    'link-candidate@example.test',
-    NULL,
-    'email',
-    'staff_assisted',
-    'welcome-v1',
-    true,
-    NULL
-) AS link_visitor_id \\gset
+INSERT INTO visitor_test_ids (id_key, id_value)
+VALUES (
+    'link_visitor',
+    public.create_church_visitor(
+        'Link Candidate',
+        'link-candidate@example.test',
+        NULL,
+        'email',
+        'staff_assisted',
+        'welcome-v1',
+        true,
+        NULL
+    )
+);
 DO $test$
+DECLARE
+    v_link_visitor_id uuid;
 BEGIN
+    SELECT id_value INTO v_link_visitor_id
+      FROM pg_temp.visitor_test_ids WHERE id_key = 'link_visitor';
     BEGIN
         PERFORM public.link_church_visitor_to_member(
-            :'link_visitor_id'::uuid,
+            v_link_visitor_id,
             '66666666-6666-4666-8666-666666666666',
             'Confirmed identity with the individual'
         );
@@ -462,7 +490,7 @@ BEGIN
     END;
 
     PERFORM public.link_church_visitor_to_member(
-        :'link_visitor_id'::uuid,
+        v_link_visitor_id,
         '22222222-2222-4222-8222-222222222222',
         'Confirmed identity with the individual'
     );
@@ -470,7 +498,7 @@ END;
 $test$;
 
 -- Withdrawal immediately clears contact details and revokes the assignment.
-SELECT public.withdraw_church_visitor_consent(:'visitor_id'::uuid);
+SELECT public.withdraw_church_visitor_consent((SELECT id_value FROM visitor_test_ids WHERE id_key = 'visitor'));
 RESET ROLE;
 
 DO $test$
@@ -480,11 +508,13 @@ DECLARE
     v_preferred text;
     v_withdrawn timestamptz;
     v_status text;
+    v_visitor_id uuid;
 BEGIN
+    SELECT id_value INTO v_visitor_id FROM pg_temp.visitor_test_ids WHERE id_key = 'visitor';
     SELECT email, phone, preferred_contact_method, consent_withdrawn_at
       INTO v_email, v_phone, v_preferred, v_withdrawn
       FROM private.church_visitors
-     WHERE id = :'visitor_id'::uuid;
+     WHERE id = v_visitor_id;
     IF v_email IS NOT NULL OR v_phone IS NOT NULL OR v_preferred IS NOT NULL
        OR v_withdrawn IS NULL THEN
         RAISE EXCEPTION 'Consent withdrawal must clear visitor contact details';
@@ -492,7 +522,7 @@ BEGIN
 
     SELECT status INTO v_status
       FROM private.church_visitor_assignments
-     WHERE visitor_id = :'visitor_id'::uuid;
+     WHERE visitor_id = v_visitor_id;
     IF v_status IS DISTINCT FROM 'revoked' THEN
         RAISE EXCEPTION 'Consent withdrawal must revoke active follow-up assignment';
     END IF;
@@ -532,7 +562,7 @@ BEGIN
     SELECT display_name, email, phone, retention_anonymized_at
       INTO v_name, v_email, v_phone, v_anonymized
       FROM private.church_visitors
-     WHERE display_name = 'Former visitor'
+     WHERE retention_anonymized_at IS NOT NULL
      ORDER BY created_at
      LIMIT 1;
     IF v_name IS DISTINCT FROM 'Former visitor'
