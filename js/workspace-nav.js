@@ -263,6 +263,34 @@ if (canManageLeadershipRouting) {
         }
     }
 
+    function ensureWorkspaceNotifications() {
+        // The shared workspace shell is used by authenticated pages that do not
+        // all carry the legacy page-specific notifications.js script tag.
+        // Load the notification system once so its bell and unread state are
+        // available consistently throughout the workspace.
+        if (document.documentElement.classList.contains('bm-public-donor-mode')) return;
+
+        const notificationScriptAlreadyPresent = Array.from(document.scripts).some(script => {
+            if (!script.src) return false;
+            try {
+                return new URL(script.src, window.location.href).pathname.endsWith('/js/notifications.js');
+            } catch (_) {
+                return false;
+            }
+        });
+
+        if (notificationScriptAlreadyPresent || document.getElementById('bm-workspace-notifications-loader')) return;
+
+        const script = document.createElement('script');
+        script.id = 'bm-workspace-notifications-loader';
+        script.src = 'js/notifications.js?v=20261216-workspace-shell-v1';
+        script.async = false;
+        script.addEventListener('error', () => {
+            console.error('BelieversMeet workspace notifications could not be loaded.');
+        }, { once: true });
+        document.body.appendChild(script);
+    }
+
     function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const file = currentFile();
         const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
@@ -325,6 +353,7 @@ if (canManageLeadershipRouting) {
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        ensureWorkspaceNotifications();
 
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.
