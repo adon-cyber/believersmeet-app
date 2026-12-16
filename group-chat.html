@@ -604,6 +604,7 @@
             const helper = window.BelieversMeetVoiceMessages;
             const path = `groups/${groupId}/${currentUser.id}/${crypto.randomUUID()}.${helper.extensionForMime(mime)}`;
             const uploaded = await helper.upload(window.sbClient, path, blob, mime);
+            let messageSaved = false;
             try {
                 const { data, error } = await window.sbClient
                     .from('messages')
@@ -616,20 +617,29 @@
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
-                const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
-                if (replyTarget) {
-                    data.reply_to_message = {
-                        id: replyTarget.id,
-                        sender_id: replyTarget.sender_id,
-                        content: replyTarget.content,
-                        created_at: replyTarget.created_at
-                    };
+                messageSaved = true;
+
+                try {
+                    const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
+                    if (replyTarget) {
+                        data.reply_to_message = {
+                            id: replyTarget.id,
+                            sender_id: replyTarget.sender_id,
+                            content: replyTarget.content,
+                            created_at: replyTarget.created_at
+                        };
+                    }
+                    await appendMessageToUI(data, { forceScroll: true });
+                    if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
+                } catch (renderError) {
+                    console.warn('Group voice message was sent, but the chat view could not update:', renderError?.message || renderError);
                 }
-                await appendMessageToUI(data, { forceScroll: true });
-                if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
             } catch (error) {
-                await helper.remove(window.sbClient, uploaded.path);
-                throw error;
+                if (!messageSaved) {
+                    await helper.remove(window.sbClient, uploaded.path);
+                    throw error;
+                }
+                console.warn('Group voice message was saved; a later UI operation failed:', error?.message || error);
             }
         }
 
@@ -752,6 +762,7 @@
 
             const path = `groups/${groupId}/${currentUser.id}/${crypto.randomUUID()}.${extension}`;
             let uploaded = null;
+            let messageSaved = false;
             try {
                 uploaded = await helper.uploadAttachment(window.sbClient, path, file);
                 if (!currentUser || !groupData || !groupChatReady ||
@@ -769,22 +780,33 @@
                     .select('id, group_id, sender_id, content, created_at')
                     .single();
                 if (error) throw error;
-                const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
-                if (replyTarget) {
-                    data.reply_to_message = {
-                        id: replyTarget.id,
-                        sender_id: replyTarget.sender_id,
-                        content: replyTarget.content,
-                        created_at: replyTarget.created_at
-                    };
+                messageSaved = true;
+
+                try {
+                    const replyTarget = context.replyToMessageId ? loadedGroupMessages.get(context.replyToMessageId) : null;
+                    if (replyTarget) {
+                        data.reply_to_message = {
+                            id: replyTarget.id,
+                            sender_id: replyTarget.sender_id,
+                            content: replyTarget.content,
+                            created_at: replyTarget.created_at
+                        };
+                    }
+                    await appendMessageToUI(data, { forceScroll: true });
+                    if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
+                } catch (renderError) {
+                    console.warn('Group attachment was sent, but the chat view could not update:', renderError?.message || renderError);
                 }
-                await appendMessageToUI(data, { forceScroll: true });
-                if (groupReplyTarget?.id === context.replyToMessageId) clearGroupReplyTarget();
-                setGroupAttachmentStatus('Attachment sent.', 'success');
+                setGroupAttachmentStatus('Attachment sent. Refresh the group if it does not appear.', 'success');
                 window.setTimeout(() => setGroupAttachmentStatus('', 'info'), 2400);
             } catch (error) {
-                if (uploaded?.path) await helper.removeAttachment(window.sbClient, uploaded.path);
-                setGroupAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+                if (!messageSaved && uploaded?.path) {
+                    await helper.removeAttachment(window.sbClient, uploaded.path);
+                    setGroupAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
+                } else {
+                    console.warn('Group attachment was saved; a later UI operation failed:', error?.message || error);
+                    setGroupAttachmentStatus('Attachment sent. Refresh the group if it does not appear.', 'success');
+                }
             } finally {
                 groupAttachmentBusy = false;
                 groupAttachmentContext = null;
