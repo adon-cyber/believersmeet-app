@@ -15,6 +15,7 @@ const workflow = read('.github/workflows/p1-visitor-management-runtime.yml');
 test('visitor database foundation remains private and does not alter the existing attendance schema', () => {
     for (const table of [
         'church_visitor_intake_settings',
+        'church_visitor_retention_control',
         'church_visitors',
         'church_visitor_visits',
         'church_visitor_assignments',
@@ -90,7 +91,11 @@ test('isolated PostgreSQL runtime suite covers RLS, church/assignment boundaries
         'An event from another church was incorrectly accepted',
         'An intake without explicit consent was incorrectly accepted',
         'Visitor intake IP rate limit was not enforced',
-        'An unverified member account was incorrectly linked',
+        'An unverified and unconfirmed member account was incorrectly linked',
+        'A member from another church was incorrectly linked',
+        'An allowlisted platform-admin Church Admin profile was incorrectly linked',
+        'The same member was incorrectly linked to two visitor records',
+        'The member picker must contain only the two eligible verified Church Alpha members',
         'Consent withdrawal must clear visitor contact details',
         'Retention job must anonymize expired visitor contact details',
         'allowlisted platform administrator'
