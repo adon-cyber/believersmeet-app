@@ -9,6 +9,10 @@ on:
       - staging
     paths:
       - 'chat.html'
+      - 'join-church.html'
+      - 'supabase/functions/member-signup/index.ts'
+      - 'tests/auth-registration-and-two-session.static.test.cjs'
+      - 'docs/member-email-verification-no-domain.md'
       - 'group-chat.html'
       - 'profile.html'
       - 'settings.html'
@@ -70,4 +74,5 @@ jobs:
             tests/finance-admin-redesign.static.test.cjs \
             tests/admin-workspace-ui.static.test.cjs \
             tests/admin-events-accounting-visual.static.test.cjs \
-            tests/accounting-management-ui.static.test.cjs
+            tests/accounting-management-ui.static.test.cjs \
+            tests/auth-registration-and-two-session.static.test.cjs
