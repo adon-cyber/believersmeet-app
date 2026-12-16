@@ -18,7 +18,7 @@ test('Church Admin registration requires fresh email OTP for new and existing se
     assert.ok(page.includes('CHURCH_EMAIL_OTP_FRESH_MS'));
     assert.ok(page.includes("showEmailVerification(email, 'signup')"));
     assert.ok(page.includes('await requestChurchApplicationOtp(client, applicantEmail)'));
-    assert.ok(page.includes('await requestChurchApplicationOtp(client, email)'));
+    assert.ok(page.includes('await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true })'));
     assert.ok(page.includes('verificationMode: verificationPending ? churchEmailOtpMode : null'));
     assert.ok(page.includes("signInWithOtp({\n                                email: verifyEmail,"));
     assert.ok(!page.includes('if (!session) {\n                    showEmailVerification(email);\n                    return;\n                }\n                saveDraft(false);'));
@@ -61,8 +61,8 @@ test('Church Admin application RPCs require a recent server-verified email OTP c
 
 test('Every Church Admin signup, sign-in and resend OTP is preceded by a server-issued registration challenge', () => {
     const page = read('register-church.html');
-    assert.match(page, /async function issueChurchRegistrationOtpChallenge\\(client, email\\)/);
-    assert.match(page, /client\\.functions\\.invoke\\('church-registration-otp-challenge'/);
+    assert.match(page, /async function issueChurchRegistrationOtpChallenge\(client, email\)/);
+    assert.match(page, /client\.functions\.invoke\('church-registration-otp-challenge'/);
 
     const requestStart = page.indexOf('async function requestChurchApplicationOtp');
     const requestEnd = page.indexOf('function showEmailVerification', requestStart);
@@ -79,35 +79,42 @@ test('Every Church Admin signup, sign-in and resend OTP is preceded by a server-
     const resendEnd = page.indexOf('updateCooldown();', resendStart);
     const resendBlock = page.slice(resendStart, resendEnd);
     assert.ok(resendStart >= 0 && resendEnd > resendStart);
-    assert.ok(resendBlock.indexOf('await issueChurchRegistrationOtpChallenge(client, verifyEmail)') <
-        Math.max(resendBlock.indexOf('client.auth.signInWithOtp({'), resendBlock.indexOf('client.auth.resend({')));
+    const sendPositions = [
+        resendBlock.indexOf('client.auth.signInWithOtp({'),
+        resendBlock.indexOf('client.auth.resend({')
+    ].filter(position => position >= 0);
+    assert.equal(sendPositions.length, 2);
+    assert.ok(
+        resendBlock.indexOf('await issueChurchRegistrationOtpChallenge(client, verifyEmail)') <
+        Math.min(...sendPositions)
+    );
 });
 
 test('Registration OTP challenge migration binds the signed OTP time to a live single-use challenge', () => {
     const migration = read('supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql');
-    assert.match(migration, /CREATE TABLE private\\.church_registration_otp_challenges/);
-    assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.issue_church_registration_otp_challenge/);
-    assert.match(migration, /auth\\.jwt\\(\\) ->> 'role'/);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.issue_church_registration_otp_challenge\\(text, text\\) TO service_role/);
-    assert.match(migration, /REVOKE ALL ON FUNCTION public\\.issue_church_registration_otp_challenge\\(text, text\\) FROM PUBLIC, anon, authenticated/);
-    assert.match(migration, /ORDER BY c\\.issued_at DESC[\\s\\S]*FOR UPDATE/);
+    assert.match(migration, /CREATE TABLE private\.church_registration_otp_challenges/);
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.issue_church_registration_otp_challenge/);
+    assert.match(migration, /auth\.jwt\(\) ->> 'role'/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.issue_church_registration_otp_challenge\(text, text\) TO service_role/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.issue_church_registration_otp_challenge\(text, text\) FROM PUBLIC, anon, authenticated/);
+    assert.match(migration, /ORDER BY c\.issued_at DESC[\s\S]*FOR UPDATE/);
     assert.match(migration, /v_recent_email_otp_at < v_challenge_issued_at/);
-    assert.match(migration, /SET consumed_at = pg_catalog\\.clock_timestamp\\(\\)/);
+    assert.match(migration, /SET consumed_at = pg_catalog\.clock_timestamp\(\)/);
     assert.match(migration, /expires_at > v_now/);
-    assert.match(migration, /LANGUAGE plpgsql[\\s\\S]*VOLATILE/);
+    assert.match(migration, /LANGUAGE plpgsql[\s\S]*VOLATILE/);
 });
 
 test('Challenge issuer Edge Function is app-origin limited and uses server-side service credentials', () => {
     const fn = read('supabase/functions/church-registration-otp-challenge/index.ts');
     const config = read('supabase/config.toml');
-    assert.match(config, /\\[functions\\.church-registration-otp-challenge\\][\\s\\S]*?verify_jwt = false/);
-    assert.match(fn, /isAllowedOrigin\\(origin\\)/);
+    assert.match(config, /\[functions\.church-registration-otp-challenge\][\s\S]*?verify_jwt = false/);
+    assert.match(fn, /isAllowedOrigin\(origin\)/);
     assert.match(fn, /cf-connecting-ip/);
-    assert.match(fn, /crypto\\.subtle\\.sign\\("HMAC"/);
+    assert.match(fn, /crypto\.subtle\.sign\("HMAC"/);
     assert.match(fn, /SUPABASE_SERVICE_ROLE_KEY/);
-    assert.match(fn, /rpc\\("issue_church_registration_otp_challenge"/);
+    assert.match(fn, /rpc\("issue_church_registration_otp_challenge"/);
     assert.match(fn, /Cache-Control/);
-    assert.doesNotMatch(fn, /console\\.log\\([^\\n]*email/i);
+    assert.doesNotMatch(fn, /console\.log\([^\n]*email/i);
 });
 
 test('Auth guide documents both signup and existing-account OTP templates', () => {
