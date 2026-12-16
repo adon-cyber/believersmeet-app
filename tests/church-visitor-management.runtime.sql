@@ -35,7 +35,8 @@ CREATE TABLE public.profiles (
     status text NOT NULL DEFAULT 'active',
     is_blocked boolean NOT NULL DEFAULT false,
     is_verified boolean NOT NULL DEFAULT false,
-    full_name text
+    full_name text,
+    display_name text
 );
 
 CREATE TABLE public.events (
