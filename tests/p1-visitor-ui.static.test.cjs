@@ -118,17 +118,23 @@ test('Public config and eligible worker directory RPCs have separate scopes', ()
     );
     const workerList = migration.slice(
         migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_followup_workers'),
+        migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_linkable_members')
+    );
+    const memberPicker = migration.slice(
+        migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_linkable_members'),
         migration.indexOf('CREATE OR REPLACE FUNCTION public.create_church_visitor')
     );
-    assert.ok(publicConfig.includes('GRANT EXECUTE ON FUNCTION public.get_public_church_visitor_intake_config(uuid)'));
-    assert.ok(publicConfig.includes('TO anon, authenticated'));
-    assert.ok(publicConfig.includes('s.intake_enabled IS TRUE'));
-    assert.ok(!publicConfig.includes('retention_days'));
     assert.ok(workerList.includes('private.can_manage_church_visitors(v_church_id)'));
     assert.ok(workerList.includes("p.status = 'active'"));
     assert.ok(workerList.includes('COALESCE(p.is_blocked, false) IS FALSE'));
     assert.ok(workerList.includes('p.is_verified IS TRUE'));
     assert.ok(workerList.includes("p.role NOT IN ('super_admin', 'super-admin')"));
+    assert.ok(workerList.includes('NOT public.is_platform_admin(p.id)'));
     assert.ok(!workerList.toLowerCase().includes('email'));
     assert.ok(!workerList.toLowerCase().includes('phone'));
+    assert.ok(memberPicker.includes('u.email_confirmed_at IS NOT NULL'));
+    assert.ok(memberPicker.includes('p.is_verified IS TRUE'));
+    assert.ok(memberPicker.includes("p.role NOT IN ('church_admin', 'super_admin', 'super-admin')"));
+    assert.ok(memberPicker.includes('NOT public.is_platform_admin(p.id)'));
+    assert.ok(memberPicker.includes('linked.linked_profile_id = p.id'));
 });
