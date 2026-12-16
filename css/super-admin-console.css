@@ -241,163 +241,6 @@ body.bm-super-admin-console #super-admin-moderation-section {
 }
 
 
-/* Dedicated Super Admin navigation — keeps platform controls distinct from member shortcuts. */
-.bm-super-admin-topbar {
-    position: sticky;
-    top: 0;
-    z-index: 1100;
-    width: 100%;
-    color: #fff;
-    background: linear-gradient(112deg, #153b79 0%, #233d8c 54%, #312e81 100%);
-    border-bottom: 1px solid rgba(191, 219, 254, .28);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
-}
-.bm-super-admin-topbar-inner {
-    width: min(100%, 1720px);
-    min-height: 76px;
-    margin: 0 auto;
-    padding: 10px clamp(16px, 2.4vw, 34px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-}
-.bm-super-admin-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    flex: 0 0 auto;
-    color: #fff !important;
-    text-decoration: none !important;
-    font-size: 1.12rem;
-    font-weight: 850;
-    letter-spacing: -.025em;
-}
-.bm-super-admin-brand img {
-    display: block;
-    width: 44px;
-    height: 44px;
-    padding: 4px;
-    border-radius: 50%;
-    object-fit: contain;
-    background: #fff;
-    box-shadow: 0 3px 9px rgba(2, 6, 23, .2);
-}
-.bm-super-admin-brand > span { display: flex; flex-direction: column; gap: 3px; line-height: 1.1; }
-.bm-super-admin-brand small {
-    color: #bfdbfe;
-    font-size: .58rem;
-    font-weight: 800;
-    letter-spacing: .16em;
-}
-.bm-super-admin-primary-nav {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 0;
-}
-.bm-super-admin-nav-link,
-.bm-super-admin-nav-dropdown > summary {
-    min-height: 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 10px 15px;
-    border: 1px solid transparent;
-    border-radius: 11px;
-    color: #eff6ff !important;
-    background: transparent;
-    font-size: .88rem;
-    font-weight: 750;
-    text-decoration: none !important;
-    cursor: pointer;
-    list-style: none;
-    white-space: nowrap;
-    transition: background .15s ease, border-color .15s ease, color .15s ease;
-}
-.bm-super-admin-nav-dropdown > summary::-webkit-details-marker { display: none; }
-.bm-super-admin-nav-link:hover,
-.bm-super-admin-nav-dropdown > summary:hover,
-.bm-super-admin-nav-link.is-current {
-    color: #fff !important;
-    background: rgba(255, 255, 255, .13);
-    border-color: rgba(219, 234, 254, .2);
-}
-.bm-super-admin-nav-dropdown { position: relative; }
-.bm-super-admin-nav-dropdown[open] > summary {
-    color: #fff !important;
-    background: rgba(255, 255, 255, .15);
-    border-color: rgba(219, 234, 254, .28);
-}
-.bm-super-admin-nav-chevron { margin-left: 3px; font-size: .68rem; transition: transform .15s ease; }
-.bm-super-admin-nav-dropdown[open] .bm-super-admin-nav-chevron { transform: rotate(180deg); }
-.bm-super-admin-nav-menu {
-    position: absolute;
-    top: calc(100% + 12px);
-    right: 0;
-    z-index: 1200;
-    width: min(21rem, calc(100vw - 2rem));
-    display: grid;
-    gap: 4px;
-    padding: 9px;
-    border: 1px solid #dbe4f0;
-    border-radius: 15px;
-    background: #fff;
-    box-shadow: 0 20px 46px rgba(15, 23, 42, .2);
-}
-.bm-super-admin-nav-menu::before {
-    position: absolute;
-    top: -7px;
-    right: 28px;
-    width: 13px;
-    height: 13px;
-    content: "";
-    transform: rotate(45deg);
-    border-top: 1px solid #dbe4f0;
-    border-left: 1px solid #dbe4f0;
-    background: #fff;
-}
-.bm-super-admin-nav-menu a {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-width: 0;
-    padding: 11px 12px;
-    border-radius: 9px;
-    color: #24364c !important;
-    font-size: .84rem;
-    font-weight: 700;
-    text-decoration: none !important;
-    transition: background .14s ease, color .14s ease;
-}
-.bm-super-admin-nav-menu a i { width: 18px; color: #3156a2; text-align: center; }
-.bm-super-admin-nav-menu a:hover { color: #1e3a8a !important; background: #eff6ff; }
-.bm-super-admin-topbar-actions { display: flex; align-items: center; flex: 0 0 auto; }
-.bm-super-admin-logout-button {
-    min-height: 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 10px 15px;
-    border: 1px solid rgba(254, 202, 202, .35);
-    border-radius: 11px;
-    color: #fff !important;
-    background: rgba(127, 29, 29, .2);
-    font-size: .84rem;
-    font-weight: 800;
-    cursor: pointer;
-    transition: background .15s ease, border-color .15s ease;
-}
-.bm-super-admin-logout-button:hover:not(:disabled) {
-    background: rgba(185, 28, 28, .55);
-    border-color: rgba(254, 202, 202, .7);
-}
-.bm-super-admin-logout-button:disabled { opacity: .65; cursor: wait; }
 body.bm-super-admin-console :is(#super-admin-billing-section, #super-admin-churches-section, #super-admin-users-section, #super-admin-announcements-section, #terms-violation-reports-section, #super-admin-moderation-section, #signup-attribution-section, #super-admin-audit-section) {
     scroll-margin-top: 104px !important;
 }
@@ -618,20 +461,8 @@ body.bm-super-admin-console :is(#super-admin-billing-section, #super-admin-churc
 }
 .bm-violation-unblock-button { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
 .bm-violation-table-row td { vertical-align: top !important; }
-@media (max-width: 820px) {
-    .bm-super-admin-topbar-inner { flex-wrap: wrap; gap: 12px 16px; }
-    .bm-super-admin-primary-nav { order: 3; width: 100%; justify-content: flex-start; }
-    .bm-super-admin-topbar-actions { margin-left: auto; }
-}
 @media (max-width: 620px) {
     .bm-super-admin-topbar-inner { padding: 10px 14px; }
-    .bm-super-admin-brand { font-size: 1rem; }
-    .bm-super-admin-primary-nav { gap: 6px; }
-    .bm-super-admin-nav-link,
-    .bm-super-admin-nav-dropdown > summary { min-height: 40px; padding: 9px 11px; font-size: .8rem; }
-    .bm-super-admin-nav-menu { left: 0; right: auto; width: min(21rem, calc(100vw - 2rem)); }
-    .bm-super-admin-nav-menu::before { left: 26px; right: auto; }
-    .bm-super-admin-logout-button { min-height: 40px; padding: 9px 11px; font-size: .78rem; }
     .bm-super-admin-legal-links { grid-template-columns: minmax(0, 1fr); }
     .bm-violation-summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .bm-violation-summary-stats > div { padding: 10px 8px; }
@@ -639,8 +470,4 @@ body.bm-super-admin-console :is(#super-admin-billing-section, #super-admin-churc
     .bm-violation-summary-stats strong { font-size: 1.15rem; }
 }
 @media (max-width: 380px) {
-    .bm-super-admin-brand small { font-size: .5rem; letter-spacing: .12em; }
-    .bm-super-admin-nav-link,
-    .bm-super-admin-nav-dropdown > summary { padding: 8px 9px; font-size: .76rem; }
-    .bm-super-admin-logout-button span { display: none; }
 }
