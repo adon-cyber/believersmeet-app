@@ -49,7 +49,8 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_email text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_email, '')));
-    v_now timestamptz := pg_catalog.clock_timestamp();
+    -- JWT amr timestamps are Unix seconds; align issue time to the same precision.
+    v_now timestamptz := pg_catalog.date_trunc('second', pg_catalog.clock_timestamp());
 BEGIN
     IF v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
        OR pg_catalog.length(v_email) > 254 THEN
