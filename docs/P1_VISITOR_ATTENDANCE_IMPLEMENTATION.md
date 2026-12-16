@@ -153,10 +153,18 @@ No migration, table, policy, function, Edge Function, Staging setting or Product
 
 The exact role-to-action mapping must be derived from the current Staging role catalogue and approved before migration design.
 
+## 5A. Visitor model design document
+
+The detailed proposed data dictionary, consent/intake contract, permission matrix, membership-linking rules, retention safeguards and acceptance tests are now recorded in [`docs/P1_VISITOR_DATA_MODEL.md`](P1_VISITOR_DATA_MODEL.md).
+
+The design uses a separate private visitor profile, visit-history, assignment, follow-up activity and audit model. It deliberately does not extend the four existing attendance tables with visitor PII and does not repurpose conversion requests, prayer requests, counselling appointments or the current Pastor/Deacon follow-up log.
+
+The design is not ready for executable migration authoring until the open decisions in that document are resolved: consent wording/version, retention and withdrawal procedure, church opt-in behaviour, assignment scope, event entry point and missing church timezone handling. No retention duration or new broad role has been invented.
+
 ## 6. Delivery slices
 
 1. **P1-A — Attendance recovery and visitor access contract:** the existing UI recovery slice is committed on this branch, including navigation, How It Works and a focused static regression test. Remaining P1-A work is CI validation and exact-integrated-Preview browser acceptance, plus visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
-2. **P1-B — Visitor data foundation:** finalise the visitor/visit/follow-up data dictionary and retention/consent contract described above, then design dedicated private tables, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
+2. **P1-B — Visitor data foundation:** resolve the decisions listed in `docs/P1_VISITOR_DATA_MODEL.md`, then convert the approved model into dedicated private tables, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
 3. **P1-C — Visitor workspace:** church-scoped visitor list, profile, capture, assignment and follow-up timeline.
 4. **P1-D — Service schedules and sessions:** schedules, timezone-safe session creation and session management.
 5. **P1-E — Attendance check-in:** protected QR/manual check-in, duplicate protection, audit trail and correction controls.
