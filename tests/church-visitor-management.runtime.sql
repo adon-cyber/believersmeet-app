@@ -235,6 +235,11 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon', 'private.can_access_assigned_church_visitor(uuid)', 'EXECUTE') THEN
         RAISE EXCEPTION 'Internal visitor authorization helpers must not be callable directly by browser roles';
     END IF;
+
+    IF pg_catalog.has_function_privilege('anon', 'public.get_church_visitor_linkable_members()', 'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated', 'public.get_church_visitor_linkable_members()', 'EXECUTE') THEN
+        RAISE EXCEPTION 'The verified member picker must be callable only by authenticated Church Admin RPC context';
+    END IF;
 END;
 $test$;
 
@@ -460,6 +465,13 @@ BEGIN
     BEGIN
         PERFORM public.withdraw_church_visitor_consent(v_visitor_id);
         RAISE EXCEPTION 'Unassigned worker was incorrectly allowed to withdraw consent';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_church_visitor_linkable_members();
+        RAISE EXCEPTION 'An unassigned member was incorrectly allowed to browse the verified member picker';
     EXCEPTION
         WHEN SQLSTATE '42501' THEN NULL;
     END;
