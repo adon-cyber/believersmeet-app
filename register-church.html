@@ -855,7 +855,28 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
-    async function requestChurchApplicationOtp(client, email) {
+    async function issueChurchRegistrationOtpChallenge(client, email) {
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+            throw new Error('A valid email address is required before requesting verification.');
+        }
+
+        const { data, error } = await client.functions.invoke('church-registration-otp-challenge', {
+            body: { email: normalizedEmail }
+        });
+        if (error) {
+            const status = Number(error?.context?.status || error?.status || 0);
+            if (status === 429) {
+                throw new Error('A verification code was requested recently. Please wait before requesting another code.');
+            }
+            throw new Error('Email verification could not be prepared securely. Please try again.');
+        }
+        if (data?.success !== true) {
+            throw new Error('Email verification could not be prepared securely. Please try again.');
+        }
+    }
+
+    async function requestChurchApplicationOtp(client, email, options = {}) {
         const normalizedEmail = String(email || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             throw new Error('A valid email address is required before requesting verification.');
@@ -863,6 +884,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         churchEmailOtpMode = 'signin';
         if (!saveDraft(true)) {
             throw new Error('We could not safely save your church application details. Enable browser storage and try again.');
+        }
+        if (options.challengeAlreadyIssued !== true) {
+            await issueChurchRegistrationOtpChallenge(client, normalizedEmail);
         }
         const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
         const { error } = await client.auth.signInWithOtp({
@@ -1097,6 +1121,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     resendStatus.textContent = '';
                     try {
                         const client = await waitForSupabase();
+                        await issueChurchRegistrationOtpChallenge(client, verifyEmail);
                         const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                         if (churchEmailOtpMode === 'signin') {
                             const { error } = await client.auth.signInWithOtp({
@@ -1568,6 +1593,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (!saveDraft(true)) {
                     throw new Error('We could not safely save your church details for the email-verification step. Enable site storage in your browser and try again. No account was created.');
                 }
+                // The challenge must exist before Supabase issues its signup OTP.
+                await issueChurchRegistrationOtpChallenge(client, email);
                 const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                 const { data, error } = await client.auth.signUp({
                     email,
@@ -1584,7 +1611,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (error) {
                     const message = String(error.message || '').toLowerCase();
                     if (message.includes('rate limit')) throw new Error('Too many sign-up attempts. Please wait a few minutes before trying again. Your church details are saved.');
-                    if (message.includes('already registered') || message.includes('already been registered')) throw new Error('An account may already exist for this email. Sign in with that email to resume the saved church application.');
+                    if (message.includes('already registered') || message.includes('already been registered')) {
+                        await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
+                        return;
+                    }
                     throw error;
                 }
                 if (!data?.user) throw new Error('Supabase did not return an administrator account. Please try again.');
@@ -1594,7 +1624,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 // this email already belongs to an Auth account; never continue as
                 // if a second account had been created.
                 if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-                    await requestChurchApplicationOtp(client, email);
+                    await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
                     return;
                 }
 
@@ -1612,7 +1642,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 await client.auth.signOut({ scope: 'local' });
                 currentUser = null;
                 session = null;
-                await requestChurchApplicationOtp(client, email);
+                await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
                 return;
             }
 
