@@ -1,6 +1,6 @@
 # BelieversMeet Release Readiness Register
 
-## 0. Current Staging security, product and deployment update — 16 December 2026
+## 0. Current Staging security, product and deployment update — 16 December 2026 (refreshed after integrated Preview)
 
 This section supersedes older status statements below wherever they differ. It separates repository source, applied Staging objects, READY Preview source and unfinished manual acceptance.
 
@@ -8,22 +8,24 @@ This section supersedes older status statements below wherever they differ. It s
 |---|---|
 | Staging project | BelieversMeet-Staging: `namosoubpvwbspuczzqj` |
 | Member signup Edge Function | Version **13** deployed; preflight-only, no Auth user creation or `email_confirm: true` |
-| Member OTP browser UI | OTP-first source is on PR #46 review branch; READY Preview is older than latest branch source, so real inbox/browser acceptance must use a fresh exact-SHA Preview |
+| Member OTP browser UI | OTP-first source is in PR #46 integrated candidate. Exact-source Preview `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` is READY at SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`; real inbox/browser acceptance remains open |
 | Church Admin OTP server guard | Migrations `20261216101942` and `20261216170039` are applied to BelieversMeet-Staging. Live SQL verification confirms RLS enabled, zero policies/direct API-role table grants, service-role-only issuer EXECUTE and no direct API-role execution of the private guard. Disposable PostgreSQL 17 runtime suite passed; live browser/inbox acceptance remains open |
-| Church Admin OTP browser UI | PR #46 resets prior-session OTP state and calls the Staging/Preview-only challenge Edge Function before signup/sign-in/resend; source and SQL runtime checks pass, but current-head Preview and actual inbox/browser acceptance remain open |
+| Church Admin OTP browser UI | PR #46 resets prior-session OTP state and invokes the deployed challenge Edge Function before signup/sign-in/resend. Exact-head Preview is READY; actual inbox/browser acceptance remains open |
 | Church Admin challenge Edge Function | `church-registration-otp-challenge` deployed to BelieversMeet-Staging, ACTIVE version 1, `verify_jwt = false`; browser/inbox acceptance remains open |\n| Email templates | Confirm sign-up OTP template and custom SMTP are reported configured; existing-account **Magic link or OTP** template still needs final confirmation and real send test |
 | PR #46 | Open, draft, unmerged; target `staging` |
-| PR #46 head at the time of this register update | `e16d100a94d8a15001d9af0c704f26256fe58b1d` (last code-bearing head before the documentation/queue sync; automation reads the live head) |
-| Latest Church Admin OTP application-code commit | Challenge migration `20261216120442`, Edge Function `church-registration-otp-challenge`, whole-second precision fix, Staging/Preview-only origin allowlist, and PostgreSQL 17 runtime suite are in PR #46; source commit `e16d100a94d8a15001d9af0c704f26256fe58b1d` |
-| Latest READY Preview found for PR #46 branch | Deployment `dpl_28CKWZspwVEiToSadmptpFuiSeWp` — `https://believersmeet-iu6s6gnqb-adoniakasango-3522s-projects.vercel.app`, commit `35eb036ef04888af774cb805967088794ca0bc2d`; it predates latest current source and must not be used for acceptance |
-| PR #46 exact-head deployment | No deployment found for exact current source at the last Vercel check. Recent READY deployments exist for older commits. Request only a normal exact-SHA Preview after all three current-head workflows pass; never reassign the general Staging alias |
-| PR #46 CI | Source commit `e16d100a94d8a15001d9af0c704f26256fe58b1d`: run #194 **82/82** focused, #1029 **290/290** repository-wide, and #11 PostgreSQL 17 challenge runtime PASS. Later documentation-only commits must be rechecked at exact live head before deployment |
-| PR #40 Pesapal source acceptance | Separate review ref `preview/pesapal-payment-hardening-acceptance-20261216`; code/test head `9d8da6fdcab4bb70a553a9505828fcd02b28aca0`; run #967: **304 passed, 0 failed, 0 skipped** |
+| PR #46 current integrated head | `1a916f6d61698e6ecd9d281e96d2013b91035fa6` (Chat/Profile/Super Admin, registration-bound OTP and selected Pesapal integration; open/draft, unmerged) |
+| Latest Church Admin OTP application-code state | Migration `20261216170039` applied to BelieversMeet-Staging; `church-registration-otp-challenge` ACTIVE v1; table privacy and issuer privileges verified live. Exact-head PostgreSQL 17 runtime CI passed on PR #46 SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6` |
+| Latest READY Preview for PR #46 branch | Deployment `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` — `https://believersmeet-c7et8ntyr-adoniakasango-3522s-projects.vercel.app`, exact SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`; stable branch Preview alias now resolves to this deployment with the branch-scoped Pesapal callback/IPN and Preview event-ticket flags |
+| PR #46 exact-head deployment | READY: `dpl_G5t1hp4buXighFuHGfdsghSKHdGC`. The deployment is a normal Preview (target null) and uses the branch's stable Preview alias. The general Staging alias remains unchanged and is not the canonical candidate yet |
+| PR #46 CI | On exact integrated SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`, all three PR workflows passed: `Chat, Profile and Super Admin regression checks`, `javascript-syntax` (including `node --test tests/*.test.cjs`), and `church-registration-otp-runtime` using PostgreSQL 17 |
+| Pesapal integration source acceptance | Selected donation idempotency, donation/event-ticket checkout timeouts, status handling and capability gate are now included in PR #46. Separate hardening ref run #967 previously passed **304/304** tests; the integrated PR #46 exact-head suite also passed. Full browser/Sandbox payment lifecycle remains open. |
 | PR #40 Preview | READY Preview exists at https://believersmeet-d7m0zxfi1-adoniakasango-3522s-projects.vercel.app for older commit `d297f91c9378b03e0c4796a7611aa10ff8e5b05e`; later donation-verification/settings timeout changes are not deployed there |
 | PR #36 Accounting source/database audit | Staging role/RLS/grants and workflow definitions checked read-only; run #968: **383 passed, 0 failed, 0 skipped** |
 | PR #36 browser Preview | Its `work/*` deployment is CANCELED by the Vercel Ignored Build Step; no Accountant or Financial Viewer Staging test assignment exists |
 | Chat/Profile/Super Admin Staging migrations | All **19** migration versions in the current PR #46 chat/profile/governance list are present in the Staging ledger |
 | Chat Storage | `chat-voice-messages` and `chat-attachments` buckets exist and are private; 8 MiB voice and 15 MiB attachment limits, with authenticated participant/group-scoped Storage policies |
+| General Staging alias | Still unchanged; it resolves to older source SHA `f5731ad958f23727101d179f632b23f75ecd0eff`. The integrated PR #46 Preview is separate and not yet the general Staging release |
+| Vercel capacity | Fresh exact-SHA deployment requests are accepted; the integrated PR #46 Preview is READY |
 | Production | No Production database, Auth, Edge Function, Vercel deployment, environment variable or user-data changes were made |
 
 ### Current workstream acceptance status
@@ -36,13 +38,13 @@ This section supersedes older status statements below wherever they differ. It s
 - PostgreSQL 17 runtime CI passed on source commit `e16d100a94d8a15001d9af0c704f26256fe58b1d`: prior OTP rejected; valid current OTP accepted and consumed; replay rejected; wrong-email challenge rejected; expiry and per-email/per-IP rate limits enforced; private-table privileges and service-role-only issuer grants verified.
 - The migration and Edge Function are now applied/deployed to BelieversMeet-Staging. No Production Auth/schema/function changes were made. Real inbox and browser acceptance remain outstanding.
 - Source commit CI also passed #194 (**82/82** focused tests) and #1029 (**290/290** repository-wide checks). A later review-only origin allowlist restriction and workflow trigger update require exact-head checks before auto-deployment.
-- Still open: current-head exact-SHA Preview; deliberate Staging migration and Edge Function rollout; both Auth email templates and real email/logo delivery; clean/already-authenticated browser cases, including prior-session OTP, wrong/expired/resend/replay rejection.
+- Still open: both Auth email templates and real email/logo delivery; clean/already-authenticated browser cases, including prior-session OTP, wrong/expired/resend/replay rejection. The migration and Edge Function have been applied only to BelieversMeet-Staging; Production is untouched.
 
 **P0.2 — Pesapal, Giving and payment integrity**
 - Donation checkout idempotency migration `20261215094919` is recorded as applied to Staging; it was not replayed.
-- The separate payment-hardening acceptance ref adds bounded Pesapal requests to donation checkout, donation verification, merchant settings, event-ticket checkout/verification and shared IPN. The timer remains active through response-body reading. Pending/invalid states and ambiguous post-submission idempotency semantics are preserved.
+- The integrated PR #46 source includes bounded Pesapal requests to donation checkout, donation verification, merchant settings, event-ticket checkout and shared IPN. The timer remains active through response-body reading. Pending/invalid states and ambiguous post-submission idempotency semantics are preserved. Branch-scoped Preview IPN/donation/event callback URLs and Preview event-ticket flags are configured for the integrated PR #46 alias.
 - CI run #967 passed 304 tests. The READY Preview for this workstream is behind the code/test head, so later donation verification and merchant-settings timeout changes have no matching deployment yet.
-- Still open: current-head Preview and authorised Pesapal Sandbox lifecycle acceptance for pending, completed, failed, reversed, duplicate IPN, timeout/retry and invalid/review cases. No real charge was made.
+- Still open: authorised Pesapal Sandbox lifecycle acceptance for pending, completed, failed, reversed, duplicate IPN, timeout/retry and invalid/review cases. The integrated Preview is READY, but browser fetch via the available inspection channel was not available. No real charge was made.
 
 **P0.3 — Accounting and Budgeting role acceptance**
 - Staging contains six roles with expected permission counts: Finance Administrator 45, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22, Financial Viewer 15.

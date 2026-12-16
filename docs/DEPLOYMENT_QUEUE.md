@@ -1,6 +1,6 @@
 # BelieversMeet Deployment Queue
 
-**Updated:** 16 December 2026 (Africa/Kampala)
+**Updated:** 16 December 2026 (Africa/Kampala) — integrated source Preview READY; OTP rollout verified; browser/Sandbox acceptance open
 **Repository:** `adon-cyber/believersmeet-app`
 **Purpose:** Maintain an exact release and deployment record. This queue does not itself authorise merging, database rollout, alias reassignment or Production release.
 
@@ -15,17 +15,34 @@
 7. **Production remains separate.** Production resources, configuration, aliases and deployments are out of scope for this queue.
 
 
-## 2. Current Vercel blocker
+## 2. Vercel capacity and current deployment state
 
-The Vercel project `believersmeet-app` (project ID `prj_3To323LfYDXJHcdh5IUbcuSlo0PM`) rejected a fresh deployment request with HTTP 402, resource `api-deployments-free-per-day`, reporting more than 100 deployments and a 24-hour retry window. Do not bypass the quota, change billing, alter ignored-build rules or repeatedly submit deployment requests while the limit remains active.
+Vercel is accepting deployments again. A normal Preview for the current integrated PR #46 exact SHA is READY:
 
-The familiar general Staging alias currently resolves to deployment `dpl_2k2uiru1cpcsLQFGEcZvY6buLvBY` (URL `believersmeet-pk9o1t851-adoniakasango-3522s-projects.vercel.app`), whose source is commit `f5731ad958f23727101d179f632b23f75ecd0eff` on branch `preview/chat-profile-superadmin-integration-20261216`—not the `staging` branch and not the integrated release candidate. The branch-scoped Pesapal IPN/callback configuration recorded for `staging` does not automatically apply to this older Preview-branch deployment. Keep the general alias unchanged until the integrated `staging` source and its payment configuration are ready.
+- Deployment: `dpl_G5t1hp4buXighFuHGfdsghSKHdGC`
+- URL: `https://believersmeet-c7et8ntyr-adoniakasango-3522s-projects.vercel.app`
+- Stable branch Preview alias: `believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app`
+- Branch: `preview/chat-profile-superadmin-integration-20261216`
+- Exact source SHA: `1a916f6d61698e6ecd9d281e96d2013b91035fa6`
+- State: **READY** (target null / normal Preview)
+
+The three required PR #46 workflows all completed successfully on that exact SHA: Chat/Profile/Super Admin regression, Staging JavaScript/payment regression, and PostgreSQL 17 Church Admin OTP challenge runtime tests.
+
+The branch-scoped Preview configuration now contains:
+- `PESAPAL_IPN_URL` on the stable branch Preview alias `/api/pesapal-ipn`;
+- `PESAPAL_CALLBACK_URL` on the same alias `/giving.html`;
+- `PESAPAL_EVENT_CALLBACK_URL` on the same alias `/event-payment-success.html`;
+- Preview-only `EVENT_TICKET_CHECKOUT_ENABLED=true` and `EVENT_TICKET_ACCOUNTING_READY=true`.
+
+The payment credentials and `PESAPAL_ENV` remain existing Vercel secrets, not copied into this document. The variable inventory confirms those keys exist for Preview, but secret values are not read or printed. Verify the merchant is Sandbox before testing.
+
+The general Staging alias remains unchanged and still resolves to deployment `dpl_2k2uiru1cpcsLQFGEcZvY6buLvBY`, source SHA `f5731ad958f23727101d179f632b23f75ecd0eff`. The Staging branch also has a newer separate READY build at SHA `c56312f9340277c75a2ca2aa6114f67e72340f8e`, but it does not contain this integrated PR #46 head. Do not update the general alias until the integrated release candidate and its manual acceptance gates are complete.
 
 ## 3. Active review candidates
 
 | PR | Workstream | Current branch / head | Base | Latest verified checks | Queue decision |
 |---|---|---|---|---|---|
-| #46 | Integrated Chat/Profile/Super Admin, Church Admin OTP and Pesapal donation/event-ticket hardening | `preview/chat-profile-superadmin-integration-20261216` / live PR head must be read at run time | `staging` | OTP migration `20261216170039` applied and challenge Edge Function v1 ACTIVE on Staging; Pesapal donation idempotency, payment timeouts/status handling and event-ticket capability gate are being integrated. Exact-head CI must rerun after this source integration. | Integrated release candidate only. **Not yet the general link.** Do not promote until exact-SHA CI, Preview browser tests, Pesapal Sandbox lifecycle tests and environment scopes are verified. Volunteer/invitation migrations are deliberately excluded. |
+| #46 | Integrated Chat/Profile/Super Admin, Church Admin OTP and Pesapal donation/event-ticket hardening | `preview/chat-profile-superadmin-integration-20261216` / `1a916f6d61698e6ecd9d281e96d2013b91035fa6` | `staging` | **All 3 required workflows passed on exact SHA**: focused Chat/Profile/Super Admin regression, full JavaScript/payment Node tests, and PostgreSQL 17 OTP challenge runtime. Preview `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` is READY. OTP migration `20261216170039` and challenge Edge Function v1 are live on Staging. Branch-scoped Pesapal callbacks/IPN and Preview-only event-ticket flags are set. | Integrated release candidate. Browser/email/OTP and Pesapal Sandbox lifecycle acceptance remain open. **Not yet the general link.** Volunteer/invitation migrations are deliberately excluded. |
 | #36 | Accounting permissions/workflow acceptance audit plus live role-change refresh | `work/accounting-permissions-acceptance-audit-20261214` / `a7d7df288e6e6215a5a3f323d9cbd447b7a0e669` | `work/accounting-multicurrency-source-recovery-20261214` | Run #1018: **384/384** tests, zero failures, on exact head | Remains in Accounting stack (#34 → #35 → #36). New source-only migration `20261216153000_accounting_financial_role_realtime_refresh.sql` privately notifies the affected member on role grant/revoke and reloads Accounting permissions. Migration is **not applied to Staging**. No automatic deployment; six-role/two-account browser acceptance and stack integration remain manual. |
 | #38 | Church event invitation inbox and timezone-aware volunteers | `work/church-invitations-volunteer-20261215` / `9b7ca97f6894dc8db52ae3b2e11662ddbd664f5c` | `staging-preview/pesapal-idempotency-e2e-20261215` | Run #891: **324/324** tests passed on this head | Dedicated branch `preview/event-invitations-volunteer-acceptance-20261216` exists for a controlled **visual/page-load-only** Preview when capacity allows. Candidate invitation/timezone/volunteer schema is absent from shared Staging; volunteer writes remain feature-gated. Never perform invitation, timezone or volunteer functional writes against shared Staging. Manual deployment/acceptance only. |
 | #40 | Event-ticket Pesapal request timeouts | `work/pesapal-event-ticket-network-timeouts-20261215` / `fc69e5f65fa5cc2243e2cc9e3f3c7a2fea25466e` | `staging-preview/pesapal-idempotency-e2e-20261215` | Run #1004: **300/300** tests passed on exact head; workflow triggers cover staging-preview/preview PR bases | Manual acceptance workstream. Integrate its accepted changes, together with the existing donation/event-ticket Pesapal checkout, verification and IPN work, into the single integrated Staging candidate. Do not publish this branch as the canonical general link. |
