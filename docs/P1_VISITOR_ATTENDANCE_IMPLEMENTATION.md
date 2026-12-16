@@ -64,7 +64,7 @@ These workflows prove that consent, church routing, assigned access and follow-u
 ### Visitor permission model proposed for P1 design
 
 - Anonymous intake: a small, rate-limited server endpoint for one approved church; no direct anonymous table SELECT or INSERT/UPDATE/DELETE grants. It validates church approval, consent and input bounds, and writes through a trusted server-side path.
-- Church Admin: may manage visitor records and assignments only inside the administrator's own approved church, using the existing server-side church-management authority.
+- Church Admin: may manage visitor records and assignments only inside the administrator's own approved church, using a dedicated visitor-specific helper that explicitly requires the same-church active `church_admin` profile. Do not call `can_manage_church_content()` by itself: its live definition also grants a Super Admin shortcut, which is intentionally excluded from routine visitor PII access.
 - Assigned follow-up worker: an active, unblocked profile linked to the same approved church receives access only to the visitor record(s) specifically assigned to them. Assignment is an explicit, audited delegation, not a blanket read permission. Removing the assignment, blocking the user or ending church membership removes that access.
 - Unassigned members and members of other churches: no visitor contact or follow-up access.
 - Super Admin: no routine visitor PII browsing by default.
