@@ -8,6 +8,37 @@ CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
 CREATE TABLE private.platform_admins (user_id uuid PRIMARY KEY);
+CREATE SCHEMA cron;
+CREATE TABLE cron.job (
+    jobid bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    jobname text,
+    schedule text NOT NULL,
+    command text NOT NULL,
+    active boolean NOT NULL DEFAULT true,
+    username name NOT NULL DEFAULT CURRENT_USER
+);
+CREATE FUNCTION cron.unschedule(p_job_name text)
+RETURNS boolean
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+    DELETE FROM cron.job WHERE jobname = p_job_name;
+    RETURN FOUND;
+END;
+$function$;
+CREATE FUNCTION cron.schedule(p_job_name text, p_schedule text, p_command text)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_job_id bigint;
+BEGIN
+    INSERT INTO cron.job(jobname, schedule, command)
+    VALUES (p_job_name, p_schedule, p_command)
+    RETURNING jobid INTO v_job_id;
+    RETURN v_job_id;
+END;
+$function$;
+
 
 CREATE TABLE auth.users (
     id uuid PRIMARY KEY,
@@ -85,6 +116,29 @@ $function$;
 
 -- Apply the exact candidate migration.
 \i supabase/migrations/20261216190000_church_visitor_management_foundation.sql
+
+-- The migration installs the named daily job and performs an initial retention sweep.
+DO $test$
+DECLARE
+    v_job cron.job%ROWTYPE;
+    v_last_run timestamptz;
+BEGIN
+    SELECT * INTO v_job FROM cron.job
+     WHERE jobname = 'believersmeet-church-visitor-retention';
+    IF NOT FOUND OR v_job.schedule <> '15 23 * * *'
+       OR v_job.command <> 'SELECT public.run_church_visitor_retention();'
+       OR v_job.username <> 'postgres' OR v_job.active IS NOT TRUE THEN
+        RAISE EXCEPTION 'Visitor retention cron job was not registered as 23:15 GMT under postgres.';
+    END IF;
+
+    SELECT last_success_at INTO v_last_run
+      FROM private.church_visitor_retention_control
+     WHERE singleton_id IS TRUE;
+    IF v_last_run IS NULL OR v_last_run < pg_catalog.clock_timestamp() - INTERVAL '5 minutes' THEN
+        RAISE EXCEPTION 'The initial visitor retention sweep did not set a fresh heartbeat.';
+    END IF;
+END;
+$test$;
 
 -- Runtime fixtures: two approved churches, two administrators, one worker and one platform admin.
 INSERT INTO public.churches (id, name, status) VALUES
@@ -225,7 +279,78 @@ END;
 $test$;
 RESET ROLE;
 
--- Configure explicit consent wording and retention as the same-church Church Admin.
+-- Save the church's approved consent wording and retention period while keeping public intake disabled.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+SELECT public.configure_church_visitor_intake(
+    false,
+    'welcome-v1',
+    'By requesting a church welcome, I agree that Church Alpha may use my chosen contact details to contact me about my visit and ways to connect with this church. This is optional.',
+    30
+);
+RESET ROLE;
+
+-- A stale retention heartbeat blocks opt-in and public intake.
+UPDATE private.church_visitor_retention_control
+   SET last_success_at = pg_catalog.clock_timestamp() - INTERVAL '48 hours'
+ WHERE singleton_id IS TRUE;
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM public.configure_church_visitor_intake(
+            true,
+            'welcome-v1',
+            'By requesting a church welcome, I agree that Church Alpha may use my chosen contact details to contact me about my visit and ways to connect with this church. This is optional.',
+            30
+        );
+        RAISE EXCEPTION 'Public intake was enabled with a stale retention heartbeat';
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
+
+SET ROLE anon;
+DO $test$
+BEGIN
+    IF public.get_public_church_visitor_intake_config(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    ) IS NOT NULL THEN
+        RAISE EXCEPTION 'A stale retention heartbeat must hide public visitor intake';
+    END IF;
+END;
+$test$;
+RESET ROLE;
+
+SET ROLE service_role;
+DO $test$
+BEGIN
+    BEGIN
+        PERFORM public.submit_church_visitor_intake(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'Paused Visitor',
+            'paused@example.test',
+            NULL,
+            'email',
+            'church_qr',
+            'welcome-v1',
+            true,
+            NULL,
+            pg_catalog.repeat('b', 64),
+            '11111111-1111-4111-8111-111111111110'
+        );
+        RAISE EXCEPTION 'Public visitor intake was accepted with a stale retention heartbeat';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$test$;
+RESET ROLE;
+
+-- The scheduled-job function is owned by postgres; invoke it as the owner to simulate a cron execution.
+SELECT public.run_church_visitor_retention();
+
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 SELECT public.configure_church_visitor_intake(
