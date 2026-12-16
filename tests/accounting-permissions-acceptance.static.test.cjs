@@ -348,6 +348,12 @@ test('financial role grants and revocations notify the affected user and refresh
     assert.match(migration, /NEW\.revoked_by/);
     assert.match(migration, /'financial_role'/);
     assert.match(migration, /supabase_realtime/);
+    assert.match(migration, /relation\.relrowsecurity IS TRUE/);
+    assert.match(migration, /notifications_select_own/);
+    assert.match(migration, /policy\.qual ILIKE '%user_id%'/);
+    assert.match(migration, /policy\.qual ILIKE '%auth\.uid%'/);
+    assert.match(migration, /policy\.cmd = 'INSERT'/);
+    assert.match(migration, /'authenticated' = ANY\(policy\.roles\)/);
     assert.match(migration, /REVOKE ALL ON FUNCTION public\.notify_church_financial_role_change\(\)/);
 
     const dashboard = read('js/accounting.js');
