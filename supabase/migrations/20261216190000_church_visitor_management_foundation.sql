@@ -528,6 +528,93 @@ REVOKE ALL ON FUNCTION public.get_church_visitor_intake_settings()
 GRANT EXECUTE ON FUNCTION public.get_church_visitor_intake_settings()
     TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.get_public_church_visitor_intake_config(p_church_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_result jsonb;
+BEGIN
+    IF p_church_id IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT pg_catalog.jsonb_build_object(
+        'church_id', c.id,
+        'church_name', c.name,
+        'consent_version', s.consent_version,
+        'consent_text', s.consent_text
+    )
+      INTO v_result
+      FROM public.churches c
+      JOIN private.church_visitor_intake_settings s
+        ON s.church_id = c.id
+     WHERE c.id = p_church_id
+       AND c.status = 'approved'
+       AND s.intake_enabled IS TRUE
+       AND private.church_has_subscription_entitlement(
+            c.id, pg_catalog.statement_timestamp()
+       );
+
+    RETURN v_result;
+END;
+$function$;
+ALTER FUNCTION public.get_public_church_visitor_intake_config(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_public_church_visitor_intake_config(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_public_church_visitor_intake_config(uuid)
+    TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_church_visitor_followup_workers()
+RETURNS TABLE (
+    profile_id uuid,
+    display_name text,
+    role text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_church_id uuid;
+BEGIN
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles p
+     WHERE p.id = auth.uid()
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF v_church_id IS NULL OR NOT private.can_manage_church_visitors(v_church_id) THEN
+        RAISE EXCEPTION 'Only an active Church Admin may view eligible visitor follow-up workers.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                    NULLIF(pg_catalog.btrim(p.full_name), ''),
+                    'Church member')::text,
+           p.role::text
+      FROM public.profiles p
+     WHERE p.church_id = v_church_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+     ORDER BY COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                       NULLIF(pg_catalog.btrim(p.full_name), ''),
+                       'Church member'),
+              p.id;
+END;
+$function$;
+ALTER FUNCTION public.get_church_visitor_followup_workers() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_church_visitor_followup_workers()
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_church_visitor_followup_workers()
+    TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_church_visitor(
     p_display_name text,
     p_email text,
