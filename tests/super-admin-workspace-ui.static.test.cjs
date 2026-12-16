@@ -8,48 +8,41 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
-test('Super Admin page uses the shared workspace navigation only once', () => {
+test('Super Admin page uses its dedicated platform administration navigation, not the generic workspace bar', () => {
     const html = read('super-admin.html');
-    assert.equal((html.match(/id="navbar"/g) || []).length, 1);
-    assert.equal((html.match(/js\/workspace-nav\.js/g) || []).length, 1);
-    assert.doesNotMatch(html, /aria-label="Super Admin navigation"/);
-    assert.doesNotMatch(html, /<nav class="bg-blue-600 sticky/);
-    assert.match(html, /css\/super-admin-console\.css/);
-    assert.match(html, /<title>Super Admin Control Center \| BelieversMeet<\/title>/);
+    assert.equal((html.match(/aria-label="Super Admin navigation"/g) || []).length, 1);
+    assert.doesNotMatch(html, /js\\/workspace-nav\\.js/);
+    assert.doesNotMatch(html, /id="navbar"/);
+    assert.match(html, /class="bm-super-admin-topbar"/);
+    assert.match(html, /class="bm-super-admin-primary-nav"/);
+    assert.match(html, /id="super-admin-nav-link"[^>]*href="#super-admin-heading"/);
+    assert.match(html, /id="super-admin-logout-button"[^>]*onclick="logoutSuperAdmin\\(event\\)"/);
+    assert.match(html, /css\\/super-admin-console\\.css\\?v=20261216-super-admin-nav-reports-v2/);
+    assert.match(html, /<title>Super Admin Control Center \\| BelieversMeet<\\/title>/);
 });
 
-test('Super Admin management panels are navigated from the shared sidebar, not a second hero nav', () => {
+test('Super Admin Administration dropdown links to every governance and reporting workspace', () => {
     const html = read('super-admin.html');
-    const nav = read('js/workspace-nav.js');
-    const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
-    const heroStart = html.indexOf('<section class="bm-super-admin-hero"');
-    const heroEnd = html.indexOf('</section>', heroStart);
-    assert.ok(heroStart >= 0 && heroEnd > heroStart, 'the Super Admin hero must exist');
-    const hero = html.slice(heroStart, heroEnd);
-    assert.doesNotMatch(hero, /<a\b/, 'the hero must not introduce another navigation row');
-    assert.doesNotMatch(html, /bm-super-admin-shortcuts/);
-    assert.equal([...ids].length, [...html.matchAll(/\bid="([^"]+)"/g)].length, 'HTML IDs must be unique');
-    for (const id of [
+    const ids = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]));
+    const menuStart = html.indexOf('<div class="bm-super-admin-nav-menu">');
+    const menuEnd = html.indexOf('</div>', menuStart);
+    assert.ok(menuStart >= 0 && menuEnd > menuStart, 'the platform Administration dropdown must exist');
+    const menu = html.slice(menuStart, menuEnd);
+    const sectionIds = [
         'super-admin-billing-section',
         'super-admin-churches-section',
         'super-admin-users-section',
         'super-admin-announcements-section',
-        'super-admin-moderation-section'
-    ]) {
-        assert.ok(ids.has(id), `management section ${id} must exist`);
-        const sectionKey = id.replace('super-admin-', '').replace('-section', '');
-        assert.ok(nav.includes(`super-admin.html#${id}`), `shared sidebar must link to ${sectionKey}`);
+        'terms-violation-reports-section',
+        'super-admin-moderation-section',
+        'signup-attribution-section',
+        'super-admin-audit-section'
+    ];
+    for (const id of sectionIds) {
+        assert.ok(ids.has(id), 'missing Super Admin section: ' + id);
+        assert.ok(menu.includes('href="#' + id + '"'), 'Administration dropdown must link to ' + id);
     }
-});
-
-test('Platform-only management links live in the shared workspace sidebar', () => {
-    const nav = read('js/workspace-nav.js');
-    assert.match(nav, /if \(isPlatformAdmin\) \{\s*sections\.push\(\{\s*label: 'Platform Administration'/);
-    for (const id of ['billing', 'churches', 'users', 'announcements', 'moderation']) {
-        assert.ok(nav.includes(`super-admin.html#super-admin-${id}-section`), `sidebar must link to ${id}`);
-    }
-    assert.doesNotMatch(nav, /label: 'Super Admin', icon: 'fa-shield-halved'/, 'the old one-link Administration entry is replaced by the platform section');
-    assert.match(nav, /window\.addEventListener\('hashchange', updateCurrentWorkspaceLink\)/, 'the selected section remains highlighted after an in-page jump');
+    assert.equal([...ids].length, [...html.matchAll(/\\bid="([^"]+)"/g)].length, 'HTML IDs must be unique');
 });
 
 test('Super Admin access badge reflects the database allowlist check instead of claiming verification up front', () => {
@@ -78,7 +71,7 @@ test('Super Admin user actions reflect server-side protections and supported rol
     assert.match(js, /Retry loading users/);
 });
 
-test('Super Admin console styles adapt the hero, section shortcuts and overview cards to mobile', () => {
+test('Super Admin console styles cover the dedicated navigation, legal links and responsive violation report cards', () => {
     const css = read('css/super-admin-console.css');
     assert.match(css, /\.bm-super-admin-hero/);
     assert.match(css, /\.bm-super-admin-stat-grid/);
