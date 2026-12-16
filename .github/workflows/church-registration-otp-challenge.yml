@@ -5,21 +5,9 @@ on:
     branches:
       - staging
       - 'preview/**'
-    paths:
-      - 'supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql'
-      - 'tests/church-registration-otp-challenge.runtime.sql'
-      - 'tests/church-admin-email-verification.static.test.cjs'
-      - 'supabase/functions/church-registration-otp-challenge/index.ts'
-      - '.github/workflows/church-registration-otp-challenge.yml'
   pull_request:
     branches:
       - staging
-    paths:
-      - 'supabase/migrations/20261216120442_bind_church_application_otp_to_registration_challenge.sql'
-      - 'tests/church-registration-otp-challenge.runtime.sql'
-      - 'tests/church-admin-email-verification.static.test.cjs'
-      - 'supabase/functions/church-registration-otp-challenge/index.ts'
-      - '.github/workflows/church-registration-otp-challenge.yml'
 
 permissions:
   contents: read
