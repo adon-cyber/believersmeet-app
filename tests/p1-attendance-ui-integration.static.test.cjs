@@ -102,7 +102,7 @@ test('visitor CRM model is consent-based, private and separate from existing pas
     assert.ok(visitorModel.includes('private.church_visitor_audit_log'));
     assert.ok(visitorModel.includes('Only create an identifiable visitor profile after affirmative follow-up consent.'));
     assert.ok(visitorModel.includes('No public read access and no direct'));
-    assert.ok(visitorModel.includes('Assigned-worker access is a new visitor-specific authorization check.'));
+    assert.ok(visitorModel.includes('Assigned-worker access remains a separate visitor-specific check.'));
     assert.ok(visitorModel.includes('must **not** be called alone to authorise access to visitor contact details'));
     assert.ok(visitorModel.includes("`profiles.role = 'church_admin'` (no `is_super_admin()` alternative)"));
     assert.ok(visitorModel.includes('This intentionally keeps platform governance separate from church visitor-contact administration.'));
