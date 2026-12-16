@@ -1,17 +1,17 @@
 # BelieversMeet Deployment Queue
 
-**Updated:** 16 December 2026 (Africa/Kampala) — integrated source Preview READY; OTP rollout verified; browser/Sandbox acceptance open
+**Updated:** 16 December 2026 (Africa/Kampala) — Giving History member-read RLS repair applied to Staging; integrated Preview update pending exact-SHA CI/deployment
 **Repository:** `adon-cyber/believersmeet-app`
 **Purpose:** Maintain an exact release and deployment record. This queue does not itself authorise merging, database rollout, alias reassignment or Production release.
 
 ## 1. Deployment policy
 
-1. **One general Staging link for the integrated product.** The user explicitly requested on 16 December 2026 that the next shared link be the familiar general Staging URL with the integrated application and Pesapal—not a collection of partial feature-branch URLs. Individual Preview links may be used for internal workstream review only; they must never be presented as the canonical all-features link.
-2. **Exact SHA only.** Before any deployment, read the current source branch and exact SHA and verify the required GitHub Actions checks passed for that same SHA.
-3. **No partial release promotion.** Do not point the general Staging alias at PR #46 alone, a payment-only branch, or any other incomplete workstream. Wait for one integrated release candidate on `staging` containing the approved combined scope, especially the Chat/Profile/Super Admin/OTP work and the complete Pesapal donation and event-ticket payment work.
-4. **No automatic alias changes.** The general Staging alias is updated only as a deliberate release action after the integrated candidate, payment configuration and acceptance gates are verified. No individual Preview is promoted automatically.
-5. **No backend rollout by deployment automation.** Do not apply Supabase migrations, deploy Edge Functions, change Auth/Storage settings, feature flags, environment variables or payment configuration. Do not run test writes against shared Staging.
-6. **Keep known blockers visible.** A green CI result does not mean browser acceptance, payment Sandbox acceptance, database rollout readiness or release approval.
+1. **One general shared Preview link.** The user wants the familiar general Preview URL to remain the single place for reviewing the integrated BelieversMeet application. Do not substitute branch-specific deployment URLs as the canonical link.
+2. **Exact SHA only.** Before each source update is published, verify the branch, exact commit SHA and required GitHub Actions results for that same SHA.
+3. **Publish each authorised integrated update.** After exact-SHA checks pass and Vercel reports a normal Preview deployment as READY, deliberately reassign the general Preview alias to that deployment. This is the user's requested incremental Preview workflow; it does not mean that the review branch has merged into Git `staging`.
+4. **No automatic alias changes.** The deployment monitor may report readiness, but only an explicitly authorised release action changes the general Preview alias. No Preview is promoted to Production.
+5. **Controlled backend rollout.** Apply only explicitly reviewed Staging migrations and Edge Function updates, record the exact ledger version and verify RLS/grants. Do not use deployment automation to change backend state or run payment test writes against shared Staging.
+6. **Keep known blockers visible.** Passing CI and a READY Preview do not prove browser acceptance, provider Sandbox lifecycle acceptance or Production release approval.
 7. **Production remains separate.** Production resources, configuration, aliases and deployments are out of scope for this queue.
 
 
@@ -38,6 +38,14 @@ The payment credentials and `PESAPAL_ENV` remain existing Vercel secrets, not co
 
 The general Staging alias remains unchanged and still resolves to deployment `dpl_2k2uiru1cpcsLQFGEcZvY6buLvBY`, source SHA `f5731ad958f23727101d179f632b23f75ecd0eff`. The Staging branch also has a newer separate READY build at SHA `c56312f9340277c75a2ca2aa6114f67e72340f8e`, but it does not contain this integrated PR #46 head. Do not update the general alias until the integrated release candidate and its manual acceptance gates are complete.
 
+## 2A. Giving History member-read correction — 16 December 2026
+
+**Finding:** `giving-history.html` reads `public.transactions` for the current Auth user using `user_id = state.user.id`. Pesapal checkout was already creating transaction rows through the private idempotent checkout RPC; the Staging RLS policy set contained only `transactions_church_admin_read`, so ordinary members could not read their own rows. Read-only Staging checks found 16 Pesapal transactions (15 linked to member users and one guest row) and zero rows in the legacy `donations` table. An authenticated-role simulation before the repair returned zero visible rows.
+
+**Correction:** Staging migration `20261216172750_giving_history_member_read_policy` adds the SELECT policy `transactions_member_read_own`, with the predicate `user_id = (SELECT auth.uid())`. The existing church-admin SELECT policy is retained. No browser INSERT/UPDATE/DELETE grant is added; guest and other members' transactions remain outside the member's visibility.
+
+**Verification:** after applying the migration, a simulated authenticated non-admin member could read one owned transaction and one row total; the same role still had no INSERT, UPDATE or DELETE privilege. The Staging migration ledger records version `20261216172750`. Source regression and exact-SHA Preview deployment checks follow. A signed-in browser refresh and receipt check remain required.
+
 ## 3. Active review candidates
 
 | PR | Workstream | Current branch / head | Base | Latest verified checks | Queue decision |
@@ -61,14 +69,14 @@ No deployment is authorised by this section. Before a final integrated release i
 - the branch/target-specific Vercel environment-variable inventory and callback/IPN URLs; and
 - the completed Pesapal Sandbox and browser acceptance record.
 
-The monitor may report Vercel quota availability and current integrated-release readiness. It must not create a one-off Preview deployment, assign or change the general Staging alias, merge PRs, modify branches, change environment variables, apply migrations, deploy Edge Functions or touch Production.
+The monitor may report Vercel quota availability and current integrated-release readiness. It must not create a one-off Preview deployment, assign or change the general Preview alias, merge PRs, modify branches, change environment variables, apply migrations, deploy Edge Functions or touch Production. A user-authorised manual release action may create the exact-commit Preview and assign the general alias after CI and READY checks.
 
 The earlier PR #46 Preview error—`PESAPAL_IPN_URL` missing during `giving.html` initialization—was caused by branch-scope mismatch. The integrated Preview branch must receive its own `PESAPAL_IPN_URL`, `PESAPAL_CALLBACK_URL` and `PESAPAL_EVENT_CALLBACK_URL`, all pointing to that branch's stable Preview alias. The final general Staging branch continues to use its existing Staging-scoped values. Do not expose Pesapal secret values or copy callback URLs between different deployment origins.
 
 
 ## 5. General Staging release gate
 
-The general Staging URL remains the single canonical shared link. It may be updated only once, after the complete integrated candidate is ready—not after a single PR Preview. It may be updated only after:
+The general Preview URL is the canonical shared review link and may be reassigned after each user-authorised integrated source update once exact-SHA CI passes and a normal Preview deployment is READY. This incremental Preview update is separate from merging the review branch into Git `staging` and separate from any Production release. The Git `staging` merge and Production release still require their own release gates. The Preview alias is never a substitute for:
 
 1. The agreed application workstreams are deliberately integrated into the `staging` branch in dependency order. This must include the current Chat/Profile/Super Admin/OTP package and the full Pesapal donation and event-ticket checkout, verification, IPN, idempotency and timeout work (including PR #40 or its accepted successor). Other dependent workstreams are included when they are part of the signed-off release scope.
 2. CI passes on the final integrated `staging` SHA.
