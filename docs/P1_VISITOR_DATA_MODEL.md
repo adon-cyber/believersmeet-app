@@ -175,8 +175,12 @@ Do not use the financial role/permission catalogue for non-financial visitor acc
 
 ## 6. Retention, withdrawal and sensitive-data safeguards
 
-- The church's retention period must be explicitly approved before public intake is enabled. This design does not invent a number of days or years.
-- A visitor can withdraw follow-up consent. The operational response should stop further contact and initiate deletion or anonymisation of contact data according to the church-approved retention/legal process.
+- The church must explicitly approve a retention period between 30 and 3,650 days before public intake can be enabled. The database does not choose a church's retention period.
+- A PostgreSQL `pg_cron` job named `believersmeet-church-visitor-retention` runs daily at **23:15 GMT / 02:15 Africa/Kampala**. It calls the service-owned retention runner, which anonymises expired contact records, clears operational notes and revokes active assignments.
+- The migration performs one initial retention sweep after registering the daily job. It records a database heartbeat in `private.church_visitor_retention_control`.
+- Public and staff-assisted identifiable intake, and the Church Admin opt-in action, require a successful retention heartbeat within the last **36 hours**. If the scheduled job fails or goes stale, new visitor contact capture is blocked and the public opt-in configuration is hidden. Existing records remain available only through the authorised Church Admin / assigned-worker permissions so administrators can resolve the operational issue.
+- The Church Admin workspace displays the last successful run and the 02:15 Kampala schedule. It must not claim intake is ready when the heartbeat is missing or stale.
+- A visitor can withdraw follow-up consent. The operational response stops further contact, clears contact details, revokes active assignments, and records a non-PII audit event. This happens immediately; it does not wait for the retention job.
 - Keep minimal non-identifying attendance aggregates if appropriate and approved; do not keep contact details in the audit trail.
 - Do not store or expose children's records, counselling notes, pastoral case assessments, prayer content, welfare/benevolence details or medical information in the visitor CRM.
 - Reports must use aggregate counts and appropriate role scope. Exporting names, phone numbers or emails requires a defined business purpose, permission and audit event.
