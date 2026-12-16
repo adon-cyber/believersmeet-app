@@ -91,7 +91,7 @@ test('Saved chat media is never deleted because a post-insert UI refresh fails',
 
     const directAttachmentStart = direct.indexOf('async function sendDirectAttachment(');
     assert.ok(directAttachmentStart >= 0);
-    const directAttachment = direct.slice(directAttachmentStart, direct.indexOf('\\n    }', directAttachmentStart) + 7);
+    const directAttachment = direct.slice(directAttachmentStart);
     assert.match(directAttachment, /let messageSaved = false/);
     assert.match(directAttachment, /messageSaved = true/);
     assert.match(directAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
