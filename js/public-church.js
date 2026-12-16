@@ -265,6 +265,13 @@ function renderChurch(church, givingData = null) {
     document.getElementById('church-name').textContent = churchName;
     document.getElementById('header-church-name').textContent = churchName;
     document.getElementById('church-address').innerHTML = `<i class="fas fa-location-dot mr-2 text-blue-200"></i> ${escapeHTML(address)}`;
+    const welcomeRequestLink = document.getElementById('request-church-welcome-btn');
+    if (welcomeRequestLink) {
+        welcomeRequestLink.href = 'visitor-welcome.html?church_id=' +
+            encodeURIComponent(church.id) + '&source=public_church';
+        welcomeRequestLink.hidden = false;
+        welcomeRequestLink.classList.add('inline-flex');
+    }
 
     const logoEl = document.getElementById('church-logo');
     if (logoEl) {
