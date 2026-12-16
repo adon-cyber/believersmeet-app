@@ -45,7 +45,7 @@ The source-tree audit was performed against integrated review commit `9a7cc2aa28
 
 ### Confirmed P1 gaps
 
-The integrated PR #46 source tree does not include the Attendance page/module, even though the Staging attendance database layer is already applied. The relevant UI files are in PR #32's draft branch and must be recovered and reconciled into this P1 stream. The main product gap is therefore not a new attendance database: it is restoring the missing UI and extending the existing aggregate-only visitor count into a consent-aware, church-scoped visitor register and follow-up journey.
+The integrated PR #46 source tree did not include the Attendance page/module, even though the Staging attendance database layer is already applied. The original UI files were recovered from PR #32's draft branch and are now committed to this P1 branch as `attendance.html` and `js/attendance.js`. The shared active-member workspace navigation now links to Attendance & Check-In, and `system-flow.html` links to the page while explaining that member QR check-in is separate from event ticket admission. The initial recovery slice adds `tests/p1-attendance-ui-integration.static.test.cjs`. It restores the existing UI; it does not claim visitor CRM functionality or browser acceptance. The main product gap remains extending the aggregate-only visitor count into a consent-aware, church-scoped visitor register and follow-up journey.
 
 No visitor-specific table or visitor CRM RPC was found in the focused Staging catalogue. Do not treat the existing connection-request follow-up log or pastoral-care request tables as a visitor CRM without a separate purpose/access review. The profile migration `20260816180000_add_church_visit_columns_to_profiles.sql` adds church service-time and location metadata; it is not a visitor register.
 
@@ -132,7 +132,7 @@ The exact role-to-action mapping must be derived from the current Staging role c
 
 ## 6. Delivery slices
 
-1. **P1-A — Attendance recovery and visitor access contract:** recover the reviewed attendance UI from PR #32 into this branch, restore the authenticated navigation link, add regression tests, and finish visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
+1. **P1-A — Attendance recovery and visitor access contract:** the existing UI recovery slice is committed on this branch, including navigation, How It Works and a focused static regression test. Remaining P1-A work is CI validation and exact-integrated-Preview browser acceptance, plus visitor-specific table/RPC/role/retention discovery. The attendance database foundation already exists in Staging; do not create duplicates.
 2. **P1-B — Visitor data foundation:** design a separate minimal visitor/visit/follow-up model, RLS, constrained RPCs/intake endpoint and SQL runtime tests. Test on an isolated database first; do not alter the existing attendance tables to store visitor PII.
 3. **P1-C — Visitor workspace:** church-scoped visitor list, profile, capture, assignment and follow-up timeline.
 4. **P1-D — Service schedules and sessions:** schedules, timezone-safe session creation and session management.
@@ -163,8 +163,9 @@ Each slice requires focused static/runtime tests, role-based allow/deny tests an
 - Kickoff audit is based on the integrated PR #46 review head listed above.
 - PR #46 is open/draft and targets `staging`; this P1 work is kept on its own branch to avoid silently expanding the integrated P0 change set.
 - The current parent head's three reported CI workflows completed successfully: Staging JavaScript syntax, BelieversMeet Chat/Profile/Super Admin integration, and Church Registration OTP challenge SQL tests.
+- P1 attendance UI recovery is committed on `work/p1-visitor-attendance-20261216` (current documentation/roadmap commit `569b796d51b9011a37768e5551754e11d376fb0f`). The recovered page/client, active-member navigation link, How It Works link and static test are present on this feature branch. The exact-HEAD CI workflow has not yet run because its draft integration PR has not been opened. No fresh Vercel deployment/browser acceptance exists for this P1 commit.
 - P1 has not been merged into the general Preview branch, deployed to Vercel, applied to Staging or released to Production.
 - Do not apply a proposed P1 migration to shared Staging until the complete Staging schema/ledger comparison, backup/recovery plan, role matrix and migration dependency review have been completed and separately authorised.
 - Production remains excluded.
 
-**Next engineering task:** recover the existing `attendance.html` and `js/attendance.js` from PR #32, align the shared navigation and How It Works link, and add focused regression tests. In parallel, complete the visitor-specific access/data contract. No new attendance migration is required for this recovery slice.
+**Next engineering task:** open a draft integration PR targeting the current PR #46 Preview branch and run the exact-HEAD repository checks. Then complete visitor-specific access/data discovery and design the separate visitor register, consent, assignment, activity and member-linking contract. No new attendance migration is required for the recovered attendance UI.
