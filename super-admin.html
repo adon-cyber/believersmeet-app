@@ -13,16 +13,68 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
-<link rel="stylesheet" href="css/workspace-nav.css?v=20261212-platform-admin-sidebar-v1">
+
 <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
-<link rel="stylesheet" href="css/super-admin-console.css?v=20261212-super-admin-polish-v1">
+<link rel="stylesheet" href="css/super-admin-console.css?v=20261216-super-admin-nav-reports-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
 <body class="bm-admin-workspace-page bm-super-admin-console bg-slate-50 min-h-screen text-slate-900">
-    <!-- Dedicated Super Admin navigation: platform administration controls only. -->
-    <!-- Super Admin uses the shared responsive workspace navigation. -->
-    <div id="navbar"></div>
-    <script src="js/workspace-nav.js?v=20261212-platform-admin-sidebar-v1"></script>
+    <!-- Dedicated Super Admin navigation. This is intentionally separate from the general member workspace bar. -->
+    <header class="bm-super-admin-topbar" role="banner">
+        <div class="bm-super-admin-topbar-inner">
+            <a class="bm-super-admin-brand" href="#super-admin-heading" aria-label="BelieversMeet Super Admin Control Center">
+                <img src="images/BELIEVERS.LOGO.png" alt="" width="44" height="44">
+                <span>BelieversMeet<small>PLATFORM ADMINISTRATION</small></span>
+            </a>
+
+            <nav class="bm-super-admin-primary-nav" aria-label="Super Admin navigation">
+                <a class="bm-super-admin-nav-link is-current" id="super-admin-nav-link" href="#super-admin-heading">
+                    <i class="fas fa-gauge-high" aria-hidden="true"></i>
+                    <span>Dashboard</span>
+                </a>
+                <details class="bm-super-admin-nav-dropdown" id="super-admin-administration-menu">
+                    <summary>
+                        <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                        <span>Administration</span>
+                        <i class="fas fa-chevron-down bm-super-admin-nav-chevron" aria-hidden="true"></i>
+                    </summary>
+                    <div class="bm-super-admin-nav-menu">
+                        <a href="#super-admin-billing-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Subscriptions &amp; Billing</span>
+                        </a>
+                        <a href="#super-admin-churches-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-church" aria-hidden="true"></i><span>Church Approvals</span>
+                        </a>
+                        <a href="#super-admin-users-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-users" aria-hidden="true"></i><span>Platform Users &amp; Roles</span>
+                        </a>
+                        <a href="#super-admin-announcements-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-bullhorn" aria-hidden="true"></i><span>Announcements &amp; Broadcasts</span>
+                        </a>
+                        <a href="#terms-violation-reports-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-file-contract" aria-hidden="true"></i><span>Terms &amp; Violation Reports</span>
+                        </a>
+                        <a href="#super-admin-moderation-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-shield-halved" aria-hidden="true"></i><span>Moderation Register</span>
+                        </a>
+                        <a href="#signup-attribution-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-chart-line" aria-hidden="true"></i><span>Growth &amp; Referral Insights</span>
+                        </a>
+                        <a href="#super-admin-audit-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-clipboard-check" aria-hidden="true"></i><span>Audit History</span>
+                        </a>
+                    </div>
+                </details>
+            </nav>
+
+            <div class="bm-super-admin-topbar-actions flex items-center gap-2">
+                <button type="button" id="super-admin-logout-button" class="bm-super-admin-logout-button" onclick="logoutSuperAdmin(event)">
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </div>
+    </header>
     <span id="inbox-count-badge" class="hidden" style="display:none !important" aria-hidden="true">0</span>
 
     <!-- Main Content Area -->
