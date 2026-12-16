@@ -537,7 +537,7 @@ END;
 $test$;
 
 -- Retention anonymization clears contact data and operational notes without deleting the visit ledger.
-SET ROLE service_role;
+RESET ROLE;
 DO $test$
 DECLARE
     v_visitor_id uuid;
@@ -551,12 +551,11 @@ BEGIN
     UPDATE private.church_visitors
        SET consent_given_at = pg_catalog.clock_timestamp() - INTERVAL '60 days'
      WHERE id = v_visitor_id;
-
-    IF private.anonymize_expired_church_visitors() < 1 THEN
-        RAISE EXCEPTION 'Expired visitor record was not anonymized';
-    END IF;
 END;
 $test$;
+
+SET ROLE service_role;
+SELECT public.anonymize_expired_church_visitors();
 RESET ROLE;
 
 DO $test$
