@@ -20,8 +20,13 @@
         journals: [],
         sourceEvents: [],
         errors: [],
-        permissions: {}
+        permissions: {},
+        permissionsLoaded: false,
+        permissionRefreshInProgress: false
     };
+
+    let financialRoleNotificationChannel = null;
+    let financialRoleReloadStarted = false;
 
     const $ = (id) => document.getElementById(id);
 
@@ -134,6 +139,7 @@
         'accounting.funds.manage',
         'accounting.periods.read',
         'accounting.periods.manage',
+        'accounting.periods.reopen',
         'accounting.settings.read',
         'accounting.settings.manage',
         'accounting.journals.read',
@@ -159,11 +165,146 @@
         'accounting.budgets.approve',
         'accounting.departments.read',
         'accounting.departments.manage',
+        'accounting.approvals.rules.manage',
+        'accounting.fiscal_year.read',
+        'accounting.fiscal_year.configure',
+        'accounting.fiscal_year.prepare',
+        'accounting.fiscal_year.close',
+        'accounting.fx_accounts.manage',
         'accounting.audit.read'
     ]);
 
     function hasPermission(permissionKey) {
         return state.permissions[permissionKey] === true;
+    }
+
+    async function fetchFinancialPermissionMap() {
+        if (!state.client || !state.churchId) {
+            throw new Error('Accounting permission verification requires an authenticated church context.');
+        }
+
+        const permissionResults = await Promise.all(
+            FINANCIAL_PERMISSION_KEYS.map(async (permissionKey) => {
+                const { data, error } = await state.client.rpc(
+                    'has_church_financial_permission',
+                    {
+                        p_church_id: state.churchId,
+                        p_permission_key: permissionKey
+                    }
+                );
+
+                if (error) {
+                    throw new Error(`Could not verify ${permissionKey}: ${error.message}`);
+                }
+
+                return [permissionKey, data === true];
+            })
+        );
+
+        return Object.fromEntries(permissionResults);
+    }
+
+    async function revalidatePermissionSnapshot() {
+        const refreshed = await fetchFinancialPermissionMap();
+        const changed = FINANCIAL_PERMISSION_KEYS.some(
+            (key) => refreshed[key] !== (state.permissions[key] === true)
+        );
+
+        if (changed || !Object.values(refreshed).some(Boolean)) {
+            // Feature modules hold their own permission snapshots. A full reload
+            // reinitializes every module against the latest server-authorized map.
+            window.location.reload();
+            return true;
+        }
+
+        return false;
+    }
+
+    async function refreshDashboard() {
+        const button = $('refresh-button');
+        if (button?.disabled || state.permissionRefreshInProgress) return;
+        state.permissionRefreshInProgress = true;
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Checking access…';
+        }
+
+        try {
+            const reloaded = await revalidatePermissionSnapshot();
+            if (reloaded) return;
+            await loadDashboard();
+        } catch (error) {
+            console.error('Accounting permission revalidation failed:', error);
+            denyAccess('Your current Accounting permissions could not be re-verified. Reload the page or contact your Church Admin.');
+        } finally {
+            state.permissionRefreshInProgress = false;
+        }
+    }
+
+    async function handlePermissionVisibilityChange() {
+        if (document.visibilityState !== 'visible' ||
+            !state.client ||
+            !state.user ||
+            !state.churchId ||
+            !state.permissionsLoaded ||
+            state.permissionRefreshInProgress) {
+            return;
+        }
+
+        state.permissionRefreshInProgress = true;
+        try {
+            await revalidatePermissionSnapshot();
+        } catch (error) {
+            console.error('Accounting permissions could not be revalidated after returning to the page:', error);
+            denyAccess('Your current Accounting permissions could not be re-verified. Reload the page or contact your Church Admin.');
+        } finally {
+            state.permissionRefreshInProgress = false;
+        }
+    }
+
+    function subscribeToFinancialRoleNotifications() {
+        const userId = state.user?.id;
+        if (!state.client || !userId || typeof state.client.channel !== 'function') return;
+        if (financialRoleNotificationChannel) return;
+
+        financialRoleNotificationChannel = state.client
+            .channel(`accounting-financial-role-notifications-${userId}`)
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'notifications',
+                filter: `user_id=eq.${userId}`
+            }, (payload) => {
+                if (
+                    payload.new?.user_id !== userId ||
+                    payload.new?.type !== 'financial_role' ||
+                    financialRoleReloadStarted
+                ) {
+                    return;
+                }
+
+                // The notification is inserted in the same transaction as the
+                // role change. Reload only after that committed server event so
+                // every Accounting module receives a fresh permission snapshot.
+                financialRoleReloadStarted = true;
+                setAlert(
+                    'Your financial access has changed. Refreshing Accounting with your updated permissions.',
+                    'info'
+                );
+                window.location.reload();
+            })
+            .subscribe((status) => {
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Accounting financial-role notification subscription:', status);
+                }
+            });
+
+        window.addEventListener('pagehide', () => {
+            if (!financialRoleNotificationChannel) return;
+            const channel = financialRoleNotificationChannel;
+            financialRoleNotificationChannel = null;
+            void state.client.removeChannel(channel);
+        }, { once: true });
     }
 
     function applyResponsiveDashboardLayout() {
@@ -355,27 +496,8 @@
 
         // The database validates profile status, church approval, assignment,
         // role status and permission mapping. Any verification error fails closed.
-        const permissionResults = await Promise.all(
-            FINANCIAL_PERMISSION_KEYS.map(async (permissionKey) => {
-                const { data, error } = await state.client.rpc(
-                    'has_church_financial_permission',
-                    {
-                        p_church_id: state.churchId,
-                        p_permission_key: permissionKey
-                    }
-                );
-
-                if (error) {
-                    throw new Error(
-                        `Could not verify ${permissionKey}: ${error.message}`
-                    );
-                }
-
-                return [permissionKey, data === true];
-            })
-        );
-
-        state.permissions = Object.fromEntries(permissionResults);
+        state.permissions = await fetchFinancialPermissionMap();
+        state.permissionsLoaded = true;
 
         const hasAccountingAccess = Object.values(state.permissions).some(Boolean);
 
@@ -859,12 +981,14 @@
 
     async function init() {
         $('logout-button')?.addEventListener('click', logout);
-        $('refresh-button')?.addEventListener('click', loadDashboard);
+        $('refresh-button')?.addEventListener('click', refreshDashboard);
+        document.addEventListener('visibilitychange', handlePermissionVisibilityChange);
 
         try {
             const authorized = await authorizePage();
             if (authorized) {
                 await loadDashboard();
+                subscribeToFinancialRoleNotifications();
 
                 const journalModule = window.BelieversMeetAccountingJournals;
 
