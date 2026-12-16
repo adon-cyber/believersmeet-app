@@ -3,7 +3,7 @@
 **Audit date:** 14 December 2026  
 **Review branch:** `work/accounting-permissions-acceptance-audit-20261214`  
 **Reviewed baseline:** Accounting recovery branch at `0f052e9a6fa1ff7f60c9292d38ad644bb50e8fe1` (PR #35 draft)  
-**Status:** Source audit, canonical Neon replay, verified Staging logical backup, all three approved Staging migrations and post-rollout database verification are complete. CI previously passed 383/383 tests, including 16 Accounting acceptance tests. A READY Vercel Preview and browser role acceptance remain open.
+**Status:** Source audit, canonical Neon replay, verified Staging logical backup, the three approved Staging migrations and post-rollout database verification are complete. A further review-branch correction now adds immediate notification and permission refresh when financial roles change; its migration is not applied to Staging. Current CI passes 384/384 tests, including 17 Accounting acceptance tests. A READY Vercel Preview and browser role acceptance remain open.
 
 ## 1. Scope and safety
 
@@ -115,9 +115,16 @@ The product owner confirmed that Financial Approver retains `accounting.periods.
 ### BM-ACCT-PERM-004 — Permission state could remain stale in an open session
 
 **Severity:** Medium  
-**Status:** Corrected on this branch; browser revocation test still pending.
+**Status:** Source correction passes CI; Staging migration and browser acceptance remain pending.
 
-Feature modules copy their permission snapshot during initialization, so a role revoked while the page remained open could leave stale controls visible until a reload. Database RPCs continued to reauthorize every financial action, so the stale UI did not itself grant access. The dashboard now rechecks the full permission map when the user presses Refresh and when the browser tab becomes visible again. If any permission changed, it reloads the page so every module initializes with the new server-authorized map. If verification fails, the dashboard hides its content and fails closed. Browser acceptance must still revoke a role in a second session and prove the stale controls disappear on tab return or Refresh.
+Feature modules copy their permission snapshot during initialization, so a role revoked while the page remained open could leave stale controls visible until a reload. Database RPCs continued to reauthorize every financial action, so the stale UI did not itself grant access. The dashboard already rechecks the full permission map when the user presses Refresh and when the browser tab becomes visible again. The new forward-only migration `20261216153000_accounting_financial_role_realtime_refresh.sql` adds a postgres-owned trigger that creates a private `financial_role` notification whenever an assignment is inserted or an active assignment is revoked. The trigger relies on the existing `notifications` Realtime publication and its user-only SELECT RLS policy; it does not publish the financial-role table or grant browser INSERT rights. `js/accounting.js` listens only for the signed-in user's `financial_role` notification and reloads the workspace so every module initializes with the current server-authorized permission map. The migration is review-branch source only and has not been applied to Staging. Browser acceptance must grant and revoke a role from a second session and prove the assignee's open Accounting tab reloads with the new access.
+
+### BM-ACCT-PERM-009 — A financial-role change did not notify the affected member's open Accounting workspace
+
+**Severity:** Medium  
+**Status:** Implemented on PR #36 review branch and included in passing CI; Staging rollout and browser acceptance pending.
+
+Live Staging inspection showed that `assign_church_financial_role` and `revoke_church_financial_role` wrote the role-assignment row and audit row but did not create a notification for the target member. The `church_financial_user_roles` table is not in `supabase_realtime`; the `notifications` table is already published and has a user-only SELECT policy. The new `20261216153000_accounting_financial_role_realtime_refresh.sql` migration adds a postgres-owned `SECURITY DEFINER` trigger on role insert and first transition to revoked. It writes a `financial_role` notification only to the affected `user_id`; the preflight requires RLS, the own-user SELECT policy, the Realtime publication and the absence of authenticated INSERT policies. The Accounting page listens for that targeted notification and reloads using the server-derived permission map. No Staging database changes were made. Acceptance must verify grant and revoke notifications with two accounts, immediate open-tab refresh, no cross-user notification visibility, and fail-closed behaviour if the realtime channel disconnects (manual Refresh/tab-return remains the fallback).
 
 ### BM-ACCT-PERM-006 — Dashboard did not request all permissions used by Accounting modules
 
@@ -170,7 +177,7 @@ Use dedicated disposable users and a disposable church/database copy. Do not use
 | FX valuation | Separate preparer, submitter and approver; gate controlled only in disposable environment | Creator/submitter cannot approve; generated journal posting is separately permissioned |
 | Fiscal-year close | Accountant prepares; Finance Administrator finalizes after close-journal approval | Preparer cannot finalize; unresolved readiness conditions block close |
 | Period close/reopen | Compare Finance Administrator and Financial Approver accounts | Each action follows the approved policy, reason requirement, audit trail and chronological constraints |
-| Role revocation | Revoke a user's only grant for a capability while they have an open browser session | Subsequent RPC is denied; after permission refresh/reload the associated screen/actions disappear |
+| Role revocation and live refresh | Revoke a user's only grant for a capability while their Accounting tab remains open | The target user receives a private `financial_role` notification; the Accounting workspace reloads with the revoked permission removed; subsequent RPCs are denied |
 
 ## 7. Canonical disposable database acceptance completed
 
@@ -234,10 +241,11 @@ The post-rollout performance scan also reports broader project-level indexing/po
 ## 9. Current branch changes
 
 - `js/accounting-budgets.js`: creator and submitter checks added to budget review action visibility and handlers.
-- `js/accounting.js`: all seven module-referenced permission keys now load into the dashboard permission map; Refresh and tab-return events revalidate permissions and reload every feature module when a grant changes.
+- `js/accounting.js`: all seven module-referenced permission keys load into the dashboard permission map; Refresh and tab-return events revalidate permissions, and a targeted `financial_role` Realtime notification reloads the workspace after a grant or revocation.
 - `supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql`: forward-only database guard for budget review transitions.
 - `supabase/migrations/20261214201500_accounting_financial_role_descriptions.sql`: metadata-only corrections for the four Finance role descriptions.
-- `tests/accounting-permissions-acceptance.static.test.cjs`: 16 source-contract and syntax tests covering permission boundaries, the complete six-role grant matrix, dashboard and administration-module permission-list completeness, permission revalidation after role changes, maker-checker workflows, role-description consistency and period-reopen reason/audit protections.
+- `tests/accounting-permissions-acceptance.static.test.cjs`: 17 source-contract and syntax tests covering permission boundaries, the complete six-role grant matrix, dashboard and administration-module permission-list completeness, permission revalidation and Realtime role-change propagation, maker-checker workflows, role-description consistency and period-reopen reason/audit protections.
+- `supabase/migrations/20261216153000_accounting_financial_role_realtime_refresh.sql`: forward-only, postgres-owned notification trigger for financial-role grants and revocations; not applied to Staging.
 - `docs/accounting-permissions-acceptance-audit-20261214.md`: this audit register and acceptance plan.
 
 ## 10. Latest read-only Staging verification — 16 December 2026
@@ -297,8 +305,8 @@ These are live database structure and function-definition checks, not impersonat
 
 ### Current CI and Preview state
 
-- Current PR #36 head: `bbd2233b8e2502bf1359353d7ddfb1952276489b`; base is PR #35's `work/accounting-multicurrency-source-recovery-20261214`.
-- GitHub Actions push run #866 completed successfully on this head: **383 tests passed, 0 failed, 0 skipped**; all 16 Accounting acceptance tests are included.
+- Current PR #36 head: `f7f6ea4af5bd6b1122fb396e023083055cf5d041`; base remains PR #35's `work/accounting-multicurrency-source-recovery-20261214`.
+- GitHub Actions run #1015 completed successfully on this exact head: **384 tests passed, 0 failed**. The Accounting acceptance suite now contains 17 tests, including the new financial-role notification and immediate workspace-refresh contract.
 - The matching Vercel deployment for the `work/*` branch is `CANCELED` because the project Ignored Build Step deliberately skips `work/*`. It is not a READY Preview. No browser role test can be honestly marked complete from this deployment.
 - PR #36 remains open, draft and unmerged. No Production change was made.
 
