@@ -471,6 +471,63 @@ REVOKE ALL ON FUNCTION public.configure_church_visitor_intake(boolean, text, tex
 GRANT EXECUTE ON FUNCTION public.configure_church_visitor_intake(boolean, text, text, integer)
     TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.get_church_visitor_intake_settings()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_church_id uuid;
+    v_result jsonb;
+BEGIN
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles p
+     WHERE p.id = v_actor
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF v_actor IS NULL OR v_church_id IS NULL
+       OR NOT private.can_manage_church_visitors(v_church_id) THEN
+        RAISE EXCEPTION 'Only an active Church Admin may view visitor intake settings.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT pg_catalog.jsonb_build_object(
+        'church_id', s.church_id,
+        'intake_enabled', s.intake_enabled,
+        'consent_version', s.consent_version,
+        'consent_text', s.consent_text,
+        'retention_days', s.retention_days,
+        'enabled_at', s.enabled_at,
+        'updated_at', s.updated_at
+    )
+      INTO v_result
+      FROM private.church_visitor_intake_settings s
+     WHERE s.church_id = v_church_id;
+
+    RETURN COALESCE(
+        v_result,
+        pg_catalog.jsonb_build_object(
+            'church_id', v_church_id,
+            'intake_enabled', false,
+            'consent_version', NULL,
+            'consent_text', NULL,
+            'retention_days', NULL,
+            'enabled_at', NULL,
+            'updated_at', NULL
+        )
+    );
+END;
+$function$;
+ALTER FUNCTION public.get_church_visitor_intake_settings() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_church_visitor_intake_settings()
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_church_visitor_intake_settings()
+    TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_church_visitor(
     p_display_name text,
     p_email text,
@@ -715,6 +772,9 @@ BEGIN
     PERFORM pg_catalog.pg_advisory_xact_lock(
         7142061, pg_catalog.hashtext(p_ip_fingerprint)
     );
+
+    DELETE FROM private.church_visitor_intake_rate_limits
+     WHERE window_started_at < v_now - INTERVAL '1 day';
 
     SELECT r.window_started_at, r.attempt_count
       INTO v_window, v_count
@@ -1110,12 +1170,12 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
     IF p_action = 'contact_attempted'
-       AND v_outcome NOT IN ('attempted_no_answer', 'invalid_contact', 'follow_up_required') THEN
+       AND (v_outcome IS NULL OR v_outcome NOT IN ('attempted_no_answer', 'invalid_contact', 'follow_up_required')) THEN
         RAISE EXCEPTION 'Choose an outcome for this contact attempt.'
             USING ERRCODE = '22023';
     END IF;
     IF p_action = 'contacted'
-       AND v_outcome NOT IN ('contacted', 'follow_up_required', 'not_interested') THEN
+       AND (v_outcome IS NULL OR v_outcome NOT IN ('contacted', 'follow_up_required', 'not_interested')) THEN
         RAISE EXCEPTION 'Choose an outcome for the successful contact.'
             USING ERRCODE = '22023';
     END IF;
