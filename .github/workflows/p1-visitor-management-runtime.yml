@@ -39,6 +39,12 @@ jobs:
       - name: Run attendance timezone static regression checks
         run: node --test tests/attendance-schedule-timezone.static.test.cjs
 
+      - name: Set up Deno for Edge Function validation
+        uses: denoland/setup-deno@v2
+
+      - name: Type-check public visitor intake Edge Function
+        run: deno check --frozen --lock=deno.lock supabase/functions/church-visitor-intake/index.ts
+
       - name: Run P1-E attendance check-in static acceptance checks
         run: node --test tests/p1-attendance-checkin-acceptance.static.test.cjs
 
