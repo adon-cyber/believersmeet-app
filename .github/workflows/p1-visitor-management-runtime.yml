@@ -39,6 +39,9 @@ jobs:
       - name: Run attendance timezone static regression checks
         run: node --test tests/attendance-schedule-timezone.static.test.cjs
 
+      - name: Run P1-E attendance check-in static acceptance checks
+        run: node --test tests/p1-attendance-checkin-acceptance.static.test.cjs
+
       - name: Apply visitor migration and exercise the database contract
         env:
           PGPASSWORD: postgres

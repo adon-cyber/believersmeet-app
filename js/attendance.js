@@ -415,10 +415,11 @@
         }
         let reason = null;
         if (previous !== 'not_marked' && previous !== next) {
-            reason = window.prompt('Explain this attendance correction (at least 8 characters):');
+            reason = window.prompt('Explain this attendance correction (8–500 characters):');
             if (reason === null) return;
-            if (reason.trim().length < 8) {
-                showPageFeedback('Please provide a correction reason of at least 8 characters.', 'error');
+            reason = reason.trim();
+            if (reason.length < 8 || reason.length > 500) {
+                showPageFeedback('Please provide a correction reason between 8 and 500 characters.', 'error');
                 return;
             }
         }
@@ -444,6 +445,10 @@
         if (!selectedSession) return;
         const count = Number(byId('attendance-visitor-total').value);
         const reason = byId('attendance-visitor-reason').value.trim();
+        if (reason.length < 8 || reason.length > 500) {
+            showPageFeedback('Please provide a visitor-count note between 8 and 500 characters.', 'error');
+            return;
+        }
         try {
             await callRpc('attendance_set_visitor_count', {
                 p_session_id: selectedSession.session_id,

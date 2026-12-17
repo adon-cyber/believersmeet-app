@@ -234,8 +234,8 @@
                             <form id="attendance-visitor-form" class="mt-3 space-y-2">
                                 <label class="bm-attendance-label" for="attendance-visitor-total">Visitors present</label>
                                 <input id="attendance-visitor-total" class="bm-attendance-input" type="number" min="0" max="10000" value="0" required>
-                                <label class="bm-attendance-label" for="attendance-visitor-reason">Reason / session note</label>
-                                <input id="attendance-visitor-reason" class="bm-attendance-input" maxlength="500" required placeholder="e.g. Count verified by welcome team">
+                                <label class="bm-attendance-label" for="attendance-visitor-reason">Reason / session note (8–500 characters)</label>
+                                <input id="attendance-visitor-reason" class="bm-attendance-input" minlength="8" maxlength="500" required placeholder="e.g. Count verified by welcome team">
                                 <button class="bm-attendance-secondary w-full" type="submit">Save visitor count</button>
                             </form>
                         </div>
