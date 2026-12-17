@@ -1370,7 +1370,9 @@ BEGIN
                g.attendee_name,t.user_id AS transaction_user_id,t.church_id AS transaction_church_id,
                t.merchant_reference AS transaction_reference,t.amount AS transaction_amount,
                pg_catalog.upper(COALESCE(t.currency,'UGX')) AS transaction_currency,
-               t.payment_type,t.payment_method,t.status AS transaction_status,mp.payment_method AS approved_payment_method
+               t.payment_type,t.payment_method,t.status AS transaction_status,
+               mp.payment_method AS approved_payment_method,mp.church_id AS approved_church_id,
+               mp.event_id AS approved_event_id,mp.amount AS approved_amount,mp.currency_code AS approved_currency
           INTO v_guest
           FROM private.event_ticket_guest_attendees g
           JOIN public.event_ticket_orders o ON o.id=g.order_id
@@ -1387,6 +1389,10 @@ BEGIN
            OR v_guest.payment_type IS DISTINCT FROM 'event_ticket'
            OR pg_catalog.lower(COALESCE(v_guest.payment_method,'')) NOT IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other')
            OR v_guest.approved_payment_method IS DISTINCT FROM v_guest.payment_method
+           OR v_guest.approved_church_id IS DISTINCT FROM v_guest.church_id
+           OR v_guest.approved_event_id IS DISTINCT FROM v_guest.event_id
+           OR v_guest.approved_amount IS DISTINCT FROM v_guest.amount
+           OR v_guest.approved_currency IS DISTINCT FROM v_guest.currency_code
            OR v_guest.transaction_user_id IS NOT NULL
            OR v_guest.transaction_church_id IS DISTINCT FROM v_guest.church_id
            OR v_guest.transaction_reference IS DISTINCT FROM v_guest.merchant_reference
@@ -1584,6 +1590,43 @@ END;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.search_event_ticket_members(p_event_id uuid,p_search text)
+RETURNS TABLE(member_id uuid,full_name text,email text,username text,church_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE
+    v_query text:=pg_catalog.btrim(COALESCE(p_search,''));
+BEGIN
+    IF auth.uid() IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and an event are required.' USING ERRCODE='42501';
+    END IF;
+    IF NOT public.can_manage_event(p_event_id) THEN
+        RAISE EXCEPTION 'Only an authorised event manager may search attendees for a venue ticket.' USING ERRCODE='42501';
+    END IF;
+    IF pg_catalog.length(v_query) NOT BETWEEN 3 AND 80 THEN
+        RAISE EXCEPTION 'Enter at least three characters to search for a member.' USING ERRCODE='22023';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.full_name),''),NULLIF(pg_catalog.btrim(p.display_name),''),p.username,'Member'),
+           p.email,
+           p.username,
+           COALESCE(p.church,NULLIF(p.church_id::text,''))
+      FROM public.profiles p
+     WHERE p.status='active'
+       AND COALESCE(p.is_blocked,FALSE) IS FALSE
+       AND (p.full_name ILIKE '%'||v_query||'%'
+            OR p.display_name ILIKE '%'||v_query||'%'
+            OR p.username ILIKE '%'||v_query||'%'
+            OR p.email ILIKE '%'||v_query||'%')
+     ORDER BY CASE WHEN p.full_name ILIKE v_query||'%' THEN 0 ELSE 1 END,
+              COALESCE(p.full_name,p.username,p.email)
+     LIMIT 12;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.search_event_ticket_members(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.search_event_ticket_members(uuid,text) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_event_ticket_venue_order(
     p_event_id uuid,
     p_buyer_user_id uuid DEFAULT NULL,
@@ -1763,7 +1806,8 @@ DECLARE
     v_accounting_status text;
 BEGIN
     IF v_actor IS NULL OR p_payment_id IS NULL THEN RAISE EXCEPTION 'Authentication and payment approval are required.' USING ERRCODE='42501'; END IF;
-    SELECT mp.*,o.buyer_user_id,o.merchant_reference,o.payment_status order_payment_status,
+    SELECT mp.*,o.buyer_user_id,o.church_id AS order_church_id,o.event_id AS order_event_id,
+           o.merchant_reference,o.payment_status order_payment_status,
            o.ticket_status order_ticket_status,o.transaction_id order_transaction_id,o.amount order_amount,
            o.currency_code order_currency,o.currency_minor_unit_exponent order_exponent,
            t.status transaction_status,t.payment_type,t.payment_method transaction_method,t.user_id transaction_user_id,
@@ -1784,7 +1828,9 @@ BEGIN
     END IF;
     IF v_payment.status IS DISTINCT FROM 'awaiting_approval' THEN RAISE EXCEPTION 'Only an awaiting-approval payment can be approved.' USING ERRCODE='55000'; END IF;
     IF v_payment.recorded_by=v_actor THEN RAISE EXCEPTION 'Maker-checker control: the recorder cannot approve their own payment.' USING ERRCODE='42501'; END IF;
-    IF v_payment.order_payment_status IS DISTINCT FROM 'PENDING' OR v_payment.order_ticket_status IS DISTINCT FROM 'NOT_ISSUED'
+    IF v_payment.church_id IS DISTINCT FROM v_payment.order_church_id
+       OR v_payment.event_id IS DISTINCT FROM v_payment.order_event_id
+       OR v_payment.order_payment_status IS DISTINCT FROM 'PENDING' OR v_payment.order_ticket_status IS DISTINCT FROM 'NOT_ISSUED'
        OR v_payment.order_transaction_id IS DISTINCT FROM v_payment.transaction_id OR v_payment.transaction_status IS DISTINCT FROM 'PENDING'
        OR v_payment.payment_type IS DISTINCT FROM 'event_ticket' OR v_payment.transaction_method IS DISTINCT FROM v_payment.payment_method
        OR v_payment.transaction_user_id IS DISTINCT FROM v_payment.buyer_user_id OR v_payment.transaction_church_id IS DISTINCT FROM v_payment.church_id
