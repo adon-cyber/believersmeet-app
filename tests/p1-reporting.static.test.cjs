@@ -226,3 +226,25 @@ test('runtime fixtures apply export audit migrations and assert export events', 
     assert.ok(visitorRuntime.includes("public.record_visitor_report_export('my_visitor_followup'"));
     assert.ok(visitorRuntime.includes('Visitor and worker aggregate export metadata was not audited'));
 });
+
+test('shared reporting browser module parses and report UI ids are unique on each page', () => {
+    assert.doesNotThrow(() => new Function(reportingClient));
+
+    for (const [page, ids] of [
+        [attendancePage, [
+            'attendance-report-section','attendance-report-from','attendance-report-to',
+            'attendance-report-time-zone','attendance-report-session-type',
+            'attendance-report-generate','attendance-report-export','attendance-report-metrics'
+        ]],
+        [visitorsPage, [
+            'visitor-report-workspace','visitor-report-heading','visitor-report-from',
+            'visitor-report-to','visitor-report-time-zone','visitor-report-generate',
+            'visitor-report-export','visitor-report-metrics'
+        ]]
+    ]) {
+        for (const id of ids) {
+            const count = page.split('id="' + id + '"').length - 1;
+            assert.equal(count, 1, 'expected exactly one element id: ' + id);
+        }
+    }
+});
