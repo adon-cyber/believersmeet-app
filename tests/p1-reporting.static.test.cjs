@@ -153,12 +153,11 @@ test('reporting browser client uses only the scoped aggregate RPCs and never sel
 test('report date boundaries use the explicitly entered church IANA timezone and half-open UTC instants', () => {
     assert.ok(attendancePage.includes('id="attendance-report-time-zone"'));
     assert.ok(visitorsPage.includes('id="visitor-report-time-zone"'));
-    assert.match(reportingClient, /const timeZone = el\\(prefix \\+ '-time-zone'\\)\\?\\.value\\.trim\\(\\)/);
-    assert.match(reportingClient, /new Intl\\.DateTimeFormat\\('en-US', \\{ timeZone \\}\\)/);
-    assert.match(reportingClient, /zonedMidnightToIso/);
-    assert.match(reportingClient, /addCalendarDays\\(to, 1\\)/);
-    assert.match(reportingClient, /The selected church time-zone boundary could not be resolved/);
-});
+    assert.ok(reportingClient.includes("const timeZone = el(prefix + '-time-zone')?.value.trim()"));
+    assert.ok(reportingClient.includes("new Intl.DateTimeFormat('en-US', { timeZone })"));
+    assert.ok(reportingClient.includes('zonedMidnightToIso'));
+    assert.ok(reportingClient.includes('addCalendarDays(to, 1)'));
+    assert.ok(reportingClient.includes('The selected church time-zone boundary could not be resolved'));;
 
 test('CSV export is blocked unless the server audit RPC succeeds first', () => {
     const attendanceExport = reportingClient.split("el('attendance-report-export').addEventListener('click'")[1] || '';
