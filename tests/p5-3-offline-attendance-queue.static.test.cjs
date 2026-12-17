@@ -118,7 +118,7 @@ test('visible UI distinguishes local pending marks from server-confirmed records
     assert.match(queue, /Saved on this device — not synced/);
     assert.match(queue, /Synced to church records/);
     assert.match(queue, /Needs attention — not recorded/);
-    assert.match(page, /not yet part of church attendance records/);
+    assert.match(attendance, /not yet part of church attendance records/);
     assert.match(page, /all financial actions remain online-only/);
 });
 
