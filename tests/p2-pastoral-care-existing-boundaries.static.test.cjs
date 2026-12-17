@@ -26,7 +26,10 @@ function functionBody(sql, functionName) {
 test('P2 design extends existing modules instead of creating overlapping prayer or counselling records', () => {
     assert.ok(p2Design.includes('Do not turn a prayer request into a welfare, counselling, medical or safeguarding case.'));
     assert.ok(p2Design.includes('Do not copy counselling narratives into a new general-purpose care table.'));
-    assert.ok(p2Design.includes('The first code-bearing slice will follow only after P2.0 review'));
+    assert.ok(p2Design.includes('separate restricted case store rather than extending `church_request_assignments`'));
+    assert.ok(p2Design.includes('The migration is a **candidate source change only**.'));
+    assert.ok(p2Design.includes('No Staging or Production schema has been changed'));
+    assert.ok(p2Design.includes('No scheduled retention job is configured in this slice'));
 });
 
 test('assigned leadership authorization is same-church, active, unblocked and exact-request scoped', () => {
