@@ -194,6 +194,7 @@ BEGIN
        OR p_client_created_at < v_session.checkin_opens_at - interval '5 minutes'
        OR p_client_created_at > v_session.checkin_closes_at + interval '5 minutes'
        OR p_client_created_at > v_now + interval '5 minutes'
+       OR p_client_created_at < v_now - interval '24 hours'
     THEN
         RETURN pg_catalog.jsonb_build_object(
             'status', 'rejected', 'code', 'outside_sync_window'
@@ -210,9 +211,13 @@ BEGIN
     -- Require the client action to belong to the currently audited lifecycle.
     IF v_last_opened_at IS NULL
        OR p_client_created_at < v_last_opened_at - interval '5 minutes'
+       OR (v_session.status = 'open'
+           AND v_last_closed_at IS NOT NULL
+           AND v_last_closed_at >= v_last_opened_at)
        OR (v_session.status = 'closed'
            AND (v_last_closed_at IS NULL
-                OR v_last_closed_at < p_client_created_at - interval '5 minutes'))
+                OR v_last_closed_at < v_last_opened_at
+                OR p_client_created_at > v_last_closed_at + interval '5 minutes'))
     THEN
         RETURN pg_catalog.jsonb_build_object(
             'status', 'rejected', 'code', 'outside_session_lifecycle'

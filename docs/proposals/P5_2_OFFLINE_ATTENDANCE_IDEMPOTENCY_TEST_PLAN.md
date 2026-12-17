@@ -1,35 +1,48 @@
-# P5.2 candidate test gates
+# P5.2 candidate validation results
 
-The candidate SQL is source-only under docs/proposals/sql; it is not in supabase/migrations and has not been applied to Staging.
+## Isolated environment
+Neon project: BelieversMeet-Accounting-Clean-Replay (PostgreSQL 17). Temporary child branch: `p5-offline-attendance-idempotency-test-20261217`. The branch is separate from Supabase Staging and Production. Test fixtures were inserted into empty auth.users, profiles and churches tables. The two private authorization helpers were stubbed to match their confirmed Staging signatures and representative active-member/church-admin checks. These tests validate candidate RPC logic, not the full live helper implementations.
 
-## Live Staging read-only verification (2026-12-17)
-- Project state: ACTIVE_HEALTHY.
-- Confirmed attendance tables/columns and unique key (session_id, profile_id).
-- Confirmed private.can_manage_attendance(uuid,uuid,text) and private.attendance_profile_in_session(uuid,uuid) exist, are SECURITY DEFINER, and have fixed empty search_path.
-- Confirmed attendance_marked is accepted by the audit action check constraint.
-- Confirmed receipt table/function names do not already exist.
-- Confirmed existing RPC behavior and grants; no Staging DDL or writes executed.
+## Live Staging read-only verification
+- Staging was ACTIVE_HEALTHY.
+- Re-read attendance table columns, unique key, check constraints, audit action constraint, RPC bodies, function owners/grants and helper definitions.
+- Confirmed `private.can_manage_attendance(uuid,uuid,text)` and `private.attendance_profile_in_session(uuid,uuid)` exist with SECURITY DEFINER and fixed empty search path.
+- Confirmed `attendance_marked` is accepted by the audit action check.
+- Confirmed no collision for the proposed receipt table or RPC names.
+- Staging was not modified.
 
-## Proposed timing contract
-- Device-created timestamp must be within the configured check-in window with a five-minute tolerance.
-- Server accepts sync no earlier than five minutes before check-in opens and no later than 15 minutes after check-in closes.
-- A closed session is replayable only when its audited open/close events bracket the device-created timestamp (five-minute tolerance).
-- Cancelled and scheduled sessions are rejected.
-- Client time is only a plausibility signal. All actual eligibility and permissions are revalidated against server state.
+## Functional assertions executed successfully
+The candidate receipt table and RPC were installed only on the temporary Neon child branch. A PL/pgSQL assertion block completed without exception:
+1. First valid delivery inserted one attendance row, one audit event and one completed receipt.
+2. Exact retry returned `already_applied`; attendance and audit counts remained unchanged.
+3. Reusing the operation UUID with changed status returned `conflict / operation_id_reused`.
+4. Reusing the operation UUID from a different actor returned `conflict / operation_id_reused`.
+5. Existing attendance returned `conflict / attendance_already_exists`; the prior status was not overwritten.
+6. Inactive target member was rejected.
+7. Actor deactivation before sync was rejected by authorization helper.
+8. Expected church tampering was rejected.
+9. Valid offline operation created before session close synced within the post-close grace period.
+10. Operation outside sync grace was rejected.
+11. Cancelled session was rejected.
+12. Injected audit insert failure caused attendance insert and receipt to roll back.
+13. Receipt RLS was enabled and direct receipt-table SELECT/INSERT privileges were absent for authenticated, anon and service_role.
+14. RPC execute privilege was granted to authenticated and absent for anon/service_role.
 
-## Isolated test matrix
-1. first delivery creates one record, one audit event, and one completed receipt;
-2. exact replay returns already_applied and does not add records or audit events;
-3. same operation UUID with a changed payload is rejected as conflict;
-4. same operation UUID from a different actor is rejected as conflict;
-5. existing attendance record is a terminal conflict and is never overwritten;
-6. valid offline action is accepted when session closed after its client timestamp;
-7. expired grace window, invalid lifecycle timestamps, cancelled session, wrong church, inactive target and lost manager permission are rejected;
-8. audit failure rolls back record and receipt together;
-9. authenticated can execute RPC but cannot directly read/write the receipt table; anon/service_role cannot execute RPC;
-10. concurrent identical submissions must serialize on the operation UUID advisory lock and produce exactly one attendance/audit write.
+## Parallel retry probe
+Two identical same-payload calls were dispatched in parallel through separate Neon tool requests using the same operation UUID. Request A returned `applied`; request B returned `already_applied` with the original result and same attendance record ID. This is a successful parallel retry probe, not a high-contention stress test with a deterministic start barrier.
 
-## Evidence limitations
-The test environment is an isolated Neon child branch copied from the empty BelieversMeet Accounting Clean Replay fixture; it is not Staging or Production. The harness will stub the two private attendance helpers to reproduce their verified interface and basic active/church/role checks. It can validate SQL syntax and the candidate RPC's receipt, transaction, replay, rejection and grants behavior, but it does not replace testing against the full Staging helper implementations.
+## Hardening now in the source candidate
+- Client timestamp maximum age is capped at 24 hours, in addition to the check-in window and five-minute future-clock tolerance.
+- Current open/close audit sequence must match the live session state. A currently open session cannot have a later close event than its latest open; a closed session must have a valid later close event. The offline action must fall inside that lifecycle (with five-minute tolerance).
+- These two hardening edits have been added to the repository candidate. They still need to be rerun on the Neon child branch before this version can be marked fully tested.
 
-A genuine two-connection duplicate-submit test is a separate step after the single-transaction behavior passes. No Preview deployment or browser acceptance is included.
+## Not yet tested / not claimed
+- Re-execution after the timestamp/lifecycle hardening edits.
+- Full live Staging helper implementations in the isolated fixture.
+- High-contention concurrency stress with a deterministic barrier.
+- Browser IndexedDB queue, service-worker sync or browser acceptance.
+- Preview deployment or canonical alias update.
+- Any Staging or Production writes.
+
+## Release position
+Candidate SQL and tests remain under `docs/proposals`, not active migrations. Do not apply to Staging until the revised candidate passes isolated tests, the schema provenance is reviewed, and explicit approval is given. Never apply to Production.
