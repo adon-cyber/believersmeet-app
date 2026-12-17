@@ -184,6 +184,38 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.can_manage_pastoral_care_configuration(
+    p_church_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.uid() IS NULL OR p_church_id IS NULL THEN
+        RETURN false;
+    END IF;
+
+    -- Do not inherit the platform-wide Super Admin bypass in the generic
+    -- church-content helper. Pastoral consent and routing are managed by the
+    -- Church Admin appointed to this approved church only.
+    RETURN EXISTS (
+        SELECT 1
+          FROM public.profiles AS p
+          JOIN public.churches AS c ON c.id = p.church_id
+         WHERE p.id = auth.uid()
+           AND p.church_id = p_church_id
+           AND p.role = 'church_admin'
+           AND p.status = 'active'
+           AND COALESCE(p.is_blocked, false) IS FALSE
+           AND c.status = 'approved'
+           AND public.can_manage_church_content(p_church_id) IS TRUE
+    );
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.set_pastoral_care_intake_policy(
     p_church_id uuid,
     p_is_enabled boolean,
@@ -206,7 +238,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF NOT public.can_manage_church_content(p_church_id) THEN
+    IF NOT public.can_manage_pastoral_care_configuration(p_church_id) THEN
         RAISE EXCEPTION 'Only an authorized Church Admin may configure pastoral-care intake.'
             USING ERRCODE = '42501';
     END IF;
@@ -353,7 +385,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF NOT public.can_manage_church_content(p_church_id) THEN
+    IF NOT public.can_manage_pastoral_care_configuration(p_church_id) THEN
         RAISE EXCEPTION 'Only an authorized Church Admin may configure pastoral-care routes.'
             USING ERRCODE = '42501';
     END IF;
@@ -1105,6 +1137,7 @@ $function$;
 
 -- Function ownership and narrow caller grants.
 ALTER FUNCTION public.can_view_assigned_pastoral_care_request(uuid) OWNER TO postgres;
+ALTER FUNCTION public.can_manage_pastoral_care_configuration(uuid) OWNER TO postgres;
 ALTER FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) OWNER TO postgres;
 ALTER FUNCTION public.get_pastoral_care_intake_policy() OWNER TO postgres;
 ALTER FUNCTION public.get_pastoral_care_routes(uuid) OWNER TO postgres;
@@ -1120,6 +1153,7 @@ ALTER FUNCTION public.close_pastoral_care_requests_on_profile_delete() OWNER TO 
 ALTER FUNCTION public.purge_expired_pastoral_care_requests(integer) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.can_manage_pastoral_care_configuration(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pastoral_care_intake_policy() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pastoral_care_routes(uuid) FROM PUBLIC, anon, authenticated, service_role;
