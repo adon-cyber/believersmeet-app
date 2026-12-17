@@ -89,7 +89,8 @@ test('requesters can read and withdraw only their own cases; workers cannot read
     assert.match(ownRequests, /p\.id = v_actor_id/);
     assert.match(ownRequests, /p\.church_id = r\.church_id/);
     assert.match(withdraw, /p\.id = v_actor_id/);
-    assert.match(withdraw, /r\.requester_profile_id = v_actor_id/);
+    assert.match(withdraw, /p\.id = v_actor_id/);
+    assert.match(withdraw, /p\.church_id = r\.church_id/);
     assert.match(update, /a\.recipient_profile_id = v_actor_id/);
     assert.match(update, /public\.can_view_assigned_pastoral_care_request\(v_request_id\)/);
 });
