@@ -27,3 +27,8 @@ entrypoint = "./functions/youtube-search/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/church-registration-otp-challenge/index.ts"
+
+[functions.church-visitor-intake]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/church-visitor-intake/index.ts"

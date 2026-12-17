@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin">
+    <title>Attendance & Check-In | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261128-v2">
+    <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+    <style>
+        body.bm-attendance-page { background:#f3f6fa !important; color:#162235 !important; }
+        .bm-attendance-card { min-width:0; background:#fff; border:1px solid #e2e8f0; border-radius:16px; box-shadow:0 5px 18px rgba(15,23,42,.045); }
+        .bm-attendance-eyebrow { color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+        .bm-attendance-input { width:100%; min-height:42px; padding:.65rem .8rem; color:#172033 !important; background:#fff !important; border:1px solid #cbd5e1 !important; border-radius:10px; font-size:.85rem; }
+        .bm-attendance-input:focus { outline:2px solid rgba(37,99,235,.25); border-color:#2563eb !important; }
+        .bm-attendance-label { display:block; margin-bottom:.4rem; color:#475569; font-size:.75rem; font-weight:750; }
+        .bm-attendance-primary { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:8px; padding:.65rem .9rem; border-radius:10px; color:white !important; background:#2457c5; font-size:.78rem; font-weight:800; }
+        .bm-attendance-primary:hover { background:#1d469e; }
+        .bm-attendance-secondary { display:inline-flex; min-height:38px; align-items:center; justify-content:center; gap:7px; padding:.6rem .85rem; border:1px solid #dbe4ef; border-radius:10px; color:#334155 !important; background:#fff; font-size:.75rem; font-weight:750; }
+        .bm-attendance-secondary:hover { background:#f8fafc; }
+        .bm-attendance-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:.65rem; font-weight:800; }
+        .bm-attendance-status-scheduled { color:#1d4ed8; background:#eff6ff; }
+        .bm-attendance-status-open { color:#047857; background:#ecfdf5; }
+        .bm-attendance-status-closed { color:#475569; background:#f1f5f9; }
+        .bm-attendance-status-cancelled { color:#b91c1c; background:#fef2f2; }
+        .bm-attendance-table-wrap { overflow-x:auto; }
+        .bm-attendance-table { width:100%; min-width:620px; border-collapse:collapse; }
+        .bm-attendance-table th { padding:11px 12px; background:#f8fafc; color:#64748b; text-align:left; font-size:.65rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+        .bm-attendance-table td { padding:10px 12px; border-top:1px solid #eef2f7; color:#334155; font-size:.78rem; }
+        .bm-attendance-muted { color:#718096; }
+        .bm-attendance-session { display:flex; width:100%; align-items:flex-start; justify-content:space-between; gap:12px; padding:14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; text-align:left; }
+        .bm-attendance-session:hover, .bm-attendance-session[aria-pressed="true"] { border-color:#93b4ef; background:#f8fbff; }
+        .bm-attendance-session:focus-visible, .bm-attendance-page button:focus-visible, .bm-attendance-page a:focus-visible { outline:3px solid rgba(37,99,235,.24); outline-offset:2px; }
+        .bm-attendance-empty { padding:28px 16px; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; background:#f8fafc; text-align:center; font-size:.8rem; }
+        .bm-attendance-stat { padding:13px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
+        .bm-attendance-stat strong { display:block; margin-top:3px; color:#14243a; font-size:1.35rem; font-weight:850; }
+        .bm-attendance-note { padding:12px 14px; border:1px solid #dbeafe; border-radius:11px; background:#eff6ff; color:#1e40af; font-size:.74rem; line-height:1.55; }
+        #attendance-qr-output img, #attendance-qr-output canvas { display:block; margin:auto; }
+        @media(max-width:767px) { .bm-attendance-card { border-radius:13px; } .bm-attendance-page main { padding-inline:12px !important; } }
+    </style>
+</head>
+<body class="bm-admin-workspace-page bm-attendance-page min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261216-p1-attendance-v1"></script>
+    <span id="inbox-count-badge" class="hidden" style="display:none!important" aria-hidden="true">0</span>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <section class="mb-6 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 p-6 text-white shadow-lg sm:p-8">
+            <div class="flex flex-wrap items-start justify-between gap-5">
+                <div class="max-w-3xl">
+                    <p class="text-xs font-extrabold uppercase tracking-[.16em] text-blue-200">Church community operations</p>
+                    <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Attendance & Check-In</h1>
+                    <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100">Plan recurring services and group meetings, record attendance securely, and review participation over time. Event ticket admission check-in remains a separate feature.</p>
+                </div>
+                <div id="attendance-access-badge" class="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-blue-50" role="status">Checking your access…</div>
+            </div>
+        </section>
+
+        <div id="attendance-page-feedback" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section class="bm-attendance-card mb-6 p-5 sm:p-6" aria-labelledby="attendance-self-heading">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p class="bm-attendance-eyebrow">Member check-in</p>
+                    <h2 id="attendance-self-heading" class="mt-1 text-xl font-extrabold text-slate-900">Check in to a service or group</h2>
+                    <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Open the check-in link from your church’s session QR code, or enter the session ID and short code. You must be signed in and belong to that church or approved group.</p>
+                </div>
+                <span class="bm-attendance-pill bg-blue-50 text-blue-800"><i class="fas fa-qrcode" aria-hidden="true"></i> Session code</span>
+            </div>
+            <form id="attendance-self-checkin-form" class="mt-4 grid gap-3 sm:grid-cols-[1.25fr_1fr_auto] sm:items-end">
+                <div>
+                    <label class="bm-attendance-label" for="attendance-self-session">Session ID</label>
+                    <input id="attendance-self-session" class="bm-attendance-input font-mono" maxlength="36" placeholder="Paste session ID" autocomplete="off" required>
+                </div>
+                <div>
+                    <label class="bm-attendance-label" for="attendance-self-code">Check-in code</label>
+                    <input id="attendance-self-code" class="bm-attendance-input font-mono uppercase" maxlength="24" placeholder="24-character code" autocomplete="off" required>
+                </div>
+                <button class="bm-attendance-primary" type="submit"><i class="fas fa-check-circle" aria-hidden="true"></i> Check In</button>
+            </form>
+            <div id="attendance-self-checkin-result" class="mt-3 hidden rounded-lg border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+        </section>
+
+        <section id="attendance-manager-workspace" class="hidden" aria-labelledby="attendance-manager-heading">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="bm-attendance-eyebrow">Leader workspace</p>
+                    <h2 id="attendance-manager-heading" class="mt-1 text-2xl font-extrabold text-slate-900">Manage attendance</h2>
+                    <p class="mt-1 text-xs text-slate-500">Church Admins and Pastors manage church services. Assigned group leaders manage their own small groups.</p>
+                </div>
+                <button id="attendance-refresh-button" class="bm-attendance-secondary" type="button"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
+            </div>
+
+            <div class="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
+                <section class="bm-attendance-card p-5 sm:p-6" aria-labelledby="attendance-schedule-heading">
+                    <p class="bm-attendance-eyebrow">Recurring schedule</p>
+                    <h3 id="attendance-schedule-heading" class="mt-1 text-lg font-extrabold text-slate-900">Create a service or group schedule</h3>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">Weekly and multi-week recurrence is expanded into individual sessions. All dates are generated in the church’s selected time zone.</p>
+                    <form id="attendance-schedule-form" class="mt-5 space-y-3">
+                        <div>
+                            <label class="bm-attendance-label" for="attendance-session-type">Session type</label>
+                            <select id="attendance-session-type" class="bm-attendance-input">
+                                <option value="church_service">Church service</option>
+                                <option value="small_group">Small-group meeting</option>
+                            </select>
+                        </div>
+                        <div id="attendance-group-field" class="hidden">
+                            <label class="bm-attendance-label" for="attendance-group-select">Managed group</label>
+                            <select id="attendance-group-select" class="bm-attendance-input">
+                                <option value="">Choose a group</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="bm-attendance-label" for="attendance-session-title">Session name</label>
+                            <input id="attendance-session-title" class="bm-attendance-input" maxlength="140" required placeholder="e.g. Sunday Morning Service">
+                        </div>
+                        <div>
+                            <label class="bm-attendance-label" for="attendance-session-location">Location (optional)</label>
+                            <input id="attendance-session-location" class="bm-attendance-input" maxlength="180" placeholder="e.g. Main sanctuary / Group meeting venue">
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-time-zone">Church time zone</label>
+                                <input id="attendance-time-zone" class="bm-attendance-input" maxlength="80" required placeholder="e.g. Africa/Kampala">
+                                <p class="mt-1 text-[10px] leading-4 text-slate-500">This device’s time zone is only a suggestion. Confirm the church’s actual IANA time zone, especially when you are managing a church in another region.</p>
+                            </div>
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-weekday">Day of week</label>
+                                <select id="attendance-weekday" class="bm-attendance-input">
+                                    <option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-start-time">Local start time</label>
+                                <input id="attendance-start-time" type="time" class="bm-attendance-input" required value="09:00">
+                            </div>
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-duration">Duration (minutes)</label>
+                                <input id="attendance-duration" type="number" min="15" max="480" step="15" class="bm-attendance-input" required value="120">
+                            </div>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-repeat">Repeat every</label>
+                                <select id="attendance-repeat" class="bm-attendance-input">
+                                    <option value="1">Every week</option><option value="2">Every 2 weeks</option><option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="bm-attendance-label" for="attendance-start-date">Starts on (church-local date)</label>
+                                <input id="attendance-start-date" type="date" class="bm-attendance-input" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="bm-attendance-label" for="attendance-end-date">Ends on (optional)</label>
+                            <input id="attendance-end-date" type="date" class="bm-attendance-input">
+                        </div>
+                        <label class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-950">
+                            <input id="attendance-time-zone-confirmed" type="checkbox" class="mt-1 h-4 w-4 rounded border-amber-300 text-blue-700">
+                            <span>I have confirmed that the time zone, weekday, start date and start time above are the church’s local schedule—not merely this device’s local time.</span>
+                        </label>
+                        <button id="attendance-create-schedule-button" class="bm-attendance-primary w-full" type="submit"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Create Recurring Schedule</button>
+                    </form>
+                </section>
+
+                <section class="bm-attendance-card p-5 sm:p-6" aria-labelledby="attendance-sessions-heading">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="bm-attendance-eyebrow">Session calendar</p>
+                            <h3 id="attendance-sessions-heading" class="mt-1 text-lg font-extrabold text-slate-900">Upcoming & recent sessions</h3>
+                            <p class="mt-1 text-xs text-slate-500">Select a session to view its roster, record attendees and manage check-in.</p>
+                        </div>
+                        <span id="attendance-session-range" class="text-[10px] font-bold text-slate-400">Next 90 days</span>
+                    </div>
+                    <div id="attendance-sessions-list" class="mt-4 grid gap-2">
+                        <div class="bm-attendance-empty">Your sessions will appear here.</div>
+                    </div>
+                </section>
+            </div>
+
+            <section id="attendance-session-detail" class="bm-attendance-card mt-5 hidden overflow-hidden">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5 sm:p-6">
+                    <div>
+                        <p class="bm-attendance-eyebrow">Selected session</p>
+                        <h3 id="attendance-detail-title" class="mt-1 text-xl font-extrabold text-slate-900">Attendance roster</h3>
+                        <p id="attendance-detail-meta" class="mt-1 text-xs text-slate-500"></p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="attendance-open-button" type="button" class="bm-attendance-primary"><i class="fas fa-door-open" aria-hidden="true"></i> Open Check-In</button>
+                        <button id="attendance-close-button" type="button" class="bm-attendance-secondary"><i class="fas fa-lock" aria-hidden="true"></i> Close Session</button>
+                        <button id="attendance-issue-code-button" type="button" class="bm-attendance-secondary"><i class="fas fa-qrcode" aria-hidden="true"></i> Show QR Code</button>
+                    </div>
+                </div>
+                <div class="grid gap-3 border-b border-slate-100 p-5 sm:grid-cols-4 sm:p-6">
+                    <div class="bm-attendance-stat"><span class="text-xs font-semibold text-slate-500">Expected members</span><strong id="attendance-expected-count">0</strong></div>
+                    <div class="bm-attendance-stat"><span class="text-xs font-semibold text-slate-500">Present</span><strong id="attendance-present-count">0</strong></div>
+                    <div class="bm-attendance-stat"><span class="text-xs font-semibold text-slate-500">Late / excused / absent</span><strong id="attendance-other-count">0</strong></div>
+                    <div class="bm-attendance-stat"><span class="text-xs font-semibold text-slate-500">Visitors (anonymous count)</span><strong id="attendance-visitor-count">0</strong></div>
+                </div>
+                <div class="grid gap-5 p-5 sm:p-6 xl:grid-cols-[1fr_300px]">
+                    <div>
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h4 class="font-extrabold text-slate-900">Member roster</h4>
+                                <p class="mt-1 text-xs text-slate-500">Mark attendance or record an excused absence. Corrections require a reason.</p>
+                            </div>
+                            <span class="text-[10px] font-semibold text-slate-400">Church-scoped & private</span>
+                        </div>
+                        <div class="bm-attendance-table-wrap">
+                            <table class="bm-attendance-table">
+                                <thead><tr><th>Member</th><th>Role</th><th>Attendance</th><th>Action</th></tr></thead>
+                                <tbody id="attendance-roster-body"><tr><td colspan="4" class="text-center text-slate-400">Select a session to load its roster.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <aside class="space-y-4">
+                        <div class="rounded-xl border border-slate-200 p-4">
+                            <h4 class="font-extrabold text-slate-900">Visitor count</h4>
+                            <p class="mt-1 text-xs leading-5 text-slate-500">Record an anonymous total only. Names and contact details belong in the separate consent-based connection request flow.</p>
+                            <form id="attendance-visitor-form" class="mt-3 space-y-2">
+                                <label class="bm-attendance-label" for="attendance-visitor-total">Visitors present</label>
+                                <input id="attendance-visitor-total" class="bm-attendance-input" type="number" min="0" max="10000" value="0" required>
+                                <label class="bm-attendance-label" for="attendance-visitor-reason">Reason / session note (8–500 characters)</label>
+                                <input id="attendance-visitor-reason" class="bm-attendance-input" minlength="8" maxlength="500" required placeholder="e.g. Count verified by welcome team">
+                                <button class="bm-attendance-secondary w-full" type="submit">Save visitor count</button>
+                            </form>
+                        </div>
+                        <div id="attendance-qr-panel" class="hidden rounded-xl border border-blue-100 bg-blue-50 p-4 text-center">
+                            <h4 class="font-extrabold text-blue-950">Member self check-in QR</h4>
+                            <p class="mt-1 text-xs leading-5 text-blue-800">Members scan this code while signed in. The code expires when the session check-in window closes.</p>
+                            <div id="attendance-qr-output" class="mx-auto mt-3 inline-flex min-h-[220px] min-w-[220px] items-center justify-center rounded-xl bg-white p-3"></div>
+                            <p id="attendance-qr-expiry" class="mt-2 text-[10px] font-semibold text-blue-700"></p>
+                            <p id="attendance-qr-fallback" class="mt-2 break-all font-mono text-[10px] text-blue-900"></p>
+                            <button id="attendance-qr-copy-button" type="button" class="bm-attendance-secondary mt-3">Copy check-in link</button>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <section id="attendance-report-section" class="bm-attendance-card mt-5 hidden p-5 sm:p-6" aria-labelledby="attendance-report-heading">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="bm-attendance-eyebrow">Aggregate reporting</p>
+                        <h3 id="attendance-report-heading" class="mt-1 text-lg font-extrabold text-slate-900">Attendance summary</h3>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Totals include only the sessions you are authorised to manage. Anonymous visitor headcounts remain separate from member attendance. Historical percentages are not shown because the eligible member roster can change over time.</p>
+                    </div>
+                    <span class="bm-attendance-pill bg-blue-50 text-blue-800">Authorised scope only</span>
+                </div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-from">From date</label>
+                        <input id="attendance-report-from" class="bm-attendance-input" type="date" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-to">To date</label>
+                        <input id="attendance-report-to" class="bm-attendance-input" type="date" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-time-zone">Church time zone</label>
+                        <input id="attendance-report-time-zone" class="bm-attendance-input" maxlength="80" placeholder="Confirm e.g. Africa/Kampala" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-session-type">Session type</label>
+                        <select id="attendance-report-session-type" class="bm-attendance-input">
+                            <option value="">All sessions you can manage</option>
+                            <option value="church_service">Church services</option>
+                            <option value="small_group">Small groups</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button id="attendance-report-generate" type="button" class="bm-attendance-primary"><i class="fas fa-chart-column" aria-hidden="true"></i> Generate report</button>
+                    <button id="attendance-report-export" type="button" class="bm-attendance-secondary" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Download aggregate CSV</button>
+                </div>
+                <div id="attendance-report-feedback" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                <div id="attendance-report-metrics" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
+                    <div class="bm-attendance-empty sm:col-span-2 xl:col-span-4">Choose a date range and church time zone to generate your report.</div>
+                </div>
+                <p class="mt-3 text-[10px] leading-5 text-slate-500">CSV exports contain aggregate metric names and values only. Each export is recorded in the church report audit log.</p>
+            </section>
+        </section>
+
+        <section class="bm-attendance-card mt-6 p-5 sm:p-6" aria-labelledby="attendance-history-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="bm-attendance-eyebrow">Personal history</p>
+                    <h2 id="attendance-history-heading" class="mt-1 text-lg font-extrabold text-slate-900">My attendance</h2>
+                    <p class="mt-1 text-xs text-slate-500">Your own service and group attendance history.</p>
+                </div>
+                <button id="attendance-history-refresh" type="button" class="bm-attendance-secondary"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
+            </div>
+            <div id="attendance-my-history" class="mt-4 grid gap-2">
+                <div class="bm-attendance-empty">Your attendance history will appear here.</div>
+            </div>
+        </section>
+
+        <div class="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500">
+            <strong class="text-slate-700">Privacy and scope:</strong> Regular service and small-group attendance is private to the church and authorized leaders. It does not reuse event-ticket admission records. Visitor totals are anonymous; visitors who request follow-up must use the separate consent-based church connection process.
+        </div>
+    </main>
+
+    <script src="js/notifications.js"></script>
+    <script src="js/attendance.js?v=20261216-p1-attendance-v1"></script>
+    <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
+</body>
+</html>

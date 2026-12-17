@@ -1,6 +1,6 @@
 # BelieversMeet Product Roadmap
 
-**Updated:** 16 December 2026 (Africa/Kampala) — integrated general Preview includes How It Works, Public Church, guest Giving and Giving History fix  
+**Updated:** 17 December 2026 (Africa/Kampala) — P1 exact-head validation, origin hardening and read-only Staging preflight refreshed
 **Repository:** `adon-cyber/believersmeet-app`  
 **Development path:** review branch / Staging → controlled Production release  
 **Product direction:** the complete church and believer ecosystem  
@@ -236,7 +236,11 @@ Required sequence:
 
 **Outcome:** churches can welcome newcomers and understand participation from first visit onward.
 
-Build this as one connected journey, extending existing member, event and attendance foundations:
+**P1 implementation status (17 December 2026):** P1-A Attendance UI recovery, P1-B visitor database/API foundation, P1-C Church Admin and assigned-worker visitor workspace, P1-D schedule-local timezone correction, P1-E QR/manual attendance check-in, P1-F verified member linking and P1-G aggregate reporting/export candidate source are implemented on `work/p1-visitor-attendance-20261216` in stacked draft PR #47. The existing Staging service/group Attendance database is reused; no duplicate attendance tables are created. Exact-head GitHub Actions run #101 passed on `311e6184420d38e6dbf210ea1b660d3a1919e589`: timezone static, P1-E check-in static, P1-G reporting static, P1-B/P1-C visitor backend/UI static, full Node regression suite, visitor PostgreSQL 17 runtime, attendance timezone PostgreSQL 17 runtime and attendance QR/check-in PostgreSQL 17 runtime. Staging JavaScript syntax run #1164 passed on the same SHA. Public visitor intake CORS is restricted to the verified Staging and general Preview origins. Read-only Staging preflight found 105 migration records (latest `20261216172750`), no P1 migration versions, no visitor/report-audit tables, no visitor retention cron job and no `church-visitor-intake` Edge Function; existing attendance tables, authorization helpers, profile/church/event dependencies and `pg_cron` signatures are present. The general Preview remains READY on PR #46 parent SHA `9a7cc2aa288714d7edfad0ac6168d3d94e7c611e`; `work/*` deployments remain blocked by the intentional Vercel Ignore Build Step. Integrated P1 browser acceptance remains outstanding. No P1 migration or Edge Function has been applied/deployed to shared Staging or Production.
+
+**P1 implementation kickoff evidence (16 December 2026):** BelieversMeet-Staging already has a private church-service/small-group attendance foundation: four RLS-enabled private tables, eleven authenticated-only public attendance RPCs and private authorization/session-generation helpers. The current P1 review branch recovers the missing `attendance.html` and `js/attendance.js` UI from earlier PR #32 work and reconnects it to the shared workspace navigation and How It Works page. Existing visitor capture is currently only an anonymous integer count per session; no individual visitor record, consent record, assigned follow-up or return-visit history was found in the focused Staging schema audit. Keep service attendance, event-ticket admission and individual visitor management distinct. P1 engineering is underway on `work/p1-visitor-attendance-20261216`, branched from integrated PR #46; it does not create duplicate attendance tables or change Staging/Production.
+
+Build this as one connected journey, extending the existing Staging attendance foundation and member/event systems:
 
 - Visitor capture by QR code, staff entry or event registration.
 - Clear visitor consent and minimal data collection.
@@ -427,6 +431,6 @@ A feature is **released to Production** only after the controlled release proces
 4. Complete Accounting and Budgeting role, maker-checker and period-end acceptance.
 5. Complete Super Admin, shared navigation, chat media/replies and profile acceptance.
 6. Reconcile Staging migrations and security boundaries; update the release register.
-7. Only after the P0 foundation is accepted, begin the connected Visitor → Follow-up → Attendance → Membership journey.
+7. P1 continues on PR #47: exact-head GitHub Actions run #101 passed on `311e6184420d38e6dbf210ea1b660d3a1919e589`, including visitor backend/UI static tests, full Node regression suite and all isolated PostgreSQL 17 runtime fixtures; Staging JavaScript syntax run #1164 also passed. Read-only P1 preflight confirms 105 Staging migration records with no P1 migrations, visitor tables, retention job or visitor intake Edge Function yet deployed; the current Preview is still parent PR #46. Next, complete the full Staging migration dependency reconciliation, backup/restore plan and Finance/visitor/attendance role matrix. Obtain separate Staging approval before applying candidate migrations or deploying the visitor Edge Function. Once backend prerequisites are approved and installed, integrate PR #47 into the approved Preview branch and complete Church Admin, assigned-worker and unassigned-member browser acceptance, timezone boundary tests, actual CSV/audit checks and mobile layout. Keep PR #47 draft; do not change Production, duplicate the Staging attendance schema or bypass Vercel Preview controls.
 
 **Guiding rule:** make the existing BelieversMeet experience trustworthy and connected before making it bigger.
