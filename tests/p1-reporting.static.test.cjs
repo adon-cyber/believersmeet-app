@@ -276,3 +276,17 @@ test('shared reporting browser module parses and report UI ids are unique on eac
         }
     }
 });
+
+test('CSV cells neutralise spreadsheet formulas while preserving normal CSV escaping', () => {
+    const start = reportingClient.indexOf('    function csvCell(value) {');
+    const end = reportingClient.indexOf('\\n    function createCsvBlob', start);
+    assert.ok(start >= 0 && end > start, 'Could not locate csvCell implementation.');
+    const csvCell = new Function(reportingClient.slice(start, end) + '\\nreturn csvCell;')();
+
+    for (const value of ['=1+1', '+SUM(A1:A2)', '-1+2', '@SUM(A1:A2)', '  =cmd|\' /C calc']) {
+        assert.equal(csvCell(value), "'" + value, 'formula-like cell was not neutralised: ' + value);
+    }
+    assert.equal(csvCell('BelieversMeet Church'), 'BelieversMeet Church');
+    assert.equal(csvCell('Church, Main Campus'), '"Church, Main Campus"');
+    assert.equal(csvCell('"Welcome"'), '"""Welcome"""');
+});
