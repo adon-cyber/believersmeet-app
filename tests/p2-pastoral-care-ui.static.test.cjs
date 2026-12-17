@@ -97,10 +97,12 @@ test('shared sidebar reveals Pastoral Care only after role-specific RPC authoriz
     assert.match(workspaceNav, /policy\?\.is_enabled === true/);
     assert.match(workspaceNav, /canManagePastoralCare = !error/);
     assert.match(workspaceNav, /canAccessPastoralCare = !error/);
+    assert.match(workspaceNav, /\.\.\.\(canAccessPastoralCare \?/);
+    assert.match(workspaceNav, /if \(canManagePastoralCare\)/);
     assert.match(workspaceNav, /pastoral-care\.html/);
     assert.match(workspaceNav, /pastoral-care-admin\.html/);
-    assert.match(workspaceNav, /canManagePastoralCare \|\| canAccessPastoralCare/);
     assert.match(workspaceNav, /Pastoral Care navigation check failed closed/);
+    assert.doesNotMatch(workspaceNav, /role === 'deacon'[\s\S]{0,180}canAccessPastoralCare/);
 });
 
 test('Church Admins are routed to setup and non-admin users are not offered an admin link', () => {
