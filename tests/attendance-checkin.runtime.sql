@@ -661,7 +661,7 @@ END;
 $function$;
 
 -- Apply the forward-only cancelled-session guard so this runtime suite exercises the candidate migration.
-\\i supabase/migrations/20261217100000_reject_cancelled_attendance_mutations.sql
+\i supabase/migrations/20261217100000_reject_cancelled_attendance_mutations.sql
 
 -- Explicit least-privilege function ACLs: only authenticated users call public RPCs.
 REVOKE ALL ON FUNCTION private.can_manage_attendance(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
