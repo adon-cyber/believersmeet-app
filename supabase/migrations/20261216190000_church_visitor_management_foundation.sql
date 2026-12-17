@@ -1851,7 +1851,18 @@ DO $schedule$
 DECLARE
     v_job_id bigint;
 BEGIN
-    PERFORM cron.unschedule('believersmeet-church-visitor-retention');
+    -- cron.unschedule(job_name) raises when the named job does not exist.
+    -- Only remove an existing job owned by the migration user; this also keeps
+    -- the migration safe on a fresh project where no prior job is registered.
+    IF EXISTS (
+        SELECT 1
+          FROM cron.job
+         WHERE jobname = 'believersmeet-church-visitor-retention'
+           AND username = CURRENT_USER::name
+    ) THEN
+        PERFORM cron.unschedule('believersmeet-church-visitor-retention');
+    END IF;
+
     v_job_id := cron.schedule(
         'believersmeet-church-visitor-retention',
         '15 23 * * *',
