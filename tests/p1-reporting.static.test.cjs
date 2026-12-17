@@ -186,3 +186,43 @@ test('export audit log stores only scope metadata and exposes no direct browser 
     assert.match(visitorExportSql, /p_report_type = 'my_visitor_followup'/);
     assert.match(visitorExportSql, /public\.is_platform_admin\(v_actor\)/);
 });
+
+test('report export audit RPCs are authenticated, scope-checked and store metadata only', () => {
+    const attendanceFunction = functionBlock(attendanceExportSql, 'record_attendance_report_export');
+    const visitorFunction = functionBlock(visitorExportSql, 'record_visitor_report_export');
+
+    assert.match(attendanceExportSql, /CREATE TABLE IF NOT EXISTS private\.church_report_export_audit_log/);
+    assert.match(attendanceExportSql, /ENABLE ROW LEVEL SECURITY/);
+    assert.match(attendanceExportSql, /REVOKE ALL ON TABLE private\.church_report_export_audit_log/);
+    assert.match(attendanceFunction, /private\.can_manage_attendance/);
+    assert.match(visitorFunction, /private\.can_manage_church_visitors/);
+    assert.match(visitorFunction, /public\.is_platform_admin\(v_actor\)/);
+
+    for (const [source, block, signature] of [
+        [attendanceExportSql, attendanceFunction, 'record_attendance_report_export(uuid, timestamptz, timestamptz, text, integer)'],
+        [visitorExportSql, visitorFunction, 'record_visitor_report_export(text, timestamptz, timestamptz, integer)']
+    ]) {
+        assert.match(block, /SECURITY DEFINER/);
+        assert.match(block, /SET search_path TO ''/);
+        assert.ok(source.includes('REVOKE ALL ON FUNCTION public.' + signature));
+        assert.ok(source.includes('FROM PUBLIC, anon, authenticated, service_role'));
+        assert.ok(source.includes('GRANT EXECUTE ON FUNCTION public.' + signature));
+        assert.ok(source.includes('TO authenticated'));
+    }
+
+    assert.doesNotMatch(attendanceExportSql + visitorExportSql, /visitor_name|visitor_email|visitor_phone|display_name|operational_note/i);
+});
+
+test('runtime fixtures apply export audit migrations and assert export events', () => {
+    const attendanceRuntime = read('tests/attendance-checkin.runtime.sql');
+    const visitorRuntime = read('tests/church-visitor-management.runtime.sql');
+
+    assert.ok(attendanceRuntime.includes('\\i supabase/migrations/20261217083200_add_attendance_report_export_audit.sql'));
+    assert.ok(attendanceRuntime.includes('public.record_attendance_report_export'));
+    assert.ok(attendanceRuntime.includes('private.church_report_export_audit_log'));
+
+    assert.ok(visitorRuntime.includes('\\i supabase/migrations/20261217083300_add_visitor_report_export_audit.sql'));
+    assert.ok(visitorRuntime.includes("public.record_visitor_report_export('visitor_followup'"));
+    assert.ok(visitorRuntime.includes("public.record_visitor_report_export('my_visitor_followup'"));
+    assert.ok(visitorRuntime.includes('Visitor and worker aggregate export metadata was not audited'));
+});
