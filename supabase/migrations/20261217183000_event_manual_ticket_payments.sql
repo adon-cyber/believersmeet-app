@@ -1707,4 +1707,223 @@ REVOKE ALL ON FUNCTION public.event_manual_payment_inbox(uuid,uuid) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.event_manual_payment_inbox(uuid,uuid) TO authenticated;
 
 
+
+
+CREATE OR REPLACE FUNCTION public.event_manual_member_lookup(
+    p_event_id uuid,
+    p_search text DEFAULT NULL
+)
+RETURNS TABLE(user_id uuid,full_name text,email text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_church_id uuid;
+    v_query text := NULLIF(pg_catalog.btrim(COALESCE(p_search,'')),'');
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.can_manage_event(p_event_id) THEN
+        RAISE EXCEPTION 'An authorised event manager is required to search member attendees.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT e.church_id INTO v_church_id
+      FROM public.events e
+     WHERE e.id=p_event_id;
+    IF NOT FOUND OR v_church_id IS NULL THEN
+        RAISE EXCEPTION 'The event revenue-recipient church was not found.'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.full_name),''),'Member'),
+           COALESCE(NULLIF(pg_catalog.btrim(p.email),''),u.email)
+      FROM public.profiles p
+      JOIN auth.users u ON u.id=p.id
+     WHERE p.church_id=v_church_id
+       AND p.status='active'
+       AND COALESCE(p.is_blocked,FALSE) IS FALSE
+       AND (
+           v_query IS NULL
+           OR p.full_name ILIKE '%'||v_query||'%'
+           OR COALESCE(p.email,u.email) ILIKE '%'||v_query||'%'
+       )
+     ORDER BY p.full_name,p.id
+     LIMIT 25;
+END;
+$function$;
+ALTER FUNCTION public.event_manual_member_lookup(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_manual_member_lookup(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.event_manual_member_lookup(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.event_ticket_reconciliation_summary(
+    p_church_id uuid,
+    p_event_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_permission text;
+    v_result jsonb;
+BEGIN
+    IF v_actor IS NULL OR p_church_id IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication, church and event are required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF public.has_church_financial_permission(p_church_id,'accounting.reports.read') THEN
+        v_permission := 'accounting.reports.read';
+    ELSIF public.has_church_financial_permission(p_church_id,'events.payments.record') THEN
+        v_permission := 'events.payments.record';
+    ELSIF public.has_church_financial_permission(p_church_id,'events.payments.approve') THEN
+        v_permission := 'events.payments.approve';
+    ELSE
+        RAISE EXCEPTION 'An assigned church Finance role is required to read ticket reconciliation.'
+            USING ERRCODE = '42501';
+    END IF;
+    PERFORM public.assert_church_accounting_permission(p_church_id,v_permission);
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.events e
+         WHERE e.id=p_event_id AND e.church_id=p_church_id
+    ) THEN
+        RAISE EXCEPTION 'The event does not belong to this receiving church.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT pg_catalog.jsonb_build_object(
+        'event_id',p_event_id,
+        'church_id',p_church_id,
+        'free_coupons_issued',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_registrations r
+             WHERE r.event_id=p_event_id
+               AND r.is_free IS TRUE
+               AND r.amount_paid=0
+               AND NULLIF(pg_catalog.btrim(r.coupon_number),'') IS NOT NULL
+        ),
+        'free_coupons_redeemed',(
+            SELECT pg_catalog.count(*)::integer
+              FROM private.event_checkins c
+             WHERE c.event_id=p_event_id
+               AND c.admission_type='free_coupon'
+        ),
+        'paid_member_tickets_issued',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_ticket_orders o
+             WHERE o.event_id=p_event_id
+               AND o.buyer_user_id IS NOT NULL
+               AND o.payment_status='COMPLETED'
+               AND o.ticket_status='ISSUED'
+        ),
+        'paid_guest_tickets_issued',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_ticket_orders o
+             WHERE o.event_id=p_event_id
+               AND o.guest_attendee_id IS NOT NULL
+               AND o.payment_status='COMPLETED'
+               AND o.ticket_status='ISSUED'
+        ),
+        'paid_member_checkins',(
+            SELECT pg_catalog.count(*)::integer
+              FROM private.event_checkins c
+              JOIN public.event_ticket_orders o ON o.id=c.event_ticket_order_id
+             WHERE c.event_id=p_event_id
+               AND c.admission_type='paid_ticket'
+               AND o.buyer_user_id IS NOT NULL
+        ),
+        'paid_guest_checkins',(
+            SELECT pg_catalog.count(*)::integer
+              FROM private.event_guest_checkins c
+             WHERE c.event_id=p_event_id
+        ),
+        'manual_payments_awaiting_approval',(
+            SELECT pg_catalog.count(*)::integer
+              FROM private.event_manual_payments mp
+             WHERE mp.event_id=p_event_id AND mp.status='pending_approval'
+        ),
+        'manual_payments_approved',(
+            SELECT pg_catalog.count(*)::integer
+              FROM private.event_manual_payments mp
+             WHERE mp.event_id=p_event_id AND mp.status='approved'
+        ),
+        'completed_transactions_by_method_currency',COALESCE((
+            SELECT pg_catalog.jsonb_agg(
+                pg_catalog.jsonb_build_object(
+                    'payment_method',summary.payment_method,
+                    'currency',summary.currency,
+                    'transaction_count',summary.transaction_count,
+                    'amount',summary.amount
+                ) ORDER BY summary.payment_method,summary.currency
+            )
+            FROM (
+                SELECT COALESCE(t.payment_method,'unknown') AS payment_method,
+                       pg_catalog.upper(COALESCE(t.currency,'UGX')) AS currency,
+                       pg_catalog.count(*)::integer AS transaction_count,
+                       pg_catalog.sum(t.amount) AS amount
+                  FROM public.transactions t
+                  JOIN public.event_ticket_orders o ON o.transaction_id=t.id
+                 WHERE o.event_id=p_event_id
+                   AND t.church_id=p_church_id
+                   AND t.payment_type='event_ticket'
+                   AND t.status='COMPLETED'
+                 GROUP BY COALESCE(t.payment_method,'unknown'),
+                          pg_catalog.upper(COALESCE(t.currency,'UGX'))
+            ) summary
+        ),'[]'::jsonb),
+        'completed_payments_without_issued_ticket',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_ticket_orders o
+              JOIN public.transactions t ON t.id=o.transaction_id
+             WHERE o.event_id=p_event_id
+               AND t.status='COMPLETED'
+               AND t.payment_type='event_ticket'
+               AND (
+                   o.payment_status IS DISTINCT FROM 'COMPLETED'
+                   OR o.ticket_status IS DISTINCT FROM 'ISSUED'
+               )
+        ),
+        'completed_orders_without_completed_transaction',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_ticket_orders o
+              LEFT JOIN public.transactions t ON t.id=o.transaction_id
+             WHERE o.event_id=p_event_id
+               AND o.payment_status='COMPLETED'
+               AND (
+                   t.id IS NULL
+                   OR t.status IS DISTINCT FROM 'COMPLETED'
+                   OR t.payment_type IS DISTINCT FROM 'event_ticket'
+               )
+        ),
+        'order_transaction_mismatches',(
+            SELECT pg_catalog.count(*)::integer
+              FROM public.event_ticket_orders o
+              JOIN public.transactions t ON t.id=o.transaction_id
+             WHERE o.event_id=p_event_id
+               AND (
+                   t.church_id IS DISTINCT FROM o.church_id
+                   OR t.user_id IS DISTINCT FROM o.buyer_user_id
+                   OR t.merchant_reference IS DISTINCT FROM o.merchant_reference
+                   OR t.amount IS DISTINCT FROM o.amount
+                   OR pg_catalog.upper(COALESCE(t.currency,'UGX')) IS DISTINCT FROM o.currency_code
+                   OR t.payment_type IS DISTINCT FROM 'event_ticket'
+               )
+        )
+    ) INTO v_result;
+
+    RETURN v_result;
+END;
+$function$;
+ALTER FUNCTION public.event_ticket_reconciliation_summary(uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_reconciliation_summary(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.event_ticket_reconciliation_summary(uuid,uuid) TO authenticated;
+
+
 COMMIT;

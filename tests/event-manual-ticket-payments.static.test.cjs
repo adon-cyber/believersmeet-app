@@ -89,3 +89,27 @@ test('Finance Approver receives a church-scoped pending payment inbox without gu
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_manual_payment_inbox\(uuid,uuid\) TO authenticated/);
   assert.doesNotMatch(migration, /SELECT g\.email|SELECT g\.phone/);
 });
+
+
+test('venue member lookup is event-manager scoped and only returns active church members', () => {
+  assert.match(migration, /event_manual_member_lookup/);
+  assert.match(migration, /public\.can_manage_event\(p_event_id\)/);
+  assert.match(migration, /p\.church_id=v_church_id/);
+  assert.match(migration, /p\.status='active'/);
+  assert.match(migration, /LIMIT 25/);
+});
+
+test('reconciliation keeps coupons, paid tickets, guest admissions and transactions as separate totals', () => {
+  assert.match(migration, /event_ticket_reconciliation_summary/);
+  for (const key of [
+    'free_coupons_issued','free_coupons_redeemed',
+    'paid_member_tickets_issued','paid_guest_tickets_issued',
+    'paid_member_checkins','paid_guest_checkins',
+    'manual_payments_awaiting_approval','manual_payments_approved',
+    'completed_transactions_by_method_currency',
+    'completed_payments_without_issued_ticket',
+    'completed_orders_without_completed_transaction',
+    'order_transaction_mismatches'
+  ]) assert.ok(migration.includes("'" + key + "'"), 'missing reconciliation metric ' + key);
+  assert.match(migration, /event_ticket_reconciliation_summary\(uuid,uuid\) TO authenticated/);
+});
