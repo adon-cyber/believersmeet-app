@@ -72,3 +72,20 @@ jobs:
             psql "postgresql://postgres@127.0.0.1:5432/believersmeet_attendance_test" \
               --set ON_ERROR_STOP=1 \
               --file tests/attendance-schedule-timezone.runtime.sql
+      - name: Run attendance check-in PostgreSQL 17 runtime acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            postgres:17 \
+            createdb --host=127.0.0.1 --username=postgres believersmeet_checkin_test
+
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_checkin_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/attendance-checkin.runtime.sql
