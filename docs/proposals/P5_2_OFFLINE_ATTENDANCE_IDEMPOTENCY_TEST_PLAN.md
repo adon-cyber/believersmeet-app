@@ -45,7 +45,7 @@ The candidate receipt table, RPC, privileges and minimal schema-compatible fixtu
 
 ## Parallel retry probe
 
-Two identical same-payload requests were sent in parallel through separate Neon tool requests. A test wrapper acquired the same transaction-scoped operation advisory lock and held it for two seconds before invoking the RPC, forcing the second request to contend on that lock. The observed results were one `applied` and one `already_applied` carrying the original result and same attendance record ID. A follow-up count query confirmed exactly one attendance row, one attendance audit event and one completed receipt for the operation. This validates one deterministic concurrent retry scenario; broader high-contention stress with multiple repeated races remains advisable.
+Four independent same-payload operation IDs were tested using separate Neon tool requests. A test wrapper acquired the same transaction-scoped operation advisory lock and held it for two seconds before invoking the RPC, forcing the paired request to contend on that lock. Each of the four pairs returned one `applied` and one `already_applied` with the same original attendance record ID. Follow-up count queries confirmed exactly four attendance rows, four attendance audit events and four completed receipts—one of each per operation. This validates four deterministic contention pairs; broader high-contention stress with larger volumes and varied actor/payload schedules remains advisable.
 
 ## Additional design details in the current candidate
 
@@ -59,7 +59,7 @@ Two identical same-payload requests were sent in parallel through separate Neon 
 
 ## Remaining gates
 
-1. Repeat deterministic lock-contention under more iterations and varied actor/payload schedules.
+1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
 2. Validate against full current Staging helper definitions in an isolated replay that reproduces those dependencies.
 3. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
 4. Browser offline/online acceptance and installation tests.
