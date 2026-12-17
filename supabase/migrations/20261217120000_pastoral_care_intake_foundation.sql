@@ -264,6 +264,22 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
+    IF p_is_enabled IS TRUE AND NOT EXISTS (
+        SELECT 1
+          FROM public.pastoral_care_routes AS route
+          JOIN public.profiles AS pastor
+            ON pastor.id = route.pastor_profile_id
+           AND pastor.church_id = p_church_id
+           AND pastor.role = 'pastor'
+           AND pastor.status = 'active'
+           AND COALESCE(pastor.is_blocked, false) IS FALSE
+         WHERE route.church_id = p_church_id
+           AND route.is_active IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Assign at least one active, unblocked Pastor before enabling pastoral-care intake.'
+            USING ERRCODE = '55000';
+    END IF;
+
     INSERT INTO public.pastoral_care_intake_policies AS existing (
         church_id, is_enabled, consent_version, consent_text,
         retention_days, updated_by, updated_at
@@ -575,6 +591,29 @@ BEGIN
             WHERE a.request_id = r.id
               AND a.assignment_status IN ('assigned', 'contacted')
        );
+
+    -- Intake cannot remain enabled without at least one eligible Pastor.
+    -- Requiring a fresh Admin enable action after the last route is removed
+    -- prevents members submitting requests into an unattended queue.
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.pastoral_care_routes AS route
+          JOIN public.profiles AS pastor
+            ON pastor.id = route.pastor_profile_id
+           AND pastor.church_id = p_church_id
+           AND pastor.role = 'pastor'
+           AND pastor.status = 'active'
+           AND COALESCE(pastor.is_blocked, false) IS FALSE
+         WHERE route.church_id = p_church_id
+           AND route.is_active IS TRUE
+    ) THEN
+        UPDATE public.pastoral_care_intake_policies AS policy
+           SET is_enabled = false,
+               updated_by = auth.uid(),
+               updated_at = pg_catalog.clock_timestamp()
+         WHERE policy.church_id = p_church_id
+           AND policy.is_enabled IS TRUE;
+    END IF;
 
     RETURN v_route_count;
 END;
