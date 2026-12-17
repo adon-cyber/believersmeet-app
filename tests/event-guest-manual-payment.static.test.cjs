@@ -59,3 +59,15 @@ test('existing member registration safeguards still require approved manual reco
   assert.match(migration,/A ticket-linked registration may only be changed by the verified ticket fulfillment lifecycle/i);
   assert.match(migration,/manual_payment_approved IS TRUE/i);
 });
+
+test('event payment read-only access includes Financial Viewer but not record or approval',()=>{
+  assert.match(migration,/events\.payments\.read' AND r\.role_code IN \([^)]*'financial_viewer'/i);
+  assert.match(migration,/events\.payments\.record' AND r\.role_code IN \('accountant','finance_administrator'\)/i);
+  assert.match(migration,/events\.payments\.approve' AND r\.role_code IN \('finance_administrator','financial_approver','treasurer'\)/i);
+});
+
+test('venue member search is restricted to the selected event receiving church',()=>{
+  assert.match(migration,/CREATE OR REPLACE FUNCTION public\.search_event_ticket_members\(p_event_id uuid,p_search text\)/);
+  assert.match(migration,/SELECT e\.church_id INTO v_church_id[\s\S]*?WHERE e\.id=p_event_id/i);
+  assert.match(migration,/WHERE p\.church_id=v_church_id[\s\S]*?p\.status='active'[\s\S]*?COALESCE\(p\.is_blocked,FALSE\) IS FALSE/i);
+});

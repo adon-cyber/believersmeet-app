@@ -277,7 +277,7 @@ SELECT r.id,p.permission_key,p.permission_description
  WHERE r.is_active IS TRUE AND (
     (p.permission_key='events.payments.record' AND r.role_code IN ('accountant','finance_administrator'))
     OR (p.permission_key='events.payments.approve' AND r.role_code IN ('finance_administrator','financial_approver','treasurer'))
-    OR (p.permission_key='events.payments.read' AND r.role_code IN ('accountant','finance_administrator','financial_approver','treasurer'))
+    OR (p.permission_key='events.payments.read' AND r.role_code IN ('accountant','finance_administrator','financial_approver','financial_viewer','treasurer'))
  )
 ON CONFLICT(role_id,permission_key) DO NOTHING;
 
@@ -1633,12 +1633,19 @@ RETURNS TABLE(member_id uuid,full_name text,email text,username text,church_name
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
 DECLARE
     v_query text:=pg_catalog.btrim(COALESCE(p_search,''));
+    v_church_id uuid;
 BEGIN
     IF auth.uid() IS NULL OR p_event_id IS NULL THEN
         RAISE EXCEPTION 'Authentication and an event are required.' USING ERRCODE='42501';
     END IF;
     IF NOT public.can_manage_event(p_event_id) THEN
         RAISE EXCEPTION 'Only an authorised event manager may search attendees for a venue ticket.' USING ERRCODE='42501';
+    END IF;
+    SELECT e.church_id INTO v_church_id
+      FROM public.events e
+     WHERE e.id=p_event_id;
+    IF NOT FOUND OR v_church_id IS NULL THEN
+        RAISE EXCEPTION 'The event revenue-recipient church was not found.' USING ERRCODE='P0002';
     END IF;
     IF pg_catalog.length(v_query) NOT BETWEEN 3 AND 80 THEN
         RAISE EXCEPTION 'Enter at least three characters to search for a member.' USING ERRCODE='22023';
@@ -1651,7 +1658,8 @@ BEGIN
            p.username,
            COALESCE(p.church,NULLIF(p.church_id::text,''))
       FROM public.profiles p
-     WHERE p.status='active'
+     WHERE p.church_id=v_church_id
+       AND p.status='active'
        AND COALESCE(p.is_blocked,FALSE) IS FALSE
        AND (p.full_name ILIKE '%'||v_query||'%'
             OR p.display_name ILIKE '%'||v_query||'%'
