@@ -29,6 +29,9 @@ CREATE TABLE private.church_attendance_sync_receipts (
         CHECK ((result IS NULL) = (completed_at IS NULL))
 );
 
+-- Keep ownership aligned with the existing private attendance tables.
+ALTER TABLE private.church_attendance_sync_receipts OWNER TO postgres;
+
 ALTER TABLE private.church_attendance_sync_receipts
     ENABLE ROW LEVEL SECURITY;
 
@@ -313,6 +316,11 @@ BEGIN
     RETURN v_result;
 END;
 $function$;
+
+-- SECURITY DEFINER must run with the same trusted owner as the attendance helpers.
+ALTER FUNCTION public.attendance_sync_first_mark(
+    uuid, uuid, uuid, uuid, text, timestamptz
+) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.attendance_sync_first_mark(
     uuid, uuid, uuid, uuid, text, timestamptz
