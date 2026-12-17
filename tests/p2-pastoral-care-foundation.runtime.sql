@@ -313,6 +313,24 @@ BEGIN
         RAISE EXCEPTION 'Requester church change did not close and retain the case';
     END IF;
 
+    -- Blocking a requester closes their open request and starts retention.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000010', false);
+    v_request_three := public.submit_pastoral_care_request('bereavement_support', 'p2a-v1');
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    UPDATE public.profiles
+       SET is_blocked = true
+     WHERE id = '10000000-0000-0000-0000-000000000010';
+    SELECT r.status, r.retention_expires_at
+      INTO v_status, v_retention
+      FROM public.pastoral_care_requests AS r
+     WHERE r.id = v_request_three;
+    IF v_status <> 'closed' OR v_retention <= pg_catalog.clock_timestamp() THEN
+        RAISE EXCEPTION 'Blocked requester case was not closed for retention';
+    END IF;
+    UPDATE public.profiles
+       SET is_blocked = false
+     WHERE id = '10000000-0000-0000-0000-000000000010';
+
     -- Account deletion anonymizes and closes open requests instead of leaving
     -- them visible to a former church Pastor or losing retention enforcement.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
