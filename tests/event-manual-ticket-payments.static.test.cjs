@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const migration = fs.readFileSync(
+  path.join(__dirname, '..', 'supabase/migrations/20261217183000_event_manual_ticket_payments.sql'),
+  'utf8'
+);
+
+test('guests have a private event-only identity and never a member account', () => {
+  assert.match(migration, /CREATE TABLE private\.event_guest_attendees/i);
+  assert.match(migration, /ALTER COLUMN buyer_user_id DROP NOT NULL/i);
+  assert.match(migration, /ADD COLUMN guest_attendee_id uuid/i);
+  assert.match(migration, /event_ticket_orders_one_buyer_identity_chk/i);
+  assert.match(migration, /BM-GUEST-TKT-/);
+  assert.match(migration, /REVOKE ALL ON TABLE private\.event_guest_attendees FROM PUBLIC,anon,authenticated,service_role/i);
+  assert.doesNotMatch(migration, /INSERT INTO auth\.users/i);
+  assert.doesNotMatch(migration, /INSERT INTO public\.profiles/i);
+});
+
+test('manual methods are explicitly enumerated and amount/currency derive from the order', () => {
+  for (const method of ['cash','mobile_money','bank_transfer','cheque','pos_card','other']) {
+    assert.ok(migration.includes("'" + method + "'"), 'missing ' + method);
+  }
+  assert.match(migration, /v_order\.amount/);
+  assert.match(migration, /v_order\.currency_code/);
+  assert.match(migration, /currency_minor_unit_exponent/);
+});
+
+test('maker-checker permissions and self-approval prevention are database enforced', () => {
+  assert.match(migration, /events\.payments\.record/);
+  assert.match(migration, /events\.payments\.approve/);
+  assert.match(migration, /v_payment\.recorded_by=v_actor/);
+  assert.match(migration, /approved_by<>recorded_by/);
+  assert.match(migration, /REVOKE ALL ON TABLE private\.event_manual_payments FROM PUBLIC,anon,authenticated,service_role/i);
+});
+
+test('manual approval creates a transaction and issues member or guest tickets atomically', () => {
+  assert.match(migration, /INSERT INTO public\.transactions/);
+  assert.match(migration, /'event_ticket','COMPLETED'/);
+  assert.match(migration, /ticket_status='ISSUED'/);
+  assert.match(migration, /event_registrations AS current_registration/);
+  assert.match(migration, /event_attendees AS current_attendee/);
+});
+
+test('manual payment accounting is a separate source type but retains deferred revenue recognition', () => {
+  assert.match(migration, /manual_event_ticket_payment/);
+  assert.match(migration, /accounting_event_ticket_accounting_snapshots/);
+  assert.match(migration, /accounting_event_ticket_create_journal/);
+  assert.match(migration, /v_manual\.approved_at/);
+  assert.match(migration, /ticket_revenue_recognized/);
+});
+
+test('guest and member check-in both require completed orders and independently approved manual payment evidence', () => {
+  assert.match(migration, /guest_paid_ticket/);
+  assert.match(migration, /private\.event_guest_checkins/);
+  assert.match(migration, /private\.event_manual_payments mp/);
+  assert.match(migration, /recorded_by IS DISTINCT FROM mp\.approved_by/);
+  assert.match(migration, /already_checked_in/);
+});
+
+test('manual payment audit is append-only and private records are closed to browser roles', () => {
+  assert.match(migration, /prevent_event_manual_payment_audit_mutation/);
+  assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_manual_payment_audit/);
+  assert.match(migration, /REVOKE ALL ON TABLE private\.event_manual_payment_audit FROM PUBLIC,anon,authenticated,service_role/i);
+  assert.match(migration, /REVOKE ALL ON TABLE private\.event_guest_checkins FROM PUBLIC,anon,authenticated,service_role/i);
+});
+
+test('original Pesapal payment capture remains unchanged and source event allowlist is extended', () => {
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.accounting_process_manual_event_ticket_transaction/);
+  assert.match(migration, /IS DISTINCT FROM 'pesapal'/i);
+  assert.match(migration, /source_type IN \('pesapal_transaction','manual_event_ticket_payment'\)/);
+});
