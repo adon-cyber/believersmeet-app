@@ -114,12 +114,14 @@ test('role loss closes route assignments, and generic notifications exclude requ
     assert.match(sync, /NEW\.role IS DISTINCT FROM 'pastor'/);
     assert.match(sync, /NEW\.status IS DISTINCT FROM 'active'/);
     assert.match(sync, /COALESCE\(NEW\.is_blocked, false\) IS TRUE/);
+    assert.match(sync, /SET is_enabled = false/);
     assert.match(sync, /r\.requester_profile_id = NEW\.id/);
     const deletion = functionBody('close_pastoral_care_requests_on_profile_delete');
     assert.match(deletion, /r\.requester_profile_id = OLD\.id/);
     assert.match(deletion, /requester_profile_id = NULL/);
     assert.match(deletion, /pastoral_care_routes/);
     assert.match(deletion, /assignment_status = 'closed'/);
+    assert.match(deletion, /SET is_enabled = false/);
     assert.match(audit, /Pastoral care request assigned/);
     assert.match(audit, /A pastoral-care request has been assigned to you/);
     assert.doesNotMatch(audit, /v_request|category|consent_text|phone|email/i);
@@ -146,6 +148,8 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'ordinary member Pastoral Care policy access',
         'Church Admin roster must include only the two active same-church Pastors',
         'Expected enabling intake without a Pastor route to fail',
+        'Losing the final eligible Pastor did not disable intake',
+        'Deleting the final eligible Pastor did not disable intake',
         'Removing the final Pastor route did not disable intake',
         'Unassigned Pastor',
         'another member',
