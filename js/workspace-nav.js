@@ -123,15 +123,18 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
                     { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
                 );
             }
-if (canManageLeadershipRouting) {
+            if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
+            }
+            if (canManagePastoralCare) {
+                adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
