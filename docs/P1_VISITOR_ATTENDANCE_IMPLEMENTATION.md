@@ -235,3 +235,8 @@ These remain candidate changes on draft PR #47. They have not been applied to sh
 
 The pg_cron named-job removal call now checks cron.job for an existing job owned by the current migration user before calling cron.unschedule. This avoids a fresh-install failure: real cron.unschedule(job_name) raises an error when the named job is absent. The isolated PostgreSQL fixture now mirrors that real missing-job error and current-user ownership filter, so the no-existing-job migration path is exercised instead of silently returning false.
 
+
+
+## 17 December 2026 — assigned-worker privilege revalidation
+
+Assigned visitor access is now rechecked against the profile's current verification and role on every privileged RPC. A worker who is later unverified or changed to a `super_admin` role can no longer read assigned visitor contacts, record follow-up, process consent withdrawal or read their worker report, even when the profile is not present in the platform-admin allowlist. The isolated PostgreSQL runtime suite now simulates both profile changes after an assignment has already been created.
