@@ -115,6 +115,7 @@ DECLARE
     v_count integer;
     v_status text;
     v_retention timestamptz;
+    v_retention_days integer;
     v_requester uuid;
     v_policy record;
 BEGIN
@@ -291,6 +292,36 @@ BEGIN
         RAISE EXCEPTION 'Fresh retention heartbeat did not permit explicit Admin re-enable';
     END IF;
     v_request_one := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
+    SELECT retention_days_snapshot INTO v_retention_days
+      FROM public.pastoral_care_requests
+     WHERE id = v_request_one;
+    IF v_retention_days <> 30 THEN
+        RAISE EXCEPTION 'The original retention period was not snapshotted on submission';
+    END IF;
+
+    -- An Admin must bump the consent version when changing only the retention
+    -- days, even if the wording of the notice remains unchanged.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    BEGIN
+        PERFORM public.set_pastoral_care_intake_policy(
+            '00000000-0000-0000-0000-000000000001',
+            true,
+            'p2a-v1',
+            'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+            45
+        );
+        RAISE EXCEPTION 'Expected retention policy change without a new consent version to fail';
+    EXCEPTION WHEN SQLSTATE '22023' THEN
+        NULL;
+    END;
+
+    -- Simulate a later valid policy revision at the storage boundary so the
+    -- original open request proves it retains its own accepted 30-day period.
+    UPDATE public.pastoral_care_intake_policies
+       SET retention_days = 45
+     WHERE church_id = '00000000-0000-0000-0000-000000000001';
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
     SELECT count(*) INTO v_count
       FROM public.get_my_pastoral_care_requests()
      WHERE request_id = v_request_one AND can_withdraw IS TRUE;
@@ -372,21 +403,34 @@ BEGIN
     PERFORM public.update_my_pastoral_care_assignment_status(v_assignment, 'contacted');
     PERFORM public.update_my_pastoral_care_assignment_status(v_assignment, 'closed');
 
-    SELECT r.status, r.retention_expires_at
-      INTO v_status, v_retention
+    SELECT r.status, r.retention_expires_at, r.retention_days_snapshot
+      INTO v_status, v_retention, v_retention_days
       FROM public.pastoral_care_requests AS r
      WHERE r.id = v_request_one;
-    IF v_status <> 'closed' OR v_retention <= pg_catalog.clock_timestamp() THEN
-        RAISE EXCEPTION 'Closing a request did not set the configured retention expiry';
+    IF v_status <> 'closed'
+       OR v_retention_days <> 30
+       OR v_retention <= pg_catalog.clock_timestamp() + interval '29 days'
+       OR v_retention >= pg_catalog.clock_timestamp() + interval '31 days' THEN
+        RAISE EXCEPTION 'Closing a request did not use its original 30-day retention snapshot';
     END IF;
+
+    UPDATE public.pastoral_care_intake_policies
+       SET retention_days = 30
+     WHERE church_id = '00000000-0000-0000-0000-000000000001';
 
     -- Requester can withdraw only their own open request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
     PERFORM public.withdraw_my_pastoral_care_request(v_request_two);
-    SELECT r.status INTO v_status
+    SELECT r.status, r.retention_expires_at, r.retention_days_snapshot
+      INTO v_status, v_retention, v_retention_days
       FROM public.pastoral_care_requests AS r
      WHERE r.id = v_request_two;
-    IF v_status <> 'withdrawn' THEN RAISE EXCEPTION 'Requester withdrawal was not recorded'; END IF;
+    IF v_status <> 'withdrawn'
+       OR v_retention_days <> 45
+       OR v_retention <= pg_catalog.clock_timestamp() + interval '44 days'
+       OR v_retention >= pg_catalog.clock_timestamp() + interval '46 days' THEN
+        RAISE EXCEPTION 'Requester withdrawal did not use its original 45-day retention snapshot';
+    END IF;
 
     -- Role demotion immediately closes active routes and assignments.
     v_request_three := public.submit_pastoral_care_request('practical_support', 'p2a-v1');
