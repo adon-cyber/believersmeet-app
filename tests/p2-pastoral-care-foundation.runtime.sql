@@ -328,6 +328,34 @@ BEGIN
         RAISE EXCEPTION 'Profile deletion did not anonymize and close the request';
     END IF;
 
+    -- Deleting a Pastor revokes their route and closes their assignments
+    -- before profile foreign-key cascades; metadata audit remains.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000010', false);
+    v_request_four := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    DELETE FROM public.profiles
+     WHERE id = '10000000-0000-0000-0000-000000000005';
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_assignments
+         WHERE request_id = v_request_four
+           AND assignment_status IN ('assigned', 'contacted')
+    ) THEN
+        RAISE EXCEPTION 'Deleted Pastor retained an active assignment';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.pastoral_care_events
+         WHERE request_id = v_request_four AND event_type = 'closed'
+    ) THEN
+        RAISE EXCEPTION 'Deleted Pastor assignment closure was not audited';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.pastoral_care_route_audit
+         WHERE recipient_profile_id = '10000000-0000-0000-0000-000000000005'
+           AND action = 'removed'
+    ) THEN
+        RAISE EXCEPTION 'Deleted Pastor route removal was not audited';
+    END IF;
+
     -- Route removal leaves no Pastor able to read the request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
     PERFORM public.set_pastoral_care_routes(
