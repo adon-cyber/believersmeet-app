@@ -1362,6 +1362,9 @@ AS $function$
 DECLARE
     v_deleted integer;
     v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 500), 1), 2000);
+    v_scheduler_configured boolean;
+    v_previous_successful_run_at timestamptz;
+    v_now timestamptz := pg_catalog.clock_timestamp();
 BEGIN
     IF auth.role() IS DISTINCT FROM 'service_role' THEN
         RAISE EXCEPTION 'Only the scheduled service role may purge expired pastoral-care requests.'
@@ -1395,12 +1398,29 @@ BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_deleted
       FROM deleted;
 
-    -- Refresh the heartbeat after every successful run, including an empty run.
-    UPDATE public.pastoral_care_retention_scheduler_state
-       SET last_successful_run_at = pg_catalog.clock_timestamp(),
-           updated_at = pg_catalog.clock_timestamp()
-     WHERE id = 1
-       AND is_configured IS TRUE;
+    -- Serialize scheduler heartbeats. If the previous successful run is
+    -- missing or older than 48 hours, fail closed and require each Church
+    -- Admin to explicitly re-enable intake after this recovery run.
+    SELECT scheduler.is_configured, scheduler.last_successful_run_at
+      INTO v_scheduler_configured, v_previous_successful_run_at
+      FROM public.pastoral_care_retention_scheduler_state AS scheduler
+     WHERE scheduler.id = 1
+     FOR UPDATE;
+
+    IF v_scheduler_configured IS TRUE THEN
+        IF v_previous_successful_run_at IS NULL
+           OR v_previous_successful_run_at < v_now - interval '48 hours' THEN
+            UPDATE public.pastoral_care_intake_policies
+               SET is_enabled = false,
+                   updated_at = v_now;
+        END IF;
+
+        UPDATE public.pastoral_care_retention_scheduler_state
+           SET last_successful_run_at = v_now,
+               updated_at = v_now
+         WHERE id = 1
+           AND is_configured IS TRUE;
+    END IF;
 
     RETURN COALESCE(v_deleted, 0);
 END;
