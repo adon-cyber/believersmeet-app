@@ -131,6 +131,7 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'another member',
         'Pastor demotion',
         'Requester church change did not close',
+        'Blocked requester case was not closed',
         'Profile deletion did not anonymize',
         'Deleted Pastor retained an active assignment',
         'Deleted Pastor route removal was not audited',
