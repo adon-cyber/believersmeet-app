@@ -417,7 +417,7 @@ BEGIN
 
     FOREACH v_profile_id IN ARRAY COALESCE(p_pastor_profile_ids, ARRAY[]::uuid[])
     LOOP
-        INSERT INTO public.pastoral_care_routes (
+        INSERT INTO public.pastoral_care_routes AS existing (
             church_id, pastor_profile_id, is_active, created_by, updated_at
         )
         VALUES (
@@ -426,7 +426,7 @@ BEGIN
         ON CONFLICT (church_id, pastor_profile_id) DO UPDATE
            SET is_active = true,
                updated_at = pg_catalog.clock_timestamp()
-         WHERE public.pastoral_care_routes.is_active IS FALSE
+         WHERE existing.is_active IS FALSE
         RETURNING * INTO v_changed;
 
         IF FOUND THEN
@@ -467,7 +467,7 @@ BEGIN
     -- Newly configured Pastors receive an assignment snapshot for each open
     -- request. Closed historical assignments can be reactivated only while
     -- the underlying request remains open.
-    INSERT INTO public.pastoral_care_assignments (
+    INSERT INTO public.pastoral_care_assignments AS existing (
         church_id, request_id, recipient_profile_id, assignment_status, assigned_at
     )
     SELECT r.church_id, r.id, route.pastor_profile_id, 'assigned', pg_catalog.clock_timestamp()
@@ -486,7 +486,7 @@ BEGIN
     ON CONFLICT (church_id, request_id, recipient_profile_id) DO UPDATE
        SET assignment_status = 'assigned',
            assigned_at = pg_catalog.clock_timestamp()
-     WHERE public.pastoral_care_assignments.assignment_status = 'closed';
+     WHERE existing.assignment_status = 'closed';
 
     UPDATE public.pastoral_care_requests AS r
        SET status = 'assigned',
