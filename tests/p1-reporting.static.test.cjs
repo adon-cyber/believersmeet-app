@@ -157,7 +157,8 @@ test('report date boundaries use the explicitly entered church IANA timezone and
     assert.ok(reportingClient.includes("new Intl.DateTimeFormat('en-US', { timeZone })"));
     assert.ok(reportingClient.includes('zonedMidnightToIso'));
     assert.ok(reportingClient.includes('addCalendarDays(to, 1)'));
-    assert.ok(reportingClient.includes('The selected church time-zone boundary could not be resolved'));;
+    assert.ok(reportingClient.includes('The selected church time-zone boundary could not be resolved'));
+});
 
 test('CSV export is blocked unless the server audit RPC succeeds first', () => {
     const attendanceExport = reportingClient.split("el('attendance-report-export').addEventListener('click'")[1] || '';
