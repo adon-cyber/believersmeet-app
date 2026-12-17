@@ -66,11 +66,15 @@ test('direct browser table access is revoked and RLS is enabled on all care tabl
 
 test('only active, unblocked same-church Pastors can be configured and access exact assignments', () => {
     const routeSetter = functionBody('set_pastoral_care_routes');
+    const routeRoster = functionBody('get_pastoral_care_route_roster');
     const configHelper = functionBody('can_manage_pastoral_care_configuration');
     const accessHelper = functionBody('can_view_assigned_pastoral_care_request');
     const inbox = functionBody('get_my_pastoral_care_inbox');
     assert.match(configHelper, /p\.role = 'church_admin'/);
     assert.match(configHelper, /p\.church_id = p_church_id/);
+    assert.match(routeRoster, /p\.role = 'church_admin'/);
+    assert.match(routeRoster, /public\.can_manage_pastoral_care_configuration\(v_church_id\)/);
+    assert.match(routeRoster, /p\.role = 'pastor'/);
     assert.match(routeSetter, /public\.can_manage_pastoral_care_configuration\(p_church_id\)/);
     assert.match(routeSetter, /p\.church_id = p_church_id/);
     assert.match(routeSetter, /p\.role = 'pastor'/);
@@ -131,6 +135,8 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'Deacon access',
         'Super Admin pastoral policy access',
         'Super Admin route roster',
+        'Super Admin Pastor candidate roster',
+        'Church Admin roster must include only the two active same-church Pastors',
         'Unassigned Pastor',
         'another member',
         'Pastor demotion',
