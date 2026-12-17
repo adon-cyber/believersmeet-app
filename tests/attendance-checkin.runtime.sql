@@ -660,6 +660,9 @@ BEGIN
 END;
 $function$;
 
+-- Apply the forward-only cancelled-session guard so this runtime suite exercises the candidate migration.
+\\i supabase/migrations/20261217100000_reject_cancelled_attendance_mutations.sql
+
 -- Explicit least-privilege function ACLs: only authenticated users call public RPCs.
 REVOKE ALL ON FUNCTION private.can_manage_attendance(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.attendance_profile_in_session(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
@@ -1038,6 +1041,80 @@ BEGIN
     END;
 END;
 $not_manager$;
+
+-- Cancellation is terminal for both manual member attendance and anonymous visitor counts.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+SELECT public.attendance_set_session_status(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02',
+    'cancelled',
+    'Group meeting cancelled'
+);
+
+DO $cancelled_mutations$
+BEGIN
+    BEGIN
+        PERFORM public.attendance_mark_member(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02',
+            '77777777-7777-4777-8777-777777777777',
+            'late',
+            'Correction after cancellation'
+        );
+        RAISE EXCEPTION 'Cancelled session accepted a manual attendance correction';
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM public.attendance_set_visitor_count(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02',
+            4,
+            'Visitor count after cancellation'
+        );
+        RAISE EXCEPTION 'Cancelled session accepted a visitor-count change';
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+    END;
+END;
+$cancelled_mutations$;
+
+RESET ROLE;
+DO $cancelled_immutability$
+BEGIN
+    IF (SELECT status FROM private.church_attendance_sessions
+         WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02') <> 'cancelled' THEN
+        RAISE EXCEPTION 'Session was not cancelled';
+    END IF;
+
+    IF (SELECT visitor_count FROM private.church_attendance_sessions
+         WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02') <> 0 THEN
+        RAISE EXCEPTION 'Cancelled session visitor count changed after a rejected mutation';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.church_attendance_records
+         WHERE session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02'
+           AND profile_id='77777777-7777-4777-8777-777777777777'
+           AND attendance_status='present'
+           AND checkin_method='qr'
+    ) THEN
+        RAISE EXCEPTION 'Cancelled-session correction changed the pre-existing QR attendance record';
+    END IF;
+
+    IF (SELECT count(*) FROM private.church_attendance_audit_log
+         WHERE session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02'
+           AND action='attendance_marked') <> 1
+       OR EXISTS (
+            SELECT 1 FROM private.church_attendance_audit_log
+             WHERE session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02'
+               AND action IN ('attendance_corrected','visitor_count_changed')
+       )
+       OR (SELECT count(*) FROM private.church_attendance_audit_log
+            WHERE session_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02'
+              AND action='session_cancelled') <> 1 THEN
+        RAISE EXCEPTION 'Cancelled-session rejected writes changed the audit history';
+    END IF;
+END;
+$cancelled_immutability$;
+
+SET ROLE authenticated;
 
 -- Closing a session clears the active token and prevents further check-in.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
