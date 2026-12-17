@@ -219,3 +219,14 @@ Each slice requires focused static/runtime tests, role-based allow/deny tests an
 ## 17 December 2026 — withdrawal-note privacy hardening
 
 The consent-withdrawal RPC now clears free-text `operational_note` values for that visitor immediately, in addition to clearing contact details and revoking active assignments. Controlled action metadata and the audit event remain; the visitor's free-text follow-up narrative is not retained after withdrawal. The isolated PostgreSQL runtime test asserts this behavior. This is candidate source in PR #47 and has not been applied to shared Staging or Production.
+
+
+## 17 December 2026 follow-up hardening
+
+- Attendance manual member marks and anonymous visitor-count changes are now rejected by the database when the session status is `cancelled`. The forward-only candidate migration is `20261217100000_reject_cancelled_attendance_mutations.sql`; the isolated PostgreSQL 17 runtime fixture verifies that rejected calls do not change attendance records, visitor counts or audit history.
+- Public visitor intake enforces the 4 KB request-body limit while streaming bytes. It checks a declared `Content-Length` early, caps the actual stream when the header is absent or inaccurate, cancels an oversized stream and rejects invalid UTF-8/JSON before invoking the service RPC.
+- The public welcome form retains the same idempotency UUID while the outcome of a submission is uncertain. A retry therefore cannot create a second visitor record just because the original response was lost; a fresh key is created only after the server confirms receipt.
+- The P1 workflow now installs the committed Deno/npm dependency graph in frozen mode and runs `deno check --frozen --lock=deno.lock` against the visitor-intake Edge Function, in addition to static Node checks, the full repository Node regression suite and isolated PostgreSQL 17 runtime fixtures.
+- CI run #129 passed on commit `b9178b48b802f496dba91ae04dacb03076e50269`, including the Deno type-check, complete Node regression suite, visitor-management PostgreSQL runtime, attendance timezone runtime and attendance check-in PostgreSQL runtime.
+
+These remain candidate changes on draft PR #47. They have not been applied to shared Supabase Staging or Production, the Edge Function has not been deployed, and browser/mobile acceptance on the general Preview remains a release gate.
