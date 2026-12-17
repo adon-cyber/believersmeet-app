@@ -27,11 +27,13 @@ function functionBlock(source, functionName) {
 }
 
 function returnColumns(block) {
-    const start = block.indexOf('RETURNS TABLE (');
+    // Normalize Windows CRLF checkouts so this static SQL contract check is platform-independent.
+    const normalized = block.replace(/\r\n?/g, '\n');
+    const start = normalized.indexOf('RETURNS TABLE (');
     assert.ok(start >= 0, 'Reporting function must return a fixed table contract.');
-    const end = block.indexOf(')\nLANGUAGE', start);
+    const end = normalized.indexOf(')\nLANGUAGE', start);
     assert.ok(end > start, 'Could not locate reporting return columns.');
-    return block.slice(start, end);
+    return normalized.slice(start, end);
 }
 
 test('attendance report returns aggregate columns only and uses a half-open bounded period', () => {
