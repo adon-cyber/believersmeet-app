@@ -314,6 +314,7 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '22023' THEN
         NULL;
     END;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
 
     -- Simulate a later valid policy revision at the storage boundary so the
     -- original open request proves it retains its own accepted 30-day period.
