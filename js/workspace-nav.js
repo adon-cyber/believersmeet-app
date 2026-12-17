@@ -55,7 +55,9 @@
         return profile?.status === 'active' && profile?.is_blocked !== true;
     }
 
-    function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false, canAccessPastoralCare = false, canManagePastoralCare = false) {
+    function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
+        const canAccessPastoralCare = profile?.__bmCanAccessPastoralCare === true;
+        const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -297,9 +299,9 @@
         document.body.appendChild(script);
     }
 
-    function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false, canAccessPastoralCare = false, canManagePastoralCare = false) {
+    function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const file = currentFile();
-        const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting, canAccessPastoralCare, canManagePastoralCare);
+        const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
         ensureIconStylesheet();
         const displayName = profile?.display_name || profile?.full_name || 'My Account';
         const avatar = safeImageUrl(profile?.avatar_url || profile?.profile_picture || '');
@@ -510,7 +512,14 @@
             console.warn('Workspace navigation initialized with restricted menu:', error);
         }
 
-        render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting, canAccessPastoralCare, canManagePastoralCare);
+        if (profile) {
+            // Keep the established four-argument render contract used elsewhere
+            // while carrying the server-confirmed P2 navigation gates with the
+            // authenticated profile object.
+            profile.__bmCanAccessPastoralCare = canAccessPastoralCare;
+            profile.__bmCanManagePastoralCare = canManagePastoralCare;
+        }
+        render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
 
     if (document.readyState === 'loading') {
