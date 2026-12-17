@@ -1056,6 +1056,29 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 BEGIN
+    -- Revoke the deleted Pastor's active routes and close their assignments
+    -- before foreign-key cascades remove profile-linked rows. Assignment events
+    -- and route audit rows remain available without case narrative.
+    WITH revoked_routes AS (
+        UPDATE public.pastoral_care_routes AS route
+           SET is_active = false,
+               updated_at = pg_catalog.clock_timestamp()
+         WHERE route.pastor_profile_id = OLD.id
+           AND route.is_active IS TRUE
+        RETURNING route.church_id, route.pastor_profile_id
+    )
+    INSERT INTO public.pastoral_care_route_audit (
+        church_id, recipient_profile_id, action, actor_id
+    )
+    SELECT revoked_routes.church_id, revoked_routes.pastor_profile_id,
+           'removed', auth.uid()
+      FROM revoked_routes;
+
+    UPDATE public.pastoral_care_assignments AS assignment
+       SET assignment_status = 'closed'
+     WHERE assignment.recipient_profile_id = OLD.id
+       AND assignment.assignment_status IN ('assigned', 'contacted');
+
     -- Profile deletion must not leave an active request visible to its former
     -- church team. An open request is anonymized and queued for configured purge.
     WITH closed_requests AS (
