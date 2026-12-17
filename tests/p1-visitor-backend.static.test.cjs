@@ -82,6 +82,13 @@ test('public intake edge function uses a server HMAC IP fingerprint and never re
     assert.ok(intake.includes('Access-Control-Allow-Origin'));
 });
 
+test('public visitor intake accepts only the verified Staging and general Preview origins', () => {
+    assert.ok(intake.includes('"https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app"'));
+    assert.ok(intake.includes('"https://believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app"'));
+    assert.match(intake, /parsed\.protocol === "https:"[\s\S]*parsed\.origin === origin[\s\S]*ALLOWED_ORIGINS\.has\(parsed\.origin\)/);
+    assert.doesNotMatch(intake, /hostname\.startsWith|hostname\.endsWith/);
+});
+
 test('isolated PostgreSQL runtime suite covers RLS, church/assignment boundaries, consent, idempotency and lifecycle', () => {
     assert.ok(runtime.includes('\\i supabase/migrations/20261216190000_church_visitor_management_foundation.sql'));
     for (const scenario of [
