@@ -99,6 +99,10 @@ test('role loss closes route assignments, and generic notifications exclude requ
     assert.match(sync, /NEW\.role IS DISTINCT FROM 'pastor'/);
     assert.match(sync, /NEW\.status IS DISTINCT FROM 'active'/);
     assert.match(sync, /COALESCE\(NEW\.is_blocked, false\) IS TRUE/);
+    assert.match(sync, /r\.requester_profile_id = NEW\.id/);
+    const deletion = functionBody('close_pastoral_care_requests_on_profile_delete');
+    assert.match(deletion, /r\.requester_profile_id = OLD\.id/);
+    assert.match(deletion, /requester_profile_id = NULL/);
     assert.match(audit, /Pastoral care request assigned/);
     assert.match(audit, /A pastoral-care request has been assigned to you/);
     assert.doesNotMatch(audit, /v_request|category|consent_text|phone|email/i);
@@ -121,6 +125,8 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'Unassigned Pastor',
         'another member',
         'Pastor demotion',
+        'Requester church change did not close',
+        'Profile deletion did not anonymize',
         'Expired request was not deleted',
         'direct pastoral-care table privileges'
     ]) assert.ok(runtime.includes(phrase), 'runtime fixture is missing scenario: ' + phrase);
