@@ -28,6 +28,12 @@ BEGIN
   IF position('BM-GUEST-TKT-' IN v_definition)=0 OR position('event_ticket_guest_checkins' IN v_definition)=0 THEN
     RAISE EXCEPTION 'Guest ticket check-in path is missing.';
   END IF;
+  SELECT p.oid INTO STRICT v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname='get_event_ticket_manual_payment_inbox'
+      AND pg_get_function_identity_arguments(p.oid)='p_event_id uuid, p_status text';
+  IF has_function_privilege('anon',v_oid,'EXECUTE') OR NOT has_function_privilege('authenticated',v_oid,'EXECUTE') THEN
+    RAISE EXCEPTION 'Manual payment inbox grants are not restricted to authenticated users.';
+  END IF;
   IF NOT EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid='public.transactions'::regclass
       AND t.tgname='transactions_capture_manual_event_ticket_accounting' AND NOT t.tgisinternal) THEN
     RAISE EXCEPTION 'Manual payment completion accounting trigger is missing.';

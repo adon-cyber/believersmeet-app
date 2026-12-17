@@ -1905,6 +1905,85 @@ $function$;
 REVOKE ALL ON FUNCTION public.search_event_guest_tickets(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.search_event_guest_tickets(uuid,text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.get_event_ticket_manual_payment_inbox(
+    p_event_id uuid DEFAULT NULL,
+    p_status text DEFAULT 'awaiting_approval'
+)
+RETURNS TABLE(
+    payment_id uuid,
+    order_id uuid,
+    event_id uuid,
+    event_title text,
+    attendee_type text,
+    attendee_name text,
+    attendee_email text,
+    attendee_phone text,
+    amount numeric,
+    currency_code text,
+    payment_method text,
+    payment_reference text,
+    method_description text,
+    payment_date date,
+    payment_status text,
+    recorded_by uuid,
+    recorder_name text,
+    recorded_at timestamptz,
+    approved_by uuid,
+    approved_at timestamptz,
+    rejection_reason text,
+    ticket_status text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE
+    v_event_church uuid;
+    v_status text:=pg_catalog.lower(pg_catalog.btrim(COALESCE(p_status,'awaiting_approval')));
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to view the event payment inbox.' USING ERRCODE='42501';
+    END IF;
+    IF v_status NOT IN ('awaiting_approval','approved','rejected','all') THEN
+        RAISE EXCEPTION 'Choose a valid payment inbox status.' USING ERRCODE='22023';
+    END IF;
+    IF p_event_id IS NOT NULL THEN
+        SELECT e.church_id INTO v_event_church FROM public.events e WHERE e.id=p_event_id;
+        IF NOT FOUND THEN RAISE EXCEPTION 'Event not found.' USING ERRCODE='P0002'; END IF;
+        IF NOT public.can_manage_event(p_event_id)
+           AND NOT (public.has_church_financial_permission(v_event_church,'events.payments.read')
+                 OR public.has_church_financial_permission(v_event_church,'events.payments.approve')) THEN
+            RAISE EXCEPTION 'You are not authorised to view this event payment inbox.' USING ERRCODE='42501';
+        END IF;
+    END IF;
+
+    RETURN QUERY
+    SELECT mp.id,mp.order_id,mp.event_id,e.title,
+           CASE WHEN o.buyer_user_id IS NULL THEN 'guest' ELSE 'member' END,
+           COALESCE(g.attendee_name,p.full_name,t.payer_name),
+           COALESCE(g.attendee_email,p.email,t.payer_email),
+           COALESCE(g.attendee_phone,t.payer_phone),
+           mp.amount,mp.currency_code,mp.payment_method,mp.payment_reference,mp.method_description,
+           mp.payment_date,mp.status,mp.recorded_by,recorder.full_name,mp.recorded_at,
+           mp.approved_by,mp.approved_at,mp.rejection_reason,o.ticket_status
+      FROM private.event_ticket_manual_payments mp
+      JOIN public.events e ON e.id=mp.event_id
+      JOIN public.event_ticket_orders o ON o.id=mp.order_id
+      JOIN public.transactions t ON t.id=mp.transaction_id
+      LEFT JOIN private.event_ticket_guest_attendees g ON g.order_id=o.id
+      LEFT JOIN public.profiles p ON p.id=o.buyer_user_id
+      LEFT JOIN public.profiles recorder ON recorder.id=mp.recorded_by
+     WHERE (p_event_id IS NULL OR mp.event_id=p_event_id)
+       AND (v_status='all' OR mp.status=v_status)
+       AND (
+           public.has_church_financial_permission(mp.church_id,'events.payments.read')
+           OR public.has_church_financial_permission(mp.church_id,'events.payments.approve')
+           OR (p_event_id IS NOT NULL AND public.can_manage_event(p_event_id))
+       )
+     ORDER BY CASE WHEN mp.status='awaiting_approval' THEN 0 ELSE 1 END,
+              mp.recorded_at DESC;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.get_event_ticket_manual_payment_inbox(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_manual_payment_inbox(uuid,text) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.get_event_ticket_admission_summary(p_event_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
 DECLARE v_church_id uuid;
