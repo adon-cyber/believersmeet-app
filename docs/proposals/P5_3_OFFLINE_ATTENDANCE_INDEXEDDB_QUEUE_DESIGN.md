@@ -1,16 +1,16 @@
 # P5.3 — offline attendance IndexedDB queue design
 
-**Status:** design-only. No browser queue or synchronization runtime is enabled by this document. P5.2 server candidate PR #50 remains a prerequisite for implementation and Staging integration.
+**Status:** P5.3 implementation candidate. The opt-in IndexedDB queue runtime is implemented on this branch but remains disabled by default. Browser offline/online acceptance has not yet been completed. P5.2 server RPC migration is applied to BelieversMeet-Staging (recorded version `20261217164838`); PR #50 remains open and unmerged.
 
 ## Purpose and first supported action
 
-Provide a crash-safe local queue for the single operation defined in P5.2: a manager's first-time manual attendance mark for an eligible member in a session. The queue must not make local data authoritative and must never replay an operation under a different signed-in account.
+Provide a crash-safe local queue for the single operation defined in P5.2: a manager's first-time manual attendance mark for an eligible member in a session. The queue must not make local data authoritative and must never replay an operation under a different signed-in account. The implementation lives in `js/offline-attendance-queue.js` and is integrated with `attendance.html` / `js/attendance.js`.
 
 No offline self-check-in/QR, corrections, visitor totals, session lifecycle changes, schedules, invitations, giving, payments, journals, budgets or other financial actions are in scope.
 
 ## Storage boundary
 
-Use IndexedDB, not localStorage, Cache Storage or service-worker caches. Proposed database: `believersmeet-offline`, version 1.
+Use IndexedDB, not localStorage, Cache Storage or service-worker caches. Implemented database: `believersmeet-offline`, version 1. The service worker remains unchanged and continues to cache only the public offline page and app icon.
 
 Object stores:
 - `attendance_ops`, keyed by `operationId`; stores the immutable operation payload and mutable delivery metadata.
@@ -37,6 +37,17 @@ Delivery metadata:
 - `syncedAt`: present only after `applied` or `already_applied`.
 
 Do not store names, phone numbers, email addresses, member/visitor details, full roster snapshots, group display names, QR codes/secrets, auth tokens, refresh tokens, service-role keys, payment credentials, financial data, reason text or complete server response bodies. Do not store any personally identifying display data for offline presentation; show a generic member reference such as “Member selected while online” only while the current roster context is available.
+
+## P5.3 implementation candidate (2026-12-17)
+
+- Feature gate is off by default. A controlled Preview/test session can opt in with `?bm-offline-attendance-queue=1`; a future app feature flag may also enable it. This client-side flag is not an authorization boundary.
+- The attendance manager UI exposes the queue panel only when opted in. Offline Save is intercepted only for a first-time mark whose roster was already loaded while online. Corrections and cancelled sessions are refused offline.
+- Enqueue writes the immutable operation and duplicate-target lock in one IndexedDB read/write transaction. The UI says “Saved on this device — not synced” only after that transaction completes.
+- Sync runs only from the open, visible attendance page while online and while the current authenticated user matches the enqueue owner. A short IndexedDB lease coordinates tabs.
+- Retries keep the original operation UUID, payload and client timestamp. Per-session FIFO is preserved when an earlier item is waiting for its backoff window.
+- Server `applied` and a replay whose original result was `applied` become synced. A replay whose `original_result` is conflict/rejected remains `needs_attention`; it is never mislabeled as recorded.
+- Needs-attention items stay visible and hold their duplicate-target lock until the owner explicitly discards them. Owner-scoped discard verifies the current account.
+- No names, contact details, QR secrets, auth tokens, payments or financial information are persisted. No service-worker, background-sync or Cache Storage behavior was added.
 
 ## Enqueue rules
 
@@ -78,7 +89,7 @@ Pending local marks must not affect server counts, attendance reports, exports, 
 
 P5.1's service worker allow-list remains unchanged: static offline fallback page and public app icon only. Do not cache authenticated HTML pages, Supabase/API responses, profiles, member rosters, attendance records, private files, access tokens or queue contents. IndexedDB is the only proposed persistence layer for these minimal pending operations.
 
-## Required implementation and acceptance tests
+## Implemented behavior and acceptance tests
 
 1. Enqueue succeeds; UI says saved locally only after transaction commit.
 2. IndexedDB quota/block/transaction failure does not claim local save.
@@ -95,15 +106,15 @@ P5.1's service worker allow-list remains unchanged: static offline fallback page
 
 ## Release gates
 
-1. P5.2 migration candidate is reviewed and explicitly approved for Staging application.
-2. Staging RPC tests pass with full current authorization helpers and real authenticated test users.
-3. The P5.3 implementation is built behind a feature flag defaulting off.
-4. IndexedDB tests and security-boundary tests pass.
-5. Browser offline/online acceptance passes on desktop and mobile.
-6. User-visible labels clearly distinguish local pending state from server-confirmed attendance.
+1. P5.2 migration is applied to Staging; the full current authorization path still requires authenticated Staging integration tests with real test accounts.
+2. P5.3 code remains feature-gated off by default.
+3. Run the full repository static/syntax suite and review all results.
+4. Browser offline/online acceptance must cover enqueue after a loaded roster, reload/restart, quota/storage failure, two tabs, account switch, request timeout after server commit, conflict/rejected results, retry and owner discard.
+5. Browser/PWA acceptance must run on desktop and mobile and verify service-worker caches remain limited to public assets.
+6. User-visible labels must distinguish local pending state from server-confirmed attendance.
 7. Only after CI passes and a READY Preview deploy exists may the canonical general Preview link be updated.
 8. Production remains excluded; no Production deployment or database change is part of P5.
 
 ## Current state
 
-This is a queue design, not an implementation. P5.2 SQL remains source-only under `docs/proposals`. There is no client IndexedDB queue, no offline sync worker, and no authenticated-data cache. Supabase Staging remains unchanged.
+The P5.3 browser queue implementation candidate is present on this branch and is opt-in only; no default user has the feature enabled. The active P5.2 migration is `supabase/migrations/20261217164838_p5_2_offline_attendance_sync_idempotency.sql` and has been applied to BelieversMeet-Staging. There is no service-worker/background sync and no authenticated-data cache. Preview deployment and browser acceptance remain blocked/pending; Production is excluded. Static regression tests are added in `tests/p5-3-offline-attendance-queue.static.test.cjs`.
