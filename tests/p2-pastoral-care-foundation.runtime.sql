@@ -141,6 +141,11 @@ BEGIN
         '00000000-0000-0000-0000-000000000001',
         ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
     );
+    SELECT count(*) INTO v_count
+      FROM public.get_pastoral_care_route_roster();
+    IF v_count <> 2 THEN
+        RAISE EXCEPTION 'Church Admin roster must include only the two active same-church Pastors; got %', v_count;
+    END IF;
 
     -- Platform Super Admin must not inherit the generic church-content bypass
     -- for pastoral-care policy, route roster or route mutation.
@@ -165,6 +170,12 @@ BEGIN
     BEGIN
         PERFORM * FROM public.get_pastoral_care_routes('00000000-0000-0000-0000-000000000001');
         RAISE EXCEPTION 'Expected Super Admin route roster to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        PERFORM * FROM public.get_pastoral_care_route_roster();
+        RAISE EXCEPTION 'Expected Super Admin Pastor candidate roster to be denied';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
