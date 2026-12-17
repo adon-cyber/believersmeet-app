@@ -125,6 +125,7 @@ test('service-worker public-shell cache allow-list remains unchanged', () => {
     assert.match(worker, /cache\.addAll\(\[OFFLINE_URL, ICON_URL\]\)/);
     assert.match(worker, /if \(request\.method !== 'GET'\) return/);
     assert.match(worker, /if \(url\.origin !== self\.location\.origin\) return/);
-    assert.doesNotMatch(worker, /cache\.addAll\\(\\[[^\\]]*(?:attendance|profiles|roster|giving)/i);
-    assert.doesNotMatch(worker, /cache\.put\\(request,\\s*response/i);
+    const cachedAssets = worker.split('cache.addAll([')[1]?.split('])')[0] || '';
+    assert.doesNotMatch(cachedAssets, /attendance|profiles|roster|giving/i);
+    assert.ok(!worker.includes('cache.put(request, response'));
 });
