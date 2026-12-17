@@ -346,7 +346,7 @@ SET search_path TO ''
 AS $function$
 BEGIN
     IF p_church_id IS NULL
-       OR NOT public.can_manage_church_content(p_church_id) THEN
+       OR NOT public.can_manage_pastoral_care_configuration(p_church_id) THEN
         RAISE EXCEPTION 'Not authorized to view pastoral-care routes for this church.'
             USING ERRCODE = '42501';
     END IF;
