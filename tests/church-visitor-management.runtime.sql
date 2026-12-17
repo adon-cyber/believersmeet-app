@@ -921,6 +921,7 @@ SELECT
 
 -- P1-G visitor report runtime contract: seed deterministic aggregate-only scenarios in two churches.
 \i supabase/migrations/20261217083100_add_church_visitor_reporting_rpcs.sql
+\i supabase/migrations/20261217083300_add_visitor_report_export_audit.sql
 
 INSERT INTO private.church_visitors (
     id, church_id, display_name, email, phone, preferred_contact_method,
@@ -1102,6 +1103,8 @@ BEGIN
        OR v_report.follow_up_actions <> 0 THEN
         RAISE EXCEPTION 'Church Admin received another profile assigned workload: %',v_report;
     END IF;
+
+    PERFORM public.record_visitor_report_export('visitor_followup',v_from,v_to,1);
 END;
 $visitor_report$;
 RESET ROLE;
@@ -1129,9 +1132,30 @@ BEGIN
        OR v_report.meetings_scheduled <> 1 THEN
         RAISE EXCEPTION 'Assigned worker aggregate report totals did not match the fixture: %',v_report;
     END IF;
+
+    PERFORM public.record_visitor_report_export('my_visitor_followup',v_from,v_to,1);
 END;
 $worker_report$;
 RESET ROLE;
+
+DO $visitor_export_audit$
+BEGIN
+    IF (SELECT count(*) FROM private.church_report_export_audit_log
+         WHERE church_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+           AND actor_profile_id IN (
+               '11111111-1111-4111-8111-111111111111',
+               '22222222-2222-4222-8222-222222222222'
+           )
+           AND report_type IN ('visitor_followup','my_visitor_followup')
+           AND row_count=1) <> 2 THEN
+        RAISE EXCEPTION 'Visitor and worker aggregate export metadata was not audited';
+    END IF;
+    IF pg_catalog.has_table_privilege('authenticated','private.church_report_export_audit_log','SELECT')
+       OR pg_catalog.has_table_privilege('anon','private.church_report_export_audit_log','SELECT') THEN
+        RAISE EXCEPTION 'Browser roles must not read the report export audit log directly';
+    END IF;
+END;
+$visitor_export_audit$;
 
 -- An unassigned member has no visitor workload, and cannot open the Church Admin visitor report.
 SET ROLE authenticated;
