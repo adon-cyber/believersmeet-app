@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS public.pastoral_care_requests (
         'submitted', 'assigned', 'contacted', 'closed', 'withdrawn'
     )),
     consent_version text NOT NULL,
+    consent_text_snapshot text NOT NULL,
     consented_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     submitted_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
@@ -578,11 +579,13 @@ BEGIN
     END IF;
 
     INSERT INTO public.pastoral_care_requests (
-        church_id, requester_profile_id, category, status, consent_version, consented_at
+        church_id, requester_profile_id, category, status, consent_version,
+        consent_text_snapshot, consented_at
     )
     VALUES (
         v_church_id, v_actor_id, p_category, 'submitted',
-        v_policy.consent_version, pg_catalog.clock_timestamp()
+        v_policy.consent_version, v_policy.consent_text,
+        pg_catalog.clock_timestamp()
     )
     RETURNING id INTO v_request_id;
 
