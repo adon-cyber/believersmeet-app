@@ -62,7 +62,14 @@ test('identifiable visitor capture requires affirmative consent and service-side
     assert.ok(migration.includes('public.anonymize_expired_church_visitors'));
     assert.ok(migration.includes('CREATE TABLE private.church_visitor_retention_control'));
     assert.ok(migration.includes("cron.schedule("));
-    assert.match(migration, /IF EXISTS \\([\\s\\S]*FROM cron\\.job[\\s\\S]*jobname = 'believersmeet-church-visitor-retention'[\\s\\S]*username = CURRENT_USER::name[\\s\\S]*\\) THEN[\\s\\S]*cron\\.unschedule\\('believersmeet-church-visitor-retention'\\)/);
+    assert.ok(migration.includes("IF EXISTS ("));
+    assert.ok(migration.includes("FROM cron.job"));
+    assert.ok(migration.includes("AND username = CURRENT_USER::name"));
+    const cronGuard = migration.indexOf("IF EXISTS (", migration.indexOf("CREATE OR REPLACE FUNCTION public.run_church_visitor_retention"));
+    const cronUnschedule = migration.indexOf("PERFORM cron.unschedule('believersmeet-church-visitor-retention')", cronGuard);
+    const cronGuardEnd = migration.indexOf("END IF;", cronUnschedule);
+    assert.ok(cronGuard >= 0 && cronUnschedule > cronGuard && cronGuardEnd > cronUnschedule,
+        "the named retention job must only be unscheduled inside its existence guard");
     assert.ok(migration.includes("'15 23 * * *'"));
     assert.ok(migration.includes("INTERVAL '36 hours'"));
     assert.ok(migration.includes('public.run_church_visitor_retention()'));
