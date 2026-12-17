@@ -211,7 +211,7 @@
         } catch (error) {
             notice(error?.message || 'Pastoral Care routes could not be saved.', 'error');
         } finally {
-            button.disabled = false;
+            button.disabled = state.roster.length === 0;
         }
     }
 
