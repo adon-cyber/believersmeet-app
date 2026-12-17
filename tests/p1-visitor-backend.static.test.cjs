@@ -8,6 +8,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const migration = read('supabase/migrations/20261216190000_church_visitor_management_foundation.sql');
+const visitorReports = read('supabase/migrations/20261217083100_add_church_visitor_reporting_rpcs.sql');
 const intake = read('supabase/functions/church-visitor-intake/index.ts');
 const runtime = read('tests/church-visitor-management.runtime.sql');
 const workflow = read('.github/workflows/p1-visitor-management-runtime.yml');
@@ -49,6 +50,14 @@ test('visitor managers are same-church active Church Admins, without a Super Adm
     assert.ok(assignedHelper.includes('p.is_verified IS TRUE'));
     const workerDirectory = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_followup_workers'), migration.indexOf('CREATE OR REPLACE FUNCTION public.create_church_visitor'));
     assert.ok(workerDirectory.includes('NOT public.is_platform_admin(p.id)'));
+
+    const reportAccess = visitorReports.slice(
+        visitorReports.indexOf('CREATE OR REPLACE FUNCTION private.can_view_my_visitor_followup_report'),
+        visitorReports.indexOf('CREATE OR REPLACE FUNCTION public.get_my_visitor_followup_report')
+    );
+    assert.ok(reportAccess.includes('p.is_verified IS TRUE'));
+    assert.ok(reportAccess.includes("p.role NOT IN ('super_admin', 'super-admin')"));
+    assert.ok(reportAccess.includes('NOT public.is_platform_admin(p.id)'));
 });
 
 test('identifiable visitor capture requires affirmative consent and service-side intake controls', () => {
