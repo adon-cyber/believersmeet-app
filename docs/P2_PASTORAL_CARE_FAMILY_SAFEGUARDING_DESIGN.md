@@ -110,7 +110,7 @@ The candidate deliberately narrows the initial workflow:
 
 - The only categories are home visit, bereavement support, practical support and pastoral follow-up. There is no free-text narrative field, medical history, child data or contact-detail field.
 - Request church scope and requester identity are derived from the authenticated active, unblocked profile. A browser cannot nominate another church or requester.
-- Only active, unblocked Pastors in the same approved church can be configured as recipients. Deacons, volunteers, unassigned Pastors and other-church users do not receive this case queue.
+- Only the active, unblocked Church Admin appointed to the same approved church can enable intake and manage routes; the generic platform Super Admin bypass is deliberately not inherited. Only active, unblocked same-church Pastors can be configured as recipients. Deacons, volunteers, unassigned Pastors and other-church users do not receive this case queue.
 - A request records the exact consent version, notice text snapshot and timestamp. Intake is off by default; a Church Admin must explicitly configure consent text/version and a retention period before enabling it.
 - Requesters can view and withdraw only their own open requests. Assigned Pastors see only their exact current assignments and can mark them contacted or closed. Requester membership loss or deletion closes active requests; deletion anonymizes the requester reference and starts the configured retention period.
 - Notifications are generic and contain no case category, request narrative or personal details. Role, church, status or block changes deactivate routes and close assignments.
