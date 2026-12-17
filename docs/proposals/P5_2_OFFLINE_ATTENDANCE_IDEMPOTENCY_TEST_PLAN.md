@@ -75,10 +75,11 @@ Four independent same-payload operation IDs were tested using separate Neon tool
 ## Remaining gates
 
 1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
-2. Validate against full current Staging helper definitions in an isolated replay that reproduces those dependencies.
-3. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
-4. Browser offline/online acceptance and installation tests.
-5. A final migration/provenance review and explicit approval before any Staging application.
+2. Expand isolated subscription-entitlement fixtures to cover trial, active and past-due grace states; current focused permission pass exercised exempt and suspended.
+3. Expand lock-contention stress across higher volumes and varied actor/payload schedules.
+4. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
+5. Browser offline/online acceptance and installation tests.
+6. A final migration/provenance review and explicit approval before any Staging application.
 
 ## Release position
 
