@@ -871,7 +871,7 @@ $function$
 ;
 
 
-ALTER FUNCTION public.event_manual_create_ticket_order(uuid,uuid,text,text) OWNER TO postgres;
+ALTER FUNCTION public.event_manual_create_ticket_order(uuid,uuid,text,text,text) OWNER TO postgres;
 ALTER FUNCTION public.event_manual_payment_record(uuid,text,text,timestamptz,text) OWNER TO postgres;
 ALTER FUNCTION public.event_manual_payment_decide(uuid,text,text) OWNER TO postgres;
 ALTER FUNCTION private.accounting_process_manual_event_ticket_transaction(uuid) OWNER TO postgres;

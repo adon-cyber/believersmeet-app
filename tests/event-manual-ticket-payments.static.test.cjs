@@ -32,13 +32,13 @@ test('maker-checker permissions and self-approval prevention are database enforc
   assert.match(migration, /events\.payments\.record/);
   assert.match(migration, /events\.payments\.approve/);
   assert.match(migration, /v_payment\.recorded_by=v_actor/);
-  assert.match(migration, /approved_by<>recorded_by/);
+  assert.match(migration, /approved_by\s*<>\s*recorded_by/);
   assert.match(migration, /REVOKE ALL ON TABLE private\.event_manual_payments FROM PUBLIC,anon,authenticated,service_role/i);
 });
 
 test('manual approval creates a transaction and issues member or guest tickets atomically', () => {
   assert.match(migration, /INSERT INTO public\.transactions/);
-  assert.match(migration, /'event_ticket','COMPLETED'/);
+  assert.match(migration, /'event_ticket',v_payment\.payment_method,'COMPLETED'/);
   assert.match(migration, /ticket_status='ISSUED'/);
   assert.match(migration, /event_registrations AS current_registration/);
   assert.match(migration, /event_attendees AS current_attendee/);
