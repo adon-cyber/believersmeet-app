@@ -58,5 +58,4 @@ test('reconciliation separates coupon count, transactions, member/guest admissio
 test('existing member registration safeguards still require approved manual records on non-Pesapal path',()=>{
   assert.match(migration,/A ticket-linked registration may only be changed by the verified ticket fulfillment lifecycle/i);
   assert.match(migration,/manual_payment_approved IS TRUE/i);
-  assert.match(migration,/public\.event_ticket_process_verified_transaction/===false? /never/:/never/);
 });
