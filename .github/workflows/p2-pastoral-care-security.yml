@@ -50,7 +50,8 @@ jobs:
       - name: Verify Pastoral Care UI JavaScript syntax
         run: |
           node --check js/pastoral-care.js
-          node --check js/pastoral-care-admin.js\n          node --check js/workspace-nav.js
+          node --check js/pastoral-care-admin.js
+          node --check js/workspace-nav.js
 
       - name: Verify member, Pastor and Church Admin UI boundaries
         run: node --test tests/p2-pastoral-care-ui.static.test.cjs
