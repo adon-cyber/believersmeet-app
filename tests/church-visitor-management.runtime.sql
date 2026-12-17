@@ -1157,35 +1157,47 @@ BEGIN
 END;
 $visitor_export_audit$;
 
--- An unassigned member has no visitor workload, and cannot open the Church Admin visitor report.
+-- An unassigned member is denied both the worker aggregate report and its CSV audit RPC.
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
 DO $unassigned_report$
 DECLARE
-    v_report record;
+    v_from timestamptz := pg_catalog.statement_timestamp()-INTERVAL '6 days';
+    v_to timestamptz := pg_catalog.statement_timestamp()-INTERVAL '4 days';
 BEGIN
-    SELECT * INTO STRICT v_report
-      FROM public.get_my_visitor_followup_report(
-        pg_catalog.statement_timestamp()-INTERVAL '6 days',
-        pg_catalog.statement_timestamp()-INTERVAL '4 days'
-      );
-    IF v_report.active_assignments <> 0
-       OR v_report.overdue_active_assignments <> 0
-       OR v_report.follow_up_actions <> 0 THEN
-        RAISE EXCEPTION 'Unassigned member received a visitor workload outside its assignments';
-    END IF;
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(v_from,v_to);
+        RAISE EXCEPTION 'Unassigned member was incorrectly allowed to access the worker report';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
 
     BEGIN
-        PERFORM * FROM public.get_church_visitor_report(
-            pg_catalog.statement_timestamp()-INTERVAL '6 days',
-            pg_catalog.statement_timestamp()-INTERVAL '4 days'
-        );
+        PERFORM public.record_visitor_report_export('my_visitor_followup',v_from,v_to,1);
+        RAISE EXCEPTION 'Unassigned member was incorrectly allowed to audit/export the worker report';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_church_visitor_report(v_from,v_to);
         RAISE EXCEPTION 'Unassigned member accessed the Church Admin visitor report';
     EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
 END;
 $unassigned_report$;
 RESET ROLE;
+
+DO $unassigned_export_audit$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+          FROM private.church_report_export_audit_log
+         WHERE actor_profile_id='33333333-3333-4333-8333-333333333333'
+           AND report_type='my_visitor_followup'
+    ) THEN
+        RAISE EXCEPTION 'An unauthorised worker export was recorded in the audit log';
+    END IF;
+END;
+$unassigned_export_audit$;
 
 -- Church Beta sees only its own report totals; an allowlisted platform admin gets no visitor report bypass.
 SET ROLE authenticated;
