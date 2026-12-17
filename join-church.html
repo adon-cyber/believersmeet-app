@@ -378,6 +378,51 @@
         let pendingMemberJoinCode = '';
         let pendingMemberEmail = '';
         let memberResendCooldownTimer = null;
+        const PENDING_MEMBER_JOIN_STORAGE_KEY = 'bm_pending_member_join_v1';
+        const PENDING_MEMBER_JOIN_TTL_MS = 30 * 60 * 1000;
+
+        function savePendingMemberJoin(email, joinCode) {
+            pendingMemberEmail = String(email || '').trim().toLowerCase();
+            pendingMemberJoinCode = String(joinCode || '').trim();
+            try {
+                localStorage.setItem(PENDING_MEMBER_JOIN_STORAGE_KEY, JSON.stringify({
+                    email: pendingMemberEmail,
+                    joinCode: pendingMemberJoinCode,
+                    expiresAt: Date.now() + PENDING_MEMBER_JOIN_TTL_MS
+                }));
+            } catch (error) {
+                // Keep the in-memory flow working if browser storage is unavailable.
+                console.warn('Pending church-join recovery is unavailable in this browser.');
+            }
+        }
+
+        function readPendingMemberJoin() {
+            try {
+                const raw = localStorage.getItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
+                if (!raw) return null;
+                const pending = JSON.parse(raw);
+                const email = String(pending?.email || '').trim().toLowerCase();
+                const joinCode = String(pending?.joinCode || '').trim();
+                const expiresAt = Number(pending?.expiresAt);
+                if (!email || !joinCode || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+                    localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
+                    return null;
+                }
+                return { email, joinCode, expiresAt };
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function clearPendingMemberJoin() {
+            pendingMemberJoinCode = '';
+            pendingMemberEmail = '';
+            try {
+                localStorage.removeItem(PENDING_MEMBER_JOIN_STORAGE_KEY);
+            } catch (_) {
+                // The completed join must not be blocked by unavailable browser storage.
+            }
+        }
         function showError(message) {
             errorBox.textContent = message;
             errorBox.classList.remove('hidden');
@@ -473,13 +518,13 @@
             }
 
             localStorage.setItem('church_id', joinedChurch.church_id);
+            clearPendingMemberJoin();
             showSuccess(`Your account has been linked to ${joinedChurch.church_name || 'your church'}. Redirecting you now...`);
             window.location.replace('feed.html');
         }
 
         function showMemberEmailVerification(email, joinCode) {
-            pendingMemberEmail = String(email || '').trim().toLowerCase();
-            pendingMemberJoinCode = String(joinCode || '').trim();
+            savePendingMemberJoin(email, joinCode);
             memberVerifyEmailInput.value = pendingMemberEmail;
             memberVerifyCodeInput.value = '';
             memberVerifyStatus.textContent = '';
@@ -556,13 +601,16 @@
                     throw new Error('This page is only for ordinary church member accounts.');
                 }
 
-                const joinCode = pendingMemberJoinCode || churchCodeInput.value.trim();
-                pendingMemberJoinCode = '';
-                pendingMemberEmail = '';
+                const savedJoin = readPendingMemberJoin();
+                const joinCode = pendingMemberJoinCode ||
+                    (savedJoin?.email === email ? savedJoin.joinCode : '') ||
+                    churchCodeInput.value.trim();
+                if (joinCode) churchCodeInput.value = joinCode;
                 memberEmailVerificationPanel.classList.add('hidden');
                 updateFormForSession(data, profile);
 
                 if (profile.church_id) {
+                    clearPendingMemberJoin();
                     showSuccess('Your email is verified and this account is already linked to a church. Open your church workspace.');
                     return;
                 }
@@ -880,6 +928,31 @@ form.addEventListener('submit', async event => {
             try {
                 const client = await waitForSupabase();
                 if (!client) throw new Error('BelieversMeet could not connect. Please refresh the page.');
+
+                // Recover the one-time church code when the member reloads this page
+                // or returns from the email verification link in the same browser.
+                const pendingJoin = readPendingMemberJoin();
+                if (pendingJoin) {
+                    pendingMemberEmail = pendingJoin.email;
+                    pendingMemberJoinCode = pendingJoin.joinCode;
+                    const { data: { session: pendingSession }, error: pendingSessionError } = await client.auth.getSession();
+                    if (pendingSessionError) throw pendingSessionError;
+                    if (!pendingSession) {
+                        showMemberEmailVerification(pendingJoin.email, pendingJoin.joinCode);
+                        return;
+                    }
+                    if (String(pendingSession.user?.email || '').trim().toLowerCase() === pendingJoin.email) {
+                        const pendingProfile = await loadOwnProfile(client, pendingSession.user.id);
+                        if (pendingProfile.role === 'member' && !pendingProfile.church_id) {
+                            churchCodeInput.value = pendingJoin.joinCode;
+                            updateFormForSession(pendingSession, pendingProfile);
+                            await joinChurch(client, pendingJoin.joinCode);
+                            return;
+                        }
+                        if (pendingProfile.church_id) clearPendingMemberJoin();
+                    }
+                }
+
                 const params = new URLSearchParams(window.location.search);
                 const newAccountRequested = params.get('new') === '1';
                 if (newAccountRequested) {
