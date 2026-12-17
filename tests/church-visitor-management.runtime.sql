@@ -918,3 +918,301 @@ $test$;
 SELECT
     'PASS: private tables and grants, opt-in configuration, explicit consent, Church Admin-only access, assigned-worker scope, cross-church isolation, event scope, idempotent visits/intake, rate limit, verified member linking, consent withdrawal and retention anonymization'
     AS result;
+
+-- P1-G visitor report runtime contract: seed deterministic aggregate-only scenarios in two churches.
+\i supabase/migrations/20261217083100_add_church_visitor_reporting_rpcs.sql
+
+INSERT INTO private.church_visitors (
+    id, church_id, display_name, email, phone, preferred_contact_method,
+    consent_version, capture_source, consent_given_at, created_at
+) VALUES
+    ('70000000-0000-4000-8000-000000000001',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Report New Visitor',
+     'report-new@example.test','+256700000111','email','report-v1','staff_assisted',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days'),
+    ('70000000-0000-4000-8000-000000000002',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Report Returning Visitor',
+     'report-return@example.test','+256700000222','phone','report-v1','church_qr',
+     pg_catalog.statement_timestamp()-INTERVAL '20 days',
+     pg_catalog.statement_timestamp()-INTERVAL '20 days'),
+    ('70000000-0000-4000-8000-000000000003',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Beta Report Visitor',
+     'report-beta@example.test','+256700000333','email','report-v1','public_church',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days'),
+    ('70000000-0000-4000-8000-000000000004',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Withdrawn Report Visitor',
+     NULL,NULL,NULL,'report-v1','staff_assisted',
+     pg_catalog.statement_timestamp()-INTERVAL '30 days',
+     pg_catalog.statement_timestamp()-INTERVAL '30 days'),
+    ('70000000-0000-4000-8000-000000000005',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Former visitor',
+     NULL,NULL,NULL,'report-v1','staff_assisted',
+     pg_catalog.statement_timestamp()-INTERVAL '40 days',
+     pg_catalog.statement_timestamp()-INTERVAL '40 days');
+
+UPDATE private.church_visitors
+   SET consent_withdrawn_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 50 minutes'
+ WHERE id = '70000000-0000-4000-8000-000000000004';
+
+UPDATE private.church_visitors
+   SET retention_anonymized_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 60 minutes'
+ WHERE id = '70000000-0000-4000-8000-000000000005';
+
+INSERT INTO private.church_visitor_visits (
+    church_id, visitor_id, attendance_session_id, visit_type, visited_at
+) VALUES
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000001',
+     '99999999-9999-4999-8999-999999999999','service',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 10 minutes'),
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000002',
+     '99999999-9999-4999-8999-999999999999','service',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 30 minutes'),
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000002',
+     NULL,'other',
+     pg_catalog.statement_timestamp()-INTERVAL '15 days'),
+    ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+     '70000000-0000-4000-8000-000000000003',
+     NULL,'other',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 40 minutes');
+
+INSERT INTO private.church_visitor_visits (
+    church_id, visitor_id, source_event_id, visit_type, visited_at
+) VALUES (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '70000000-0000-4000-8000-000000000001',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','event',
+    pg_catalog.statement_timestamp()-INTERVAL '5 days 20 minutes'
+);
+
+INSERT INTO private.church_visitor_assignments (
+    id, church_id, visitor_id, assigned_profile_id, assigned_by,
+    status, due_at, assigned_at, completed_at
+) VALUES
+    ('71000000-0000-4000-8000-000000000001',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000001',
+     '22222222-2222-4222-8222-222222222222',
+     '11111111-1111-4111-8111-111111111111',
+     'active', pg_catalog.statement_timestamp()+INTERVAL '2 days',
+     pg_catalog.statement_timestamp()-INTERVAL '10 days', NULL),
+    ('71000000-0000-4000-8000-000000000002',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000002',
+     '22222222-2222-4222-8222-222222222222',
+     '11111111-1111-4111-8111-111111111111',
+     'active', pg_catalog.statement_timestamp()-INTERVAL '1 day',
+     pg_catalog.statement_timestamp()-INTERVAL '10 days', NULL),
+    ('71000000-0000-4000-8000-000000000003',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000001',
+     '22222222-2222-4222-8222-222222222222',
+     '11111111-1111-4111-8111-111111111111',
+     'completed', pg_catalog.statement_timestamp()-INTERVAL '9 days',
+     pg_catalog.statement_timestamp()-INTERVAL '10 days',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 1 hour'),
+    ('71000000-0000-4000-8000-000000000004',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000002',
+     '22222222-2222-4222-8222-222222222222',
+     '11111111-1111-4111-8111-111111111111',
+     'declined', pg_catalog.statement_timestamp()-INTERVAL '9 days',
+     pg_catalog.statement_timestamp()-INTERVAL '10 days',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 2 hours');
+
+INSERT INTO private.church_visitor_followup_log (
+    church_id, visitor_id, assignment_id, actor_profile_id,
+    action_type, contact_method, outcome, created_at
+) VALUES
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000001',
+     '71000000-0000-4000-8000-000000000001',
+     '22222222-2222-4222-8222-222222222222',
+     'contact_attempted','phone','attempted_no_answer',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 3 hours'),
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000001',
+     '71000000-0000-4000-8000-000000000001',
+     '22222222-2222-4222-8222-222222222222',
+     'contacted','email','contacted',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 4 hours'),
+    ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+     '70000000-0000-4000-8000-000000000002',
+     '71000000-0000-4000-8000-000000000002',
+     '22222222-2222-4222-8222-222222222222',
+     'meeting_scheduled','in_person','meeting_scheduled',
+     pg_catalog.statement_timestamp()-INTERVAL '5 days 5 hours');
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+DO $visitor_report$
+DECLARE
+    v_report record;
+    v_from timestamptz := pg_catalog.statement_timestamp()-INTERVAL '6 days';
+    v_to timestamptz := pg_catalog.statement_timestamp()-INTERVAL '4 days';
+BEGIN
+    SELECT * INTO STRICT v_report
+      FROM public.get_church_visitor_report(v_from,v_to);
+
+    IF v_report.consented_profiles_created <> 1
+       OR v_report.identified_visits <> 3
+       OR v_report.service_visits <> 2
+       OR v_report.event_visits <> 1
+       OR v_report.other_visits <> 0
+       OR v_report.returning_visitors <> 1
+       OR v_report.active_assignments <> 2
+       OR v_report.overdue_active_assignments <> 1
+       OR v_report.completed_assignments <> 1
+       OR v_report.declined_assignments <> 1
+       OR v_report.follow_up_actions <> 3
+       OR v_report.contact_attempts <> 1
+       OR v_report.contacted_actions <> 1
+       OR v_report.meetings_scheduled <> 1
+       OR v_report.member_links <> 0
+       OR v_report.consent_withdrawals <> 1
+       OR v_report.retention_anonymizations <> 1 THEN
+        RAISE EXCEPTION 'Church visitor aggregate report totals did not match the fixture: %',v_report;
+    END IF;
+
+    BEGIN
+        PERFORM * FROM public.get_church_visitor_report(
+            pg_catalog.statement_timestamp()-INTERVAL '181 days',
+            pg_catalog.statement_timestamp()
+        );
+        RAISE EXCEPTION 'Visitor report accepted a period longer than 180 days';
+    EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(v_from,v_to);
+        RAISE EXCEPTION 'Church Admin unexpectedly used the assigned-worker-only report';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$visitor_report$;
+RESET ROLE;
+
+-- The assigned worker sees aggregate workload for their own assignments and actions only.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+DO $worker_report$
+DECLARE
+    v_report record;
+    v_from timestamptz := pg_catalog.statement_timestamp()-INTERVAL '6 days';
+    v_to timestamptz := pg_catalog.statement_timestamp()-INTERVAL '4 days';
+BEGIN
+    SELECT * INTO STRICT v_report
+      FROM public.get_my_visitor_followup_report(v_from,v_to);
+
+    IF v_report.active_assignments <> 2
+       OR v_report.overdue_active_assignments <> 1
+       OR v_report.due_in_next_seven_days <> 1
+       OR v_report.completed_assignments <> 1
+       OR v_report.declined_assignments <> 1
+       OR v_report.follow_up_actions <> 3
+       OR v_report.contact_attempts <> 1
+       OR v_report.contacted_actions <> 1
+       OR v_report.meetings_scheduled <> 1 THEN
+        RAISE EXCEPTION 'Assigned worker aggregate report totals did not match the fixture: %',v_report;
+    END IF;
+END;
+$worker_report$;
+RESET ROLE;
+
+-- An unassigned member has no visitor workload, and cannot open the Church Admin visitor report.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+DO $unassigned_report$
+DECLARE
+    v_report record;
+BEGIN
+    SELECT * INTO STRICT v_report
+      FROM public.get_my_visitor_followup_report(
+        pg_catalog.statement_timestamp()-INTERVAL '6 days',
+        pg_catalog.statement_timestamp()-INTERVAL '4 days'
+      );
+    IF v_report.active_assignments <> 0
+       OR v_report.overdue_active_assignments <> 0
+       OR v_report.follow_up_actions <> 0 THEN
+        RAISE EXCEPTION 'Unassigned member received another worker\'s visitor workload';
+    END IF;
+
+    BEGIN
+        PERFORM * FROM public.get_church_visitor_report(
+            pg_catalog.statement_timestamp()-INTERVAL '6 days',
+            pg_catalog.statement_timestamp()-INTERVAL '4 days'
+        );
+        RAISE EXCEPTION 'Unassigned member accessed the Church Admin visitor report';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$unassigned_report$;
+RESET ROLE;
+
+-- Church Beta sees only its own report totals; an allowlisted platform admin gets no visitor report bypass.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',false);
+DO $beta_report$
+DECLARE
+    v_report record;
+BEGIN
+    SELECT * INTO STRICT v_report
+      FROM public.get_church_visitor_report(
+        pg_catalog.statement_timestamp()-INTERVAL '6 days',
+        pg_catalog.statement_timestamp()-INTERVAL '4 days'
+      );
+    IF v_report.consented_profiles_created <> 1
+       OR v_report.identified_visits <> 1
+       OR v_report.active_assignments <> 0 THEN
+        RAISE EXCEPTION 'Church Beta report included another church or missed its own fixture: %',v_report;
+    END IF;
+END;
+$beta_report$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',false);
+DO $platform_admin_denied$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.get_church_visitor_report(
+            pg_catalog.statement_timestamp()-INTERVAL '6 days',
+            pg_catalog.statement_timestamp()-INTERVAL '4 days'
+        );
+        RAISE EXCEPTION 'Platform Admin unexpectedly received routine visitor reporting access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$platform_admin_denied$;
+RESET ROLE;
+
+DO $visitor_report_security$
+DECLARE
+    v_church_report regprocedure := 'public.get_church_visitor_report(timestamptz,timestamptz)'::regprocedure;
+    v_worker_report regprocedure := 'public.get_my_visitor_followup_report(timestamptz,timestamptz)'::regprocedure;
+BEGIN
+    FOREACH v_church_report IN ARRAY ARRAY[v_church_report,v_worker_report] LOOP
+        IF NOT pg_catalog.has_function_privilege('authenticated',v_church_report,'EXECUTE')
+           OR pg_catalog.has_function_privilege('anon',v_church_report,'EXECUTE')
+           OR pg_catalog.has_function_privilege('service_role',v_church_report,'EXECUTE') THEN
+            RAISE EXCEPTION 'Visitor report RPC execute grants are not restricted to authenticated: %',v_church_report;
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM pg_catalog.pg_proc p
+            CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) a
+            WHERE p.oid=v_church_report AND a.grantee=0 AND a.privilege_type='EXECUTE'
+        ) THEN
+            RAISE EXCEPTION 'PUBLIC retains EXECUTE on visitor report RPC: %',v_church_report;
+        END IF;
+        IF NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']::text[]
+                  FROM pg_catalog.pg_proc WHERE oid=v_church_report)
+           OR pg_catalog.pg_get_userbyid((SELECT proowner FROM pg_catalog.pg_proc WHERE oid=v_church_report)) <> 'postgres' THEN
+            RAISE EXCEPTION 'Visitor report RPC must be postgres-owned, SECURITY DEFINER and search_path empty: %',v_church_report;
+        END IF;
+    END LOOP;
+END;
+$visitor_report_security$;
+
+SELECT 'PASS: P1-G visitor aggregate metrics, return visits, assignment isolation, withdrawal/retention filtering and report RPC security' AS result;
