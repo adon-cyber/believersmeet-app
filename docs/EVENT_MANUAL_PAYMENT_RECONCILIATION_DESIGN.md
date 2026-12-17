@@ -145,3 +145,24 @@ Do not equate coupon count, registration count, transaction count, ticket count 
 - Existing Pesapal checkout/IPN/verification, idempotency, reversal and accounting behavior remains covered by regression tests.
 - Full runtime tests pass on an isolated test database before any Staging migration is applied.
 - Browser acceptance covers desk/mobile attendee capture, finance approval, member/guest lookup and one-time check-in.
+### Initial permission catalogue mapping
+
+Seed these explicit keys in `church_financial_role_permissions` and enforce them through `has_church_financial_permission`:
+
+| Permission key | Assigned roles | Intended actions |
+| --- | --- | --- |
+| `events.payments.record` | Accountant, Finance Administrator | Record a manual payment against a valid ticket order; cannot approve their own record. |
+| `events.payments.approve` | Finance Administrator, Financial Approver, Treasurer | Independently approve or reject another operator's recorded payment. |
+
+Event managers retain only the event-scoped ability to create a guest ticket/order and prepare attendee details. A manager who is not assigned a financial permission cannot approve payment. Finance Administrator's possession of both permissions does not waive maker-checker separation. Budget Manager and Financial Viewer receive neither permission by default.
+
+### Proposed event UI sequence
+
+- **At the venue:** Event staff choose `Member` or `Guest`. Member path searches/validates a real member; guest path captures event-only attendee name and contact. The screen shows the event price and currency as read-only.
+- **Record payment:** Operator chooses the payment method, enters its reference/receipt and paid date, and attaches optional evidence. The UI clearly labels the record `Awaiting finance approval` and does not print a valid admission ticket yet.
+- **Finance inbox:** Assigned Finance Approver sees the attendee, event, amount, method, recorded-by user, reference and evidence. Approve/Reject actions require a reason where appropriate. The maker sees the status but no approval control for their own entry.
+- **After approval:** A paid ticket reference is issued and can be printed/shared. It identifies a member ticket or a guest ticket explicitly; guest details remain private.
+- **Check-in:** Event staff can search by name, permitted contact, ticket reference or receipt reference. The server validates completed status and writes one check-in only.
+- **Finance dashboard:** Show separate totals for pending approvals, approved manual receipts by method, Pesapal receipts, coupons, tickets issued and check-ins, plus a variance list.
+
+These are design targets until implementation, CI, isolated runtime database tests and browser acceptance are complete.
