@@ -82,6 +82,17 @@ test('public intake edge function uses a server HMAC IP fingerprint and never re
     assert.ok(intake.includes('Access-Control-Allow-Origin'));
 });
 
+test('public intake enforces the request body byte limit before buffering JSON', () => {
+    assert.ok(intake.includes('const MAX_BODY_BYTES = 4096'));
+    assert.ok(intake.includes('request.body?.getReader()'));
+    assert.ok(intake.includes('value.byteLength'));
+    assert.ok(intake.includes('await reader.cancel()'));
+    assert.ok(intake.includes('request.headers.get("content-length")'));
+    assert.ok(intake.includes('new TextDecoder("utf-8", { fatal: true })'));
+    assert.ok(!intake.includes('request.text()'));
+    assert.ok(!intake.includes('rawBody.length > 4096'));
+});
+
 test('public visitor intake accepts only the verified Staging and general Preview origins', () => {
     assert.ok(intake.includes('"https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app"'));
     assert.ok(intake.includes('"https://believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app"'));
