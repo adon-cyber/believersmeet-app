@@ -534,6 +534,105 @@ END;
 $test$;
 RESET ROLE;
 
+-- Access is revalidated after assignment: changing a worker's role to super_admin
+-- must revoke visitor access even when the profile is not platform-admin allowlisted.
+UPDATE public.profiles
+   SET role = 'super_admin'
+ WHERE id = '22222222-2222-4222-8222-222222222222';
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+DO $role_changed_worker$
+DECLARE
+    v_count bigint;
+    v_visitor_id uuid;
+    v_assignment_id uuid;
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM private.platform_admins
+         WHERE user_id = '22222222-2222-4222-8222-222222222222'
+    ) THEN
+        RAISE EXCEPTION 'Role-change fixture must not be platform-admin allowlisted';
+    END IF;
+
+    SELECT id_value INTO v_visitor_id FROM pg_temp.visitor_test_ids WHERE id_key = 'visitor';
+    SELECT id_value INTO v_assignment_id FROM pg_temp.visitor_test_ids WHERE id_key = 'assignment';
+
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_my_assigned_church_visitors(50, 0);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'A profile changed to super_admin retained assigned visitor access';
+    END IF;
+
+    BEGIN
+        PERFORM public.record_my_church_visitor_followup(
+            v_assignment_id, 'contact_attempted', NULL, 'phone', 'attempted_no_answer', NULL
+        );
+        RAISE EXCEPTION 'A super_admin role retained follow-up write access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM public.withdraw_church_visitor_consent(v_visitor_id);
+        RAISE EXCEPTION 'A super_admin role retained visitor consent-withdrawal access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(
+            pg_catalog.statement_timestamp() - INTERVAL '6 days',
+            pg_catalog.statement_timestamp() + INTERVAL '1 second'
+        );
+        RAISE EXCEPTION 'A super_admin role retained worker follow-up report access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$role_changed_worker$;
+RESET ROLE;
+
+UPDATE public.profiles
+   SET role = 'member', is_verified = false
+ WHERE id = '22222222-2222-4222-8222-222222222222';
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+DO $unverified_worker$
+DECLARE
+    v_count bigint;
+    v_assignment_id uuid;
+BEGIN
+    SELECT id_value INTO v_assignment_id FROM pg_temp.visitor_test_ids WHERE id_key = 'assignment';
+
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.get_my_assigned_church_visitors(50, 0);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'A worker whose verification was revoked retained assigned visitor access';
+    END IF;
+
+    BEGIN
+        PERFORM public.record_my_church_visitor_followup(
+            v_assignment_id, 'contact_attempted', NULL, 'phone', 'attempted_no_answer', NULL
+        );
+        RAISE EXCEPTION 'A worker whose verification was revoked retained follow-up write access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(
+            pg_catalog.statement_timestamp() - INTERVAL '6 days',
+            pg_catalog.statement_timestamp() + INTERVAL '1 second'
+        );
+        RAISE EXCEPTION 'A worker whose verification was revoked retained report access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$unverified_worker$;
+RESET ROLE;
+
+UPDATE public.profiles
+   SET role = 'member', is_verified = true
+ WHERE id = '22222222-2222-4222-8222-222222222222';
+
 UPDATE private.church_visitor_assignments
    SET assigned_profile_id = '77777777-7777-4777-8777-777777777777'
  WHERE visitor_id = (SELECT id_value FROM visitor_test_ids WHERE id_key = 'visitor')
