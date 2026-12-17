@@ -405,6 +405,8 @@ AS $function$
                AND v.retention_anonymized_at IS NULL
                AND p.status = 'active'
                AND COALESCE(p.is_blocked, false) IS FALSE
+               AND p.is_verified IS TRUE
+               AND p.role NOT IN ('super_admin', 'super-admin')
                AND NOT public.is_platform_admin(p.id)
                AND c.status = 'approved'
                AND private.church_has_subscription_entitlement(
