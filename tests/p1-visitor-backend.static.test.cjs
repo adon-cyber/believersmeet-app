@@ -45,6 +45,8 @@ test('visitor managers are same-church active Church Admins, without a Super Adm
     assert.ok(!helper.includes('is_super_admin'));
     const assignedHelper = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION private.can_access_assigned_church_visitor'), migration.indexOf('CREATE OR REPLACE FUNCTION public.configure_church_visitor_intake'));
     assert.ok(assignedHelper.includes('NOT public.is_platform_admin(p.id)'));
+    assert.ok(assignedHelper.includes("p.role NOT IN ('super_admin', 'super-admin')"));
+    assert.ok(assignedHelper.includes('p.is_verified IS TRUE'));
     const workerDirectory = migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION public.get_church_visitor_followup_workers'), migration.indexOf('CREATE OR REPLACE FUNCTION public.create_church_visitor'));
     assert.ok(workerDirectory.includes('NOT public.is_platform_admin(p.id)'));
 });
