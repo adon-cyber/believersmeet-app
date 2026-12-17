@@ -158,6 +158,9 @@ BEGIN
        AND category = 'home_visit'
        AND requester_name = 'Alpha Member One';
     IF v_count <> 1 THEN RAISE EXCEPTION 'Assigned Pastor did not receive the minimal request metadata'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.pastoral_care_requests WHERE id = v_request_one AND consent_text_snapshot LIKE 'By submitting this request%') THEN
+        RAISE EXCEPTION 'The consent text was not snapshotted with the request';
+    END IF;
 
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', false);
     SELECT count(*) INTO v_count FROM public.get_my_pastoral_care_inbox();
