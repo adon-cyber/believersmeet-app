@@ -147,6 +147,39 @@ BEGIN
         '00000000-0000-0000-0000-000000000001',
         ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
     );
+
+    -- The Church Admin cannot self-attest that a scheduled purge exists.
+    BEGIN
+        PERFORM public.set_pastoral_care_retention_scheduler_configured(true);
+        RAISE EXCEPTION 'Expected authenticated scheduler configuration to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    -- Even with a valid Pastor route and consent details, intake remains off
+    -- until the trusted scheduler has been configured and completed a purge.
+    BEGIN
+        PERFORM public.set_pastoral_care_intake_policy(
+            '00000000-0000-0000-0000-000000000001',
+            true,
+            'p2a-v1',
+            'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+            30
+        );
+        RAISE EXCEPTION 'Expected enablement without retention scheduler heartbeat to fail';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        NULL;
+    END;
+
+    -- Only trusted service-role execution can assert that the scheduler exists.
+    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'service_role', false);
+    PERFORM public.set_pastoral_care_retention_scheduler_configured(true);
+    SELECT public.purge_expired_pastoral_care_requests(1) INTO v_count;
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'Initial retention heartbeat unexpectedly deleted a request';
+    END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
+
     PERFORM public.set_pastoral_care_intake_policy(
         '00000000-0000-0000-0000-000000000001',
         true,
@@ -159,7 +192,8 @@ BEGIN
     IF v_policy.is_enabled IS NOT TRUE
        OR v_policy.consent_version <> 'p2a-v1'
        OR v_policy.retention_days <> 30
-       OR v_policy.consent_text NOT LIKE 'By submitting this request%' THEN
+       OR v_policy.consent_text NOT LIKE 'By submitting this request%'
+       OR v_policy.retention_job_ready IS NOT TRUE THEN
         RAISE EXCEPTION 'Church Admin policy reader must return the saved active configuration';
     END IF;
     SELECT count(*) INTO v_count
@@ -215,6 +249,12 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
+    SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
+    IF v_policy.is_enabled IS NOT TRUE
+       OR v_policy.consent_version <> 'p2a-v1'
+       OR v_policy.retention_days <> 30 THEN
+        RAISE EXCEPTION 'Member policy reader did not expose enabled intake while retention service is healthy';
+    END IF;
     v_request_one := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
     SELECT count(*) INTO v_count
       FROM public.get_my_pastoral_care_requests()
@@ -486,7 +526,12 @@ BEGIN
 
     IF NOT has_function_privilege('authenticated', 'public.submit_pastoral_care_request(text,text)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.purge_expired_pastoral_care_requests(integer)', 'EXECUTE')
-       OR has_function_privilege('authenticated', 'public.can_view_assigned_pastoral_care_request(uuid)', 'EXECUTE') THEN
+       OR has_function_privilege('authenticated', 'public.can_view_assigned_pastoral_care_request(uuid)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.set_pastoral_care_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.is_pastoral_care_retention_ready()', 'EXECUTE')
+       OR NOT has_function_privilege('service_role', 'public.set_pastoral_care_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR has_table_privilege('authenticated', 'public.pastoral_care_retention_scheduler_state', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.pastoral_care_retention_scheduler_state', 'UPDATE') THEN
         RAISE EXCEPTION 'RPC execute grants are not narrowly scoped';
     END IF;
 
@@ -513,6 +558,24 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Metadata-only purge audit event was not preserved';
     END IF;
+
+    -- If the trusted scheduler is removed, every church intake is disabled
+    -- and no subsequent submission can get through the readiness gate.
+    PERFORM public.set_pastoral_care_retention_scheduler_configured(false);
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_intake_policies
+         WHERE is_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Disabling the retention scheduler did not fail closed';
+    END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000010', false);
+    BEGIN
+        PERFORM public.submit_pastoral_care_request('home_visit', 'p2a-v1');
+        RAISE EXCEPTION 'Expected disabled retention scheduler to prevent intake';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        NULL;
+    END;
 END
 $test$;
 
