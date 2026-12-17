@@ -1,7 +1,7 @@
 # P1-D — Attendance schedule-local generation window
 
-**Status:** Live defect verified read-only; forward-only migration and static/runtime test files created locally. Static checks pass; isolated PostgreSQL 17 runtime execution remains pending.
-**Date:** 16 December 2026 (Africa/Kampala)  
+**Status:** Candidate forward-only migration and tests are committed on the branch. Static checks and isolated PostgreSQL 17 runtime validation passed in GitHub Actions run #58; not applied to shared Staging or Production.
+**Date:** 17 December 2026 (Africa/Kampala)  
 **Target:** work/p1-visitor-attendance-20261216 / PR #47  
 **Environment:** BelieversMeet-Staging was inspected read-only. No schema, function, data, migration-ledger, setting or Production resource was changed.
 
@@ -16,11 +16,11 @@ Added regression files:
 - `tests/attendance-schedule-timezone.static.test.cjs`
 - `tests/attendance-schedule-timezone.runtime.sql`
 
-The static regression file passed 4/4 tests. The complete local repository Node test suite passed 367/367 tests. The existing Church Admin OTP static assertion was made independent of Windows/Linux line endings; the registration implementation itself was not changed.
+The timezone static regression file passed 4/4 tests. The complete local repository Node test suite passed 372/372 tests on the P1 worktree. The existing Church Admin OTP static assertion remains independent of Windows/Linux line endings; the registration implementation itself was not changed.
 
-The runtime fixture uses a disposable PostgreSQL 17 database and checks schedule-local dates in both timezone directions, idempotency, recurrence/window bounds, DST conversions, and preservation of function owner, SECURITY DEFINER, empty search_path and ACL.
+The runtime fixture uses a disposable PostgreSQL 17 database and checks schedule-local dates in both timezone directions, idempotency, recurrence/window bounds, DST conversions, and preservation of function owner, SECURITY DEFINER, empty search_path and ACL. GitHub Actions run #58 completed successfully on commit `ad9d591e9c2199e4e6bbb138c9c2cf2f4fe612c3`; the attendance timezone static check and isolated PostgreSQL 17 runtime step both passed.
 
-The runtime fixture has not yet executed. GitHub Actions must provide that result after the reviewed branch is pushed. The migration has not been applied to BelieversMeet-Staging or Production.
+The candidate migration has not been applied to BelieversMeet-Staging or Production. Run #58 validates the fixture in a disposable CI database; it is not a deployment or live-database mutation.
 
 ## Confirmed live defect
 
