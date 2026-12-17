@@ -50,6 +50,8 @@
         #attendance-qr-output img, #attendance-qr-output canvas { display:block; margin:auto; }
         @media(max-width:767px) { .bm-attendance-card { border-radius:13px; } .bm-attendance-page main { padding-inline:12px !important; } }
     </style>
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body class="bm-admin-workspace-page bm-attendance-page min-h-screen text-slate-900">
     <div id="navbar"></div>
@@ -316,5 +318,6 @@
     <script src="js/notifications.js"></script>
     <script src="js/attendance.js?v=20261216-p1-attendance-v1"></script>
     <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
+    <script src="js/pwa-register.js" defer></script>
 </body>
 </html>
