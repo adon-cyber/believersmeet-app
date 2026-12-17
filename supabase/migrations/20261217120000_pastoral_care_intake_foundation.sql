@@ -1023,8 +1023,6 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
-DECLARE
-    v_retention_count integer;
 BEGIN
     -- Profile deletion must not leave an active request visible to its former
     -- church team. An open request is anonymized and queued for configured purge.
