@@ -1,6 +1,6 @@
 # P1-G — Attendance and Visitor Reporting Design
 
-**Status:** Design and acceptance contract only; reporting RPCs, UI, exports and runtime tests are not yet implemented.
+**Status (17 December 2026):** Candidate aggregate reporting RPCs and static/PostgreSQL 17 tests are implemented on the P1 branch. GitHub Actions run #74 passed on commit `2e214449ad95b9c3ab8128dee03f88e393ddbe4e`, including visitor aggregate totals/assignment isolation and attendance aggregate totals/session scope/security. Report screens and aggregate CSV exports are still outstanding. No shared Staging or Production changes.
 **Date:** 17 December 2026 (Africa/Kampala)
 **Repository:** `adon-cyber/believersmeet-app`
 **Branch / PR:** `work/p1-visitor-attendance-20261216` / [PR #47](https://github.com/adon-cyber/believersmeet-app/pull/47)
@@ -184,10 +184,10 @@ A separate contact-list export is **not** part of P1-G by default. Any later req
 ## 9. Delivery sequence and release boundary
 
 1. Review this metric dictionary and role contract against the final P1 source branch and any accepted business changes.
-2. Add the narrow aggregate RPCs and static contract tests in a forward-only candidate migration. Do not alter existing attendance/visitor table structure merely to support a dashboard.
-3. Extend the isolated PostgreSQL 17 fixture with the permission, totals, period and retention cases above.
-4. Build responsive report surfaces and aggregate CSV exports using only the scoped RPCs.
-5. Run exact-head CI on the feature branch, then perform two-account browser acceptance on the approved integrated Preview.
+2. **Completed on the candidate branch:** added `supabase/migrations/20261217083000_add_church_attendance_reporting_rpc.sql` and `supabase/migrations/20261217083100_add_church_visitor_reporting_rpcs.sql`. These add attendance, Church Admin visitor and assigned-worker aggregate RPCs without returning visitor PII or changing existing table structure.
+3. **Completed in isolated CI:** `tests/p1-reporting.static.test.cjs` passed 6/6. The PostgreSQL 17 visitor fixture verified totals, return visits, assignment isolation, cross-church separation, withdrawal/retention counting and RPC security. The PostgreSQL 17 attendance fixture verified totals, anonymous-vs-member separation, church/session scope, empty periods, 180-day bounds and RPC security. GitHub Actions run #74 passed on exact commit `2e214449ad95b9c3ab8128dee03f88e393ddbe4e`.
+4. **Remaining:** build responsive report surfaces and aggregate CSV exports using only the scoped RPCs; log exports without PII.
+5. Run exact-head CI on the completed feature branch, then perform role-based browser acceptance on the approved integrated Preview.
 6. Complete Staging schema/ledger reconciliation, backup/recovery planning and a separately approved rollout before any shared Staging migration or Edge Function deployment.
 
 PR #47 remains draft/branch-only. Vercel's `work/*` Ignore Build Step must not be bypassed. No migration, function, data or setting is applied to shared Staging or Production by this design. Production remains excluded.
