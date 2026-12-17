@@ -93,6 +93,21 @@ CREATE TABLE IF NOT EXISTS public.pastoral_care_events (
     occurred_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
 );
 
+-- Singleton readiness state. Only a trusted service-role process can attest
+-- that a scheduled purge exists and record its successful heartbeat.
+CREATE TABLE IF NOT EXISTS public.pastoral_care_retention_scheduler_state (
+    id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    is_configured boolean NOT NULL DEFAULT false,
+    last_successful_run_at timestamptz,
+    updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
+);
+
+INSERT INTO public.pastoral_care_retention_scheduler_state (
+    id, is_configured, last_successful_run_at
+)
+VALUES (1, false, NULL)
+ON CONFLICT (id) DO NOTHING;
+
 CREATE INDEX IF NOT EXISTS pastoral_care_requests_requester_idx
     ON public.pastoral_care_requests (requester_profile_id, submitted_at DESC);
 CREATE INDEX IF NOT EXISTS pastoral_care_requests_church_status_idx
@@ -115,6 +130,7 @@ ALTER TABLE public.pastoral_care_routes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pastoral_care_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pastoral_care_route_audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pastoral_care_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pastoral_care_retention_scheduler_state ENABLE ROW LEVEL SECURITY;
 
 -- No browser role receives direct table access. All access is through narrowly
 -- scoped SECURITY DEFINER RPCs that re-check the current profile and assignment.
@@ -124,7 +140,8 @@ REVOKE ALL ON TABLE
     public.pastoral_care_routes,
     public.pastoral_care_assignments,
     public.pastoral_care_route_audit,
-    public.pastoral_care_events
+    public.pastoral_care_events,
+    public.pastoral_care_retention_scheduler_state
 FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.can_view_assigned_pastoral_care_request(
@@ -216,6 +233,59 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.is_pastoral_care_retention_ready()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+          FROM public.pastoral_care_retention_scheduler_state AS scheduler
+         WHERE scheduler.id = 1
+           AND scheduler.is_configured IS TRUE
+           AND scheduler.last_successful_run_at >=
+               pg_catalog.statement_timestamp() - interval '48 hours'
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.set_pastoral_care_retention_scheduler_configured(
+    p_is_configured boolean
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.role() IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'Only the trusted service role may attest to retention scheduler configuration.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_is_configured IS NULL THEN
+        RAISE EXCEPTION 'A configured or disabled scheduler state is required.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    UPDATE public.pastoral_care_retention_scheduler_state
+       SET is_configured = p_is_configured,
+           last_successful_run_at = CASE
+               WHEN p_is_configured THEN last_successful_run_at
+               ELSE NULL
+           END,
+           updated_at = pg_catalog.clock_timestamp()
+     WHERE id = 1;
+
+    IF p_is_configured IS FALSE THEN
+        UPDATE public.pastoral_care_intake_policies
+           SET is_enabled = false,
+               updated_at = pg_catalog.clock_timestamp();
+    END IF;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.set_pastoral_care_intake_policy(
     p_church_id uuid,
     p_is_enabled boolean,
@@ -262,6 +332,12 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Enabling intake requires a consent version, clear consent notice and retention period of 30–3650 days.'
             USING ERRCODE = '22023';
+    END IF;
+
+    IF p_is_enabled IS TRUE
+       AND NOT public.is_pastoral_care_retention_ready() THEN
+        RAISE EXCEPTION 'The scheduled retention purge is not configured or has not completed successfully in the last 48 hours.'
+            USING ERRCODE = '55000';
     END IF;
 
     IF p_is_enabled IS TRUE AND NOT EXISTS (
@@ -340,10 +416,10 @@ BEGIN
 
     RETURN QUERY
     SELECT
-        COALESCE(s.is_enabled, false),
-        CASE WHEN s.is_enabled THEN s.consent_version ELSE NULL END,
-        CASE WHEN s.is_enabled THEN s.consent_text ELSE NULL END,
-        CASE WHEN s.is_enabled THEN s.retention_days ELSE NULL END
+        (COALESCE(s.is_enabled, false) AND public.is_pastoral_care_retention_ready()),
+        CASE WHEN s.is_enabled AND public.is_pastoral_care_retention_ready() THEN s.consent_version ELSE NULL END,
+        CASE WHEN s.is_enabled AND public.is_pastoral_care_retention_ready() THEN s.consent_text ELSE NULL END,
+        CASE WHEN s.is_enabled AND public.is_pastoral_care_retention_ready() THEN s.retention_days ELSE NULL END
     FROM (SELECT v_church_id AS church_id) AS current_church
     LEFT JOIN public.pastoral_care_intake_policies AS s
       ON s.church_id = current_church.church_id;
@@ -357,7 +433,8 @@ RETURNS TABLE (
     is_enabled boolean,
     consent_version text,
     consent_text text,
-    retention_days integer
+    retention_days integer,
+    retention_job_ready boolean
 )
 LANGUAGE plpgsql
 STABLE
@@ -372,10 +449,11 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT COALESCE(policy.is_enabled, false),
+    SELECT (COALESCE(policy.is_enabled, false) AND public.is_pastoral_care_retention_ready()),
            policy.consent_version,
            policy.consent_text,
-           policy.retention_days
+           policy.retention_days,
+           public.is_pastoral_care_retention_ready()
       FROM (SELECT p_church_id AS church_id) AS current_church
       LEFT JOIN public.pastoral_care_intake_policies AS policy
         ON policy.church_id = current_church.church_id;
@@ -701,6 +779,11 @@ BEGIN
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Pastoral-care requests are not enabled by your church yet.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF NOT public.is_pastoral_care_retention_ready() THEN
+        RAISE EXCEPTION 'Pastoral-care intake is unavailable because the scheduled retention service is not healthy.'
             USING ERRCODE = '55000';
     END IF;
 
@@ -1312,12 +1395,21 @@ BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_deleted
       FROM deleted;
 
+    -- Refresh the heartbeat after every successful run, including an empty run.
+    UPDATE public.pastoral_care_retention_scheduler_state
+       SET last_successful_run_at = pg_catalog.clock_timestamp(),
+           updated_at = pg_catalog.clock_timestamp()
+     WHERE id = 1
+       AND is_configured IS TRUE;
+
     RETURN COALESCE(v_deleted, 0);
 END;
 $function$;
 
 -- Function ownership and narrow caller grants.
 ALTER FUNCTION public.can_view_assigned_pastoral_care_request(uuid) OWNER TO postgres;
+ALTER FUNCTION public.is_pastoral_care_retention_ready() OWNER TO postgres;
+ALTER FUNCTION public.set_pastoral_care_retention_scheduler_configured(boolean) OWNER TO postgres;
 ALTER FUNCTION public.can_manage_pastoral_care_configuration(uuid) OWNER TO postgres;
 ALTER FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) OWNER TO postgres;
 ALTER FUNCTION public.get_pastoral_care_intake_policy() OWNER TO postgres;
@@ -1336,6 +1428,8 @@ ALTER FUNCTION public.close_pastoral_care_requests_on_profile_delete() OWNER TO 
 ALTER FUNCTION public.purge_expired_pastoral_care_requests(integer) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_pastoral_care_retention_ready() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.set_pastoral_care_retention_scheduler_configured(boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.can_manage_pastoral_care_configuration(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pastoral_care_intake_policy() FROM PUBLIC, anon, authenticated, service_role;
@@ -1365,6 +1459,7 @@ GRANT EXECUTE ON FUNCTION public.withdraw_my_pastoral_care_request(uuid) TO auth
 GRANT EXECUTE ON FUNCTION public.get_my_pastoral_care_inbox() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_my_pastoral_care_assignment_status(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.purge_expired_pastoral_care_requests(integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.set_pastoral_care_retention_scheduler_configured(boolean) TO service_role;
 
 COMMENT ON TABLE public.pastoral_care_requests IS
     'Restricted adult, non-clinical pastoral-care intake metadata. No free-text narrative, clinical or child data is stored.';
