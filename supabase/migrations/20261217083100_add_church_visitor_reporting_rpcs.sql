@@ -245,6 +245,48 @@ GRANT EXECUTE ON FUNCTION public.get_church_visitor_report(timestamptz, timestam
 COMMENT ON FUNCTION public.get_church_visitor_report(timestamptz, timestamptz) IS
     'Returns non-identifying visitor and follow-up aggregates for the signed-in Church Admin own church only.';
 
+-- A worker may read an aggregate of their own history only when they are
+-- currently eligible in this church and have a non-revoked assignment.
+-- Church Admins may inspect their own workload summary (which can be zero).
+CREATE OR REPLACE FUNCTION private.can_view_my_visitor_followup_report(p_church_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT p_church_id IS NOT NULL
+       AND auth.uid() IS NOT NULL
+       AND EXISTS (
+            SELECT 1
+              FROM public.profiles p
+              JOIN public.churches c
+                ON c.id = p.church_id
+             WHERE p.id = auth.uid()
+               AND p.church_id = p_church_id
+               AND p.status = 'active'
+               AND COALESCE(p.is_blocked, false) IS FALSE
+               AND NOT public.is_platform_admin(p.id)
+               AND c.status = 'approved'
+               AND private.church_has_subscription_entitlement(
+                    p_church_id, pg_catalog.statement_timestamp()
+               )
+               AND (
+                    p.role = 'church_admin'
+                    OR EXISTS (
+                        SELECT 1
+                          FROM private.church_visitor_assignments a
+                         WHERE a.church_id = p_church_id
+                           AND a.assigned_profile_id = p.id
+                           AND a.status IN ('active', 'completed', 'declined')
+                    )
+               )
+       );
+$function$;
+ALTER FUNCTION private.can_view_my_visitor_followup_report(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.can_view_my_visitor_followup_report(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.get_my_visitor_followup_report(
     p_from timestamptz,
     p_to timestamptz
@@ -279,10 +321,8 @@ BEGIN
        AND NOT public.is_platform_admin(p.id);
 
     IF v_actor IS NULL OR v_church_id IS NULL
-       OR NOT private.church_has_subscription_entitlement(
-            v_church_id, v_as_of
-       ) THEN
-        RAISE EXCEPTION 'An active, eligible same-church follow-up worker is required.'
+       OR NOT private.can_view_my_visitor_followup_report(v_church_id) THEN
+        RAISE EXCEPTION 'An active Church Admin or a member with an eligible visitor assignment is required.'
             USING ERRCODE = '42501';
     END IF;
 
