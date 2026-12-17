@@ -1,4 +1,6 @@
-# P5.2 candidate validation results
+# P5.2 validation and Staging application record
+
+Approval received from the project owner on 2026-12-17 to apply this migration to BelieversMeet-Staging only. Production remains excluded. The active migration is `supabase/migrations/20261217180000_p5_2_offline_attendance_sync_idempotency.sql`.
 
 ## Environments and boundaries
 
