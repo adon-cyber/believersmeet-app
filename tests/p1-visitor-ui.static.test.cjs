@@ -91,6 +91,14 @@ test('Church Admin visitor form and public welcome form both require explicit co
     assert.ok(welcomeClient.includes("get_public_church_visitor_intake_config"));
 });
 
+test('public welcome retries reuse one idempotency key until the server confirms receipt', () => {
+    assert.ok(welcomeClient.includes('let pendingIdempotencyKey = null'));
+    assert.ok(welcomeClient.includes('if (!pendingIdempotencyKey) pendingIdempotencyKey = crypto.randomUUID()'));
+    assert.ok(welcomeClient.includes('idempotencyKey: pendingIdempotencyKey'));
+    assert.ok(welcomeClient.includes('pendingIdempotencyKey = null;'));
+    assert.ok(!welcomeClient.includes('idempotencyKey: crypto.randomUUID()'));
+});
+
 test('Public welcome route is linked from the approved Public Church profile without exposing the register', () => {
     assert.ok(publicChurch.includes('request-church-welcome-btn'));
     assert.ok(publicChurchClient.includes('updateVisitorWelcomeButton(church.id)'));
