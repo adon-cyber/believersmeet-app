@@ -85,17 +85,17 @@
         container.replaceChildren();
         definitions.forEach(([key, label, note]) => {
             const card = document.createElement('article');
-            card.className = 'bm-report-stat';
+            card.className = 'rounded-xl border border-slate-200 bg-slate-50 p-3';
             const title = document.createElement('span');
-            title.className = 'bm-report-label';
+            title.className = 'block text-xs font-semibold text-slate-500';
             title.textContent = label;
             const value = document.createElement('strong');
-            value.className = 'bm-report-value';
+            value.className = 'mt-1 block text-xl font-extrabold text-slate-900';
             value.textContent = numberText(data?.[key]);
             card.append(title, value);
             if (note) {
                 const description = document.createElement('span');
-                description.className = 'bm-report-note';
+                description.className = 'mt-1 block text-[10px] leading-4 text-slate-500';
                 description.textContent = note;
                 card.append(description);
             }
@@ -136,7 +136,7 @@
         document.body.append(anchor);
         anchor.click();
         anchor.remove();
-        URL.revokeObjectURL(url);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function metricDefinitions(reportType) {
