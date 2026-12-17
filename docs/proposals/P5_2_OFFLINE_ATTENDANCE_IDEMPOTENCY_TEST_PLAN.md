@@ -45,7 +45,7 @@ The candidate receipt table, RPC, privileges and minimal schema-compatible fixtu
 
 ## Parallel retry probe
 
-Two identical same-payload requests were sent in parallel through separate Neon tool requests with the same operation UUID. The observed results were one `applied` and one `already_applied` carrying the original result and same attendance record ID. This validates the parallel retry outcome in this probe, but it is not a high-contention stress test with a deterministic two-connection barrier.
+Two identical same-payload requests were sent in parallel through separate Neon tool requests. A test wrapper acquired the same transaction-scoped operation advisory lock and held it for two seconds before invoking the RPC, forcing the second request to contend on that lock. The observed results were one `applied` and one `already_applied` carrying the original result and same attendance record ID. A follow-up count query confirmed exactly one attendance row, one attendance audit event and one completed receipt for the operation. This validates one deterministic concurrent retry scenario; broader high-contention stress with multiple repeated races remains advisable.
 
 ## Additional design details in the current candidate
 
@@ -59,7 +59,7 @@ Two identical same-payload requests were sent in parallel through separate Neon 
 
 ## Remaining gates
 
-1. Full high-contention retry stress using a deterministic two-connection start barrier.
+1. Repeat deterministic lock-contention under more iterations and varied actor/payload schedules.
 2. Validate against full current Staging helper definitions in an isolated replay that reproduces those dependencies.
 3. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
 4. Browser offline/online acceptance and installation tests.
