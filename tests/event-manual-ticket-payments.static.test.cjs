@@ -72,3 +72,20 @@ test('original Pesapal payment capture remains unchanged and source event allowl
   assert.match(migration, /IS DISTINCT FROM 'pesapal'/i);
   assert.match(migration, /source_type IN \('pesapal_transaction','manual_event_ticket_payment'\)/);
 });
+
+
+test('receipt evidence is immutable after one finance decision and cannot be deleted', () => {
+  assert.match(migration, /guard_event_manual_payment_update/);
+  assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_manual_payments/);
+  assert.match(migration, /OLD\.status <> 'pending_approval'/);
+  assert.match(migration, /Manual payment receipt evidence is immutable/);
+});
+
+test('Finance Approver receives a church-scoped pending payment inbox without guest contact disclosure', () => {
+  assert.match(migration, /event_manual_payment_inbox/);
+  assert.match(migration, /assert_church_accounting_permission\(p_church_id,'events\.payments\.approve'\)/);
+  assert.match(migration, /mp\.status='pending_approval'/);
+  assert.match(migration, /COALESCE\(g\.attendee_name,p\.full_name,'Member'\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_manual_payment_inbox\(uuid,uuid\) TO authenticated/);
+  assert.doesNotMatch(migration, /SELECT g\.email|SELECT g\.phone/);
+});

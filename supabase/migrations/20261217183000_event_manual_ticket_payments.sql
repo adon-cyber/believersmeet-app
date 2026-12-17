@@ -1606,4 +1606,105 @@ END;
 $function$
 ;
 
+
+
+-- The receipt evidence is immutable. Only a single pending -> approved/rejected
+-- decision is permitted; after that, the payment record cannot be edited again.
+CREATE FUNCTION private.guard_event_manual_payment_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'Manual event-payment records cannot be deleted.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF OLD.status <> 'pending_approval'
+       OR NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.church_id IS DISTINCT FROM OLD.church_id
+       OR NEW.event_id IS DISTINCT FROM OLD.event_id
+       OR NEW.order_id IS DISTINCT FROM OLD.order_id
+       OR NEW.amount IS DISTINCT FROM OLD.amount
+       OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
+       OR NEW.currency_minor_unit_exponent IS DISTINCT FROM OLD.currency_minor_unit_exponent
+       OR NEW.payment_method IS DISTINCT FROM OLD.payment_method
+       OR NEW.payment_reference IS DISTINCT FROM OLD.payment_reference
+       OR NEW.received_at IS DISTINCT FROM OLD.received_at
+       OR NEW.note IS DISTINCT FROM OLD.note
+       OR NEW.recorded_by IS DISTINCT FROM OLD.recorded_by
+       OR NEW.recorded_at IS DISTINCT FROM OLD.recorded_at
+       OR NEW.status NOT IN ('approved','rejected') THEN
+        RAISE EXCEPTION 'Manual payment receipt evidence is immutable; only one recorded decision is allowed.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+ALTER FUNCTION private.guard_event_manual_payment_update() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.guard_event_manual_payment_update() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER event_manual_payment_immutable_evidence_trg
+    BEFORE UPDATE OR DELETE ON private.event_manual_payments
+    FOR EACH ROW EXECUTE FUNCTION private.guard_event_manual_payment_update();
+
+CREATE OR REPLACE FUNCTION public.event_manual_payment_inbox(
+    p_church_id uuid,
+    p_event_id uuid DEFAULT NULL
+)
+RETURNS TABLE(
+    payment_id uuid,
+    order_id uuid,
+    event_id uuid,
+    event_title text,
+    attendee_type text,
+    attendee_name text,
+    amount numeric,
+    currency_code text,
+    payment_method text,
+    payment_reference text,
+    received_at timestamptz,
+    recorded_by uuid,
+    recorded_at timestamptz,
+    status text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    PERFORM public.assert_church_accounting_permission(p_church_id,'events.payments.approve');
+
+    RETURN QUERY
+    SELECT mp.id,
+           mp.order_id,
+           mp.event_id,
+           e.title,
+           CASE WHEN o.buyer_user_id IS NULL THEN 'guest' ELSE 'member' END,
+           COALESCE(g.attendee_name,p.full_name,'Member'),
+           mp.amount,
+           mp.currency_code,
+           mp.payment_method,
+           mp.payment_reference,
+           mp.received_at,
+           mp.recorded_by,
+           mp.recorded_at,
+           mp.status
+      FROM private.event_manual_payments mp
+      JOIN public.events e ON e.id=mp.event_id
+      JOIN public.event_ticket_orders o ON o.id=mp.order_id
+      LEFT JOIN private.event_guest_attendees g ON g.id=o.guest_attendee_id
+      LEFT JOIN public.profiles p ON p.id=o.buyer_user_id
+     WHERE mp.church_id=p_church_id
+       AND (p_event_id IS NULL OR mp.event_id=p_event_id)
+       AND mp.status='pending_approval'
+     ORDER BY mp.recorded_at,mp.id;
+END;
+$function$;
+ALTER FUNCTION public.event_manual_payment_inbox(uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_manual_payment_inbox(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.event_manual_payment_inbox(uuid,uuid) TO authenticated;
+
+
 COMMIT;
