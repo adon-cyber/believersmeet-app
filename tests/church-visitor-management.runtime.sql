@@ -548,10 +548,7 @@ DECLARE
     v_visitor_id uuid;
     v_assignment_id uuid;
 BEGIN
-    IF EXISTS (
-        SELECT 1 FROM private.platform_admins
-         WHERE user_id = '22222222-2222-4222-8222-222222222222'
-    ) THEN
+    IF public.is_platform_admin('22222222-2222-4222-8222-222222222222') THEN
         RAISE EXCEPTION 'Role-change fixture must not be platform-admin allowlisted';
     END IF;
 
