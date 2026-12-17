@@ -221,7 +221,7 @@ test('report export audit RPCs are authenticated, scope-checked and store metada
     assert.match(attendanceExportSql, /REVOKE ALL ON TABLE private\.church_report_export_audit_log/);
     assert.match(attendanceFunction, /private\.can_manage_attendance/);
     assert.match(visitorFunction, /private\.can_manage_church_visitors/);
-    assert.match(visitorFunction, /public\.is_platform_admin\(v_actor\)/);
+    assert.match(visitorFunction, /private\.can_view_my_visitor_followup_report\(v_church_id\)/);
 
     for (const [source, block, signature] of [
         [attendanceExportSql, attendanceFunction, 'record_attendance_report_export(uuid, timestamptz, timestamptz, text, integer)'],
@@ -249,6 +249,9 @@ test('runtime fixtures apply export audit migrations and assert export events', 
     assert.ok(visitorRuntime.includes('\\i supabase/migrations/20261217083300_add_visitor_report_export_audit.sql'));
     assert.ok(visitorRuntime.includes("public.record_visitor_report_export('visitor_followup'"));
     assert.ok(visitorRuntime.includes("public.record_visitor_report_export('my_visitor_followup'"));
+    assert.ok(visitorRuntime.includes('Unassigned member was incorrectly allowed to access the worker report'));
+    assert.ok(visitorRuntime.includes('Unassigned member was incorrectly allowed to audit/export the worker report'));
+    assert.ok(visitorRuntime.includes('An unauthorised worker export was recorded in the audit log'));
     assert.ok(visitorRuntime.includes('Visitor and worker aggregate export metadata was not audited'));
 });
 
