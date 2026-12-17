@@ -104,6 +104,14 @@ P5.1's service worker allow-list remains unchanged: static offline fallback page
 11. Page reload, browser restart, multi-tab, private browsing/storage denial and storage quota scenarios are covered.
 12. Server checks still reject expired, unauthorized, cross-church, blocked, ineligible or cancelled operations regardless of local state.
 
+## Static validation evidence — 2026-12-17
+
+- All 12 test callbacks in `tests/p5-3-offline-attendance-queue.static.test.cjs` passed in an isolated source-validation harness.
+- JavaScript parse checks passed for `js/attendance.js`, `js/offline-attendance-queue.js` and the new test file.
+- These are source/static checks, not a GitHub Actions CI run and not browser runtime acceptance.
+- Browser tests remain outstanding for actual IndexedDB behavior, reload/restart, quota and storage denial, two-tab leases, account switching, interrupted requests and real server responses.
+- The branch's Vercel status remains blocked by the deployment rate limit; no Preview URL or canonical general Preview alias has been changed.
+
 ## Release gates
 
 1. P5.2 migration is applied to Staging; the full current authorization path still requires authenticated Staging integration tests with real test accounts.
