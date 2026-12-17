@@ -354,7 +354,7 @@ BEGIN
     IF v_tx.payment_type IS DISTINCT FROM 'event_ticket'
        OR v_tx.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$'
        OR (v_source_type='pesapal_transaction' AND pg_catalog.lower(COALESCE(v_tx.payment_method,'')) IS DISTINCT FROM 'pesapal')
-       OR (v_source_type='manual_event_ticket_payment' AND (pg_catalog.lower(COALESCE(v_tx.payment_method,'')) NOT IN ${methods} OR v_tx.manual_approved_at IS NULL)) THEN
+       OR (v_source_type='manual_event_ticket_payment' AND (pg_catalog.lower(COALESCE(v_tx.payment_method,'')) NOT IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') OR v_tx.manual_approved_at IS NULL)) THEN
         RAISE EXCEPTION 'This is not a valid verified BelieversMeet event-ticket transaction.' USING ERRCODE='23514';
     END IF;
     IF v_source_type='manual_event_ticket_payment' AND v_tx.status='REVERSED' THEN
@@ -839,7 +839,7 @@ BEGIN
     IF NOT FOUND OR v_tx.payment_type IS DISTINCT FROM 'event_ticket'
        OR v_tx.status IS DISTINCT FROM 'COMPLETED'
        OR (v_source_type='pesapal_transaction' AND pg_catalog.lower(COALESCE(v_tx.payment_method,'')) IS DISTINCT FROM 'pesapal')
-       OR (v_source_type='manual_event_ticket_payment' AND (pg_catalog.lower(COALESCE(v_tx.payment_method,'')) NOT IN ${methods} OR v_tx.manual_payment_approved IS DISTINCT FROM TRUE)) THEN
+       OR (v_source_type='manual_event_ticket_payment' AND (pg_catalog.lower(COALESCE(v_tx.payment_method,'')) NOT IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') OR v_tx.manual_payment_approved IS DISTINCT FROM TRUE)) THEN
         RETURN pg_catalog.jsonb_build_object('status','not_eligible');
     END IF;
 
@@ -1089,7 +1089,7 @@ BEGIN
        OR v_order.transaction_status IS DISTINCT FROM 'COMPLETED'
        OR v_order.payment_type IS DISTINCT FROM 'event_ticket'
        OR (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IS DISTINCT FROM 'pesapal'
-           AND NOT (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IN ${methods} AND v_order.manual_payment_approved IS TRUE))
+           AND NOT (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') AND v_order.manual_payment_approved IS TRUE))
        OR v_order.transaction_user_id IS DISTINCT FROM v_order.buyer_user_id
        OR v_order.transaction_church_id IS DISTINCT FROM v_order.church_id
        OR v_order.transaction_reference IS DISTINCT FROM v_order.merchant_reference
@@ -1214,7 +1214,7 @@ BEGIN
                AND t.status = 'COMPLETED'
                AND t.payment_type = 'event_ticket'
                AND (pg_catalog.lower(COALESCE(t.payment_method, '')) = 'pesapal'
-                    OR (pg_catalog.lower(COALESCE(t.payment_method, '')) IN ${methods}
+                    OR (pg_catalog.lower(COALESCE(t.payment_method, '')) IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other')
                         AND EXISTS(SELECT 1 FROM private.event_ticket_manual_payments mp WHERE mp.order_id=o.id AND mp.transaction_id=t.id AND mp.status='approved')))
                AND t.user_id = o.buyer_user_id
                AND t.merchant_reference = o.merchant_reference
@@ -1307,7 +1307,7 @@ BEGIN
            AND t.status = 'COMPLETED'
            AND t.payment_type = 'event_ticket'
            AND (pg_catalog.lower(COALESCE(t.payment_method, '')) = 'pesapal'
-                OR (pg_catalog.lower(COALESCE(t.payment_method, '')) IN ${methods}
+                OR (pg_catalog.lower(COALESCE(t.payment_method, '')) IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other')
                     AND EXISTS(SELECT 1 FROM private.event_ticket_manual_payments mp WHERE mp.order_id=o.id AND mp.transaction_id=t.id AND mp.status='approved')))
            AND t.user_id = o.buyer_user_id
            AND t.merchant_reference = o.merchant_reference
@@ -1487,7 +1487,7 @@ BEGIN
            OR v_order.transaction_status IS DISTINCT FROM 'COMPLETED'
            OR v_order.payment_type IS DISTINCT FROM 'event_ticket'
            OR (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IS DISTINCT FROM 'pesapal'
-               AND NOT (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IN ${methods} AND v_order.manual_payment_approved IS TRUE))
+               AND NOT (pg_catalog.lower(COALESCE(v_order.payment_method, '')) IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') AND v_order.manual_payment_approved IS TRUE))
            OR v_order.transaction_user_id IS DISTINCT FROM v_order.buyer_user_id
            OR v_order.transaction_church_id IS DISTINCT FROM v_order.church_id
            OR v_order.transaction_reference IS DISTINCT FROM v_order.merchant_reference
