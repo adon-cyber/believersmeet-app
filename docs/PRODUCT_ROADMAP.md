@@ -261,6 +261,17 @@ Acceptance:
 
 ### P2 — Pastoral care, family and safeguarding
 
+**P2 kickoff and P2.1 candidate status (17 December 2026):** The design/security contract and first backend source candidate are committed on review branch `work/p2-pastoral-care-family-safeguarding-20261217` and tracked in [`docs/P2_PASTORAL_CARE_FAMILY_SAFEGUARDING_DESIGN.md`](P2_PASTORAL_CARE_FAMILY_SAFEGUARDING_DESIGN.md). P2.1 uses a separate Pastor-only adult, non-clinical request store rather than widening the shared Pastor/Deacon inbox or repurposing prayer/counselling records. The candidate stores four fixed categories, exact consent text and retention-days snapshots, assignment metadata and configured retention; it rejects Deacons, unassigned/blocked/inactive users and cross-church routing. Changing the privacy notice or retention period requires a new consent version, and already-submitted requests retain their original retention window.
+
+The member/Pastor page and Church Admin setup page call only secured RPCs. Shared sidebar entries are role-gated by those same server RPCs: members see Pastoral Care only when intake is enabled and retention is healthy; active Pastors see their assigned queue when the Pastor inbox RPC is available; only the same-church Church Admin sees setup. Missing migrations, stale heartbeat and permission errors fail closed. Deacons and platform Super Admin do not receive Pastoral Care links.
+
+Intake is disabled by default. The server requires a trusted service-role scheduler attestation and successful purge heartbeat within 48 hours; stale or disabled scheduling blocks submissions and disables intake. The first successful purge after a stale period also turns off previous intake policies, requiring each Church Admin to explicitly re-enable after recovery. This PR does not install a scheduler or mark it configured, so no church can enable P2.1 yet.
+
+Exact-head GitHub Actions run **#50091964317** passed on `e7c751d11939a3e163c2ba8a96f0bd104af97c46`: 8 existing Prayer/Counselling/Leadership boundary tests, 10 P2.1 backend static tests, 9 member/Pastor/Church Admin/sidebar tests, all three new/updated JavaScript syntax checks, **418 repository Node tests passed (0 failed)** and the PostgreSQL 17.12 two-church runtime fixture. Runtime coverage includes consent-version enforcement, per-request consent/retention snapshots, retention-change version bump requirement, Pastor/Deacon/Super Admin boundaries, two-church isolation, membership and assignment revocation, scheduler attestation, 48-hour heartbeat expiry, recovery shutdown, explicit Admin re-enable and bounded service-role purge.
+
+This validates the source candidate against isolated test data only—not the live Staging schema or browser/mobile UI. **No migration has been applied to Staging or Production, no live schema/data/role/assignment has changed, no Supabase Edge Function or scheduler has been deployed, and no Vercel deployment has been made.** The scheduler readiness state defaults to false. Family/child records, safeguarding disclosures, confidential notes and benevolence disbursement remain gated on approved roles, consent, safeguarding/escalation and retention policies. This candidate is not live functionality or rollout approval.
+
+
 **Outcome:** care teams can coordinate support while sensitive information stays private.
 
 Extend the existing Counselling, Prayer Wall and Volunteer capabilities rather than creating duplicate systems.

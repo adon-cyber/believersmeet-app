@@ -1,0 +1,73 @@
+name: P2 Pastoral Care security boundary tests
+
+on:
+  push:
+    branches:
+      - 'work/p2-pastoral-care-family-safeguarding-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p2-pastoral-care-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pastoral-care-security:
+    name: p2-pastoral-care-security-and-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify existing Prayer, Counselling and Pastor/Deacon security boundaries
+        run: node --test tests/p2-pastoral-care-existing-boundaries.static.test.cjs
+
+      - name: Verify P2.1 pastoral-care schema and RPC security contract
+        run: node --test tests/p2-pastoral-care-foundation.static.test.cjs
+
+      - name: Verify Pastoral Care UI JavaScript syntax
+        run: |
+          node --check js/pastoral-care.js
+          node --check js/pastoral-care-admin.js
+          node --check js/workspace-nav.js
+
+      - name: Verify member, Pastor and Church Admin UI boundaries
+        run: node --test tests/p2-pastoral-care-ui.static.test.cjs
+
+      - name: Run the complete repository Node regression suite
+        run: node --test
+
+      - name: Apply P2.1 candidate and exercise two-church PostgreSQL 17 authorization
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/p2-pastoral-care-foundation.runtime.sql
