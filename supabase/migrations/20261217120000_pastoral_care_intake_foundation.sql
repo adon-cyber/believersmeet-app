@@ -365,6 +365,50 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.get_pastoral_care_route_roster()
+RETURNS TABLE (
+    profile_id uuid,
+    full_name text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id
+      INTO v_church_id
+      FROM public.profiles AS p
+     WHERE p.id = v_actor_id
+       AND p.role = 'church_admin'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF NOT FOUND OR v_church_id IS NULL
+       OR NOT public.can_manage_pastoral_care_configuration(v_church_id) THEN
+        RAISE EXCEPTION 'Only this approved church''s active Church Admin may view its Pastoral Care roster.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id, p.full_name::text
+      FROM public.profiles AS p
+     WHERE p.church_id = v_church_id
+       AND p.role = 'pastor'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+     ORDER BY p.full_name NULLS LAST, p.id;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.set_pastoral_care_routes(
     p_church_id uuid,
     p_pastor_profile_ids uuid[]
@@ -1164,6 +1208,7 @@ ALTER FUNCTION public.can_manage_pastoral_care_configuration(uuid) OWNER TO post
 ALTER FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) OWNER TO postgres;
 ALTER FUNCTION public.get_pastoral_care_intake_policy() OWNER TO postgres;
 ALTER FUNCTION public.get_pastoral_care_routes(uuid) OWNER TO postgres;
+ALTER FUNCTION public.get_pastoral_care_route_roster() OWNER TO postgres;
 ALTER FUNCTION public.set_pastoral_care_routes(uuid, uuid[]) OWNER TO postgres;
 ALTER FUNCTION public.submit_pastoral_care_request(text, text) OWNER TO postgres;
 ALTER FUNCTION public.get_my_pastoral_care_requests() OWNER TO postgres;
@@ -1180,6 +1225,7 @@ REVOKE ALL ON FUNCTION public.can_manage_pastoral_care_configuration(uuid) FROM 
 REVOKE ALL ON FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pastoral_care_intake_policy() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pastoral_care_routes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_pastoral_care_route_roster() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.set_pastoral_care_routes(uuid, uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_pastoral_care_request(text, text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_pastoral_care_requests() FROM PUBLIC, anon, authenticated, service_role;
@@ -1195,6 +1241,7 @@ GRANT EXECUTE ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) T
 GRANT EXECUTE ON FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_pastoral_care_intake_policy() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_pastoral_care_routes(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_pastoral_care_route_roster() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_pastoral_care_routes(uuid, uuid[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_pastoral_care_request(text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_pastoral_care_requests() TO authenticated;
