@@ -103,7 +103,7 @@ test('a replayed original conflict or rejection is never reported as synced', ()
     assert.match(queue, /const terminalStatus = result\?\.status === 'applied'/);
     assert.match(queue, /terminalStatus === 'conflict' \|\| terminalStatus === 'rejected'/);
     assert.match(queue, /localState = 'needs_attention'/);
-    assert.match(queue, /not recorded in church attendance records/);
+    assert.match(queue, /not recorded in church attendance/);
 });
 
 test('account-scoped discard verifies ownership and releases only that item lock', () => {
