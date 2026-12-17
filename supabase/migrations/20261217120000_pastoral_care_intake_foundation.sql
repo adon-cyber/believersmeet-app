@@ -232,7 +232,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    INSERT INTO public.pastoral_care_intake_policies (
+    INSERT INTO public.pastoral_care_intake_policies AS existing (
         church_id, is_enabled, consent_version, consent_text,
         retention_days, updated_by, updated_at
     )
@@ -247,9 +247,9 @@ BEGIN
     )
     ON CONFLICT (church_id) DO UPDATE
        SET is_enabled = EXCLUDED.is_enabled,
-           consent_version = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_version ELSE public.pastoral_care_intake_policies.consent_version END,
-           consent_text = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_text ELSE public.pastoral_care_intake_policies.consent_text END,
-           retention_days = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.retention_days ELSE public.pastoral_care_intake_policies.retention_days END,
+           consent_version = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_version ELSE existing.consent_version END,
+           consent_text = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_text ELSE existing.consent_text END,
+           retention_days = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.retention_days ELSE existing.retention_days END,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at;
 END;
