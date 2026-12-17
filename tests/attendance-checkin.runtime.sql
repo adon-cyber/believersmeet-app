@@ -1113,6 +1113,7 @@ SELECT 'PASS: attendance QR check-in, authorization, token lifecycle, correction
 
 -- P1-G aggregate report contract: no member identities or contact fields are returned.
 \i supabase/migrations/20261217083000_add_church_attendance_reporting_rpc.sql
+\i supabase/migrations/20261217083200_add_attendance_report_export_audit.sql
 
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
@@ -1172,9 +1173,32 @@ BEGIN
         RAISE EXCEPTION 'Attendance report accepted a period longer than 180 days';
     EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
     END;
+
+    PERFORM public.record_attendance_report_export(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        pg_catalog.statement_timestamp()-INTERVAL '1 day',
+        pg_catalog.statement_timestamp()+INTERVAL '1 day',
+        NULL,
+        1
+    );
 END;
 $report$;
 RESET ROLE;
+
+DO $report_export_audit$
+BEGIN
+    IF (SELECT count(*) FROM private.church_report_export_audit_log
+         WHERE church_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+           AND actor_profile_id='11111111-1111-4111-8111-111111111111'
+           AND report_type='attendance' AND row_count=1) <> 1 THEN
+        RAISE EXCEPTION 'Attendance report export metadata was not audited';
+    END IF;
+    IF pg_catalog.has_table_privilege('authenticated','private.church_report_export_audit_log','SELECT')
+       OR pg_catalog.has_table_privilege('anon','private.church_report_export_audit_log','SELECT') THEN
+        RAISE EXCEPTION 'Browser roles must not read the report export audit log directly';
+    END IF;
+END;
+$report_export_audit$;
 
 DO $report_security$
 DECLARE
