@@ -59,6 +59,62 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+const MAX_BODY_BYTES = 4096;
+
+type BoundedBodyResult =
+  | { status: "ok"; text: string }
+  | { status: "too_large" }
+  | { status: "invalid" };
+
+async function readBoundedRequestBody(request: Request): Promise<BoundedBodyResult> {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    if (!/^\\d+$/.test(contentLength)) return { status: "invalid" };
+    if (Number(contentLength) > MAX_BODY_BYTES) return { status: "too_large" };
+  }
+
+  const reader = request.body?.getReader();
+  if (!reader) return { status: "invalid" };
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // The size limit has already been reached; cancellation is best effort.
+        }
+        return { status: "too_large" };
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return { status: "ok", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+  } catch {
+    return { status: "invalid" };
+  }
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get("origin") ?? "";
   if (!isAllowedOrigin(origin)) {
@@ -82,14 +138,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return jsonResponse(origin, { error: "Invalid request format." }, 415);
     }
 
-    const rawBody = await request.text();
-    if (rawBody.length > 4096) {
+    const boundedBody = await readBoundedRequestBody(request);
+    if (boundedBody.status === "too_large") {
       return jsonResponse(origin, { error: "Request is too large." }, 413);
+    }
+    if (boundedBody.status === "invalid") {
+      return jsonResponse(origin, { error: "Invalid request data." }, 400);
     }
 
     let body: Record<string, unknown>;
     try {
-      body = JSON.parse(rawBody) as Record<string, unknown>;
+      body = JSON.parse(boundedBody.text) as Record<string, unknown>;
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return jsonResponse(origin, { error: "Invalid request data." }, 400);
+      }
     } catch {
       return jsonResponse(origin, { error: "Invalid request data." }, 400);
     }
