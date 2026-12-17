@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Review branch:** `work/p2-pastoral-care-family-safeguarding-20261217`  
 **Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
-**Status:** P2.0 design contract plus a P2.1 source-only migration and PostgreSQL test candidate. The candidate is committed on the work branch but has not been applied to Supabase or enabled for any church.
+**Status:** P2.0 design contract plus P2.1 source-only database and UI candidates. Backend migration, member/Pastor page, Church Admin setup page and isolated PostgreSQL tests are committed on the work branch; no migration has been applied to Supabase or enabled for any church.
 
 > This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. It is not approval to apply a migration or collect new sensitive data. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
 
@@ -104,21 +104,21 @@ This is a default least-privilege design target. Before implementation, confirm 
 
 ### P2.1 source implementation candidate — not deployed
 
-The isolated work branch now contains `20261217120000_pastoral_care_intake_foundation.sql` and a PostgreSQL 17 runtime fixture. The migration defines separate intake-policy, request, Pastor-route, assignment, route-audit and metadata-event tables. It does not modify Prayer Wall, counselling appointments or the shared Leadership Inbox tables.
+The isolated work branch now contains `20261217120000_pastoral_care_intake_foundation.sql`, a PostgreSQL 17 runtime fixture, `pastoral-care.html` with `js/pastoral-care.js`, and `pastoral-care-admin.html` with `js/pastoral-care-admin.js`. The migration defines separate intake-policy, request, Pastor-route, assignment, route-audit and metadata-event tables. It does not modify Prayer Wall, counselling appointments or the shared Leadership Inbox tables.
 
 The candidate deliberately narrows the initial workflow:
 
 - The only categories are home visit, bereavement support, practical support and pastoral follow-up. There is no free-text narrative field, medical history, child data or contact-detail field.
 - Request church scope and requester identity are derived from the authenticated active, unblocked profile. A browser cannot nominate another church or requester.
 - Only the active, unblocked Church Admin appointed to the same approved church can enable intake and manage routes; the generic platform Super Admin bypass is deliberately not inherited. Only active, unblocked same-church Pastors can be configured as recipients. Deacons, volunteers, unassigned Pastors and other-church users do not receive this case queue.
-- A request records the exact consent version, notice text snapshot and timestamp. Intake is off by default; a Church Admin must explicitly configure consent text/version and a retention period before enabling it.
+- A request records the exact consent version, notice text snapshot and timestamp. Intake is off by default; a Church Admin must explicitly configure consent text/version and a retention period before enabling it. The database refuses enablement without at least one active same-church Pastor route, and automatically disables intake if the last eligible Pastor route is lost.
 - Requesters can view and withdraw only their own open requests. Assigned Pastors see only their exact current assignments and can mark them contacted or closed. Requester membership loss or deletion closes active requests; deletion anonymizes the requester reference and starts the configured retention period.
 - Notifications are generic and contain no case category, request narrative or personal details. Role, church, status or block changes deactivate routes and close assignments.
 - Closed/withdrawn requests receive a retention expiry. A bounded purge RPC is executable only by `service_role`; metadata-only purge events remain for audit.
 
-The migration is a **candidate source change only**. No Staging or Production schema has been changed; no route has been configured and no church intake is active. No member or pastoral data has been collected. There is not yet a member-facing intake page or Pastor-specific care UI. No scheduled retention job is configured in this slice; the purge function must be wired to an approved scheduler before the workflow can be enabled.
+The migration and UI are **candidate source changes only**. No Staging or Production schema has been changed; no route has been configured and no church intake is active. No member or pastoral data has been collected. The member/Pastor and Church Admin pages use the secured RPCs and never read/write the private case tables directly, but they are not linked from the shared navigation yet. They must not be treated as live until the migration is separately authorized/applied and browser acceptance is completed. No scheduled retention job is configured in this slice; the purge function must be wired to an approved scheduler before the workflow can be enabled.
 
-The runtime fixture creates disposable churches and profiles in PostgreSQL 17 and is intended to verify enabled/disabled intake, consent-version matching and snapshots, same-church route constraints, requester isolation, Pastor-only assignment access, Deacon denial, role revocation, withdrawal, closure, direct-table privilege revocation and service-role retention purge. Passing static tests alone is not sufficient; the runtime workflow must pass on the exact branch head before this slice is considered validated.
+The runtime fixture creates disposable churches and profiles in PostgreSQL 17 and verifies enabled/disabled intake, consent-version matching and snapshots, same-church route constraints, Church Admin-only policy/roster access, Super Admin denial, requester isolation, Pastor-only assignment access, Deacon denial, role/membership revocation, withdrawal, closure, automatic intake shutdown when the final Pastor is lost, direct-table privilege revocation and service-role retention purge. CI also checks page JavaScript syntax and member/Pastor/Admin UI boundaries. Passing these checks validates the source candidate against the isolated fixture only; it is not live Staging or browser acceptance.
 
 ## 4. P2B — Restricted notes, appointments and follow-up
 
