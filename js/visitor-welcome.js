@@ -8,6 +8,8 @@
     let client = null;
     let consentVersion = '';
     let captureSource = 'public_church';
+    // Retain one key while a submission outcome is uncertain so retries cannot create duplicates.
+    let pendingIdempotencyKey = null;
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     function feedback(message, type = 'info') {
@@ -90,6 +92,8 @@
             if (!name || name.length < 2 || name.length > 120) throw new Error('Enter your name (2–120 characters).');
             if (!crypto?.randomUUID) throw new Error('This browser cannot securely submit the request. Please try a recent browser.');
 
+            if (!pendingIdempotencyKey) pendingIdempotencyKey = crypto.randomUUID();
+
             const payload = {
                 churchId,
                 displayName: name,
@@ -100,7 +104,7 @@
                 consentVersion,
                 consentGiven: true,
                 eventId: captureSource === 'event_referral' ? eventId : null,
-                idempotencyKey: crypto.randomUUID()
+                idempotencyKey: pendingIdempotencyKey
             };
 
             const { data, error } = await client.functions.invoke('church-visitor-intake', { body: payload });
@@ -109,6 +113,8 @@
                 throw new Error(message);
             }
 
+            // The server confirmed receipt; a future intentional request gets a fresh key.
+            pendingIdempotencyKey = null;
             event.target.reset();
             document.getElementById('welcome-form-card').innerHTML =
                 '<div class="p-7 text-center sm:p-10">' +
