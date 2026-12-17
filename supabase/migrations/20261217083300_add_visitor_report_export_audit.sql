@@ -64,11 +64,8 @@ BEGIN
                 USING ERRCODE = '42501';
         END IF;
     ELSIF p_report_type = 'my_visitor_followup' THEN
-        IF public.is_platform_admin(v_actor)
-           OR NOT private.church_has_subscription_entitlement(
-                v_church_id, pg_catalog.statement_timestamp()
-           ) THEN
-            RAISE EXCEPTION 'This account is not authorised to export assigned follow-up aggregates.'
+        IF NOT private.can_view_my_visitor_followup_report(v_church_id) THEN
+            RAISE EXCEPTION 'Only an eligible Church Admin or assigned follow-up worker may export this report.'
                 USING ERRCODE = '42501';
         END IF;
     ELSE
