@@ -89,6 +89,11 @@ test('both pages use the shared authenticated BelieversMeet workspace shell', ()
     }
 });
 
+test('Church Admins are routed to setup and non-admin users are not offered an admin link', () => {
+    assert.match(memberJs, /state\.profile\.role === 'church_admin'[\s\S]*pastoral-care-admin\.html/);
+    assert.doesNotMatch(memberHtml, /href="pastoral-care-admin\.html"/);
+});
+
 test('member-facing copy clearly excludes emergencies, clinical data, child and safeguarding matters', () => {
     assert.match(memberHtml, /not for emergencies, clinical care, children or safeguarding reports/i);
     assert.match(memberHtml, /medical or clinical information, a safeguarding disclosure, a child-related matter/i);
