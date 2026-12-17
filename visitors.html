@@ -201,6 +201,40 @@
             </div>
         </section>
 
+        <section id="visitor-report-workspace" class="bm-visitor-card hidden mt-6 p-5 sm:p-6" aria-labelledby="visitor-report-heading">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p class="bm-visitor-eyebrow">Aggregate reporting</p>
+                    <h2 id="visitor-report-heading" class="mt-1 text-lg font-extrabold text-slate-900">Visitor & follow-up report</h2>
+                    <p id="visitor-report-description" class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Aggregate figures only. Visitor contact details and follow-up notes are never included in this report.</p>
+                </div>
+                <span class="bm-visitor-pill bg-blue-50 text-blue-800">No contact details</span>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                    <label for="visitor-report-from" class="bm-visitor-label">From date</label>
+                    <input id="visitor-report-from" type="date" class="bm-visitor-input" required>
+                </div>
+                <div>
+                    <label for="visitor-report-to" class="bm-visitor-label">To date</label>
+                    <input id="visitor-report-to" type="date" class="bm-visitor-input" required>
+                </div>
+                <div>
+                    <label for="visitor-report-time-zone" class="bm-visitor-label">Church time zone</label>
+                    <input id="visitor-report-time-zone" class="bm-visitor-input" maxlength="80" placeholder="Confirm e.g. Africa/Kampala" required>
+                </div>
+            </div>
+            <div class="mt-4 flex flex-wrap gap-2">
+                <button id="visitor-report-generate" type="button" class="bm-visitor-primary"><i class="fas fa-chart-line" aria-hidden="true"></i> Generate report</button>
+                <button id="visitor-report-export" type="button" class="bm-visitor-secondary" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Download aggregate CSV</button>
+            </div>
+            <div id="visitor-report-feedback" class="mt-3 hidden" role="status" aria-live="polite"></div>
+            <div id="visitor-report-metrics" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
+                <div class="bm-visitor-empty sm:col-span-2 xl:col-span-4">Choose a date range and the church time zone to generate your report.</div>
+            </div>
+            <p class="mt-3 text-[10px] leading-5 text-slate-500">Visitor reports count only records allowed by your role. Worker reports include your own assignments only. CSV downloads are audited and contain aggregate values, not names, phone numbers, email addresses or notes.</p>
+        </section>
+
         <section id="visitor-restricted-workspace" class="bm-visitor-card hidden p-6">
             <h2 class="text-lg font-extrabold text-slate-900">Visitor contact access is restricted</h2>
             <p class="mt-2 text-sm leading-6 text-slate-600">This workspace does not grant platform administrators routine access to visitor contact details. Visitor follow-up access is limited to the church's active Church Admin and workers assigned to a specific consented visitor.</p>
@@ -212,5 +246,6 @@
     </main>
 
     <script src="js/visitors.js?v=20261216-p1-visitors-v1"></script>
+    <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
 </body>
 </html>
