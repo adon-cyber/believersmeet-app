@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Configure the church's private Pastoral Care intake and Pastor routing.">
+    <title>Pastoral Care Setup | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+
+    <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <header class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-700">Church administration</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">Pastoral Care Setup</h1>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Configure the member privacy notice, retention period and appointed Pastors who receive adult, non-clinical pastoral-care requests.</p>
+            </div>
+            <a href="church-dashboard.html" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:border-blue-200 hover:text-blue-700">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </header>
+
+        <div id="pastoral-care-admin-notice" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+        <div id="pastoral-care-admin-loading" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+            <i class="fas fa-circle-notch fa-spin mr-2 text-blue-600"></i> Verifying Church Admin access and loading Pastoral Care settings…
+        </div>
+
+        <section id="pastoral-care-admin-workspace" class="hidden space-y-6">
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+                <strong>Safety boundary:</strong> This service handles only home visits, bereavement support, practical/community support and pastoral follow-up. Do not use it for clinical or medical information, child matters, safeguarding disclosures, emergencies, confidential counselling notes or financial disbursements.
+            </div>
+
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 bg-gradient-to-r from-blue-50 to-indigo-50 px-5 py-5 sm:px-7">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-blue-700 shadow-sm"><i class="fas fa-file-shield text-lg"></i></span>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-950">Intake policy and member consent</h2>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">Intake stays off until you configure a clear notice, version and retention period and appoint at least one eligible Pastor.</p>
+                        </div>
+                    </div>
+                </div>
+                <form id="pastoral-care-policy-form" class="space-y-5 p-5 sm:p-7">
+                    <label class="flex items-start justify-between gap-4 rounded-xl border border-slate-200 p-4">
+                        <span><span class="block font-semibold text-slate-900">Enable member requests</span><span class="mt-1 block text-xs leading-5 text-slate-500">When disabled, members cannot submit new Pastoral Care requests. Existing requests remain subject to their retention period.</span></span>
+                        <input id="pastoral-care-enabled" type="checkbox" class="mt-1 h-5 w-5 rounded border-slate-300 text-blue-700 focus:ring-blue-600">
+                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="pastoral-care-consent-version" class="mb-2 block text-sm font-semibold text-slate-800">Privacy notice version</label>
+                            <input id="pastoral-care-consent-version" type="text" maxlength="64" placeholder="e.g. care-v1-2026" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </div>
+                        <div>
+                            <label for="pastoral-care-retention-days" class="mb-2 block text-sm font-semibold text-slate-800">Retention after closure (days)</label>
+                            <input id="pastoral-care-retention-days" type="number" min="30" max="3650" step="1" value="365" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                            <p class="mt-1 text-xs text-slate-500">Allowed range: 30–3650 days.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="pastoral-care-consent-text" class="mb-2 block text-sm font-semibold text-slate-800">Member privacy notice</label>
+                        <textarea id="pastoral-care-consent-text" rows="6" maxlength="2000" placeholder="Explain what information is collected, which appointed Pastors receive it, how the member can withdraw, and how long the request is retained." class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-6 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                        <p class="mt-1 text-xs text-slate-500">60–2000 characters when enabling. Use plain language and do not promise confidentiality beyond the access controls actually configured.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <p id="pastoral-care-policy-state" class="text-xs font-semibold text-slate-500">Intake status: disabled</p>
+                        <button id="pastoral-care-save-policy" type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"><i class="fas fa-save"></i> Save intake policy</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 bg-slate-50 px-5 py-5 sm:px-7">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><i class="fas fa-user-shield text-lg"></i></span>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-950">Appointed Pastors</h2>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">Only active, unblocked Pastors belonging to this approved church are listed. Deacons and Volunteers are not eligible for this case queue.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-4 p-5 sm:p-7">
+                    <div id="pastoral-care-pastor-roster" class="grid gap-3 sm:grid-cols-2">
+                        <p class="text-sm text-slate-500">Loading eligible Pastors…</p>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <p id="pastoral-care-route-state" class="text-xs text-slate-500">No routes loaded.</p>
+                        <button id="pastoral-care-save-routes" type="button" class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"><i class="fas fa-route"></i> Save Pastor routes</button>
+                    </div>
+                    <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900">Removing the final eligible Pastor automatically disables intake so requests cannot be sent to an unattended queue. You must assign a Pastor and explicitly enable intake again.</p>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="js/pastoral-care-admin.js?v=20261217-p2-care-ui-v1"></script>
+</body>
+</html>
