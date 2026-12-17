@@ -1100,7 +1100,7 @@ BEGIN
     IF v_report.active_assignments <> 0
        OR v_report.overdue_active_assignments <> 0
        OR v_report.follow_up_actions <> 0 THEN
-        RAISE EXCEPTION 'Church Admin received another worker\'s assigned workload: %',v_report;
+        RAISE EXCEPTION 'Church Admin received another profile assigned workload: %',v_report;
     END IF;
 END;
 $visitor_report$;
