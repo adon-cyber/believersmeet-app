@@ -77,7 +77,8 @@ test('only active, unblocked same-church Pastors can be configured and access ex
     assert.match(routeSetter, /p\.status = 'active'/);
     assert.match(routeSetter, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
     assert.match(accessHelper, /v_profile_role IS DISTINCT FROM 'pastor'/);
-    assert.match(accessHelper, /v_profile_church_id IS DISTINCT FROM/);
+    assert.match(accessHelper, /v_profile_church_id IS NULL/);
+    assert.match(accessHelper, /a\.church_id = v_profile_church_id/);
     assert.match(accessHelper, /a\.recipient_profile_id = v_actor_id/);
     assert.match(accessHelper, /a\.assignment_status IN \('assigned', 'contacted'\)/);
     assert.match(inbox, /Only an active, unblocked Pastor may access this queue/);
