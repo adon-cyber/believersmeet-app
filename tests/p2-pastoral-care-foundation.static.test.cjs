@@ -57,7 +57,8 @@ test('direct browser table access is revoked and RLS is enabled on all care tabl
         'pastoral_care_routes',
         'pastoral_care_assignments',
         'pastoral_care_route_audit',
-        'pastoral_care_events'
+        'pastoral_care_events',
+        'pastoral_care_retention_scheduler_state'
     ]) {
         assert.match(migration, new RegExp('ALTER TABLE public\\.' + table + ' ENABLE ROW LEVEL SECURITY', 'i'));
         assert.match(migration, new RegExp('public\\.' + table, 'i'));
@@ -138,6 +139,29 @@ test('retention purge is bounded and service-role-only', () => {
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.purge_expired_pastoral_care_requests\(integer\) TO service_role/);
 });
 
+test('intake is fail-closed until a trusted retention scheduler has a recent successful heartbeat', () => {
+    const readiness = functionBody('is_pastoral_care_retention_ready');
+    const configure = functionBody('set_pastoral_care_retention_scheduler_configured');
+    const enable = functionBody('set_pastoral_care_intake_policy');
+    const submit = functionBody('submit_pastoral_care_request');
+    const purge = functionBody('purge_expired_pastoral_care_requests');
+    const adminPolicy = functionBody('get_pastoral_care_admin_policy');
+
+    assert.match(migration, /is_configured boolean NOT NULL DEFAULT false/);
+    assert.match(readiness, /scheduler\.is_configured IS TRUE/);
+    assert.match(readiness, /last_successful_run_at >=[\s\S]*interval '48 hours'/);
+    assert.match(configure, /auth\.role\(\) IS DISTINCT FROM 'service_role'/);
+    assert.match(configure, /SET is_enabled = false/);
+    assert.match(enable, /public\.is_pastoral_care_retention_ready\(\)/);
+    assert.match(submit, /public\.is_pastoral_care_retention_ready\(\)/);
+    assert.match(purge, /UPDATE public\.pastoral_care_retention_scheduler_state/);
+    assert.match(purge, /last_successful_run_at = pg_catalog\.clock_timestamp\(\)/);
+    assert.match(adminPolicy, /retention_job_ready boolean/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.set_pastoral_care_retention_scheduler_configured\(boolean\) TO service_role/);
+    assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.set_pastoral_care_retention_scheduler_configured\(boolean\) TO authenticated/);
+    assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.is_pastoral_care_retention_ready\(\) TO/);
+});
+
 test('PostgreSQL runtime fixture covers two-church isolation, role denials, withdrawal and retention', () => {
     const runtime = read('tests/p2-pastoral-care-foundation.runtime.sql');
     for (const phrase of [
@@ -150,6 +174,13 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'ordinary member Pastoral Care policy access',
         'Church Admin roster must include only the two active same-church Pastors',
         'Expected enabling intake without a Pastor route to fail',
+        'Expected authenticated scheduler configuration to be denied',
+        'Expected enablement without retention scheduler heartbeat to fail',
+        'Expired retention heartbeat did not disable the member intake view',
+        'Expected stale retention heartbeat to block member submission',
+        'Fresh retention heartbeat did not restore the enabled member intake view',
+        'Disabling the retention scheduler did not fail closed',
+        'Expected disabled retention scheduler to prevent intake',
         'Losing the final eligible Pastor did not disable intake',
         'Deleting the final eligible Pastor did not disable intake',
         'Removing the final Pastor route did not disable intake',
