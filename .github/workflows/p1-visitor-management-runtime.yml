@@ -42,6 +42,9 @@ jobs:
       - name: Run P1-E attendance check-in static acceptance checks
         run: node --test tests/p1-attendance-checkin-acceptance.static.test.cjs
 
+      - name: Run P1-G attendance and visitor reporting static acceptance checks
+        run: node --test tests/p1-reporting.static.test.cjs
+
       - name: Apply visitor migration and exercise the database contract
         env:
           PGPASSWORD: postgres
