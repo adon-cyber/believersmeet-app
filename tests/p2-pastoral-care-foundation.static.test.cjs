@@ -31,6 +31,7 @@ test('intake is disabled by default and requires church-configured consent and r
     assert.match(migration, /retention_days BETWEEN 30 AND 3650/);
     assert.match(migration, /p_consent_version IS DISTINCT FROM v_policy\.consent_version/);
     assert.match(functionBody('set_pastoral_care_intake_policy'), /public\.can_manage_pastoral_care_configuration\(p_church_id\)/);
+    assert.match(functionBody('set_pastoral_care_intake_policy'), /Assign at least one active, unblocked Pastor/);
     assert.match(functionBody('submit_pastoral_care_request'), /policy\.is_enabled IS TRUE/);
     assert.match(functionBody('submit_pastoral_care_request'), /p\.church_id/);
     assert.match(functionBody('submit_pastoral_care_request'), /p\.status = 'active'/);
@@ -80,6 +81,8 @@ test('only active, unblocked same-church Pastors can be configured and access ex
     assert.match(routeSetter, /p\.role = 'pastor'/);
     assert.match(routeSetter, /p\.status = 'active'/);
     assert.match(routeSetter, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
+    assert.match(routeSetter, /Intake cannot remain enabled without at least one eligible Pastor/);
+    assert.match(routeSetter, /SET is_enabled = false/);
     assert.match(accessHelper, /v_profile_role IS DISTINCT FROM 'pastor'/);
     assert.match(accessHelper, /v_profile_church_id IS NULL/);
     assert.match(accessHelper, /a\.church_id = v_profile_church_id/);
@@ -137,6 +140,8 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'Super Admin route roster',
         'Super Admin Pastor candidate roster',
         'Church Admin roster must include only the two active same-church Pastors',
+        'Expected enabling intake without a Pastor route to fail',
+        'Removing the final Pastor route did not disable intake',
         'Unassigned Pastor',
         'another member',
         'Pastor demotion',
