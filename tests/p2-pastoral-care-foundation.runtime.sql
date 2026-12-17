@@ -535,6 +535,21 @@ BEGIN
         RAISE EXCEPTION 'RPC execute grants are not narrowly scoped';
     END IF;
 
+    -- Restore a real, enabled configuration so disabling the trusted scheduler
+    -- proves that the central gate forces all churches closed.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    PERFORM public.set_pastoral_care_routes(
+        '00000000-0000-0000-0000-000000000001',
+        ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
+    );
+    PERFORM public.set_pastoral_care_intake_policy(
+        '00000000-0000-0000-0000-000000000001',
+        true,
+        'p2a-v1',
+        'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+        30
+    );
+
     -- The retention purge is service-role only and preserves metadata-only audit.
     UPDATE public.pastoral_care_requests
        SET retention_expires_at = pg_catalog.clock_timestamp() - interval '1 second'
