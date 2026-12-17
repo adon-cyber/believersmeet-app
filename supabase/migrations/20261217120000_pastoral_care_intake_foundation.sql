@@ -334,12 +334,6 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF p_is_enabled IS TRUE
-       AND NOT public.is_pastoral_care_retention_ready() THEN
-        RAISE EXCEPTION 'The scheduled retention purge is not configured or has not completed successfully in the last 48 hours.'
-            USING ERRCODE = '55000';
-    END IF;
-
     IF p_is_enabled IS TRUE AND NOT EXISTS (
         SELECT 1
           FROM public.pastoral_care_routes AS route
@@ -353,6 +347,12 @@ BEGIN
            AND route.is_active IS TRUE
     ) THEN
         RAISE EXCEPTION 'Assign at least one active, unblocked Pastor before enabling pastoral-care intake.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF p_is_enabled IS TRUE
+       AND NOT public.is_pastoral_care_retention_ready() THEN
+        RAISE EXCEPTION 'The scheduled retention purge is not configured or has not completed successfully in the last 48 hours.'
             USING ERRCODE = '55000';
     END IF;
 
