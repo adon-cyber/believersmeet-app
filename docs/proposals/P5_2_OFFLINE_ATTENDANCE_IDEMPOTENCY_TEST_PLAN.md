@@ -121,6 +121,15 @@ The same owner statements were applied in the isolated Neon child branch and ver
 
 After owner alignment, the fixture verified: receipt RLS enabled; authenticated can execute the RPC; anon and service_role cannot execute it; authenticated cannot directly SELECT the receipt table. The candidate contains no blanket schema privilege changes.
 
+
+## Final authorization edge cases
+
+Two additional negative-path assertions were executed using the current Staging authorization and subscription-entitlement function bodies in the isolated Neon fixture:
+- Downgrading the manager's role from `church_admin` to `member` before synchronization caused the queued attendance operation to return `rejected / not_authorized`.
+- A past-due subscription with one valid grace-period invoice and a second expired outstanding invoice failed closed; attendance management was also denied. This verifies that one valid invoice cannot mask a separate expired invoice.
+
+The test restored the manager role and subscription fixture state and removed its temporary invoice rows after the assertions.
+
 ## Remaining gates
 
 1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
