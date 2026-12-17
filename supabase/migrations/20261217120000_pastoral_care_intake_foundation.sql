@@ -1152,6 +1152,30 @@ BEGIN
      WHERE a.request_id = closed.id
        AND a.assignment_status IN ('assigned', 'contacted');
 
+    -- Revoke service availability when a Pastor change leaves either affected
+    -- church with no eligible recipient. The Admin must explicitly enable
+    -- intake again after restoring an eligible route.
+    UPDATE public.pastoral_care_intake_policies AS policy
+       SET is_enabled = false,
+           updated_by = v_actor_id,
+           updated_at = pg_catalog.clock_timestamp()
+     WHERE policy.is_enabled IS TRUE
+       AND policy.church_id = ANY(
+           ARRAY_REMOVE(ARRAY[OLD.church_id, NEW.church_id]::uuid[], NULL)
+       )
+       AND NOT EXISTS (
+           SELECT 1
+             FROM public.pastoral_care_routes AS route
+             JOIN public.profiles AS pastor
+               ON pastor.id = route.pastor_profile_id
+              AND pastor.church_id = route.church_id
+              AND pastor.role = 'pastor'
+              AND pastor.status = 'active'
+              AND COALESCE(pastor.is_blocked, false) IS FALSE
+            WHERE route.church_id = policy.church_id
+              AND route.is_active IS TRUE
+       );
+
     RETURN NEW;
 END;
 $function$;
@@ -1193,6 +1217,25 @@ BEGIN
        SET assignment_status = 'closed'
      WHERE assignment.recipient_profile_id = OLD.id
        AND assignment.assignment_status IN ('assigned', 'contacted');
+
+    UPDATE public.pastoral_care_intake_policies AS policy
+       SET is_enabled = false,
+           updated_by = auth.uid(),
+           updated_at = pg_catalog.clock_timestamp()
+     WHERE policy.church_id = OLD.church_id
+       AND policy.is_enabled IS TRUE
+       AND NOT EXISTS (
+           SELECT 1
+             FROM public.pastoral_care_routes AS route
+             JOIN public.profiles AS pastor
+               ON pastor.id = route.pastor_profile_id
+              AND pastor.church_id = route.church_id
+              AND pastor.role = 'pastor'
+              AND pastor.status = 'active'
+              AND COALESCE(pastor.is_blocked, false) IS FALSE
+            WHERE route.church_id = policy.church_id
+              AND route.is_active IS TRUE
+       );
 
     -- Profile deletion must not leave an active request visible to its former
     -- church team. An open request is anonymized and queued for configured purge.
