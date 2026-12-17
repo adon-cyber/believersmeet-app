@@ -420,10 +420,19 @@
                 operation.updatedAt = new Date().toISOString();
                 await saveOperation(operation);
 
+                // Recheck after the IndexedDB write so an account switch during
+                // that await pauses delivery before the RPC is started.
+                if (!state.accountMatches || !await accountIsCurrent()) {
+                    operation.localState = 'queued';
+                    operation.nextAttemptAt = new Date().toISOString();
+                    await saveOperation(operation);
+                    break;
+                }
+
                 let data;
                 let rpcError = null;
                 try {
-                    const response = await state.client.rpc('attendance_sync_first_mark', {
+                    const rpcRequest = state.client.rpc('attendance_sync_first_mark', {
                         p_operation_id: operation.operationId,
                         p_session_id: operation.sessionId,
                         p_expected_church_id: operation.expectedChurchId,
@@ -431,6 +440,7 @@
                         p_status: operation.attendanceStatus,
                         p_client_created_at: operation.clientCreatedAt
                     });
+                    const response = await rpcRequest;
                     data = response?.data;
                     rpcError = response?.error || null;
                 } catch (_) {
@@ -617,9 +627,10 @@
                 ? '<button type="button" data-offline-retry="' + escapeHTML(operation.operationId) +
                   '" class="bm-attendance-secondary text-[10px]">Retry</button>'
                 : '';
+            const targetReference = String(operation.targetProfileId || '').slice(-6);
             return '<article class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">' +
                 '<div class="min-w-0">' +
-                    '<strong class="block text-xs text-slate-800">Member selected while online</strong>' +
+                    '<strong class="block text-xs text-slate-800">Member reference · ' + escapeHTML(targetReference) + '</strong>' +
                     '<span class="mt-1 block text-[10px] text-slate-500">' + formatted + ' · ' + status + '</span>' +
                     (resultMessage ? '<span class="mt-1 block text-[10px] text-amber-800">' + resultMessage + '</span>' : '') +
                 '</div><div class="flex shrink-0 gap-2">' + retryOne + discardButton + '</div></article>';
