@@ -72,6 +72,29 @@ Four independent same-payload operation IDs were tested using separate Neon tool
 - Existing attendance is never corrected or overwritten by this endpoint.
 - Receipt, attendance row and audit event commit atomically.
 
+
+## Follow-on subscription entitlement coverage
+
+Using the current Staging `private.church_has_subscription_entitlement` function body in the isolated Neon fixture, both its return value and the actual `private.can_manage_attendance` authorization path were asserted. All passed:
+- Trial with a current trial window: allowed.
+- Expired trial: denied.
+- Active subscription with a current period: allowed.
+- Expired active period: denied.
+- Past-due subscription with an unpaid issued invoice and valid grace snapshot: allowed.
+- Past-due invoice whose grace has expired: denied.
+- Outstanding invoice marked paid: denied (fails closed).
+- Malformed invoice grace snapshot: denied (fails closed).
+
+The fixture returned to the exempt state and removed its invoice data after the assertions.
+
+## Mixed concurrency coverage
+
+Additional deterministic two-request races used separate operation IDs and actor contexts:
+- Same session and same target member, with two active Church Admin actors: exactly one attendance row; one request returned `applied`, the other `conflict / attendance_already_exists`; two receipts were retained, one per operation.
+- Same session but two different eligible target members, again using two active Church Admin actors: both returned `applied`; final counts were two attendance rows, two audit events and two receipts.
+
+One attempted mixed-race pair targeted the dedicated member used by the injected audit-failure trigger. The expected trigger exception caused rollback for that request; the successful and conflict outcomes were queried separately. The clean mixed-race assertions above used different targets and completed successfully.
+
 ## Remaining gates
 
 1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
