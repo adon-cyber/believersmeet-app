@@ -869,6 +869,15 @@ BEGIN
     IF v_status IS DISTINCT FROM 'revoked' THEN
         RAISE EXCEPTION 'Consent withdrawal must revoke active follow-up assignment';
     END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM private.church_visitor_followup_log
+         WHERE visitor_id = v_visitor_id
+           AND operational_note IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'Consent withdrawal must clear free-text operational notes';
+    END IF;
 END;
 $test$;
 
