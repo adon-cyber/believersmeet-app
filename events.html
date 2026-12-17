@@ -765,6 +765,7 @@
                 <option value="archive">📁 Past Events Archive</option>
                 <option value="roster">🤝 Volunteer Roster</option>
                 <option value="admin">⚙️ Admin Coupon Section</option>
+                <option value="payments" id="event-payment-view-option" class="hidden">💳 Payments &amp; Reconciliation</option>
             </select>
         </div>
     </div>
@@ -778,7 +779,7 @@
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
-            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets must go through verified checkout; an amount typed here can never prove payment.
+            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets use verified Pesapal checkout or the separately audited venue payment and Finance Approver workflow; a coupon or amount typed here can never prove payment.
         </p>
         <div id="admin-coupon-pricing-status" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">
             Select an event you manage. Attendee details and coupon issuance unlock only for an explicitly Free event.
@@ -848,7 +849,7 @@
                     <span aria-hidden="true">✅</span> Event Admission Check-in
                 </h3>
                 <p class="mt-1 text-xs text-gray-500">
-                    Find the attendee's admission ID below, or enter the BM-TKT reference from a verified paid pass / coupon number from an issued free pass. The server validates admission before recording check-in.
+                    Find the attendee's admission ID below, or enter a BM-TKT member reference, BM-GUEST-TKT guest reference, or coupon number from an issued free pass. The server validates admission before recording check-in.
                 </p>
             </div>
 
@@ -889,6 +890,78 @@
                 role="status" aria-live="polite"></div>
         </div>
     </div>
+
+
+    <section id="section-event-payments" class="hidden bm-card space-y-5" aria-labelledby="event-payments-title">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 border-b border-gray-100 pb-4">
+        <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Event Payments &amp; Reconciliation</h2>
+          <p class="mt-1 text-sm text-gray-600">Record venue payments, approve receipts independently, issue tickets and reconcile check-ins. Free coupons remain zero-value admissions and never become transactions.</p></div>
+        <span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
+        <div><label for="event-payment-workspace-event-select" class="bm-form-label">Select event</label>
+          <select id="event-payment-workspace-event-select" class="bm-select"><option value="">Loading authorised events...</option></select></div>
+        <div id="event-payment-workspace-capability" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700" role="status" aria-live="polite">Your assigned event and finance permissions determine which actions are available here.</div>
+      </div>
+      <div id="event-payment-workspace-feedback" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+      <div id="event-venue-order-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div><h3 class="font-bold text-gray-900">Register a member or walk-in guest</h3>
+          <p class="mt-1 text-xs text-gray-600">The server fixes the event price and currency. This creates an unpaid order only; no admission ticket is valid until an independent Finance Approver approves the payment.</p></div>
+        <form id="event-venue-order-form" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><label for="event-venue-attendee-type" class="bm-form-label">Attendee type</label>
+              <select id="event-venue-attendee-type" class="bm-select"><option value="member">Existing BelieversMeet member</option><option value="guest">Walk-in guest / non-member</option></select></div>
+            <div id="event-venue-member-search-panel"><label for="event-venue-member-search" class="bm-form-label">Find member in this church</label>
+              <div class="flex gap-2"><input id="event-venue-member-search" type="search" minlength="3" maxlength="80" autocomplete="off" class="bm-input" placeholder="Name, username or email">
+                <button id="event-venue-member-search-button" type="button" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-semibold">Search</button></div></div>
+          </div>
+          <div id="event-venue-member-results" class="hidden rounded-xl border border-slate-200 p-3 space-y-2" aria-live="polite"></div>
+          <div id="event-venue-selected-member" class="hidden rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900" aria-live="polite"></div>
+          <div id="event-venue-guest-fields" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label for="event-venue-guest-name" class="bm-form-label">Guest full name</label><input id="event-venue-guest-name" type="text" maxlength="120" class="bm-input" autocomplete="name"></div>
+            <div><label for="event-venue-guest-email" class="bm-form-label">Email (optional)</label><input id="event-venue-guest-email" type="email" maxlength="254" class="bm-input" autocomplete="email"></div>
+            <div><label for="event-venue-guest-phone" class="bm-form-label">Phone (optional)</label><input id="event-venue-guest-phone" type="tel" maxlength="24" class="bm-input" autocomplete="tel"></div>
+            <p class="md:col-span-3 text-xs text-gray-500">A guest needs at least one contact method. Guests receive an event-only identity; BelieversMeet will not create a member account for them.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="event-venue-order-price" class="text-sm font-semibold text-gray-700">Select an event to view its saved ticket price.</p>
+            <button id="event-venue-order-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold disabled:opacity-50">Create unpaid ticket order</button>
+          </div>
+        </form>
+        <div id="event-venue-order-result" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status" aria-live="polite"></div>
+      </div>
+
+      <div id="event-manual-payment-record-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div><h3 class="font-bold text-gray-900">Record a venue payment</h3>
+          <p class="mt-1 text-xs text-gray-600">Enter the order ID and receipt details. Amount and currency are read from the saved order and cannot be changed here. The payment remains pending until Finance approval.</p></div>
+        <form id="event-manual-payment-form" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div class="md:col-span-2 xl:col-span-3"><label for="event-manual-payment-order-id" class="bm-form-label">Ticket order ID</label><input id="event-manual-payment-order-id" type="text" required maxlength="36" pattern="[0-9a-fA-F-]{36}" class="bm-input font-mono" placeholder="Paste the UUID returned when the venue order was created"></div>
+          <div><label for="event-manual-payment-method" class="bm-form-label">Payment method</label>
+            <select id="event-manual-payment-method" required class="bm-select"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="pos_card">POS / card</option><option value="other">Other (describe)</option></select></div>
+          <div><label for="event-manual-payment-reference" class="bm-form-label">Receipt / transaction reference</label><input id="event-manual-payment-reference" type="text" maxlength="120" class="bm-input" placeholder="Required except for cash"></div>
+          <div><label for="event-manual-payment-date" class="bm-form-label">Date received</label><input id="event-manual-payment-date" type="date" required class="bm-input"></div>
+          <div id="event-manual-payment-other-wrap" class="hidden"><label for="event-manual-payment-other" class="bm-form-label">Describe other method</label><input id="event-manual-payment-other" type="text" maxlength="120" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-name" class="bm-form-label">Payer name (optional)</label><input id="event-manual-payment-payer-name" type="text" maxlength="120" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-email" class="bm-form-label">Payer email (optional)</label><input id="event-manual-payment-payer-email" type="email" maxlength="254" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-phone" class="bm-form-label">Payer phone (optional)</label><input id="event-manual-payment-payer-phone" type="tel" maxlength="24" class="bm-input"></div>
+          <div class="md:col-span-2 xl:col-span-3"><label for="event-manual-payment-notes" class="bm-form-label">Internal notes (optional)</label><textarea id="event-manual-payment-notes" rows="2" maxlength="500" class="bm-input" placeholder="Non-sensitive reconciliation notes"></textarea></div>
+          <div class="md:col-span-2 xl:col-span-3 flex justify-end"><button id="event-manual-payment-submit" type="submit" class="px-5 py-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-bold">Submit for Finance approval</button></div>
+        </form>
+      </div>
+
+      <div id="event-manual-payment-inbox-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h3 class="font-bold text-gray-900">Manual payment review inbox</h3><p class="mt-1 text-xs text-gray-600">Only a different, authorised Finance Approver can approve or reject the operator's receipt.</p></div>
+          <button id="event-manual-payment-refresh" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Refresh inbox</button></div>
+        <div id="event-manual-payment-inbox" class="space-y-3" aria-live="polite"><p class="text-sm text-gray-500">Select an event to load its payment records.</p></div>
+      </div>
+
+      <div id="event-payment-summary-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h3 class="font-bold text-gray-900">Admission and transaction reconciliation</h3><p class="mt-1 text-xs text-gray-600">Coupons, tickets, transactions and actual check-ins are separate measures.</p></div>
+          <button id="event-payment-summary-refresh" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Refresh summary</button></div>
+        <div id="event-payment-summary" class="space-y-4" aria-live="polite"><p class="text-sm text-gray-500">Select an event to load reconciliation.</p></div>
+      </div>
+    </section>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
     <div class="bm-events-category-row flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -1296,6 +1369,7 @@
 
         loadEvents();
         loadAdminEventsDropdown();
+        await loadEventPaymentWorkspace();
         initRealtimeSync();
     }
 
@@ -1819,6 +1893,21 @@ async function handleEventCheckinLookup(e) {
             })
             .filter(registration => registration.ticketReference);
 
+        const { data: guestData, error: guestError } = await window.sbClient.rpc('search_event_guest_tickets', {
+            p_event_id: eventId,
+            p_search: query
+        });
+        if (guestError) throw guestError;
+        const guestMatches = (Array.isArray(guestData) ? guestData : [])
+            .filter(guest => guest.payment_status === 'COMPLETED' && guest.ticket_reference)
+            .map(guest => ({
+                attendeeName: guest.attendee_name || 'Guest attendee',
+                attendeeEmail: guest.attendee_email || '',
+                ticketReference: guest.ticket_reference,
+                admissionLabel: 'Guest paid ticket'
+            }));
+        matches.push(...guestMatches);
+
         if (!matches.length) {
             if (lookupResults) {
                 lookupResults.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
@@ -1937,8 +2026,10 @@ async function handleEventCheckin(e) {
         const isDuplicate = data.status === 'already_checked_in';
 
         const admissionLabel = data.admission_type === 'paid_ticket'
-            ? 'Verified paid ticket'
-            : 'Issued free-event coupon';
+            ? 'Verified paid member ticket'
+            : data.admission_type === 'guest_paid_ticket'
+                ? 'Verified guest paid ticket'
+                : 'Issued free-event coupon';
         const finalReference = data.ticket_reference || ticketReference;
 
         if (resultBox) {
