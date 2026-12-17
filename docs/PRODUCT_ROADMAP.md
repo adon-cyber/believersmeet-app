@@ -261,6 +261,9 @@ Acceptance:
 
 ### P2 — Pastoral care, family and safeguarding
 
+**P2 kickoff status (17 December 2026):** The initial source and security contract is committed in [`docs/P2_PASTORAL_CARE_FAMILY_SAFEGUARDING_DESIGN.md`](P2_PASTORAL_CARE_FAMILY_SAFEGUARDING_DESIGN.md) on review branch `work/p2-pastoral-care-family-safeguarding-20261217`. The inventory confirms existing Prayer Wall, Counselling and Pastor/Deacon Leadership Inbox foundations; this work must extend them without duplicating prayer/counselling tables or widening Deacon/Volunteer access. The first intended code slice is adult, non-clinical pastoral-care intake and assignment. Family/child records, safeguarding disclosures, confidential notes and benevolence disbursement remain gated on approved roles, consent, safeguarding/escalation and retention policies. **No schema, data, migration, function, Edge Function, environment or deployment has been changed.** The design is not live functionality or rollout approval.
+
+
 **Outcome:** care teams can coordinate support while sensitive information stays private.
 
 Extend the existing Counselling, Prayer Wall and Volunteer capabilities rather than creating duplicate systems.
