@@ -405,6 +405,7 @@ BEGIN
     EXCEPTION
         WHEN SQLSTATE '22023' THEN NULL;
     END;
+END;
 $test$;
 
 -- PostgreSQL's IANA timezone conversion around the 2026 DST transitions.
