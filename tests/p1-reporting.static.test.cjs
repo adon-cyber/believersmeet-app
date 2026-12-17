@@ -11,6 +11,12 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const attendanceSql = read('supabase/migrations/20261217083000_add_church_attendance_reporting_rpc.sql');
 const visitorSql = read('supabase/migrations/20261217083100_add_church_visitor_reporting_rpcs.sql');
 
+const attendanceExportSql = read('supabase/migrations/20261217083200_add_attendance_report_export_audit.sql');
+const visitorExportSql = read('supabase/migrations/20261217083300_add_visitor_report_export_audit.sql');
+const attendancePage = read('attendance.html');
+const visitorsPage = read('visitors.html');
+const reportingClient = read('js/p1-reporting.js');
+
 function functionBlock(source, functionName) {
     const startMarker = 'CREATE OR REPLACE FUNCTION public.' + functionName + '(';
     const start = source.indexOf(startMarker);
@@ -99,4 +105,84 @@ test('visitor report keeps withdrawn and retention-anonymized contact records ou
     assert.match(block, /consent_withdrawals bigint/);
     assert.match(block, /retention_anonymizations bigint/);
     assert.match(block, /action_type NOT IN \('consent_withdrawn', 'retention_anonymized'\)/);
+});
+
+test('attendance and visitor report panels are present and load the shared reporting client', () => {
+    for (const id of [
+        'attendance-report-section',
+        'attendance-report-from',
+        'attendance-report-to',
+        'attendance-report-time-zone',
+        'attendance-report-session-type',
+        'attendance-report-generate',
+        'attendance-report-export',
+        'attendance-report-metrics'
+    ]) assert.ok(attendancePage.includes('id="' + id + '"'), 'missing attendance report UI: ' + id);
+
+    for (const id of [
+        'visitor-report-workspace',
+        'visitor-report-heading',
+        'visitor-report-from',
+        'visitor-report-to',
+        'visitor-report-time-zone',
+        'visitor-report-generate',
+        'visitor-report-export',
+        'visitor-report-metrics'
+    ]) assert.ok(visitorsPage.includes('id="' + id + '"'), 'missing visitor report UI: ' + id);
+
+    assert.ok(attendancePage.includes('js/p1-reporting.js'));
+    assert.ok(visitorsPage.includes('js/p1-reporting.js'));
+    assert.ok(visitorsPage.includes('Visitor contact details and follow-up notes are never included'));
+});
+
+test('reporting browser client uses only the scoped aggregate RPCs and never selects private tables', () => {
+    for (const rpc of [
+        'get_church_attendance_report',
+        'get_church_visitor_report',
+        'get_my_visitor_followup_report',
+        'record_attendance_report_export',
+        'record_visitor_report_export'
+    ]) assert.ok(reportingClient.includes("'" + rpc + "'"), 'missing reporting RPC: ' + rpc);
+
+    assert.doesNotMatch(reportingClient, /\.from\(\s*['"](?:church_attendance_|church_visitor_|private\.)/i);
+    assert.doesNotMatch(reportingClient, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+    assert.match(reportingClient, /p_church_id:\s*churchId/);
+    assert.match(reportingClient, /const rpcName = reportType === 'visitor_followup'/);
+});
+
+test('report date boundaries use the explicitly entered church IANA timezone and half-open UTC instants', () => {
+    assert.match(reportingClient, /attendance-report-time-zone/);
+    assert.match(reportingClient, /visitor-report-time-zone/);
+    assert.match(reportingClient, /new Intl\.DateTimeFormat\('en-US', \{ timeZone \}\)/);
+    assert.match(reportingClient, /zonedMidnightToIso/);
+    assert.match(reportingClient, /addCalendarDays\(to, 1\)/);
+    assert.match(reportingClient, /The selected church time-zone boundary could not be resolved/);
+});
+
+test('CSV export is blocked unless the server audit RPC succeeds first', () => {
+    const attendanceExport = reportingClient.split("el('attendance-report-export').addEventListener('click'")[1] || '';
+    const visitorExport = reportingClient.split("el('visitor-report-export').addEventListener('click'")[1] || '';
+
+    assert.ok(attendanceExport.indexOf("client.rpc('record_attendance_report_export'") >= 0);
+    assert.ok(attendanceExport.indexOf('saveBlob(') > attendanceExport.indexOf("client.rpc('record_attendance_report_export'"));
+    assert.ok(visitorExport.indexOf("client.rpc('record_visitor_report_export'") >= 0);
+    assert.ok(visitorExport.indexOf('saveBlob(') > visitorExport.indexOf("client.rpc('record_visitor_report_export'"));
+    assert.match(reportingClient, /The export could not be audited; no file was downloaded/);
+});
+
+test('export audit log stores only scope metadata and exposes no direct browser reads', () => {
+    for (const source of [attendanceExportSql, visitorExportSql]) {
+        assert.match(source, /CREATE TABLE IF NOT EXISTS private\.church_report_export_audit_log/);
+        assert.match(source, /ENABLE ROW LEVEL SECURITY/);
+        assert.match(source, /REVOKE ALL ON TABLE private\.church_report_export_audit_log/);
+        assert.match(source, /actor_profile_id uuid/);
+        assert.match(source, /period_start timestamptz/);
+        assert.match(source, /period_end timestamptz/);
+        assert.match(source, /row_count integer/);
+        assert.doesNotMatch(source, /visitor_name|visitor_email|visitor_phone|display_name|operational_note/i);
+    }
+    assert.match(attendanceExportSql, /private\.can_manage_attendance/);
+    assert.match(visitorExportSql, /private\.can_manage_church_visitors/);
+    assert.match(visitorExportSql, /p_report_type = 'my_visitor_followup'/);
+    assert.match(visitorExportSql, /public\.is_platform_admin\(v_actor\)/);
 });
