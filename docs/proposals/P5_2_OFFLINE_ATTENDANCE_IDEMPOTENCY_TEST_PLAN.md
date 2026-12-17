@@ -1,6 +1,6 @@
 # P5.2 validation and Staging application record
 
-Approval received from the project owner on 2026-12-17 to apply this migration to BelieversMeet-Staging only. Production remains excluded. The active migration is `supabase/migrations/20261217180000_p5_2_offline_attendance_sync_idempotency.sql`.
+Approval received from the project owner on 2026-12-17 to apply this migration to BelieversMeet-Staging only. Production remains excluded. The active migration is `supabase/migrations/20261217164838_p5_2_offline_attendance_sync_idempotency.sql`.
 
 ## Environments and boundaries
 
@@ -131,6 +131,26 @@ Two additional negative-path assertions were executed using the current Staging 
 - A past-due subscription with one valid grace-period invoice and a second expired outstanding invoice failed closed; attendance management was also denied. This verifies that one valid invoice cannot mask a separate expired invoice.
 
 The test restored the manager role and subscription fixture state and removed its temporary invoice rows after the assertions.
+
+## BelieversMeet-Staging application — 2026-12-17
+
+The project owner approved P5.2 for Staging only. Supabase `apply_migration` completed successfully against project `namosoubpvwbspuczzqj` (BelieversMeet-Staging). Supabase recorded:
+
+- Migration version: `20261217164838`
+- Migration name: `20261217180000_p5_2_offline_attendance_sync_idempotency`
+- Repository migration file: `supabase/migrations/20261217164838_p5_2_offline_attendance_sync_idempotency.sql`
+
+Post-application verification passed:
+- Receipt table and RPC exist; both are owned by `postgres`.
+- Receipt table RLS is enabled and has no direct policies; direct table SELECT is denied to `anon`, `authenticated`, and `service_role`.
+- RPC has a fixed empty `search_path`; only `authenticated` can execute it. `anon` and `service_role` cannot.
+- Receipt table is empty; no attendance records, audit events or production data were changed.
+- Unauthenticated invocation was rejected as expected without writing a receipt.
+- Project remains `ACTIVE_HEALTHY`.
+
+Supabase Security Advisor reports two expected findings for this feature: an INFO finding because the private receipt table intentionally has RLS enabled without user-facing policies, and an authenticated SECURITY DEFINER warning because this protected RPC is intentionally callable by signed-in users. The function's fixed search path, postgres ownership, auth.uid() requirement, manager authorization helper, roster check and scoped time/lifecycle checks are intentional safeguards. The advisor did not report this function as anonymously executable. Existing unrelated advisor findings remain outside this migration's scope.
+
+No Vercel deployment or Preview alias update was performed. Production remains untouched.
 
 ## Remaining gates
 
