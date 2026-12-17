@@ -72,6 +72,34 @@ function getPesapalBaseUrl(environment) {
     throw new Error('This church has an unsupported Pesapal environment setting.');
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Keep the timer active until the full response body has been read.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function readPesapalJson(response, label) {
     const responseText = await response.text();
     let payload;
@@ -88,21 +116,21 @@ async function readPesapalJson(response, label) {
 }
 
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ consumer_key: consumerKey, consumer_secret: consumerSecret })
-    });
+    }, 'Pesapal authentication', 12000);
     const data = await readPesapalJson(response, 'Pesapal authentication');
     if (!data.token) throw new Error('Pesapal authentication did not return an access token.');
     return data.token;
 }
 
 async function getRegisteredPesapalIpns(token, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/GetIpnList`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/GetIpnList`, {
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
-    });
+    }, 'Pesapal registered IPN list', 12000);
     const text = await response.text();
     let payload;
     try {
@@ -117,7 +145,7 @@ async function getRegisteredPesapalIpns(token, baseUrl) {
 }
 
 async function registerPesapalIpn(token, ipnUrl, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/RegisterIPN`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/RegisterIPN`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -125,7 +153,7 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
             Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ url: ipnUrl, ipn_notification_type: 'GET' })
-    });
+    }, 'Pesapal IPN registration', 15000);
     const data = await readPesapalJson(response, 'Pesapal IPN registration');
     if (typeof data.ipn_id !== 'string' || !data.ipn_id.trim() || Number(data.ipn_status) !== 1 || data.error != null) {
         throw new Error('Pesapal did not return an active IPN registration.');
@@ -471,11 +499,11 @@ export default async function handler(req, res) {
             }
         };
 
-        const response = await fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
+        const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
             method: 'POST',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify(orderPayload)
-        });
+        }, 'Pesapal event-ticket order submission', 18000);
         const result = await readPesapalJson(response, 'Pesapal event-ticket order submission');
         if (!result.redirect_url || !result.order_tracking_id) throw new Error('Pesapal did not return a payment URL and tracking ID. The attempt is retained for reconciliation.');
         if (result.merchant_reference && result.merchant_reference !== order.merchant_reference) throw new Error('Pesapal returned a merchant reference that did not match this ticket order.');
@@ -505,15 +533,24 @@ export default async function handler(req, res) {
             persistence_warning: Boolean(trackingError || orderSaveError)
         });
     } catch (error) {
+        const providerTimedOut = error?.code === 'PESAPAL_TIMEOUT';
         console.error('[event-ticket-checkout] failed:', {
-            message: error?.message || 'Unknown error',
+            message: providerTimedOut ? 'Pesapal request timed out.' : (error?.message || 'Unknown error'),
+            code: providerTimedOut ? 'PESAPAL_TIMEOUT' : undefined,
             orderSuffix: orderId ? String(orderId).slice(-8) : null,
             submissionStarted
         });
-        return res.status(error.statusCode || 500).json({
+        const timeoutMessage = submissionStarted
+            ? 'Pesapal did not confirm the checkout submission in time. It may have received the request. Do not submit again or pay again. Check the existing payment status or contact the receiving church Finance Officer.'
+            : 'Pesapal setup did not respond in time. No payment order was submitted. You can retry this same checkout shortly.';
+        return res.status(providerTimedOut ? 503 : (error.statusCode || 500)).json({
             success: false,
             checkout_submission_started: submissionStarted,
-            error: error?.message || 'Unable to initialize event-ticket checkout. Please contact the event organiser before retrying.'
+            contact_finance: providerTimedOut && submissionStarted,
+            retryable: providerTimedOut && !submissionStarted,
+            error: providerTimedOut
+                ? timeoutMessage
+                : (error?.message || 'Unable to initialize event-ticket checkout. Please contact the event organiser before retrying.')
         });
     }
 }

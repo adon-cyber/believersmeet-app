@@ -19,6 +19,20 @@
     const SIDEBAR_PREF_KEY = 'bmWorkspaceSidebarHidden';
     const MOBILE_QUERY = '(max-width: 767px)';
 
+    // Navigation icons are part of the shared shell. A few legacy pages do not
+    // load Font Awesome themselves, so guarantee the icon font before rendering.
+    function ensureIconStylesheet() {
+        const hasFontAwesome = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+            .some(link => /font-awesome|fontawesome/i.test(link.href || ''));
+        if (hasFontAwesome) return;
+
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css';
+        link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+    }
+
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
@@ -79,6 +93,8 @@
                 items: [
                     { href: 'sermons.html', label: 'Sermons & Media', icon: 'fa-book-bible' },
                     { href: 'programmes.html', label: 'Programmes', icon: 'fa-calendar-check' },
+                    ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
+                    ...(active ? [{ href: 'visitors.html', label: 'Visitors & Follow-Up', icon: 'fa-handshake-angle' }] : []),
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
@@ -116,12 +132,31 @@
 if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
             }
-            if (isPlatformAdmin) {
-                adminItems.push({ href: 'super-admin.html', label: 'Super Admin', icon: 'fa-shield-halved' });
-            }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
             }
+        }
+
+        // Platform-only section links replace the old second Super Admin navbar.
+        // They live inside the shared responsive workspace sidebar and appear only
+        // after the server-backed Super Admin allowlist check succeeds.
+        if (isPlatformAdmin) {
+            sections.push({
+                label: 'Platform Administration',
+                icon: 'fa-shield-halved',
+                open: true,
+                items: [
+                    { href: 'super-admin.html', label: 'Control Center', icon: 'fa-gauge-high' },
+                    { href: 'super-admin.html#super-admin-billing-section', label: 'Subscriptions & Billing', icon: 'fa-file-invoice-dollar' },
+                    { href: 'super-admin.html#super-admin-churches-section', label: 'Church Approvals', icon: 'fa-church' },
+                    { href: 'super-admin.html#super-admin-users-section', label: 'Platform Users', icon: 'fa-users' },
+                    { href: 'super-admin.html#super-admin-announcements-section', label: 'Announcements & Broadcasts', icon: 'fa-bullhorn' },
+                    { href: 'super-admin.html#terms-violation-reports-section', label: 'Terms & Violation Reports', icon: 'fa-file-contract' },
+                    { href: 'super-admin.html#super-admin-moderation-section', label: 'Moderation Register', icon: 'fa-shield-halved' },
+                    { href: 'super-admin.html#signup-attribution-section', label: 'Growth & Referral Insights', icon: 'fa-chart-line' },
+                    { href: 'super-admin.html#super-admin-audit-section', label: 'Audit History', icon: 'fa-clipboard-check' }
+                ]
+            });
         }
 
         return sections;
@@ -138,12 +173,32 @@ if (canManageLeadershipRouting) {
             </a>`;
     }
 
+    function itemMatchesCurrentLocation(item, file = currentFile()) {
+        const [pathAndQuery, hashPart] = String(item.href || '').split('#', 2);
+        const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+        const targetHash = hashPart ? `#${hashPart}` : '';
+        return targetFile === file && (targetHash ? targetHash === window.location.hash : !window.location.hash);
+    }
+
+    function updateCurrentWorkspaceLink() {
+        const file = currentFile();
+        document.querySelectorAll('.bm-workspace-link').forEach(link => {
+            const [pathAndQuery, hashPart] = String(link.getAttribute('href') || '').split('#', 2);
+            const targetFile = (pathAndQuery.split('?')[0].split('/').pop() || '').toLowerCase();
+            const targetHash = hashPart ? `#${hashPart}` : '';
+            const active = targetFile === file &&
+                (targetHash ? targetHash === window.location.hash : !window.location.hash);
+            link.classList.toggle('is-active', active);
+            if (active) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+    }
+
     function sectionMarkup(section, file) {
         const items = section.items.map(item => {
-            const targetFile = (item.href.split('?')[0] || '').toLowerCase();
-            return iconLink(item, targetFile === file);
+            return iconLink(item, itemMatchesCurrentLocation(item, file));
         }).join('');
-        const activeInSection = section.items.some(item => (item.href.split('?')[0] || '').toLowerCase() === file);
+        const activeInSection = section.items.some(item => itemMatchesCurrentLocation(item, file));
         return `
             <details class="bm-workspace-section" ${section.open || activeInSection ? 'open' : ''}>
                 <summary>
@@ -210,17 +265,38 @@ if (canManageLeadershipRouting) {
         }
     }
 
+    function ensureWorkspaceNotifications() {
+        // The shared workspace shell is used by authenticated pages that do not
+        // all carry the legacy page-specific notifications.js script tag.
+        // Load the notification system once so its bell and unread state are
+        // available consistently throughout the workspace.
+        if (document.documentElement.classList.contains('bm-public-donor-mode')) return;
+
+        const notificationScriptAlreadyPresent = Array.from(document.scripts).some(script => {
+            if (!script.src) return false;
+            try {
+                return new URL(script.src, window.location.href).pathname.endsWith('/js/notifications.js');
+            } catch (_) {
+                return false;
+            }
+        });
+
+        if (notificationScriptAlreadyPresent || document.getElementById('bm-workspace-notifications-loader')) return;
+
+        const script = document.createElement('script');
+        script.id = 'bm-workspace-notifications-loader';
+        script.src = 'js/notifications.js?v=20261216-workspace-shell-v1';
+        script.async = false;
+        script.addEventListener('error', () => {
+            console.error('BelieversMeet workspace notifications could not be loaded.');
+        }, { once: true });
+        document.body.appendChild(script);
+    }
+
     function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const file = currentFile();
         const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
-        const shortcuts = [
-            { href: 'feed.html', label: 'Home', icon: 'fa-house' },
-            { href: 'sermons.html', label: 'Sermons', icon: 'fa-book-bible' },
-            { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
-            { href: 'events.html', label: 'Events', icon: 'fa-bolt' }
-        ];
-        const allItems = sections.flatMap(section => section.items);
-        const uniqueItems = allItems.filter((item, index) => allItems.findIndex(other => other.href === item.href) === index);
+        ensureIconStylesheet();
         const displayName = profile?.display_name || profile?.full_name || 'My Account';
         const avatar = safeImageUrl(profile?.avatar_url || profile?.profile_picture || '');
         const initial = String(displayName).trim().charAt(0).toUpperCase() || 'U';
@@ -240,29 +316,7 @@ if (canManageLeadershipRouting) {
                     </a>
                 </div>
 
-                <nav class="bm-workspace-shortcuts" aria-label="Quick navigation">
-                    ${shortcuts.map(item => {
-                        const active = item.href === file;
-                        return `<a href="${escapeHtml(item.href)}" title="${escapeHtml(item.label)}" aria-label="${escapeHtml(item.label)}" ${active ? 'aria-current="page"' : ''} class="bm-workspace-shortcut${active ? ' is-active' : ''}"><i class="fas ${escapeHtml(item.icon)}" aria-hidden="true"></i></a>`;
-                    }).join('')}
-                </nav>
-
                 <div class="bm-workspace-topbar-actions flex items-center">
-                    <div class="bm-workspace-app-launcher-wrap">
-                        <button type="button" id="bm-workspace-app-launcher-toggle" class="bm-workspace-icon-button"
-                                aria-label="Open app launcher" aria-expanded="false" aria-controls="bm-workspace-app-launcher" title="All features">
-                            <i class="fas fa-grip" aria-hidden="true"></i>
-                        </button>
-                        <div id="bm-workspace-app-launcher" class="bm-workspace-app-launcher" hidden>
-                            <div class="bm-workspace-app-launcher-heading">Quick access</div>
-                            <div class="bm-workspace-app-grid">
-                                ${uniqueItems.map(item => `<a href="${escapeHtml(item.href)}" title="${escapeHtml(item.label)}"><i class="fas ${escapeHtml(item.icon)}" aria-hidden="true"></i><span>${escapeHtml(item.label)}</span></a>`).join('')}
-                            </div>
-                        </div>
-                    </div>
-                    <a href="chat.html" class="bm-workspace-icon-button" aria-label="Inbox" title="Inbox">
-                        <i class="far fa-envelope" aria-hidden="true"></i>
-                    </a>
                     <!-- Existing notifications.js inserts its bell before this hidden anchor. -->
                     <button type="button" class="bm-workspace-notification-anchor" title="Log out" aria-label="Log out" tabindex="-1" hidden></button>
                     <a href="profile.html" id="bm-workspace-profile-link" class="bm-workspace-avatar-link" aria-label="Open profile" title="${escapeHtml(displayName)}">
@@ -301,6 +355,7 @@ if (canManageLeadershipRouting) {
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        ensureWorkspaceNotifications();
 
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.
@@ -310,11 +365,10 @@ if (canManageLeadershipRouting) {
     }
 
     function bindInteractions() {
+        updateCurrentWorkspaceLink();
+        window.addEventListener('hashchange', updateCurrentWorkspaceLink);
         const toggle = document.getElementById('bm-workspace-sidebar-toggle');
         const overlay = document.getElementById('bm-workspace-sidebar-overlay');
-        const launcherToggle = document.getElementById('bm-workspace-app-launcher-toggle');
-        const launcher = document.getElementById('bm-workspace-app-launcher');
-
         if (toggle) {
             toggle.addEventListener('click', () => {
                 if (window.matchMedia(MOBILE_QUERY).matches) {
@@ -343,24 +397,11 @@ if (canManageLeadershipRouting) {
 
         if (overlay) overlay.addEventListener('click', closeMobileSidebar);
 
-        if (launcherToggle && launcher) {
-            launcherToggle.addEventListener('click', event => {
-                event.stopPropagation();
-                const opening = launcher.hidden;
-                launcher.hidden = !opening;
-                launcherToggle.setAttribute('aria-expanded', String(opening));
-            });
-        }
-
         document.querySelectorAll('[data-bm-workspace-logout]').forEach(button => {
             button.addEventListener('click', performLogout);
         });
 
         document.addEventListener('click', event => {
-            if (launcher && !launcher.hidden && !event.target.closest('.bm-workspace-app-launcher-wrap')) {
-                launcher.hidden = true;
-                launcherToggle?.setAttribute('aria-expanded', 'false');
-            }
             if (window.matchMedia(MOBILE_QUERY).matches &&
                 document.body.classList.contains('bm-workspace-mobile-open') &&
                 event.target.closest('.bm-workspace-link')) {
@@ -370,11 +411,6 @@ if (canManageLeadershipRouting) {
 
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
-                if (launcher && !launcher.hidden) {
-                    launcher.hidden = true;
-                    launcherToggle?.setAttribute('aria-expanded', 'false');
-                    launcherToggle?.focus();
-                }
                 closeMobileSidebar();
             }
         });

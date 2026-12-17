@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const ALLOWED_CURRENCIES = new Set(['UGX', 'USD']);
 const ALLOWED_CATEGORIES = new Set([
@@ -77,8 +77,38 @@ function getPesapalBaseUrl(environment) {
     throw new Error('This church has an unsupported Pesapal environment setting.');
 }
 
+async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        // Keep the timer active until the complete provider response body is read.
+        const responseText = await response.text();
+        return {
+            ok: response.ok,
+            status: response.status,
+            headers: response.headers,
+            text: async () => responseText
+        };
+    } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+            const timeoutError = new Error(`${label} timed out.`);
+            timeoutError.statusCode = 503;
+            timeoutError.code = 'PESAPAL_TIMEOUT';
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/Auth/RequestToken`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Auth/RequestToken`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -88,7 +118,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
             consumer_key: consumerKey,
             consumer_secret: consumerSecret
         })
-    });
+    }, 'Pesapal authentication', 12000);
 
     const data = await readPesapalJson(response, 'Pesapal authentication');
     if (!data.token) throw new Error('Pesapal authentication did not return an access token.');
@@ -96,7 +126,7 @@ async function getPesapalToken(consumerKey, consumerSecret, baseUrl) {
 }
 
 async function registerPesapalIpn(token, ipnUrl, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/RegisterIPN`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/RegisterIPN`, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -107,7 +137,7 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
             url: ipnUrl,
             ipn_notification_type: 'GET'
         })
-    });
+    }, 'Pesapal IPN registration', 15000);
 
     const data = await readPesapalJson(response, 'Pesapal IPN registration');
     if (typeof data.ipn_id !== 'string' || !data.ipn_id.trim()) {
@@ -137,13 +167,13 @@ async function registerPesapalIpn(token, ipnUrl, baseUrl) {
 }
 
 async function getRegisteredPesapalIpns(token, baseUrl) {
-    const response = await fetch(`${baseUrl}/api/URLSetup/GetIpnList`, {
+    const response = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/URLSetup/GetIpnList`, {
         method: 'GET',
         headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${token}`
         }
-    });
+    }, 'Pesapal registered IPN list', 12000);
 
     const responseText = await response.text();
     let payload;
@@ -202,24 +232,43 @@ export default async function handler(req, res) {
     }
 
     let supabaseAdmin;
-    let transactionId = null;
+    let checkoutRequestId = null;
+    let checkoutLeaseId = null;
+    let merchantReference = null;
+    let checkoutAttemptReserved = false;
+    let reservationCallStarted = false;
     let orderSubmissionMayHaveReachedPesapal = false;
+
+    const preReservationError = (status, payload) =>
+        res.status(status).json({
+            ...payload,
+            retryable_before_submission: true
+        });
 
     try {
         const body = getRequestBody(req);
         if (!body) {
-            return res.status(400).json({ success: false, error: 'A valid JSON request body is required.' });
+            return preReservationError(400, { success: false, error: 'A valid JSON request body is required.' });
+        }
+
+        checkoutRequestId = String(body.checkout_request_id || '').trim();
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(checkoutRequestId)) {
+            return preReservationError(400, {
+                success: false,
+                error: 'A valid donation checkout request ID is required.'
+            });
         }
 
         const currency = String(body.currency || 'UGX').trim().toUpperCase();
         if (!ALLOWED_CURRENCIES.has(currency)) {
-            return res.status(400).json({ success: false, error: 'Only UGX and USD donations are currently supported.' });
+            return preReservationError(400, { success: false, error: 'Only UGX and USD donations are currently supported.' });
         }
 
         const amount = normalizeAmount(body.amount, currency);
         const category = String(body.category || '').trim();
         if (!ALLOWED_CATEGORIES.has(category)) {
-            return res.status(400).json({ success: false, error: 'Choose a valid giving category.' });
+            return preReservationError(400, { success: false, error: 'Choose a valid giving category.' });
         }
 
         const payerName = String(body.payer_name || '').trim().replace(/\s+/g, ' ');
@@ -228,17 +277,17 @@ export default async function handler(req, res) {
         const payerCountry = String(body.payer_country || '').trim().toUpperCase();
 
         if (payerName.length < 2 || payerName.length > 100) {
-            return res.status(400).json({ success: false, error: 'Enter your name (2–100 characters).' });
+            return preReservationError(400, { success: false, error: 'Enter your name (2–100 characters).' });
         }
         if (payerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
-            return res.status(400).json({ success: false, error: 'Enter a valid email address.' });
+            return preReservationError(400, { success: false, error: 'Enter a valid email address.' });
         }
         const phoneDigits = payerPhone.replace(/\D/g, '');
         if (payerPhone.length > 20 || phoneDigits.length < 7 || phoneDigits.length > 15 || !/^[+\d\s().-]+$/.test(payerPhone)) {
-            return res.status(400).json({ success: false, error: 'Enter a valid phone number.' });
+            return preReservationError(400, { success: false, error: 'Enter a valid phone number.' });
         }
         if (!ALLOWED_COUNTRIES.has(payerCountry)) {
-            return res.status(400).json({ success: false, error: 'Choose a country from the country list.' });
+            return preReservationError(400, { success: false, error: 'Choose a country from the country list.' });
         }
 
         const ipnUrl = requireHttpsUrl(process.env.PESAPAL_IPN_URL, 'PESAPAL_IPN_URL');
@@ -266,7 +315,7 @@ export default async function handler(req, res) {
         if (accessToken) {
             const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
             if (authError || !authData?.user) {
-                return res.status(401).json({ success: false, error: 'Your sign-in session has expired. Please sign in again.' });
+                return preReservationError(401, { success: false, error: 'Your sign-in session has expired. Please sign in again.' });
             }
             authenticatedUser = authData.user;
 
@@ -298,7 +347,7 @@ export default async function handler(req, res) {
                     };
                 }
 
-                return res.status(500).json(responseBody);
+                return preReservationError(500, responseBody);
             }
             profile = profileData;
         }
@@ -316,7 +365,7 @@ if (authenticatedUser && profile?.church_id) {
     // an approved receiving church from the public directory.
     churchId = requestedChurchId;
     if (!churchId) {
-        return res.status(400).json({
+        return preReservationError(400, {
             success: false,
             error: 'Choose an approved church before proceeding with your donation.'
         });
@@ -332,13 +381,166 @@ if (authenticatedUser && profile?.church_id) {
 
         if (churchError) {
             console.error('Church lookup failed:', churchError.message);
-            return res.status(500).json({ success: false, error: 'Unable to verify the selected church.' });
+            return preReservationError(500, { success: false, error: 'Unable to verify the selected church.' });
         }
         if (!church || String(church.status || '').toLowerCase() !== 'approved') {
-            return res.status(400).json({ success: false, error: 'This church is not currently approved to receive online donations.' });
+            return preReservationError(400, { success: false, error: 'This church is not currently approved to receive online donations.' });
         }
         if (!church.pesapal_consumer_key || !church.pesapal_consumer_secret) {
-            return res.status(400).json({ success: false, error: 'This church has not completed its Pesapal payment setup.' });
+            return preReservationError(400, { success: false, error: 'This church has not completed its Pesapal payment setup.' });
+        }
+
+        const description = `BelieversMeet Giving - ${category}`.slice(0, 100);
+        const { first_name: firstName, last_name: lastName } = splitDonorName(payerName);
+
+        const requestFingerprint = createHash('sha256')
+            .update(JSON.stringify({
+                user_id: authenticatedUser?.id || null,
+                church_id: church.id,
+                amount,
+                currency,
+                category,
+                payer_name: payerName,
+                payer_email: payerEmail,
+                payer_phone: payerPhone,
+                payer_country: payerCountry
+            }))
+            .digest('hex');
+
+        const candidateMerchantReference = `BM-GIVE-${randomUUID()}`;
+        checkoutLeaseId = randomUUID();
+        reservationCallStarted = true;
+
+        const { data: reservationData, error: reservationError } =
+            await supabaseAdmin.rpc('begin_donation_checkout_attempt', {
+                p_request_id: checkoutRequestId,
+                p_lease_id: checkoutLeaseId,
+                p_request_fingerprint: requestFingerprint,
+                p_merchant_reference: candidateMerchantReference,
+                p_user_id: authenticatedUser?.id || null,
+                p_church_id: church.id,
+                p_amount: amount,
+                p_currency: currency,
+                p_payment_type: category,
+                p_payer_name: payerName,
+                p_payer_email: payerEmail,
+                p_payer_phone: payerPhone,
+                p_payer_country: payerCountry,
+                p_description: description
+            });
+
+        if (reservationError) {
+            const missingReservationRpc =
+                reservationError.code === 'PGRST202' ||
+                /begin_donation_checkout_attempt[\s\S]*(?:could not find|not found|schema cache)|could not find the function[\s\S]*begin_donation_checkout_attempt/i
+                    .test(String(reservationError.message || ''));
+
+            console.error('[pesapal-checkout] Donation reservation failed:', {
+                code: reservationError.code || null,
+                message: reservationError.message || 'Unknown reservation error'
+            });
+
+            return res.status(missingReservationRpc ? 503 : 500).json({
+                success: false,
+                error: missingReservationRpc
+                    ? 'Online donations are not ready in this Preview environment because its secure reservation database migration has not been installed. No Pesapal order was submitted. Please do not retry until this Preview environment is prepared.'
+                    : 'We could not safely reserve this donation attempt, so no Pesapal order was submitted. Please try again on this same page after the issue is resolved.'
+            });
+        }
+
+        const reservation = Array.isArray(reservationData)
+            ? reservationData[0]
+            : reservationData;
+
+        if (!reservation || typeof reservation.state !== 'string') {
+            throw new Error('The donation reservation service returned an unexpected response.');
+        }
+
+        if (reservation.state === 'CONFLICT') {
+            return res.status(409).json({
+                success: false,
+                error: 'This checkout request ID is already associated with different donation details. Check the earlier attempt before starting another.'
+            });
+        }
+
+        if (reservation.state === 'TERMINAL') {
+            return res.status(200).json({
+                success: true,
+                state: 'TERMINAL',
+                status: String(reservation.status || '').toUpperCase(),
+                merchant_reference: reservation.merchant_reference,
+                order_tracking_id: reservation.order_tracking_id || null,
+                amount,
+                currency,
+                do_not_redirect: true
+            });
+        }
+
+        if (reservation.state === 'VERIFY') {
+            return res.status(200).json({
+                success: true,
+                state: 'VERIFY',
+                status: String(reservation.status || 'PENDING').toUpperCase(),
+                merchant_reference: reservation.merchant_reference,
+                order_tracking_id: reservation.order_tracking_id,
+                amount,
+                currency
+            });
+        }
+
+        if (reservation.state === 'SUBMITTED') {
+            const savedRedirect = new URL(reservation.redirect_url);
+
+            if (
+                savedRedirect.protocol !== 'https:' ||
+                !(savedRedirect.hostname === 'pesapal.com' || savedRedirect.hostname.endsWith('.pesapal.com'))
+            ) {
+                throw new Error('The saved Pesapal checkout URL failed its security check. Contact church finance.');
+            }
+
+            return res.status(200).json({
+                success: true,
+                redirect_url: savedRedirect.toString(),
+                order_tracking_id: reservation.order_tracking_id,
+                merchant_reference: reservation.merchant_reference,
+                amount,
+                currency,
+                reused_attempt: true
+            });
+        }
+
+        if (reservation.state === 'RESERVED') {
+            return res.status(202).json({
+                success: false,
+                reserved: true,
+                merchant_reference: reservation.merchant_reference || null,
+                error: 'This donation is still being prepared. No payment page has been created yet. Check this same attempt again shortly; do not start another payment.'
+            });
+        }
+
+        if (reservation.state === 'PENDING') {
+            return res.status(202).json({
+                success: false,
+                pending: true,
+                merchant_reference: reservation.merchant_reference || null,
+                error: 'This donation attempt may already have reached Pesapal. Do not pay again. Its status must be checked or reconciled first.'
+            });
+        }
+
+        if (reservation.state !== 'SUBMIT') {
+            throw new Error('The donation reservation returned an unsupported state.');
+        }
+
+        merchantReference = String(reservation.merchant_reference || '').trim();
+        checkoutLeaseId = String(reservation.lease_id || checkoutLeaseId || '').trim();
+        checkoutAttemptReserved = Boolean(merchantReference);
+
+        if (
+            !/^BM-GIVE-[0-9a-f-]{36}$/i.test(merchantReference) ||
+            !reservation.transaction_id ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(checkoutLeaseId)
+        ) {
+            throw new Error('The reserved donation transaction details are incomplete.');
         }
 
         const baseUrl = getPesapalBaseUrl((process.env.VERCEL_ENV || '').toLowerCase() === 'preview' ? 'sandbox' : (church.pesapal_env || 'sandbox'));
@@ -436,37 +638,6 @@ if (authenticatedUser && profile?.church_id) {
             }
         }
 
-        const merchantReference = `BM-GIVE-${randomUUID()}`;
-        const description = `BelieversMeet Giving - ${category}`.slice(0, 100);
-        const { first_name: firstName, last_name: lastName } = splitDonorName(payerName);
-
-        // Store a server-created PENDING transaction before sending the order to Pesapal.
-        const { data: transaction, error: insertError } = await supabaseAdmin
-            .from('transactions')
-            .insert({
-                user_id: authenticatedUser?.id || null,
-                church_id: church.id,
-                merchant_reference: merchantReference,
-                amount,
-                currency,
-                payment_type: category,
-                payment_method: 'pesapal',
-                status: 'PENDING',
-                payer_name: payerName,
-                payer_email: payerEmail,
-                payer_phone: payerPhone,
-                payer_country: payerCountry,
-                description
-            })
-            .select('id')
-            .single();
-
-        if (insertError || !transaction) {
-            console.error('Could not create pending transaction:', insertError?.message);
-            return res.status(500).json({ success: false, error: 'Could not create your donation record. Please try again.' });
-        }
-        transactionId = transaction.id;
-
         const orderPayload = {
             id: merchantReference,
             currency,
@@ -484,8 +655,31 @@ if (authenticatedUser && profile?.church_id) {
             }
         };
 
+        const { data: submissionClaim, error: submissionClaimError } =
+            await supabaseAdmin.rpc('mark_donation_checkout_submitting', {
+                p_request_id: checkoutRequestId,
+                p_merchant_reference: merchantReference,
+                p_lease_id: checkoutLeaseId
+            });
+
+        const normalizedSubmissionClaim = Array.isArray(submissionClaim)
+            ? submissionClaim[0]
+            : submissionClaim;
+
+        if (
+            submissionClaimError ||
+            normalizedSubmissionClaim?.state !== 'SUBMITTING'
+        ) {
+            throw new Error(
+                submissionClaimError?.message ||
+                'This donation reservation was claimed by another request. Retry the same donation later; do not create another payment.'
+            );
+        }
+
+        // From this point onward, a network failure can be ambiguous: Pesapal
+        // may have accepted the order even if this server never receives JSON.
         orderSubmissionMayHaveReachedPesapal = true;
-        const orderResponse = await fetch(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
+        const orderResponse = await fetchPesapalResponseWithTimeout(`${baseUrl}/api/Transactions/SubmitOrderRequest`, {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
@@ -493,7 +687,7 @@ if (authenticatedUser && profile?.church_id) {
                 Authorization: `Bearer ${token}`
             },
             body: JSON.stringify(orderPayload)
-        });
+        }, 'Pesapal donation order submission', 18000);
 
         const orderData = await readPesapalJson(orderResponse, 'Pesapal order submission');
         if (!orderData.redirect_url || !orderData.order_tracking_id) {
@@ -503,24 +697,34 @@ if (authenticatedUser && profile?.church_id) {
             throw new Error('Pesapal returned a merchant reference that did not match this donation. The transaction remains pending for reconciliation.');
         }
 
-        const { error: trackingSaveError } = await supabaseAdmin
-            .from('transactions')
-            .update({ pesapal_tracking_id: orderData.order_tracking_id })
-            .eq('id', transactionId);
-
-        if (trackingSaveError) {
-            // Keep the transaction pending. The IPN can still locate it by merchant reference.
-            console.error('Could not save Pesapal tracking ID:', trackingSaveError.message);
-        }
-
         let redirectUrl;
         try {
             redirectUrl = new URL(orderData.redirect_url);
         } catch {
             throw new Error('Pesapal returned an invalid payment URL. The transaction remains pending for reconciliation.');
         }
-        if (redirectUrl.protocol !== 'https:' || !(redirectUrl.hostname === 'pesapal.com' || redirectUrl.hostname.endsWith('.pesapal.com'))) {
+
+        if (
+            redirectUrl.protocol !== 'https:' ||
+            !(redirectUrl.hostname === 'pesapal.com' || redirectUrl.hostname.endsWith('.pesapal.com'))
+        ) {
             throw new Error('Pesapal returned an untrusted payment URL. The transaction remains pending for reconciliation.');
+        }
+
+        const { data: finalizedAttempt, error: finalizationError } =
+            await supabaseAdmin.rpc('finalize_donation_checkout_attempt', {
+                p_request_id: checkoutRequestId,
+                p_merchant_reference: merchantReference,
+                p_lease_id: checkoutLeaseId,
+                p_tracking_id: orderData.order_tracking_id,
+                p_redirect_url: redirectUrl.toString(),
+                p_ambiguous: false,
+                p_error: null
+            });
+
+        if (finalizationError || finalizedAttempt?.state !== 'SUBMITTED') {
+            console.error('[pesapal-checkout] Could not finalize submitted donation:', finalizationError?.message || finalizedAttempt?.state);
+            throw new Error('Pesapal may have received this donation, but BelieversMeet could not confirm the saved checkout details. Do not pay again; reconciliation is required.');
         }
 
         return res.status(200).json({
@@ -534,19 +738,44 @@ if (authenticatedUser && profile?.church_id) {
     } catch (error) {
         console.error('Pesapal checkout error:', error.message);
 
-        // If Pesapal was not contacted, the pending row cannot represent an active order.
-        // If the request may have reached Pesapal, keep it PENDING until verified/reconciled.
-        if (transactionId && !orderSubmissionMayHaveReachedPesapal && supabaseAdmin) {
-            const { error: updateError } = await supabaseAdmin
-                .from('transactions')
-                .update({ status: 'FAILED' })
-                .eq('id', transactionId)
-                .eq('status', 'PENDING');
-            if (updateError) console.error('Could not mark pre-submission transaction failed:', updateError.message);
+        // Finalize every reserved attempt. A request that may have reached
+        // Pesapal is permanently blocked from automatic resubmission.
+        let retryableBeforeSubmission = !reservationCallStarted;
+
+        if (checkoutAttemptReserved && checkoutRequestId && merchantReference && checkoutLeaseId && supabaseAdmin) {
+            try {
+                const { data: finalizationData, error: finalizationError } =
+                    await supabaseAdmin.rpc('finalize_donation_checkout_attempt', {
+                        p_request_id: checkoutRequestId,
+                        p_merchant_reference: merchantReference,
+                        p_lease_id: checkoutLeaseId,
+                        p_tracking_id: null,
+                        p_redirect_url: null,
+                        p_ambiguous: orderSubmissionMayHaveReachedPesapal,
+                        p_error: String(error?.message || 'Donation checkout failed.').slice(0, 500)
+                    });
+
+                const normalizedFinalization = Array.isArray(finalizationData)
+                    ? finalizationData[0]
+                    : finalizationData;
+
+                if (finalizationError) {
+                    console.error('[pesapal-checkout] Could not finalize failed attempt:', finalizationError.message);
+                } else if (
+                    !orderSubmissionMayHaveReachedPesapal &&
+                    normalizedFinalization?.state === 'FAILED_BEFORE_SUBMISSION'
+                ) {
+                    retryableBeforeSubmission = true;
+                }
+            } catch (finalizationError) {
+                console.error('[pesapal-checkout] Attempt finalization threw:', finalizationError?.message || 'Unknown error');
+            }
         }
 
-        return res.status(500).json({
+        return res.status(orderSubmissionMayHaveReachedPesapal ? 202 : 500).json({
             success: false,
+            ...(orderSubmissionMayHaveReachedPesapal ? { pending: true } : {}),
+            retryable_before_submission: retryableBeforeSubmission,
             error: error.message || 'Unable to initialize the payment. Please try again.',
             ...( (process.env.VERCEL_ENV || '').toLowerCase() === 'preview' && error?.previewDiagnostic
                 ? { diagnostic: error.previewDiagnostic }

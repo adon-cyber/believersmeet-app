@@ -1,0 +1,109 @@
+name: P1 Visitor Management PostgreSQL runtime
+
+on:
+  push:
+    branches:
+      - 'work/p1-visitor-attendance-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p1-visitor-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visitor-runtime:
+    name: church-visitor-management-runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Run attendance timezone static regression checks
+        run: node --test tests/attendance-schedule-timezone.static.test.cjs
+
+      - name: Set up Deno for Edge Function validation
+        uses: denoland/setup-deno@v2
+
+      - name: Install locked Deno/npm dependencies
+        run: deno install --frozen --lock=deno.lock
+
+      - name: Type-check public visitor intake Edge Function
+        run: deno check --frozen --lock=deno.lock supabase/functions/church-visitor-intake/index.ts
+
+      - name: Run P1-E attendance check-in static acceptance checks
+        run: node --test tests/p1-attendance-checkin-acceptance.static.test.cjs
+
+      - name: Run P1-G attendance and visitor reporting static acceptance checks
+        run: node --test tests/p1-reporting.static.test.cjs
+
+      - name: Run P1-B and P1-C visitor backend and UI static acceptance checks
+        run: node --test tests/p1-visitor-backend.static.test.cjs tests/p1-visitor-ui.static.test.cjs
+
+      - name: Run the complete repository Node regression suite
+        run: node --test
+
+      - name: Apply visitor migration and exercise the database contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/church-visitor-management.runtime.sql
+
+      - name: Apply attendance timezone migration in an isolated PostgreSQL 17 database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            postgres:17 \
+            createdb --host=127.0.0.1 --username=postgres believersmeet_attendance_test
+
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_attendance_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/attendance-schedule-timezone.runtime.sql
+      - name: Run attendance check-in PostgreSQL 17 runtime acceptance
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            postgres:17 \
+            createdb --host=127.0.0.1 --username=postgres believersmeet_checkin_test
+
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_checkin_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/attendance-checkin.runtime.sql

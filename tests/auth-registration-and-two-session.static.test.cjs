@@ -42,16 +42,18 @@ test('Church registration stops duplicate-email signups and offers sign-in/passw
 test('Church registration and ordinary member signup normalize email before Auth account creation', () => {
     const registration = read('register-church.html');
     const memberSignup = read('supabase/functions/member-signup/index.ts');
+    const joinPage = read('join-church.html');
     const login = read('login.html');
 
     assert.match(registration, /\$\('pastor-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
     assert.match(memberSignup, /body\.email\.trim\(\)\.toLowerCase\(\)/);
-    assert.match(memberSignup, /auth\.admin\.createUser/);
-    assert.match(memberSignup, /email_confirm:\s*true/);
-    assert.match(read('join-church.html'), /functions\.invoke\('member-signup'/);
+    assert.doesNotMatch(memberSignup, /auth\.admin\.createUser|email_confirm\s*:/);
+    assert.match(memberSignup, /emailVerificationRequired:\s*true/);
+    assert.match(joinPage, /client\.auth\.signUp\(/);
+    assert.match(joinPage, /emailRedirectTo:\s*redirectUrl/);
+    assert.match(joinPage, /account_identity_type:\s*'member'/);
     assert.match(login, /login-email'\)\.value\.trim\(\)\.toLowerCase\(\)/);
 });
-
 test('Two-session database guard serializes logins and retains no more than two sessions', () => {
     const migration = read('supabase/migrations/20261211172024_enforce_two_auth_sessions_per_user.sql');
     assert.match(migration, /CREATE OR REPLACE FUNCTION private\.enforce_two_active_auth_sessions/);
@@ -85,7 +87,7 @@ test('Church Admin email confirmation supports six-digit OTP verification and a 
     assert.match(html, /auth\.signOut\(\{ scope: 'local' \}\)/);
 });
 
-test('Ordinary member signup uses the approved church join code instead of email confirmation', () => {
+test('Ordinary member signup requires email OTP before church membership is linked', () => {
     const memberSignup = read('supabase/functions/member-signup/index.ts');
     const joinPage = read('join-church.html');
     const churchRegistration = read('register-church.html');
@@ -94,26 +96,31 @@ test('Ordinary member signup uses the approved church join code instead of email
     assert.ok(memberSignup.includes('p_join_code: joinCode'));
     assert.ok(memberSignup.includes('check?.request_allowed'));
     assert.ok(memberSignup.includes('check.church_code_valid'));
-    assert.ok(memberSignup.includes('adminClient.auth.admin.createUser'));
-    assert.ok(memberSignup.includes('email_confirm: true'));
-    assert.ok(!memberSignup.includes('emailVerificationRequired'));
+    assert.ok(memberSignup.includes('emailVerificationRequired: true'));
+    assert.ok(!memberSignup.includes('adminClient.auth.admin.createUser'));
+    assert.ok(!memberSignup.includes('email_confirm: true'));
 
     assert.ok(joinPage.includes("functions.invoke('member-signup'"));
     assert.ok(joinPage.includes('body: { fullName, email, password, joinCode: churchCode }'));
-    assert.ok(joinPage.includes('client.auth.signInWithPassword'));
-    assert.ok(joinPage.includes('join_church_by_code'));
-    assert.ok(!joinPage.includes('client.auth.signUp'));
-    assert.ok(!joinPage.includes('verifyOtp'));
-    assert.ok(!joinPage.includes('auth.resend'));
-    assert.ok(!joinPage.includes('member-email-verification-panel'));
+    assert.ok(joinPage.includes('client.auth.signUp('));
+    assert.ok(joinPage.includes('client.auth.verifyOtp('));
+    assert.ok(joinPage.includes("type: 'email'"));
+    assert.ok(joinPage.includes("type: 'signup'"));
+    assert.ok(joinPage.includes('member-email-verification-panel'));
+    assert.ok(joinPage.includes('member-resend-button'));
+    assert.ok(joinPage.includes("client.rpc('join_church_by_code'"));
+    assert.ok(joinPage.includes('account_identity_type: \'member\''));
+    assert.ok(joinPage.indexOf('client.auth.verifyOtp(') < joinPage.indexOf('await joinChurch(client, joinCode)'));
+    assert.ok(!joinPage.includes('client.auth.signInWithPassword'));
+    assert.ok(!joinPage.includes('localStorage.setItem(\'password\''));
 
-    // Church Admin registration remains the email-verified account-creation flow.
+    // Church Admin registration remains its own email-verified account-creation flow.
     assert.ok(churchRegistration.includes('client.auth.signUp'));
     assert.ok(churchRegistration.includes('client.auth.verifyOtp'));
     assert.ok(churchRegistration.includes('church-email-verification-panel'));
 });
 test('Church registration and login inline JavaScript parse', () => {
-    for (const file of ['register-church.html', 'login.html']) {
+    for (const file of ['register-church.html', 'join-church.html', 'login.html']) {
         const html = read(file);
         const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
             .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
@@ -172,12 +179,12 @@ test('Church Admin OTP verification automatically submits the completed church a
     const draft = html.slice(html.indexOf('function collectDraft'), html.indexOf('function saveDraft'));
     assert.match(draft, /termsAccepted: \$\('terms-acceptance'\)\?\.checked === true/);
     assert.match(html, /terms-acceptance'\)\.checked = draft\.termsAccepted === true/);
-    assert.match(html, /Your completed church application will then be sent automatically/);
+    assert.match(html, /submit your saved church application only after verification/);
 });
 
 test('Church Admin OTP screen uses DOM query selectors safely and renders the verification controls', () => {
     const html = read('register-church.html');
-    const start = html.indexOf('function showEmailVerification(email)');
+    const start = html.indexOf('function showEmailVerification(email, mode = \'signup\')');
     const end = html.indexOf('\n    function ', start + 20);
     assert.ok(start >= 0 && end > start, 'email verification renderer must exist');
     const renderer = html.slice(start, end);

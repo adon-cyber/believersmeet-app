@@ -273,6 +273,41 @@
 
             </form>
 
+            <section id="member-email-verification-panel" class="hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm" aria-labelledby="member-email-verification-title">
+                <div class="mx-auto max-w-xl space-y-4">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">One last step</p>
+                        <h3 id="member-email-verification-title" class="mt-1 text-xl font-extrabold text-slate-900">Verify your email address</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">
+                            We have checked your church join code. Enter the six-digit code sent to your email address to prove that you can access the inbox. Your church membership will only be linked after verification.
+                        </p>
+                    </div>
+                    <div>
+                        <label for="member-verify-email" class="mb-1 block text-sm font-semibold text-slate-700">Email address</label>
+                        <input id="member-verify-email" type="email" readonly autocomplete="email"
+                            class="block w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-700">
+                    </div>
+                    <div>
+                        <label for="member-verify-code" class="mb-1 block text-sm font-semibold text-slate-700">Six-digit verification code</label>
+                        <input id="member-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                            maxlength="6" pattern="[0-9]{6}" required
+                            class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-xl font-extrabold tracking-[0.5em] text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                            placeholder="000000">
+                        <p class="mt-1 text-xs text-slate-500">The code is private, single-use and expires. Never share it with anyone.</p>
+                    </div>
+                    <button id="member-verify-button" type="button"
+                        class="inline-flex w-full items-center justify-center rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-600 disabled:cursor-wait disabled:opacity-60">
+                        Verify email and join church
+                    </button>
+                    <button id="member-resend-button" type="button"
+                        class="w-full rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50">
+                        Resend verification code
+                    </button>
+                    <p id="member-verify-status" class="text-sm text-slate-600" role="status" aria-live="polite"></p>
+                    <p class="text-center text-xs text-slate-500">Already have a BelieversMeet account? <a href="login.html" class="font-semibold text-blue-700 underline">Sign in instead</a>.</p>
+                </div>
+            </section>
+
             <p class="text-center text-sm text-slate-600">
                 Registering a church?
                 <a href="register-church.html" class="font-semibold text-indigo-600 hover:text-indigo-500">
@@ -334,6 +369,15 @@
         const existingSessionFeedLink = document.getElementById('existing-session-feed-link');
         const churchCodeField = document.getElementById('church-code-field');
         const churchCodeInput = document.getElementById('church-id-input');
+        const memberEmailVerificationPanel = document.getElementById('member-email-verification-panel');
+        const memberVerifyEmailInput = document.getElementById('member-verify-email');
+        const memberVerifyCodeInput = document.getElementById('member-verify-code');
+        const memberVerifyButton = document.getElementById('member-verify-button');
+        const memberResendButton = document.getElementById('member-resend-button');
+        const memberVerifyStatus = document.getElementById('member-verify-status');
+        let pendingMemberJoinCode = '';
+        let pendingMemberEmail = '';
+        let memberResendCooldownTimer = null;
         function showError(message) {
             errorBox.textContent = message;
             errorBox.classList.remove('hidden');
@@ -432,6 +476,145 @@
             showSuccess(`Your account has been linked to ${joinedChurch.church_name || 'your church'}. Redirecting you now...`);
             window.location.replace('feed.html');
         }
+
+        function showMemberEmailVerification(email, joinCode) {
+            pendingMemberEmail = String(email || '').trim().toLowerCase();
+            pendingMemberJoinCode = String(joinCode || '').trim();
+            memberVerifyEmailInput.value = pendingMemberEmail;
+            memberVerifyCodeInput.value = '';
+            memberVerifyStatus.textContent = '';
+            memberVerifyStatus.className = 'text-sm text-slate-600';
+            form.classList.add('hidden');
+            memberEmailVerificationPanel.classList.remove('hidden');
+            pageDescription.textContent = 'Check your inbox for the BelieversMeet verification code. Your account will not join the church until your email is verified.';
+            memberVerifyCodeInput.focus();
+        }
+
+        function startMemberResendCooldown() {
+            if (memberResendCooldownTimer) clearInterval(memberResendCooldownTimer);
+            let seconds = 60;
+            const render = () => {
+                memberResendButton.disabled = seconds > 0;
+                memberResendButton.textContent = seconds > 0
+                    ? `Resend available in ${seconds}s`
+                    : 'Resend verification code';
+            };
+            render();
+            memberResendCooldownTimer = window.setInterval(() => {
+                seconds -= 1;
+                render();
+                if (seconds <= 0) {
+                    clearInterval(memberResendCooldownTimer);
+                    memberResendCooldownTimer = null;
+                }
+            }, 1000);
+        }
+
+        memberVerifyCodeInput.addEventListener('input', () => {
+            memberVerifyCodeInput.value = memberVerifyCodeInput.value.replace(/[^0-9]/g, '').slice(0, 6);
+        });
+
+        memberVerifyButton.addEventListener('click', async () => {
+            const email = memberVerifyEmailInput.value.trim().toLowerCase();
+            const token = memberVerifyCodeInput.value.trim();
+            if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+                memberVerifyStatus.textContent = 'The email address is missing. Please restart member registration.';
+                memberVerifyStatus.className = 'text-sm text-rose-700';
+                return;
+            }
+            if (!/^\\d{6}$/.test(token)) {
+                memberVerifyStatus.textContent = 'Enter the six-digit code from your BelieversMeet email.';
+                memberVerifyStatus.className = 'text-sm text-rose-700';
+                memberVerifyCodeInput.focus();
+                return;
+            }
+
+            memberVerifyButton.disabled = true;
+            memberVerifyButton.textContent = 'Verifying securely…';
+            memberVerifyStatus.textContent = '';
+            try {
+                const client = await waitForSupabase();
+                if (!client) throw new Error('BelieversMeet could not connect. Please refresh and try again.');
+
+                const { data, error } = await client.auth.verifyOtp({
+                    email,
+                    token,
+                    type: 'email'
+                });
+                if (error) throw error;
+                if (!data?.user || !data?.session) {
+                    throw new Error('The email code was accepted but no sign-in session was returned. Please sign in and try joining again.');
+                }
+                if (String(data.user.email || '').trim().toLowerCase() !== email) {
+                    await client.auth.signOut({ scope: 'local' });
+                    throw new Error('The verification code belongs to a different email address.');
+                }
+
+                const profile = await loadOwnProfile(client, data.user.id);
+                if (profile.role !== 'member') {
+                    await client.auth.signOut({ scope: 'local' });
+                    throw new Error('This page is only for ordinary church member accounts.');
+                }
+
+                const joinCode = pendingMemberJoinCode || churchCodeInput.value.trim();
+                pendingMemberJoinCode = '';
+                pendingMemberEmail = '';
+                memberEmailVerificationPanel.classList.add('hidden');
+                updateFormForSession(data, profile);
+
+                if (profile.church_id) {
+                    showSuccess('Your email is verified and this account is already linked to a church. Open your church workspace.');
+                    return;
+                }
+                if (!joinCode) {
+                    showSuccess('Your email is verified. Enter the approved church join code to complete membership.');
+                    churchCodeInput.focus();
+                    return;
+                }
+
+                await joinChurch(client, joinCode);
+            } catch (error) {
+                showError(error?.message || 'Email verification could not be completed. Check the code and try again.');
+                memberVerifyStatus.textContent = error?.message || 'Verification failed. Please try again.';
+                memberVerifyStatus.className = 'text-sm text-rose-700';
+            } finally {
+                memberVerifyButton.disabled = false;
+                memberVerifyButton.textContent = 'Verify email and join church';
+            }
+        });
+
+        memberResendButton.addEventListener('click', async () => {
+            const email = memberVerifyEmailInput.value.trim().toLowerCase();
+            if (!email) {
+                memberVerifyStatus.textContent = 'The email address is missing. Please restart member registration.';
+                memberVerifyStatus.className = 'text-sm text-rose-700';
+                return;
+            }
+
+            memberResendButton.disabled = true;
+            memberResendButton.textContent = 'Requesting a new code…';
+            memberVerifyStatus.textContent = '';
+            try {
+                const client = await waitForSupabase();
+                if (!client) throw new Error('BelieversMeet could not connect. Please refresh and try again.');
+                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const { error } = await client.auth.resend({
+                    type: 'signup',
+                    email,
+                    options: { emailRedirectTo: redirectUrl }
+                });
+                if (error) throw error;
+                startMemberResendCooldown();
+                memberVerifyStatus.textContent = 'A new verification code has been requested. Check your inbox and spam folder.';
+                memberVerifyStatus.className = 'text-sm text-emerald-700';
+            } catch (error) {
+                memberVerifyButton.disabled = false;
+                memberResendButton.disabled = false;
+                memberResendButton.textContent = 'Resend verification code';
+                memberVerifyStatus.textContent = error?.message || 'The verification code could not be resent. Please try later.';
+                memberVerifyStatus.className = 'text-sm text-rose-700';
+            }
+        });
 
         createDifferentAccountButton.addEventListener('click', async () => {
             if (isSubmitting) return;
@@ -541,17 +724,18 @@ form.addEventListener('submit', async event => {
                     throw new Error('Your passwords do not match.');
                 }
 
-                // The server verifies the approved church code and applies rate limiting.
-                // No email OTP or CAPTCHA challenge is part of this member-joining flow.
-                const { data: signupData, error: signupError } = await client.functions.invoke('member-signup', {
+                // Keep the server-side IP rate limit and approved church-code check.
+                // The Edge Function is now a preflight only; Auth signUp sends the actual
+                // confirmation email and must not use the service-role createUser API.
+                const { data: preflightData, error: preflightError } = await client.functions.invoke('member-signup', {
                     body: { fullName, email, password, joinCode: churchCode }
                 });
 
-                if (signupError) {
-                    let message = 'Account registration could not be completed. Please try again.';
+                if (preflightError) {
+                    let message = 'Account registration could not be validated. Please try again.';
                     try {
-                        if (signupError.context && typeof signupError.context.json === 'function') {
-                            const body = await signupError.context.json();
+                        if (preflightError.context && typeof preflightError.context.json === 'function') {
+                            const body = await preflightError.context.json();
                             if (body?.error) message = body.error;
                         }
                     } catch (_) {
@@ -559,26 +743,60 @@ form.addEventListener('submit', async event => {
                     }
                     throw new Error(message);
                 }
-                if (!signupData?.success) {
-                    throw new Error(signupData?.error || 'Account registration was not successful.');
+                if (!preflightData?.success || preflightData.emailVerificationRequired !== true) {
+                    throw new Error(preflightData?.error || 'Your church membership eligibility could not be confirmed.');
                 }
 
-                // Sign in with the exact account just created, not any earlier browser session.
-                const { data: signinData, error: signinError } = await client.auth.signInWithPassword({
+                const redirectUrl = `${window.location.origin}/join-church.html?verify=1`;
+                const { data: authSignupData, error: authSignupError } = await client.auth.signUp({
                     email,
-                    password
+                    password,
+                    options: {
+                        data: {
+                            full_name: fullName,
+                            display_name: fullName,
+                            account_identity_type: 'member'
+                        },
+                        emailRedirectTo: redirectUrl
+                    }
                 });
-                if (signinError || !signinData?.user || String(signinData.user.email || '').toLowerCase() !== email) {
-                    throw new Error('Your account was created, but automatic sign-in could not be completed. Please sign in with the email address you just registered.');
+
+                if (authSignupError) {
+                    const message = String(authSignupError.message || '').toLowerCase();
+                    if (message.includes('rate limit')) {
+                        throw new Error('Too many verification emails have been requested. Please wait before trying again.');
+                    }
+                    if (message.includes('already registered') || message.includes('already been registered')) {
+                        throw new Error('This email may already have a BelieversMeet account. Please sign in instead.');
+                    }
+                    throw authSignupError;
+                }
+                if (!authSignupData?.user) {
+                    throw new Error('Supabase did not return a member account. Please try again.');
                 }
 
-                const newProfile = await loadOwnProfile(client, signinData.user.id);
-                updateFormForSession(signinData, newProfile);
-                if (newProfile.role !== 'member' || newProfile.church_id) {
-                    throw new Error('The new member account could not be prepared for church joining. Please contact support before trying again.');
+                if (Array.isArray(authSignupData.user.identities) && authSignupData.user.identities.length === 0) {
+                    throw new Error('This email may already have a BelieversMeet account. Please sign in instead.');
                 }
 
-                await joinChurch(client, churchCode);
+                // Do not accept a session for an email that Auth reports as unconfirmed.
+                // This also protects projects that allow unverified email sign-in.
+                const emailAlreadyConfirmed = Boolean(
+                    authSignupData.user.email_confirmed_at || authSignupData.user.confirmed_at
+                );
+                if (emailAlreadyConfirmed) {
+                    if (authSignupData.session) {
+                        await client.auth.signOut({ scope: 'local' });
+                    }
+                    throw new Error('Email confirmation is not enforced by the current Auth settings. Please contact the BelieversMeet administrator before continuing.');
+                }
+                if (authSignupData.session) {
+                    await client.auth.signOut({ scope: 'local' });
+                }
+
+                showMemberEmailVerification(email, churchCode);
+                showSuccess(`We sent a six-digit verification code to ${email}. Verify this address before your church membership is activated. Check your inbox and spam folder.`);
+                return;
             } catch (error) {
                 console.error('Member joining error:', error);
                 showError(error.message || 'Something went wrong. Please try again.');
@@ -694,6 +912,13 @@ form.addEventListener('submit', async event => {
                         submitButton.disabled = true;
                     } else if (profile.church_id) {
                         showSuccess('This account is already linked to a church. Open your church workspace or sign out to create a separate member account.');
+                    } else if (params.get('verify') === '1') {
+                        pageDescription.textContent = 'Your email address has been verified. Enter the approved church join code to finish connecting to your church.';
+                        showSuccess('Your email address is verified. Enter the approved church join code below to complete membership.');
+                        churchCodeInput.focus();
+                    }
+                    if (params.get('verify') === '1') {
+                        window.history.replaceState({}, document.title, 'join-church.html');
                     }
                     return;
                 }

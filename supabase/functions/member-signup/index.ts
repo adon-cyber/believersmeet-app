@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const RATE_LIMIT_SALT = Deno.env.get("MEMBER_SIGNUP_RATE_LIMIT_SALT") ?? "";
+const REFERRAL_SOURCES = new Set(["social_media", "friend_family", "church_or_ministry", "search_engine", "event_conference", "online_advertisement", "website_article", "other", "prefer_not_to_say"]);
 
 const ALLOWED_ORIGINS = new Set<string>([
   "https://believersmeet-app.vercel.app",
@@ -140,6 +141,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const joinCode =
       typeof body.joinCode === "string" ? body.joinCode.trim() : "";
 
+    const referralSource =
+      typeof body.referralSource === "string" ? body.referralSource.trim() : "";
+
+    if (referralSource && !REFERRAL_SOURCES.has(referralSource)) {
+      return jsonResponse(origin, { error: "Choose a valid referral source." }, 400);
+    }
+
     if (fullName.length < 2 || fullName.length > 100) {
       return jsonResponse(
         origin,
@@ -246,33 +254,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    // The approved church join code is the membership security check.
-    // Create the ordinary member account as confirmed so this flow does not require
-    // an email confirmation step. This privileged operation stays server-side.
-    const { data: created, error: createError } =
-      await adminClient.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: fullName,
-        },
-      });
-
-    if (createError || !created.user) {
-      // Do not disclose whether an email address already has an account.
-      console.warn("Member account creation was not completed.");
-      return jsonResponse(
-        origin,
-        {
-          error:
-            "Unable to create this account. If you already have an account, please sign in instead.",
-        },
-        409,
-      );
-    }
-
-    return jsonResponse(origin, { success: true }, 201);
+    // This endpoint is an eligibility preflight only. Do not use the Auth admin
+    // createUser API here: it can mark an address confirmed without proving inbox
+    // ownership. The browser now calls auth.signUp so Supabase sends its confirmation
+    // OTP through the project's configured SMTP provider.
+    return jsonResponse(origin, {
+      success: true,
+      emailVerificationRequired: true,
+    }, 200);
   } catch (error) {
     console.error("Member signup failed:", error);
     return jsonResponse(

@@ -356,47 +356,78 @@
         // Usually headers have a flex container with profile.html link or logout button
         let targetContainer = null;
 
-        // Strategy 1: Look for the right-side icons container (contains profile link or logout button)
-        const logoutBtns = document.querySelectorAll('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
-        for (const btn of logoutBtns) {
-            const container = btn.closest('div');
-            if (container && (container.classList.contains('flex') || container.classList.contains('items-center'))) {
-                targetContainer = container;
-                break;
+        // The shared workspace shell has a stable action container. Prefer it
+        // over legacy header heuristics so the bell cannot be stranded in page content.
+        const sharedWorkspaceNavbar = document.getElementById('navbar');
+        const workspaceNavLoaded = Array.from(document.scripts).some(script => {
+            if (!script.src) return false;
+            try {
+                return new URL(script.src, window.location.href).pathname.endsWith('/js/workspace-nav.js');
+            } catch (_) {
+                return false;
+            }
+        });
+
+        if (sharedWorkspaceNavbar && workspaceNavLoaded) {
+            targetContainer = sharedWorkspaceNavbar.querySelector('.bm-workspace-topbar-actions');
+            if (!targetContainer) {
+                const observer = new MutationObserver(() => {
+                    if (sharedWorkspaceNavbar.querySelector('.bm-workspace-topbar-actions')) {
+                        observer.disconnect();
+                        injectNotificationBellUI();
+                    }
+                });
+                observer.observe(sharedWorkspaceNavbar, { childList: true, subtree: true });
+                setTimeout(() => observer.disconnect(), 15000);
+                return;
             }
         }
 
-        // Fallback to profile links outside navigation dropdowns.
+
         if (!targetContainer) {
-            const profileLinks = document.querySelectorAll('a[href*="profile.html"]');
-            for (const profileLink of profileLinks) {
-                if (profileLink.closest('#all-features-dropdown-menu, .bm-dropdown-menu')) continue;
-                const container = profileLink.closest('div.flex');
-                if (container) {
+            // Strategy 1: Look for the right-side icons container (contains profile link or logout button)
+            const logoutBtns = document.querySelectorAll('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
+            for (const btn of logoutBtns) {
+                const container = btn.closest('div');
+                if (container && (container.classList.contains('flex') || container.classList.contains('items-center'))) {
                     targetContainer = container;
                     break;
                 }
             }
-        }
-        // Strategy 2: Fallback to theme toggles if any exist
-        if (!targetContainer) {
-            const themeToggles = document.querySelectorAll('button[onclick*="toggleTheme"], button[onclick*="window.toggleTheme"]');
-            for (const toggleBtn of themeToggles) {
-                const container = toggleBtn.closest('div');
-                if (container) {
-                    targetContainer = container;
-                    break;
+
+            // Fallback to profile links outside navigation dropdowns.
+            if (!targetContainer) {
+                const profileLinks = document.querySelectorAll('a[href*="profile.html"]');
+                for (const profileLink of profileLinks) {
+                    if (profileLink.closest('#all-features-dropdown-menu, .bm-dropdown-menu')) continue;
+                    const container = profileLink.closest('div.flex');
+                    if (container) {
+                        targetContainer = container;
+                        break;
+                    }
                 }
             }
-        }
-
-        // Strategy 3: Fallback to header flex container right-end
-        if (!targetContainer) {
-            const headerFlex = document.querySelector('header .max-w-7xl, header .container, header div');
-            if (headerFlex) {
-                targetContainer = headerFlex.lastElementChild;
+            // Strategy 2: Fallback to theme toggles if any exist
+            if (!targetContainer) {
+                const themeToggles = document.querySelectorAll('button[onclick*="toggleTheme"], button[onclick*="window.toggleTheme"]');
+                for (const toggleBtn of themeToggles) {
+                    const container = toggleBtn.closest('div');
+                    if (container) {
+                        targetContainer = container;
+                        break;
+                    }
+                }
             }
-        }
+
+            // Strategy 3: Fallback to header flex container right-end
+            if (!targetContainer) {
+                const headerFlex = document.querySelector('header .max-w-7xl, header .container, header div');
+                if (headerFlex) {
+                    targetContainer = headerFlex.lastElementChild;
+                }
+            }
+
+            }
 
         if (!targetContainer) {
             // Feed navigation is rendered asynchronously by js/nav.js.
@@ -449,10 +480,19 @@
             </div>
         `;
 
-        // Insert before logout button if present and a valid child of targetContainer, otherwise append
+        // Keep the bell beside the account controls in the shared shell.
+        const workspaceAnchor = targetContainer.querySelector('.bm-workspace-notification-anchor');
+        const workspaceProfileLink = targetContainer.querySelector('#bm-workspace-profile-link');
+
+        // Insert before a logout control on legacy pages, or before the profile
+        // control in the new workspace shell. Append only when neither exists.
         const logoutBtn = targetContainer.querySelector('button[onclick*="logout"], button[title*="Logout"], button[title*="Log out"], button[aria-label*="Log out"], button[onclick*="auth.signOut"]');
         if (logoutBtn && logoutBtn.parentNode === targetContainer) {
             targetContainer.insertBefore(bellWrapper, logoutBtn);
+        } else if (workspaceAnchor && workspaceAnchor.parentNode === targetContainer) {
+            targetContainer.insertBefore(bellWrapper, workspaceAnchor);
+        } else if (workspaceProfileLink && workspaceProfileLink.parentNode === targetContainer) {
+            targetContainer.insertBefore(bellWrapper, workspaceProfileLink);
         } else {
             targetContainer.appendChild(bellWrapper);
         }
@@ -845,36 +885,16 @@
      * Global Trigger Function: sendNotification
      * Inserts a new row into the notifications table.
      */
-    window.sendNotification = async function(targetUserId, title, message) {
-        let client = window.sbClient || sbClient;
-        if (!client) {
-            console.error('Supabase client not initialized for sendNotification');
-            return { success: false, error: 'Supabase client not initialized' };
-        }
-
-        try {
-            const { data, error } = await client
-                .from('notifications')
-                .insert([
-                    {
-                        user_id: targetUserId,
-                        title: title,
-                        message: message,
-                        is_read: false
-                    }
-                ])
-                .select();
-
-            if (error) {
-                console.error('Failed to send notification:', error);
-                return { success: false, error };
-            }
-
-            return { success: true, data };
-        } catch (err) {
-            console.error('Exception in sendNotification:', err);
-            return { success: false, error: err };
-        }
+    /**
+     * Legacy client-side notification creation is intentionally disabled.
+     * Browsers must not choose arbitrary notification recipients or insert
+     * into public.notifications. Trusted database events create message notices;
+     * other system notices must use narrowly scoped server-side workflows.
+     */
+    window.sendNotification = async function() {
+        const error = 'Direct client-side notification creation is disabled.';
+        console.warn(error);
+        return { success: false, error };
     };
 
     function formatTimeAgo(dateString) {

@@ -561,21 +561,28 @@ async function loadAnnouncements() {
     const container = document.getElementById('announcements-container');
     if (!container) return;
 
-    if (!currentUserProfile || !currentUserProfile.church_id) {
-        container.innerHTML = '<p class="text-gray-500 text-xs">Account pending assignment...</p>';
+    if (!currentUserProfile) {
+        container.innerHTML = '<p class="text-gray-500 text-xs">Sign in to view announcements.</p>';
         return;
     }
 
     try {
-        const [churchResult, platformResult] = await Promise.all([
-            window.sbClient.from('announcements').select('*')
+        // Platform announcements are independent of church membership. Keep the
+        // church-bulletin query optional so Super Admin and other active accounts
+        // without a church_id can still receive platform broadcasts. RLS decides
+        // whether this user belongs to the selected audience.
+        const churchQuery = currentUserProfile.church_id
+            ? window.sbClient.from('announcements').select('*')
                 .eq('church_id', currentUserProfile.church_id)
                 .order('pinned', { ascending: false })
-                .order('created_at', { ascending: false }),
-            window.sbClient.from('announcements').select('*')
-                .is('church_id', null)
                 .order('created_at', { ascending: false })
-        ]);
+            : Promise.resolve({ data: [], error: null });
+
+        const platformQuery = window.sbClient.from('announcements').select('*')
+            .is('church_id', null)
+            .order('created_at', { ascending: false });
+
+        const [churchResult, platformResult] = await Promise.all([churchQuery, platformQuery]);
 
         if (churchResult.error) throw churchResult.error;
         if (platformResult.error) {

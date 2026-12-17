@@ -1,0 +1,83 @@
+name: BelieversMeet Chat Profile Super Admin Integration
+
+on:
+  push:
+    branches:
+      - 'preview/chat-profile-superadmin-integration-20261216'
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - 'chat.html'
+      - 'join-church.html'
+      - 'register-church.html'
+      - 'supabase/migrations/20261216101942_require_recent_email_otp_for_church_applications.sql'
+      - 'tests/church-admin-email-verification.static.test.cjs'
+      - 'supabase/functions/member-signup/index.ts'
+      - 'tests/auth-registration-and-two-session.static.test.cjs'
+      - 'docs/member-email-verification-no-domain.md'
+      - 'group-chat.html'
+      - 'profile.html'
+      - 'settings.html'
+      - 'church-status.html'
+      - 'super-admin.html'
+      - 'js/voice-message-recorder.js'
+      - 'js/super-admin.js'
+      - 'js/workspace-nav.js'
+      - 'js/feed.js'
+      - 'css/chat-messaging.css'
+      - 'css/voice-messages.css'
+      - 'css/super-admin-console.css'
+      - 'css/admin-accounting-design-v2.css'
+      - 'css/operations-suite-visual-v3.css'
+      - 'admin.html'
+      - 'accounting.html'
+      - 'js/accounting-admin-ui.js'
+      - 'js/accounting-budgets.js'
+      - 'tests/finance-admin-redesign.static.test.cjs'
+      - 'supabase/migrations/20261212*.sql'
+      - 'tests/profile-settings-friend-requests.static.test.cjs'
+      - 'tests/super-admin-workspace-ui.static.test.cjs'
+      - 'tests/chat-profile-superadmin-integration.static.test.cjs'
+      - '.github/workflows/chat-profile-superadmin-integration.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chat-profile-superadmin-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration-static:
+    name: Chat, Profile and Super Admin regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check changed JavaScript syntax
+        run: |
+          node --check js/voice-message-recorder.js
+          node --check js/super-admin.js
+          node --check js/workspace-nav.js
+
+      - name: Run focused integration regression tests
+        run: |
+          node --test \
+            tests/profile-settings-friend-requests.static.test.cjs \
+            tests/super-admin-workspace-ui.static.test.cjs \
+            tests/chat-profile-superadmin-integration.static.test.cjs \
+            tests/finance-admin-redesign.static.test.cjs \
+            tests/admin-workspace-ui.static.test.cjs \
+            tests/admin-events-accounting-visual.static.test.cjs \
+            tests/accounting-management-ui.static.test.cjs \
+            tests/auth-registration-and-two-session.static.test.cjs \
+            tests/church-approval-channel.static.test.cjs \
+            tests/church-admin-email-verification.static.test.cjs

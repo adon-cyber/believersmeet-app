@@ -49,11 +49,9 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
 }
 
 .bm-workspace-brand-area,
-.bm-workspace-topbar-actions,
-.bm-workspace-shortcuts { display: flex; align-items: center; }
+.bm-workspace-topbar-actions { display: flex; align-items: center; }
 .bm-workspace-brand-area { gap: 14px; min-width: 250px; }
 .bm-workspace-topbar-actions { gap: 12px; min-width: 250px; justify-content: flex-end; }
-.bm-workspace-shortcuts { justify-content: center; flex: 1 1 auto; gap: clamp(10px, 3vw, 34px); }
 
 .bm-workspace-brand {
     display: inline-flex;
@@ -74,8 +72,7 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
 .bm-workspace-logo-fallback.is-visible { display: inline-flex; }
 .bm-workspace-brand-mark img.bm-logo-image-failed { display: none !important; }
 
-.bm-workspace-icon-button,
-.bm-workspace-shortcut {
+.bm-workspace-icon-button {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -92,8 +89,7 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
     cursor: pointer;
     transition: color 150ms ease, background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
-.bm-workspace-icon-button:hover,
-.bm-workspace-shortcut:hover {
+.bm-workspace-icon-button:hover {
     color: var(--bm-workspace-primary) !important;
     background: #eff6ff;
     border-color: #bfdbfe;
@@ -101,17 +97,14 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
     transform: translateY(-1px);
 }
 .bm-workspace-icon-button:focus-visible,
-.bm-workspace-shortcut:focus-visible,
 .bm-workspace-menu-toggle:focus-visible,
 .bm-workspace-link:focus-visible {
     outline: 3px solid #fbbf24;
     outline-offset: 2px;
 }
-.bm-workspace-icon-button i,
-.bm-workspace-shortcut i { font-size: 1.05rem; }
+.bm-workspace-icon-button i { font-size: 1.05rem; }
 .bm-workspace-menu-toggle { width: 42px; height: 42px; color: #fff !important; background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22); }
 .bm-workspace-menu-toggle:hover { color: #1e3a8a !important; background: #fff; border-color: #fff; }
-.bm-workspace-shortcut.is-active { color: #1e3a8a !important; background: #dbeafe; border-color: #bfdbfe; }
 .bm-workspace-avatar-link {
     display: inline-flex;
     align-items: center;
@@ -130,44 +123,6 @@ body.bm-workspace-shell *::after { box-sizing: border-box; }
 .bm-workspace-avatar-link img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .bm-workspace-avatar-link:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
 .bm-workspace-notification-anchor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-.bm-workspace-app-launcher-wrap { position: relative; }
-.bm-workspace-app-launcher {
-    position: absolute;
-    z-index: 1400;
-    top: calc(100% + 12px);
-    right: 0;
-    width: min(360px, calc(100vw - 24px));
-    max-height: min(70vh, 560px);
-    overflow: auto;
-    padding: 16px;
-    border: 1px solid var(--bm-workspace-border);
-    border-radius: 16px;
-    color: #1f2937;
-    background: #fff;
-    box-shadow: 0 18px 42px rgba(15, 23, 42, .22);
-}
-.bm-workspace-app-launcher[hidden] { display: none !important; }
-.bm-workspace-app-launcher-heading { margin: 0 0 12px; color: #374151; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.bm-workspace-app-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.bm-workspace-app-grid a {
-    display: flex;
-    min-height: 82px;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 6px;
-    border-radius: 12px;
-    color: #374151 !important;
-    font-size: .74rem;
-    font-weight: 600;
-    line-height: 1.25;
-    text-align: center;
-    text-decoration: none !important;
-}
-.bm-workspace-app-grid a i { color: var(--bm-workspace-primary); font-size: 1.2rem; }
-.bm-workspace-app-grid a:hover { color: var(--bm-workspace-primary-dark) !important; background: #eef2ff; }
 
 .bm-workspace-sidebar {
     position: fixed;
@@ -321,7 +276,6 @@ body.bm-workspace-shell #bm-chat-main #left-sidebar { width: 34%; max-width: 360
     .bm-workspace-brand { gap: 7px; font-size: 1.12rem; }
     .bm-workspace-brand-mark { width: 31px; height: 31px; flex-basis: 31px; }
     .bm-workspace-icon-button, .bm-workspace-avatar-link { width: 38px; height: 38px; flex-basis: 38px; }
-    .bm-workspace-shortcuts { display: none; }
     .bm-workspace-topbar-actions { min-width: 0; gap: 6px; }
     .bm-workspace-topbar-actions #notification-bell-btn { width: 38px; height: 38px; }
     .bm-workspace-sidebar {

@@ -1,9 +1,94 @@
 # BelieversMeet Release Readiness Register
 
-**Snapshot date:** 9 December 2026 (Africa/Kampala)  
+## 0. Current Staging security, product and deployment update — 16 December 2026 (refreshed after integrated Preview)
+
+This section supersedes older status statements below wherever they differ. It separates repository source, applied Staging objects, READY Preview source and unfinished manual acceptance.
+
+| Control | Verified state |
+|---|---|
+| Staging project | BelieversMeet-Staging: `namosoubpvwbspuczzqj` |
+| Member signup Edge Function | Version **13** deployed; preflight-only, no Auth user creation or `email_confirm: true` |
+| Member OTP browser UI | OTP-first source is in PR #46 integrated candidate. Exact-source Preview `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` is READY at SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`; real inbox/browser acceptance remains open |
+| Church Admin OTP server guard | Migrations `20261216101942` and `20261216170039` are applied to BelieversMeet-Staging. Live SQL verification confirms RLS enabled, zero policies/direct API-role table grants, service-role-only issuer EXECUTE and no direct API-role execution of the private guard. Disposable PostgreSQL 17 runtime suite passed; live browser/inbox acceptance remains open |
+| Church Admin OTP browser UI | PR #46 resets prior-session OTP state and invokes the deployed challenge Edge Function before signup/sign-in/resend. Exact-head Preview is READY; actual inbox/browser acceptance remains open |
+| Church Admin challenge Edge Function | `church-registration-otp-challenge` deployed to BelieversMeet-Staging, ACTIVE version 1, `verify_jwt = false`; browser/inbox acceptance remains open |\n| Email templates | Confirm sign-up OTP template and custom SMTP are reported configured; existing-account **Magic link or OTP** template still needs final confirmation and real send test |
+| PR #46 | Open, draft, unmerged; target `staging` |
+| PR #46 current integrated head | `1a916f6d61698e6ecd9d281e96d2013b91035fa6` (Chat/Profile/Super Admin, registration-bound OTP and selected Pesapal integration; open/draft, unmerged) |
+| Latest Church Admin OTP application-code state | Migration `20261216170039` applied to BelieversMeet-Staging; `church-registration-otp-challenge` ACTIVE v1; table privacy and issuer privileges verified live. Exact-head PostgreSQL 17 runtime CI passed on PR #46 SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6` |
+| Latest READY Preview for PR #46 branch | Deployment `dpl_G5t1hp4buXighFuHGfdsghSKHdGC` — `https://believersmeet-c7et8ntyr-adoniakasango-3522s-projects.vercel.app`, exact SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`; stable branch Preview alias now resolves to this deployment with the branch-scoped Pesapal callback/IPN and Preview event-ticket flags |
+| PR #46 exact-head deployment | READY: `dpl_G5t1hp4buXighFuHGfdsghSKHdGC`. The deployment is a normal Preview (target null) and uses the branch's stable Preview alias. The general Staging alias remains unchanged and is not the canonical candidate yet |
+| PR #46 CI | On exact integrated SHA `1a916f6d61698e6ecd9d281e96d2013b91035fa6`, all three PR workflows passed: `Chat, Profile and Super Admin regression checks`, `javascript-syntax` (including `node --test tests/*.test.cjs`), and `church-registration-otp-runtime` using PostgreSQL 17 |
+| Pesapal integration source acceptance | Selected donation idempotency, donation/event-ticket checkout timeouts, status handling and capability gate are now included in PR #46. Separate hardening ref run #967 previously passed **304/304** tests; the integrated PR #46 exact-head suite also passed. Full browser/Sandbox payment lifecycle remains open. |
+| PR #40 Preview | READY Preview exists at https://believersmeet-d7m0zxfi1-adoniakasango-3522s-projects.vercel.app for older commit `d297f91c9378b03e0c4796a7611aa10ff8e5b05e`; later donation-verification/settings timeout changes are not deployed there |
+| PR #36 Accounting source/database audit | Staging role/RLS/grants and workflow definitions checked read-only; run #968: **383 passed, 0 failed, 0 skipped** |
+| PR #36 browser Preview | Its `work/*` deployment is CANCELED by the Vercel Ignored Build Step; no Accountant or Financial Viewer Staging test assignment exists |
+| Chat/Profile/Super Admin Staging migrations | All **19** migration versions in the current PR #46 chat/profile/governance list are present in the Staging ledger |
+| Chat Storage | `chat-voice-messages` and `chat-attachments` buckets exist and are private; 8 MiB voice and 15 MiB attachment limits, with authenticated participant/group-scoped Storage policies |
+| General Staging alias | Still unchanged; it resolves to older source SHA `f5731ad958f23727101d179f632b23f75ecd0eff`. The integrated PR #46 Preview is separate and not yet the general Staging release |
+| Vercel capacity | Fresh exact-SHA deployment requests are accepted; the integrated PR #46 Preview is READY |
+| Production | No Production database, Auth, Edge Function, Vercel deployment, environment variable or user-data changes were made |
+
+### Current workstream acceptance status
+
+**P0.1 — Identity and email verification**
+- Member Edge Function v13 is deployed to Staging and remains preflight-only; it does not create Auth users or auto-confirm email.
+- Migration `20261216101942` is applied. The live Auth trigger creates a basic profile with null `church_id`; church attachment occurs later through `submit_church_application`.
+- PR #46 adds a server-issued Church Admin registration challenge. The browser calls `church-registration-otp-challenge` before signup, existing-account OTP sign-in and resend. The Edge Function is restricted to Staging/Preview origins, HMACs the Cloudflare client IP and uses server credentials only.
+- Migration `20261216170039_bind_church_application_otp_to_registration_challenge.sql` creates a private, expiring, single-use challenge; rate-limits issuance; and requires a signed JWT OTP timestamp at/after challenge issuance before both submit/resubmit RPCs. The challenge is locked and consumed atomically. Challenge time is aligned to whole-second JWT timestamp precision.
+- PostgreSQL 17 runtime CI passed on source commit `e16d100a94d8a15001d9af0c704f26256fe58b1d`: prior OTP rejected; valid current OTP accepted and consumed; replay rejected; wrong-email challenge rejected; expiry and per-email/per-IP rate limits enforced; private-table privileges and service-role-only issuer grants verified.
+- The migration and Edge Function are now applied/deployed to BelieversMeet-Staging. No Production Auth/schema/function changes were made. Real inbox and browser acceptance remain outstanding.
+- Source commit CI also passed #194 (**82/82** focused tests) and #1029 (**290/290** repository-wide checks). A later review-only origin allowlist restriction and workflow trigger update require exact-head checks before auto-deployment.
+- Still open: both Auth email templates and real email/logo delivery; clean/already-authenticated browser cases, including prior-session OTP, wrong/expired/resend/replay rejection. The migration and Edge Function have been applied only to BelieversMeet-Staging; Production is untouched.
+
+**P0.2 — Pesapal, Giving and payment integrity**
+- Donation checkout idempotency migration `20261215094919` is recorded as applied to Staging; it was not replayed.
+- The integrated PR #46 source includes bounded Pesapal requests to donation checkout, donation verification, merchant settings, event-ticket checkout and shared IPN. The timer remains active through response-body reading. Pending/invalid states and ambiguous post-submission idempotency semantics are preserved. Branch-scoped Preview IPN/donation/event callback URLs and Preview event-ticket flags are configured for the integrated PR #46 alias.
+- CI run #967 passed 304 tests. The READY Preview for this workstream is behind the code/test head, so later donation verification and merchant-settings timeout changes have no matching deployment yet.
+- Still open: authorised Pesapal Sandbox lifecycle acceptance for pending, completed, failed, reversed, duplicate IPN, timeout/retry and invalid/review cases. The integrated Preview is READY, but browser fetch via the available inspection channel was not available. No real charge was made.
+
+**P0.3 — Accounting and Budgeting role acceptance**
+- Staging contains six roles with expected permission counts: Finance Administrator 45, Accountant 24, Treasurer 23, Budget Manager 10, Financial Approver 22, Financial Viewer 15.
+- All ten reviewed role/Accounting tables have RLS enabled. Authenticated has direct SELECT only; anon has no table privileges. Assignment/approval paths use guarded RPCs. Budget creator/submitter maker-checker guard, independent journal and reconciliation approvals, and period-end controls were confirmed from live definitions.
+- Staging has six assignment rows (five active, one revoked), but no Accountant or Financial Viewer test assignment. CI run #968 passed 383 tests.
+- Still open: approved disposable role identities and six-role desktop/mobile browser matrix, including Church Admin role assignment/revocation, cross-church isolation, role refresh and period-end cases.
+
+**P0.4 — Super Admin and shared workspace navigation**
+- Ordinary authenticated workspaces retain the shared expandable sidebar. Super Admin uses its own dedicated top navigation: Dashboard, Administration dropdown and Logout. The Administration dropdown provides Billing, Church Approvals, Platform Users & Roles, Announcements & Broadcasts, Terms & Violation Reports, Moderation Register, Growth & Referral Insights and Audit History.
+- The generic member workspace navigation loader must not be injected into `super-admin.html`; server-side Super Admin allowlist checks remain authoritative.
+- Still open: verify Super Admin/non-Super-Admin access, each governance panel, and desktop/mobile behaviour on a current READY Preview.
+
+**Admin, Accounting and Budgeting visual redesign**
+- PR #46 uses the Ocean Teal / Sea-Glass / Amber design system: deep blue-teal navigation, light sea-glass canvas, white workspace cards, amber accents, readable forms/tables, keyboard focus states and reduced-motion treatment.
+- The redesign is page-scoped to Admin and Accounting; the Budgeting workspace is restyled within Accounting. It does not change accounting calculations, permission checks or posting behaviour.
+- Automated visual regression tests pass. Still open: browser review of Admin, Accounting and Budgeting at desktop/mobile sizes.
+
+**P0.5 — Chat, identity and collaboration**
+- All 19 relevant chat/profile/governance migration versions listed in the PR #46 source are in the Staging migration ledger.
+- Direct and group chat code includes voice messages (up to 120 seconds; 8 MiB voice files), attachments (up to 15 MiB), replies/quoted context, sender identity and cross-church profile connection flows. A UI refresh failure after a successful insert does not delete the saved message object.
+- Staging voice and attachment buckets are private, have the size/MIME restrictions above and have authenticated participant/group-scoped upload/read/delete policies. Message, connection and notification tables inspected have RLS enabled.
+- Still open: two-account browser validation for direct/group voice recording and playback, file upload/download, replies, profile identity, friend-request accept/reject, retry/network failure and mobile layout.
+
+**P0.6 — Events, invited churches and volunteers**
+- PR #38 current source head `9b7ca97f6894dc8db52ae3b2e11662ddbd664f5c` passed full CI run #970: **324 tests passed, 0 failed, 0 skipped**. The earlier full suite run #876 (317/317) belongs to Preview commit `24cebd3e3a5f4297ae801dd0b0450c9f54077440`, not the current PR head.
+- READY visual/page-load Preview: `https://believersmeet-482azhd08-adoniakasango-3522s-projects.vercel.app`, commit `24cebd3e3a5f4297ae801dd0b0450c9f54077440`. The current `work/church-invitations-volunteer-20261215` deployment is CANCELED by the Vercel Ignore Build Step. A separate `preview/event-invitations-volunteer-acceptance-20261216` ref was created from current PR #38 source for CI; Vercel has no READY deployment for it under the daily build-rate-limit.
+- Read-only Staging ledger inspection found no row for prerequisite volunteer migration `20261106190000_secure_volunteer_roster_access` or candidate migrations `20261215114500_volunteer_atomic_signup_capacity_and_shift_timing`, `20261215150000_event_church_invitation_acceptance_workflow`, and `20261215153000_church_timezone_for_serving_schedule`.
+- Staging does not contain `event_church_invitations`, `event_church_invitation_activity`, `church_timezone_audit`, `churches.timezone_name` or the new invitation/timezone/atomic-capacity RPCs. The live two-argument `invite_church_to_event(uuid, uuid)` remains SECURITY DEFINER with an empty search path and authenticated-only execution, but immediately appends to `events.invited_church_ids`; the pending/acceptance inbox is not live.
+- Legacy volunteer roster and signup policies remain in Staging. They permit direct own-signup INSERTs, and the current `church_volunteer_roster` view is not yet filtered by event visibility. The candidate migrations remove those permissive paths and use atomic signup/cancellation RPCs with event-scoped visibility.
+- Read-only data-impact preflight: 4 events contain 6 legacy invited-church entries; no duplicate event/church pairs, self-invites, orphan IDs or non-approved target churches were found. Three volunteer slots have three signup rows; none is event-linked, and there are no missing-slot, inactive-slot or capacity anomalies.
+- Timezone backfill preflight: two of three churches have one valid `Africa/Kampala` entry in `accounting_settings`; one church has no valid saved timezone. Leave its timezone unset and require its Church Admin to choose an IANA timezone before creating timed shifts.
+- Proposed dependency order for a reviewed rollout: `20261106190000_secure_volunteer_roster_access` → `20261215114500_volunteer_atomic_signup_capacity_and_shift_timing` → `20261215150000_event_church_invitation_acceptance_workflow` → `20261215153000_church_timezone_for_serving_schedule`. This sequence is a review plan only, not an instruction to run or replay them.
+- Read-only data impact preflight: 4 events contain 6 legacy invited-church entries, with no duplicate event/church pairs, self-invites, orphan IDs or non-approved targets. Three volunteer slots have three signup rows; none is event-linked, and no missing-slot, inactive-slot or capacity anomaly was found.
+- Do not test the new invitation acceptance or atomic-capacity write workflows against shared Staging, and do not apply candidate migrations until the full dependency order, verified backup, legacy-array backfill, exact grants/RLS, rollback/recovery and explicit rollout approval are complete.
+### Immediate release gates
+- Do not use the older PR #46 READY Preview to accept the newer Church Admin OTP source. It predates the OTP registration change; obtain a new READY Preview for the exact current application-code SHA before browser acceptance.
+- Obtain a fresh Preview after the Vercel daily deployment API limit resets; do not pay to bypass the limit or change deployment filters merely to force a build. The general Staging alias currently points to older source and is not evidence for PR #46.
+- Complete the actual inbox/OTP, payment Sandbox, six-role Accounting, Super Admin, chat media/replies, events/invited-church and volunteer browser cases.
+- Keep all review PRs draft/unmerged until their stated acceptance gates pass. Production remains out of scope and untouched.
+
+**Snapshot date:** 16 December 2026 (Africa/Kampala); original audit sections below retain their historical 9 December context  
 **Repository:** adon-cyber/believersmeet-app  
 **Release path:** staging → controlled Production review  
-**Status:** Staging source consolidated; controlled browser acceptance and release prerequisites remain. **Not approved for Production promotion.**
+**Status:** Staging source and security updates continue on PR #46; exact-SHA Preview and browser acceptance remain outstanding. **Not approved for Production promotion.**
 
 > This register is the current source of truth for release state. It distinguishes source code, applied database migrations, Vercel deployments, external configuration, manual acceptance and Production readiness. Earlier review sections are historical unless repeated here.
 

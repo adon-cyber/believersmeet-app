@@ -550,6 +550,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     let currencyCatalogueReady = false;
     let currencyCataloguePromise = null;
     let savedDraft = null;
+    let churchEmailOtpVerifiedAt = 0;
+    let churchEmailOtpMode = 'signup';
+    const CHURCH_EMAIL_OTP_FRESH_MS = 10 * 60 * 1000;
 
     const $ = (id) => document.getElementById(id);
     const urlParams = new URLSearchParams(window.location.search);
@@ -639,6 +642,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             version: 1,
             savedAt: Date.now(),
             verificationPending: Boolean(verificationPending),
+            verificationMode: verificationPending ? churchEmailOtpMode : null,
             adminEmail: ($('pastor-email').value || currentUser?.email || '').trim().toLowerCase(),
             churchName: $('church-name').value.trim(),
             churchLocation: $('church-location').value.trim(),
@@ -851,19 +855,73 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         }
     }
 
-    function showEmailVerification(email) {
+    async function issueChurchRegistrationOtpChallenge(client, email) {
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+            throw new Error('A valid email address is required before requesting verification.');
+        }
+
+        const { data, error } = await client.functions.invoke('church-registration-otp-challenge', {
+            body: { email: normalizedEmail }
+        });
+        if (error) {
+            const status = Number(error?.context?.status || error?.status || 0);
+            if (status === 429) {
+                throw new Error('A verification code was requested recently. Please wait before requesting another code.');
+            }
+            throw new Error('Email verification could not be prepared securely. Please try again.');
+        }
+        if (data?.success !== true) {
+            throw new Error('Email verification could not be prepared securely. Please try again.');
+        }
+    }
+
+    async function requestChurchApplicationOtp(client, email, options = {}) {
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            throw new Error('A valid email address is required before requesting verification.');
+        }
+        churchEmailOtpMode = 'signin';
+        if (!saveDraft(true)) {
+            throw new Error('We could not safely save your church application details. Enable browser storage and try again.');
+        }
+        if (options.challengeAlreadyIssued !== true) {
+            await issueChurchRegistrationOtpChallenge(client, normalizedEmail);
+        }
+        const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
+        const { error } = await client.auth.signInWithOtp({
+            email: normalizedEmail,
+            options: {
+                shouldCreateUser: false,
+                emailRedirectTo: redirectUrl
+            }
+        });
+        if (error) {
+            const message = String(error.message || '').toLowerCase();
+            if (message.includes('rate limit')) {
+                throw new Error('Too many verification emails have been requested. Please wait before trying again.');
+            }
+            throw error;
+        }
+        showEmailVerification(normalizedEmail, 'signin');
+    }
+
+    function showEmailVerification(email, mode = 'signup') {
         $('step-1-container').classList.add('hidden');
         $('step-2-container').classList.add('hidden');
         $('success-screen').classList.remove('hidden');
+        churchEmailOtpMode = mode === 'signin' ? 'signin' : 'signup';
         $('page-title').textContent = 'Verify Your Email';
-        $('page-subtitle').textContent = 'Verify your email once. Your completed church application will then be sent automatically for Super Admin review.';
+        $('page-subtitle').textContent = 'Verify control of the applicant email before the Church Admin application can be submitted.';
         const successHeading = $('success-screen')?.querySelector('h3');
         if (successHeading) successHeading.textContent = 'Check Your Email to Continue';
         const message = $('success-screen')?.querySelector('p');
         if (message) {
             message.textContent = email
-                ? `We sent a six-digit verification code to ${email}. Open the email, follow its BelieversMeet button to this page, and enter the code below. After verification, your saved church application will be submitted automatically for Super Admin review. Passwords and file bytes are never stored in the browser draft.`
-                : 'Open the BelieversMeet verification page from your email, enter the email address you registered with and the six-digit code in that message. If you are using another device, you may need to re-enter your church details after verification.';
+                ? (churchEmailOtpMode === 'signin'
+                    ? `We sent a fresh six-digit sign-in code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will return you to your saved church application after verification.`
+                    : `We sent a six-digit signup verification code to ${email}. Enter it below to prove you can access this mailbox. BelieversMeet will submit your saved church application only after verification.`)
+                : 'Enter the email address used for the saved church application and the six-digit code from that message.';
         }
         // These are class selectors inside the success screen, not element IDs.
         $('success-screen')?.querySelector('.bg-amber-50')?.classList.add('hidden');
@@ -876,7 +934,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         if (!loginLink) return;
 
         loginLink.href = 'login.html?resumeChurchRegistration=1';
-        loginLink.textContent = 'Already verified? Sign in to continue';
+        loginLink.textContent = churchEmailOtpMode === 'signin' ? 'Return to sign in' : 'Already verified? Sign in to continue';
         const actionsHost = loginLink.parentElement;
 
         let panel = $('church-email-verification-panel');
@@ -952,6 +1010,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     savedDraft = verifiedDraft;
                     restoreDraft(verifiedDraft);
                     currentUser = data.user;
+                    churchEmailOtpVerifiedAt = Date.now();
                     setCredentialsForSignedInUser(data.user);
 
                     // The initial submit was paused while the OTP was pending; release
@@ -1062,13 +1121,22 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     resendStatus.textContent = '';
                     try {
                         const client = await waitForSupabase();
+                        await issueChurchRegistrationOtpChallenge(client, verifyEmail);
                         const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
-                        const { error } = await client.auth.resend({
-                            type: 'signup',
-                            email: verifyEmail,
-                            options: { emailRedirectTo: redirectUrl }
-                        });
-                        if (error) throw error;
+                        if (churchEmailOtpMode === 'signin') {
+                            const { error } = await client.auth.signInWithOtp({
+                                email: verifyEmail,
+                                options: { shouldCreateUser: false, emailRedirectTo: redirectUrl }
+                            });
+                            if (error) throw error;
+                        } else {
+                            const { error } = await client.auth.resend({
+                                type: 'signup',
+                                email: verifyEmail,
+                                options: { emailRedirectTo: redirectUrl }
+                            });
+                            if (error) throw error;
+                        }
                         startCooldown(verifyEmail);
                         resendStatus.textContent = 'A new code has been requested. Check your inbox and spam folder.';
                         resendStatus.className = 'mt-2 text-xs text-emerald-300';
@@ -1275,6 +1343,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     clearedOrphanedSession = orphanedUserSession;
                 } else {
                     currentUser = userResult?.user || sessionData.session.user || null;
+                    // Require a fresh OTP challenge for this registration attempt. A recent login OTP is not reused.
+                    churchEmailOtpVerifiedAt = 0;
                 }
             }
             savedDraft = readDraft();
@@ -1288,6 +1358,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
                 if (savedDraft && savedDraft.adminEmail && !sameEmail(savedDraft.adminEmail, currentUser.email)) {
                     showNotice(`A saved registration draft belongs to ${savedDraft.adminEmail}. Sign in with that email to resume it. This signed-in account will not use that draft.`);
+                } else if (savedDraft?.verificationPending && !churchEmailOtpVerifiedAt) {
+                    restoreDraft(savedDraft);
+                    showEmailVerification(savedDraft.adminEmail || currentUser.email || '', savedDraft.verificationMode || 'signin');
+                    return;
                 } else if (savedDraft) {
                     restoreDraft(savedDraft);
                     savedDraft.verificationPending = false;
@@ -1323,12 +1397,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             } else if (savedDraft) {
                 restoreDraft(savedDraft);
                 if (savedDraft.verificationPending) {
-                    showEmailVerification(savedDraft.adminEmail || '');
+                    showEmailVerification(savedDraft.adminEmail || '', savedDraft.verificationMode || 'signup');
                 } else {
                     showNotice('A saved registration draft was restored. Sign in after verifying your account, or continue with the administrator account details below.');
                 }
             } else if (urlParams.get('verify') === '1') {
-                showEmailVerification('');
+                showEmailVerification('', 'signup');
             }
 
             const draftBelongsToCurrentUser = !currentUser || sameEmail(savedDraft?.adminEmail, currentUser.email);
@@ -1519,6 +1593,8 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (!saveDraft(true)) {
                     throw new Error('We could not safely save your church details for the email-verification step. Enable site storage in your browser and try again. No account was created.');
                 }
+                // The challenge must exist before Supabase issues its signup OTP.
+                await issueChurchRegistrationOtpChallenge(client, email);
                 const redirectUrl = `${window.location.origin}/register-church.html?verify=1`;
                 const { data, error } = await client.auth.signUp({
                     email,
@@ -1535,7 +1611,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 if (error) {
                     const message = String(error.message || '').toLowerCase();
                     if (message.includes('rate limit')) throw new Error('Too many sign-up attempts. Please wait a few minutes before trying again. Your church details are saved.');
-                    if (message.includes('already registered') || message.includes('already been registered')) throw new Error('An account may already exist for this email. Sign in with that email to resume the saved church application.');
+                    if (message.includes('already registered') || message.includes('already been registered')) {
+                        await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
+                        return;
+                    }
                     throw error;
                 }
                 if (!data?.user) throw new Error('Supabase did not return an administrator account. Please try again.');
@@ -1545,19 +1624,26 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 // this email already belongs to an Auth account; never continue as
                 // if a second account had been created.
                 if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-                    saveDraft(true);
-                    showExistingAccount(email);
+                    await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
                     return;
                 }
 
                 currentUser = data.user;
                 session = data.session;
                 if (!session) {
-                    showEmailVerification(email);
+                    churchEmailOtpVerifiedAt = 0;
+                    churchEmailOtpMode = 'signup';
+                    showEmailVerification(email, 'signup');
                     return;
                 }
-                saveDraft(false);
-                setCredentialsForSignedInUser(currentUser);
+
+                // Fail closed if Confirm Email unexpectedly returns a session.
+                // Discard it and ask for a fresh email OTP through passwordless sign-in.
+                await client.auth.signOut({ scope: 'local' });
+                currentUser = null;
+                session = null;
+                await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true });
+                return;
             }
 
             if (!session) {
@@ -1569,6 +1655,11 @@ body > footer .text-gray-500 { color: #8494ad !important; }
             }
 
             currentUser = session.user;
+            if (!churchEmailOtpVerifiedAt || Date.now() - churchEmailOtpVerifiedAt > CHURCH_EMAIL_OTP_FRESH_MS) {
+                const applicantEmail = String(session.user.email || currentUser?.email || '').trim().toLowerCase();
+                await requestChurchApplicationOtp(client, applicantEmail);
+                return;
+            }
             const profile = await waitForProfile(client, currentUser.id);
             currentProfile = profile;
             if (profile.role !== 'member' || profile.status !== 'active' || profile.is_blocked || profile.is_admin) {
@@ -1622,7 +1713,12 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                 p_billing_currency: church.currency,
                 p_admin_phone: $('pastor-phone').value.trim()
             });
-            if (applicationError) throw applicationError;
+            if (applicationError) {
+                if (/fresh six-digit email verification code|verify your email address/i.test(String(applicationError.message || ''))) {
+                    churchEmailOtpVerifiedAt = 0;
+                }
+                throw applicationError;
+            }
 
             const result = Array.isArray(applicationData) ? applicationData[0] : applicationData;
             if (!result?.church_id) {

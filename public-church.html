@@ -39,19 +39,21 @@
 
     <!-- Navigation Header -->
     <header class="bg-blue-600 border-b border-blue-700 shadow-md sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 flex flex-wrap items-center justify-between gap-2 py-2">
+            <a href="index.html" class="flex items-center space-x-3 min-w-0" aria-label="BelieversMeet home">
                 <img id="church-logo" src="images/BELIEVERS.LOGO.png" alt="Church Logo" class="w-10 h-10 rounded-full object-cover border border-blue-400">
-                <span id="header-church-name" class="text-lg font-bold text-white">BelieversMeet Church</span>
-            </div>
-            <div class="flex items-center space-x-3">
-                <a href="#showcase-section" class="text-white hover:text-blue-100 text-sm font-semibold hidden sm:inline-block">
+                <span id="header-church-name" class="text-lg font-bold text-white truncate">BelieversMeet Church</span>
+            </a>
+            <nav class="flex w-full items-center justify-end gap-2 sm:w-auto sm:gap-3" aria-label="Public Church navigation">
+                <a href="index.html" class="text-white hover:text-blue-100 text-xs sm:text-sm font-semibold">Home</a>
+                <a href="system-flow.html" class="text-white hover:text-blue-100 text-xs sm:text-sm font-semibold">How It Works</a>
+                <a href="#showcase-section" class="text-white hover:text-blue-100 text-xs sm:text-sm font-semibold">
                     <i class="fas fa-church mr-1"></i> Directory
                 </a>
-                <a href="#join-section" class="bg-white hover:bg-slate-100 text-blue-700 font-bold px-4 py-2 rounded-xl text-sm transition-colors shadow-sm">
+                <a href="#join-section" class="bg-white hover:bg-slate-100 text-blue-700 font-bold px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm transition-colors shadow-sm">
                     <i class="fas fa-hands-praying mr-1.5"></i> Get Connected
                 </a>
-            </div>
+            </nav>
         </div>
     </header>
 
@@ -76,6 +78,10 @@
                 <a href="#join-section" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-6 py-3.5 rounded-xl shadow-md transition-all border border-blue-400/40 flex items-center space-x-2 text-sm">
                     <i class="fas fa-hands-praying"></i>
                     <span>I Want to Get Connected</span>
+                </a>
+                <a id="request-church-welcome-btn" href="#" hidden class="bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-6 py-3.5 rounded-xl shadow-md transition-all border border-emerald-300/40 items-center space-x-2 text-sm">
+                    <i class="fas fa-handshake-angle" aria-hidden="true"></i>
+                    <span>Request a Church Welcome</span>
                 </a>
             </div>
         </div>
@@ -439,13 +445,16 @@
             <div class="space-y-4 pt-2">
                 <button type="button" id="pesapal-giving-btn" onclick="handleOnlineGiving()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center space-x-3 text-base sm:text-lg">
                     <i class="fas fa-shield-heart"></i>
-                    <span>Give Online via Pesapal</span>
+                    <span>Continue to Secure Online Giving</span>
                 </button>
+                <p class="text-center text-sm text-slate-600">
+                    No BelieversMeet account or sign-in is needed. This church will be preselected on the next page; you can confirm the receiving church before paying.
+                </p>
 
-                <!-- Divider: OR GIVE DIRECTLY -->
+                <!-- Divider: direct transfer instructions -->
                 <div id="direct-giving-divider" class="flex items-center my-6">
                     <hr class="flex-grow border-slate-200">
-                    <span class="px-3 text-slate-500 text-sm font-medium">OR GIVE DIRECTLY</span>
+                    <span class="px-3 text-slate-500 text-sm font-medium">Prefer a direct transfer? Use the church details below.</span>
                     <hr class="flex-grow border-slate-200">
                 </div>
 
@@ -493,7 +502,7 @@
                 </div>
 
                 <p class="text-xs text-center text-slate-500 max-w-md mx-auto leading-relaxed pt-2">
-                    Online payments are processed through the selected church's configured Pesapal merchant account. Settlement is subject to the church's payment-provider arrangements. Direct bank and mobile-money instructions appear only when published by the church.
+                    Online Pesapal checkout is available only when this church has completed its payment setup. Settlement is subject to the church's payment-provider arrangements. If online checkout is unavailable, use the bank or mobile-money details below when the church has published them, or contact the church. Direct transfers are separate from Pesapal checkout.
                 </p>
             </div>
         </section>
@@ -512,7 +521,9 @@
                 <p class="bm-site-footer__description">Connecting believers, empowering churches, and strengthening faith communities.</p>
             </div>
             <nav class="bm-site-footer__nav" aria-label="Footer navigation">
-                <a href="about-developer.html">About the Developer</a>
+                <a href="index.html">Home</a>
+                <a href="system-flow.html">How It Works</a>
+                <a href="#showcase-section">Find a Church</a>
                 <a href="terms-of-use.html">Terms of Use</a>
                 <a href="privacy-notice.html">Privacy Notice</a>
                 <a href="mailto:adoniakasango@gmail.com">Support</a>
