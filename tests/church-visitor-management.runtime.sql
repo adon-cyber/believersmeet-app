@@ -1093,11 +1093,15 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
     END;
 
-    BEGIN
-        PERFORM * FROM public.get_my_visitor_followup_report(v_from,v_to);
-        RAISE EXCEPTION 'Church Admin unexpectedly used the assigned-worker-only report';
-    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
-    END;
+    -- The assigned-workload RPC is assignment-scoped, not role-labelled:
+    -- an eligible Admin sees zero unless work is explicitly assigned to that profile.
+    SELECT * INTO STRICT v_report
+      FROM public.get_my_visitor_followup_report(v_from,v_to);
+    IF v_report.active_assignments <> 0
+       OR v_report.overdue_active_assignments <> 0
+       OR v_report.follow_up_actions <> 0 THEN
+        RAISE EXCEPTION 'Church Admin received another worker\'s assigned workload: %',v_report;
+    END IF;
 END;
 $visitor_report$;
 RESET ROLE;
