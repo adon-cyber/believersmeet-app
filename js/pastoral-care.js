@@ -288,7 +288,10 @@
             if (!await loadProfile()) return;
             bindEvents();
 
-            if (state.profile.role === 'pastor') {
+            if (state.profile.role === 'church_admin') {
+                window.location.replace('pastoral-care-admin.html');
+                return;
+            } else if (state.profile.role === 'pastor') {
                 showRoleView('pastor-care-view');
                 await loadPastorQueue();
             } else if (state.profile.role === 'member') {
