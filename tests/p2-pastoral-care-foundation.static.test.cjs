@@ -43,6 +43,8 @@ test('P2.1 accepts only the four fixed non-clinical categories and stores no req
         assert.ok(migration.includes("'" + category + "'"), 'missing category ' + category);
     }
     assert.match(migration, /category text NOT NULL CHECK/);
+    assert.match(migration, /consent_text_snapshot text NOT NULL/);
+    assert.match(functionBody('submit_pastoral_care_request'), /v_policy\.consent_text/);
     assert.doesNotMatch(migration, /request_body|case_narrative|medical_history|child_name|diagnosis/i);
     assert.match(migration, /No free-text narrative or contact details/i);
 });
