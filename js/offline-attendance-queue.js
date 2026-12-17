@@ -40,6 +40,7 @@
         leaseToken: null,
         showFeedback: null,
         onSynced: null,
+        onDiscard: null,
         initialized: false,
         accountMatches: true,
         authSubscription: null
@@ -532,6 +533,9 @@
             lookup.onerror = () => fail(new Error('Could not find that local attendance item.'));
         });
         await render();
+        if (typeof state.onDiscard === 'function') {
+            try { state.onDiscard(operation); } catch (_) {}
+        }
     }
 
     function friendlyState(operation) {
@@ -698,6 +702,7 @@
         state.expectedChurchId = options?.expectedChurchId || null;
         state.showFeedback = options?.showFeedback || null;
         state.onSynced = options?.onSynced || null;
+        state.onDiscard = options?.onDiscard || null;
 
         const panel = byId('attendance-offline-queue-panel');
         panel?.classList.remove('hidden');

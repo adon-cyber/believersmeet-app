@@ -178,6 +178,15 @@
                 onSynced: async () => {
                     await loadSessions();
                     if (selectedSession) await loadSessionRoster(selectedSession.session_id);
+                },
+                onDiscard: operation => {
+                    const button = byId('attendance-roster-body')?.querySelector(
+                        '[data-save-roster-status="' + CSS.escape(operation.targetProfileId) + '"]'
+                    );
+                    if (button) {
+                        button.disabled = false;
+                        button.textContent = 'Save';
+                    }
                 }
             });
         }
@@ -446,6 +455,7 @@
                     targetProfileId: profileId,
                     attendanceStatus: next
                 });
+                button.textContent = 'Saved locally';
                 showPageFeedback('Saved on this device — not synced. This mark is not yet part of church attendance records.', 'success');
                 await window.BMOfflineAttendanceQueue.refresh();
             } catch (error) {

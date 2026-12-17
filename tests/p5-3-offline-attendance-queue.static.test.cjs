@@ -108,6 +108,9 @@ test('a replayed original conflict or rejection is never reported as synced', ()
 
 test('account-scoped discard verifies ownership and releases only that item lock', () => {
     assert.match(queue, /async function discard\(operationId\)/);
+    assert.match(queue, /state\.onDiscard\(operation\)/);
+    assert.match(attendance, /button\.textContent = 'Saved locally'/);
+    assert.match(attendance, /button\.textContent = 'Save'/);
     assert.match(queue, /operation\.ownerUserId !== state\.ownerUserId/);
     assert.match(queue, /operations\.delete\(operationId\)/);
     assert.match(queue, /lockLookup\.result\?\.operationId === operationId/);
