@@ -130,16 +130,29 @@ BEGIN
 
     -- A same-church Church Admin explicitly configures the notice and retention.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    -- An Admin cannot enable intake until at least one eligible Pastor is routed.
+    BEGIN
+        PERFORM public.set_pastoral_care_intake_policy(
+            '00000000-0000-0000-0000-000000000001',
+            true,
+            'p2a-v1',
+            'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+            30
+        );
+        RAISE EXCEPTION 'Expected enabling intake without a Pastor route to fail';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        NULL;
+    END;
+    PERFORM public.set_pastoral_care_routes(
+        '00000000-0000-0000-0000-000000000001',
+        ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
+    );
     PERFORM public.set_pastoral_care_intake_policy(
         '00000000-0000-0000-0000-000000000001',
         true,
         'p2a-v1',
         'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
         30
-    );
-    PERFORM public.set_pastoral_care_routes(
-        '00000000-0000-0000-0000-000000000001',
-        ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
     );
     SELECT count(*) INTO v_count
       FROM public.get_pastoral_care_route_roster();
@@ -391,6 +404,13 @@ BEGIN
         '00000000-0000-0000-0000-000000000001',
         ARRAY[]::uuid[]
     );
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_intake_policies
+         WHERE church_id = '00000000-0000-0000-0000-000000000001'
+           AND is_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Removing the final Pastor route did not disable intake';
+    END IF;
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000010', false);
     BEGIN
         PERFORM public.submit_pastoral_care_request('pastoral_follow_up', 'p2a-v1');
