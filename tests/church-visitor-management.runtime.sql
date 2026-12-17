@@ -1148,7 +1148,7 @@ BEGIN
     IF v_report.active_assignments <> 0
        OR v_report.overdue_active_assignments <> 0
        OR v_report.follow_up_actions <> 0 THEN
-        RAISE EXCEPTION 'Unassigned member received another worker\'s visitor workload';
+        RAISE EXCEPTION 'Unassigned member received a visitor workload outside its assignments';
     END IF;
 
     BEGIN
