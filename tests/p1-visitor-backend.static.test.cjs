@@ -56,6 +56,7 @@ test('visitor managers are same-church active Church Admins, without a Super Adm
         visitorReports.indexOf('CREATE OR REPLACE FUNCTION public.get_my_visitor_followup_report')
     );
     assert.ok(reportAccess.includes('p.is_verified IS TRUE'));
+    assert.match(reportAccess, /p\.role = 'church_admin'[\s\S]*OR\s*\(\s*p\.is_verified IS TRUE[\s\S]*EXISTS\s*\(/);
     assert.ok(reportAccess.includes("p.role NOT IN ('super_admin', 'super-admin')"));
     assert.ok(reportAccess.includes('NOT public.is_platform_admin(p.id)'));
 });
@@ -136,7 +137,8 @@ test('isolated PostgreSQL runtime suite covers RLS, church/assignment boundaries
         'The member picker must contain only the two eligible verified Church Alpha members',
         'Consent withdrawal must clear visitor contact details',
         'Retention job must anonymize expired visitor contact details',
-        'allowlisted platform administrator'
+        'allowlisted platform administrator',
+        'This admin is intentionally unverified'
     ]) assert.ok(runtime.includes(scenario), 'missing runtime scenario: ' + scenario);
     assert.ok(workflow.includes('image: postgres:17'));
     assert.ok(workflow.includes('work/p1-visitor-attendance-*'));
