@@ -266,7 +266,6 @@ AS $function$
                AND p.church_id = p_church_id
                AND p.status = 'active'
                AND COALESCE(p.is_blocked, false) IS FALSE
-               AND p.is_verified IS TRUE
                AND p.role NOT IN ('super_admin', 'super-admin')
                AND NOT public.is_platform_admin(p.id)
                AND c.status = 'approved'
@@ -275,12 +274,15 @@ AS $function$
                )
                AND (
                     p.role = 'church_admin'
-                    OR EXISTS (
-                        SELECT 1
-                          FROM private.church_visitor_assignments a
-                         WHERE a.church_id = p_church_id
-                           AND a.assigned_profile_id = p.id
-                           AND a.status IN ('active', 'completed', 'declined')
+                    OR (
+                        p.is_verified IS TRUE
+                        AND EXISTS (
+                            SELECT 1
+                              FROM private.church_visitor_assignments a
+                             WHERE a.church_id = p_church_id
+                               AND a.assigned_profile_id = p.id
+                               AND a.status IN ('active', 'completed', 'declined')
+                        )
                     )
                )
        );
