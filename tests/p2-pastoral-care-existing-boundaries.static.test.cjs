@@ -93,7 +93,7 @@ test('profile eligibility changes close routes and existing leadership assignmen
     assert.match(body, /NEW\.status IS DISTINCT FROM 'active'/i);
     assert.match(body, /COALESCE\(NEW\.is_blocked, false\) IS TRUE/i);
     assert.match(body, /a\.request_type = 'counseling' AND NEW\.role IS DISTINCT FROM 'pastor'/i);
-    assert.match(body, /DELETE FROM public\.church_request_routes/i);
+    assert.match(body, /UPDATE public\.church_request_routes AS r[\s\S]*?SET is_active = false/i);
 });
 
 test('P2 data and notes are not permitted in general volunteer, profile, analytics or AI surfaces', () => {
