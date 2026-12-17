@@ -265,16 +265,30 @@ BEGIN
         NULL;
     END;
 
-    -- A successful scheduled purge restores readiness, even when there was no
-    -- expired request to delete in this particular batch.
+    -- A successful purge refreshes readiness, but a stale recovery run also
+    -- disables the stored church preference so the Admin must opt in again.
     PERFORM pg_catalog.set_config('request.jwt.claim.role', 'service_role', false);
     SELECT public.purge_expired_pastoral_care_requests(1) INTO v_count;
     PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
     SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
+    IF v_policy.is_enabled IS TRUE THEN
+        RAISE EXCEPTION 'Stale scheduler recovery silently re-enabled member intake';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    PERFORM public.set_pastoral_care_intake_policy(
+        '00000000-0000-0000-0000-000000000001',
+        true,
+        'p2a-v1',
+        'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+        30
+    );
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+    SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
     IF v_policy.is_enabled IS NOT TRUE
        OR v_policy.consent_version <> 'p2a-v1'
        OR v_policy.retention_days <> 30 THEN
-        RAISE EXCEPTION 'Fresh retention heartbeat did not restore the enabled member intake view';
+        RAISE EXCEPTION 'Fresh retention heartbeat did not permit explicit Admin re-enable';
     END IF;
     v_request_one := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
     SELECT count(*) INTO v_count
