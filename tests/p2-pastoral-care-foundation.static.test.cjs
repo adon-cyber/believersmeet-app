@@ -30,7 +30,7 @@ test('intake is disabled by default and requires church-configured consent and r
     assert.match(migration, /is_enabled boolean NOT NULL DEFAULT false/);
     assert.match(migration, /retention_days BETWEEN 30 AND 3650/);
     assert.match(migration, /p_consent_version IS DISTINCT FROM v_policy\.consent_version/);
-    assert.match(functionBody('set_pastoral_care_intake_policy'), /public\.can_manage_church_content\(p_church_id\)/);
+    assert.match(functionBody('set_pastoral_care_intake_policy'), /public\.can_manage_pastoral_care_configuration\(p_church_id\)/);
     assert.match(functionBody('submit_pastoral_care_request'), /policy\.is_enabled IS TRUE/);
     assert.match(functionBody('submit_pastoral_care_request'), /p\.church_id/);
     assert.match(functionBody('submit_pastoral_care_request'), /p\.status = 'active'/);
@@ -69,7 +69,9 @@ test('only active, unblocked same-church Pastors can be configured and access ex
     const configHelper = functionBody('can_manage_pastoral_care_configuration');
     const accessHelper = functionBody('can_view_assigned_pastoral_care_request');
     const inbox = functionBody('get_my_pastoral_care_inbox');
-    assert.match(routeSetter, /public\.can_manage_church_content\(p_church_id\)/);
+    assert.match(configHelper, /p\.role = 'church_admin'/);
+    assert.match(configHelper, /p\.church_id = p_church_id/);
+    assert.match(routeSetter, /public\.can_manage_pastoral_care_configuration\(p_church_id\)/);
     assert.match(routeSetter, /p\.church_id = p_church_id/);
     assert.match(routeSetter, /p\.role = 'pastor'/);
     assert.match(routeSetter, /p\.status = 'active'/);
