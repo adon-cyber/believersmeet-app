@@ -485,7 +485,8 @@ BEGIN
     END IF;
 
     IF NOT has_function_privilege('authenticated', 'public.submit_pastoral_care_request(text,text)', 'EXECUTE')
-       OR has_function_privilege('authenticated', 'public.purge_expired_pastoral_care_requests(integer)', 'EXECUTE') THEN
+       OR has_function_privilege('authenticated', 'public.purge_expired_pastoral_care_requests(integer)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.can_view_assigned_pastoral_care_request(uuid)', 'EXECUTE') THEN
         RAISE EXCEPTION 'RPC execute grants are not narrowly scoped';
     END IF;
 
