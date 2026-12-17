@@ -43,6 +43,21 @@ The candidate receipt table, RPC, privileges and minimal schema-compatible fixtu
 | Inconsistent latest open/close audit lifecycle | PASS |
 | Valid current-session operation still applies after added hardening | PASS |
 
+
+## Follow-on tests using current Staging authorization logic
+
+After the initial core RPC suite, the two private helper stubs were replaced by the current Staging helper definitions and their public helper/entitlement logic. These assertions also completed without exception:
+- Active, unblocked `church_admin` with approved church and exempt subscription entitlement successfully marked a first-time member.
+- Blocked manager was rejected.
+- Blocked target member was rejected.
+- Active Pastor could mark church-service attendance through the Pastor-specific permission path.
+- Small-group leader could mark an approved small-group member.
+- Cross-church group reference was rejected.
+- Suspended church subscription denied attendance management.
+- Exact operation replay still returned `already_applied`; altered-payload replay still returned conflict.
+
+The isolated entitlement fixture tested `exempt` and `suspended` states. It did not attempt to exhaustively validate every subscription billing state; this is a focused attendance authorization replay.
+
 ## Parallel retry probe
 
 Four independent same-payload operation IDs were tested using separate Neon tool requests. A test wrapper acquired the same transaction-scoped operation advisory lock and held it for two seconds before invoking the RPC, forcing the paired request to contend on that lock. Each of the four pairs returned one `applied` and one `already_applied` with the same original attendance record ID. Follow-up count queries confirmed exactly four attendance rows, four attendance audit events and four completed receipts—one of each per operation. This validates four deterministic contention pairs; broader high-contention stress with larger volumes and varied actor/payload schedules remains advisable.
