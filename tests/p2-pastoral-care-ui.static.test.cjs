@@ -73,6 +73,11 @@ test('Church Admin setup uses dedicated Church Admin-only RPCs and never reads p
     assert.doesNotMatch(adminJs, /\.from\(['"]pastoral_care_/i);
     assert.match(adminHtml, /id="pastoral-care-consent-text"/);
     assert.match(adminHtml, /id="pastoral-care-retention-days"/);
+    assert.match(adminHtml, /id="pastoral-care-retention-readiness"/);
+    assert.match(adminHtml, /trusted server-side scheduled purge must be configured/i);
+    assert.match(adminJs, /retention_job_ready/);
+    assert.match(adminJs, /The trusted scheduled retention purge is configured and has completed successfully within the last 48 hours/);
+    assert.match(adminJs, /state\.policy\?\.retention_job_ready !== true/);
 });
 
 test('both pages use the shared authenticated BelieversMeet workspace shell', () => {
