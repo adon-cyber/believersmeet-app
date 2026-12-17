@@ -1110,3 +1110,94 @@ END;
 $audit$;
 
 SELECT 'PASS: attendance QR check-in, authorization, token lifecycle, correction and audit runtime tests' AS result;
+
+-- P1-G aggregate report contract: no member identities or contact fields are returned.
+\i supabase/migrations/20261217083000_add_church_attendance_reporting_rpc.sql
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+DO $report$
+DECLARE
+    v_report record;
+BEGIN
+    SELECT * INTO STRICT v_report
+      FROM public.get_church_attendance_report(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        pg_catalog.statement_timestamp()-INTERVAL '1 day',
+        pg_catalog.statement_timestamp()+INTERVAL '1 day',
+        NULL
+      );
+
+    IF v_report.session_count <> 4
+       OR v_report.church_service_sessions <> 3
+       OR v_report.small_group_sessions <> 1
+       OR v_report.present_count <> 3
+       OR v_report.late_count <> 0
+       OR v_report.excused_count <> 0
+       OR v_report.absent_count <> 0
+       OR v_report.anonymous_visitor_count <> 5 THEN
+        RAISE EXCEPTION 'Attendance report totals did not match authorised fixture records: %',v_report;
+    END IF;
+
+    SELECT * INTO STRICT v_report
+      FROM public.get_church_attendance_report(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        pg_catalog.statement_timestamp()-INTERVAL '30 days',
+        pg_catalog.statement_timestamp()-INTERVAL '29 days',
+        NULL
+      );
+    IF v_report.session_count <> 0 OR v_report.present_count <> 0
+       OR v_report.anonymous_visitor_count <> 0 THEN
+        RAISE EXCEPTION 'An empty period must return zero aggregate totals';
+    END IF;
+
+    BEGIN
+        PERFORM * FROM public.get_church_attendance_report(
+            'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            pg_catalog.statement_timestamp()-INTERVAL '1 day',
+            pg_catalog.statement_timestamp()+INTERVAL '1 day',
+            NULL
+        );
+        RAISE EXCEPTION 'Cross-church attendance report access was incorrectly allowed';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.get_church_attendance_report(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            pg_catalog.statement_timestamp()-INTERVAL '181 days',
+            pg_catalog.statement_timestamp(),
+            NULL
+        );
+        RAISE EXCEPTION 'Attendance report accepted a period longer than 180 days';
+    EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+    END;
+END;
+$report$;
+RESET ROLE;
+
+DO $report_security$
+DECLARE
+    v_function regprocedure := 'public.get_church_attendance_report(uuid,timestamptz,timestamptz,text)'::regprocedure;
+BEGIN
+    IF NOT pg_catalog.has_function_privilege('authenticated',v_function,'EXECUTE')
+       OR pg_catalog.has_function_privilege('anon',v_function,'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role',v_function,'EXECUTE') THEN
+        RAISE EXCEPTION 'Attendance report RPC execute grants are not restricted to authenticated';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_proc p
+        CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) a
+        WHERE p.oid=v_function AND a.grantee=0 AND a.privilege_type='EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'PUBLIC retains EXECUTE on the attendance reporting RPC';
+    END IF;
+    IF NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']::text[]
+              FROM pg_catalog.pg_proc WHERE oid=v_function)
+       OR pg_catalog.pg_get_userbyid((SELECT proowner FROM pg_catalog.pg_proc WHERE oid=v_function)) <> 'postgres' THEN
+        RAISE EXCEPTION 'Attendance report RPC must be postgres-owned, SECURITY DEFINER and search_path empty';
+    END IF;
+END;
+$report_security$;
+
+SELECT 'PASS: P1-G attendance aggregate totals, church/session scope, period limits and RPC security' AS result;
