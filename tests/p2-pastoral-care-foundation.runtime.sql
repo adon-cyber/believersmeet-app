@@ -101,7 +101,8 @@ INSERT INTO public.profiles (id, church_id, role, status, is_blocked, full_name)
 ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000001', 'deacon', 'active', false, 'Alpha Deacon'),
 ('10000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000002', 'pastor', 'active', false, 'Beta Pastor'),
 ('10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000001', 'pastor', 'active', true, 'Blocked Alpha Pastor'),
-('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'member', 'active', false, 'Beta Member');
+('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'member', 'active', false, 'Beta Member'),
+('10000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000001', 'member', 'active', false, 'Alpha Member Three');
 
 DO $test$
 DECLARE
@@ -305,7 +306,7 @@ BEGIN
         '00000000-0000-0000-0000-000000000001',
         ARRAY[]::uuid[]
     );
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000010', false);
     BEGIN
         PERFORM public.submit_pastoral_care_request('pastoral_follow_up', 'p2a-v1');
         RAISE EXCEPTION 'Expected submission without a route to fail';
