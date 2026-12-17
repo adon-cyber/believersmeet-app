@@ -1590,6 +1590,44 @@ END;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.get_event_ticket_payment_events()
+RETURNS TABLE(
+    event_id uuid,
+    event_title text,
+    event_date timestamptz,
+    pricing_type text,
+    ticket_price numeric,
+    currency_code text,
+    church_id uuid,
+    can_manage boolean,
+    can_record_payment boolean,
+    can_approve_payment boolean,
+    can_read_payments boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to view event payment operations.' USING ERRCODE='42501';
+    END IF;
+    RETURN QUERY
+    SELECT e.id,e.title,e.event_date,e.pricing_type,e.ticket_price,
+           pg_catalog.upper(COALESCE(e.currency_code,'UGX')),e.church_id,
+           public.can_manage_event(e.id),
+           public.has_church_financial_permission(e.church_id,'events.payments.record'),
+           public.has_church_financial_permission(e.church_id,'events.payments.approve'),
+           public.has_church_financial_permission(e.church_id,'events.payments.read')
+      FROM public.events e
+     WHERE public.can_manage_event(e.id)
+        OR public.has_church_financial_permission(e.church_id,'events.payments.record')
+        OR public.has_church_financial_permission(e.church_id,'events.payments.approve')
+        OR public.has_church_financial_permission(e.church_id,'events.payments.read')
+     ORDER BY e.event_date DESC
+     LIMIT 100;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.get_event_ticket_payment_events() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_payment_events() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.search_event_ticket_members(p_event_id uuid,p_search text)
 RETURNS TABLE(member_id uuid,full_name text,email text,username text,church_name text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
