@@ -4,6 +4,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ALLOWED_ORIGINS = new Set<string>([
   "https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app",
+  "https://believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app",
 ]);
 const encoder = new TextEncoder();
 
@@ -28,13 +29,12 @@ function jsonResponse(origin: string, body: Record<string, unknown>, status = 20
 }
 
 function isAllowedOrigin(origin: string): boolean {
-  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (!origin) return false;
   try {
     const parsed = new URL(origin);
-    const hostname = parsed.hostname.toLowerCase();
     return parsed.protocol === "https:" &&
-      hostname.startsWith("believersmeet-") &&
-      hostname.endsWith("-adoniakasango-3522s-projects.vercel.app");
+      parsed.origin === origin &&
+      ALLOWED_ORIGINS.has(parsed.origin);
   } catch {
     return false;
   }
