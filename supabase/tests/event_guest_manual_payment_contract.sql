@@ -88,7 +88,7 @@ BEGIN
     BEGIN
         INSERT INTO public.event_ticket_orders(id,church_id,event_id,buyer_user_id,merchant_reference,transaction_id,amount,currency_code,currency_minor_unit_exponent)
         VALUES(v_missing_guest_order,v_church,v_event,NULL,'BM-TICKET-10000000-0000-4000-8000-000000000103',v_missing_guest_tx,100,'UGX',0);
-        SET CONSTRAINTS event_ticket_order_identity_deferred_trg IMMEDIATE;
+        SET CONSTRAINTS ALL IMMEDIATE;
         RAISE EXCEPTION 'Expected member-or-guest identity check to reject a missing guest.';
     EXCEPTION WHEN check_violation THEN
         NULL;
@@ -100,7 +100,7 @@ BEGIN
         VALUES(v_mixed_identity_order,v_church,v_event,v_member,'BM-TICKET-10000000-0000-4000-8000-000000000104',v_mixed_tx,100,'UGX',0);
         INSERT INTO private.event_ticket_guest_attendees(order_id,event_id,attendee_name,created_by)
         VALUES(v_mixed_identity_order,v_event,'Guest Mixed',v_member);
-        SET CONSTRAINTS event_ticket_guest_identity_deferred_trg IMMEDIATE;
+        SET CONSTRAINTS ALL IMMEDIATE;
         RAISE EXCEPTION 'Expected member-plus-guest identity check to reject a mixed order.';
     EXCEPTION WHEN check_violation THEN
         NULL;
@@ -140,7 +140,7 @@ BEGIN
         UPDATE private.event_ticket_manual_payment_audit SET reason='tampered'
          WHERE payment_id=v_payment AND action='recorded';
         RAISE EXCEPTION 'Expected append-only audit trigger to reject mutation.';
-    EXCEPTION WHEN check_violation THEN
+    EXCEPTION WHEN SQLSTATE '55000' THEN
         NULL;
     END;
 END;
