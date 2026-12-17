@@ -154,6 +154,14 @@ BEGIN
         'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
         30
     );
+    SELECT * INTO v_policy
+      FROM public.get_pastoral_care_admin_policy('00000000-0000-0000-0000-000000000001');
+    IF v_policy.is_enabled IS NOT TRUE
+       OR v_policy.consent_version <> 'p2a-v1'
+       OR v_policy.retention_days <> 30
+       OR v_policy.consent_text NOT LIKE 'By submitting this request%' THEN
+        RAISE EXCEPTION 'Church Admin policy reader must return the saved active configuration';
+    END IF;
     SELECT count(*) INTO v_count
       FROM public.get_pastoral_care_route_roster();
     IF v_count <> 2 THEN
@@ -192,9 +200,21 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
+    BEGIN
+        PERFORM * FROM public.get_pastoral_care_admin_policy('00000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'Expected Super Admin Pastoral Care policy reader to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
 
     -- Only the assigned active Pastor receives the exact request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+    BEGIN
+        PERFORM * FROM public.get_pastoral_care_admin_policy('00000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'Expected ordinary member Pastoral Care policy access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
     v_request_one := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
     SELECT count(*) INTO v_count
       FROM public.get_my_pastoral_care_requests()
