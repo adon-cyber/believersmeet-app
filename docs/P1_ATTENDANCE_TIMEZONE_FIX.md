@@ -1,7 +1,7 @@
 # P1-D — Attendance schedule-local generation window
 
 **Status:** Candidate forward-only migration and tests are committed on the branch. Static checks and isolated PostgreSQL 17 runtime validation passed in GitHub Actions run #58; not applied to shared Staging or Production.
-**Date:** 17 December 2026 (Africa/Kampala)  
+**Date:** 17 December 2026 (Africa/Kampala)
 **Target:** work/p1-visitor-attendance-20261216 / PR #47  
 **Environment:** BelieversMeet-Staging was inspected read-only. No schema, function, data, migration-ledger, setting or Production resource was changed.
 
