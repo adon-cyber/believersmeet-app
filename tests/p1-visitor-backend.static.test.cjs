@@ -62,6 +62,7 @@ test('identifiable visitor capture requires affirmative consent and service-side
     assert.ok(migration.includes('public.anonymize_expired_church_visitors'));
     assert.ok(migration.includes('CREATE TABLE private.church_visitor_retention_control'));
     assert.ok(migration.includes("cron.schedule("));
+    assert.match(migration, /IF EXISTS \\([\\s\\S]*FROM cron\\.job[\\s\\S]*jobname = 'believersmeet-church-visitor-retention'[\\s\\S]*username = CURRENT_USER::name[\\s\\S]*\\) THEN[\\s\\S]*cron\\.unschedule\\('believersmeet-church-visitor-retention'\\)/);
     assert.ok(migration.includes("'15 23 * * *'"));
     assert.ok(migration.includes("INTERVAL '36 hours'"));
     assert.ok(migration.includes('public.run_church_visitor_retention()'));
