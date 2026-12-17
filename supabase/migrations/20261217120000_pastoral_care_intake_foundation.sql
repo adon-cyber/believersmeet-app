@@ -979,6 +979,32 @@ BEGIN
            )
        );
 
+    -- Membership loss or account blocking also closes requests submitted by
+    -- this profile. Preserve them only for the retention period configured
+    -- when intake was enabled; the former member cannot read or withdraw them.
+    WITH closed_requests AS (
+        UPDATE public.pastoral_care_requests AS r
+           SET status = 'closed',
+               updated_at = pg_catalog.clock_timestamp(),
+               retention_expires_at = pg_catalog.clock_timestamp()
+                   + pg_catalog.make_interval(days => policy.retention_days)
+          FROM public.pastoral_care_intake_policies AS policy
+         WHERE r.requester_profile_id = NEW.id
+           AND policy.church_id = r.church_id
+           AND r.status IN ('submitted', 'assigned', 'contacted')
+           AND (
+               r.church_id IS DISTINCT FROM NEW.church_id
+               OR NEW.status IS DISTINCT FROM 'active'
+               OR COALESCE(NEW.is_blocked, false) IS TRUE
+           )
+        RETURNING r.id
+    )
+    UPDATE public.pastoral_care_assignments AS a
+       SET assignment_status = 'closed'
+      FROM closed_requests AS closed
+     WHERE a.request_id = closed.id
+       AND a.assignment_status IN ('assigned', 'contacted');
+
     RETURN NEW;
 END;
 $function$;
@@ -990,6 +1016,46 @@ CREATE TRIGGER pastoral_care_profile_eligibility_sync
     ON public.profiles
     FOR EACH ROW
     EXECUTE FUNCTION public.sync_pastoral_care_profile_eligibility();
+
+CREATE OR REPLACE FUNCTION public.close_pastoral_care_requests_on_profile_delete()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_retention_count integer;
+BEGIN
+    -- Profile deletion must not leave an active request visible to its former
+    -- church team. An open request is anonymized and queued for configured purge.
+    WITH closed_requests AS (
+        UPDATE public.pastoral_care_requests AS r
+           SET requester_profile_id = NULL,
+               status = 'closed',
+               updated_at = pg_catalog.clock_timestamp(),
+               retention_expires_at = pg_catalog.clock_timestamp()
+                   + pg_catalog.make_interval(days => policy.retention_days)
+          FROM public.pastoral_care_intake_policies AS policy
+         WHERE r.requester_profile_id = OLD.id
+           AND policy.church_id = r.church_id
+           AND r.status IN ('submitted', 'assigned', 'contacted')
+        RETURNING r.id
+    )
+    UPDATE public.pastoral_care_assignments AS a
+       SET assignment_status = 'closed'
+      FROM closed_requests AS closed
+     WHERE a.request_id = closed.id
+       AND a.assignment_status IN ('assigned', 'contacted');
+
+    RETURN OLD;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS pastoral_care_profile_delete_cleanup ON public.profiles;
+CREATE TRIGGER pastoral_care_profile_delete_cleanup
+    BEFORE DELETE ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.close_pastoral_care_requests_on_profile_delete();
 
 CREATE OR REPLACE FUNCTION public.purge_expired_pastoral_care_requests(
     p_limit integer DEFAULT 500
@@ -1052,6 +1118,7 @@ ALTER FUNCTION public.get_my_pastoral_care_inbox() OWNER TO postgres;
 ALTER FUNCTION public.update_my_pastoral_care_assignment_status(uuid, text) OWNER TO postgres;
 ALTER FUNCTION public.audit_pastoral_care_assignment_change() OWNER TO postgres;
 ALTER FUNCTION public.sync_pastoral_care_profile_eligibility() OWNER TO postgres;
+ALTER FUNCTION public.close_pastoral_care_requests_on_profile_delete() OWNER TO postgres;
 ALTER FUNCTION public.purge_expired_pastoral_care_requests(integer) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1066,6 +1133,7 @@ REVOKE ALL ON FUNCTION public.get_my_pastoral_care_inbox() FROM PUBLIC, anon, au
 REVOKE ALL ON FUNCTION public.update_my_pastoral_care_assignment_status(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.audit_pastoral_care_assignment_change() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.sync_pastoral_care_profile_eligibility() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.close_pastoral_care_requests_on_profile_delete() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.purge_expired_pastoral_care_requests(integer) FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) TO authenticated;
