@@ -1,7 +1,7 @@
 # P1 — Visitor Management and Smart Attendance
 
 **Status (17 December 2026):** P1-A through P1-F candidate source/test slices are committed on the P1 branch. P1-G aggregate attendance, Church Admin visitor and assigned-worker RPCs, report UI and aggregate CSV export are implemented as candidate source. Exact-head GitHub Actions run #92 passed on `3c0e7300199ea853e518d20bcc0fafcb9e65e82e`: P1-G static tests 14/14; visitor aggregate/assignment-isolation PostgreSQL 17 runtime; attendance aggregate/session-scope PostgreSQL 17 runtime; and report export audit assertions. The earlier visitor, timezone and QR check-in suites also passed. Integrated Preview/browser acceptance remains open. No P1 migration or Edge Function has been applied/deployed to shared Staging or Production.
-**Date:** 17 December 2026 (Africa/Kampala)  
+**Date:** 17 December 2026 (Africa/Kampala)
 **Repository:** `adon-cyber/believersmeet-app`  
 **Working branch:** `work/p1-visitor-attendance-20261216`  
 **Parent review head:** `9a7cc2aa288714d7edfad0ac6168d3d94e7c611e`  
