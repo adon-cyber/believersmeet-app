@@ -1042,7 +1042,7 @@ BEGIN
             'pastoral_care',
             auth.uid(),
             NEW.church_id,
-            '/leadership-inbox.html'
+            '/pastoral-care.html'
         );
         RETURN NEW;
     ELSIF TG_OP = 'UPDATE' THEN
@@ -1353,7 +1353,6 @@ REVOKE ALL ON FUNCTION public.sync_pastoral_care_profile_eligibility() FROM PUBL
 REVOKE ALL ON FUNCTION public.close_pastoral_care_requests_on_profile_delete() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.purge_expired_pastoral_care_requests(integer) FROM PUBLIC, anon, authenticated, service_role;
 
-GRANT EXECUTE ON FUNCTION public.can_view_assigned_pastoral_care_request(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_pastoral_care_intake_policy(uuid, boolean, text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_pastoral_care_intake_policy() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_pastoral_care_admin_policy(uuid) TO authenticated;
