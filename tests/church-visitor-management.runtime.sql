@@ -1194,6 +1194,12 @@ UPDATE public.profiles
    SET role = 'member', is_verified = true
  WHERE id = '22222222-2222-4222-8222-222222222222';
 
+-- Church Admin workload visibility follows Church Admin access, not the
+-- assigned-worker verification gate. This admin is intentionally unverified.
+UPDATE public.profiles
+   SET is_verified = false
+ WHERE id = '11111111-1111-4111-8111-111111111111';
+
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 DO $visitor_report$
@@ -1248,6 +1254,10 @@ BEGIN
 END;
 $visitor_report$;
 RESET ROLE;
+
+UPDATE public.profiles
+   SET is_verified = true
+ WHERE id = '11111111-1111-4111-8111-111111111111';
 
 -- The assigned worker sees aggregate workload for their own assignments and actions only.
 SET ROLE authenticated;
