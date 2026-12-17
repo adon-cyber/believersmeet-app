@@ -113,6 +113,7 @@ DECLARE
     v_count integer;
     v_status text;
     v_retention timestamptz;
+    v_requester uuid;
     v_policy record;
 BEGIN
     -- No policy row means no intake; no caller-supplied church scope is accepted.
@@ -266,6 +267,37 @@ BEGIN
       FROM public.get_my_pastoral_care_inbox()
      WHERE request_id = v_request_three;
     IF v_count <> 1 THEN RAISE EXCEPTION 'Newly assigned Pastor did not receive the open request'; END IF;
+
+    -- Leaving or being blocked from the requester church closes their active cases
+    -- and sets the configured retention expiry.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', false);
+    v_request_four := public.submit_pastoral_care_request('pastoral_follow_up', 'p2a-v1');
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    UPDATE public.profiles
+       SET church_id = '00000000-0000-0000-0000-000000000002'
+     WHERE id = '10000000-0000-0000-0000-000000000003';
+    SELECT r.status, r.retention_expires_at
+      INTO v_status, v_retention
+      FROM public.pastoral_care_requests AS r
+     WHERE r.id = v_request_four;
+    IF v_status <> 'closed' OR v_retention <= pg_catalog.clock_timestamp() THEN
+        RAISE EXCEPTION 'Requester church change did not close and retain the case';
+    END IF;
+
+    -- Account deletion anonymizes and closes open requests instead of leaving
+    -- them visible to a former church Pastor or losing retention enforcement.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+    v_request_four := public.submit_pastoral_care_request('practical_support', 'p2a-v1');
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    DELETE FROM public.profiles
+     WHERE id = '10000000-0000-0000-0000-000000000002';
+    SELECT r.status, r.requester_profile_id, r.retention_expires_at
+      INTO v_status, v_requester, v_retention
+      FROM public.pastoral_care_requests AS r
+     WHERE r.id = v_request_four;
+    IF v_status <> 'closed' OR v_requester IS NOT NULL OR v_retention <= pg_catalog.clock_timestamp() THEN
+        RAISE EXCEPTION 'Profile deletion did not anonymize and close the request';
+    END IF;
 
     -- Route removal leaves no Pastor able to read the request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
