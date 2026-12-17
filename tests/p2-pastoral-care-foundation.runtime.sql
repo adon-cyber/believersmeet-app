@@ -326,6 +326,13 @@ BEGIN
     IF public.can_view_assigned_pastoral_care_request(v_request_three) IS TRUE THEN
         RAISE EXCEPTION 'Demoted Pastor retained case access';
     END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_intake_policies
+         WHERE church_id = '00000000-0000-0000-0000-000000000001'
+           AND is_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Losing the final eligible Pastor did not disable intake';
+    END IF;
 
     -- Re-route to a different active Pastor; old assignment is revoked and a
     -- new exact assignment is created for the still-open request.
@@ -334,6 +341,15 @@ BEGIN
     PERFORM public.set_pastoral_care_routes(
         '00000000-0000-0000-0000-000000000001',
         ARRAY['10000000-0000-0000-0000-000000000005'::uuid]
+    );
+    -- Service availability is restored only after an Admin explicitly enables
+    -- the policy again with the saved consent text and retention period.
+    PERFORM public.set_pastoral_care_intake_policy(
+        '00000000-0000-0000-0000-000000000001',
+        true,
+        'p2a-v1',
+        'By submitting this request, you ask your church pastoral team to contact you about this category of support. Your request category and account name are shared only with appointed Pastors assigned by your church. You may withdraw an open request. Do not use this form for emergencies, counselling details, medical information, child matters or safeguarding disclosures.',
+        30
     );
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', false);
     SELECT count(*) INTO v_count
@@ -416,6 +432,13 @@ BEGIN
            AND action = 'removed'
     ) THEN
         RAISE EXCEPTION 'Deleted Pastor route removal was not audited';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_intake_policies
+         WHERE church_id = '00000000-0000-0000-0000-000000000001'
+           AND is_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Deleting the final eligible Pastor did not disable intake';
     END IF;
 
     -- Route removal leaves no Pastor able to read the request.
