@@ -89,6 +89,7 @@ test('only active, unblocked same-church Pastors can be configured and access ex
     assert.match(accessHelper, /v_profile_role IS DISTINCT FROM 'pastor'/);
     assert.match(accessHelper, /v_profile_church_id IS NULL/);
     assert.match(accessHelper, /a\.church_id = v_profile_church_id/);
+    assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.can_view_assigned_pastoral_care_request\(uuid\) TO authenticated/);
     assert.match(accessHelper, /a\.recipient_profile_id = v_actor_id/);
     assert.match(accessHelper, /a\.assignment_status IN \('assigned', 'contacted'\)/);
     assert.match(inbox, /Only an active, unblocked Pastor may access this queue/);
@@ -124,6 +125,7 @@ test('role loss closes route assignments, and generic notifications exclude requ
     assert.match(deletion, /SET is_enabled = false/);
     assert.match(audit, /Pastoral care request assigned/);
     assert.match(audit, /A pastoral-care request has been assigned to you/);
+    assert.match(audit, /'\/pastoral-care\.html'/);
     assert.doesNotMatch(audit, /v_request|category|consent_text|phone|email/i);
 });
 
