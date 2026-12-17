@@ -81,6 +81,28 @@ test('assigned-worker visitor report is derived from auth.uid and filters active
     assert.doesNotMatch(columns, /visitor_id|display_name|email|phone|profile_id|assignment_id|operational_note/i);
 });
 
+test('worker report and export require an eligible assignment or the Church Admin permission', () => {
+    const helperStart = visitorSql.indexOf(
+        'CREATE OR REPLACE FUNCTION private.can_view_my_visitor_followup_report('
+    );
+    const helperEnd = visitorSql.indexOf('$function$;', helperStart);
+    assert.ok(helperStart >= 0 && helperEnd > helperStart, 'Missing worker report access helper.');
+    const helper = visitorSql.slice(helperStart, helperEnd + '$function$;'.length);
+    const report = functionBlock(visitorSql, 'get_my_visitor_followup_report');
+    const audit = functionBlock(visitorExportSql, 'record_visitor_report_export');
+
+    assert.match(helper, /p\.role = 'church_admin'/);
+    assert.match(helper, /a\.assigned_profile_id = p\.id/);
+    assert.match(helper, /a\.status IN \('active', 'completed', 'declined'\)/);
+    assert.match(helper, /c\.status = 'approved'/);
+    assert.match(helper, /private\.church_has_subscription_entitlement/);
+    assert.match(helper, /NOT public\.is_platform_admin/);
+    assert.match(report, /private\.can_view_my_visitor_followup_report\(v_church_id\)/);
+    assert.match(audit, /p_report_type = 'my_visitor_followup'[\s\S]*?private\.can_view_my_visitor_followup_report\(v_church_id\)/);
+    assert.ok(visitorSql.includes('REVOKE ALL ON FUNCTION private.can_view_my_visitor_followup_report(uuid)'));
+    assert.ok(!visitorSql.includes('GRANT EXECUTE ON FUNCTION private.can_view_my_visitor_followup_report(uuid)'));
+});
+
 test('reporting functions are SECURITY DEFINER with empty search_path and authenticated-only execute grants', () => {
     for (const [source, signatures] of [
         [attendanceSql, ['get_church_attendance_report(uuid, timestamptz, timestamptz, text)']],
