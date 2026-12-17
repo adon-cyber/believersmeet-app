@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Review branch:** `work/p2-pastoral-care-family-safeguarding-20261217`  
 **Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
-**Status:** Initial design / security contract. No application schema, policy, RPC, Edge Function, Storage bucket, data or deployment is changed by this document.
+**Status:** P2.0 design contract plus a P2.1 source-only migration and PostgreSQL test candidate. The candidate is committed on the work branch but has not been applied to Supabase or enabled for any church.
 
 > This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. It is not approval to apply a migration or collect new sensitive data. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
 
@@ -74,7 +74,7 @@ The exact choices and user-facing consent wording must be confirmed by the churc
 
 ### Data boundary
 
-A new case store may be needed, but table names and migration shape are deliberately **not** approved here. Before choosing between a separate table and extending the existing routing model, inspect the complete live/source definitions, grants, policies, triggers, notification flow and foreign-key dependencies.
+The P2.1 candidate uses a separate restricted case store rather than extending `church_request_assignments`. This avoids broadening the existing Pastor/Deacon inbox contract. The candidate migration and complete dependency chain still require PostgreSQL runtime review and Staging provenance review before any database rollout.
 
 The first slice should use only:
 
@@ -100,6 +100,25 @@ Do not place sensitive narrative in notifications, Realtime payloads, search ind
 | Unassigned/inactive/blocked/other-church user | No case access | All case and internal metadata access |
 
 This is a default least-privilege design target. Before implementation, confirm the exact coordinator, Pastor and any care-worker roles with the product owner. Do not silently add a new profile role or rely only on hidden UI controls.
+
+
+### P2.1 source implementation candidate — not deployed
+
+The isolated work branch now contains `20261217120000_pastoral_care_intake_foundation.sql` and a PostgreSQL 17 runtime fixture. The migration defines separate intake-policy, request, Pastor-route, assignment, route-audit and metadata-event tables. It does not modify Prayer Wall, counselling appointments or the shared Leadership Inbox tables.
+
+The candidate deliberately narrows the initial workflow:
+
+- The only categories are home visit, bereavement support, practical support and pastoral follow-up. There is no free-text narrative field, medical history, child data or contact-detail field.
+- Request church scope and requester identity are derived from the authenticated active, unblocked profile. A browser cannot nominate another church or requester.
+- Only active, unblocked Pastors in the same approved church can be configured as recipients. Deacons, volunteers, unassigned Pastors and other-church users do not receive this case queue.
+- A request records the exact consent version, notice text snapshot and timestamp. Intake is off by default; a Church Admin must explicitly configure consent text/version and a retention period before enabling it.
+- Requesters can view and withdraw only their own open requests. Assigned Pastors see only their exact current assignments and can mark them contacted or closed.
+- Notifications are generic and contain no case category, request narrative or personal details. Role, church, status or block changes deactivate routes and close assignments.
+- Closed/withdrawn requests receive a retention expiry. A bounded purge RPC is executable only by `service_role`; metadata-only purge events remain for audit.
+
+The migration is a **candidate source change only**. No Staging or Production schema has been changed; no route has been configured and no church intake is active. No member or pastoral data has been collected. There is not yet a member-facing intake page or Pastor-specific care UI. No scheduled retention job is configured in this slice; the purge function must be wired to an approved scheduler before the workflow can be enabled.
+
+The runtime fixture creates disposable churches and profiles in PostgreSQL 17 and is intended to verify enabled/disabled intake, consent-version matching and snapshots, same-church route constraints, requester isolation, Pastor-only assignment access, Deacon denial, role revocation, withdrawal, closure, direct-table privilege revocation and service-role retention purge. Passing static tests alone is not sufficient; the runtime workflow must pass on the exact branch head before this slice is considered validated.
 
 ## 4. P2B — Restricted notes, appointments and follow-up
 
@@ -183,13 +202,13 @@ For every slice: source migration provenance must be checked against the actual 
 
 ## 10. Explicit non-actions / safety boundary
 
-This initial package does **not**:
+This source package does **not**:
 
-- Add or alter database tables, RLS policies, grants, RPCs, triggers or migration history.
+- Apply the candidate migration or change any Staging/Production tables, RLS policies, grants, RPCs, triggers or migration history.
 - Deploy Edge Functions or configure Supabase/Vercel environment variables.
 - Enable any pastoral, welfare, family, child or safeguarding intake.
 - Add profile roles or change assignments.
 - Create child profiles, collect sensitive data or issue pickup credentials.
 - Change Staging, Production, payment state, existing appointments or prayer requests.
 
-The first code-bearing slice will follow only after P2.0 review identifies the exact existing contract and a narrow, testable access model.
+The next P2.1 gate is exact-head PostgreSQL 17 runtime acceptance, migration provenance review and Staging release authorization. UI activation, retention scheduling and any Supabase rollout remain separate gates.
