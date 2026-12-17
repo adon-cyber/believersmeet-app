@@ -250,6 +250,48 @@
                     </aside>
                 </div>
             </section>
+
+            <section id="attendance-report-section" class="bm-attendance-card mt-5 hidden p-5 sm:p-6" aria-labelledby="attendance-report-heading">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="bm-attendance-eyebrow">Aggregate reporting</p>
+                        <h3 id="attendance-report-heading" class="mt-1 text-lg font-extrabold text-slate-900">Attendance summary</h3>
+                        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Totals include only the sessions you are authorised to manage. Anonymous visitor headcounts remain separate from member attendance. Historical percentages are not shown because the eligible member roster can change over time.</p>
+                    </div>
+                    <span class="bm-attendance-pill bg-blue-50 text-blue-800">Authorised scope only</span>
+                </div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-from">From date</label>
+                        <input id="attendance-report-from" class="bm-attendance-input" type="date" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-to">To date</label>
+                        <input id="attendance-report-to" class="bm-attendance-input" type="date" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-time-zone">Church time zone</label>
+                        <input id="attendance-report-time-zone" class="bm-attendance-input" maxlength="80" placeholder="Confirm e.g. Africa/Kampala" required>
+                    </div>
+                    <div>
+                        <label class="bm-attendance-label" for="attendance-report-session-type">Session type</label>
+                        <select id="attendance-report-session-type" class="bm-attendance-input">
+                            <option value="">All sessions you can manage</option>
+                            <option value="church_service">Church services</option>
+                            <option value="small_group">Small groups</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button id="attendance-report-generate" type="button" class="bm-attendance-primary"><i class="fas fa-chart-column" aria-hidden="true"></i> Generate report</button>
+                    <button id="attendance-report-export" type="button" class="bm-attendance-secondary" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Download aggregate CSV</button>
+                </div>
+                <div id="attendance-report-feedback" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+                <div id="attendance-report-metrics" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
+                    <div class="bm-attendance-empty sm:col-span-2 xl:col-span-4">Choose a date range and church time zone to generate your report.</div>
+                </div>
+                <p class="mt-3 text-[10px] leading-5 text-slate-500">CSV exports contain aggregate metric names and values only. Each export is recorded in the church report audit log.</p>
+            </section>
         </section>
 
         <section class="bm-attendance-card mt-6 p-5 sm:p-6" aria-labelledby="attendance-history-heading">
@@ -273,5 +315,6 @@
 
     <script src="js/notifications.js"></script>
     <script src="js/attendance.js?v=20261216-p1-attendance-v1"></script>
+    <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
 </body>
 </html>
