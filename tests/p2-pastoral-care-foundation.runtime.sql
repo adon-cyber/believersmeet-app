@@ -249,11 +249,32 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
+    -- A missed scheduler window makes intake unavailable even when the
+    -- stored church preference remains enabled.
+    UPDATE public.pastoral_care_retention_scheduler_state
+       SET last_successful_run_at = pg_catalog.clock_timestamp() - interval '49 hours'
+     WHERE id = 1;
+    SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
+    IF v_policy.is_enabled IS TRUE THEN
+        RAISE EXCEPTION 'Expired retention heartbeat did not disable the member intake view';
+    END IF;
+    BEGIN
+        PERFORM public.submit_pastoral_care_request('home_visit', 'p2a-v1');
+        RAISE EXCEPTION 'Expected stale retention heartbeat to block member submission';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        NULL;
+    END;
+
+    -- A successful scheduled purge restores readiness, even when there was no
+    -- expired request to delete in this particular batch.
+    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'service_role', false);
+    SELECT public.purge_expired_pastoral_care_requests(1) INTO v_count;
+    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
     SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
     IF v_policy.is_enabled IS NOT TRUE
        OR v_policy.consent_version <> 'p2a-v1'
        OR v_policy.retention_days <> 30 THEN
-        RAISE EXCEPTION 'Member policy reader did not expose enabled intake while retention service is healthy';
+        RAISE EXCEPTION 'Fresh retention heartbeat did not restore the enabled member intake view';
     END IF;
     v_request_one := public.submit_pastoral_care_request('home_visit', 'p2a-v1');
     SELECT count(*) INTO v_count
