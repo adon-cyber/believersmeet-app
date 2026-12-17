@@ -69,14 +69,21 @@
     }
 
     function renderPolicy(policy) {
-        state.policy = policy || { is_enabled: false };
+        state.policy = policy || { is_enabled: false, retention_job_ready: false };
+        const retentionReady = state.policy.retention_job_ready === true;
         $('pastoral-care-enabled').checked = state.policy.is_enabled === true;
         $('pastoral-care-consent-version').value = state.policy.consent_version || '';
         $('pastoral-care-consent-text').value = state.policy.consent_text || '';
         $('pastoral-care-retention-days').value = state.policy.retention_days || 365;
         $('pastoral-care-policy-state').textContent = state.policy.is_enabled
-            ? 'Intake status: enabled'
+            ? 'Intake status: enabled · Retention scheduler healthy'
             : 'Intake status: disabled';
+        $('pastoral-care-retention-readiness').textContent = retentionReady
+            ? 'Retention scheduler: ready. A successful purge completed within the last 48 hours.'
+            : 'Retention scheduler: not ready. A trusted server-side scheduled purge must be configured and complete successfully before member intake can be enabled.';
+        $('pastoral-care-retention-readiness').className = retentionReady
+            ? 'rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs leading-5 text-emerald-900'
+            : 'rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900';
     }
 
     function renderRoster() {
@@ -147,6 +154,10 @@
         const retentionDays = Number($('pastoral-care-retention-days').value);
 
         if (enabled) {
+            if (state.policy?.retention_job_ready !== true) {
+                notice('Member intake cannot be enabled until the trusted scheduled retention purge is configured and has completed successfully within the last 48 hours. This readiness can only be confirmed by the server scheduler.', 'error');
+                return;
+            }
             if (!state.routes.length) {
                 notice('Assign at least one active Pastor and save the route before enabling member requests.', 'error');
                 return;
