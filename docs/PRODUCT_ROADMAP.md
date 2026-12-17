@@ -1,6 +1,6 @@
 # BelieversMeet Product Roadmap
 
-**Updated:** 17 December 2026 (Africa/Kampala) — P1 exact-head validation, origin hardening and read-only Staging preflight refreshed  
+**Updated:** 17 December 2026 (Africa/Kampala) — P1 exact-head validation, origin hardening and read-only Staging preflight refreshed
 **Repository:** `adon-cyber/believersmeet-app`  
 **Development path:** review branch / Staging → controlled Production release  
 **Product direction:** the complete church and believer ecosystem  
