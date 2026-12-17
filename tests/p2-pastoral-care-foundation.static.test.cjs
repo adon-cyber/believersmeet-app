@@ -156,7 +156,7 @@ test('intake is fail-closed until a trusted retention scheduler has a recent suc
     assert.match(submit, /public\.is_pastoral_care_retention_ready\(\)/);
     assert.match(purge, /UPDATE public\.pastoral_care_retention_scheduler_state/);
     assert.match(purge, /last_successful_run_at = pg_catalog\.clock_timestamp\(\)/);
-    assert.match(adminPolicy, /retention_job_ready boolean/);
+    assert.match(migration, /retention_job_ready boolean/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.set_pastoral_care_retention_scheduler_configured\(boolean\) TO service_role/);
     assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.set_pastoral_care_retention_scheduler_configured\(boolean\) TO authenticated/);
     assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.is_pastoral_care_retention_ready\(\) TO/);
