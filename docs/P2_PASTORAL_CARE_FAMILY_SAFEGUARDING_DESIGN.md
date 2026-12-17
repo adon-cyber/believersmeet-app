@@ -1,0 +1,195 @@
+# P2 — Pastoral Care, Family & Safeguarding: Design and Security Contract
+
+**Date:** 17 December 2026 (Africa/Kampala)  
+**Repository:** `adon-cyber/believersmeet-app`  
+**Review branch:** `work/p2-pastoral-care-family-safeguarding-20261217`  
+**Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
+**Status:** Initial design / security contract. No application schema, policy, RPC, Edge Function, Storage bucket, data or deployment is changed by this document.
+
+> This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. It is not approval to apply a migration or collect new sensitive data. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
+
+## 1. Product outcome
+
+Enable churches to coordinate appropriate pastoral support while keeping sensitive information private, access assignment-scoped, and actions auditable. Family and children's ministry must use verified guardian authority and dedicated safeguarding controls rather than ordinary member-directory or volunteer permissions.
+
+The work is phased. **The first buildable slice is adult, non-clinical pastoral-care request intake and assignment.** Family/household data and child check-in/collection are later slices and remain blocked on policy decisions.
+
+## 2. Existing foundations to reuse — do not duplicate
+
+### Prayer Wall
+
+- Existing `public.prayer_requests` and `public.prayer_responses` have a dedicated security migration, `20261109090000_secure_prayer_requests_and_responses.sql`.
+- The migration separates ordinary member-safe request fields from contact details, keeps member submissions scoped to their own approved church, and exposes contact details through a church-moderation RPC rather than ordinary member reads.
+- Private requests are not generally visible to other members. Existing assigned-leadership authorization distinguishes Pastor and Deacon access; Deacons do not receive confidential private prayer requests.
+- Prayer requests and testimonies must retain their present meaning and lifecycle. Do not turn a prayer request into a welfare, counselling, medical or safeguarding case.
+
+### Counselling appointments
+
+- `counseling.html` submits through `submit_counseling_appointment`; it does not directly insert the appointment.
+- `counseling_appointments.church_id` is derived from the authenticated member profile by the protected `set_counseling_appointment_church_scope` trigger. The browser does not choose the church.
+- The current member-facing page lists the signed-in user's own appointment history.
+- The established leadership model permits counselling assignment to an appointed Pastor only. A Deacon must not gain counselling access as a side effect of a new care workflow.
+- Retain the appointment scheduling lifecycle. Do not copy counselling narratives into a new general-purpose care table.
+
+### Pastor/Deacon Leadership Inbox and routing
+
+Migration `20261209080507_church_pastor_deacon_request_routing.sql` already defines church-scoped routes, assignment snapshots, routing audit records and protected RPCs.
+
+- The Church Admin manages eligible Pastor/Deacon routing for the approved church.
+- A leader must be an active, unblocked profile in the same approved church and must have an explicit assignment to the exact request.
+- A public leadership card is a display record, not proof of a person's role or authorization.
+- Counselling routes are Pastor-only. Other supported categories have their own existing assignment rules.
+- Profile role, church, active status and blocked status are rechecked; role loss closes affected routes/assignments.
+
+Do not assume the existing request-type CHECK constraints or authorization helper support a new pastoral-care case category. Any extension requires a source/provenance review and dedicated regression tests.
+
+### Volunteers and Accounting
+
+- The Volunteer board is for serving assignments, not permission to browse counselling, welfare or safeguarding records.
+- Financial disbursements must use the established Accounting/approval/ledger workflow. A pastoral worker must not directly mark an expense as paid or bypass maker-checker controls.
+- Financial approvers need amounts, funding and audit evidence appropriate to their duties, not private pastoral narratives.
+
+## 3. P2A — Adult pastoral-care intake and assignment (first implementation slice)
+
+### Intended request categories
+
+Start with a small, approved set of non-clinical requests:
+
+- Hospital or home visit request.
+- Bereavement support.
+- Practical/community support request.
+- Pastoral follow-up request.
+
+The exact choices and user-facing consent wording must be confirmed by the church before public/member intake is enabled. Do not collect diagnoses, medical histories, counselling transcripts, child-related disclosures, detailed allegations or unrelated sensitive information in this first slice.
+
+### Proposed journey
+
+1. An authenticated, active member requests support from their own church. The church identifier is derived server-side from their verified profile.
+2. The requester sees a clear purpose statement, the expected response channel, a privacy notice and how to withdraw or correct the request.
+3. The server records the minimum request metadata and a consent snapshot. It returns a neutral receipt/reference, not internal routing details.
+4. An authorized church coordinator routes the request to an eligible Pastor or explicitly permitted care worker. Assignment is recorded and audited.
+5. The assigned worker sees only the cases assigned to them and only the minimum information needed for the task.
+6. The requester can see their own request status and safe appointment/visit details, but not internal notes or staff-only routing data.
+7. Closure records an outcome code and timestamp. Any retention/deletion process follows a church-approved schedule and records its completion without retaining the sensitive narrative.
+
+### Data boundary
+
+A new case store may be needed, but table names and migration shape are deliberately **not** approved here. Before choosing between a separate table and extending the existing routing model, inspect the complete live/source definitions, grants, policies, triggers, notification flow and foreign-key dependencies.
+
+The first slice should use only:
+
+- Request ID, church ID, requester ID, approved category, lifecycle status and timestamps.
+- Consent wording/version and consent timestamp.
+- Assignment recipient, assignment status and assignment timestamps.
+- Minimal operational activity codes (for example: accepted, contact attempted, visit scheduled, completed, withdrawn).
+- A reason-free closure code where possible.
+
+Do not place sensitive narrative in notifications, Realtime payloads, search indexes, analytics, ordinary profile columns, public views, exports or AI context. A future, separately approved confidential note store must have stricter access than case metadata.
+
+### Initial access contract
+
+| Actor | Allowed in P2A | Must be denied |
+|---|---|---|
+| Requester | Submit to own approved church; view own status; withdraw own open request | Read staff notes, another person's case, staff roster or assignment audit |
+| Assigned Pastor | Read and update only the exact cases currently assigned to them in their church | Browse unassigned cases or another church; retain access after role/membership/assignment revocation |
+| Deacon | No counselling or confidential/private case access; any future non-sensitive serving task must be explicitly scoped | Read counselling, confidential prayer or case narratives by virtue of being a Deacon |
+| Church Admin / coordinator | Manage eligible routing and minimum queue metadata needed to assign work, subject to a separately verified permission contract | Routine access to confidential counselling narratives or unrestricted pastoral notes merely because they administer the church |
+| Volunteer | See only their own ordinary serving duties; a separately authorized task card may expose limited logistics if approved | Search or browse case, counselling, prayer, welfare or safeguarding records |
+| Finance role | Receive approved financial transaction, amount, fund and audit information through Accounting | Read pastoral/counselling narratives or safeguarding details |
+| Platform Super Admin | Platform administration through existing controls | Routine browsing of pastoral, counselling, welfare or child records |
+| Unassigned/inactive/blocked/other-church user | No case access | All case and internal metadata access |
+
+This is a default least-privilege design target. Before implementation, confirm the exact coordinator, Pastor and any care-worker roles with the product owner. Do not silently add a new profile role or rely only on hidden UI controls.
+
+## 4. P2B — Restricted notes, appointments and follow-up
+
+Only after P2A authorization is proven:
+
+- Add appointment scheduling and reminders using church-local time and the existing notification centre.
+- Keep appointment details separate from confidential case notes.
+- Introduce confidential notes only after the authorized professional/role model, access audit, retention and correction process are approved.
+- Provide explicit access revocation when assignment, role, active status, church membership or account status changes.
+- Use generic notification text; never include case subject, sensitive category, narrative or child information in push/email previews.
+- Do not present the feature as clinical diagnosis, emergency response or a substitute for local professional services.
+
+## 5. P2C — Welfare / benevolence
+
+Welfare and benevolence requires a distinct approval and accounting design:
+
+- Intake and eligibility evidence are private and assignment-scoped.
+- Approval, payment and reversal are recorded in the existing Accounting system, with maker-checker separation.
+- Finance users see the approved financial purpose, amount, fund, payee controls and audit trail—not the full pastoral case.
+- Do not create an independent cash ledger, mark a donation or payment as a disbursement, or write directly to posted journal/transaction tables.
+- Define who may approve, funding thresholds, supporting evidence, conflicts of interest and retention before code is enabled.
+
+## 6. P2D — Family relationships and children's ministry (blocked pending safeguards)
+
+No child records, guardian contact data, health/safety fields or child check-in feature should be added to general member profiles, directories, Prayer Wall, counselling notes or ordinary volunteer rosters.
+
+Before implementation, obtain an approved church safeguarding policy and verify applicable Uganda child-protection/privacy obligations with qualified local guidance. The implementation contract must define:
+
+- How a parent/legal guardian is verified and how custody/authority disputes or revoked authority are handled.
+- Which adult can register a child, amend a household relationship and authorize collection.
+- Whether a second authorized adult / two-person check is required for a given collection scenario.
+- A secure, time-bounded pickup credential; never treat a public/member attendance QR as collection authority.
+- Child check-in and check-out time, location, authorized adult, operator and immutable audit history.
+- How a lost device, duplicate scan, offline sync conflict, emergency and an unrecognized collector are handled.
+- Minimum necessary data, access review, retention/deletion and incident reporting.
+- Staff/volunteer screening and role approval required by the church policy.
+
+Children must not appear in public church directories, general member search, public reports, donor statements, standard exports or general AI context. Do not collect allergies, medical conditions or other safety-critical details until necessity, lawful basis, authorized access and retention are explicitly approved.
+
+## 7. Safeguarding disclosures and escalation
+
+A safeguarding report is not an ordinary pastoral-care request. It requires its own restricted intake, trained recipients, escalation procedure, audit trail and retention policy. Do not route sensitive disclosures to general Deacon/volunteer inboxes or ordinary Church Admin notifications.
+
+Before a safeguarding workflow is activated, the church must designate who receives reports, what happens when the designated person is implicated or unavailable, how urgent risk is escalated, and how records are preserved and accessed. The application must not promise absolute confidentiality where a safety escalation or legal reporting obligation may apply.
+
+## 8. Security acceptance matrix
+
+Every code-bearing P2 PR must add automated tests for both allowed and denied paths. Minimum scenarios:
+
+1. A member can submit only for the church resolved from their authenticated profile; a browser-supplied foreign church ID is ignored or rejected.
+2. A requester can read and withdraw only their own eligible request.
+3. Another member in the same church cannot read a private case.
+4. A user from another church cannot enumerate, read, update or infer case existence.
+5. An assigned Pastor can access only the assigned case; another Pastor in the same church cannot.
+6. A Deacon cannot gain access to counselling or confidential/private cases.
+7. Church Admin/coordinator access is limited to the separately approved metadata/assignment operations; direct table access cannot bypass that boundary.
+8. A Volunteer cannot use serving permissions to access any pastoral/counselling/welfare/safeguarding record.
+9. A Financial Approver can approve only the Accounting action permitted by their role and cannot read pastoral narratives.
+10. A platform Super Admin has no routine case-PII access by default.
+11. Revoking an assignment, Pastor role, active status or church membership removes access on the next server authorization check; stale UI or an open browser tab cannot retain access.
+12. Direct table SELECT/INSERT/UPDATE/DELETE is denied where the design requires RPC-only access; RPC EXECUTE grants are role-specific.
+13. Any SECURITY DEFINER function is owner-reviewed, has an empty/pinned search_path, fully qualified object names, explicit caller authorization and narrowly scoped EXECUTE grants.
+14. Internal notes, sensitive categories and child details never appear in generic notifications, Realtime broadcasts, search, exports, public views or telemetry.
+15. Assignment, role change, access denial, withdrawal, closure, export and retention actions are auditable without copying sensitive narratives into the audit log.
+16. Retention jobs are tested against exact eligibility boundaries and cannot delete active/held records or audit evidence required by policy.
+17. A two-church PostgreSQL runtime fixture proves cross-tenant denial, and disposable users prove each role boundary.
+18. Any child check-in implementation additionally proves guardian verification, authorized pickup, revoked-guardian denial, expired/duplicate pickup token rejection, complete check-in/out audit and safe offline conflict handling.
+
+## 9. Delivery gates and sequencing
+
+| Slice | Deliverable | Gate |
+|---|---|---|
+| P2.0 | This source/permission inventory and design contract | Review existing objects and agree roles, consent, retention and escalation |
+| P2.1 | Adult non-clinical care intake, assignment and requester status | Disposable PostgreSQL runtime tests, direct-table denial, two-church boundary and exact-role acceptance |
+| P2.2 | Appointment scheduling, reminders and restricted notes | Approved role model, notification privacy and note-retention review |
+| P2.3 | Benevolence intake and Accounting integration | Approved financial policy, maker-checker, audit and reconciliation acceptance |
+| P2.4 | Family/guardian relationships and child ministry | Approved safeguarding policy, verified guardian model and dedicated security acceptance |
+| P2.5 | Safeguarding reporting/escalation | Designated trained recipients, exception/escalation flow and approved retention/legal review |
+
+For every slice: source migration provenance must be checked against the actual Staging ledger; the complete candidate chain must pass on disposable PostgreSQL; exact-SHA CI must pass; Preview and browser/mobile acceptance must pass; and the release register must be updated. A passing static test or a design document is not evidence of live Staging deployment.
+
+## 10. Explicit non-actions / safety boundary
+
+This initial package does **not**:
+
+- Add or alter database tables, RLS policies, grants, RPCs, triggers or migration history.
+- Deploy Edge Functions or configure Supabase/Vercel environment variables.
+- Enable any pastoral, welfare, family, child or safeguarding intake.
+- Add profile roles or change assignments.
+- Create child profiles, collect sensitive data or issue pickup credentials.
+- Change Staging, Production, payment state, existing appointments or prayer requests.
+
+The first code-bearing slice will follow only after P2.0 review identifies the exact existing contract and a narrow, testable access model.
