@@ -95,6 +95,11 @@ Additional deterministic two-request races used separate operation IDs and actor
 
 One attempted mixed-race pair targeted the dedicated member used by the injected audit-failure trigger. The expected trigger exception caused rollback for that request; the successful and conflict outcomes were queried separately. The clean mixed-race assertions above used different targets and completed successfully.
 
+
+### Cross-actor same-operation race
+
+Two different active Church Admin actors concurrently submitted the exact same operation UUID, session, target and payload. One received `applied`; the other received `conflict / operation_id_reused`. Final counts were exactly one attendance row, one attendance audit event and one receipt. This verifies that the operation receipt is actor-bound under concurrent contention, not only under sequential replay.
+
 ## Remaining gates
 
 1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
