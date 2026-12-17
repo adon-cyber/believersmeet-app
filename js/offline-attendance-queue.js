@@ -179,6 +179,10 @@
         return state.accountMatches;
     }
 
+    function isUuid(value) {
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
+    }
+
     function targetLockKey(operation) {
         return [
             operation.ownerUserId,
@@ -199,7 +203,6 @@
         return runTransaction([OPS_STORE], 'readwrite', (tx, set, fail) => {
             tx.objectStore(OPS_STORE).put(operation);
             set(true);
-            tx.onerror = () => fail(new Error('Could not update the local attendance queue.'));
         });
     }
 
@@ -216,7 +219,9 @@
         if (!state.expectedChurchId || operationInput.expectedChurchId !== state.expectedChurchId) {
             throw new Error('The selected session is outside the current church workspace.');
         }
-        if (!operationInput.sessionId || !operationInput.targetProfileId ||
+        if (!isUuid(operationInput.expectedChurchId) ||
+            !isUuid(operationInput.sessionId) ||
+            !isUuid(operationInput.targetProfileId) ||
             !ALLOWED_STATUSES.has(operationInput.attendanceStatus)) {
             throw new Error('Choose an eligible member and a valid first-time attendance status.');
         }
@@ -378,7 +383,14 @@
             return;
         }
 
-        const token = await acquireLease();
+        let token = null;
+        try {
+            token = await acquireLease();
+        } catch (_) {
+            state.showFeedback?.('Local attendance storage could not coordinate a safe sync. Your pending marks remain on this device.', 'error');
+            await render();
+            return;
+        }
         if (!token) {
             await render();
             return;
@@ -394,7 +406,12 @@
 
             for (const operation of operations) {
                 if (operation.localState !== 'queued' || blockedSessions.has(operation.sessionId)) continue;
-                if (operation.nextAttemptAt && new Date(operation.nextAttemptAt).getTime() > Date.now()) continue;
+                if (operation.nextAttemptAt && new Date(operation.nextAttemptAt).getTime() > Date.now()) {
+                    // Preserve FIFO delivery within this session while an earlier
+                    // operation is waiting for its bounded retry window.
+                    blockedSessions.add(operation.sessionId);
+                    continue;
+                }
                 if (navigator.onLine === false || document.visibilityState !== 'visible') break;
                 if (!await accountIsCurrent()) break;
 
@@ -554,9 +571,17 @@
             return;
         }
 
-        const operations = (await listOwnerOperations()).sort((a, b) =>
-            String(b.createdAt).localeCompare(String(a.createdAt))
-        );
+        let operations;
+        try {
+            operations = (await listOwnerOperations()).sort((a, b) =>
+                String(b.createdAt).localeCompare(String(a.createdAt))
+            );
+        } catch (_) {
+            message.textContent = 'Local attendance storage could not be read. Pending marks have not been deleted.';
+            list.innerHTML = '';
+            retryButton.disabled = true;
+            return;
+        }
         const pending = operations.filter(item => item.localState !== 'synced').length;
         const attention = operations.filter(item => item.localState === 'needs_attention').length;
         const synced = operations.filter(item => item.localState === 'synced').length;
