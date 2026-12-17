@@ -10,14 +10,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: p2-pastoral-care-{{ github.ref }}
+  group: p2-pastoral-care-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   pastoral-care-security:
-    name: p2-pastoral-care-static-regression
+    name: p2-pastoral-care-security-and-runtime
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,5 +44,21 @@ jobs:
       - name: Verify existing Prayer, Counselling and Pastor/Deacon security boundaries
         run: node --test tests/p2-pastoral-care-existing-boundaries.static.test.cjs
 
+      - name: Verify P2.1 pastoral-care schema and RPC security contract
+        run: node --test tests/p2-pastoral-care-foundation.static.test.cjs
+
       - name: Run the complete repository Node regression suite
         run: node --test
+
+      - name: Apply P2.1 candidate and exercise two-church PostgreSQL 17 authorization
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/p2-pastoral-care-foundation.runtime.sql
