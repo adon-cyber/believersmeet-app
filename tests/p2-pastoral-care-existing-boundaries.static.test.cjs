@@ -28,7 +28,7 @@ test('P2 design extends existing modules instead of creating overlapping prayer 
     assert.ok(p2Design.includes('Do not copy counselling narratives into a new general-purpose care table.'));
     assert.ok(p2Design.includes('separate restricted case store rather than extending `church_request_assignments`'));
     assert.ok(p2Design.includes('The migration and UI are **candidate source changes only**.'));
-    assert.ok(p2Design.includes('not linked from the shared navigation yet'));
+    assert.ok(p2Design.includes('linked from the shared workspace sidebar only after role-specific RPC authorization succeeds'));
     assert.ok(p2Design.includes('member/Pastor and Church Admin pages use the secured RPCs'));
     assert.ok(p2Design.includes('No Staging or Production schema has been changed'));
     assert.ok(p2Design.includes('No scheduled retention job is configured in this slice'));
