@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.pastoral_care_intake_policies (
             AND pg_catalog.length(pg_catalog.btrim(consent_version)) BETWEEN 1 AND 64
             AND consent_text IS NOT NULL
             AND pg_catalog.length(pg_catalog.btrim(consent_text)) BETWEEN 60 AND 2000
+            AND retention_days IS NOT NULL
             AND retention_days BETWEEN 30 AND 3650
         )
     )
@@ -245,9 +246,9 @@ BEGIN
     )
     ON CONFLICT (church_id) DO UPDATE
        SET is_enabled = EXCLUDED.is_enabled,
-           consent_version = EXCLUDED.consent_version,
-           consent_text = EXCLUDED.consent_text,
-           retention_days = EXCLUDED.retention_days,
+           consent_version = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_version ELSE public.pastoral_care_intake_policies.consent_version END,
+           consent_text = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.consent_text ELSE public.pastoral_care_intake_policies.consent_text END,
+           retention_days = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.retention_days ELSE public.pastoral_care_intake_policies.retention_days END,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at;
 END;
