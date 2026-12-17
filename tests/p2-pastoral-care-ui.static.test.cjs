@@ -11,6 +11,7 @@ const memberHtml = read('pastoral-care.html');
 const memberJs = read('js/pastoral-care.js');
 const adminHtml = read('pastoral-care-admin.html');
 const adminJs = read('js/pastoral-care-admin.js');
+const workspaceNav = read('js/workspace-nav.js');
 
 test('member Pastoral Care UI offers only the four approved fixed categories', () => {
     for (const [value, label] of [
@@ -87,6 +88,19 @@ test('both pages use the shared authenticated BelieversMeet workspace shell', ()
         assert.match(html, /js\/workspace-nav\.js/);
         assert.match(html, /css\/workspace-nav\.css/);
     }
+});
+
+test('shared sidebar reveals Pastoral Care only after role-specific RPC authorization', () => {
+    assert.match(workspaceNav, /role === 'church_admin'[\s\S]*get_pastoral_care_admin_policy/);
+    assert.match(workspaceNav, /role === 'pastor'[\s\S]*get_my_pastoral_care_inbox/);
+    assert.match(workspaceNav, /role === 'member'[\s\S]*get_pastoral_care_intake_policy/);
+    assert.match(workspaceNav, /policy\?\.is_enabled === true/);
+    assert.match(workspaceNav, /canManagePastoralCare = !error/);
+    assert.match(workspaceNav, /canAccessPastoralCare = !error/);
+    assert.match(workspaceNav, /pastoral-care\.html/);
+    assert.match(workspaceNav, /pastoral-care-admin\.html/);
+    assert.match(workspaceNav, /canManagePastoralCare \|\| canAccessPastoralCare/);
+    assert.match(workspaceNav, /Pastoral Care navigation check failed closed/);
 });
 
 test('Church Admins are routed to setup and non-admin users are not offered an admin link', () => {
