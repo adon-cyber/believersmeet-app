@@ -209,7 +209,7 @@ test('export audit log stores only scope metadata and exposes no direct browser 
     assert.match(attendanceExportSql, /private\.can_manage_attendance/);
     assert.match(visitorExportSql, /private\.can_manage_church_visitors/);
     assert.match(visitorExportSql, /p_report_type = 'my_visitor_followup'/);
-    assert.match(visitorExportSql, /public\.is_platform_admin\(v_actor\)/);
+    assert.match(visitorExportSql, /private\.can_view_my_visitor_followup_report\(v_church_id\)/);
 });
 
 test('report export audit RPCs are authenticated, scope-checked and store metadata only', () => {
