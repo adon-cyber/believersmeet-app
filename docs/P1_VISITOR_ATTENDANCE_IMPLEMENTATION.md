@@ -230,3 +230,8 @@ The consent-withdrawal RPC now clears free-text `operational_note` values for th
 - CI run #129 passed on commit `b9178b48b802f496dba91ae04dacb03076e50269`, including the Deno type-check, complete Node regression suite, visitor-management PostgreSQL runtime, attendance timezone runtime and attendance check-in PostgreSQL runtime.
 
 These remain candidate changes on draft PR #47. They have not been applied to shared Supabase Staging or Production, the Edge Function has not been deployed, and browser/mobile acceptance on the general Preview remains a release gate.
+
+## 17 December 2026 — fresh-project retention scheduling fix
+
+The pg_cron named-job removal call now checks cron.job for an existing job owned by the current migration user before calling cron.unschedule. This avoids a fresh-install failure: real cron.unschedule(job_name) raises an error when the named job is absent. The isolated PostgreSQL fixture now mirrors that real missing-job error and current-user ownership filter, so the no-existing-job migration path is exercised instead of silently returning false.
+
