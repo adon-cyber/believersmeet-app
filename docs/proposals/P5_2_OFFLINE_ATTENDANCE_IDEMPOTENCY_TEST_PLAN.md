@@ -4,11 +4,11 @@ Approval received from the project owner on 2026-12-17 to apply this migration t
 
 ## Environments and boundaries
 
-- Live schema review: Supabase **BelieversMeet-Staging**, project `namosoubpvwbspuczzqj`, read-only.
+- Live schema review: Supabase **BelieversMeet-Staging**, project `namosoubpvwbspuczzqj`. Pre-application inspection was read-only; the approved migration application is recorded below.
 - Isolated runtime: Neon **BelieversMeet-Accounting-Clean-Replay**, PostgreSQL 17, child branch `p5-offline-attendance-idempotency-test-20261217`.
 - The Neon parent was an empty replay fixture for auth users, profiles and churches. Only the child branch received test DDL and fixture data.
 - Test helpers `private.can_manage_attendance` and `private.attendance_profile_in_session` were stubbed to mirror the confirmed Staging signatures and representative active/church/role checks. This proves candidate RPC behavior against those interfaces; it is not a substitute for testing the exact full Staging helper implementations.
-- No Staging or Production database write was performed.
+- Before approval, Staging inspection was read-only. After approval, only the P5.2 migration described below was applied to Staging. No Production database write was performed.
 
 ## Live Staging read-only verification
 
@@ -154,13 +154,13 @@ No Vercel deployment or Preview alias update was performed. Production remains u
 
 ## Remaining gates
 
-1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
-2. Expand isolated subscription-entitlement fixtures to cover trial, active and past-due grace states; current focused permission pass exercised exempt and suspended.
-3. Expand lock-contention stress across higher volumes and varied actor/payload schedules.
-4. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
-5. Browser offline/online acceptance and installation tests.
-6. A final migration/provenance review and explicit approval before any Staging application.
+1. Expand lock-contention stress beyond the deterministic 10-pair/20-request batch, including varied actor and payload schedules.
+2. Client IndexedDB queue implementation and tests; no client queue is enabled yet.
+3. Browser offline/online acceptance and PWA installation tests.
+4. CI and end-to-end Preview acceptance once Vercel's daily build-rate limit clears.
+
+The P5.2 database migration itself is applied on Staging. No further P5.2 DDL is pending.
 
 ## Release position
 
-Candidate SQL and test material remain in `docs/proposals`, outside active `supabase/migrations`. No Supabase Staging change, Production change, Vercel deployment or canonical Preview alias change occurred. Do not apply to Staging until all remaining gates are met and approval is given. Production remains excluded.
+The active P5.2 migration is tracked in `supabase/migrations/20261217164838_p5_2_offline_attendance_sync_idempotency.sql`; test evidence remains in this proposal document. Supabase Staging contains the applied schema change. Production, Vercel deployment and canonical Preview alias remain unchanged. Production remains excluded.
