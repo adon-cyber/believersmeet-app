@@ -62,6 +62,16 @@
         return ALLOWED_RESULT_CODES.has(code) ? code : 'server_rejected';
     }
 
+    function escapeHTML(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[character]));
+    }
+
     function makeUuid() {
         if (window.crypto?.randomUUID) return window.crypto.randomUUID();
         if (!window.crypto?.getRandomValues) {
@@ -426,7 +436,18 @@
                 }
 
                 const result = Array.isArray(data) ? data[0] : data;
-                if (result?.status === 'applied' || result?.status === 'already_applied') {
+                // P5.2 returns the stored result inside already_applied. A prior
+                // conflict is NOT a successful attendance mark and must stay visible.
+                const storedResult = result?.status === 'already_applied'
+                    ? result.original_result
+                    : result;
+                const terminalStatus = result?.status === 'applied'
+                    ? 'applied'
+                    : result?.status === 'already_applied'
+                        ? storedResult?.status
+                        : result?.status;
+
+                if (terminalStatus === 'applied') {
                     operation.localState = 'synced';
                     operation.lastResultCode = result.status;
                     operation.syncedAt = new Date().toISOString();
@@ -435,8 +456,8 @@
                     if (typeof state.onSynced === 'function') {
                         try { await state.onSynced(); } catch (_) {}
                     }
-                } else if (result?.status === 'conflict' || result?.status === 'rejected') {
-                    showServerNeedsAttention(operation, result.status, result.code);
+                } else if (terminalStatus === 'conflict' || terminalStatus === 'rejected') {
+                    showServerNeedsAttention(operation, terminalStatus, storedResult?.code || result?.code);
                     await updateOperationAndMaybeUnlock(operation, false);
                     blockedSessions.add(operation.sessionId);
                 } else {
@@ -548,7 +569,8 @@
             message.textContent = 'Online. Pending marks sync only while this signed-in attendance page is open and visible.';
         }
 
-        retryButton.disabled = !navigator.onLine || pending === 0 || state.syncing;
+        const retryable = operations.some(item => item.localState === 'queued');
+        retryButton.disabled = !navigator.onLine || !retryable || state.syncing;
         if (!operations.length) {
             list.innerHTML = '<div class="text-xs text-slate-500">No offline attendance marks on this device.</div>';
             return;
@@ -564,10 +586,10 @@
                 ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(time)
                 : 'Saved locally';
             const discardButton = operation.localState === 'syncing' ? '' :
-                '<button type="button" data-offline-discard="' + operation.operationId +
+                '<button type="button" data-offline-discard="' + escapeHTML(operation.operationId) +
                 '" class="bm-attendance-secondary text-[10px]">Discard</button>';
             const retryOne = operation.localState === 'queued' || operation.localState === 'needs_attention'
-                ? '<button type="button" data-offline-retry="' + operation.operationId +
+                ? '<button type="button" data-offline-retry="' + escapeHTML(operation.operationId) +
                   '" class="bm-attendance-secondary text-[10px]">Retry</button>'
                 : '';
             return '<article class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">' +
@@ -607,6 +629,14 @@
             const discardButton = event.target.closest('[data-offline-discard]');
             try {
                 if (retryAll) {
+                    if (!await accountIsCurrent()) return;
+                    const operations = await listOwnerOperations();
+                    for (const operation of operations) {
+                        if (operation.localState === 'queued') {
+                            operation.nextAttemptAt = new Date().toISOString();
+                            await saveOperation(operation);
+                        }
+                    }
                     await syncNow();
                 } else if (retry) {
                     await retryOne(retry.dataset.offlineRetry);
