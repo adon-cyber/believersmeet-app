@@ -81,6 +81,7 @@ test('sync requires an online, visible page and the original authenticated accou
     assert.match(queue, /userId === state\.ownerUserId/);
     assert.match(queue, /if \(!await accountIsCurrent\(\)\) return;/);
     assert.match(queue, /onAuthStateChange/);
+    assert.match(queue, /queueMicrotask\(\(\) => \{/);
     assert.doesNotMatch(queue, /navigator\.serviceWorker|registration\.sync|syncManager/);
 });
 

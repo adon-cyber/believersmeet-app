@@ -726,8 +726,13 @@
         if (state.client.auth?.onAuthStateChange) {
             const subscription = state.client.auth.onAuthStateChange((_event, session) => {
                 state.accountMatches = Boolean(session?.user?.id && session.user.id === state.ownerUserId);
-                if (state.accountMatches) void syncNow();
-                else void render();
+                // Supabase advises against starting auth-dependent Supabase
+                // requests inside the auth callback. Defer all follow-up work
+                // until the callback has fully returned.
+                queueMicrotask(() => {
+                    if (state.accountMatches) void syncNow();
+                    else void render();
+                });
             });
             state.authSubscription = subscription?.data?.subscription || null;
         }
