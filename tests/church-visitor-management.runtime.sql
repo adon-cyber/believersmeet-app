@@ -1238,6 +1238,7 @@ DO $visitor_report_security$
 DECLARE
     v_church_report regprocedure := 'public.get_church_visitor_report(timestamptz,timestamptz)'::regprocedure;
     v_worker_report regprocedure := 'public.get_my_visitor_followup_report(timestamptz,timestamptz)'::regprocedure;
+    v_worker_access_helper regprocedure := 'private.can_view_my_visitor_followup_report(uuid)'::regprocedure;
 BEGIN
     FOREACH v_church_report IN ARRAY ARRAY[v_church_report,v_worker_report] LOOP
         IF NOT pg_catalog.has_function_privilege('authenticated',v_church_report,'EXECUTE')
@@ -1258,6 +1259,22 @@ BEGIN
             RAISE EXCEPTION 'Visitor report RPC must be postgres-owned, SECURITY DEFINER and search_path empty: %',v_church_report;
         END IF;
     END LOOP;
+
+    IF pg_catalog.has_function_privilege('authenticated',v_worker_access_helper,'EXECUTE')
+       OR pg_catalog.has_function_privilege('anon',v_worker_access_helper,'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role',v_worker_access_helper,'EXECUTE')
+       OR EXISTS (
+            SELECT 1 FROM pg_catalog.pg_proc p
+            CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) a
+            WHERE p.oid=v_worker_access_helper
+              AND a.grantee=0
+              AND a.privilege_type='EXECUTE'
+       )
+       OR NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']::text[]
+                 FROM pg_catalog.pg_proc WHERE oid=v_worker_access_helper)
+       OR pg_catalog.pg_get_userbyid((SELECT proowner FROM pg_catalog.pg_proc WHERE oid=v_worker_access_helper)) <> 'postgres' THEN
+        RAISE EXCEPTION 'Worker report access helper must remain postgres-owned, SECURITY DEFINER, empty-search-path and non-executable by browser roles.';
+    END IF;
 END;
 $visitor_report_security$;
 
