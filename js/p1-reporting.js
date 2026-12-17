@@ -107,12 +107,11 @@
         let text = String(value ?? '');
         // Prefix formula-like cells so spreadsheet applications treat them as text.
         // Quoting alone does not stop formulas from being evaluated by Excel/Sheets.
-        if (/^[\\u0000-\\u0020\\uFEFF]*[=+\\-@]/.test(text)) {
+        if (/^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(text)) {
             text = "'" + text;
         }
-        return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+        return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
     }
-
     function createCsvBlob(title, churchName, period, definitions, data) {
         const generated = new Intl.DateTimeFormat(undefined, {
             dateStyle: 'medium', timeStyle: 'short', timeZone: period.timeZone
