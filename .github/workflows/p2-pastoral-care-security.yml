@@ -47,6 +47,14 @@ jobs:
       - name: Verify P2.1 pastoral-care schema and RPC security contract
         run: node --test tests/p2-pastoral-care-foundation.static.test.cjs
 
+      - name: Verify Pastoral Care UI JavaScript syntax
+        run: |
+          node --check js/pastoral-care.js
+          node --check js/pastoral-care-admin.js
+
+      - name: Verify member, Pastor and Church Admin UI boundaries
+        run: node --test tests/p2-pastoral-care-ui.static.test.cjs
+
       - name: Run the complete repository Node regression suite
         run: node --test
 
