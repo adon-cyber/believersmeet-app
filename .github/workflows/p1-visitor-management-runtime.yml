@@ -42,6 +42,9 @@ jobs:
       - name: Set up Deno for Edge Function validation
         uses: denoland/setup-deno@v2
 
+      - name: Install locked Deno/npm dependencies
+        run: deno install --frozen --lock=deno.lock
+
       - name: Type-check public visitor intake Edge Function
         run: deno check --frozen --lock=deno.lock supabase/functions/church-visitor-intake/index.ts
 
