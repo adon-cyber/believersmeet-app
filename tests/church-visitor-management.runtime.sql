@@ -575,14 +575,6 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
 
-    BEGIN
-        PERFORM * FROM public.get_my_visitor_followup_report(
-            pg_catalog.statement_timestamp() - INTERVAL '6 days',
-            pg_catalog.statement_timestamp() + INTERVAL '1 second'
-        );
-        RAISE EXCEPTION 'A super_admin role retained worker follow-up report access';
-    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
-    END;
 END;
 $role_changed_worker$;
 RESET ROLE;
@@ -614,14 +606,6 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
     END;
 
-    BEGIN
-        PERFORM * FROM public.get_my_visitor_followup_report(
-            pg_catalog.statement_timestamp() - INTERVAL '6 days',
-            pg_catalog.statement_timestamp() + INTERVAL '1 second'
-        );
-        RAISE EXCEPTION 'A worker whose verification was revoked retained report access';
-    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
-    END;
 END;
 $unverified_worker$;
 RESET ROLE;
@@ -1163,6 +1147,52 @@ INSERT INTO private.church_visitor_followup_log (
      '22222222-2222-4222-8222-222222222222',
      'meeting_scheduled','in_person','meeting_scheduled',
      pg_catalog.statement_timestamp()-INTERVAL '5 days 5 hours');
+
+-- The worker report RPC is installed above. Revalidate role and verification
+-- changes against a worker who has valid active assignments in this fixture.
+UPDATE public.profiles
+   SET role = 'super_admin'
+ WHERE id = '22222222-2222-4222-8222-222222222222';
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+DO $report_role_changed$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(
+            pg_catalog.statement_timestamp() - INTERVAL '6 days',
+            pg_catalog.statement_timestamp() - INTERVAL '4 days'
+        );
+        RAISE EXCEPTION 'A super_admin role retained worker follow-up report access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$report_role_changed$;
+RESET ROLE;
+
+UPDATE public.profiles
+   SET role = 'member', is_verified = false
+ WHERE id = '22222222-2222-4222-8222-222222222222';
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+DO $report_unverified_worker$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.get_my_visitor_followup_report(
+            pg_catalog.statement_timestamp() - INTERVAL '6 days',
+            pg_catalog.statement_timestamp() - INTERVAL '4 days'
+        );
+        RAISE EXCEPTION 'A worker whose verification was revoked retained report access';
+    EXCEPTION WHEN SQLSTATE '42501' THEN NULL;
+    END;
+END;
+$report_unverified_worker$;
+RESET ROLE;
+
+UPDATE public.profiles
+   SET role = 'member', is_verified = true
+ WHERE id = '22222222-2222-4222-8222-222222222222';
 
 SET ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
