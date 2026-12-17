@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS public.pastoral_care_requests (
     )),
     consent_version text NOT NULL,
     consent_text_snapshot text NOT NULL,
+    retention_days_snapshot integer NOT NULL CHECK (retention_days_snapshot BETWEEN 30 AND 3650),
     consented_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     submitted_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
@@ -300,6 +301,10 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_church_status text;
+    v_existing_consent_version text;
+    v_existing_consent_text text;
+    v_existing_retention_days integer;
+    v_existing_policy_found boolean := false;
 BEGIN
     IF auth.uid() IS NULL
        OR p_church_id IS NULL
@@ -332,6 +337,27 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Enabling intake requires a consent version, clear consent notice and retention period of 30–3650 days.'
             USING ERRCODE = '22023';
+    END IF;
+
+    IF p_is_enabled IS TRUE THEN
+        SELECT policy.consent_version, policy.consent_text, policy.retention_days
+          INTO v_existing_consent_version, v_existing_consent_text, v_existing_retention_days
+          FROM public.pastoral_care_intake_policies AS policy
+         WHERE policy.church_id = p_church_id
+           AND policy.is_enabled IS TRUE
+         FOR UPDATE;
+
+        v_existing_policy_found := FOUND;
+
+        IF v_existing_policy_found
+           AND (
+               v_existing_consent_text IS DISTINCT FROM pg_catalog.btrim(p_consent_text)
+               OR v_existing_retention_days IS DISTINCT FROM p_retention_days
+           )
+           AND v_existing_consent_version IS NOT DISTINCT FROM pg_catalog.btrim(p_consent_version) THEN
+            RAISE EXCEPTION 'Changing the privacy notice or retention period requires a new consent version.'
+                USING ERRCODE = '22023';
+        END IF;
     END IF;
 
     IF p_is_enabled IS TRUE AND NOT EXISTS (
@@ -810,11 +836,11 @@ BEGIN
 
     INSERT INTO public.pastoral_care_requests (
         church_id, requester_profile_id, category, status, consent_version,
-        consent_text_snapshot, consented_at
+        consent_text_snapshot, retention_days_snapshot, consented_at
     )
     VALUES (
         v_church_id, v_actor_id, p_category, 'submitted',
-        v_policy.consent_version, v_policy.consent_text,
+        v_policy.consent_version, v_policy.consent_text, v_policy.retention_days,
         pg_catalog.clock_timestamp()
     )
     RETURNING id INTO v_request_id;
@@ -914,7 +940,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT r.church_id, r.status, policy.retention_days
+    SELECT r.church_id, r.status, r.retention_days_snapshot
       INTO v_church_id, v_status, v_retention_days
       FROM public.pastoral_care_requests AS r
       JOIN public.profiles AS p
@@ -923,8 +949,6 @@ BEGIN
        AND p.church_id = r.church_id
        AND p.status = 'active'
        AND COALESCE(p.is_blocked, false) IS FALSE
-      JOIN public.pastoral_care_intake_policies AS policy
-        ON policy.church_id = r.church_id
      WHERE r.id = p_request_id
      FOR UPDATE OF r;
 
@@ -1039,13 +1063,11 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT a.request_id, a.church_id, r.status, policy.retention_days
+    SELECT a.request_id, a.church_id, r.status, r.retention_days_snapshot
       INTO v_request_id, v_church_id, v_request_status, v_retention_days
       FROM public.pastoral_care_assignments AS a
       JOIN public.pastoral_care_requests AS r
         ON r.id = a.request_id AND r.church_id = a.church_id
-      JOIN public.pastoral_care_intake_policies AS policy
-        ON policy.church_id = r.church_id
      WHERE a.id = p_assignment_id
        AND a.recipient_profile_id = v_actor_id
        AND a.assignment_status IN ('assigned', 'contacted')
@@ -1217,10 +1239,8 @@ BEGIN
            SET status = 'closed',
                updated_at = pg_catalog.clock_timestamp(),
                retention_expires_at = pg_catalog.clock_timestamp()
-                   + pg_catalog.make_interval(days => policy.retention_days)
-          FROM public.pastoral_care_intake_policies AS policy
+                   + pg_catalog.make_interval(days => r.retention_days_snapshot)
          WHERE r.requester_profile_id = NEW.id
-           AND policy.church_id = r.church_id
            AND r.status IN ('submitted', 'assigned', 'contacted')
            AND (
                r.church_id IS DISTINCT FROM NEW.church_id
@@ -1328,10 +1348,8 @@ BEGIN
                status = 'closed',
                updated_at = pg_catalog.clock_timestamp(),
                retention_expires_at = pg_catalog.clock_timestamp()
-                   + pg_catalog.make_interval(days => policy.retention_days)
-          FROM public.pastoral_care_intake_policies AS policy
+                   + pg_catalog.make_interval(days => r.retention_days_snapshot)
          WHERE r.requester_profile_id = OLD.id
-           AND policy.church_id = r.church_id
            AND r.status IN ('submitted', 'assigned', 'contacted')
         RETURNING r.id
     )
