@@ -76,7 +76,7 @@ test('Church Admin setup uses dedicated Church Admin-only RPCs and never reads p
     assert.match(adminHtml, /id="pastoral-care-retention-readiness"/);
     assert.match(adminHtml, /trusted server-side scheduled purge must be configured/i);
     assert.match(adminJs, /retention_job_ready/);
-    assert.match(adminJs, /The trusted scheduled retention purge is configured and has completed successfully within the last 48 hours/);
+    assert.match(adminJs, /the trusted scheduled retention purge is configured and has completed successfully within the last 48 hours/i);
     assert.match(adminJs, /state\.policy\?\.retention_job_ready !== true/);
 });
 
