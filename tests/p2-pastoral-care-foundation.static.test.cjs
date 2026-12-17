@@ -45,6 +45,8 @@ test('P2.1 accepts only the four fixed non-clinical categories and stores no req
     }
     assert.match(migration, /category text NOT NULL CHECK/);
     assert.match(migration, /consent_text_snapshot text NOT NULL/);
+    assert.match(migration, /retention_days_snapshot integer NOT NULL CHECK/);
+    assert.match(functionBody('set_pastoral_care_intake_policy'), /Changing the privacy notice or retention period requires a new consent version/);
     assert.match(functionBody('submit_pastoral_care_request'), /v_policy\.consent_text/);
     assert.doesNotMatch(migration, /request_body|case_narrative|medical_history|child_name|diagnosis/i);
     assert.match(migration, /No free-text narrative or contact details/i);
@@ -106,8 +108,10 @@ test('requesters can read and withdraw only their own cases; workers cannot read
     assert.match(withdraw, /p\.id = v_actor_id/);
     assert.match(withdraw, /p\.id = v_actor_id/);
     assert.match(withdraw, /p\.church_id = r\.church_id/);
+    assert.match(withdraw, /r\.retention_days_snapshot/);
     assert.match(update, /a\.recipient_profile_id = v_actor_id/);
     assert.match(update, /public\.can_view_assigned_pastoral_care_request\(v_request_id\)/);
+    assert.match(update, /r\.retention_days_snapshot/);
 });
 
 test('role loss closes route assignments, and generic notifications exclude request content', () => {
@@ -118,9 +122,11 @@ test('role loss closes route assignments, and generic notifications exclude requ
     assert.match(sync, /COALESCE\(NEW\.is_blocked, false\) IS TRUE/);
     assert.match(sync, /SET is_enabled = false/);
     assert.match(sync, /r\.requester_profile_id = NEW\.id/);
+    assert.match(sync, /r\.retention_days_snapshot/);
     const deletion = functionBody('close_pastoral_care_requests_on_profile_delete');
     assert.match(deletion, /r\.requester_profile_id = OLD\.id/);
     assert.match(deletion, /requester_profile_id = NULL/);
+    assert.match(deletion, /r\.retention_days_snapshot/);
     assert.match(deletion, /pastoral_care_routes/);
     assert.match(deletion, /assignment_status = 'closed'/);
     assert.match(deletion, /SET is_enabled = false/);
@@ -176,6 +182,9 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'ordinary member Pastoral Care policy access',
         'Church Admin roster must include only the two active same-church Pastors',
         'Expected enabling intake without a Pastor route to fail',
+        'Expected retention policy change without a new consent version to fail',
+        'Closing a request did not use its original 30-day retention snapshot',
+        'Requester withdrawal did not use its original 45-day retention snapshot',
         'Expected authenticated scheduler configuration to be denied',
         'Expected enablement without retention scheduler heartbeat to fail',
         'Expired retention heartbeat did not disable the member intake view',
