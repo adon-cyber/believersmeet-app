@@ -1712,6 +1712,14 @@ BEGIN
      WHERE visitor_id = p_visitor_id
        AND status = 'active';
 
+    -- Withdrawal ends the agreed follow-up purpose immediately. Keep the
+    -- activity metadata for audit, but remove free-text notes that may contain
+    -- visitor contact details or other personal information.
+    UPDATE private.church_visitor_followup_log
+       SET operational_note = NULL
+     WHERE visitor_id = p_visitor_id
+       AND operational_note IS NOT NULL;
+
     INSERT INTO private.church_visitor_followup_log (
         church_id, visitor_id, actor_profile_id, action_type
     )
