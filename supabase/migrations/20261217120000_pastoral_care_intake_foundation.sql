@@ -1467,6 +1467,12 @@ COMMENT ON TABLE public.pastoral_care_assignments IS
     'Pastor-only exact-request assignments for the restricted pastoral-care workflow.';
 COMMENT ON TABLE public.pastoral_care_events IS
     'Metadata-only audit events for pastoral-care request lifecycle and access; never store request narrative or contact details.';
+COMMENT ON TABLE public.pastoral_care_retention_scheduler_state IS
+    'Service-role-only attestation and last-success heartbeat for the recurring pastoral-care retention purge; defaults to not configured.';
+COMMENT ON FUNCTION public.is_pastoral_care_retention_ready() IS
+    'Internal fail-closed readiness check: scheduler must be configured and a successful purge heartbeat must be no older than 48 hours.';
+COMMENT ON FUNCTION public.set_pastoral_care_retention_scheduler_configured(boolean) IS
+    'Service-role-only attestation to scheduler installation. Disabling the scheduler clears heartbeat and disables all pastoral-care intake policies.';
 COMMENT ON FUNCTION public.submit_pastoral_care_request(text, text) IS
     'Creates a request only for the authenticated active profile''s own approved church, after consent version and enabled-policy checks; snapshots only active same-church Pastor routes.';
 COMMENT ON FUNCTION public.get_my_pastoral_care_inbox() IS
