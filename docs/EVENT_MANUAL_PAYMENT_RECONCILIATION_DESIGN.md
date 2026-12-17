@@ -95,3 +95,53 @@ Do not equate coupon count, registration count, transaction count, ticket count 
 - No direct browser access to private guest PII or approval/audit tables.
 - No weakening of existing Pesapal IPN, status verification, idempotency, accounting or reversal protections.
 - No Staging schema changes have been made for this workstream; Production remains untouched.
+## Detailed acceptance matrix
+
+### Identity and registration
+
+- A current member can use the existing ticket order and remains linked to the correct `buyer_user_id` and profile.
+- An authorized event manager can create a paid guest ticket order without an Auth user or profile.
+- Guest order creation rejects a missing attendee name, malformed optional contacts, an event outside the manager's scope, a free/legacy-unpriced event, an ended event, and a price/currency precision mismatch.
+- A paid order cannot be issued when it has both member and guest identities, or neither identity.
+- Guest PII cannot be selected directly by `anon` or `authenticated`; authorized guest lookup returns only the necessary attendee fields.
+
+### Manual payment and maker-checker
+
+- Every allowed method (cash, mobile money, bank transfer, cheque, POS/card, other) can be recorded with a method-appropriate reference; `other` requires a description.
+- An amount or currency differing from the immutable order snapshot is rejected.
+- Entry produces `awaiting_approval`; the paid transaction is not completed, the ticket is not issued, the attendee is not check-in eligible, and collected revenue does not increment.
+- The maker cannot approve their own payment, including when assigned multiple roles.
+- A user without the explicit approval permission cannot approve, even if they can manage the event or record payments.
+- A Finance Approver with active church scope can approve a payment recorded by another user.
+- Duplicate approve requests are idempotent and return the original approval; conflicting replay or changed payload is rejected.
+- Rejection records approver, time and reason; a rejected attempt cannot be reissued by editing its payment fields.
+- Every state transition has an append-only audit record and actor attribution.
+
+### Fulfillment and check-in
+
+- Approved member payment issues the existing member ticket/registration without creating duplicates.
+- Approved guest payment issues one guest ticket without creating a member profile or `event_registrations` row.
+- A pending/rejected/reversed manual payment cannot pass paid-ticket check-in.
+- A guest ticket can be found by its order-based guest reference and by authorized attendee search.
+- Guest check-in is recorded once in the guest check-in ledger; repeated scan/entry returns `already_checked_in`.
+- Member tickets continue to use their existing ticket reference and check-in record.
+- Free coupons remain zero-value admissions and do not require or create a transaction.
+
+### Accounting and reconciliation
+
+- An approved manual payment creates one manual source event using the approval timestamp and explicit method; it is never labelled Pesapal.
+- A completed manual payment with no event-ticket mapping, missing FX rate, closed accounting period, invalid amount precision or incomplete setup returns an explicit accounting review state; it is not silently treated as fully reconciled.
+- Accounting retry is idempotent and does not create duplicate source events or journals.
+- A manual refund/reversal requires the separate authorized workflow and preserves immutable original payment evidence.
+- Dashboard paid-transaction value reconciles to completed event-ticket transactions by currency and method.
+- Free coupon issued/redeemed counts reconcile independently and contribute zero financial value.
+- Ticket issuance, transaction completion, and member/guest/free admission check-ins are separately counted; exception rows identify mismatches.
+
+### Security and operations
+
+- Direct table access to private guest and approval data is denied to browser roles.
+- RPCs enforce event scope, church scope, active profiles, financial permissions and maker-checker separation server-side.
+- Client-supplied church IDs, trusted order prices, approver IDs, transaction status, and payment-completion timestamps are ignored or rejected.
+- Existing Pesapal checkout/IPN/verification, idempotency, reversal and accounting behavior remains covered by regression tests.
+- Full runtime tests pass on an isolated test database before any Staging migration is applied.
+- Browser acceptance covers desk/mobile attendee capture, finance approval, member/guest lookup and one-time check-in.
