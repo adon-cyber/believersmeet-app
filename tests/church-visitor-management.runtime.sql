@@ -22,8 +22,13 @@ RETURNS boolean
 LANGUAGE plpgsql
 AS $function$
 BEGIN
-    DELETE FROM cron.job WHERE jobname = p_job_name;
-    RETURN FOUND;
+    DELETE FROM cron.job
+     WHERE jobname = p_job_name
+       AND username = CURRENT_USER::name;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'could not find valid entry for job %', p_job_name;
+    END IF;
+    RETURN true;
 END;
 $function$;
 CREATE FUNCTION cron.schedule(p_job_name text, p_schedule text, p_command text)
