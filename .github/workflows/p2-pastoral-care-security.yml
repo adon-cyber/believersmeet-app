@@ -1,0 +1,34 @@
+name: P2 Pastoral Care security boundary tests
+
+on:
+  push:
+    branches:
+      - 'work/p2-pastoral-care-family-safeguarding-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p2-pastoral-care-{{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pastoral-care-security:
+    name: p2-pastoral-care-static-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify existing Prayer, Counselling and Pastor/Deacon security boundaries
+        run: node --test tests/p2-pastoral-care-existing-boundaries.static.test.cjs
+
+      - name: Run the complete repository Node regression suite
+        run: node --test
