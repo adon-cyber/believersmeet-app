@@ -100,6 +100,27 @@ One attempted mixed-race pair targeted the dedicated member used by the injected
 
 Two different active Church Admin actors concurrently submitted the exact same operation UUID, session, target and payload. One received `applied`; the other received `conflict / operation_id_reused`. Final counts were exactly one attendance row, one attendance audit event and one receipt. This verifies that the operation receipt is actor-bound under concurrent contention, not only under sequential replay.
 
+
+## Higher-volume retry contention batch
+
+A separate batch created ten isolated sessions and submitted ten distinct operation IDs twice each, with all 20 requests dispatched concurrently. Attendance statuses were varied across `present`, `late`, `excused` and `absent`; target profile UUIDs were alternated. Each pair used the same immutable operation payload and was forced to contend on the transaction-scoped operation advisory lock by the two-second test wrapper.
+
+Results:
+- 10 first deliveries returned `applied`.
+- 10 matching retries returned `already_applied`.
+- Each pair referred to the same original attendance record ID.
+- Final counts for the batch: 10 attendance rows, 10 attendance audit events, 10 applied receipts; no duplicate writes.
+
+This is a deterministic 10-pair/20-request concurrency batch in the isolated Neon fixture, not a production-scale throughput or soak test.
+
+## Ownership and least-privilege review
+
+Live Staging inspection confirmed the `private` and `extensions` schemas are owned by `postgres`, the existing private attendance tables are owned by `postgres`, and both authorization helpers are owned by `postgres`. Staging has `pgcrypto` 1.3 installed in `extensions`; `extensions.digest(bytea,text)` and `pg_catalog.hashtextextended(text,bigint)` resolve. Therefore the candidate explicitly assigns the receipt table and SECURITY DEFINER RPC to `postgres`.
+
+The same owner statements were applied in the isolated Neon child branch and verified. A post-ownership RPC request successfully applied an attendance mark. The Neon replay fixture had initially created its helper tables under `neondb_owner`, unlike live Staging; the isolated harness therefore added temporary schema/table grants for `postgres` to reproduce the Staging owner execution context. Those grants were made only in the disposable Neon branch, not in Supabase Staging.
+
+After owner alignment, the fixture verified: receipt RLS enabled; authenticated can execute the RPC; anon and service_role cannot execute it; authenticated cannot directly SELECT the receipt table. The candidate contains no blanket schema privilege changes.
+
 ## Remaining gates
 
 1. Expand lock-contention stress to larger volumes and varied actor/payload schedules.
