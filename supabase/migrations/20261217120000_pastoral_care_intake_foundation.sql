@@ -344,7 +344,6 @@ BEGIN
           INTO v_existing_consent_version, v_existing_consent_text, v_existing_retention_days
           FROM public.pastoral_care_intake_policies AS policy
          WHERE policy.church_id = p_church_id
-           AND policy.is_enabled IS TRUE
          FOR UPDATE;
 
         v_existing_policy_found := FOUND;
@@ -1232,8 +1231,8 @@ BEGIN
        );
 
     -- Membership loss or account blocking also closes requests submitted by
-    -- this profile. Preserve them only for the retention period configured
-    -- when intake was enabled; the former member cannot read or withdraw them.
+    -- this profile. Preserve them only for the retention period snapshotted
+    -- when that request was submitted; the former member cannot read or withdraw them.
     WITH closed_requests AS (
         UPDATE public.pastoral_care_requests AS r
            SET status = 'closed',
@@ -1500,7 +1499,7 @@ GRANT EXECUTE ON FUNCTION public.purge_expired_pastoral_care_requests(integer) T
 GRANT EXECUTE ON FUNCTION public.set_pastoral_care_retention_scheduler_configured(boolean) TO service_role;
 
 COMMENT ON TABLE public.pastoral_care_requests IS
-    'Restricted adult, non-clinical pastoral-care intake metadata. No free-text narrative, clinical or child data is stored.';
+    'Restricted adult, non-clinical pastoral-care intake metadata. Consent notice and retention days are snapshotted per request; no free-text narrative, clinical or child data is stored.';
 COMMENT ON TABLE public.pastoral_care_assignments IS
     'Pastor-only exact-request assignments for the restricted pastoral-care workflow.';
 COMMENT ON TABLE public.pastoral_care_events IS
