@@ -943,21 +943,27 @@ INSERT INTO private.church_visitors (
      pg_catalog.statement_timestamp()-INTERVAL '5 days'),
     ('70000000-0000-4000-8000-000000000004',
      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Withdrawn Report Visitor',
-     NULL,NULL,NULL,'report-v1','staff_assisted',
+     'report-withdrawn@example.test','+256700000444','email','report-v1','staff_assisted',
      pg_catalog.statement_timestamp()-INTERVAL '30 days',
      pg_catalog.statement_timestamp()-INTERVAL '30 days'),
     ('70000000-0000-4000-8000-000000000005',
      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Former visitor',
-     NULL,NULL,NULL,'report-v1','staff_assisted',
+     'report-former@example.test','+256700000555','email','report-v1','staff_assisted',
      pg_catalog.statement_timestamp()-INTERVAL '40 days',
      pg_catalog.statement_timestamp()-INTERVAL '40 days');
 
 UPDATE private.church_visitors
-   SET consent_withdrawn_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 50 minutes'
+   SET email = NULL,
+       phone = NULL,
+       preferred_contact_method = NULL,
+       consent_withdrawn_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 50 minutes'
  WHERE id = '70000000-0000-4000-8000-000000000004';
 
 UPDATE private.church_visitors
-   SET retention_anonymized_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 60 minutes'
+   SET email = NULL,
+       phone = NULL,
+       preferred_contact_method = NULL,
+       retention_anonymized_at = pg_catalog.statement_timestamp()-INTERVAL '5 days 60 minutes'
  WHERE id = '70000000-0000-4000-8000-000000000005';
 
 INSERT INTO private.church_visitor_visits (
