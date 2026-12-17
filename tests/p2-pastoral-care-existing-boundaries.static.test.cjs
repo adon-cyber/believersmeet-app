@@ -97,7 +97,7 @@ test('profile eligibility changes close routes and existing leadership assignmen
 });
 
 test('P2 data and notes are not permitted in general volunteer, profile, analytics or AI surfaces', () => {
-    assert.match(p2Design, /Volunteer[sS]*?must not gain access/i);
+    assert.ok(p2Design.includes('The Volunteer board is for serving assignments, not permission to browse counselling, welfare or safeguarding records.'));
     assert.match(p2Design, /Do not place sensitive narrative in notifications, Realtime payloads, search indexes, analytics, ordinary profile columns/i);
     assert.match(p2Design, /Children must not appear in public church directories, general member search/i);
 });
