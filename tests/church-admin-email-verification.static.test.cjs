@@ -20,7 +20,7 @@ test('Church Admin registration requires fresh email OTP for new and existing se
     assert.ok(page.includes('await requestChurchApplicationOtp(client, applicantEmail)'));
     assert.ok(page.includes('await requestChurchApplicationOtp(client, email, { challengeAlreadyIssued: true })'));
     assert.ok(page.includes('verificationMode: verificationPending ? churchEmailOtpMode : null'));
-    assert.ok(page.includes("signInWithOtp({\n                                email: verifyEmail,"));
+    assert.match(page, /client\.auth\.signInWithOtp\(\{\s*email:\s*verifyEmail,\s*options:\s*\{\s*shouldCreateUser:\s*false,\s*emailRedirectTo:\s*redirectUrl\s*\}\s*\}\)/);
     assert.ok(!page.includes('if (!session) {\n                    showEmailVerification(email);\n                    return;\n                }\n                saveDraft(false);'));
 });
 

@@ -1,9 +1,26 @@
 # P1-D — Attendance schedule-local generation window
 
-**Status:** Investigation verified; forward-only migration and executable regression tests are still outstanding.  
+**Status:** Live defect verified read-only; forward-only migration and static/runtime test files created locally. Static checks pass; isolated PostgreSQL 17 runtime execution remains pending.
 **Date:** 16 December 2026 (Africa/Kampala)  
 **Target:** work/p1-visitor-attendance-20261216 / PR #47  
 **Environment:** BelieversMeet-Staging was inspected read-only. No schema, function, data, migration-ledger, setting or Production resource was changed.
+
+## Local implementation checkpoint — 16 December 2026
+
+The Supabase CLI generated the forward-only migration:
+
+`supabase/migrations/20261216195226_fix_attendance_schedule_local_date_window.sql`
+
+Added regression files:
+
+- `tests/attendance-schedule-timezone.static.test.cjs`
+- `tests/attendance-schedule-timezone.runtime.sql`
+
+The static regression file passed 4/4 tests. The complete local repository Node test suite passed 367/367 tests. The existing Church Admin OTP static assertion was made independent of Windows/Linux line endings; the registration implementation itself was not changed.
+
+The runtime fixture uses a disposable PostgreSQL 17 database and checks schedule-local dates in both timezone directions, idempotency, recurrence/window bounds, DST conversions, and preservation of function owner, SECURITY DEFINER, empty search_path and ACL.
+
+The runtime fixture has not yet executed. GitHub Actions must provide that result after the reviewed branch is pushed. The migration has not been applied to BelieversMeet-Staging or Production.
 
 ## Confirmed live defect
 
@@ -48,7 +65,7 @@ The live schema stores the IANA zone on each attendance schedule. This fix does 
 Create the migration filename with the Supabase CLI from the repository root first:
 
 ~~~powershell
-npx supabase migration new fix_attendance_schedule_local_date_window
+npx --yes supabase@3.6.0 migration new fix_attendance_schedule_local_date_window
 ~~~
 
 Then use the following replacement definition in that generated migration. It intentionally keeps the existing function identity, signature, default argument, return type, SECURITY DEFINER, and empty search path.

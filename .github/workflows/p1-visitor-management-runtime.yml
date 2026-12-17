@@ -36,6 +36,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Run attendance timezone static regression checks
+        run: node --test tests/attendance-schedule-timezone.static.test.cjs
+
       - name: Apply visitor migration and exercise the database contract
         env:
           PGPASSWORD: postgres
@@ -48,3 +51,21 @@ jobs:
             psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
               --set ON_ERROR_STOP=1 \
               --file tests/church-visitor-management.runtime.sql
+
+      - name: Apply attendance timezone migration in an isolated PostgreSQL 17 database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            postgres:17 \
+            createdb --host=127.0.0.1 --username=postgres believersmeet_attendance_test
+
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_attendance_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/attendance-schedule-timezone.runtime.sql
