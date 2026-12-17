@@ -1,0 +1,135 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const page = read('attendance.html');
+const attendance = read('js/attendance.js');
+const queue = read('js/offline-attendance-queue.js');
+const worker = read('service-worker.js');
+
+test('P5.3 queue is opt-in and off by default', () => {
+    assert.match(queue, /BM_FEATURE_FLAGS\?\.offlineAttendanceQueue === true/);
+    assert.match(queue, /bm-offline-attendance-queue/);
+    assert.match(queue, /get\('bm-offline-attendance-queue'\) === '1'/);
+    assert.match(page, /id="attendance-offline-queue-panel" class="hidden/);
+});
+
+test('the attendance page loads the queue adapter before the attendance controller', () => {
+    const adapter = page.indexOf('js/offline-attendance-queue.js');
+    const controller = page.indexOf('js/attendance.js?v=20261217-p5-3-queue-v1');
+    assert.ok(adapter >= 0, 'queue adapter is included');
+    assert.ok(controller > adapter, 'queue adapter is loaded first');
+    assert.ok(page.includes('attendance-offline-queue-message'));
+    assert.ok(page.includes('attendance-offline-queue-list'));
+    assert.ok(page.includes('attendance-offline-queue-retry-all'));
+});
+
+test('queue persistence uses IndexedDB with the three documented stores and no Cache Storage', () => {
+    for (const store of ['attendance_ops', 'active_target_locks', 'sync_lease']) {
+        assert.ok(queue.includes(store), 'missing IndexedDB store: ' + store);
+    }
+    assert.match(queue, /indexedDB\.open\(DB_NAME, DB_VERSION\)/);
+    assert.match(queue, /createIndex\('byOwner'/);
+    assert.doesNotMatch(queue, /localStorage|sessionStorage|caches\.|CacheStorage|serviceWorker|syncManager|PeriodicSync/);
+    assert.doesNotMatch(worker, /attendance_ops|active_target_locks|sync_lease|offline-attendance-queue/i);
+});
+
+test('only minimal UUID/status/timestamp operation fields are persisted', () => {
+    const start = queue.indexOf('const operation = {');
+    const end = queue.indexOf('const lockKey = targetLockKey(operation);', start);
+    assert.ok(start >= 0 && end > start, 'operation record declaration exists');
+    const record = queue.slice(start, end);
+    for (const field of [
+        'operationId', 'operationType', 'payloadVersion', 'ownerUserId',
+        'expectedChurchId', 'sessionId', 'targetProfileId',
+        'attendanceStatus', 'clientCreatedAt', 'localState',
+        'createdAt', 'updatedAt', 'attemptCount', 'nextAttemptAt',
+        'lastResultCode', 'syncedAt'
+    ]) assert.ok(record.includes(field), 'missing permitted field ' + field);
+    assert.doesNotMatch(record, /display_name|full_name|phone|email|roster|group_name|qr|token|payment|financial|reason/i);
+});
+
+test('enqueuing an operation and its duplicate-target lock share one read/write transaction', () => {
+    assert.match(queue, /runTransaction\(\[OPS_STORE, LOCKS_STORE\], 'readwrite'/);
+    assert.match(queue, /tx\.objectStore\(OPS_STORE\)\.add\(operation\)/);
+    assert.match(queue, /locks\.add\(\{/);
+    assert.match(queue, /await runTransaction\(\[OPS_STORE, LOCKS_STORE\], 'readwrite'/);
+    assert.match(queue, /await render\(\);\s*return operation;/);
+    assert.match(attendance, /await window\.BMOfflineAttendanceQueue\.enqueue\(/);
+    assert.match(attendance, /Saved on this device — not synced/);
+});
+
+test('offline marks are limited to first-time manual attendance and never corrections', () => {
+    assert.match(attendance, /if \(navigator\.onLine === false\)/);
+    assert.match(attendance, /if \(previous !== 'not_marked'\)/);
+    assert.match(attendance, /Corrections to existing attendance cannot be queued offline/);
+    assert.match(attendance, /selectedSession\.status === 'cancelled'/);
+    assert.match(attendance, /attendance_mark_member/);
+    assert.match(queue, /attendance_first_mark_v1/);
+    assert.match(queue, /attendance_sync_first_mark/);
+});
+
+test('sync requires an online, visible page and the original authenticated account', () => {
+    assert.match(queue, /document\.visibilityState !== 'visible'/);
+    assert.match(queue, /navigator\.onLine === false/);
+    assert.match(queue, /async function accountIsCurrent\(\)/);
+    assert.match(queue, /userId === state\.ownerUserId/);
+    assert.match(queue, /if \(!await accountIsCurrent\(\)\) return;/);
+    assert.match(queue, /onAuthStateChange/);
+    assert.match(queue, /queueMicrotask\(\(\) => \{/);
+    assert.doesNotMatch(queue, /navigator\.serviceWorker|registration\.sync|syncManager/);
+});
+
+test('retries preserve the same operation UUID, timestamp and immutable payload', () => {
+    for (const field of [
+        'p_operation_id: operation.operationId',
+        'p_session_id: operation.sessionId',
+        'p_expected_church_id: operation.expectedChurchId',
+        'p_profile_id: operation.targetProfileId',
+        'p_status: operation.attendanceStatus',
+        'p_client_created_at: operation.clientCreatedAt'
+    ]) assert.ok(queue.includes(field), 'missing RPC field ' + field);
+    assert.match(queue, /function transientRetry\(operation/);
+    assert.match(queue, /operation\.nextAttemptAt = new Date\(Date\.now\(\) \+ retryDelay/);
+});
+
+test('a replayed original conflict or rejection is never reported as synced', () => {
+    assert.match(queue, /result\.original_result/);
+    assert.match(queue, /const terminalStatus = result\?\.status === 'applied'/);
+    assert.match(queue, /terminalStatus === 'conflict' \|\| terminalStatus === 'rejected'/);
+    assert.match(queue, /localState = 'needs_attention'/);
+    assert.match(queue, /not recorded in church attendance/);
+});
+
+test('account-scoped discard verifies ownership and releases only that item lock', () => {
+    assert.match(queue, /async function discard\(operationId\)/);
+    assert.match(queue, /state\.onDiscard\(operation\)/);
+    assert.match(attendance, /button\.textContent = 'Saved locally'/);
+    assert.match(attendance, /button\.textContent = 'Save'/);
+    assert.match(queue, /operation\.ownerUserId !== state\.ownerUserId/);
+    assert.match(queue, /operations\.delete\(operationId\)/);
+    assert.match(queue, /lockLookup\.result\?\.operationId === operationId/);
+    assert.match(queue, /Discard this offline attendance mark from this device/);
+});
+
+test('visible UI distinguishes local pending marks from server-confirmed records', () => {
+    assert.match(queue, /Saved on this device — not synced/);
+    assert.match(queue, /Synced to church records/);
+    assert.match(queue, /Needs attention — not recorded/);
+    assert.match(attendance, /not yet part of church attendance records/);
+    assert.match(page, /all financial actions remain online-only/);
+});
+
+test('service-worker public-shell cache allow-list remains unchanged', () => {
+    assert.match(worker, /cache\.addAll\(\[OFFLINE_URL, ICON_URL\]\)/);
+    assert.match(worker, /if \(request\.method !== 'GET'\) return/);
+    assert.match(worker, /if \(url\.origin !== self\.location\.origin\) return/);
+    const cachedAssets = worker.split('cache.addAll([')[1]?.split('])')[0] || '';
+    assert.doesNotMatch(cachedAssets, /attendance|profiles|roster|giving/i);
+    assert.ok(!worker.includes('cache.put(request, response'));
+});
