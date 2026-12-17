@@ -102,7 +102,8 @@ INSERT INTO public.profiles (id, church_id, role, status, is_blocked, full_name)
 ('10000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000002', 'pastor', 'active', false, 'Beta Pastor'),
 ('10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000001', 'pastor', 'active', true, 'Blocked Alpha Pastor'),
 ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'member', 'active', false, 'Beta Member'),
-('10000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000001', 'member', 'active', false, 'Alpha Member Three');
+('10000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000001', 'member', 'active', false, 'Alpha Member Three'),
+('10000000-0000-0000-0000-000000000011', NULL, 'super_admin', 'active', false, 'Platform Super Admin');
 
 DO $test$
 DECLARE
@@ -140,6 +141,33 @@ BEGIN
         '00000000-0000-0000-0000-000000000001',
         ARRAY['10000000-0000-0000-0000-000000000004'::uuid]
     );
+
+    -- Platform Super Admin must not inherit the generic church-content bypass
+    -- for pastoral-care policy, route roster or route mutation.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000011', false);
+    BEGIN
+        PERFORM public.set_pastoral_care_intake_policy(
+            '00000000-0000-0000-0000-000000000001', false
+        );
+        RAISE EXCEPTION 'Expected Super Admin pastoral policy access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        PERFORM public.set_pastoral_care_routes(
+            '00000000-0000-0000-0000-000000000001',
+            ARRAY[]::uuid[]
+        );
+        RAISE EXCEPTION 'Expected Super Admin route mutation to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        PERFORM * FROM public.get_pastoral_care_routes('00000000-0000-0000-0000-000000000001');
+        RAISE EXCEPTION 'Expected Super Admin route roster to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
 
     -- Only the assigned active Pastor receives the exact request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
