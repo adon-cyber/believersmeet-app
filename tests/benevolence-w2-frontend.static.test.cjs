@@ -66,6 +66,9 @@ test('Benevolence dynamic content is rendered with DOM text APIs and role panels
     assert.match(script, /p_assessor_profile_id: select\.value/);
     assert.match(script, /p_case_id: current\.case_id/);
     assert.match(script, /state\.access\.notice_version/);
+    assert.match(script, /function clearAssessorCase/);
+    assert.match(script, /refreshAccessOnFocus/);
+    assert.match(script, /document\.visibilityState === 'visible'/);
 });
 
 test('Benevolence workspace remains closed when backend RPCs are missing or church intake is paused', () => {

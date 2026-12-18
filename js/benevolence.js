@@ -285,15 +285,32 @@
         });
     }
 
+    function clearAssessorCase() {
+        state.currentAssessorCase = null;
+        show(byId('assessor-case-workspace'), false);
+        byId('assessor-case-heading').replaceChildren();
+        byId('assessor-case-summary').textContent = '';
+        byId('assessor-responses').replaceChildren();
+    }
+
     async function loadAssessorAssignments() {
         const list = byId('assessor-assignments');
         list.replaceChildren();
-        const rows = await rpc('benevolence_assessor_list_my_assignments');
+        let rows;
+        try {
+            rows = await rpc('benevolence_assessor_list_my_assignments');
+        } catch (error) {
+            clearAssessorCase();
+            throw error;
+        }
         state.assessorAssignments = Array.isArray(rows) ? rows : [];
+        if (state.currentAssessorCase &&
+            !state.assessorAssignments.some(item => item.case_id === state.currentAssessorCase.case_id)) {
+            clearAssessorCase();
+        }
         if (state.assessorAssignments.length === 0) {
             list.append(element('p', 'text-sm text-slate-500', 'You have no active assigned cases.'));
-            show(byId('assessor-case-workspace'), false);
-            state.currentAssessorCase = null;
+            clearAssessorCase();
             return;
         }
 
@@ -459,6 +476,47 @@
         ));
     }
 
+    async function refreshAccessOnFocus() {
+        try {
+            const latest = firstRow(await rpc('benevolence_get_my_access'));
+            if (!latest || latest.member_eligible !== true) {
+                clearAssessorCase();
+                showUnavailable('Your current church access no longer permits this Benevolence workspace.');
+                return;
+            }
+
+            state.access = latest;
+            show(byId('member-section'), true);
+            show(byId('my-requests-section'), true);
+            show(byId('admin-appointments-section'), latest.can_manage_appointments === true);
+            show(byId('coordinator-section'), latest.can_coordinate === true);
+            show(byId('assessor-section'), latest.can_assess === true);
+
+            if (latest.intake_enabled === true && latest.notice_version && latest.notice_text_snapshot) {
+                renderNotice();
+                show(byId('request-form'), true);
+                show(byId('intake-paused'), false);
+            } else {
+                show(byId('request-form'), false);
+                show(byId('intake-paused'), true);
+            }
+
+            if (latest.can_assess === true) await loadAssessorAssignments();
+            else clearAssessorCase();
+
+            const tasks = [loadMyRequests()];
+            if (latest.can_manage_appointments === true) tasks.push(loadAppointments());
+            if (latest.can_coordinate === true) tasks.push(loadCoordinatorQueue());
+            const results = await Promise.allSettled(tasks);
+            if (results.some(result => result.status === 'rejected')) {
+                setWorkspaceStatus('Some panels could not be refreshed. The server continues to enforce current access.', 'error');
+            }
+        } catch (error) {
+            clearAssessorCase();
+            setWorkspaceStatus(errorMessage(error, 'Your Benevolence access could not be refreshed.'), 'error');
+        }
+    }
+
     async function initialize() {
         let attempts = 0;
         while (!window.sbClient && attempts < 20) {
@@ -522,6 +580,12 @@
             setWorkspaceStatus('Your Benevolence access was verified by the server. Only the sections permitted by your current church appointments are displayed.', 'success');
         }
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.client && state.access) {
+            void refreshAccessOnFocus();
+        }
+    });
 
     void initialize();
 })();
