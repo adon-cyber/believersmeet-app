@@ -295,10 +295,10 @@ A fourth, read-only database boundary now provides the Super Admin review snapsh
 
 The PostgreSQL 17 workflow now applies this migration after the foundation, currency and settings migrations and runs the new rollback-only review fixture. Shared Staging remains on HOLD and Production remains out of scope.
 
-The exact setup-review implementation/test head `fb16069492ed4f0085005f245500dd5f31fc4be2` passed all CI checks:
+**Latest exact implementation/test head:** `a8fb17a67cd5157a5497d5aa018d5847e787e457`.
 
-- PostgreSQL 17 PR workflow **#103** (run ID `50342967204`) and matching push workflow **#102** (run ID `50342955064`) — **success**. All four migrations applied in order; currency, settings and setup-review rollback-only fixtures passed; the original ledger runtime and two-session posting-concurrency fixtures passed; the finance static suite reported **41 passed, 0 failed**.
-- Full repository JavaScript/static regression workflow **#1665** (run ID `50342967400`) — **success**, `node --test tests/*.test.cjs` reported **443 passed, 0 failed, 0 skipped**.
-- The PostgreSQL work ran only on disposable PostgreSQL 17. Shared Staging and Production were not changed. No exact-head Vercel Preview deployment or browser acceptance is claimed.
+- PostgreSQL 17 PR workflow **#108** (run ID `50343392793`) and matching push workflow **#107** (run ID `50343376817`) — **success**. All four migrations applied in order; currency, settings and setup-review rollback-only runtime fixtures passed; the original ledger runtime fixture and two-session posting-concurrency test passed; finance static suite **41 passed, 0 failed**.
+- Full repository JavaScript/static regression PR workflow **#1667** (run ID `50343392944`) — **success**, `node --test tests/*.test.cjs` reported **443 passed, 0 failed, 0 skipped**.
+- The tested code head includes the final simplification of the review endpoint's generic RPC-error response. PostgreSQL work ran only on disposable PostgreSQL 17. Shared Staging and Production were not changed. No exact-head Vercel Preview deployment or browser acceptance is claimed.
 
 
