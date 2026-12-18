@@ -357,6 +357,15 @@ BEGIN
         );
     END IF;
 
+    -- A different Super Admin must decide the current maker's pending
+    -- submission rather than replacing the request they were asked to review.
+    -- The original maker may revise their own pending submission; the request
+    -- is then explicitly superseded and a new immutable revision is recorded.
+    IF v_has_pending AND v_pending.submitted_by <> v_actor THEN
+        RAISE EXCEPTION 'A pending setup submission from another Super Admin must be approved or returned before a new configuration can be submitted.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
     -- An identical already-approved configuration is a no-op. A rejected
     -- request, however, may be resubmitted unchanged after addressing feedback.
     IF NOT v_has_pending
