@@ -1541,8 +1541,10 @@ if (donorPhoneInput && profile?.phone) {
             data.merchant_reference
         );
 
-        // Redirect to the verified Pesapal-hosted checkout URL.
-        window.location.assign(data.redirect_url);
+        // Keep the donor on BelieversMeet while Pesapal renders its payment
+        // methods in an iframe. The server has already validated the HTTPS
+        // provider URL and the Pesapal callback uses PARENT_WINDOW.
+        openPesapalEmbeddedCheckout(data.redirect_url, data.merchant_reference);
 
     } catch (error) {
         console.error('Donation checkout error:', error);
@@ -1556,6 +1558,100 @@ if (donorPhoneInput && profile?.phone) {
         proceedBtn.innerHTML = originalButtonContent;
     }
 }
+
+    function openPesapalEmbeddedCheckout(redirectUrl, merchantReference) {
+        let paymentUrl;
+        try {
+            paymentUrl = new URL(String(redirectUrl || ''));
+        } catch {
+            throw new Error('Pesapal returned an invalid secure checkout URL.');
+        }
+
+        if (
+            paymentUrl.protocol !== 'https:' ||
+            !(paymentUrl.hostname === 'pesapal.com' || paymentUrl.hostname.endsWith('.pesapal.com'))
+        ) {
+            throw new Error('Pesapal returned an untrusted checkout URL.');
+        }
+
+        const existing = document.getElementById('pesapal-checkout-embed');
+        if (existing) existing.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'pesapal-checkout-embed';
+        modal.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-0 sm:p-4';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'pesapal-checkout-title');
+
+        const panel = document.createElement('section');
+        panel.className = 'flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(92dvh,860px)] sm:rounded-2xl';
+
+        const header = document.createElement('header');
+        header.className = 'flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6';
+
+        const headingWrap = document.createElement('div');
+        headingWrap.className = 'min-w-0';
+
+        const heading = document.createElement('h2');
+        heading.id = 'pesapal-checkout-title';
+        heading.className = 'text-base font-bold text-slate-900 sm:text-lg';
+        heading.textContent = 'Secure payment';
+
+        const subtitle = document.createElement('p');
+        subtitle.className = 'mt-0.5 text-xs text-slate-500';
+        subtitle.textContent = 'Complete your payment securely with Pesapal. You will return to BelieversMeet after checkout.';
+
+        headingWrap.append(heading, subtitle);
+
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500';
+        closeButton.textContent = 'Close';
+        closeButton.setAttribute('aria-label', 'Close payment window');
+
+        const body = document.createElement('div');
+        body.className = 'min-h-0 flex-1 bg-slate-100';
+
+        const frame = document.createElement('iframe');
+        frame.title = 'Pesapal secure payment checkout';
+        frame.src = paymentUrl.toString();
+        frame.className = 'h-full w-full border-0 bg-white';
+        frame.setAttribute('allow', 'payment *; clipboard-write');
+        frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        frame.setAttribute('loading', 'eager');
+
+        body.appendChild(frame);
+        header.append(headingWrap, closeButton);
+        panel.append(header, body);
+        modal.appendChild(panel);
+
+        const previousOverflow = document.body.style.overflow;
+        const close = () => {
+            modal.remove();
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+            proceedBtn.disabled = false;
+            proceedBtn.innerHTML = '<i class="fas fa-clock mr-2"></i><span>Check donation status</span>';
+            const note = document.getElementById('giving-payment-provider-note');
+            if (note) {
+                note.textContent = 'The payment window was closed. Your payment may still be processing. Check the same donation status; do not submit a new payment.';
+            }
+        };
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') close();
+        };
+
+        closeButton.addEventListener('click', close);
+        window.addEventListener('keydown', onKeyDown);
+        document.body.style.overflow = 'hidden';
+        document.body.appendChild(modal);
+        closeButton.focus();
+
+        // Keep the reference in the closure for diagnostics without exposing it
+        // to the third-party frame or allowing it to alter local payment state.
+        modal.dataset.merchantReferenceSuffix = String(merchantReference || '').slice(-8);
+    }
 
     async function initiatePesapalCheckout(payload) {
         // Kept for backward compatibility if called elsewhere
