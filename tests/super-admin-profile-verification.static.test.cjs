@@ -39,6 +39,9 @@ test('Super Admin user directory shows eligibility and requires method plus reas
     assert.match(js, /verification-type-/);
     assert.match(js, /Do not enter ID numbers, passwords or sensitive personal details/);
     assert.match(js, /Revoke verification/);
+    assert.match(js, /verificationRpcUnavailable/);
+    assert.match(js, /verification_workflow_available: false/);
+    assert.match(js, /Setup pending/);
 });
 
 test('Visitor assignment screen explains why an empty eligible-worker list cannot be assigned', () => {
