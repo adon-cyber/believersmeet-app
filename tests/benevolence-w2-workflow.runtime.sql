@@ -400,9 +400,9 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF has_function_privilege('anon', 'public.benevolence_submit_request(text,text,text)', 'EXECUTE')
-       OR has_function_privilege('service_role', 'public.benevolence_submit_request(text,text,text)', 'EXECUTE')
-       OR NOT has_function_privilege('authenticated', 'public.benevolence_submit_request(text,text,text)', 'EXECUTE')
+    IF has_function_privilege('anon', 'public.benevolence_submit_request(text,text,text,boolean)', 'EXECUTE')
+       OR has_function_privilege('service_role', 'public.benevolence_submit_request(text,text,text,boolean)', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.benevolence_submit_request(text,text,text,boolean)', 'EXECUTE')
        OR has_function_privilege('anon', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE')
        OR has_function_privilege('service_role', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE') THEN
