@@ -8,6 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,15 +35,17 @@
 
             <!-- Descriptive Paragraph -->
             <p class="text-gray-600 dark:text-slate-300 text-base leading-relaxed mb-8">
-                Your church's 60-day free trial has ended. To discuss subscription options and restore access, please contact BelieversMeet support. Online subscription payments and renewals are not yet available.
+                Your church's free trial or paid subscription period has ended. You can review your plan, pay an outstanding invoice or renew securely inside BelieversMeet. Your church access is restored after Pesapal confirms the payment.
             </p>
 
             <!-- Actions -->
             <div class="space-y-3">
-                <a href="mailto:adoniakasango@gmail.com" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:shadow-blue-500/30 transition duration-300 inline-block text-center">
+                <a href="subscriptions.html" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:shadow-blue-500/30 transition duration-300 inline-flex items-center justify-center gap-2">
+                    <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Manage Subscription
+                </a>
+                <a href="mailto:adoniakasango@gmail.com" class="w-full bg-white hover:bg-slate-50 text-blue-800 border border-blue-200 font-bold py-3 px-6 rounded-lg transition duration-300 inline-block text-center">
                     Contact Support
                 </a>
-                
                 <button onclick="handleLogout()" class="w-full bg-gray-200 hover:bg-gray-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-800 dark:text-slate-200 font-semibold py-3 px-6 rounded-lg transition duration-300 inline-block">
                     Log Out
                 </button>
