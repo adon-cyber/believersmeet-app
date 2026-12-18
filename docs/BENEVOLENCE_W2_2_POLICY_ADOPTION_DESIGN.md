@@ -1,7 +1,7 @@
 # Benevolence W2.2 — Church Retention Policy Adoption and Scheduler Governance
 
 **Date:** 18 December 2026 (Africa/Kampala)  
-**Status:** Design proposal only. No church retention period is selected; no policy-authoring UI or RPC is deployed; no production scheduler is installed; no church intake is enabled.  
+**Status:** Design proposal only. No church retention period is selected, no seeded duration or default exists, no policy-authoring UI or RPC is deployed, no production scheduler is installed, and no church intake is enabled.  
 **Dependency:** PR #65, branch work/benevolence-retention-runtime-20261218, accepted source head 66e2d52d0a5b71c09e1b9c54cca4ab7526bb121c.
 
 ## 1. Purpose
