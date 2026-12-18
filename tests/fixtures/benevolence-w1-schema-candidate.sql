@@ -5,8 +5,6 @@
 -- No intake RPC, role catalogue, public API grant, approval, payout, Accounting
 -- bridge, Storage bucket or scheduler is defined in this candidate.
 
-BEGIN;
-
 DO $preflight$
 BEGIN
     IF current_user <> 'postgres' THEN
@@ -417,4 +415,3 @@ COMMENT ON TABLE private.benevolence_assignments IS
 COMMENT ON TABLE private.benevolence_case_events IS
     'Append-only metadata-only lifecycle audit. Never store narratives, attachment content or financial credentials here.';
 
-COMMIT;
