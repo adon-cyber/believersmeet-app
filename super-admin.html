@@ -16,7 +16,7 @@
 
 
 <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
-<link rel="stylesheet" href="css/super-admin-console.css?v=20261216-super-admin-dedicated-nav-v1">
+<link rel="stylesheet" href="css/super-admin-console.css?v=20261218-platform-finance-single-admin-v2">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
 <body class="bm-admin-workspace-page bm-super-admin-console bg-slate-50 min-h-screen text-slate-900">
@@ -42,6 +42,9 @@
                     <div class="bm-super-admin-nav-menu">
                         <a href="#super-admin-billing-section" onclick="this.closest('details').open = false">
                             <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Subscriptions &amp; Billing</span>
+                        </a>
+                        <a href="#super-admin-platform-finance-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-scale-balanced" aria-hidden="true"></i><span>Platform Finance</span>
                         </a>
                         <a href="#super-admin-churches-section" onclick="this.closest('details').open = false">
                             <i class="fas fa-church" aria-hidden="true"></i><span>Church Approvals</span>
@@ -374,6 +377,195 @@
 
             </div>
         </section>
+
+        <!-- Read-only Platform Finance setup review -->
+        <section id="super-admin-platform-finance-section" class="bm-super-admin-panel mb-12 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-col items-start justify-between gap-4 border-b border-slate-200 p-6 sm:flex-row sm:items-center">
+                <div class="min-w-0">
+                    <h3 class="flex items-center gap-2 text-xl font-bold text-slate-900">
+                        <i class="fas fa-scale-balanced text-indigo-600" aria-hidden="true"></i>
+                        Platform Finance Review
+                    </h3>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Review BelieversMeet's platform-owned accounting setup, independent of church accounts and donations.
+                    </p>
+                    <p id="platform-finance-review-status" class="mt-2 text-xs text-slate-500" role="status" aria-live="polite" data-state="info">
+                        Waiting for the secure read-only review…
+                    </p>
+                    <p id="platform-finance-review-updated" class="mt-1 text-xs text-slate-400">
+                        No review snapshot loaded yet.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    id="platform-finance-review-refresh"
+                    onclick="window.loadSuperAdminPlatformFinanceReview()"
+                    class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                    <i class="fas fa-rotate" aria-hidden="true"></i>
+                    Refresh Review
+                </button>
+            </div>
+
+            <div class="space-y-6 p-6">
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="bm-platform-finance-chip" data-state="info">Single-Super-Admin setup control</span>
+                        <span class="text-sm font-semibold text-blue-950">Two-step confirmation; posting remains disabled.</span>
+                    </div>
+                    <p id="platform-finance-review-boundary" class="mt-2 text-sm leading-6 text-blue-900">
+                        The sole Super Admin saves, reviews and confirms platform finance configuration. This is an audited single-operator control, not independent maker/checker, and it never enables journal posting.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Platform accounting activity">
+                    <article class="bm-platform-finance-metric">
+                        <p>Enabled currencies</p>
+                        <strong id="platform-finance-review-currencies">—</strong>
+                        <span>Enabled / provisioned</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Active accounts</p>
+                        <strong id="platform-finance-review-accounts">—</strong>
+                        <span>Platform chart of accounts</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Open periods</p>
+                        <strong id="platform-finance-review-periods">—</strong>
+                        <span>Available accounting periods</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Approved FX rates</p>
+                        <strong id="platform-finance-review-rates">—</strong>
+                        <span>Platform rate records</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Posted journals</p>
+                        <strong id="platform-finance-review-journals">—</strong>
+                        <span>Platform books only</span>
+                    </article>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-configuration-heading">
+                        <div class="mb-4 flex items-center justify-between gap-3">
+                            <h4 id="platform-finance-configuration-heading" class="text-base font-bold text-slate-900">Accounting configuration</h4>
+                            <span class="bm-platform-finance-chip" data-state="info">Current snapshot</span>
+                        </div>
+                        <dl class="bm-platform-finance-details">
+                            <div><dt>Legal entity</dt><dd id="platform-finance-review-entity">—</dd></div>
+                            <div><dt>Functional currency</dt><dd id="platform-finance-review-currency">—</dd></div>
+                            <div><dt>Currency validation</dt><dd id="platform-finance-review-currency-validity">—</dd></div>
+                            <div><dt>Timezone</dt><dd id="platform-finance-review-timezone">—</dd></div>
+                            <div><dt>Fiscal year starts</dt><dd id="platform-finance-review-fiscal-year">—</dd></div>
+                            <div><dt>Maximum FX rate age</dt><dd id="platform-finance-review-fx-age">—</dd></div>
+                            <div><dt>Setup state</dt><dd id="platform-finance-review-setup-state">—</dd></div>
+                            <div><dt>Journal posting</dt><dd id="platform-finance-review-posting">—</dd></div>
+                        </dl>
+                    </section>
+
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-checks-heading">
+                        <div class="mb-4 flex items-center justify-between gap-3">
+                            <h4 id="platform-finance-checks-heading" class="text-base font-bold text-slate-900">Setup review checklist</h4>
+                            <span class="text-xs font-medium text-slate-500">Server-verified checks</span>
+                        </div>
+                        <div id="platform-finance-review-checks" class="space-y-3">
+                            <p class="text-sm text-slate-500">Review checks will appear after the snapshot loads.</p>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-submit-heading">
+                        <div class="mb-4">
+                            <h4 id="platform-finance-submit-heading" class="text-base font-bold text-slate-900">Configure platform finance</h4>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">
+                                Save the platform legal entity and accounting policy. Review the saved configuration and confirm it in the panel below. UGX remains the functional currency in this tranche.
+                            </p>
+                        </div>
+                        <form id="platform-finance-setup-form" class="bm-platform-finance-setup-form grid grid-cols-1 gap-4">
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-entity-input">
+                                Legal entity name
+                                <input id="platform-finance-setup-entity-input" name="legal_entity_name" type="text" maxlength="200" required autocomplete="organization" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-timezone-input">
+                                IANA timezone
+                                <input id="platform-finance-setup-timezone-input" name="timezone_name" type="text" maxlength="100" required placeholder="Africa/Kampala" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-fiscal-month">
+                                Fiscal year starts in
+                                <select id="platform-finance-setup-fiscal-month" name="fiscal_year_start_month" required class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                                    <option value="">Choose a month</option>
+                                    <option value="1">January</option>
+                                    <option value="2">February</option>
+                                    <option value="3">March</option>
+                                    <option value="4">April</option>
+                                    <option value="5">May</option>
+                                    <option value="6">June</option>
+                                    <option value="7">July</option>
+                                    <option value="8">August</option>
+                                    <option value="9">September</option>
+                                    <option value="10">October</option>
+                                    <option value="11">November</option>
+                                    <option value="12">December</option>
+                                </select>
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-fx-age">
+                                Maximum FX rate age in days <span class="font-normal text-slate-500">(optional; leave blank to keep foreign-currency journals blocked)</span>
+                                <input id="platform-finance-setup-fx-age" name="fx_rate_max_age_days" type="number" min="0" max="365" step="1" placeholder="Not configured" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-change-reason">
+                                Configuration change reason
+                                <textarea id="platform-finance-setup-change-reason" name="change_reason" rows="3" maxlength="500" required placeholder="Explain why this platform finance configuration is being created or changed." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"></textarea>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button id="platform-finance-setup-submit" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Save configuration
+                                </button>
+                                <span id="platform-finance-setup-form-status" class="text-xs text-slate-500" role="status" aria-live="polite">No setup changes submitted yet.</span>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-approval-heading">
+                        <div class="mb-4">
+                            <h4 id="platform-finance-approval-heading" class="text-base font-bold text-slate-900">Sole Super Admin confirmation</h4>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">
+                                The same sole Super Admin who saved this configuration must review the snapshot and record a separate confirmation or cancel it with a reason. This is not independent maker/checker.
+                            </p>
+                        </div>
+                        <div id="platform-finance-approval-summary" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700" role="status" aria-live="polite">
+                            No setup confirmation is awaiting your action.
+                        </div>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-approval-decision-reason">
+                            Confirmation or cancellation reason
+                            <textarea id="platform-finance-approval-decision-reason" rows="3" maxlength="500" placeholder="Record why you are confirming this configuration or cancelling the pending setup draft." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"></textarea>
+                        </label>
+                        <div class="mt-4 flex flex-wrap gap-3">
+                            <button id="platform-finance-approval-approve" type="button" disabled class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fas fa-check" aria-hidden="true"></i> Confirm configuration
+                            </button>
+                            <button id="platform-finance-approval-reject" type="button" disabled class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-2.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i> Cancel setup draft
+                            </button>
+                        </div>
+                        <p id="platform-finance-approval-status" class="mt-3 text-xs text-slate-500" role="status" aria-live="polite">
+                            Confirmation controls are available only to the sole Super Admin account that saved the pending setup.
+                        </p>
+                    </section>
+                </div>
+
+                <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-history-heading">
+                    <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <h4 id="platform-finance-history-heading" class="text-base font-bold text-slate-900">Recent setup changes</h4>
+                        <p class="text-xs text-slate-500">Metadata only · latest ten records</p>
+                    </div>
+                    <div id="platform-finance-review-history" class="space-y-3">
+                        <p class="text-sm text-slate-500">Setup history will appear after the snapshot loads.</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+
         <!-- Church Registrations & Approvals Section -->
         <div id="super-admin-churches-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -863,8 +1055,9 @@
 </footer>
 
     <!-- Script Logic -->
-    <script src="js/super-admin.js?v=20261213-super-admin-access-state-v1"></script>
+    <script src="js/super-admin.js?v=20261218-platform-finance-review-v1"></script>
     <script src="js/super-admin-billing.js"></script>
-  <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
+    <script src="js/super-admin-platform-finance.js?v=20261218-platform-finance-single-admin-v2"></script>
+    <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
 </body>
 </html>

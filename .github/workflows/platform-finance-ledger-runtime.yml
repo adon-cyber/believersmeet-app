@@ -1,0 +1,107 @@
+name: Platform Finance Ledger PostgreSQL 17 Runtime
+
+on:
+  push:
+    branches:
+      - work/platform-finance-ledger-20261218
+  pull_request:
+    branches:
+      - preview/chat-profile-superadmin-integration-20261216
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platform-finance-ledger-postgres17:
+    name: Platform finance ledger isolated PostgreSQL 17 tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Create isolated Supabase-compatible role and ISO catalogue fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-ledger-foundation.preflight.sql
+
+      - name: Apply platform finance foundation migration to disposable PostgreSQL 17
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql
+
+      - name: Apply typed platform finance currency mutation RPC migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218170000_platform_finance_currency_mutation_rpc.sql
+
+      - name: Run rollback-only platform finance currency mutation RPC tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-currency-mutation.runtime.sql
+
+      - name: Apply typed platform finance settings mutation RPC migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218180000_platform_finance_settings_mutation_rpc.sql
+
+      - name: Run rollback-only platform finance settings mutation RPC tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-settings-mutation.runtime.sql
+
+      - name: Apply read-only platform finance setup review RPC migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218190000_platform_finance_setup_review_rpc.sql
+
+      - name: Run rollback-only platform finance setup review RPC tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-setup-review.runtime.sql
+
+      - name: Apply sole-Super-Admin platform finance setup confirmation migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218200000_platform_finance_setup_maker_checker_approval.sql
+
+      - name: Run rollback-only platform finance single-admin confirmation tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-setup-approval.runtime.sql
+
+      - name: Run rollback-only platform finance ledger runtime tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-ledger-foundation.runtime.sql
+
+      - name: Run two-session platform finance posting concurrency test
+        run: |
+          bash tests/platform-finance-ledger-foundation.concurrent.sh
+
+      - name: Run platform finance static regression tests
+        run: |
+          node --test tests/platform-finance-ledger-foundation.static.test.cjs tests/platform-finance-currency-mutation.static.test.cjs tests/platform-finance-currency-api.test.cjs tests/platform-finance-settings-mutation.static.test.cjs tests/platform-finance-settings-api.test.cjs tests/platform-finance-setup-review.static.test.cjs tests/platform-finance-setup-review-api.test.cjs tests/platform-finance-setup-approval.static.test.cjs tests/platform-finance-setup-approval-api.test.cjs
