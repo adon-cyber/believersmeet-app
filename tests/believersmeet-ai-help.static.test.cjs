@@ -9,6 +9,70 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
+class HelpTestElement {
+    constructor() {
+        this.children = [];
+        this.listeners = {};
+        this.dataset = {};
+        this.value = '';
+        this._textContent = '';
+    }
+
+    appendChild(child) {
+        this.children.push(child);
+        return child;
+    }
+
+    replaceChildren(...children) {
+        this.children = children;
+        this._textContent = '';
+    }
+
+    addEventListener(type, callback) {
+        this.listeners[type] = callback;
+    }
+
+    focus() {}
+
+    set textContent(value) {
+        this._textContent = String(value ?? '');
+        this.children = [];
+    }
+
+    get textContent() {
+        return this._textContent + this.children.map(child => child.textContent).join('');
+    }
+}
+
+function runHelpQuestion(question) {
+    const elements = new Map([
+        ['bm-ai-question-form', new HelpTestElement()],
+        ['bm-ai-question', new HelpTestElement()],
+        ['bm-ai-answer', new HelpTestElement()],
+        ['bm-ai-status', new HelpTestElement()],
+        ['bm-ai-suggestions', new HelpTestElement()]
+    ]);
+    const context = {
+        window: {},
+        document: {
+            getElementById: id => elements.get(id) || null,
+            createElement: () => new HelpTestElement()
+        }
+    };
+
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    vm.runInNewContext(read('js/believersmeet-ai.js'), context);
+
+    const input = elements.get('bm-ai-question');
+    input.value = question;
+    elements.get('bm-ai-question-form').listeners.submit({ preventDefault() {} });
+
+    return {
+        answer: elements.get('bm-ai-answer').textContent,
+        status: elements.get('bm-ai-status').textContent
+    };
+}
+
 test('BelieversMeet AI Help Preview provides a curated local knowledge catalogue', () => {
     const context = { window: {} };
     vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
@@ -86,4 +150,29 @@ test('Help Preview is reachable from the shared authenticated workspace navigati
     assert.match(html, /id="navbar"/);
     assert.match(html, /js\/auth-guard\.js/);
     assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+});
+
+test('weak generic wording does not trigger an unrelated help answer', () => {
+    const result = runHelpQuestion('help');
+    assert.match(result.answer, /I do not have a verified answer/i);
+    assert.match(result.status, /No sufficiently strong verified help match/i);
+});
+
+test('broad church wording asks the user to choose a topic instead of guessing', () => {
+    const result = runHelpQuestion('church');
+    assert.match(result.answer, /Which part of BelieversMeet do you need help with/i);
+    assert.match(result.status, /Several topics are a close match/i);
+});
+
+test('a clear exact question returns its matching reviewed answer', () => {
+    const result = runHelpQuestion('How do I find a church?');
+    assert.match(result.answer, /Find a church and plan a visit/);
+    assert.match(result.answer, /Open the Public Church directory/i);
+    assert.doesNotMatch(result.answer, /Which part of BelieversMeet do you need help with/i);
+});
+
+test('a distinctive feature keyword returns the corresponding guidance', () => {
+    const result = runHelpQuestion('accounting');
+    assert.match(result.answer, /Open Accounting and Budgets/);
+    assert.match(result.answer, /financial permissions/i);
 });
