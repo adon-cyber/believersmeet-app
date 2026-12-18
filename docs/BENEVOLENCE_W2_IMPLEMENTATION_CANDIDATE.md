@@ -75,12 +75,26 @@ The following remain fail-closed or absent:
 
 Before any church can enable intake, the church-specific notice, local legal review, controller responsibility, retention schedule, tested purge process/heartbeat, role appointments, maker-checker staffing, and desktop/mobile browser acceptance must be reviewed and approved. A passing test suite is not launch approval.
 
-## 5. Exact next acceptance work
+## 5. Exact-head acceptance — 18 December 2026
 
-- Run W2 static tests and the complete repository Node test suite.
-- Run the W1+W2 candidates against disposable PostgreSQL 17, including positive and negative role scenarios.
-- Fix all SQL/static/runtime failures and rerun the exact-head workflows.
-- Generate and review the forward-only Supabase migration from the tested W1+W2 candidate using the repository's migration tooling; do not apply it without explicit Staging approval.
-- Complete desktop/mobile browser acceptance against the exact-head Preview after the reviewed schema is available.
-- Complete the per-church notice, controller and retention-purge operational setup before any real church intake is enabled.
-- Keep the release-line PR Draft. Do not merge, apply the migration to shared Staging, enable a church or deploy to Production as part of this candidate. Obtain separate Staging approval after migration review, backup/restore preparation and exact-Preview browser acceptance.
+Latest release-line commit: `45a70308531d4bcd6a0e6c27d5dc6ba2660c74f7`.
+
+GitHub Actions completed successfully on this exact head:
+
+- Benevolence frontend static checks: 6 passed, 0 failed.
+- Legal-document boundary checks: 4 passed, 0 failed.
+- Benevolence backend/migration security checks: 9 passed, 0 failed.
+- Complete repository Node suite: 503 passed, 0 failed.
+- W1 private-schema PostgreSQL 17 runtime: passed.
+- Combined W1/W2 migration applied in a disposable PostgreSQL 17 transaction; workflow/authorization assertions passed and the transaction rolled back.
+- Benevolence JavaScript syntax check: passed.
+
+The migration candidate has **not** been applied to shared Staging or Production. No shared database writes were performed.
+
+## 6. Remaining release gates
+
+- Obtain a fresh exact-head Vercel Preview; the current deployment status reports a build/deployment rate limit. Browser acceptance is not yet complete.
+- Review the migration diff, preflight checks, backup/restore plan and rollback/recovery procedure.
+- Obtain separate explicit Staging application approval before any shared migration is applied.
+- Complete the participating church's feature-specific notice, controller/legal review, data-class retention schedule and tested purge process before a church can enable intake.
+- Keep this PR **Draft**. Do not merge, apply to shared Staging, enable a church or deploy to Production as part of this candidate.
