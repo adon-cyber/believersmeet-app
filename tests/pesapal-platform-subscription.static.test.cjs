@@ -61,6 +61,8 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   assert.match(ipn, /OrderNotificationType/);
   assert.match(ipn, /IPNCHANGE/);
   assert.match(ipn, /verifyAndApplyPlatformPesapalSubscription/);
+  assert.match(ipn, /res\.status\(500\)/);
+  assert.match(ipn, /ack\(notificationType, trackingId, reference, 500\)/);
   assert.match(pesapal, /GetTransactionStatus/);
   assert.match(pesapal, /returnedCurrency/);
   assert.match(pesapal, /expectedAmount/);
