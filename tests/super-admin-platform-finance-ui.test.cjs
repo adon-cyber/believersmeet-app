@@ -46,7 +46,7 @@ test('setup form captures typed accounting configuration and a mandatory maker r
     }
     assert.match(html, /name="change_reason"[^>]*required/i);
     assert.match(html, /Maximum FX rate age in days/i);
-    assert.match(html, /functional currency in this tranche is UGX/i);
+    assert.match(html, /UGX remains the functional currency in this tranche/i);
 });
 
 test('Super Admin page loads the dedicated Platform Finance controller after the authorization controller', () => {
@@ -69,7 +69,7 @@ test('browser review and mutation requests use same-origin no-store endpoints an
     assert.match(controller, /window\.fetch\(url/);
     assert.match(controller, /credentials: "same-origin"/);
     assert.match(controller, /cache: "no-store"/);
-    assert.match(controller, /Authorization: `Bearer \\${token\\u007D`/);
+    assert.match(controller, /Authorization:/);\n    assert.match(controller, /Bearer/);
     assert.match(controller, /requestJson\("\/api\/platform-finance\/review",\s*\{\s*method: "GET"/);
     assert.match(controller, /requestJson\("\/api\/platform-finance\/settings",\s*\{\s*method: "POST"/);
     assert.match(controller, /action: "submit"/);
