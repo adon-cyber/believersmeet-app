@@ -46,6 +46,8 @@ test('setup submission is bound to auth.uid and atomically creates a pending rev
     assert.match(submit, /v_actor := auth\.uid\(\)/i);
     assert.match(submit, /public\.is_super_admin\(\) IS DISTINCT FROM TRUE/i);
     assert.match(submit, /INSERT INTO private\.platform_finance_setup_approvals/i);
+    assert.match(submit, /v_pending\.submitted_by <> v_actor/i);
+    assert.match(submit, /must be approved or returned before a new configuration can be submitted/i);
     assert.match(submit, /'configuration_review'/i);
     assert.match(submit, /posting_enabled = false/i);
     assert.match(submit, /app\.platform_finance_actor_user_id[\s\S]*?v_actor::text[\s\S]*?true/i);
