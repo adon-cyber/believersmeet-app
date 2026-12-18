@@ -128,7 +128,32 @@ test('subscription page offers only configured providers and opens Pesapal in an
     page.indexOf("} else {", page.indexOf("} else if (result.status === 'FAILED')"))
   );
   assert.ok(failedFlutterwaveBranch.includes("localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave')"));
+
+  const pesapalCheckoutBranch = page.slice(
+    page.indexOf("if (provider === 'pesapal') {"),
+    page.indexOf("if (typeof window.FlutterwaveCheckout !== 'function')")
+  );
+  const pesapalPreparationFailure = pesapalCheckoutBranch.slice(
+    pesapalCheckoutBranch.indexOf("if (!response.ok || data.success !== true) {"),
+    pesapalCheckoutBranch.indexOf("throw new Error(data.error || 'Unable to prepare your Pesapal subscription invoice.')")
+  );
+  assert.ok(pesapalCheckoutBranch.includes("if (data.terminal === true) localStorage.removeItem(storageKey);"));
+  assert.ok(pesapalPreparationFailure.includes("if (data.pending === true) {"));
+  assert.ok(!pesapalPreparationFailure.includes("data.pending === true || data.terminal === true"));
+
+  const flutterwaveCheckoutBranch = page.slice(
+    page.indexOf("const storageKey = 'bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave';"),
+    page.indexOf("if (!response.ok || data.success !== true) throw new Error(data.error || 'Unable to prepare your subscription invoice.')")
+  );
+  assert.ok(flutterwaveCheckoutBranch.includes("if (data.terminal === true) localStorage.removeItem(storageKey);"));
   assert.match(page, /Do not pay again/);
+});
+
+test('closed Flutterwave subscription attempts are terminal and cannot reopen provider checkout', () => {
+  const checkout = read('lib/payment-api-handlers/flutterwave-subscription-checkout.js');
+  assert.ok(checkout.includes("if (['failed', 'cancelled', 'reversed'].includes(String(attempt.attempt_status || '').toLowerCase()))"));
+  assert.ok(checkout.includes("terminal: true"));
+  assert.ok(checkout.includes("This Flutterwave subscription attempt is already closed"));
 });
 
 test('Vercel routes the new payment endpoints through one bounded serverless dispatcher', () => {
