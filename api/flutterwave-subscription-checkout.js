@@ -112,12 +112,16 @@ export default async function handler(req, res) {
         );
 
         if (attemptError) {
+            const message = String(attemptError.message || '').toLowerCase();
+            const pendingInvoice = message.includes('already has a pending payment');
             const conflict = attemptError.code === '23505';
-            return res.status(conflict ? 409 : 503).json({
+            return res.status(pendingInvoice || conflict ? 409 : 503).json({
                 success: false,
-                error: conflict
-                    ? 'This checkout request ID belongs to a different subscription payment.'
-                    : 'BelieversMeet could not reserve the subscription payment. No charge was submitted.'
+                error: pendingInvoice
+                    ? 'This invoice already has a pending payment. Do not pay again; check the existing payment status or contact church finance.'
+                    : conflict
+                        ? 'This checkout request ID belongs to a different subscription payment.'
+                        : 'BelieversMeet could not reserve the subscription payment. No charge was submitted.'
             });
         }
 
