@@ -184,6 +184,43 @@ BEGIN
     END;
     RESET ROLE;
 
+    -- A checker must decide another maker's request instead of overwriting it.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_checker::text, true);
+    SET LOCAL ROLE authenticated;
+    BEGIN
+        PERFORM public.platform_finance_update_setup(
+            'Replacement Entity',
+            'Africa/Nairobi',
+            2,
+            4,
+            'A checker must not replace another maker pending request.'
+        );
+        RAISE EXCEPTION 'Expected checker overwrite rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%must be approved or returned before a new configuration can be submitted%' THEN RAISE; END IF;
+    END;
+    RESET ROLE;
+
+    SELECT r.status, r.submitted_by
+      INTO v_request_status, v_audit_actor
+      FROM private.platform_finance_setup_approvals r
+     WHERE r.setup_approval_id = v_request_id;
+    IF v_request_status <> 'pending' OR v_audit_actor IS DISTINCT FROM v_maker
+       OR NOT EXISTS (
+            SELECT 1 FROM private.platform_finance_settings s
+             WHERE s.singleton_id = 1
+               AND s.legal_entity_name = 'BelieversMeet Runtime Entity'
+               AND s.timezone_name = 'Africa/Kampala'
+               AND s.fiscal_year_start_month = 1
+               AND s.fx_rate_max_age_days = 3
+               AND s.setup_status = 'configuration_review'
+               AND s.posting_enabled IS FALSE
+       ) THEN
+        RAISE EXCEPTION 'A checker overwrite attempt must leave the maker submission and current setup unchanged.';
+    END IF;
+
+    -- An independent Super Admin sees a pending review but no maker UUID.
     -- An independent Super Admin sees a pending review but no maker UUID.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_checker::text, true);
     SET LOCAL ROLE authenticated;
