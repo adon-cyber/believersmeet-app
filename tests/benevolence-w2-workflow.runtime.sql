@@ -152,13 +152,13 @@ BEGIN
     SELECT pg_catalog.count(*) INTO v_count
       FROM private.benevolence_case_retention_snapshots
      WHERE church_id = '00000000-0000-0000-0000-000000000001'
-       AND case_id = :'member_case_id'::uuid;
+       AND case_id = pg_catalog.current_setting('test.member_case_id')::uuid;
     IF v_count <> 7 THEN
         RAISE EXCEPTION 'Member case did not snapshot all seven approved retention classes';
     END IF;
     IF EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = :'member_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND (retention_started_at IS NOT NULL OR expires_at IS NOT NULL)
     ) THEN
         RAISE EXCEPTION 'Open member case started its retention clock before closure';
@@ -543,6 +543,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-0
 SELECT case_id AS open_case_id
 FROM public.benevolence_submit_request('transport', NULL, 'test-v1', true)
 \gset
+SELECT pg_catalog.set_config('test.open_case_id', :'open_case_id', true);
 RESET ROLE;
 UPDATE private.benevolence_case_retention_snapshots
    SET retention_started_at = pg_catalog.clock_timestamp() - interval '200 days',
@@ -559,11 +560,11 @@ DO $open_case_never_purged$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM private.benevolence_cases
-         WHERE id = :'open_case_id'::uuid
+         WHERE id = pg_catalog.current_setting('test.open_case_id')::uuid
            AND status = 'submitted' AND closed_at IS NULL
     ) OR NOT EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = :'open_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.open_case_id')::uuid
            AND purged_at IS NULL
     ) THEN
         RAISE EXCEPTION 'Retention worker purged or marked an unresolved open case';
@@ -582,11 +583,11 @@ DO $closure_clock$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM private.benevolence_cases
-         WHERE id = :'member_case_id'::uuid
+         WHERE id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND closed_at IS NOT NULL
     ) OR EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = :'member_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND (retention_started_at IS NULL OR expires_at IS NULL)
     ) THEN
         RAISE EXCEPTION 'Formal closure did not start all seven class retention clocks';
@@ -619,7 +620,7 @@ BEGIN
          WHERE case_id = :'member_case_id'::uuid
     ) OR EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = :'member_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND record_class_code = 'case_narrative'
            AND purged_at IS NOT NULL
     ) THEN
@@ -628,7 +629,7 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = :'member_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND record_class_code = 'assignment_history'
            AND purged_at IS NULL
     ) THEN
@@ -670,7 +671,7 @@ DO $completed_case_purged$
 BEGIN
     IF EXISTS (
         SELECT 1 FROM private.benevolence_cases
-         WHERE id = :'member_case_id'::uuid
+         WHERE id = pg_catalog.current_setting('test.member_case_id')::uuid
     ) THEN
         RAISE EXCEPTION 'Case index remained after every class expired and its hold was released';
     END IF;
