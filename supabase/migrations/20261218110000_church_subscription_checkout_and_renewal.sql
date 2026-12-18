@@ -829,5 +829,68 @@ REVOKE ALL ON FUNCTION public.settle_church_subscription_payment(text, text, tex
 GRANT EXECUTE ON FUNCTION public.settle_church_subscription_payment(text, text, text, text, numeric, text)
     TO service_role;
 
+
+CREATE OR REPLACE FUNCTION public.get_my_subscription_checkout_attempt(
+    p_attempt_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_church_id uuid;
+    v_result jsonb;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles p
+     WHERE p.id = v_user_id
+       AND p.role = 'church_admin'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF v_church_id IS NULL THEN
+        RAISE EXCEPTION 'An active Church Admin account is required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT jsonb_build_object(
+        'attempt_id', a.id,
+        'state', a.state,
+        'merchant_reference', a.merchant_reference,
+        'provider_tracking_id', a.provider_tracking_id,
+        'invoice_id', i.id,
+        'invoice_number', i.invoice_number,
+        'amount', i.total_amount,
+        'currency', i.currency,
+        'billing_interval', i.billing_interval,
+        'billing_period_start', i.billing_period_start,
+        'billing_period_end', i.billing_period_end
+    )
+      INTO v_result
+      FROM private.church_subscription_checkout_attempts a
+      JOIN public.church_invoices i ON i.id = a.invoice_id
+     WHERE a.id = p_attempt_id
+       AND a.church_id = v_church_id
+       AND a.created_by = v_user_id;
+
+    IF v_result IS NULL THEN
+        RAISE EXCEPTION 'Subscription checkout attempt was not found for this Church Admin.' USING ERRCODE = '42501';
+    END IF;
+    RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION public.get_my_subscription_checkout_attempt(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_my_subscription_checkout_attempt(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_subscription_checkout_attempt(uuid)
+    TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
