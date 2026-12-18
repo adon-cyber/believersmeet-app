@@ -188,7 +188,7 @@ test('runtime fixture covers fail-closed intake, privacy, role scope, revocation
         'Submitted assessment did not move to awaiting_decision with a completed assessor projection',
         'Blocked member unexpectedly received a receipt',
         'W2 private-table privilege/RLS contract failed',
-        'W2 function EXECUTE grants are not restricted as expected'
+        'W1/W2/W2.1 function EXECUTE grants are not restricted as expected'
     ]) {
         assert.ok(runtime.includes(phrase), 'runtime fixture is missing: ' + phrase);
     }
