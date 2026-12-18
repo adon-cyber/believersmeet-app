@@ -68,7 +68,11 @@ test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () =>
     assert.match(shell, /pay\.pesapal\.com/);
     assert.match(shell, /pesapaliframe\/PesapalIframe3\/Index/);
     assert.match(shell, /OrderTrackingId/);
-    assert.match(shell, /checkout-open-provider/);
+    assert.match(shell, /id="checkout-subscription-summary"/);
+    assert.match(shell, /get_my_subscription_checkout_attempt/);
+    assert.match(shell, /attempt\.provider_tracking_id/);
+    assert.match(shell, /loadEmbeddedPayment\(safeUrl\)/);
+    assert.doesNotMatch(shell, /checkout-open-provider|target="_blank"/i);
     assert.match(shell, /api\/subscription-verify/);
     assert.match(shell, /Do not pay again/);
     assert.doesNotMatch(shell, /<iframe[^>]+sandbox=/i);
@@ -87,6 +91,8 @@ test('Church Admin subscription page allows early renewal and invoice payment', 
     // Checkout amounts and period data are obtained from the server, not submitted by the page.
     assert.match(js, /api\/subscription-checkout/);
     assert.match(js, /Renew before expiry/);
+    assert.match(js, /const futureEnd = activeEnd && new Date\(activeEnd\)\.getTime\(\) > Date\.now\(\)/);
+    assert.match(js, /futureEnd \? 'Renew \/ Prepay now' : 'Subscribe now'/);
     assert.match(js, /invoice_id/);
     assert.match(js, /sessionStorage/);
     assert.match(js, /payment-checkout\.html/);
