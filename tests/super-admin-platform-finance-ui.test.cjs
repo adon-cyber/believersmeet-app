@@ -88,6 +88,12 @@ test('browser review and mutation requests use same-origin no-store endpoints an
     assert.doesNotMatch(controller, /\b(?:client|supabase|sbClient)\.(?:rpc|from)\s*\(|service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
 
+test('reviewer cannot edit or replace another maker pending setup submission', () => {
+    assert.match(controller, /pendingFromAnotherMaker = approval\.status === "pending"[\s\S]*?submitted_by_is_viewer === false/);
+    assert.match(controller, /Another Super Admin submitted this request\. Decide it before a new setup submission/);
+    assert.match(controller, /if \(isSetupFormBlocked\(\)\)[\s\S]*?return;/);
+});
+
 test('checker buttons are enabled only for an independent reviewer with a reason and pending request', () => {
     assert.match(controller, /approval\.approval_action_available === true/);
     assert.match(controller, /approval\.rejection_action_available === true/);
