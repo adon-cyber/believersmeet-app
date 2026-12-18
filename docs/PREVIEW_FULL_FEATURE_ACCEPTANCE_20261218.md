@@ -63,3 +63,12 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Approved methods: in-person identity check, official ID sighted (never store its number), church leadership confirmation and phone identity check. Reasons must not include ID numbers, passwords or sensitive details.
 - Visitor Follow-Up now explains why no eligible workers appear and directs the Church Admin to a Super Admin for profile verification. A blocked profile remains ineligible until separately unblocked.
 - Candidate migration: `20261218130000_super_admin_profile_verification_workflow.sql`. **Not applied to Staging**; no live account flags have been changed. Staging rollout requires separate explicit approval after exact-head CI and Preview review.
+
+
+### Final-head CI result and deployment status
+
+- Source head: `6c51773c0665b86810cd7ff98b7c99ddbf61af3d`.
+- Passed: Super Admin profile verification UI and PostgreSQL 17 security contract; full repository Node regression; P1 Attendance/Visitor PostgreSQL 17 runtime (including timezone and QR/manual check-in); P2 Pastoral Care two-church security/runtime; Staging JavaScript syntax; Church Registration OTP PostgreSQL runtime.
+- The Super Admin and Visitor scripts have new cache-busting versions in source. The Super Admin audit reader and audit-history panel are included.
+- Vercel did not create a deployment for this exact commit because the project daily build-rate limit was reached. The existing dedicated Preview deployment remains older and should not be used to validate the new verification UI.
+- The candidate migration `20261218130000_super_admin_profile_verification_workflow.sql` remains unapplied to Staging. No existing member has been verified or unverified by this work.
