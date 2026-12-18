@@ -56,6 +56,8 @@
     }
 
     function buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
+        const canAccessPastoralCare = profile?.__bmCanAccessPastoralCare === true;
+        const canManagePastoralCare = profile?.__bmCanManagePastoralCare === true;
         const role = String(profile?.role || '').trim().toLowerCase();
         const active = isActiveProfile(profile);
         const canUseLeadershipInbox = active && ['pastor', 'deacon'].includes(role);
@@ -96,6 +98,7 @@
                     ...(active ? [{ href: 'attendance.html', label: 'Attendance & Check-In', icon: 'fa-clipboard-check' }] : []),
                     ...(active ? [{ href: 'visitors.html', label: 'Visitors & Follow-Up', icon: 'fa-handshake-angle' }] : []),
                     { href: 'prayer-wall.html', label: 'Prayer Wall', icon: 'fa-hands-praying' },
+                    ...(canAccessPastoralCare ? [{ href: 'pastoral-care.html', label: 'Pastoral Care', icon: 'fa-hand-holding-heart' }] : []),
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
                     { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
@@ -122,15 +125,18 @@
             }
         ];
 
-        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin) {
+        if (canSeeAdmin || canManageChurchContent || isPlatformAdmin || canManagePastoralCare) {
             const adminItems = [];
             if (canSeeAdmin || canManageChurchContent) {
                 adminItems.push(
                     { href: 'admin.html', label: 'Admin Panel', icon: 'fa-screwdriver-wrench' }
                 );
             }
-if (canManageLeadershipRouting) {
+            if (canManageLeadershipRouting) {
                 adminItems.push({ href: 'leadership-routing.html', label: 'Leadership Routing', icon: 'fa-users-gear' });
+            }
+            if (canManagePastoralCare) {
+                adminItems.push({ href: 'pastoral-care-admin.html', label: 'Pastoral Care Setup', icon: 'fa-hand-holding-heart' });
             }
             if (adminItems.length) {
                 sections.push({ label: 'Administration', icon: 'fa-shield-halved', open: false, items: adminItems });
@@ -423,6 +429,8 @@ if (canManageLeadershipRouting) {
         let isPlatformAdmin = false;
         let canManageChurchContent = false;
         let canAccessAccounting = false;
+        let canAccessPastoralCare = false;
+        let canManagePastoralCare = false;
 
         try {
             let attempts = 0;
@@ -471,6 +479,30 @@ if (canManageLeadershipRouting) {
                         } else {
                             canAccessAccounting = accountingResult === true;
                         }
+
+                        // P2 Pastoral Care navigation is revealed only after the
+                        // role-specific server RPC confirms access. Missing migrations,
+                        // stale retention heartbeats and permission errors fail closed.
+                        const role = String(profile.role || '').trim().toLowerCase();
+                        try {
+                            if (role === 'church_admin') {
+                                const { error } = await client.rpc('get_pastoral_care_admin_policy', {
+                                    p_church_id: profile.church_id
+                                });
+                                canManagePastoralCare = !error;
+                            } else if (role === 'pastor') {
+                                const { error } = await client.rpc('get_my_pastoral_care_inbox');
+                                canAccessPastoralCare = !error;
+                            } else if (role === 'member') {
+                                const { data, error } = await client.rpc('get_pastoral_care_intake_policy');
+                                const policy = Array.isArray(data) ? data[0] : data;
+                                canAccessPastoralCare = !error && policy?.is_enabled === true;
+                            }
+                        } catch (pastoralCareError) {
+                            console.warn('Pastoral Care navigation check failed closed:', pastoralCareError);
+                            canAccessPastoralCare = false;
+                            canManagePastoralCare = false;
+                        }
                     } else {
                         canManageChurchContent = isPlatformAdmin;
                     }
@@ -480,6 +512,13 @@ if (canManageLeadershipRouting) {
             console.warn('Workspace navigation initialized with restricted menu:', error);
         }
 
+        if (profile) {
+            // Keep the established four-argument render contract used elsewhere
+            // while carrying the server-confirmed P2 navigation gates with the
+            // authenticated profile object.
+            profile.__bmCanAccessPastoralCare = canAccessPastoralCare;
+            profile.__bmCanManagePastoralCare = canManagePastoralCare;
+        }
         render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
     }
 

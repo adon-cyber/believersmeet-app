@@ -169,6 +169,27 @@
         if (!canCreateChurchService && !canManageGroups) return;
 
         byId('attendance-manager-workspace')?.classList.remove('hidden');
+        if (window.BMOfflineAttendanceQueue) {
+            await window.BMOfflineAttendanceQueue.initialize({
+                client,
+                ownerUserId: currentProfile.id,
+                expectedChurchId: currentChurchId,
+                showFeedback: showPageFeedback,
+                onSynced: async () => {
+                    await loadSessions();
+                    if (selectedSession) await loadSessionRoster(selectedSession.session_id);
+                },
+                onDiscard: operation => {
+                    const button = byId('attendance-roster-body')?.querySelector(
+                        '[data-save-roster-status="' + CSS.escape(operation.targetProfileId) + '"]'
+                    );
+                    if (button) {
+                        button.disabled = false;
+                        button.textContent = 'Save';
+                    }
+                }
+            });
+        }
         populateManagedGroups();
         updateGroupFieldVisibility();
 
@@ -411,6 +432,36 @@
         const previous = select.dataset.currentStatus || 'not_marked';
         if (!['present','late','excused','absent'].includes(next)) {
             showPageFeedback('Choose an attendance status before saving.', 'error');
+            return;
+        }
+        if (navigator.onLine === false) {
+            if (previous !== 'not_marked') {
+                showPageFeedback('Corrections to existing attendance cannot be queued offline. Reconnect and save the correction online.', 'error');
+                return;
+            }
+            if (selectedSession.status === 'cancelled') {
+                showPageFeedback('Cancelled sessions cannot accept offline attendance marks.', 'error');
+                return;
+            }
+            if (!window.BMOfflineAttendanceQueue?.isEnabled()) {
+                showPageFeedback('You are offline. This attendance mark was not saved. Reconnect before recording attendance.', 'error');
+                return;
+            }
+            button.disabled = true;
+            try {
+                await window.BMOfflineAttendanceQueue.enqueue({
+                    expectedChurchId: currentChurchId,
+                    sessionId: selectedSession.session_id,
+                    targetProfileId: profileId,
+                    attendanceStatus: next
+                });
+                button.textContent = 'Saved locally';
+                showPageFeedback('Saved on this device — not synced. This mark is not yet part of church attendance records.', 'success');
+                await window.BMOfflineAttendanceQueue.refresh();
+            } catch (error) {
+                showPageFeedback(error?.message || 'This device could not safely save the offline attendance mark.', 'error');
+                button.disabled = false;
+            }
             return;
         }
         let reason = null;
