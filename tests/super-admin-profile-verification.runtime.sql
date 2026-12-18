@@ -107,6 +107,27 @@ REVOKE ALL ON FUNCTION public.fixture_profile_verification_audit_count(uuid)
 GRANT EXECUTE ON FUNCTION public.fixture_profile_verification_audit_count(uuid)
     TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.fixture_profile_verification_state(p_target_profile_id uuid)
+RETURNS TABLE (
+    is_verified boolean,
+    verification_type text,
+    profile_role text,
+    is_blocked boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT p.is_verified, p.verification_type::text, p.role::text, p.is_blocked
+      FROM public.profiles p
+     WHERE p.id = p_target_profile_id;
+$function$;
+REVOKE ALL ON FUNCTION public.fixture_profile_verification_state(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.fixture_profile_verification_state(uuid)
+    TO authenticated;
+
 INSERT INTO public.churches (id, name, status) VALUES
 ('20000000-0000-0000-0000-000000000001', 'Approved Church', 'approved'),
 ('20000000-0000-0000-0000-000000000002', 'Pending Church', 'pending');
@@ -197,12 +218,14 @@ BEGIN
     END IF;
 
     IF NOT EXISTS (
-        SELECT 1 FROM public.profiles
-        WHERE id = '10000000-0000-0000-0000-000000000002'
-          AND is_verified IS TRUE
-          AND verification_type = 'church_leadership_confirmation'
-          AND role = 'deacon'
-          AND is_blocked IS FALSE
+        SELECT 1
+          FROM public.fixture_profile_verification_state(
+              '10000000-0000-0000-0000-000000000002'
+          ) state
+         WHERE state.is_verified IS TRUE
+           AND state.verification_type = 'church_leadership_confirmation'
+           AND state.profile_role = 'deacon'
+           AND state.is_blocked IS FALSE
     ) THEN
         RAISE EXCEPTION 'Verification must update only verification fields and preserve role/block status.';
     END IF;
