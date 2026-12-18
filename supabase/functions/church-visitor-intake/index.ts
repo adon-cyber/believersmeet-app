@@ -70,7 +70,7 @@ type BoundedBodyResult =
 async function readBoundedRequestBody(request: Request): Promise<BoundedBodyResult> {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
-    if (!/^\\d+$/.test(contentLength)) return { status: "invalid" };
+    if (!/^\d+$/.test(contentLength)) return { status: "invalid" };
     if (Number(contentLength) > MAX_BODY_BYTES) return { status: "too_large" };
   }
 
