@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status (18 December 2026):** The UGX-first private platform ledger foundation and its first two typed mutation workflows are committed on Draft PR #57. Validated code head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b` passed the full disposable PostgreSQL 17 migration/runtime/concurrency workflow and the repository JavaScript suite (**432/432**). No shared Staging or Production migration has been applied.
+**Status (18 December 2026):** The UGX-first private platform ledger foundation, two typed mutation workflows and read-only setup review slice are committed on Draft PR #57. Validated code head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b` passed the full disposable PostgreSQL 17 migration/runtime/concurrency workflow and the repository JavaScript suite (**432/432**). No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -278,3 +278,19 @@ The RPC is a configuration draft/save operation, not approval to enable posting.
 - No Vercel Preview deployment or browser acceptance is claimed for this commit. CI used only an ephemeral PostgreSQL 17 service. Shared Staging and Production were not modified.
 
 The next security boundary is separate setup review/approval. This draft-save RPC cannot set `setup_status = 'ready'`, switch `posting_enabled` on, change the functional currency, or approve itself. Period/account/FX/source-event/journal operations remain unimplemented.
+
+
+## 14. Read-only platform accounting setup review
+
+A fourth, read-only database boundary now provides the Super Admin review snapshot without exposing the private schema through PostgREST:
+
+- Migration: `20261218190000_platform_finance_setup_review_rpc.sql`.
+- RPC: `public.platform_finance_get_setup_review()`; it requires a signed-in actor from `auth.uid()` and rechecks `public.is_super_admin()` inside PostgreSQL.
+- The function is owned by `postgres`, uses `SECURITY DEFINER` with an empty `search_path`, revokes execution from `PUBLIC`, `anon` and `service_role`, and grants execution only to `authenticated`. Authenticated users still receive no direct private-table privileges.
+- The function is read-only. Its single-statement snapshot returns the current setup fields, canonical functional-currency validation, aggregate counts for enabled currencies/accounts/periods/approved FX rates/posted journals, explicit review checks, and at most ten recent setup audit entries containing only timestamp, actor UUID, action and reason.
+- Raw audit `before_data` / `after_data`, provider payloads, account rows, journal rows, credentials and user profiles are not returned.
+- The snapshot explicitly reports that setup approval and posting activation are unavailable. This read endpoint cannot set `ready`, write approval metadata or enable posting.
+- `GET /api/platform-finance/review` first validates the bearer session and Super Admin allowlist, then calls only this RPC through the same user's JWT context. It is no-store and masks private database diagnostics.
+- Disposable PostgreSQL 17 runtime coverage verifies role grants, no direct table grants, non-admin and missing-actor rejection, the UGX baseline, read-only audit behavior, safe audit metadata, and reflection of a submitted setup draft. HTTP and static tests cover endpoint method/auth/response handling and the non-mutating boundary.
+
+The PostgreSQL 17 workflow now applies this migration after the foundation, currency and settings migrations and runs the new rollback-only review fixture. Exact-head CI results for this read-only review slice are pending; the workflow must pass before this documentation is treated as validation evidence. Shared Staging remains on HOLD and Production remains out of scope.
