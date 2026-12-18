@@ -500,6 +500,23 @@ BEGIN
         ) RETURNING * INTO v_invoice;
     END IF;
 
+    -- A legacy pending order with a provider tracking ID but no private
+    -- attempt ledger is ambiguous. Never create a second charge for that invoice.
+    IF EXISTS (
+        SELECT 1
+          FROM public.church_payments cp
+         WHERE cp.invoice_id = v_invoice.id
+           AND cp.church_id = v_church_id
+           AND cp.status = 'pending'
+           AND cp.provider_order_id IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM private.church_subscription_checkout_attempts a
+                WHERE a.payment_id = cp.id
+           )
+    ) THEN
+        RAISE EXCEPTION 'An existing Pesapal order for this invoice needs reconciliation. Do not pay again; contact BelieversMeet support.';
+    END IF;
+
     -- Reuse an existing pending payment for this invoice only when it has not
     -- already been claimed by another active checkout.
     SELECT cp.* INTO v_payment
