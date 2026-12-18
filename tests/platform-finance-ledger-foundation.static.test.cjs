@@ -112,6 +112,21 @@ test('posting enforces maker-checker, open periods, balance, and immutable poste
     assert.match(runtime, /Expected functional currency immutability rejection/i);
 });
 
+test('period, FX, account, source-event and journal lifecycle controls remain immutable', () => {
+    assert.match(migration, /cannot be closed while % journal\\(s\\) remain unfinished/i);
+    assert.match(migration, /journal_id = NEW\.period_id[\s\S]*?FOR UPDATE/i);
+    assert.match(migration, /platform_finance_exchange_rates_one_approved_revision_idx/i);
+    assert.match(migration, /supersedes_rate_id IS DISTINCT FROM OLD\.supersedes_rate_id/i);
+    assert.match(migration, /matching replacement revision/i);
+    assert.match(migration, /single-currency platform account requires an enabled platform currency/i);
+    assert.match(migration, /NEW\.verified_by IS NULL/i);
+    assert.match(migration, /journal submission metadata is immutable/i);
+    assert.match(migration, /journal approval metadata is immutable/i);
+    assert.match(runtime, /Expected period close to reject unfinished journals/i);
+    assert.match(runtime, /Expected FX revision lineage immutability rejection/i);
+    assert.match(runtime, /Expected verified source-event actor rejection/i);
+});
+
 test('platform journals never write subscription receipts into church accounting', () => {
     assert.doesNotMatch(migration, /INSERT INTO public\.transactions/i);
     assert.doesNotMatch(migration, /INSERT INTO public\.accounting_journals/i);
