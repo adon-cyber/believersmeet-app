@@ -202,10 +202,23 @@ INSERT INTO public.church_subscriptions(
  NULL,NULL,now()+interval '25 days',7);
 
 -- 110 active members on the first church produce an additional-member charge.
+-- Each profile has its required Auth identity, matching the live FK contract.
+CREATE TEMP TABLE subscription_test_members (
+    id uuid PRIMARY KEY,
+    member_number integer NOT NULL
+) ON COMMIT PRESERVE ROWS;
+
+INSERT INTO subscription_test_members(id,member_number)
+SELECT gen_random_uuid(),g FROM generate_series(1,110) g;
+
+INSERT INTO auth.users(id,email,phone,email_confirmed_at)
+SELECT id,'member-' || member_number || '@example.test',NULL,now()
+  FROM subscription_test_members;
+
 INSERT INTO public.profiles(id,church_id,role,status,is_blocked,full_name,email)
-SELECT gen_random_uuid(),'10000000-0000-4000-8000-000000000001','member','active',false,
-       'Active Member ' || g,'member-' || g || '@example.test'
-  FROM generate_series(1,110) g;
+SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
+       'Active Member ' || member_number,'member-' || member_number || '@example.test'
+  FROM subscription_test_members;
 
 \ir ../supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql
 
