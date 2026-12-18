@@ -348,6 +348,9 @@ BEGIN
     IF v_subscription.currency IS DISTINCT FROM v_church.billing_currency THEN
         RAISE EXCEPTION 'The church billing currency and subscription currency do not match. Billing reconciliation is required.';
     END IF;
+    IF v_subscription.is_internal_test IS TRUE THEN
+        RAISE EXCEPTION 'This is an internal test subscription and cannot be billed.';
+    END IF;
 
     -- Idempotent replay: never create a second invoice/payment for the same request.
     SELECT a.* INTO v_attempt
