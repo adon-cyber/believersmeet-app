@@ -124,7 +124,14 @@ test('Vercel routes the new payment endpoints through one bounded serverless dis
     assert.ok(rewrites.some(route => route.source === '/api/' + name &&
       route.destination === '/api/payments?handler=' + name), 'missing rewrite for ' + name);
     assert.ok(router.includes("'" + name + "':"), 'missing dispatcher handler ' + name);
-    assert.ok(fs.existsSync(path.join(__dirname, '..', 'lib', 'payment-api-handlers', name + '.js')));
+    const handlerPath = path.join(__dirname, '..', 'lib', 'payment-api-handlers', name + '.js');
+    assert.ok(fs.existsSync(handlerPath));
     assert.ok(!fs.existsSync(path.join(__dirname, '..', 'api', name + '.js')));
+    const source = fs.readFileSync(handlerPath, 'utf8');
+    for (const match of source.matchAll(/from\\s+['"]((?:\\.\\.?\\/)[^'"]+)['"]/g)) {
+      const resolved = path.resolve(path.dirname(handlerPath), match[1]);
+      assert.ok(fs.existsSync(resolved), 'unresolved handler import in ' + name + ': ' + match[1]);
+    }
   }
+  assert.match(router, /return selected\\(req, res\\)/);
 });
