@@ -1,0 +1,125 @@
+# Platform Finance Ledger — Staging Rollout Gate
+
+**Status: HOLD — preparation only. No rollout approval is recorded by this document.**
+
+- Target: BelieversMeet-Staging
+- Supabase project ID: `namosoubpvwbspuczzqj`
+- Proposed migration: `20261218133417_platform_finance_ledger_foundation.sql`
+- Review PR: [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
+- Production: explicitly excluded
+
+## 1. Change boundary
+
+This change would create the first private platform-owned finance ledger foundation. It is not church accounting and must not create or post church journals.
+
+The migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master.
+
+The migration seeds UGX as the functional currency and leaves posting disabled. It does not ingest live Pesapal or Flutterwave events, reconcile settlements, recognize subscription revenue, process refunds or chargebacks, or provide a Super Admin Finance UI.
+
+This gate does not authorize:
+- Applying any migration to shared Staging.
+- Any Production database change.
+- Merging PR #57 or deploying an application release.
+- Enabling posting, creating opening balances, or enabling live provider ingestion.
+- Any `migration repair`, destructive SQL, manual table drops, or broad privilege changes.
+
+## 2. Evidence already checked
+
+### Read-only Staging preflight — 18 December 2026
+
+The following findings were obtained without writing to Staging:
+
+| Check | Finding |
+|---|---|
+| Existing `private` schema | Present; owner is `postgres` |
+| Canonical currency catalogue | `public.accounting_currency_catalog` exists |
+| Catalogue primary key | `currency_code` |
+| Required precision/type/status columns | Present with expected types |
+| Valid UGX row | Exactly one current supported currency, exponent 0 |
+| Additional sampled supported currencies | Six |
+| Existing platform-finance tables | None of the nine names exists |
+| Existing platform-finance functions | None found |
+| Migration ledger | Version `20261218133417` absent |
+| Current `service_role` private-schema USAGE | Not present; migration explicitly grants it |
+| Shared Staging writes during review | None |
+
+The migration's named dependency and object-name checks passed against the observed Staging schema. This is structural compatibility evidence, not permission to apply the migration.
+
+### Isolated PostgreSQL 17 and repository checks
+
+- Implementation/test head: `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247`.
+- PostgreSQL 17 PR workflow #53: success; migration apply, rollback-only runtime fixture, two-session concurrency test and finance static suite **10/10** passed.
+- Repository regression workflow #1643: **400/400** passed.
+- Later PR tip `49676dbbb049b6edb6cb8e6ec92c117a244e394d): PostgreSQL 17 PR workflow #56 succeeded, and repository regression workflow #1644 passed **401/401**.
+- Documentation-only corrections followed; no migration or finance runtime/test source changed after the implementation/test head.
+- The documentation correction workflow must be confirmed green on the final documentation tip before this gate is reconsidered.
+
+No exact-head Vercel Preview deployment or browser acceptance is claimed. The branch deployment was ignored by the Vercel build step and the account reported a daily deployment API limit.
+
+## 3. Mandatory blockers before Staging application
+
+### A. Server authorization and audit actor boundary
+
+The future Vercel server mutation boundary must be implemented and reviewed before the finance tables are exposed to application operations. It must:
+
+1. Authenticate the Supabase session on the server.
+2. Resolve and verify the canonical Super Admin permission server-side; never trust a browser-supplied role or user ID.
+3. Derive the actor ID from the verified session, not from request payload.
+4. Set `app.platform_finance_actor_user_id` transaction-locally, in the same database transaction as the mutation.
+5. Keep the actor setting and any reason setting inaccessible to arbitrary client SQL.
+6. Ensure all reads/writes are narrowly scoped, audited and fail closed for non-authorized callers.
+7. Prove maker/checker separation and prohibit self-approval.
+
+The database fixture verifies that the audit trigger can record an explicit transaction-local actor. It does **not** prove this future API authorization boundary.
+
+### B. Backup and restore readiness
+
+Before any shared Staging DDL:
+- Identify the current Staging recovery point or approved backup.
+- Confirm its timestamp and target project.
+- Confirm restore readiness using the team's approved recovery process.
+- Record who authorized the recovery point.
+
+No backup/restore proof was established by the read-only compatibility queries in this review. Do not infer backup readiness.
+
+### C. Final exact-target preflight
+
+Immediately before a separately approved rollout, recheck:
+- Supabase project ID is exactly `namosoubpvwbspuczzqj`.
+- Migration version is still absent.
+- The nine target table names and associated trigger/function names remain absent.
+- The expected UGX catalogue row still exists exactly once.
+- No intervening schema or migration-history change has invalidated this review.
+
+If any check differs, stop and reconcile rather than adapting the migration ad hoc.
+
+## 4. Post-application acceptance plan — only after separate approval
+
+If, and only if, the required blockers are resolved and the user explicitly approves this exact migration on this exact Staging project:
+
+1. Apply only migration `20261218133417_platform_finance_ledger_foundation.sql` using the agreed Supabase migration process.
+2. Confirm the migration history records version `20261218133417`.
+3. Confirm all nine ledger tables are in `private`, with RLS enabled and forced.
+4. Confirm deny-all client policies exist and `anon`/`authenticated` have no direct table privileges.
+5. Confirm `service_role` receives only the grants declared by the migration and required sequence privileges.
+6. Confirm all platform-finance trigger functions use invoker security, an empty `search_path`, and no unintended direct EXECUTE grants.
+7. Confirm UGX is the only initially enabled platform currency and platform posting remains disabled.
+8. Confirm no chart-of-accounts records, accounting periods, journals, source events or balances were fabricated by the bootstrap.
+9. Run the applicable Supabase security advisors and capture results.
+10. Recheck that existing church-owned accounting tables and policies are unchanged.
+
+A failed application must be investigated from the transaction/error output. Do not attempt cleanup with broad `DROP ... CASCADE`, manual migration-ledger edits or `migration repair`.
+
+## 5. Separate approval required
+
+This package is a review aid, not an approval. Before applying, the user must explicitly approve the exact operation, naming:
+
+`APPROVE APPLY migration 20261218133417_platform_finance_ledger_foundation.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only.`
+
+That approval is still insufficient while the mandatory authorization and backup/restore blockers above remain unresolved.
+
+## 6. Release boundary
+
+Even after a successful schema rollout, the foundation must remain non-posting and server-only until the API authorization boundary, legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and separate provider-event/settlement/revenue-recognition workflows have passed their own acceptance gates.
+
+Production stays out of scope throughout this work.
