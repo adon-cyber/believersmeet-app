@@ -30,7 +30,7 @@ INSERT INTO private.platform_finance_periods (
 );
 UPDATE private.platform_finance_periods
    SET status='open',
-       opened_by='20000000-0000-4000-8000-000000000002',
+       opened_by='10000000-0000-4000-8000-000000000001',
        opened_at=pg_catalog.clock_timestamp()
  WHERE period_id='30000000-0000-4000-8000-000000000003';
 
@@ -81,7 +81,7 @@ UPDATE private.platform_finance_journals
  WHERE journal_id='60000000-0000-4000-8000-000000000006';
 UPDATE private.platform_finance_journals
    SET status='approved',
-       approved_by='20000000-0000-4000-8000-000000000002',
+       approved_by='10000000-0000-4000-8000-000000000001',
        approved_at=pg_catalog.clock_timestamp()
  WHERE journal_id='60000000-0000-4000-8000-000000000006';
 COMMIT;
@@ -106,7 +106,7 @@ set +e
 psql -X -v ON_ERROR_STOP=1 -c "
   SET lock_timeout='8s';
   UPDATE private.platform_finance_journals
-     SET status='posted',posted_by='20000000-0000-4000-8000-000000000002'
+     SET status='posted',posted_by='10000000-0000-4000-8000-000000000001'
    WHERE journal_id='60000000-0000-4000-8000-000000000006';
 " >"$posting_log" 2>&1
 posting_status=$?

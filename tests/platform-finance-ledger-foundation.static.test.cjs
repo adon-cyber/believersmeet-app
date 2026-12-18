@@ -100,17 +100,23 @@ test('FX rates use explicit direction, approval and age checks', () => {
     assert.match(migration, /v_rate\.base_currency_code <> NEW\.transaction_currency_code/i);
     assert.match(migration, /v_rate\.quote_currency_code <> v_journal\.functional_currency_code/i);
     assert.match(migration, /journal_date - v_rate\.effective_date > v_max_rate_age/i);
-    assert.match(migration, /approved_by = NEW\.created_by/i);
-    assert.match(runtime, /Expected stale FX rate rejection/i);
+    assert.match(migration, /NEW\.approved_by IS DISTINCT FROM NEW\.created_by/i);
+    assert.match(migration, /approved_by = created_by/i);
+    assert.match(runtime, /sole Super Admin who created and submitted the FX rate confirms it/i);
+    assert.doesNotMatch(runtime, /Expected FX rate self-approval rejection/i);
 });
 
-test('posting enforces maker-checker, open periods, balance, and immutable posted history', () => {
+test('posting enforces the sole-admin lifecycle, open periods, balance, and immutable posted history', () => {
     assert.match(migration, /v_line_count < 2 OR v_debits <= 0 OR v_debits <> v_credits/i);
-    assert.match(migration, /NEW\.approved_by = NEW\.created_by/i);
+    assert.match(migration, /NEW\.approved_by IS DISTINCT FROM NEW\.created_by/i);
+    assert.match(migration, /NEW\.posted_by IS DISTINCT FROM NEW\.created_by/i);
+    assert.match(migration, /approved_by = created_by/i);
+    assert.match(migration, /posted_by = created_by/i);
     assert.match(migration, /v_period\.status <> 'open'/i);
     assert.match(migration, /Posted and voided platform journals cannot be modified/i);
     assert.match(migration, /functional_currency_locked_at =/i);
-    assert.match(runtime, /Expected journal self-approval rejection/i);
+    assert.match(runtime, /sole Super Admin who created and submitted the journal confirms it/i);
+    assert.doesNotMatch(runtime, /Expected journal self-approval rejection/i);
     assert.match(runtime, /Expected posted journal immutability rejection/i);
     assert.match(runtime, /Expected functional currency immutability rejection/i);
 });

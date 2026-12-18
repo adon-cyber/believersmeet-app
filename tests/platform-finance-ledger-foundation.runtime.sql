@@ -9,7 +9,7 @@ BEGIN;
 DO $runtime$
 DECLARE
     v_maker uuid := '10000000-0000-4000-8000-000000000001';
-    v_checker uuid := '20000000-0000-4000-8000-000000000002';
+    v_checker uuid := '10000000-0000-4000-8000-000000000001';
     v_period uuid;
     v_ugx_asset uuid;
     v_deferred_ugx uuid;
@@ -241,28 +241,14 @@ BEGIN
            submitted_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_usd_ugx;
 
-    -- Self-approval must fail.
-    BEGIN
-        UPDATE private.platform_finance_exchange_rates
-           SET status='approved',
-               approved_by=v_maker,
-               approved_at=pg_catalog.clock_timestamp()
-         WHERE rate_id=v_rate_usd_ugx;
-        RAISE EXCEPTION 'Expected FX rate self-approval rejection.';
-    EXCEPTION WHEN raise_exception THEN
-        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-        IF v_message NOT LIKE '%approved by someone other than its creator%' THEN
-            RAISE;
-        END IF;
-    END;
+    --      -- The sole Super Admin who created and submitted the FX rate confirms it.
+     UPDATE private.platform_finance_exchange_rates
+        SET status='approved',
+            approved_by=v_checker,
+            approved_at=pg_catalog.clock_timestamp()
+      WHERE rate_id=v_rate_usd_ugx;
 
-    UPDATE private.platform_finance_exchange_rates
-       SET status='approved',
-           approved_by=v_checker,
-           approved_at=pg_catalog.clock_timestamp()
-     WHERE rate_id=v_rate_usd_ugx;
-
-    -- A source event cannot be marked verified without an accountable verifier.
+A source event cannot be marked verified without an accountable verifier.
     INSERT INTO private.platform_finance_source_events (
         provider_code,event_type,provider_event_key,idempotency_key,
         transaction_currency_code,transaction_amount,minor_unit_exponent_snapshot,
@@ -372,31 +358,17 @@ BEGIN
        SET status='voided'
      WHERE journal_id=v_journal_reparent_target;
 
-    -- Journal maker cannot approve their own journal.
+    --      -- The sole Super Admin who created and submitted the journal confirms it.
+     UPDATE private.platform_finance_journals
+        SET status='approved',
+            approved_by=v_checker,
+            approved_at=pg_catalog.clock_timestamp()
+      WHERE journal_id=v_journal_ugx;
+
+Submission and approval evidence cannot be rewritten after each transition.
     BEGIN
         UPDATE private.platform_finance_journals
-           SET status='approved',
-               approved_by=v_maker,
-               approved_at=pg_catalog.clock_timestamp()
-         WHERE journal_id=v_journal_ugx;
-        RAISE EXCEPTION 'Expected journal self-approval rejection.';
-    EXCEPTION WHEN raise_exception THEN
-        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-        IF v_message NOT LIKE '%checker distinct from the maker%' THEN
-            RAISE;
-        END IF;
-    END;
-
-    UPDATE private.platform_finance_journals
-       SET status='approved',
-           approved_by=v_checker,
-           approved_at=pg_catalog.clock_timestamp()
-     WHERE journal_id=v_journal_ugx;
-
-    -- Submission and approval evidence cannot be rewritten after each transition.
-    BEGIN
-        UPDATE private.platform_finance_journals
-           SET submitted_by=v_checker
+           SET submitted_by='ffffffff-ffff-4fff-8fff-ffffffffffff'
          WHERE journal_id=v_journal_ugx;
         RAISE EXCEPTION 'Expected journal submission metadata immutability rejection.';
     EXCEPTION WHEN raise_exception THEN

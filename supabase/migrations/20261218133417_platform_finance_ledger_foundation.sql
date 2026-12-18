@@ -286,7 +286,7 @@ CREATE TABLE private.platform_finance_exchange_rates (
         CHECK (
             status NOT IN ('approved','superseded')
             OR
-            (approved_by IS NOT NULL AND approved_at IS NOT NULL AND approved_by <> created_by)
+            (approved_by IS NOT NULL AND approved_at IS NOT NULL AND approved_by = created_by)
         ),
     CONSTRAINT platform_finance_exchange_rates_reason_chk
         CHECK (length(pg_catalog.btrim(change_reason)) BETWEEN 1 AND 500),
@@ -440,10 +440,10 @@ CREATE TABLE private.platform_finance_journals (
             OR (submitted_by IS NOT NULL AND submitted_at IS NOT NULL AND submitted_by = created_by)),
     CONSTRAINT platform_finance_journals_approved_chk
         CHECK (status NOT IN ('approved','posted')
-            OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND approved_by <> created_by)),
+            OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND approved_by = created_by)),
     CONSTRAINT platform_finance_journals_posted_chk
         CHECK (status <> 'posted'
-            OR (posted_by IS NOT NULL AND posted_at IS NOT NULL AND posted_by <> created_by))
+            OR (posted_by IS NOT NULL AND posted_at IS NOT NULL AND posted_by = created_by))
 );
 
 CREATE INDEX platform_finance_journals_date_status_idx
@@ -996,14 +996,14 @@ BEGIN
     IF NEW.status IN ('submitted','approved','superseded') THEN
         IF NEW.submitted_by IS NULL OR NEW.submitted_at IS NULL
            OR NEW.submitted_by <> NEW.created_by THEN
-            RAISE EXCEPTION 'Submitting an exchange rate requires the original maker and a timestamp.';
+            RAISE EXCEPTION 'Submitting an exchange rate requires the original Super Admin and a timestamp.';
         END IF;
     END IF;
 
     IF NEW.status IN ('approved','superseded') THEN
         IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
-           OR NEW.approved_by = NEW.created_by THEN
-            RAISE EXCEPTION 'An exchange rate must be approved by someone other than its creator.';
+           OR NEW.approved_by IS DISTINCT FROM NEW.created_by THEN
+            RAISE EXCEPTION 'An exchange rate must be confirmed by the same Super Admin who created it.';
         END IF;
     END IF;
 
@@ -1344,7 +1344,7 @@ BEGIN
     IF NEW.status IN ('submitted','approved','posted')
        AND (NEW.submitted_by IS NULL OR NEW.submitted_at IS NULL
             OR NEW.submitted_by <> NEW.created_by) THEN
-        RAISE EXCEPTION 'Platform journal submission must be recorded by the original maker.';
+        RAISE EXCEPTION 'Platform journal submission must be recorded by the original Super Admin.';
     END IF;
 
     IF NEW.status = 'submitted'
@@ -1369,8 +1369,8 @@ BEGIN
 
     IF NEW.status = 'approved' THEN
         IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
-           OR NEW.approved_by = NEW.created_by THEN
-            RAISE EXCEPTION 'Platform journal approval requires a checker distinct from the maker.';
+           OR NEW.approved_by IS DISTINCT FROM NEW.created_by THEN
+            RAISE EXCEPTION 'Platform journal confirmation must be recorded by the same Super Admin who created it.';
         END IF;
         IF NEW.posted_by IS NOT NULL OR NEW.posted_at IS NOT NULL THEN
             RAISE EXCEPTION 'An approved platform journal cannot contain posting metadata before posting.';
@@ -1380,10 +1380,10 @@ BEGIN
     IF NEW.status = 'posted' THEN
         IF OLD.status <> 'approved'
            OR NEW.approved_by IS NULL
-           OR NEW.approved_by = NEW.created_by
+           OR NEW.approved_by IS DISTINCT FROM NEW.created_by
            OR NEW.posted_by IS NULL
-           OR NEW.posted_by = NEW.created_by THEN
-            RAISE EXCEPTION 'Only an approved journal with maker/checker separation may be posted.';
+           OR NEW.posted_by IS DISTINCT FROM NEW.created_by THEN
+            RAISE EXCEPTION 'Only a confirmed journal with the same Super Admin lifecycle actor may be posted.';
         END IF;
 
         -- Serialize posting against functional-currency and FX-policy changes.
@@ -1882,7 +1882,7 @@ COMMENT ON TABLE private.platform_finance_periods IS
 COMMENT ON TABLE private.platform_finance_accounts IS
     'Platform chart of accounts. No bank accounts, opening balances or account numbers are fabricated by the foundation migration.';
 COMMENT ON TABLE private.platform_finance_exchange_rates IS
-    'Platform-specific exchange rates; base is native/source currency and quote is target functional currency. rate_value means quote units per one base unit. Approved rate revisions are maker-checker controlled.';
+    'Platform-specific exchange rates; base is native/source currency and quote is target functional currency. rate_value means quote units per one base unit. Approved rate revisions are controlled by the sole platform Super Admin.';
 COMMENT ON TABLE private.platform_finance_source_events IS
     'Idempotent verified provider/business event ledger for BelieversMeet platform finance. Customer church/invoice/payment IDs are traceability references only and do not assign journal ownership to a church. Raw provider payloads and secrets are not stored.';
 COMMENT ON TABLE private.platform_finance_journals IS

@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Current status (18 December 2026):** The UGX-first private platform ledger foundation now includes reasoned setup submissions, immutable setup-approval history, independent Super Admin approval/rejection and the Super Admin maker/checker workspace. Exact source/test head `504640f5f5f4ccf27ad2f6c240fc0bb200323ae5` passed PostgreSQL 17 PR and push workflows (finance static suite **58/58**, maker/checker rollback-only runtime fixture and ledger concurrency checks) and the repository JavaScript suite (**472/472**). The Staging rollout gate remains HOLD. No shared Staging or Production migration has been applied.
+**Current status (18 December 2026):** The UGX-first private platform ledger foundation is being aligned to BelieversMeet's single-Super-Admin model. The sole Super Admin owns setup configuration, FX-rate confirmation and journal submission/confirmation/posting. Earlier CI evidence validates the prior second-identity approval rules only and does not validate this correction. The Staging rollout gate remains HOLD. No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -76,7 +76,7 @@ Create the initial private platform ledger in additive, reviewable units. Propos
 | `private.platform_finance_periods` | Platform-owned periods with open/closed/locked state, close actor/timestamps and period-control metadata. |
 | `private.platform_finance_accounts` | Platform chart of accounts: code, label, account type, normal balance, currency policy, system-account marker and active state. |
 | `private.platform_finance_source_events` | Immutable, idempotent verified provider/business source events with sanitized evidence and links to customer church/invoice/payment identifiers for traceability only. |
-| `private.platform_finance_journals` | Platform-owned journal headers, source link, accounting date/period, functional-currency snapshot and maker/checker/posting lifecycle. |
+| `private.platform_finance_journals` | Platform-owned journal headers, source link, accounting date/period, functional-currency snapshot and single-Super-Admin submit/confirm/post lifecycle. |
 | `private.platform_finance_journal_lines` | Debit/credit lines with transaction currency/amount, minor-unit snapshot, functional currency/amount, conversion-rate snapshot and line-level account identity. |
 | `private.platform_finance_audit_log` | Append-only actor/action/reason/entity log for currency, rate, account, period and journal-control changes. |
 
@@ -103,7 +103,7 @@ Provider settlement batches and subscription revenue-recognition schedules are f
 - Keep privileged mutation and posting paths server-only. The Vercel API must authenticate the session and verify canonical Super Admin authorization before calling any platform-finance server operation.
 - Super Admin read/review access must use narrowly shaped server endpoints or guarded RPCs; never send provider credentials or raw private tables to the browser.
 - Use `SECURITY DEFINER` only when the operation requires it, pin `search_path = ''`, schema-qualify all objects, revoke default `PUBLIC` execution, and grant execution only to the intended role. Authorization must be checked inside the privileged boundary, not only in the UI.
-- Maker and checker identities must differ for manual journals, FX-rate approvals, material adjustments and period close.
+- The sole Super Admin performs platform-finance lifecycle actions. Save/submit, confirm/approve and post remain separate auditable transitions, but the same authenticated Super Admin may perform each transition. No second-person platform finance approver is required.
 - Use append-only audit records for actor, action, reason, before/after state and related source/journal IDs.
 - Review Supabase security advisors after the migration, distinguishing intentional private-table RLS-without-client-policies from accidental exposure or overbroad function execution.
 
@@ -134,7 +134,7 @@ Do not seed fabricated bank accounts, balances or live provider settlement recor
 - Test enabled versus disabled currencies and reject obsolete, unsupported or non-currency catalogue rows.
 - Test positive FX rate, explicit rate direction, approval/supersession, missing/stale rate failure and historical snapshot stability.
 - Test platform ledger rows cannot be scoped or read via church accounting roles.
-- Test period locks, functional-currency immutability after first posting, journal balance, maker-checker separation and posted-journal immutability.
+- Test period locks, functional-currency immutability after first posting, journal balance, same-admin FX/journal lifecycle transitions and posted-journal immutability.
 - Check every RPC's effective EXECUTE privileges and run Supabase security advisors against the disposable target if available.
 
 ### Shared Staging
@@ -196,7 +196,7 @@ The second source-review pass addressed the journal-line ownership, FX recovery,
 - **Journal-line parent identity:** updates cannot change `journal_id`. The PostgreSQL 17 runtime fixture attempts to move a line from a submitted journal to a different draft journal and asserts rejection.
 - **Recoverable FX revision lineage:** revision numbers are allocated monotonically under a transaction-scoped advisory lock for each currency pair/date/rate type. Only one pending replacement may reference an approved rate. An approved rate may be superseded only after its replacement is submitted. If that replacement is rejected, an AFTER trigger restores the prior approved rate in the same transaction. Rejected initial-rate attempts no longer permanently consume the first approved revision path; a later revision can recover.
 - **Posting concurrency:** posting locks referenced accounts, currencies and FX rows in deterministic order, and locks linked source-event evidence before its final verification check. Journal-line authoring also takes shared locks on its account and referenced FX row.
-- **Audit actor context:** audit capture now prefers transaction-local `app.platform_finance_actor_user_id`, falling back to `request.jwt.claim.sub`. The runtime fixture sets the explicit actor context and verifies that the resulting audit row records the expected checker identity. The future server mutation boundary must set this value only after it has authenticated the session and verified the canonical Super Admin authorization.
+- **Audit actor context:** audit capture now prefers transaction-local `app.platform_finance_actor_user_id`, falling back to `request.jwt.claim.sub`. The runtime fixture sets the explicit actor context and verifies that the resulting audit row records the authenticated sole platform Super Admin identity. The future server mutation boundary must set this value only after it has authenticated the session and verified the canonical Super Admin authorization.
 - **Two-session PostgreSQL test:** a separate CI script starts two independent `psql` sessions. One session holds an account row lock and deactivates the account; the posting session waits, sees the committed inactive account, and rejects posting. The fixture verifies that the journal remains approved and unposted.
 
 ### Exact-head validation evidence
@@ -335,7 +335,7 @@ The fifth migration, `20261218200000_platform_finance_setup_maker_checker_approv
 - The sole Super Admin saves the legal entity, IANA timezone, fiscal-year start month, optional FX-rate maximum age and a mandatory 1–500 character configuration-change reason.
 - PostgreSQL derives the actor from `auth.uid()`, checks canonical `public.is_super_admin()`, records an immutable setup snapshot and places the configuration in `configuration_review`, with `posting_enabled = false`.
 - The same authenticated Super Admin account that saved the snapshot must review it and then confirm or cancel it through a separate typed RPC, with a separate mandatory reason. A different identity cannot confirm, cancel or replace that pending snapshot, even if an extra allowlist identity were accidentally present.
-- This is a **single-operator, audited two-step confirmation**, not independent maker/checker segregation. The save and confirmation/cancellation actor are intentionally the same account.
+- This is a **single-operator, audited two-step confirmation**, not independent maker/checker segregation. The save and confirmation/cancellation actor are intentionally the same account. The same one-account rule also applies to platform FX-rate confirmation and journal confirmation/posting: lifecycle stages remain explicit and audited, but no second platform approver is required.
 - Confirmation may move configuration to `ready` only after the database verifies the legal entity, enabled supported functional currency, IANA timezone and fiscal-year month. It explicitly retains `posting_enabled = false`.
 - Cancellation preserves the setup review state and records the cancellation reason. A later configuration revision creates a new immutable snapshot; prior submitted values and final decision metadata cannot be rewritten or deleted.
 - Submission, confirmation and cancellation events are included in private platform-finance audit history. The read RPC does not return raw actor UUIDs or before/after snapshots.
