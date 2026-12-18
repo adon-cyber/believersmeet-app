@@ -108,7 +108,8 @@ INSERT INTO private.benevolence_case_events (
 DO $assertions$
 DECLARE
     v_table text;
-    v_count integer;
+    v_rls_enabled boolean;
+    v_rls_forced boolean;
     v_row_count integer;
     v_relid oid;
     v_policy_count integer;
@@ -126,12 +127,12 @@ BEGIN
         'benevolence_case_events'
     ] LOOP
         SELECT c.oid, c.relrowsecurity, c.relforcerowsecurity
-          INTO v_relid, v_count, v_row_count
+          INTO v_relid, v_rls_enabled, v_rls_forced
           FROM pg_catalog.pg_class AS c
           JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
          WHERE n.nspname = 'private' AND c.relname = v_table;
 
-        IF v_relid IS NULL OR v_count <> 1 OR v_row_count <> 1 THEN
+        IF v_relid IS NULL OR v_rls_enabled IS NOT TRUE OR v_rls_forced IS NOT TRUE THEN
             RAISE EXCEPTION 'RLS or FORCE RLS is missing on private.%', v_table;
         END IF;
 
