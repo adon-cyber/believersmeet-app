@@ -4224,9 +4224,12 @@ async function renderCouponCards(regList) {
             const byMethod = Array.isArray(data?.completed_transactions_by_method_currency)
                 ? data.completed_transactions_by_method_currency : [];
 
+            const completedPaymentCount = byMethod.reduce((total, row) => total + Number(row.transactions || 0), 0);
             const cards = [
-                ['Free coupons issued', Number(coupons.issued || 0), Number(coupons.redeemed || 0) + ' redeemed • ' + Number(coupons.unused || 0) + ' unused'],
-                ['Paid tickets issued', Number(orders.completed || 0), Number(orders.member || 0) + ' member orders • ' + Number(orders.guest || 0) + ' guest orders'],
+                ['Free coupons issued', Number(coupons.issued || 0), Number(coupons.redeemed || 0) + ' redeemed • ' + Number(coupons.unused || 0) + ' unused • zero value'],
+                ['Paid tickets issued', Number(orders.completed || 0), Number(orders.completed_member || 0) + ' member • ' + Number(orders.completed_guest || 0) + ' guest tickets'],
+                ['Completed payments', completedPaymentCount, 'Completed event-ticket transactions'],
+                ['Paid orders not issued', Number(orders.not_issued || 0), Number(orders.pending || 0) + ' pending • ' + Number(orders.failed || 0) + ' failed'],
                 ['Awaiting approval', Number(data?.awaiting_manual_approval || 0), 'Manual receipts pending'],
                 ['Accounting review', Number(data?.accounting_review || 0), 'Source events requiring review']
             ];
@@ -4258,7 +4261,7 @@ async function renderCouponCards(regList) {
                     ).join('') + '</tbody></table></div>';
             }
 
-            container.innerHTML = '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' + cardHtml + '</div>' +
+            container.innerHTML = '<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">' + cardHtml + '</div>' +
                 '<div class="grid grid-cols-2 lg:grid-cols-3 gap-3">' + checkinCards + '</div>' +
                 '<div><h4 class="font-semibold text-gray-900 mb-2">Completed transactions by method and currency</h4>' +
                 methodHtml + '</div>';
