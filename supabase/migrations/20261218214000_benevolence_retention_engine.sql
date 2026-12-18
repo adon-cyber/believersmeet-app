@@ -44,8 +44,8 @@ CREATE TABLE private.benevolence_retention_policies (
     record_class_code text NOT NULL,
     retention_days integer NOT NULL,
     start_event_code text NOT NULL DEFAULT 'case_closed',
-    approved_by_profile_id uuid NOT NULL
-        REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    approved_by_profile_id uuid
+        REFERENCES public.profiles(id) ON DELETE SET NULL,
     approved_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
 
@@ -260,7 +260,6 @@ BEGIN
       FROM private.benevolence_retention_policies AS p
      WHERE p.church_id = p_church_id
        AND p.policy_version = p_policy_version
-       AND p.approved_by_profile_id IS NOT NULL
        AND p.approved_at IS NOT NULL
        AND p.start_event_code = 'case_closed';
 
@@ -324,7 +323,6 @@ BEGIN
       FROM private.benevolence_retention_policies AS p
      WHERE p.church_id = p_church_id
        AND p.policy_version = p_policy_version
-       AND p.approved_by_profile_id IS NOT NULL
        AND p.approved_at IS NOT NULL
        AND p.start_event_code = 'case_closed';
 
@@ -392,7 +390,7 @@ CREATE TRIGGER benevolence_cases_close_clock
     EXECUTE FUNCTION private.benevolence_case_close_clock();
 
 CREATE TRIGGER benevolence_cases_start_retention
-    AFTER UPDATE OF closed_at ON private.benevolence_cases
+    AFTER UPDATE ON private.benevolence_cases
     FOR EACH ROW
     WHEN (OLD.closed_at IS DISTINCT FROM NEW.closed_at)
     EXECUTE FUNCTION private.benevolence_start_case_retention();
@@ -733,7 +731,7 @@ $function$;
 -- require a complete approved class policy. The legacy per-church heartbeat
 -- is retained as a deprecated column but is no longer authoritative.
 
-CREATE FUNCTION public.benevolence_get_my_access()
+CREATE OR REPLACE FUNCTION public.benevolence_get_my_access()
 RETURNS TABLE(
     member_eligible boolean,
     intake_enabled boolean,
@@ -806,7 +804,7 @@ $function$;
 -- Member receipt is a deliberately narrow projection. It never returns the
 -- request narrative, assignment, staff identity, assessment or internal notes.
 
-CREATE FUNCTION public.benevolence_submit_request(
+CREATE OR REPLACE FUNCTION public.benevolence_submit_request(
     p_category_code text,
     p_request_summary text,
     p_notice_version text,
