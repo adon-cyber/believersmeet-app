@@ -336,22 +336,26 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
 BEGIN
-    -- Allow profile-reference anonymization when a profile is deleted, while
-    -- preventing changes to the consent or lifecycle evidence itself.
-    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'benevolence_consent_snapshots'
-       AND OLD.accepted_by_profile_id IS NOT NULL
-       AND NEW.accepted_by_profile_id IS NULL
-       AND (pg_catalog.to_jsonb(NEW) - 'accepted_by_profile_id') =
-           (pg_catalog.to_jsonb(OLD) - 'accepted_by_profile_id') THEN
-        RETURN NEW;
-    END IF;
-
-    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'benevolence_case_events'
-       AND OLD.actor_profile_id IS NOT NULL
-       AND NEW.actor_profile_id IS NULL
-       AND (pg_catalog.to_jsonb(NEW) - 'actor_profile_id') =
-           (pg_catalog.to_jsonb(OLD) - 'actor_profile_id') THEN
-        RETURN NEW;
+    -- Branch on the trigger table before touching table-specific fields.
+    -- OLD/NEW are records whose fields differ by table; combining the table
+    -- discriminator and a field reference in one boolean expression can let
+    -- SQL expression evaluation inspect a field absent from that record.
+    IF TG_OP = 'UPDATE' THEN
+        IF TG_TABLE_NAME = 'benevolence_consent_snapshots' THEN
+            IF OLD.accepted_by_profile_id IS NOT NULL
+               AND NEW.accepted_by_profile_id IS NULL
+               AND (pg_catalog.to_jsonb(NEW) - 'accepted_by_profile_id') =
+                   (pg_catalog.to_jsonb(OLD) - 'accepted_by_profile_id') THEN
+                RETURN NEW;
+            END IF;
+        ELSIF TG_TABLE_NAME = 'benevolence_case_events' THEN
+            IF OLD.actor_profile_id IS NOT NULL
+               AND NEW.actor_profile_id IS NULL
+               AND (pg_catalog.to_jsonb(NEW) - 'actor_profile_id') =
+                   (pg_catalog.to_jsonb(OLD) - 'actor_profile_id') THEN
+                RETURN NEW;
+            END IF;
+        END IF;
     END IF;
 
     RAISE EXCEPTION 'Benevolence consent and event evidence is append-only except identity anonymization'
