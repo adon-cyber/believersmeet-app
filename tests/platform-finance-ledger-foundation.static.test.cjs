@@ -1,0 +1,130 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const migration = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql'),
+    'utf8'
+);
+const preflight = fs.readFileSync(
+    path.join(root, 'tests/platform-finance-ledger-foundation.preflight.sql'),
+    'utf8'
+);
+const runtime = fs.readFileSync(
+    path.join(root, 'tests/platform-finance-ledger-foundation.runtime.sql'),
+    'utf8'
+);
+
+const platformTables = [
+    'platform_finance_currencies',
+    'platform_finance_settings',
+    'platform_finance_periods',
+    'platform_finance_accounts',
+    'platform_finance_exchange_rates',
+    'platform_finance_source_events',
+    'platform_finance_journals',
+    'platform_finance_journal_lines',
+    'platform_finance_audit_log'
+];
+
+test('foundation reuses the canonical ISO catalogue and seeds UGX only as enabled', () => {
+    assert.match(migration, /REFERENCES public\.accounting_currency_catalog\(currency_code\)/i);
+    assert.match(migration, /FROM public\.accounting_currency_catalog c/i);
+    assert.match(migration, /c\.currency_code = 'UGX'/i);
+    assert.match(migration, /INSERT INTO private\.platform_finance_settings[\s\S]*?'UGX'/i);
+    assert.match(migration, /currency_code = 'UGX'[\s\S]*?THEN true/i);
+    assert.match(migration, /Provisioned from the canonical ISO catalogue; awaiting explicit platform enablement/i);
+    assert.match(runtime, /'USD' AND is_enabled IS FALSE/i);
+    assert.match(runtime, /'KWD',1\.234,3/i);
+    assert.match(runtime, /'JPY',500,0/i);
+});
+
+test('all platform ledger objects are private and client table access is explicitly denied', () => {
+    for (const table of platformTables) {
+        assert.match(
+            migration,
+            new RegExp('CREATE TABLE private\\.' + table + '\\s*\\(', 'i'),
+            table + ' must be created in private schema'
+        );
+        assert.match(
+            migration,
+            new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY', 'i'),
+            table + ' must enable RLS'
+        );
+        assert.match(
+            migration,
+            new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY', 'i'),
+            table + ' must force RLS'
+        );
+    }
+    assert.doesNotMatch(migration, /CREATE TABLE public\.platform_finance_/i);
+    assert.match(migration, /USING \(false\) WITH CHECK \(false\)/i);
+    assert.match(migration, /REVOKE ALL ON TABLE[\s\S]*FROM PUBLIC, anon, authenticated/i);
+    assert.match(migration, /TO service_role/i);
+    assert.match(runtime, /has_table_privilege\('anon'/i);
+    assert.match(runtime, /has_table_privilege\('authenticated'/i);
+});
+
+test('platform finance trigger functions use invoker security and an empty search_path', () => {
+    assert.match(migration, /CREATE FUNCTION private\.platform_finance_audit_row\(\)[\s\S]*?SET search_path = ''/i);
+    assert.match(migration, /REVOKE ALL ON FUNCTION private\.platform_finance_audit_row\(\) FROM PUBLIC, anon, authenticated, service_role/i);
+    assert.doesNotMatch(
+        migration,
+        /CREATE FUNCTION private\.platform_finance_[\s\S]{0,500}?SECURITY DEFINER/i
+    );
+    assert.match(runtime, /p\.prosecdef IS TRUE/i);
+    assert.match(runtime, /search_path="" /i);
+});
+
+test('currency snapshots and native/functional values have catalogue-driven precision', () => {
+    assert.match(migration, /minor_unit_exponent_snapshot smallint NOT NULL/i);
+    assert.match(migration, /transaction_amount = pg_catalog\.round\(transaction_amount, minor_unit_exponent_snapshot\)/i);
+    assert.match(migration, /native_debit = pg_catalog\.round\(native_debit, transaction_minor_unit_exponent_snapshot\)/i);
+    assert.match(migration, /functional_debit = pg_catalog\.round\(functional_debit, functional_minor_unit_exponent_snapshot\)/i);
+    assert.match(migration, /functional_debit <> pg_catalog\.round\(NEW\.native_debit \* NEW\.conversion_rate_snapshot/i);
+    assert.match(migration, /fx_rate_max_age_days IS NULL/i);
+    assert.match(runtime, /Expected KWD precision constraint rejection/i);
+    assert.match(runtime, /Expected ISO exponent snapshot rejection/i);
+});
+
+test('FX rates use explicit direction, approval and age checks', () => {
+    assert.match(migration, /quote-currency units per one base-currency unit/i);
+    assert.match(migration, /v_rate\.base_currency_code <> NEW\.transaction_currency_code/i);
+    assert.match(migration, /v_rate\.quote_currency_code <> v_journal\.functional_currency_code/i);
+    assert.match(migration, /journal_date - v_rate\.effective_date > v_max_rate_age/i);
+    assert.match(migration, /approved_by = NEW\.created_by/i);
+    assert.match(runtime, /Expected stale FX rate rejection/i);
+});
+
+test('posting enforces maker-checker, open periods, balance, and immutable posted history', () => {
+    assert.match(migration, /v_line_count < 2 OR v_debits <= 0 OR v_debits <> v_credits/i);
+    assert.match(migration, /NEW\.approved_by = NEW\.created_by/i);
+    assert.match(migration, /v_period\.status <> 'open'/i);
+    assert.match(migration, /Posted and voided platform journals cannot be modified/i);
+    assert.match(migration, /functional_currency_locked_at =/i);
+    assert.match(runtime, /Expected journal self-approval rejection/i);
+    assert.match(runtime, /Expected posted journal immutability rejection/i);
+    assert.match(runtime, /Expected functional currency immutability rejection/i);
+});
+
+test('platform journals never write subscription receipts into church accounting', () => {
+    assert.doesNotMatch(migration, /INSERT INTO public\.transactions/i);
+    assert.doesNotMatch(migration, /INSERT INTO public\.accounting_journals/i);
+    assert.match(migration, /customer_church_id uuid/i);
+    assert.match(migration, /Customer church\/invoice\/payment IDs are traceability references only/i);
+});
+
+test('isolated PostgreSQL fixture supplies catalogue contract and rolls back all test records', () => {
+    assert.match(preflight, /CREATE ROLE service_role NOLOGIN BYPASSRLS/i);
+    assert.match(preflight, /CREATE TABLE public\.accounting_currency_catalog/i);
+    assert.match(preflight, /'KWD','414','Kuwaiti Dinar',3/i);
+    assert.match(runtime, /^BEGIN;/m);
+    assert.match(runtime, /^ROLLBACK;/m);
+    assert.match(runtime, /Platform finance ledger PostgreSQL 17 runtime fixture passed/i);
+    assert.match(migration, /^BEGIN;/m);
+    assert.match(migration, /^COMMIT;/m);
+});
