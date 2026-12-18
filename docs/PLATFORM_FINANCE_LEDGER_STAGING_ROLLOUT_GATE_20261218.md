@@ -148,3 +148,14 @@ This feature is a review surface only. It cannot approve setup, mark setup ready
 - The tested code head includes the final simplification of the review endpoint's generic RPC-error response. PostgreSQL work ran only on disposable PostgreSQL 17. Shared Staging and Production were not changed. No exact-head Vercel Preview deployment or browser acceptance is claimed.
 
 No Staging application is authorized by this addition. Production remains excluded.
+
+
+## 8. Super Admin review workspace integration — 18 December 2026
+
+The read-only review RPC is now connected to a dedicated **Platform Finance** destination in the Super Admin Control Center. The browser retrieves the current session token and requests `GET /api/platform-finance/review`; it does not query private finance tables or call finance RPCs from the browser. Existing Super Admin authentication is completed before the panel loads, while the API and database RPC independently repeat authorization.
+
+The interface shows setup details, operational summary counts, the server-generated checklist and limited setup-change metadata. It deliberately has no setup-approval or posting-activation actions.
+
+Exact workspace integration head `109eeccb121b0f36862160b21d717f189c4886d2` passed PostgreSQL 17 PR run **#125** (`50344677710`) and push run **#124** (`50344665756`), including all four migrations and finance static tests **41/41**. Full repository PR workflow **#1673** (`50344677780`) passed **451/451** tests, including eight new UI checks. These tests ran in GitHub Actions and disposable PostgreSQL 17; they are not Vercel browser acceptance.
+
+The branch has 12 API function entry points at this point (8 root plus 4 under `api/platform-finance`). The new workspace uses the existing review endpoint and adds no serverless function. No exact-head Preview deployment or browser acceptance is claimed. No Staging or Production changes were made. This remains **HOLD — preparation only**.
