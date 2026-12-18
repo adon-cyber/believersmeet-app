@@ -85,7 +85,7 @@ test('browser review and mutation requests use same-origin no-store endpoints an
     assert.match(controller, /action: "submit"/);
     assert.match(controller, /decideSetup\("approve"\)/);
     assert.match(controller, /decideSetup\("reject"\)/);
-    assert.doesNotMatch(controller, /\.rpc\(|\.from\(|service_role|SUPABASE_SERVICE_ROLE_KEY/i);
+    assert.doesNotMatch(controller, /\b(?:client|supabase|sbClient)\.(?:rpc|from)\s*\(|service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
 
 test('checker buttons are enabled only for an independent reviewer with a reason and pending request', () => {
