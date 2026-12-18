@@ -481,6 +481,17 @@ BEGIN
                 USING ERRCODE = '23505';
         END IF;
 
+        -- The invoice row is locked above, so this check serializes different
+        -- browser/request IDs and prevents parallel provider orders for one invoice.
+        IF EXISTS (
+            SELECT 1 FROM public.church_payments AS cp
+             WHERE cp.invoice_id = p_invoice_id
+               AND cp.status = 'pending'
+        ) THEN
+            RAISE EXCEPTION 'This invoice already has a pending payment. Verify that payment before starting another checkout.'
+                USING ERRCODE = '23505';
+        END IF;
+
         v_payment_id := pg_catalog.gen_random_uuid();
         INSERT INTO public.church_payments (
             id, church_id, invoice_id, provider, provider_order_id,
