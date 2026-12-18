@@ -35,6 +35,15 @@
 - **Runtime fixes and evidence (18 Dec):** added a missing semicolon after the provider-neutral accounting function, and serialized subscription invoice payment reservations so a different request ID cannot create a second pending charge for an invoice. Disposable PostgreSQL 17 replay tests applied both migrations, verified RLS/ACLs, annual discount and invoice reuse, reservation idempotency, pending-invoice conflict, verified-completion timestamps, and balanced native-snapshot accounting capture. PR #56 CI passed **407/407** repository tests at head c8ce7593ff36683c291984855ff8d9c0a7190df0. The replay DB is not an exact copy of live Staging.
 - Acceptance gates: exact current-Staging schema/constraint reconciliation, explicit rollout approval, Preview sandbox credentials and webhook setup, exact-SHA browser acceptance for church-vs-platform ledger separation, iframe callback/retry, QR scanning and trial/active renewal. See [Multi-Gateway Payments, Embedded Checkout and QR](MULTIGATEWAY_PAYMENTS_QR_20261218.md).
 
+## P0.12 — BelieversMeet platform finance ledger (18 December 2026)
+
+- Read-only Staging inspection confirmed the existing `public.accounting_*` tables and journals are church-scoped with required `church_id` fields and church financial-role RLS policies. They must not be reused to book BelieversMeet subscription income.
+- `church_invoices`, `church_payments` and `subscription_events` remain the church billing/entitlement subledger. A separate platform-owned general ledger is required for subscription receipts, provider clearing, settlement fees, refunds, reversals, chargebacks, FX and deferred revenue recognition.
+- Staging has a private Platform Admin allowlist and an existing `is_super_admin()` authorization function, but no platform ledger accounts, journals, source events or settlement objects. Use a private, non-API-exposed ledger schema with tightly scoped server posting functions and Super Admin review RPCs; no church-finance role may access platform books.
+- Design proposal: [Platform Finance Ledger Design](PLATFORM_FINANCE_LEDGER_DESIGN_20261218.md). This is documentation only. No platform finance migration or schema object has been created or applied.
+- Next implementation sequence: agree platform functional currency and accounting policy; build and test the private ledger in disposable PostgreSQL 17; capture verified provider events idempotently; implement deferred monthly/annual recognition and settlement reconciliation; then add maker-checker refund/reversal and Platform Super Admin reporting.
+- Production subscription collections remain blocked until the platform finance ledger and its revenue-recognition, provider fee/settlement, refund/reversal and multi-currency controls pass accounting review and runtime acceptance.
+
 ## 1. Product vision
 
 BelieversMeet will be a connected platform that helps churches operate responsibly and helps believers participate, grow, serve and stay connected.
