@@ -190,7 +190,7 @@
             answer: 'A dedicated Church Admin self-service subscription page and an in-workspace Pesapal subscription experience are not available in this Preview baseline yet. Do not use the Giving page to pay a church subscription. The subscription experience is a planned product improvement and will be documented here after it is implemented and accepted.',
             links: [],
             availability: 'planned',
-            sources: ['Church subscription availability review — 18 Dec 2026']
+            sources: ['Subscription availability review']
         },
         {
             id: 'benevolence-not-yet-available',
@@ -200,7 +200,7 @@
             answer: 'Benevolence & Community Welfare is a planned workstream and is not available as an active request or disbursement page in this Preview baseline. Please do not send confidential welfare details through ordinary chat, public prayer requests or general member profile fields. The church workflow will be announced after its privacy, approval and Accounting controls have passed review.',
             links: [],
             availability: 'planned',
-            sources: ['Benevolence workstream review — Draft PR #58', 'Welfare architecture review — Draft PR #59']
+            sources: ['Benevolence release status review', 'Welfare privacy and workflow review']
         },
         {
             id: 'pastoral-care-not-yet-available',
@@ -210,7 +210,7 @@
             answer: 'The Pastoral Care pages and database workflow are still a separate Draft candidate and are not installed in the current shared Staging database. Do not treat Pastoral Care intake as live in this Preview baseline. Use the church’s existing approved support channel until the feature is separately released.',
             links: [],
             availability: 'planned',
-            sources: ['Pastoral Care design candidate — Draft PR #48']
+            sources: ['Pastoral Care release status review']
         },
         {
             id: 'ai-guide-status',
@@ -223,7 +223,7 @@
                 { label: 'Privacy Notice', href: 'privacy-notice.html' }
             ],
             availability: 'preview',
-            sources: ['BelieversMeet AI architecture review — Draft PR #59']
+            sources: ['BelieversMeet AI Help Preview scope']
         }
     ]);
 })();
