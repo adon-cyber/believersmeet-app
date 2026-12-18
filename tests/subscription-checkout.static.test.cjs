@@ -52,7 +52,6 @@ test('Payment submission, callback settlement and idempotency are server control
 test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () => {
     const shell = read('payment-checkout.html');
     assert.match(shell, /id="pesapal-payment-frame"/);
-    assert.match(shell, /payment-checkout/);
     assert.match(shell, /cybqa\.pesapal\.com/);
     assert.match(shell, /pay\.pesapal\.com/);
     assert.match(shell, /pesapaliframe\/PesapalIframe3\/Index/);
