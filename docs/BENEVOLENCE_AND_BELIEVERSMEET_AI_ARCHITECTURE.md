@@ -43,7 +43,7 @@ Accounting reference: `docs/accounting-permissions-acceptance-audit-20261214.md`
 
 ### 2.3 Church and user scope
 
-All welfare case ownership, requester identity, church scope and branch scope must be derived and rechecked on the server from the authenticated profile and current membership/assignment. Never trust a browser-supplied `church_id`, `branch_id`, requester ID, role or approval claim as authority.
+All welfare case ownership, requester identity and church scope must be derived and rechecked on the server from the authenticated profile and current membership/assignment. The 18 December 2026 read-only Staging inventory found no branch entity/table in the current schema, so the first welfare release is church-scoped only. Do not accept a browser-supplied `branch_id` or create an implied branch boundary. If a branch model is introduced in a later, separately approved feature, its membership, delegation, access inheritance and isolation rules must be designed and tested before welfare adopts branch scope. Never trust a browser-supplied `church_id`, requester ID, role or approval claim as authority.
 
 Do not create a new `profiles.role` value to represent welfare permissions. Welfare-specific capabilities must be explicit and church-scoped, with role assignment managed through an approved server-side process. Existing Church Admin and financial-role management boundaries remain unchanged.
 
@@ -218,7 +218,7 @@ A deterministic searchable help/FAQ experience can be built and tested before ex
 
 1. Unauthenticated, inactive, blocked and deleted users cannot create or access a case.
 2. A member cannot submit for a foreign church or read another member's case.
-3. Cross-church and cross-branch access is denied on every RPC and Storage route.
+3. Cross-church access is denied on every RPC and Storage route. The current Staging schema has no branch model; branch-level rules are not part of the first release and must not be simulated with client-supplied IDs.
 4. A worker can access only currently assigned cases; revocation removes access on the next server check.
 5. Deacon, Volunteer, Pastor, Finance, Church Admin and platform Super Admin do not inherit access beyond explicit grants.
 6. Finance users cannot retrieve private narrative, assessment notes or sensitive attachment metadata.
@@ -258,3 +258,74 @@ A deterministic searchable help/FAQ experience can be built and tested before ex
 - PR #58 — `docs/PRODUCT_ROADMAP.md`, branch `work/benevolence-believersmeet-ai-docs-20261218`: approved product workstreams and public-facing documentation. PR #58 remains a separate Draft documentation PR.
 
 **Guiding rule:** protect people's dignity and financial integrity first; make navigation help useful without turning AI into a back door to private data or administrative actions.
+
+
+## 11. Read-only source inventory — shared Staging, 18 December 2026
+
+This section records the concrete source checks performed after the architecture draft. It is evidence from the current shared Staging database, not permission to mutate it.
+
+### 11.1 Schema and migration baseline
+
+- Supabase project: **BelieversMeet-Staging** (`namosoubpvwbspuczzqj`), status `ACTIVE_HEALTHY`, PostgreSQL **17.11.0.011**.
+- The Staging catalogue returned **155 tables** across `public` and `private`, and **108 migration-history records**. The latest recorded version at the time of inspection was `20261218094850` (`super_admin_profile_verification_workflow`).
+- No current `public` or `private` table name matched `%welfare%`, `%benevolence%` or `%pastoral%`. The PR #48 Pastoral Care candidate and Benevolence schema are therefore not installed in this Staging baseline.
+- No current `public` or `private` table name matched `%branch%`. The first welfare release must use church-level scope only; do not invent or accept a branch ID.
+- Staging does have separate private visitor-management objects (`private.church_visitors`, assignments, follow-up log, audit and retention controls). They are useful examples of private-schema patterns, but are not the welfare case store and must not be repurposed for welfare.
+
+### 11.2 Accounting and Budgeting interfaces
+
+The current Staging schema includes RLS-enabled `public.accounting_funds`, `accounting_budgets`, `accounting_budget_lines`, `accounting_budget_allocations`, `accounting_budget_approvals`, `accounting_journals`, `accounting_journal_lines` and `accounting_source_events`.
+
+Observed authenticated read policies require church-scoped permissions: `accounting.funds.read` for funds, `accounting.budgets.read` for budget tables and `accounting.journals.read` for journals and source events. The inspected role-table grants show `authenticated` has SELECT on those records; the browser is not granted direct INSERT/UPDATE/DELETE access through these table grants. Financial writes must continue through explicit RPCs.
+
+Current RPC signatures inspected from Staging include:
+
+| RPC | Signature | Observed boundary |
+|---|---|---|
+| `has_church_financial_permission` | `(p_church_id uuid, p_permission_key text) returns boolean` | Church-scoped financial permission check |
+| `accounting_create_budget` | `(p_church_id uuid, p_budget_name text, p_fiscal_year_start date) returns uuid` | Requires `accounting.budgets.manage` |
+| `accounting_submit_budget` | `(p_budget_id uuid) returns void` | Requires `accounting.budgets.submit` |
+| `accounting_approve_budget` | `(p_budget_id uuid) returns void` | Requires `accounting.budgets.approve`; current approved budget review guard also protects creator/submitter separation |
+| `accounting_budget_review_decision` | `(p_budget_id uuid, p_to_status text, p_reason text) returns void` | Return/reject requires approval permission and a 10–500 character reason |
+| `accounting_create_journal` | `(p_church_id uuid, p_period_id uuid, p_journal_date date, p_description text, p_lines jsonb) returns uuid` | Requires `accounting.journals.create`; observed implementation creates a draft manual journal |
+| `accounting_approve_journal` | `(p_journal_id uuid) returns void` | Requires `accounting.journals.approve`; rejects the journal creator |
+| `accounting_post_journal` | `(p_journal_id uuid) returns void` | Posting remains a separate permission-checked transition |
+
+The inspected permissioned RPCs are owned by `postgres`, use `SECURITY DEFINER` with an empty `search_path`, and have explicit authenticated execution grants. This is an observation about those existing functions, not a recommendation to make every new function SECURITY DEFINER. Any new welfare RPC requires an independent security review and narrow explicit grants.
+
+### 11.3 Why the existing source-event API cannot simply be reused
+
+The current Staging constraints are narrower than a generic welfare disbursement feed:
+
+- `accounting_source_events.source_type` is constrained to `pesapal_transaction`.
+- Its `event_type` constraint covers completed/reversed payment events and event-ticket payment/revenue events.
+- It references `public.transactions` by `(church_id, source_transaction_id)`.
+- `accounting_journals.source_type` currently permits `manual`, Pesapal payment/reversal, FX valuation and event-ticket sources.
+- The inspected `accounting_create_journal` implementation hard-codes journal `source_type = 'manual'`; it does not create a welfare source event or provide a welfare-specific source reference.
+
+Therefore **do not write welfare disbursements into `accounting_source_events` or represent them as ordinary Pesapal transactions**. The correct future design needs an explicit welfare-to-ledger integration contract, idempotent source identity, approved disbursement evidence and an Accounting-owned posting route. It must be implemented and tested separately before the welfare feature is enabled.
+
+The current Staging check constraints inspected for journal/source-event currency still restrict their functional currency to UGX/USD, while the source-event type/precision rules distinguish existing payment and ticket flows. Do not infer that every ISO currency or native-currency journal route is already available to a new welfare source. Confirm the target branch's committed multicurrency work and live rollout state before selecting the welfare amount/currency model.
+
+### 11.4 Storage boundary
+
+The current Staging bucket catalogue has private buckets for chat, church-application documents, general documents and event attendee photos, among others. The existing `documents` bucket policies are specifically tied to important-document authorization helpers; they are not a generic welfare policy. There is no dedicated welfare bucket.
+
+A later welfare release must define a dedicated private storage boundary and tests for upload, download, signed-link expiry, reassignment/revocation and cross-church denial. No bucket or policy was created by this inventory.
+
+### 11.5 AI product-help source review
+
+The current Preview source inspected for the first Help Preview includes:
+
+- `public-church.html` and `system-flow.html` for church discovery and the public product journey.
+- `join-church.html` and `register-church.html` / `church-status.html` for member joining and church registration.
+- `giving.html` and `giving-history.html` for guest giving, payment-status warnings and signed-in donation history.
+- `events.html` and `attendance.html` for separate event admission and church-service/group attendance workflows.
+- `groups.html`, `chat.html`, `sermons.html`, `volunteer.html` and `accounting.html` for currently present workspace destinations.
+- `accounting.html` contains Budgets & Forecasts inside the Accounting dashboard; no separate `budgeting.html` route was present in the inspected Preview branch.
+
+The first Help Preview uses a curated static catalogue based on these user-facing sources. It explicitly labels subscriptions, Benevolence and Pastoral Care as not available in this Preview baseline. It has no model provider, database retrieval, private record access, write tools or external prompt transmission.
+
+### 11.6 Inspection and mutation boundary
+
+The Staging checks above were read-only catalogue and SELECT queries. No migration was applied, no table or policy was created, no file was uploaded, no Storage bucket was changed, no Edge Function or scheduled job was deployed, and no Production operation was performed. Treat the values as a dated source snapshot; repeat the inventory before selecting migration dependencies or requesting a rollout.
