@@ -34,6 +34,7 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.match(checkout, /getPlatformPesapalConfig/);
     assert.match(checkout, /claim_church_subscription_checkout/);
     assert.match(checkout, /finalize_church_subscription_checkout/);
+    assert.match(checkout, /finalized\?\.state === 'completed'/);
     assert.match(checkout, /redirect_mode: 'PARENT_WINDOW'/);
     assert.match(checkout, /amount: Number\(claim\.amount\)/);
     assert.doesNotMatch(checkout, /body\.amount/);
@@ -47,6 +48,10 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.match(sql, /v_attempt\.state = 'completed'/);
     assert.match(sql, /UPDATE public\.church_invoices[\s\S]{0,100}SET status = 'paid'/);
     assert.match(sql, /current_period_end = GREATEST/);
+    assert.match(sql, /private\.church_has_subscription_entitlement/);
+    assert.match(sql, /current_period_start <= p_as_of/);
+    assert.match(sql, /trial_ends_at <= v_now/);
+    assert.match(sql, /An existing Pesapal order for this invoice needs reconciliation/);
 });
 
 test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () => {
