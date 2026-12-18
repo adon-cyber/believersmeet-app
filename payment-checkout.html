@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102d63">
+    <title>Secure Checkout | BelieversMeet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: Inter, sans-serif; }
+        .bm-checkout-shell { background: radial-gradient(circle at top right, rgba(59,130,246,.13), transparent 33%), linear-gradient(180deg,#f8fbff 0%,#f1f5f9 100%); }
+        .bm-checkout-frame { min-height:760px; width:100%; border:0; background:white; }
+        @media (max-width:767px) { .bm-checkout-frame { min-height:850px; } }
+    </style>
+</head>
+<body class="bm-checkout-shell min-h-screen text-slate-900">
+    <header class="border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+            <a href="index.html" class="flex items-center gap-3" aria-label="BelieversMeet home">
+                <img src="images/BELIEVERS.LOGO.png" alt="BelieversMeet" class="h-10 w-10 rounded-xl object-contain">
+                <span class="text-lg font-extrabold tracking-tight text-blue-950">BelieversMeet</span>
+            </a>
+            <span class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                <i class="fas fa-lock" aria-hidden="true"></i> Secure payment
+            </span>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
+        <div class="mb-6">
+            <a id="checkout-back-link" href="subscriptions.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-800 hover:text-blue-950">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to BelieversMeet
+            </a>
+        </div>
+
+        <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+            <div class="border-b border-slate-200 bg-gradient-to-r from-blue-950 to-indigo-900 px-5 py-6 text-white sm:px-8">
+                <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-200">BelieversMeet checkout</p>
+                <h1 id="checkout-title" class="mt-2 text-2xl font-extrabold sm:text-3xl">Complete your secure payment</h1>
+                <p id="checkout-description" class="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Your payment methods are securely provided by Pesapal inside this BelieversMeet checkout.</p>
+            </div>
+
+            <div id="checkout-pending" class="hidden px-5 py-12 text-center sm:px-8">
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><i class="fas fa-circle-notch fa-spin text-2xl" aria-hidden="true"></i></div>
+                <h2 class="mt-5 text-xl font-extrabold text-slate-900">Checking your payment</h2>
+                <p id="checkout-pending-message" class="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">BelieversMeet is confirming the payment status directly with Pesapal. Please do not start another payment.</p>
+                <div class="mt-6 flex flex-wrap justify-center gap-3">
+                    <button id="checkout-check-again" type="button" class="rounded-xl bg-blue-800 px-5 py-3 text-sm font-bold text-white hover:bg-blue-900">Check status again</button>
+                    <a href="subscriptions.html" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Return to subscriptions</a>
+                </div>
+            </div>
+
+            <div id="checkout-result" class="hidden px-5 py-12 text-center sm:px-8">
+                <div id="checkout-result-icon" class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><i class="fas fa-check text-2xl" aria-hidden="true"></i></div>
+                <h2 id="checkout-result-title" class="mt-5 text-xl font-extrabold text-slate-900">Payment status received</h2>
+                <p id="checkout-result-message" class="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600"></p>
+                <a id="checkout-result-link" href="subscriptions.html" class="mt-6 inline-flex rounded-xl bg-blue-800 px-5 py-3 text-sm font-bold text-white hover:bg-blue-900">Return to BelieversMeet</a>
+            </div>
+
+            <div id="checkout-frame-content" class="p-3 sm:p-6">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-blue-800"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+                        <div>
+                            <p class="text-xs font-extrabold text-blue-950">Payment information is handled by Pesapal</p>
+                            <p class="mt-0.5 text-[11px] text-blue-800">Your card or mobile-money details are entered on Pesapal’s secure payment form.</p>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-blue-800">Powered by Pesapal</span>
+                </div>
+                <div id="checkout-frame-loading" class="flex min-h-40 items-center justify-center rounded-xl bg-slate-50 text-sm font-semibold text-slate-500">
+                    <i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i> Loading secure payment methods…
+                </div>
+                <iframe id="pesapal-payment-frame" class="bm-checkout-frame rounded-xl" title="Pesapal secure payment methods" referrerpolicy="strict-origin-when-cross-origin" allow="payment *" loading="eager"></iframe>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-[11px] leading-5 text-slate-500">Do not refresh or start another checkout if a payment is processing. Return to BelieversMeet after Pesapal redirects you back.</p>
+                    <a id="checkout-open-provider" href="#" target="_blank" rel="noopener noreferrer" class="hidden shrink-0 text-xs font-bold text-blue-800 underline">Open payment in a new tab</a>
+                </div>
+            </div>
+        </section>
+
+        <p class="mx-auto mt-5 max-w-3xl text-center text-[11px] leading-5 text-slate-500">BelieversMeet does not store card details. Payment status is confirmed server-to-server with Pesapal before an invoice or subscription is updated.</p>
+    </main>
+
+<script>
+(function () {
+    'use strict';
+    const params = new URLSearchParams(window.location.search);
+    const flow = String(params.get('flow') || '').trim().toLowerCase();
+    const attemptId = String(params.get('attempt_id') || '').trim();
+    const providerUrl = String(params.get('url') || '').trim();
+    const callbackTrackingId = String(params.get('OrderTrackingId') || '').trim();
+    const callbackReference = String(params.get('OrderMerchantReference') || '').trim();
+    const callbackType = String(params.get('OrderNotificationType') || '').trim();
+    const frame = document.getElementById('pesapal-payment-frame');
+    const frameContent = document.getElementById('checkout-frame-content');
+    const pending = document.getElementById('checkout-pending');
+    const result = document.getElementById('checkout-result');
+    const back = document.getElementById('checkout-back-link');
+    const openProvider = document.getElementById('checkout-open-provider');
+    let lastAttemptPayload = null;
+
+    function showResult(title, message, success) {
+        frameContent.classList.add('hidden');
+        pending.classList.add('hidden');
+        result.classList.remove('hidden');
+        document.getElementById('checkout-result-title').textContent = title;
+        document.getElementById('checkout-result-message').textContent = message;
+        document.getElementById('checkout-result-icon').className = 'mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ' +
+            (success ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700');
+        document.getElementById('checkout-result-icon').innerHTML = success
+            ? '<i class="fas fa-check text-2xl" aria-hidden="true"></i>'
+            : '<i class="fas fa-circle-info text-2xl" aria-hidden="true"></i>';
+    }
+
+    function showPending(message) {
+        frameContent.classList.add('hidden');
+        result.classList.add('hidden');
+        pending.classList.remove('hidden');
+        document.getElementById('checkout-pending-message').textContent = message;
+    }
+
+    function validateIframeUrl(value) {
+        let url;
+        try { url = new URL(value); } catch { throw new Error('The payment URL returned by Pesapal is invalid.'); }
+        const hostAllowed = url.hostname === 'cybqa.pesapal.com' || url.hostname === 'pay.pesapal.com';
+        if (url.protocol !== 'https:' || !hostAllowed || url.username || url.password ||
+            url.pathname.replace(/\/+$/, '') !== '/pesapaliframe/PesapalIframe3/Index' ||
+            !url.searchParams.get('OrderTrackingId')) {
+            throw new Error('The payment URL did not pass BelieversMeet security validation.');
+        }
+        return url.toString();
+    }
+
+    async function getSessionToken() {
+        if (!window.sbClient) throw new Error('BelieversMeet sign-in could not be initialized.');
+        const { data, error } = await window.sbClient.auth.getSession();
+        const token = data?.session?.access_token;
+        if (error || !token) throw new Error('Your sign-in session has expired. Sign in again to check this payment.');
+        return token;
+    }
+
+    async function verifySubscriptionCallback() {
+        if (!attemptId || !/^BM-SUB-[A-F0-9]{32}$/i.test(callbackReference) ||
+            callbackTrackingId.length < 8 || callbackTrackingId.length > 120) {
+            showResult('Payment return incomplete', 'The callback is missing a valid subscription reference. Open Subscription History in BelieversMeet to check the saved attempt.', false);
+            return;
+        }
+        showPending('BelieversMeet is asking Pesapal to confirm this payment. Do not make another payment.');
+        try {
+            const token = await getSessionToken();
+            const response = await fetch('/api/subscription-verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({
+                    attempt_id: attemptId,
+                    merchant_reference: callbackReference,
+                    order_tracking_id: callbackTrackingId
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true) throw new Error(data?.error || 'Payment verification is not available yet.');
+            if (data.status === 'completed' || data.payment_status === 'completed') {
+                showResult('Subscription payment confirmed', 'Pesapal confirmed the payment and BelieversMeet has updated the subscription invoice. Your Church Admin subscription page will now show the latest period.', true);
+                document.getElementById('checkout-result-link').href = 'subscriptions.html?payment=completed';
+                document.getElementById('checkout-result-link').textContent = 'View subscription';
+            } else if (data.status === 'pending' || data.payment_status === 'pending' || data.pending === true) {
+                showPending(data.message || 'Pesapal is still processing the payment. Check again shortly; do not pay again.');
+                lastAttemptPayload = { token, attemptId, merchantReference: callbackReference, trackingId: callbackTrackingId };
+            } else if (data.status === 'failed' || data.payment_status === 'failed') {
+                showResult('Payment was not completed', data.message || 'Pesapal confirmed that the payment did not complete. Your current subscription period has not been changed. Return to Subscription History to retry the invoice.', false);
+                document.getElementById('checkout-result-link').textContent = 'Return to subscription history';
+            } else {
+                showResult('Payment needs review', data.message || 'BelieversMeet could not confirm a final payment outcome. No new subscription period has been applied. Please contact support before trying another payment.', false);
+                document.getElementById('checkout-result-link').textContent = 'Return to subscriptions';
+            }
+        } catch (error) {
+            showPending(error?.message || 'BelieversMeet could not verify the payment yet. Do not pay again.');
+            lastAttemptPayload = { attemptId, merchantReference: callbackReference, trackingId: callbackTrackingId };
+        }
+    }
+
+    document.getElementById('checkout-check-again').addEventListener('click', async () => {
+        if (!lastAttemptPayload) return verifySubscriptionCallback();
+        const payload = lastAttemptPayload;
+        try {
+            const token = payload.token || await getSessionToken();
+            const response = await fetch('/api/subscription-verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({
+                    attempt_id: payload.attemptId,
+                    merchant_reference: payload.merchantReference,
+                    order_tracking_id: payload.trackingId
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true) throw new Error(data?.error || 'Payment verification is still unavailable.');
+            if (data.status === 'completed' || data.payment_status === 'completed') {
+                showResult('Subscription payment confirmed', 'Your invoice is paid and the subscription period has been updated.', true);
+                document.getElementById('checkout-result-link').href = 'subscriptions.html?payment=completed';
+                document.getElementById('checkout-result-link').textContent = 'View subscription';
+            } else if (data.status === 'failed' || data.payment_status === 'failed') {
+                showResult('Payment was not completed', data.message || 'The invoice remains unpaid and the subscription period was not changed.', false);
+            } else {
+                showPending(data.message || 'Pesapal is still processing this payment. Do not pay again.');
+            }
+        } catch (error) {
+            showPending(error?.message || 'Payment verification is still pending. Do not pay again.');
+        }
+    });
+
+    if (flow === 'subscription') {
+        back.href = 'subscriptions.html';
+        document.getElementById('checkout-title').textContent = 'Church subscription checkout';
+        document.getElementById('checkout-description').textContent = 'Complete the invoice payment securely. Your current subscription period remains in place until Pesapal confirms payment.';
+    } else if (flow === 'donation') {
+        back.href = 'giving.html';
+        document.getElementById('checkout-title').textContent = 'Secure giving checkout';
+    } else if (flow === 'event-ticket') {
+        back.href = 'events.html';
+        document.getElementById('checkout-title').textContent = 'Secure event ticket checkout';
+    }
+
+    if (flow === 'subscription' && callbackTrackingId && callbackReference) {
+        verifySubscriptionCallback();
+        return;
+    }
+
+    try {
+        const safeUrl = validateIframeUrl(providerUrl);
+        frame.src = safeUrl;
+        openProvider.href = safeUrl;
+        openProvider.classList.remove('hidden');
+        frame.addEventListener('load', () => {
+            document.getElementById('checkout-frame-loading').classList.add('hidden');
+        }, { once: true });
+    } catch (error) {
+        frameContent.innerHTML = '<div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">' +
+            error.message + ' Return to the relevant BelieversMeet page and check the payment status before trying again.</div>';
+    }
+})();
+</script>
+<script src="js/notifications.js"></script>
+</body>
+</html>
