@@ -16,7 +16,7 @@
 
 
 <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
-<link rel="stylesheet" href="css/super-admin-console.css?v=20261218-platform-finance-review-v1">
+<link rel="stylesheet" href="css/super-admin-console.css?v=20261218-platform-finance-maker-checker-v1">
 <script src="js/church-branding.js?v=20261128-v2"></script>
 </head>
 <body class="bm-admin-workspace-page bm-super-admin-console bg-slate-50 min-h-screen text-slate-900">
@@ -409,11 +409,11 @@
             <div class="space-y-6 p-6">
                 <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="bm-platform-finance-chip" data-state="info">Read-only setup snapshot</span>
-                        <span class="text-sm font-semibold text-blue-950">Approval and posting controls are not available here.</span>
+                        <span class="bm-platform-finance-chip" data-state="info">Maker/checker-controlled setup</span>
+                        <span class="text-sm font-semibold text-blue-950">Approval is independent; posting remains disabled.</span>
                     </div>
                     <p id="platform-finance-review-boundary" class="mt-2 text-sm leading-6 text-blue-900">
-                        This panel cannot approve setup or enable accounting posting. Those actions require separate, independently authorized controls.
+                        A configuration submission must be decided by a different Super Admin. Approval confirms setup configuration only and never enables journal posting.
                     </p>
                 </div>
 
@@ -471,6 +471,86 @@
                         <div id="platform-finance-review-checks" class="space-y-3">
                             <p class="text-sm text-slate-500">Review checks will appear after the snapshot loads.</p>
                         </div>
+                    </section>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-submit-heading">
+                        <div class="mb-4">
+                            <h4 id="platform-finance-submit-heading" class="text-base font-bold text-slate-900">Submit setup configuration</h4>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">
+                                Save the legal entity and accounting policy for independent review. UGX remains the functional currency in this tranche.
+                            </p>
+                        </div>
+                        <form id="platform-finance-setup-form" class="grid grid-cols-1 gap-4">
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-entity-input">
+                                Legal entity name
+                                <input id="platform-finance-setup-entity-input" name="legal_entity_name" type="text" maxlength="200" required autocomplete="organization" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-timezone-input">
+                                IANA timezone
+                                <input id="platform-finance-setup-timezone-input" name="timezone_name" type="text" maxlength="100" required placeholder="Africa/Kampala" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-fiscal-month">
+                                Fiscal year starts in
+                                <select id="platform-finance-setup-fiscal-month" name="fiscal_year_start_month" required class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                                    <option value="">Choose a month</option>
+                                    <option value="1">January</option>
+                                    <option value="2">February</option>
+                                    <option value="3">March</option>
+                                    <option value="4">April</option>
+                                    <option value="5">May</option>
+                                    <option value="6">June</option>
+                                    <option value="7">July</option>
+                                    <option value="8">August</option>
+                                    <option value="9">September</option>
+                                    <option value="10">October</option>
+                                    <option value="11">November</option>
+                                    <option value="12">December</option>
+                                </select>
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-fx-age">
+                                Maximum FX rate age in days <span class="font-normal text-slate-500">(optional; leave blank to keep foreign-currency journals blocked)</span>
+                                <input id="platform-finance-setup-fx-age" name="fx_rate_max_age_days" type="number" min="0" max="365" step="1" placeholder="Not configured" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-setup-change-reason">
+                                Submission reason
+                                <textarea id="platform-finance-setup-change-reason" name="change_reason" rows="3" maxlength="500" required placeholder="Explain why this setup is being submitted for approval." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"></textarea>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button id="platform-finance-setup-submit" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Submit for independent review
+                                </button>
+                                <span id="platform-finance-setup-form-status" class="text-xs text-slate-500" role="status" aria-live="polite">No setup changes submitted yet.</span>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-approval-heading">
+                        <div class="mb-4">
+                            <h4 id="platform-finance-approval-heading" class="text-base font-bold text-slate-900">Independent checker decision</h4>
+                            <p class="mt-1 text-sm leading-6 text-slate-600">
+                                The submitter cannot approve or return their own request. Another authorized Super Admin must provide a reason.
+                            </p>
+                        </div>
+                        <div id="platform-finance-approval-summary" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700" role="status" aria-live="polite">
+                            No setup submission is awaiting a decision.
+                        </div>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-700" for="platform-finance-approval-decision-reason">
+                            Checker decision reason
+                            <textarea id="platform-finance-approval-decision-reason" rows="3" maxlength="500" placeholder="Record the approval rationale or the changes required." class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"></textarea>
+                        </label>
+                        <div class="mt-4 flex flex-wrap gap-3">
+                            <button id="platform-finance-approval-approve" type="button" disabled class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fas fa-check" aria-hidden="true"></i> Approve configuration
+                            </button>
+                            <button id="platform-finance-approval-reject" type="button" disabled class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-2.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i> Return for changes
+                            </button>
+                        </div>
+                        <p id="platform-finance-approval-status" class="mt-3 text-xs text-slate-500" role="status" aria-live="polite">
+                            Decision controls become available only to a different Super Admin while a request is pending.
+                        </p>
                     </section>
                 </div>
 
@@ -977,7 +1057,7 @@
     <!-- Script Logic -->
     <script src="js/super-admin.js?v=20261218-platform-finance-review-v1"></script>
     <script src="js/super-admin-billing.js"></script>
-    <script src="js/super-admin-platform-finance.js?v=20261218-platform-finance-review-v1"></script>
+    <script src="js/super-admin-platform-finance.js?v=20261218-platform-finance-maker-checker-v1"></script>
     <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
 </body>
 </html>
