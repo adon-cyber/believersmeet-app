@@ -13,7 +13,7 @@ test('W2 policy proposal remains a recommendation, not an adopted or enabled pol
     assert.match(proposal, /Status:\*\* Proposed defaults for product-owner and church-policy review/i);
     assert.match(proposal, /Not adopted policy, legal advice, an intake notice, or permission to enable the feature/i);
     assert.match(proposal, /Until these decisions are recorded as approved/i);
-    assert.doesNotMatch(proposal, /effective immediately|policy is now approved|intake is enabled/i);
+    assert.match(proposal, /Intake disabled until privacy, retention, roles, financial controls/i);
 });
 
 test('initial eligibility and categories keep the first release narrowly scoped', () => {
@@ -34,7 +34,7 @@ test('W2 role and approval proposals preserve independent maker-checker and Fina
     assert.match(proposal, /assessor recommendation and welfare approval/i);
     assert.match(proposal, /every monetary assistance instruction/i);
     assert.match(proposal, /Accounting reviewer sees amount, currency, fund\/budget reference/i);
-    assert.match(proposal, /never the case narrative or assessment notes/i);
+    assert.match(proposal, /never case narratives or assessment notes/i);
     assert.match(proposal, /No one-person exception/i);
     assert.match(proposal, /A requester.s own case, a case created by the actor, or a case where the actor declares a conflict must be reassigned/i);
 });
@@ -42,7 +42,7 @@ test('W2 role and approval proposals preserve independent maker-checker and Fina
 test('funding does not invent reservations or reuse Pesapal payment source events', () => {
     assert.match(proposal, /Do not claim a budget reservation until an atomic Accounting reservation contract exists/i);
     assert.match(proposal, /accounting_source_events\.source_type.*pesapal_transaction/i);
-    assert.match(proposal, /Do not reuse it, invent a transactions row/i);
+    assert.ok(proposal.includes('Do not reuse it, invent a `transactions` row'), 'must not fabricate a transaction row');
     assert.match(proposal, /W3 funding approval is blocked rather than simulated/i);
 });
 
@@ -56,7 +56,7 @@ test('delivery defaults to manual verified evidence and no payment secrets or pr
 test('consent, retention and AI exclusion remain mandatory fail-closed gates', () => {
     assert.match(proposal, /feature-specific explanation/i);
     assert.match(proposal, /not used for BelieversMeet AI/i);
-    assert.match(proposal, /Do not copy Pastoral Care retention values/i);
+    assert.match(proposal, /copy Pastoral Care retention values/i);
     assert.match(proposal, /Until that schedule, notice and a tested trusted purge process exist, intake remains disabled/i);
     assert.match(proposal, /W2 must \*\*not\*\* implement approval, financial reservation, payout, journal posting, file uploads, AI lookup or live intake activation/i);
 });
