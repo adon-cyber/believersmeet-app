@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'work/p2-pastoral-care-family-safeguarding-*'
+      - 'preview/full-feature-acceptance-*'
   workflow_dispatch:
 
 permissions:
