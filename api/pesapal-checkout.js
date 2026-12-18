@@ -53,6 +53,23 @@ function requireHttpsUrl(value, variableName) {
     return parsed.toString();
 }
 
+function getDeploymentOrigin() {
+    const environment = String(process.env.VERCEL_ENV || '').trim().toLowerCase();
+    const configuredHost = environment === 'production'
+        ? (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
+        : (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL);
+    const host = String(configuredHost || '').trim();
+    if (!host || /[\\s/@?#]/.test(host)) {
+        throw new Error('This deployment is missing its stable Vercel public hostname.');
+    }
+    return new URL('https://' + host).origin;
+}
+
+function configuredOrDeploymentUrl(value, fallbackPath, variableName) {
+    const raw = String(value || '').trim();
+    return requireHttpsUrl(raw || new URL(fallbackPath, getDeploymentOrigin()).toString(), variableName);
+}
+
 async function readPesapalJson(response, label) {
     const responseText = await response.text();
     let payload;
@@ -290,8 +307,8 @@ export default async function handler(req, res) {
             return preReservationError(400, { success: false, error: 'Choose a country from the country list.' });
         }
 
-        const ipnUrl = requireHttpsUrl(process.env.PESAPAL_IPN_URL, 'PESAPAL_IPN_URL');
-        const callbackUrl = requireHttpsUrl(process.env.PESAPAL_CALLBACK_URL, 'PESAPAL_CALLBACK_URL');
+        const ipnUrl = configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL');
+        const callbackUrl = configuredOrDeploymentUrl(process.env.PESAPAL_CALLBACK_URL, '/giving.html', 'PESAPAL_CALLBACK_URL');
         const parsedIpnUrl = new URL(ipnUrl);
         const parsedCallbackUrl = new URL(callbackUrl);
 
