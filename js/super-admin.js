@@ -779,12 +779,39 @@ async function loadAllUsersAndChurches() {
             if (totalChurches) totalChurches.textContent = String((churches || []).length);
         }
 
-        const { data: profiles, error: profilesError } = await window.sbClient
+        const verificationResponse = await window.sbClient
             .rpc('super_admin_list_profile_verification_users');
 
-        if (profilesError) throw profilesError;
+        let profiles = [];
+        if (!verificationResponse.error) {
+            profiles = (verificationResponse.data || []).map(profile => ({
+                ...profile,
+                verification_workflow_available: true
+            }));
+        } else {
+            const message = String(verificationResponse.error.message || '');
+            const verificationRpcUnavailable =
+                verificationResponse.error.code === 'PGRST202' ||
+                /could not find the function|schema cache/i.test(message);
+            if (!verificationRpcUnavailable) throw verificationResponse.error;
 
-        allUsersData = profiles || [];
+            // Keep the existing user directory usable before the approved
+            // Staging migration is installed. Never expose a Verify action
+            // until the database confirms the protected RPC is available.
+            const { data: fallbackProfiles, error: fallbackError } = await window.sbClient
+                .from('profiles')
+                .select('id,church_id,role,email,full_name,is_verified,verification_type,status,is_blocked')
+                .order('full_name', { ascending: true });
+            if (fallbackError) throw fallbackError;
+            profiles = (fallbackProfiles || []).map(profile => ({
+                ...profile,
+                eligible_for_verification: false,
+                verification_workflow_available: false,
+                verification_block_reason: 'The audited verification workflow is awaiting its approved Staging database rollout.'
+            }));
+        }
+
+        allUsersData = profiles;
         const adminRoles = new Set(['admin', 'church_admin', 'super_admin', 'super-admin']);
         const adminCount = allUsersData.filter(profile => adminRoles.has(profile.role)).length;
 
@@ -884,7 +911,11 @@ function renderUsersTable(users) {
         const verificationProtected = isProtectedAccount ||
             user.verification_block_reason === 'Platform administrator accounts are protected.';
         let verificationControls = '';
-        if (verificationProtected) {
+        if (user.verification_workflow_available === false) {
+            verificationControls = `
+                <span class="inline-flex rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">Setup pending</span>
+                <p class="mt-1 max-w-[240px] whitespace-normal text-[10px] leading-4 text-slate-500">${escapeHTML(user.verification_block_reason || 'Verification controls are awaiting Staging rollout.')}</p>`;
+        } else if (verificationProtected) {
             verificationControls = `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600"><i class="fas fa-lock" aria-hidden="true"></i> Protected account</span>`;
         } else if (isVerified) {
             verificationControls = `
