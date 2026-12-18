@@ -220,9 +220,26 @@ function validateRedirectUrl(value) {
     return parsed.toString();
 }
 
+function getDeploymentOrigin() {
+    const environment = String(process.env.VERCEL_ENV || '').trim().toLowerCase();
+    const configuredHost = environment === 'production'
+        ? (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
+        : (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL);
+    const host = String(configuredHost || '').trim();
+    if (!host || /[\\s/@?#]/.test(host)) {
+        throw new Error('This deployment is missing its stable Vercel public hostname.');
+    }
+    return new URL('https://' + host).origin;
+}
+
+function configuredOrDeploymentUrl(value, fallbackPath, variableName) {
+    const raw = String(value || '').trim();
+    return requireHttpsUrl(raw || new URL(fallbackPath, getDeploymentOrigin()).toString(), variableName);
+}
+
 function validateEventUrls() {
-    const ipn = requireHttpsUrl(process.env.PESAPAL_IPN_URL, 'PESAPAL_IPN_URL');
-    const callback = requireHttpsUrl(process.env.PESAPAL_EVENT_CALLBACK_URL, 'PESAPAL_EVENT_CALLBACK_URL');
+    const ipn = configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL');
+    const callback = configuredOrDeploymentUrl(process.env.PESAPAL_EVENT_CALLBACK_URL, '/event-payment-success.html', 'PESAPAL_EVENT_CALLBACK_URL');
     if (ipn.pathname.replace(/\/+$/, '') !== '/api/pesapal-ipn' || ipn.search ||
         callback.pathname.replace(/\/+$/, '') !== '/event-payment-success.html' || callback.search ||
         ipn.origin !== callback.origin) {
