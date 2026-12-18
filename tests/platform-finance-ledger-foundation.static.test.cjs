@@ -36,8 +36,8 @@ test('foundation reuses the canonical ISO catalogue and seeds UGX only as enable
     assert.match(migration, /FROM public\.accounting_currency_catalog c/i);
     assert.match(migration, /c\.currency_code = 'UGX'/i);
     assert.match(migration, /INSERT INTO private\.platform_finance_settings[\s\S]*?'UGX'/i);
-    assert.match(migration, /c\\.currency_code = 'UGX',/i);
-    assert.match(migration, /CASE WHEN c\\.currency_code = 'UGX' THEN pg_catalog\\.clock_timestamp\\(\\) END/i);
+    assert.ok(migration.includes("    c.currency_code = 'UGX',"), 'UGX must be the only currency enabled in the bootstrap seed.');
+    assert.ok(migration.includes("    CASE WHEN c.currency_code = 'UGX' THEN pg_catalog.clock_timestamp() END,"), 'UGX must receive the bootstrap enablement timestamp.');
     assert.match(migration, /Provisioned from the canonical ISO catalogue; awaiting explicit platform enablement/i);
     assert.match(runtime, /'USD' AND is_enabled IS FALSE/i);
     assert.match(runtime, /'KWD',1\.234,3/i);
