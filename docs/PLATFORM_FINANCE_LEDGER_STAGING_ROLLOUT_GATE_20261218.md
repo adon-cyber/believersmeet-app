@@ -60,17 +60,22 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 
 ### A. Server authorization and audit actor boundary
 
-The future Vercel server mutation boundary must be implemented and reviewed before the finance tables are exposed to application operations. It must:
+**Implemented as an initial read-only slice on the review branch:**
+- `lib/platform-finance-auth.js` validates the bearer token using Supabase Auth, then executes canonical `public.is_super_admin()` through the same user's JWT context.
+- `GET /api/platform-finance/access` is a no-store access check and reveals no profile, token, service credential or finance data.
+- Unit tests cover missing/invalid sessions, Auth/RPC outages, unauthorized users, request-supplied role spoofing and the verified success path.
 
-1. Authenticate the Supabase session on the server.
-2. Resolve and verify the canonical Super Admin permission server-side; never trust a browser-supplied role or user ID.
-3. Derive the actor ID from the verified session, not from request payload.
-4. Set `app.platform_finance_actor_user_id` transaction-locally, in the same database transaction as the mutation.
-5. Keep the actor setting and any reason setting inaccessible to arbitrary client SQL.
-6. Ensure all reads/writes are narrowly scoped, audited and fail closed for non-authorized callers.
-7. Prove maker/checker separation and prohibit self-approval.
+**Still required before finance mutations or rollout:**
 
-The database fixture verifies that the audit trigger can record an explicit transaction-local actor. It does **not** prove this future API authorization boundary.
+1. Every future mutation RPC must independently re-check `public.is_super_admin()` using the authenticated caller's JWT context.
+2. Derive the actor only from `auth.uid()`; never trust a browser-supplied user ID or role.
+3. Set `app.platform_finance_actor_user_id` transaction-locally inside each mutation RPC and perform the corresponding write in that same transaction.
+4. Keep the actor/reason context inaccessible to arbitrary client SQL; do not add generic SQL or arbitrary-payload execution endpoints.
+5. Keep every read/write narrowly scoped, audited and fail closed.
+6. Prove maker/checker separation and prohibit self-approval.
+7. Exercise the endpoint and mutation RPCs in the exact Preview/Staging test environment after a suitable deployment is available.
+
+The database fixture verifies trigger support for explicit transaction-local actor attribution. The new request guard verifies the canonical Super Admin check at the HTTP boundary. Neither proves the still-unimplemented transactional mutation RPC boundary.
 
 ### B. Backup and restore readiness
 
