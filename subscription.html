@@ -235,9 +235,11 @@
                 })
             });
             const result = await response.json().catch(() => ({}));
-            if (result.status === 'COMPLETED' && result.verified === true) {
+            if (result.payment_review_required === true) {
+                alertMessage(result.message || 'Pesapal reported a payment status that needs finance review. Do not pay again; the existing subscription payment record has been preserved for reconciliation.', 'warning');
+            } else if (result.status === 'COMPLETED' && result.verified === true) {
                 localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':pesapal');
-                alertMessage('Pesapal verified your subscription payment. Your church subscription has been updated.', 'success');
+                alertMessage(result.message || 'Pesapal verified your subscription payment. Your church subscription has been updated.', 'success');
                 await refreshSubscription();
             } else if (result.status === 'FAILED' && result.verified === true) {
                 localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':pesapal');
