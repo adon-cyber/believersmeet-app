@@ -1113,6 +1113,16 @@ BEGIN
             RAISE EXCEPTION 'Only an approved journal with maker/checker separation may be posted.';
         END IF;
 
+        -- Serialize posting against functional-currency and FX-policy changes.
+        SELECT * INTO v_settings
+          FROM private.platform_finance_settings
+         WHERE singleton_id = 1
+         FOR UPDATE;
+
+        IF v_settings.functional_currency_code <> NEW.functional_currency_code THEN
+            RAISE EXCEPTION 'Journal functional currency no longer matches the platform configuration.';
+        END IF;
+
         IF v_settings.posting_enabled IS NOT TRUE
            OR v_settings.setup_status <> 'ready'
            OR v_settings.legal_entity_name IS NULL
@@ -1140,6 +1150,38 @@ BEGIN
                AND (a.is_active IS NOT TRUE OR a.allow_direct_posting IS NOT TRUE)
         ) THEN
             RAISE EXCEPTION 'A platform journal contains an inactive or non-postable account.';
+        END IF;
+
+        IF EXISTS (
+            SELECT 1
+              FROM private.platform_finance_journal_lines l
+              LEFT JOIN private.platform_finance_currencies c
+                ON c.currency_code = l.transaction_currency_code
+             WHERE l.journal_id = NEW.journal_id
+               AND c.is_enabled IS DISTINCT FROM true
+        ) THEN
+            RAISE EXCEPTION 'A platform journal contains a currency that is no longer enabled.';
+        END IF;
+
+        IF EXISTS (
+            SELECT 1
+              FROM private.platform_finance_journal_lines l
+              LEFT JOIN private.platform_finance_exchange_rates r
+                ON r.rate_id = l.exchange_rate_id
+             WHERE l.journal_id = NEW.journal_id
+               AND l.transaction_currency_code <> NEW.functional_currency_code
+               AND (
+                   r.rate_id IS NULL
+                   OR r.status <> 'approved'
+                   OR r.base_currency_code <> l.transaction_currency_code
+                   OR r.quote_currency_code <> NEW.functional_currency_code
+                   OR r.rate_value <> l.conversion_rate_snapshot
+                   OR r.effective_date > NEW.journal_date
+                   OR v_settings.fx_rate_max_age_days IS NULL
+                   OR NEW.journal_date - r.effective_date > v_settings.fx_rate_max_age_days
+               )
+        ) THEN
+            RAISE EXCEPTION 'A platform journal contains an FX rate that is no longer approved or current.';
         END IF;
 
         IF NEW.source_event_id IS NOT NULL
