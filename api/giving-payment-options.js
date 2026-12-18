@@ -37,11 +37,10 @@ export default async function handler(req, res) {
 
         if (flutterwaveError) throw flutterwaveError;
 
-        const isPreview = String(process.env.VERCEL_ENV || '').toLowerCase() === 'preview';
+        const isProduction = String(process.env.VERCEL_ENV || '').toLowerCase() === 'production';
         const flwReady = flutterwave?.is_enabled === true &&
             flutterwave?.verification_status === 'verified' &&
-            (!isPreview || flutterwave.environment === 'sandbox') &&
-            (isPreview || flutterwave.environment === 'live');
+            (isProduction ? flutterwave.environment === 'live' : flutterwave.environment === 'sandbox');
 
         if (flwReady) providers.push('flutterwave');
 
