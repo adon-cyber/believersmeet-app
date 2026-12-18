@@ -152,7 +152,9 @@
         setText(
             "platform-finance-review-currency",
             currency.currency_code
-                ? `${currency.currency_code} · ${Number.isInteger(Number(currency.minor_unit_exponent))
+                ? `${currency.currency_code} · ${currency.minor_unit_exponent !== null &&
+                  currency.minor_unit_exponent !== undefined &&
+                  Number.isInteger(Number(currency.minor_unit_exponent))
                     ? `${currency.minor_unit_exponent} decimal places`
                     : "precision unavailable"}`
                 : "Not configured"
