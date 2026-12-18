@@ -225,6 +225,79 @@ BEGIN
     END;
 
     BEGIN
+        INSERT INTO private.benevolence_case_private_details (church_id, case_id, request_summary)
+        VALUES (
+            '00000000-0000-0000-0000-000000000002',
+            '20000000-0000-0000-0000-000000000001',
+            'Cross-church detail must be rejected.'
+        );
+        RAISE EXCEPTION 'Expected cross-church case detail to be rejected';
+    EXCEPTION WHEN foreign_key_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE private.benevolence_cases
+           SET church_id = '00000000-0000-0000-0000-000000000002'
+         WHERE id = '20000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'Expected case church transfer to be rejected';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        UPDATE private.benevolence_assignments
+           SET church_id = '00000000-0000-0000-0000-000000000002',
+               case_id = '20000000-0000-0000-0000-000000000002'
+         WHERE case_id = '20000000-0000-0000-0000-000000000001';
+        RAISE EXCEPTION 'Expected assignment target mutation to be rejected';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO private.benevolence_assignments (
+            church_id, case_id, assignee_profile_id, assigned_by_profile_id
+        ) VALUES (
+            '00000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000003',
+            '10000000-0000-0000-0000-000000000006'
+        );
+        RAISE EXCEPTION 'Expected inactive same-church assignee to be rejected';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO private.benevolence_assignments (
+            church_id, case_id, assignee_profile_id, assigned_by_profile_id
+        ) VALUES (
+            '00000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000004',
+            '10000000-0000-0000-0000-000000000006'
+        );
+        RAISE EXCEPTION 'Expected blocked same-church assignee to be rejected';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO private.benevolence_assignments (
+            church_id, case_id, assignee_profile_id, assigned_by_profile_id
+        ) VALUES (
+            '00000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000005',
+            '10000000-0000-0000-0000-000000000003'
+        );
+        RAISE EXCEPTION 'Expected inactive assigning actor to be rejected';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
         INSERT INTO private.benevolence_assignments (
             church_id, case_id, assignee_profile_id, assigned_by_profile_id
         ) VALUES (
@@ -373,7 +446,7 @@ BEGIN
             church_id, requester_profile_id, category_code
         ) VALUES (
             '00000000-0000-0000-0000-000000000001',
-            '10000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000002',
             'rls_insert'
         );
         RAISE EXCEPTION 'Expected RLS to reject direct insert';
