@@ -113,7 +113,7 @@ test('posting enforces maker-checker, open periods, balance, and immutable poste
 });
 
 test('period, FX, account, source-event and journal lifecycle controls remain immutable', () => {
-    assert.match(migration, /cannot be closed while % journal\\(s\\) remain unfinished/i);
+    assert.match(migration, /cannot be closed while % journal\(s\) remain unfinished/i);
     assert.match(migration, /p\.period_id = NEW\.period_id[\s\S]*?FOR UPDATE/i);
     assert.match(migration, /platform_finance_exchange_rates_one_approved_revision_idx/i);
     assert.match(migration, /supersedes_rate_id IS DISTINCT FROM OLD\.supersedes_rate_id/i);
