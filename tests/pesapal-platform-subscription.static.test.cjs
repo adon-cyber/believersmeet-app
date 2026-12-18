@@ -66,6 +66,10 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   assert.match(pesapal, /expectedAmount/);
   assert.match(pesapal, /attempt\.provider_transaction_id/);
   assert.match(pesapal, /settlePesapalSubscription/);
+  assert.match(pesapal, /const previouslyCompleted = String\\(attempt\\.status/);
+  assert.match(pesapal, /FAILED_AFTER_COMPLETION_REVIEW/);
+  assert.match(pesapal, /REVERSED_REVIEW/);
+  assert.match(pesapal, /original completed state is preserved/);
 });
 
 test('platform Pesapal IPN setup is Preview-only and Super Admin protected', () => {
@@ -89,5 +93,6 @@ test('subscription page offers only configured providers and opens Pesapal in an
   assert.match(page, /api\/pesapal-subscription-verify/);
   assert.match(page, /pesapal-subscription-frame/);
   assert.match(page, /openPesapalSubscriptionModal/);
+  assert.match(page, /payment_review_required/);
   assert.match(page, /Do not pay again/);
 });
