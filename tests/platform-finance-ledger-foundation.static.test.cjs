@@ -122,6 +122,11 @@ test('period, FX, account, source-event and journal lifecycle controls remain im
     assert.match(migration, /NEW\.verified_by IS NULL/i);
     assert.match(migration, /journal submission metadata is immutable/i);
     assert.match(migration, /journal approval metadata is immutable/i);
+    assert.match(migration, /Platform journal description cannot be modified after submission/i);
+    assert.match(migration, /OLD\.status = 'approved' AND NEW\.status IN \('posted','voided'\)/i);
+    assert.match(migration, /WHERE j\.journal_id = OLD\.journal_id[\s\S]*?FOR UPDATE/i);
+    assert.match(runtime, /Expected approved journal description immutability rejection/i);
+    assert.match(runtime, /Expected approved-to-submitted transition rejection/i);
     assert.match(runtime, /Expected period close to reject unfinished journals/i);
     assert.match(runtime, /Expected FX revision lineage immutability rejection/i);
     assert.match(runtime, /Expected verified source-event actor rejection/i);
