@@ -166,12 +166,14 @@ CREATE TABLE private.benevolence_retention_audit (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     run_id uuid NOT NULL,
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
-    case_id uuid NOT NULL,
     record_class_code text NOT NULL,
     policy_version text NOT NULL,
     action_code text NOT NULL,
-    rows_affected integer NOT NULL,
+    cases_processed integer NOT NULL DEFAULT 0,
+    rows_affected integer NOT NULL DEFAULT 0,
     occurred_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    CONSTRAINT benevolence_retention_audit_run_class_uk
+        UNIQUE (run_id, church_id, record_class_code),
     CONSTRAINT benevolence_retention_audit_class_chk
         CHECK (record_class_code IN (
             'case_narrative',
@@ -184,6 +186,8 @@ CREATE TABLE private.benevolence_retention_audit (
         )),
     CONSTRAINT benevolence_retention_audit_action_chk
         CHECK (action_code IN ('deleted', 'anonymized', 'case_purged')),
+    CONSTRAINT benevolence_retention_audit_cases_chk
+        CHECK (cases_processed >= 0),
     CONSTRAINT benevolence_retention_audit_rows_chk
         CHECK (rows_affected >= 0)
 );
@@ -222,7 +226,7 @@ COMMENT ON TABLE private.benevolence_case_retention_snapshots IS
 COMMENT ON TABLE private.benevolence_retention_scheduler_state IS
     'Trusted service-only scheduler attestation and successful purge heartbeat. Defaults to not configured.';
 COMMENT ON TABLE private.benevolence_retention_audit IS
-    'Minimal per-case/class purge proof. No narrative, assessment content or financial data is stored.';
+    'Aggregated per-run and per-class purge counts only. No case identifiers, beneficiary identities, narrative, assessment content or financial data are stored.';
 
 CREATE FUNCTION private.benevolence_retention_policy_is_ready(
     p_church_id uuid,
@@ -688,18 +692,26 @@ BEGIN
         END IF;
 
         INSERT INTO private.benevolence_retention_audit (
-            run_id, church_id, case_id, record_class_code,
-            policy_version, action_code, rows_affected, occurred_at
+            run_id, church_id, record_class_code,
+            policy_version, action_code, cases_processed, rows_affected, occurred_at
         ) VALUES (
-            v_run_id, v_snapshot.church_id, v_snapshot.case_id,
-            v_snapshot.record_class_code, v_snapshot.policy_version_snapshot,
+            v_run_id, v_snapshot.church_id, v_snapshot.record_class_code,
+            v_snapshot.policy_version_snapshot,
             CASE WHEN v_snapshot.record_class_code = 'identity_link'
                  THEN 'anonymized'
                  WHEN v_snapshot.record_class_code = 'case_index'
                  THEN 'case_purged'
                  ELSE 'deleted' END,
-            v_rows_total, v_now
-        );
+            1, v_rows_total, v_now
+        )
+        ON CONFLICT (run_id, church_id, record_class_code)
+        DO UPDATE SET
+            cases_processed = private.benevolence_retention_audit.cases_processed + 1,
+            rows_affected = private.benevolence_retention_audit.rows_affected + EXCLUDED.rows_affected,
+            occurred_at = GREATEST(
+                private.benevolence_retention_audit.occurred_at,
+                EXCLUDED.occurred_at
+            );
 
         v_processed := v_processed + 1;
     END LOOP;
