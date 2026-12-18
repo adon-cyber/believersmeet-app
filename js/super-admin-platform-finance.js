@@ -398,8 +398,11 @@
         const reason = getElement("platform-finance-approval-decision-reason");
         if (reason) reason.disabled = value;
         if (form) {
+            const shouldDisableForm = value ||
+                currentReview?.setup?.setup_status === "suspended" ||
+                Number(currentReview?.operational_counts?.posted_journal_count || 0) > 0;
             Array.from(form.elements).forEach((control) => {
-                if (value) control.disabled = true;
+                control.disabled = shouldDisableForm;
             });
         }
         updateDecisionButtons();
