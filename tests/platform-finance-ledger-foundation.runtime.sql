@@ -24,6 +24,7 @@ DECLARE
     v_journal_unbalanced uuid;
     v_rate_usd_ugx uuid;
     v_rate_stale uuid;
+    v_rate_revision uuid;
     v_count bigint;
     v_message text;
 BEGIN
@@ -194,6 +195,19 @@ BEGIN
         'asset','debit','single_currency','USD',v_maker
     ) RETURNING account_id INTO v_usd_asset;
 
+    -- An account cannot be changed to a disabled single-currency code.
+    BEGIN
+        UPDATE private.platform_finance_accounts
+           SET currency_code = 'KWD'
+         WHERE account_id = v_usd_asset;
+        RAISE EXCEPTION 'Expected disabled account currency rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%requires an enabled platform currency%' THEN
+            RAISE;
+        END IF;
+    END;
+
     -- Dated USD -> UGX rate. Rate convention: UGX per one USD.
     INSERT INTO private.platform_finance_exchange_rates (
         base_currency_code, quote_currency_code, effective_date, rate_type,
@@ -229,6 +243,30 @@ BEGIN
            approved_by=v_checker,
            approved_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_usd_ugx;
+
+    -- A source event cannot be marked verified without an accountable verifier.
+    INSERT INTO private.platform_finance_source_events (
+        provider_code,event_type,provider_event_key,idempotency_key,
+        transaction_currency_code,transaction_amount,minor_unit_exponent_snapshot,
+        payload_sha256
+    ) VALUES (
+        'manual','manual_adjustment','RUNTIME-NO-VERIFIER','RUNTIME-NO-VERIFIER-IDEMPOTENCY',
+        'UGX',1,0,pg_catalog.repeat('9',64)
+    );
+
+    BEGIN
+        UPDATE private.platform_finance_source_events
+           SET status='verified',
+               verified_at=pg_catalog.clock_timestamp(),
+               verification_source='synthetic runtime attempt without actor'
+         WHERE provider_event_key='RUNTIME-NO-VERIFIER';
+        RAISE EXCEPTION 'Expected verified source-event actor rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%require actor, timestamp and verification source%' THEN
+            RAISE;
+        END IF;
+    END;
 
     -- Verified UGX source event and a balanced subscription receipt journal.
     INSERT INTO private.platform_finance_source_events (
@@ -302,6 +340,31 @@ BEGIN
            approved_by=v_checker,
            approved_at=pg_catalog.clock_timestamp()
      WHERE journal_id=v_journal_ugx;
+
+    -- Submission and approval evidence cannot be rewritten after each transition.
+    BEGIN
+        UPDATE private.platform_finance_journals
+           SET submitted_by=v_checker
+         WHERE journal_id=v_journal_ugx;
+        RAISE EXCEPTION 'Expected journal submission metadata immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%submission metadata is immutable%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    BEGIN
+        UPDATE private.platform_finance_journals
+           SET approved_at=approved_at + interval '1 second'
+         WHERE journal_id=v_journal_ugx;
+        RAISE EXCEPTION 'Expected journal approval metadata immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%approval metadata is immutable%' THEN
+            RAISE;
+        END IF;
+    END;
 
     UPDATE private.platform_finance_journals
        SET status='posted',
@@ -411,6 +474,45 @@ BEGIN
            posted_by=v_checker
      WHERE journal_id=v_journal_usd;
 
+    -- A new FX revision must supersede its exact predecessor in sequence.
+    INSERT INTO private.platform_finance_exchange_rates (
+        base_currency_code,quote_currency_code,effective_date,rate_type,
+        rate_value,rate_source,source_kind,revision_no,status,created_by,
+        supersedes_rate_id,change_reason
+    ) VALUES (
+        'USD','UGX',CURRENT_DATE,'spot',3660.000000000000000000,
+        'Synthetic revised rate','manual',2,'draft',v_maker,
+        v_rate_usd_ugx,'Runtime FX revision lineage fixture.'
+    ) RETURNING rate_id INTO v_rate_revision;
+
+    BEGIN
+        UPDATE private.platform_finance_exchange_rates
+           SET supersedes_rate_id=NULL
+         WHERE rate_id=v_rate_revision;
+        RAISE EXCEPTION 'Expected FX revision lineage immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%revision lineage are immutable%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    UPDATE private.platform_finance_exchange_rates
+       SET status='superseded'
+     WHERE rate_id=v_rate_usd_ugx;
+
+    UPDATE private.platform_finance_exchange_rates
+       SET status='submitted',
+           submitted_by=v_maker,
+           submitted_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_revision;
+
+    UPDATE private.platform_finance_exchange_rates
+       SET status='approved',
+           approved_by=v_checker,
+           approved_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_revision;
+
     -- Stale approved rate must be rejected for journal-date conversion.
     INSERT INTO private.platform_finance_exchange_rates (
         base_currency_code, quote_currency_code, effective_date, rate_type,
@@ -431,6 +533,19 @@ BEGIN
            approved_by=v_checker,
            approved_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_stale;
+
+    -- A rate cannot be superseded unless its matching replacement exists.
+    BEGIN
+        UPDATE private.platform_finance_exchange_rates
+           SET status='superseded'
+         WHERE rate_id=v_rate_stale;
+        RAISE EXCEPTION 'Expected missing FX replacement rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%without its matching replacement revision%' THEN
+            RAISE;
+        END IF;
+    END;
 
     INSERT INTO private.platform_finance_source_events (
         provider_code,event_type,provider_event_key,idempotency_key,
@@ -523,6 +638,74 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN
         GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
         IF v_message NOT LIKE '%precision snapshot%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    -- Close is blocked until every journal in the period is posted or voided.
+    UPDATE private.platform_finance_journals
+       SET status='voided'
+     WHERE journal_id=v_journal_stale;
+
+    INSERT INTO private.platform_finance_journals (
+        journal_date,period_id,journal_type,
+        functional_currency_code,functional_currency_exponent_snapshot,
+        description,created_by
+    ) VALUES (
+        CURRENT_DATE,v_period,'manual','UGX',0,
+        'Synthetic unfinished journal for period-close guard',v_maker
+    ) RETURNING journal_id INTO v_journal_unbalanced;
+
+    BEGIN
+        UPDATE private.platform_finance_periods
+           SET status='closed',
+               closed_by=v_checker,
+               closed_at=pg_catalog.clock_timestamp()
+         WHERE period_id=v_period;
+        RAISE EXCEPTION 'Expected period close to reject unfinished journals.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%cannot be closed while %journal(s) remain unfinished%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    UPDATE private.platform_finance_journals
+       SET status='voided'
+     WHERE journal_id=v_journal_unbalanced;
+
+    UPDATE private.platform_finance_periods
+       SET status='closed',
+           closed_by=v_checker,
+           closed_at=pg_catalog.clock_timestamp()
+     WHERE period_id=v_period;
+
+    BEGIN
+        UPDATE private.platform_finance_periods
+           SET closed_at=closed_at + interval '1 second'
+         WHERE period_id=v_period;
+        RAISE EXCEPTION 'Expected period close metadata immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%closing metadata is immutable%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    UPDATE private.platform_finance_periods
+       SET status='locked',
+           locked_by=v_checker,
+           locked_at=pg_catalog.clock_timestamp()
+     WHERE period_id=v_period;
+
+    BEGIN
+        UPDATE private.platform_finance_periods
+           SET period_end=period_end + 1
+         WHERE period_id=v_period;
+        RAISE EXCEPTION 'Expected locked period immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%locked platform accounting period is immutable%' THEN
             RAISE;
         END IF;
     END;
