@@ -153,8 +153,9 @@ The platform Pesapal reservation extension was then applied to the same disposab
 
 ### GitHub CI
 
-- PR #56 exact head c8ce7593ff36683c291984855ff8d9c0a7190df0: Staging JavaScript syntax and repository regression workflow passed; **407 tests passed, 0 failed**.
-- The Church Registration OTP PostgreSQL workflow is unrelated to these payment migrations and is not counted as payment runtime evidence.
+- PR #56 exact source head `12127cc4c72ae80844119b6f5e2132dabad4e680`: PR-triggered Staging JavaScript syntax and static regression workflow passed; **414 tests passed, 0 failed**.
+- The matching push-triggered JavaScript syntax/static regression workflow also passed on the same exact head. The 414-test suite includes `tests/pesapal-platform-subscription.static.test.cjs`.
+- The separate Church Registration OTP challenge PostgreSQL workflow is unrelated to payment release and is not counted as payment runtime evidence.
 
 ### Still outstanding
 
