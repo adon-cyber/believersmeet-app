@@ -166,4 +166,6 @@ COMMENT ON FUNCTION public.attendance_mark_member(uuid,uuid,text,text) IS
 COMMENT ON FUNCTION public.attendance_set_visitor_count(uuid,integer,text) IS
     'Sets anonymous visitor count for an authorised non-cancelled session; cancelled sessions are immutable.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
