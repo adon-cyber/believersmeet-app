@@ -44,9 +44,11 @@ test('Finance inbox only presents decision controls to users with approval capab
 
 test('summary reports coupons, member/guest admissions, check-ins, and payment methods separately',()=>{
   assert.match(page,/get_event_ticket_admission_summary/);
-  for(const key of ['free_coupons','paid_orders','member_paid','guest_paid','free_coupon','completed_transactions_by_method_currency','awaiting_manual_approval','accounting_review']){
+  for(const key of ['free_coupons','paid_orders','member_paid','guest_paid','free_coupon','completed_transactions_by_method_currency','awaiting_manual_approval','accounting_review','completed_member','completed_guest','orders.not_issued','orders.pending','orders.failed','completedPaymentCount']){
     assert.ok(page.includes(key),'missing reconciliation metric '+key);
   }
+  assert.match(page,/Paid orders not issued/);
+  assert.match(page,/Completed payments/);
 });
 
 test('guest tickets appear in attendee lookup and are labelled distinctly at check-in',()=>{
