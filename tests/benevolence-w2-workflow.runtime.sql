@@ -145,27 +145,6 @@ FROM public.benevolence_submit_request('food_household', 'Synthetic member reque
 \gset
 SELECT pg_catalog.set_config('test.member_case_id', :'member_case_id', true);
 
-DO $retention_snapshots_created$
-DECLARE
-    v_count integer;
-BEGIN
-    SELECT pg_catalog.count(*) INTO v_count
-      FROM private.benevolence_case_retention_snapshots
-     WHERE church_id = '00000000-0000-0000-0000-000000000001'
-       AND case_id = pg_catalog.current_setting('test.member_case_id')::uuid;
-    IF v_count <> 7 THEN
-        RAISE EXCEPTION 'Member case did not snapshot all seven approved retention classes';
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM private.benevolence_case_retention_snapshots
-         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
-           AND (retention_started_at IS NOT NULL OR expires_at IS NOT NULL)
-    ) THEN
-        RAISE EXCEPTION 'Open member case started its retention clock before closure';
-    END IF;
-END;
-$retention_snapshots_created$;
-
 DO $member_receipt$
 DECLARE
     v_count integer;
@@ -206,6 +185,29 @@ BEGIN
 END;
 $member_receipt$;
 RESET ROLE;
+
+-- The following inspection runs as the disposable database owner, never as a
+-- member/browser role; private tables remain inaccessible to authenticated.
+DO $retention_snapshots_created$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM private.benevolence_case_retention_snapshots
+     WHERE church_id = '00000000-0000-0000-0000-000000000001'
+       AND case_id = pg_catalog.current_setting('test.member_case_id')::uuid;
+    IF v_count <> 7 THEN
+        RAISE EXCEPTION 'Member case did not snapshot all seven approved retention classes';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
+           AND (retention_started_at IS NOT NULL OR expires_at IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'Open member case started its retention clock before closure';
+    END IF;
+END;
+$retention_snapshots_created$;
 
 -- A stale retention heartbeat fails closed, even where the intake switch is on.
 UPDATE private.benevolence_retention_scheduler_state
