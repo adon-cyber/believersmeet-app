@@ -33,6 +33,8 @@ test('A church-owned subscription checkout can be resumed by another active Chur
     const reader = sql.slice(start, end);
     assert.match(reader, /p\.role = 'church_admin'/);
     assert.match(reader, /p\.status = 'active'/);
+    assert.match(reader, /c\.status = 'approved'/);
+
     assert.match(reader, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
     assert.match(reader, /a\.church_id = v_church_id/);
     assert.doesNotMatch(reader, /a\.created_by = v_user_id/);
