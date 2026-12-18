@@ -473,3 +473,13 @@ A feature is **released to Production** only after the controlled release proces
 
 
 - Exact-head acceptance after Edge Function version 2: P1 Visitor Management PostgreSQL runtime workflow #156 passed, including Deno type-check, reporting/visitor static checks, full Node regression suite and isolated PostgreSQL 17 visitor, timezone and attendance check-in fixtures. The same integrated head passed P2 Pastoral Care security/runtime, Staging JavaScript syntax/regression and Church Registration OTP PostgreSQL checks.
+
+
+### How It Works and Attendance usability update — 18 December 2026
+
+- Expanded `system-flow.html` with practical guidance for recurring church-local Attendance schedules, QR self-check-in, attendance roster statuses and correction reasons, anonymous visitor headcounts, optional offline first-mark storage and reconnect synchronization, consent-based visitor intake/follow-up, and assignment-scoped Pastoral Care.
+- Clarified the product boundaries: anonymous attendance headcounts are not identifiable visitor records; visitor follow-up is separate from Pastoral Care; member service QR check-in is separate from event ticket admission; offline queues remain pending until server confirmation.
+- Attendance's Upcoming Sessions and Recent Sessions now use separate native `details/summary` dropdown groups rather than rendering all session cards in one long list. Both groups start collapsed, show the number of sessions, retain their expanded/collapsed state across refreshes, order Upcoming chronologically and Recent newest-first, and automatically expand the selected session's group.
+- Existing role-gated session selection, roster actions, open/close controls, QR issuance, reporting and offline queue wiring are preserved. Attendance JavaScript asset cache key updated.
+- Added static regression coverage for the How It Works guidance and a dedicated `tests/attendance-session-dropdown.static.test.cjs` file covering collapsed defaults, state preservation, ordering, session selection and actions.
+- These are source/UI/documentation changes on `preview/full-feature-acceptance-20261218`. They do not change Staging schema, Pastoral Care rollout status, event payment rollout, the general Preview alias or Production. Browser/mobile visual acceptance remains open.
