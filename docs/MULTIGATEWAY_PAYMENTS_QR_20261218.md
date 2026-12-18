@@ -81,19 +81,27 @@ The candidate uses these server-side environment variables:
 - FLUTTERWAVE_PLATFORM_PUBLIC_KEY
 - FLUTTERWAVE_PLATFORM_SECRET_KEY
 - FLUTTERWAVE_PLATFORM_WEBHOOK_SECRET
+- PESAPAL_PLATFORM_CONSUMER_KEY
+- PESAPAL_PLATFORM_CONSUMER_SECRET
+- PESAPAL_PLATFORM_ENV (must be `sandbox` in Preview; Production requires `live`)
+- PESAPAL_PLATFORM_IPN_URL (the exact Preview origin plus `/api/pesapal-subscription-ipn`)
+- PESAPAL_PLATFORM_CALLBACK_URL (the same Preview origin plus `/subscription.html`)
+- PESAPAL_PLATFORM_IPN_ID (the IPN ID returned by the protected setup endpoint and then saved in Vercel Preview)
 
-Preview/Staging must use Flutterwave test keys only. Production credentials are neither requested nor configured by this work. Platform subscription credentials are distinct from per-church donation credentials. Secret keys and webhook secrets are never returned to the browser.
+Preview/Staging must use test/sandbox credentials only. Production credentials are neither requested nor configured by this work. Platform subscription credentials are distinct from per-church donation credentials. Secret keys and webhook secrets are never returned to the browser. Platform Pesapal checkout fails closed until the platform Consumer Key/Secret, callback/IPN URLs and registered IPN ID are present. Never use a church's Pesapal Consumer Key/Secret for a platform subscription.
 
-Each church that uses Flutterwave must configure its own test merchant credentials through the authenticated Church Admin payment settings screen. The webhook endpoint must be registered in the relevant Flutterwave sandbox merchant account. For a Preview deployment, the callback/webhook URLs must use that exact Preview origin.
+Each church that uses Flutterwave must configure its own test merchant credentials through the authenticated Church Admin payment settings screen. The webhook endpoint must be registered in the relevant Flutterwave sandbox merchant account. For a Preview deployment, the webhook URL must use that exact Preview origin.
+
+For platform Pesapal, an authorized Platform Super Admin can call `POST /api/pesapal-platform-ipn-setup` from the deployed Preview once the platform Sandbox key, secret and exact-origin callback/IPN URLs are present. The endpoint registers or reuses the matching IPN and returns only its ID. Store that ID in the Vercel Preview environment as `PESAPAL_PLATFORM_IPN_ID`; do not put platform credentials in church settings or send secrets in chat.
 
 ## Required acceptance before Staging rollout
 
-1. Run the complete repository Node regression suite and the new tests/multigateway-payment-qr.static.test.cjs.
-2. Apply both candidate migrations to a disposable PostgreSQL 17 database and verify table RLS/grants, function ACLs, duplicate request behavior, subscription invoice reuse, period dates and provider-specific payment ledger constraints.
+1. Run the complete repository Node regression suite, `tests/multigateway-payment-qr.static.test.cjs`, and `tests/pesapal-platform-subscription.static.test.cjs`.
+2. Apply both candidate migrations to a disposable PostgreSQL 17 database and verify table RLS/grants, function ACLs, duplicate request behavior, invoice reuse, provider-specific references and the one-pending-payment-per-invoice rule for both Flutterwave and Pesapal.
 3. Reconcile candidate migration definitions against live BelieversMeet-Staging columns, constraints, trigger behavior and accounting RPC contracts. Do not apply either migration if the source is not an exact additive match for the Staging schema.
-4. Configure Preview-only test credentials and the Flutterwave sandbox webhook.
-5. Browser-test signed-in members, guest donors, Church Admins, pending/failed/successful checkout, duplicate callbacks, mismatched amount/currency/reference, webhook retries, iframe close/return, QR scanning on a second device, monthly/annual invoice creation and renewal while a trial or paid period is still active.
-6. Confirm church donations post to the receiving church's transactions and giving history; subscriptions post to the platform's church-payment/invoice records. Test that these streams never cross.
+4. Configure Preview-only Flutterwave test credentials and sandbox webhook. Configure BelieversMeet's own Pesapal Sandbox credentials and exact Preview callback/IPN URLs, run the Super Admin IPN setup endpoint and securely save its returned ID in Vercel Preview.
+5. Browser-test signed-in members, guest donors, Church Admins, both subscription provider checkouts, pending/failed/successful checkout, duplicate callbacks/IPNs, mismatched amount/currency/reference/tracking ID, retry handling, iframe close/return, QR scanning on a second device, monthly/annual invoice creation and renewal while a trial or paid period is still active.
+6. Confirm church donations post to the receiving church's transactions and giving history; both Flutterwave and Pesapal subscriptions post to platform church-payment/invoice records. Test that these streams never cross.
 7. Complete MCashPay sandbox integration and independent verification tests before enabling it in donor checkout.
 8. Obtain explicit Staging rollout approval before applying the migrations to the shared Staging database. Production remains out of scope.
 
@@ -101,7 +109,7 @@ Each church that uses Flutterwave must configure its own test merchant credentia
 
 - MCashPay is not yet a live provider adapter; its complete verification/webhook contract is outstanding.
 - The current QR implementation opens a prefilled BelieversMeet Giving page. It is not yet a direct MCash/Flutterwave scan-to-pay request.
-- Platform subscription checkout currently has Flutterwave as the embedded path. The existing Pesapal Consumer Key/Secret are stored per church and are used by that church's donation checkout; they must not be reused to collect a platform subscription fee because that would route funds to the wrong merchant. There is not yet a platform-owned Pesapal subscription credential/IPN/verification path. To add Pesapal as a second subscription provider, BelieversMeet must configure its own merchant credentials for Preview/Sandbox and a dedicated subscription callback/IPN contract. Until then, the subscription page must not imply that Pesapal is available for platform billing. Existing church donation checkout remains Pesapal-enabled and embedded.
+- Platform-owned Pesapal subscription source is now implemented as a separate adapter: dedicated platform environment variables; protected Preview IPN registration; server-side SubmitOrderRequest; PARENT_WINDOW callback; BelieversMeet iframe checkout; dedicated callback and IPN handlers; server-side GetTransactionStatus verification; exact reference/tracking ID/amount/currency checks; and invoice/payment/subscription settlement. It is not yet available in the user interface because BelieversMeet's platform Sandbox credentials and registered IPN ID have not been configured in Vercel Preview. No credential values were entered or changed during this work. The Church Admin page exposes Pesapal only when all platform settings pass server-side checks. Existing church donation Pesapal credentials and routes remain separate and unchanged.
 - Flutterwave and Pesapal browser sandbox flows have not yet been accepted end-to-end. Static source tests do not replace merchant-account tests or browser acceptance.
 - The two candidate SQL migrations remain unapplied. The code must not be treated as Staging-deployed or Production-ready.
 
@@ -138,8 +146,9 @@ This disposable test did not contact Flutterwave or Pesapal, did not send any mo
 ### Still outstanding
 
 - Direct schema/constraint comparison and explicit migration review against the current Supabase Staging project are still required before application. The disposable Neon replay baseline is older than the live Staging schema.
-- Preview-only Flutterwave platform and per-church test credentials, a correctly configured webhook secret hash and branch-scoped webhook endpoint are not yet set.
-- End-to-end browser tests and actual Flutterwave sandbox transaction/webhook lifecycle tests remain open.
+- Preview-only Flutterwave platform/per-church test credentials and webhook configuration are not yet set.
+- BelieversMeet platform Pesapal Sandbox credentials, callback/IPN URLs and registered Preview IPN ID are not yet configured. The new setup route has not yet been exercised against the platform merchant Sandbox.
+- End-to-end browser tests and actual Flutterwave/Pesapal sandbox transaction, callback and IPN lifecycle tests remain open.
 - MCashPay remains disabled pending vendor API verification/webhook/idempotency/QR documentation and sandbox access.
 - General Preview deployment is still blocked by the Vercel daily deployment quota. No attempt was made to bypass it.
 
