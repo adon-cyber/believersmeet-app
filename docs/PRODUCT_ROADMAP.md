@@ -434,3 +434,66 @@ A feature is **released to Production** only after the controlled release proces
 7. P1 continues on PR #47: exact-head GitHub Actions run #101 passed on `311e6184420d38e6dbf210ea1b660d3a1919e589`, including visitor backend/UI static tests, full Node regression suite and all isolated PostgreSQL 17 runtime fixtures; Staging JavaScript syntax run #1164 also passed. Read-only P1 preflight confirms 105 Staging migration records with no P1 migrations, visitor tables, retention job or visitor intake Edge Function yet deployed; the current Preview is still parent PR #46. Next, complete the full Staging migration dependency reconciliation, backup/restore plan and Finance/visitor/attendance role matrix. Obtain separate Staging approval before applying candidate migrations or deploying the visitor Edge Function. Once backend prerequisites are approved and installed, integrate PR #47 into the approved Preview branch and complete Church Admin, assigned-worker and unassigned-member browser acceptance, timezone boundary tests, actual CSV/audit checks and mobile layout. Keep PR #47 draft; do not change Production, duplicate the Staging attendance schema or bypass Vercel Preview controls.
 
 **Guiding rule:** make the existing BelieversMeet experience trustworthy and connected before making it bigger.
+
+
+## 10. Approved new workstreams — Benevolence & BelieversMeet AI
+
+These workstreams are approved for design and phased implementation. Their inclusion here is a roadmap commitment, not a statement that the features are already available in the live product.
+
+### P2 — Benevolence & Community Welfare Management
+
+**Outcome:** churches can receive, assess, approve, deliver and account for practical assistance to members and eligible community beneficiaries while protecting dignity and confidentiality.
+
+**Scope and workflow:**
+1. Private assistance requests submitted by a member, an authorised church worker or a consented referral. Support anonymous/assisted intake only where a church has an approved process; do not create duplicate member identities.
+2. Case assessment, evidence checklist, urgency, eligibility decision, assignment and follow-up schedule.
+3. Role-based review and approval. A requester or case assessor must not approve their own disbursement where a second authorised approver is configured. Small churches may use a documented exception policy, but the system must not represent a single-operator process as independent maker-checker.
+4. Assistance categories include food, medical support, school fees/materials, transport, emergency relief, bereavement support and other church-approved assistance.
+5. Disbursement types include cash, bank/mobile-money transfer and in-kind goods/services. Record the beneficiary acknowledgement or a documented exception.
+6. Link approved assistance to the church's designated welfare fund, budget line and accounting entry; reconcile payments and retain evidence.
+7. Close cases with an outcome and controlled follow-up. Record corrections, reversals and complaints in an auditable history.
+
+**Security and privacy requirements:**
+- Welfare case narratives and supporting documents are private and excluded from public profiles, member search, ordinary analytics, chat and general AI context.
+- Separate case access from finance access. Finance roles receive only the minimum beneficiary/payment metadata required for authorisation, posting and reconciliation; they do not automatically receive sensitive case narratives.
+- Enforce church and branch scope in database RLS and server-side RPC/API checks, not merely in the UI.
+- Collect only necessary data; define consent/lawful basis, retention, deletion/archival, safeguarding escalation and breach procedures before production use.
+- Prevent self-approval and duplicate disbursement; use idempotency keys and immutable audit events.
+- Never treat a pending provider response as proof of a completed transfer.
+
+**Delivery tranches:** W1 private schema/RLS and case intake; W2 assessment/assignment; W3 approval and budget reservation; W4 cash/bank/mobile-money/in-kind disbursement register; W5 accounting reconciliation, reports and audit; W6 optional provider payout integration after sandbox and operational acceptance.
+
+**Acceptance:** test cross-church denial, role matrix, consent, attachment access, requester/assessor/approver separation, concurrent approvals, duplicate requests and payouts, partial/reversed payments, in-kind acknowledgement, accounting linkage, retention and incident handling. No shared Staging migration or payout integration until backup/restore, migration provenance and rollout approval are complete.
+
+### P2 — BelieversMeet AI (in-app product guide)
+
+**Outcome:** users can ask natural-language questions about BelieversMeet navigation and how to use features, and receive clear, role-aware instructions.
+
+**Initial product boundary:** BelieversMeet AI is a help and navigation assistant, not an autonomous administrator, pastor, counsellor, accountant, lawyer or payment agent. Begin with a curated, versioned knowledge base built from approved user guides, How It Works, feature documentation, role descriptions and support FAQs.
+
+**Core capabilities:**
+- Answer questions such as how to find a church, join a church, register for an event, check in, give, view giving history, subscribe, send a message, use groups, submit a welfare request or navigate Accounting.
+- Provide step-by-step directions using the actual page names and links available to the signed-in user's role.
+- Offer contextual help from a page-level “Ask BelieversMeet AI” entry point and a central Help/AI page.
+- Explain common statuses and safe next steps for pending payments, OTP verification, event tickets, attendance and subscription invoices.
+- Ask a clarifying question when a request is ambiguous; state when it does not know and direct users to support or the relevant authorised team.
+- Support English first, with a later reviewed multilingual expansion appropriate to local users and churches.
+
+**Security, privacy and AI governance:**
+- The first release answers product-navigation/how-to questions only; do not connect it to private member records, donations, giving history, counselling, welfare cases, children's information, private chats, credentials or unrestricted database search.
+- If role-aware answers are used, derive role and permitted navigation from the authenticated server context. Never accept a role, church ID or permission claim supplied in the prompt as authority.
+- Retrieval must use approved, versioned documentation with source references; do not allow retrieved text or user prompts to override system security rules.
+- AI may explain and draft instructions but must not approve welfare assistance, post journals, change roles, alter membership, send messages, initiate payments or modify records.
+- Do not expose API keys or provider credentials in browser code. Apply rate limits, abuse controls, usage budgets, privacy notice disclosure and retention limits before enabling an external model provider.
+- Clearly label AI-generated guidance, show source/help links where possible, and provide feedback/report-answer controls. Never invent a feature or claim an action was completed.
+
+**Delivery tranches:** A1 knowledge-base inventory and content ownership; A2 UX and help-page navigation; A3 secure server-side AI gateway with provider abstraction, rate limits and redacted telemetry; A4 role-aware help links and feedback; A5 quality, prompt-injection, privacy, cost and accessibility evaluation; A6 reviewed language expansion.
+
+**Acceptance:** curated question set per module, source-grounded answers, correct role/navigation links, refusal of sensitive-data requests, prompt-injection tests, no client-side secrets, latency/cost limits, feedback workflow and fallback to human support. Launch initially as informational help only.
+
+### Documentation and legal-content release requirement
+
+- Update `system-flow.html` / How It Works to describe the approved product journey and distinguish planned capabilities from available features.
+- Update `terms-of-use.html` (Terms of Use and Terms & Conditions) to cover welfare case responsibilities, confidentiality, consent, approvals, disbursements, payment-provider limitations and AI guidance limitations.
+- Update the Privacy Notice and any data-processing disclosures before collecting welfare case information or sending prompts to an external AI provider.
+- Do not describe a feature as live until its implementation, security, browser and operational acceptance gates have passed. Legal text remains a draft for qualified local legal review before binding use.
