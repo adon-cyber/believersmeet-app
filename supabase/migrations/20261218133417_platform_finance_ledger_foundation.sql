@@ -1355,7 +1355,7 @@ BEGIN
                AND l.transaction_currency_code <> NEW.functional_currency_code
                AND (
                    r.rate_id IS NULL
-                   OR r.status NOT IN ('approved','superseded')
+                   OR r.status <> 'approved'
                    OR r.base_currency_code <> l.transaction_currency_code
                    OR r.quote_currency_code <> NEW.functional_currency_code
                    OR r.rate_value <> l.conversion_rate_snapshot
