@@ -76,7 +76,7 @@ $function$;
 GRANT EXECUTE ON FUNCTION public.is_platform_admin(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
 
-\ir ../supabase/migrations/20261218130000_super_admin_profile_verification_workflow.sql
+\ir ../supabase/migrations/20261218094850_super_admin_profile_verification_workflow.sql
 
 DO $audit_grants$
 BEGIN
