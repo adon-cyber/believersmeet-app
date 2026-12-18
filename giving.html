@@ -746,6 +746,7 @@ if (donorPhoneInput && profile?.phone) {
     }
 
     handleGivingCurrencyChange();
+    applyGivingQrPrefill();
 
     const requestedChurchId = requestedPublicGivingChurchId;
     const profileChurchId = profile?.church_id || null;
@@ -1097,6 +1098,47 @@ if (donorPhoneInput && profile?.phone) {
         }
     }
 
+
+    function applyGivingQrPrefill() {
+        const params = new URLSearchParams(window.location.search);
+        const currency = String(params.get('currency') || '').toUpperCase();
+        const amountText = String(params.get('amount') || '').trim();
+        const category = String(params.get('category') || '');
+
+        if (['UGX', 'USD'].includes(currency)) {
+            const currencyInput = document.getElementById('giving-currency');
+            if (currencyInput) {
+                currencyInput.value = currency;
+                handleGivingCurrencyChange();
+            }
+        }
+
+        if (amountText) {
+            const amount = Number(amountText);
+            const currencyValue = ['UGX', 'USD'].includes(currency) ? currency : 'UGX';
+            const isValid = Number.isFinite(amount) && amount > 0 &&
+                amount <= 1000000000 &&
+                (currencyValue !== 'UGX' || Number.isInteger(amount)) &&
+                (currencyValue === 'UGX' || Math.round(amount * 100) === amount * 100);
+            if (isValid) {
+                const amountInput = document.getElementById('custom-amount');
+                if (amountInput) amountInput.value = String(amount);
+                selectedAmountValue = 0;
+                clearPresetSelection();
+            }
+        }
+
+        const categories = ['Tithes', 'Offerings', 'Building Fund', 'Missions & Outreach', 'Special Seed'];
+        if (categories.includes(category)) {
+            const categoryInput = document.getElementById('giving-category');
+            if (categoryInput) categoryInput.value = category;
+        }
+
+        if (amountText || category || currency) {
+            const note = document.getElementById('giving-destination-note');
+            if (note) note.textContent += ' This QR has prefilled the donation details; review them before paying.';
+        }
+    }
 
     async function loadGivingPaymentOptions(churchId) {
         const select = document.getElementById('giving-payment-provider');
