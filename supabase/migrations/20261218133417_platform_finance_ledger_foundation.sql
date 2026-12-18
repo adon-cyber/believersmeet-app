@@ -418,6 +418,12 @@ CREATE TABLE private.platform_finance_journals (
             (journal_type IN ('manual','reversal','adjustment') )
             OR source_event_id IS NOT NULL
         ),
+    CONSTRAINT platform_finance_journals_reversal_type_chk
+        CHECK (
+            (journal_type = 'reversal' AND reversal_of_journal_id IS NOT NULL)
+            OR
+            (journal_type <> 'reversal' AND reversal_of_journal_id IS NULL)
+        ),
     CONSTRAINT platform_finance_journals_currency_exponent_chk
         CHECK (functional_currency_exponent_snapshot BETWEEN 0 AND 4),
     CONSTRAINT platform_finance_journals_description_chk
@@ -714,6 +720,10 @@ BEGIN
     PERFORM pg_catalog.pg_advisory_xact_lock(642001, 1);
 
     IF TG_OP = 'UPDATE' THEN
+        IF OLD.status = 'locked' THEN
+            RAISE EXCEPTION 'A locked platform accounting period is immutable.';
+        END IF;
+
         IF NEW.period_id IS DISTINCT FROM OLD.period_id
            OR NEW.period_code IS DISTINCT FROM OLD.period_code
            OR NEW.period_type IS DISTINCT FROM OLD.period_type
@@ -840,6 +850,15 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
 BEGIN
+    IF TG_OP = 'INSERT' AND NEW.currency_policy = 'single_currency'
+       AND NOT EXISTS (
+           SELECT 1 FROM private.platform_finance_currencies c
+            WHERE c.currency_code = NEW.currency_code
+              AND c.is_enabled IS TRUE
+       ) THEN
+        RAISE EXCEPTION 'A single-currency account requires an enabled platform currency.';
+    END IF;
+
     IF TG_OP = 'UPDATE' AND (
         NEW.account_id IS DISTINCT FROM OLD.account_id
         OR NEW.account_code IS DISTINCT FROM OLD.account_code
@@ -848,6 +867,20 @@ BEGIN
         OR NEW.system_key IS DISTINCT FROM OLD.system_key
     ) THEN
         RAISE EXCEPTION 'Platform account identity and system-account keys are immutable.';
+    END IF;
+
+    IF TG_OP = 'UPDATE'
+       AND EXISTS (
+           SELECT 1 FROM private.platform_finance_journal_lines l
+            WHERE l.account_id = OLD.account_id
+       )
+       AND (
+           NEW.account_type IS DISTINCT FROM OLD.account_type
+           OR NEW.normal_balance IS DISTINCT FROM OLD.normal_balance
+           OR NEW.currency_policy IS DISTINCT FROM OLD.currency_policy
+           OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
+       ) THEN
+        RAISE EXCEPTION 'A platform account classification or currency policy cannot change after it is used by a journal line.';
     END IF;
 
     NEW.updated_at := pg_catalog.clock_timestamp();
@@ -860,7 +893,35 @@ RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
+DECLARE
+    v_catalogue_exponent smallint;
+    v_currency_enabled boolean;
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'received' THEN
+            RAISE EXCEPTION 'Platform source events must be inserted in received status and verified in a separate step.';
+        END IF;
+
+        SELECT c.minor_unit_exponent
+          INTO v_catalogue_exponent
+          FROM public.accounting_currency_catalog c
+         WHERE c.currency_code = NEW.transaction_currency_code
+           AND c.is_current IS TRUE
+           AND c.is_platform_supported IS TRUE
+           AND c.iso_item_type = 'currency';
+
+        SELECT c.is_enabled
+          INTO v_currency_enabled
+          FROM private.platform_finance_currencies c
+         WHERE c.currency_code = NEW.transaction_currency_code;
+
+        IF v_catalogue_exponent IS NULL
+           OR NEW.minor_unit_exponent_snapshot <> v_catalogue_exponent
+           OR v_currency_enabled IS DISTINCT FROM true THEN
+            RAISE EXCEPTION 'Source-event currency must be enabled and its precision snapshot must match the canonical ISO catalogue.';
+        END IF;
+    END IF;
+
     IF TG_OP = 'UPDATE' THEN
         IF NEW.source_event_id IS DISTINCT FROM OLD.source_event_id
            OR NEW.provider_code IS DISTINCT FROM OLD.provider_code
@@ -878,6 +939,15 @@ BEGIN
            OR NEW.payload_sha256 IS DISTINCT FROM OLD.payload_sha256
            OR NEW.received_at IS DISTINCT FROM OLD.received_at THEN
             RAISE EXCEPTION 'Platform source-event evidence is immutable; record a new correcting event.';
+        END IF;
+
+        IF OLD.status IN ('verified','journaled')
+           AND (
+               NEW.verified_at IS DISTINCT FROM OLD.verified_at
+               OR NEW.verified_by IS DISTINCT FROM OLD.verified_by
+               OR NEW.verification_source IS DISTINCT FROM OLD.verification_source
+           ) THEN
+            RAISE EXCEPTION 'Verified source-event evidence is immutable.';
         END IF;
 
         IF OLD.status = 'journaled' THEN
@@ -911,6 +981,7 @@ DECLARE
     v_period private.platform_finance_periods%ROWTYPE;
     v_settings private.platform_finance_settings%ROWTYPE;
     v_source_status text;
+    v_functional_exponent smallint;
     v_line_count bigint;
     v_debits numeric(38,12);
     v_credits numeric(38,12);
@@ -932,13 +1003,25 @@ BEGIN
             RAISE EXCEPTION 'Journal functional currency must match current platform settings.';
         END IF;
 
-        IF NEW.functional_currency_code <> 'UGX'
-           AND NOT EXISTS (
-               SELECT 1 FROM private.platform_finance_currencies c
-                WHERE c.currency_code = NEW.functional_currency_code
-                  AND c.is_enabled IS TRUE
-           ) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM private.platform_finance_currencies c
+             WHERE c.currency_code = NEW.functional_currency_code
+               AND c.is_enabled IS TRUE
+        ) THEN
             RAISE EXCEPTION 'Journal functional currency is not enabled.';
+        END IF;
+
+        SELECT c.minor_unit_exponent
+          INTO v_functional_exponent
+          FROM public.accounting_currency_catalog c
+         WHERE c.currency_code = NEW.functional_currency_code
+           AND c.is_current IS TRUE
+           AND c.is_platform_supported IS TRUE
+           AND c.iso_item_type = 'currency';
+
+        IF v_functional_exponent IS NULL
+           OR NEW.functional_currency_exponent_snapshot <> v_functional_exponent THEN
+            RAISE EXCEPTION 'Journal functional-currency precision snapshot does not match the canonical ISO catalogue.';
         END IF;
 
         SELECT * INTO v_period
@@ -949,6 +1032,16 @@ BEGIN
            OR NEW.journal_date > v_period.period_end
            OR v_period.status <> 'open' THEN
             RAISE EXCEPTION 'Journal date must fall inside an open platform accounting period.';
+        END IF;
+
+        IF NEW.reversal_of_journal_id IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM private.platform_finance_journals original
+                WHERE original.journal_id = NEW.reversal_of_journal_id
+                  AND original.status = 'posted'
+           ) THEN
+            RAISE EXCEPTION 'A platform reversal must reference an existing posted original journal.';
         END IF;
 
         IF NEW.source_event_id IS NOT NULL THEN
@@ -1255,7 +1348,7 @@ BEFORE INSERT OR UPDATE ON private.platform_finance_source_events
 FOR EACH ROW EXECUTE FUNCTION private.platform_finance_source_event_guard();
 
 CREATE TRIGGER platform_finance_journals_guard_trg
-BEFORE INSERT OR UPDATE OR DELETE ON private.platform_finance_journals
+BEFORE INSERT OR UPDATE ON private.platform_finance_journals
 FOR EACH ROW EXECUTE FUNCTION private.platform_finance_journal_guard();
 
 CREATE TRIGGER platform_finance_journal_lines_guard_trg
