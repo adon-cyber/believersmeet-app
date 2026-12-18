@@ -1,7 +1,7 @@
 # Benevolence W2 — Operating Policy Proposal
 
 **Date:** 18 December 2026  
-**Status:** Proposed defaults for product-owner and church-policy review. Not adopted policy, legal advice, an intake notice, or permission to enable the feature.  
+**Status:** Product-owner-approved initial product defaults (18 December 2026). This approval does not constitute a church controller's adoption, local legal advice, an approved member notice, a retention schedule, or permission to enable live intake.  
 **Dependencies:** W0 architecture and implementation blueprint; W1 private-schema candidate and PostgreSQL 17 tests.
 
 ## 1. Recommended first-release policy
@@ -12,14 +12,14 @@ The first release should remain deliberately narrow: one approved church, church
 |---|---|---|
 | Eligibility | Active, unblocked, authenticated member of the same approved church; self-request only | Avoid unverified third-party identity and consent. Assisted/non-member and child/guardian routes need separate design and review. |
 | Church scope | One approved church; no branch identifier | No branch model was found in the 18 Dec 2026 Staging inventory. |
-| Intake channels | Member-facing authenticated form, plus a staff-assisted flow that still records the beneficiary's own consent and identity checks | No anonymous public form and no general staff-created case for another person in W2. |
+| Intake channels | Authenticated member-facing self-service form only | No anonymous public form, staff-assisted intake, staff-created case or request on another person's behalf in W2. |
 | Case categories | Fixed list in section 2; no unrestricted category | Minimize data and produce consistent reporting. |
 | Attachments | Off in the first intake release | Avoid collecting identity, medical, child or financial documents before dedicated private Storage and retention are reviewed. |
 | Private narrative | Optional, short, purpose-limited summary with a warning not to enter diagnoses, passwords, PINs, OTPs, child details or unrelated private records | Structured fields first; the existing W1 5,000-character ceiling is a test-candidate constraint, not an approved product field limit. |
-| Staff roles | Explicit church-scoped Benevolence capabilities, appointed by a designated Church Admin through a server-side audited workflow | No `profiles.role` changes and no inherited Pastor, Deacon, Volunteer, Church Admin or Super Admin access to case narratives. |
-| Decision | Independent assessor recommendation and welfare approval | The assessor cannot approve their own recommendation; no one-person exception in the first release. |
-| Monetary control | Separate Accounting financial authorization for every monetary assistance instruction in the initial pilot | Financial reviewers see a minimized finance projection only, never case narratives or assessment notes. |
-| Funding | Approved fund and budget mapping must be validated by an Accounting-owned server operation before a monetary instruction can proceed | No second ledger, guessed account mapping or direct client writes. Do not claim a budget reservation until an atomic Accounting reservation contract exists. |
+| Staff roles | Church Admin appoints church-scoped Coordinator and Assessor capabilities through an audited server-side workflow | No `profiles.role` changes and no reuse of Finance roles. Church Admin manages appointments but does not receive case narrative access merely by being Church Admin. |
+| W2 decision boundary | Assigned Assessor records a structured, non-binding recommendation only | W2 does not approve, decline or promise assistance. Any later welfare decision belongs to a separate independently authorized Welfare Approver workflow. |
+| Later financial control | A separate Accounting financial authorization for any future monetary assistance instruction | This is a later tranche, not W2. Financial reviewers must see a minimized finance projection only, never case narratives or assessment notes. |
+| Later funding | Any future approved fund and budget mapping must be validated by an Accounting-owned server operation | This is outside W2. No second ledger, guessed account mapping or direct client writes. Do not claim a budget reservation until an atomic Accounting reservation contract exists. |
 | Delivery | Manual, verifiable delivery only; no automated provider payout | Bank/mobile-money/cash references or in-kind issue evidence are recorded only after an approved instruction exists. No PINs, OTPs or payment secrets. |
 | AI | No Benevolence data in BelieversMeet AI, model prompts, retrieval, help catalogue, analytics or generic logs | Product-help AI remains isolated from welfare and Pastoral Care records. |
 | Launch | Intake disabled until privacy, retention, roles, financial controls, storage policy and browser acceptance are approved | A passing W1 test is not a launch approval. |
@@ -39,7 +39,7 @@ Do not include counselling, safeguarding disclosures, clinical case management, 
 
 ## 3. Roles and separation of duties
 
-These are proposed capabilities, not existing roles or live grants.
+These are capability definitions for the planned complete workflow, not existing roles or live grants. W2 implements only Coordinator and Assessor appointments plus Church Admin appointment management. Welfare approval, financial approval, preparation, delivery and audit powers remain later work.
 
 | Role | What it may do | What it must not do |
 |---|---|---|
@@ -60,10 +60,10 @@ A user may hold more than one capability for legitimate operational reasons, but
 
 Recommended initial pilot:
 
-- **Welfare gate:** an assigned assessor submits a recommendation; a different authorized Welfare Approver makes the welfare decision.
-- **Financial gate:** every monetary assistance instruction receives a separate Accounting authorization using the existing church financial control model. The Accounting reviewer sees amount, currency, fund/budget reference, permitted payee reference, evidence reference and status only.
-- **In-kind gate:** welfare approval is followed by an independent stock/custodian release and recorded proof of issue.
-- **Delivery gate:** the preparer and delivery recorder are separate people. The welfare or financial approver does not record completion of the same instruction.
+- **Later welfare gate (not W2):** an assigned assessor submits a recommendation; a different authorized Welfare Approver makes the welfare decision.
+- **Later financial gate (not W2):** every monetary assistance instruction receives separate Accounting authorization using the existing church financial control model. The Accounting reviewer sees amount, currency, fund/budget reference, permitted payee reference, evidence reference and status only.
+- **Later in-kind gate (not W2):** any future welfare approval is followed by an independent stock/custodian release and recorded proof of issue.
+- **Later delivery gate (not W2):** the preparer and delivery recorder are separate people. The welfare or financial approver does not record completion of the same instruction.
 - **Changes:** any change to amount, currency, beneficiary/payee, funding source or delivery method invalidates the prior approval and requires a new approval.
 - **No one-person exception:** if a church cannot appoint independent eligible people, the digital approval workflow remains unavailable for that church. Do not describe a one-person process as maker-checker.
 - **Urgency:** an urgent flag may change queue priority, but never bypass consent, authorization, funding verification or independent approval. Emergencies requiring immediate professional or public services are outside this workflow.
@@ -142,14 +142,12 @@ Required W2 tests include requester-only receipt, forged church/requester identi
 
 ## 10. Product-owner decisions still required
 
-This is the proposed default set for review. The following still require explicit adoption by the product owner and, where applicable, each church/controller:
+This is the proposed default set for review. The product owner has adopted the W2 defaults above. The following implementation and governance gates still require confirmation by each participating church/controller and qualified local review where applicable:
 
-1. Confirm member-only self-request eligibility and exclude non-member/child cases from initial digital intake.
-2. Approve the six fixed categories and exclusions.
-3. Appoint the first Welfare Coordinator and approve the role-appointment authority.
-4. Approve separate welfare and financial gates for all monetary assistance, and no one-person exception.
-5. Confirm the initial manual delivery methods and proof requirements.
-6. Obtain the locally reviewed feature-specific notice and retention schedule.
-7. Confirm that each participating church can meet the minimum separation-of-duties staffing requirement.
+1. Each church must designate the Church Admin(s) authorized to appoint and revoke its Coordinator and Assessor capabilities.
+2. Each church/controller must approve the feature-specific member notice, lawful purpose, access/contact route and responsibility allocation after qualified local legal review.
+3. Each church/controller must adopt a retention schedule for each data class; no universal retention period is assumed.
+4. Before any later approval/disbursement tranche, each church must confirm independent staffing for Welfare Approver, Financial Approver, preparer and delivery recorder roles.
+5. Any later manual delivery proof and authority policy must be approved before that later tranche is designed for rollout.
 
-Until these decisions are recorded as approved, this proposal is a design recommendation only and does not authorize live W2 intake or a shared Staging migration.
+The product-owner decision is recorded, but these church/controller and legal/operational gates remain outstanding. No live W2 intake or shared Staging migration is authorized by this document.
