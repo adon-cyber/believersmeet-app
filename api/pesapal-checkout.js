@@ -644,7 +644,7 @@ if (authenticatedUser && profile?.church_id) {
             amount,
             description,
             callback_url: callbackUrl,
-            redirect_mode: 'TOP_WINDOW',
+            redirect_mode: 'PARENT_WINDOW',
             notification_id: ipnId,
             billing_address: {
                 email_address: payerEmail,
