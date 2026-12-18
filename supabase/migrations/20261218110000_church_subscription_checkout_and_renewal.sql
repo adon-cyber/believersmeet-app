@@ -262,8 +262,6 @@ $function$;
 ALTER FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz) OWNER TO postgres;
 REVOKE ALL ON FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz)
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz)
-    TO authenticated, service_role;
 
 ALTER FUNCTION public.get_my_church_subscription_overview() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.get_my_church_subscription_overview()
