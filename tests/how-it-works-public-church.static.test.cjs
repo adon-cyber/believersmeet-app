@@ -23,7 +23,15 @@ test('How It Works describes the current product journey and links directly to P
     'membership',
     'Guest giving',
     'My Giving History',
-    'Finance and accounting roles'
+    'Finance and accounting roles',
+    'Welcome people, take attendance and care for your church family',
+    'Upcoming Sessions',
+    'Recent Sessions',
+    'Saved on this device — not synced',
+    'Visitors &amp; Follow-Up',
+    'Pastoral Care',
+    'anonymous totals',
+    'short-lived QR check-in link'
   ]) assert.ok(flow.includes(phrase), 'How It Works must include: ' + phrase);
   assert.match(flow, /href="public-church\.html"/);
   assert.match(flow, /href="register-church\.html"/);
