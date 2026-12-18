@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
 import {
     createRequestFingerprint,
+    createFlutterwavePayloadHash,
     getChurchFlutterwaveCredentials
 } from '../lib/flutterwave-payment.js';
 
@@ -174,6 +175,20 @@ export default async function handler(req, res) {
             throw new Error('The secure payment reservation returned an unexpected response.');
         }
 
+        const { data: transaction, error: transactionError } = await admin
+            .from('transactions')
+            .select('amount, currency, payer_email, merchant_reference, payment_method')
+            .eq('id', attempt.transaction_id)
+            .maybeSingle();
+
+        if (transactionError || !transaction ||
+            transaction.merchant_reference !== attempt.merchant_reference ||
+            transaction.payment_method !== 'flutterwave' ||
+            Number(transaction.amount) !== Number(attempt.amount) ||
+            transaction.currency !== attempt.currency) {
+            throw new Error('The donation record does not match its reserved Flutterwave checkout.');
+        }
+
         if (String(attempt.attempt_status).toLowerCase() === 'completed') {
             return res.status(200).json({
                 success: true, already_completed: true,
@@ -182,16 +197,25 @@ export default async function handler(req, res) {
             });
         }
 
+        const payloadHash = createFlutterwavePayloadHash(
+            credentials.secretKey,
+            transaction.amount,
+            transaction.currency,
+            transaction.payer_email,
+            transaction.merchant_reference
+        );
+
         return res.status(200).json({
             success: true,
             provider: 'flutterwave',
             public_key: credentials.publicKey,
+            payload_hash: payloadHash,
             tx_ref: attempt.merchant_reference,
             merchant_reference: attempt.merchant_reference,
             amount: Number(attempt.amount),
             currency: attempt.currency,
             customer: { name: payerName, email: payerEmail, phone_number: payerPhone },
-            payment_options: 'card,mobilemoneyuganda',
+            payment_options: currency === 'UGX' ? 'card,mobilemoneyuganda' : 'card',
             customizations: {
                 title: 'BelieversMeet Giving',
                 description: `Donation to ${church.name} — ${category}`
