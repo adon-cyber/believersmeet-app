@@ -28,6 +28,15 @@ AS $function$
     SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
 $function$;
 
+CREATE FUNCTION auth.role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.role', true), '');
+$function$;
+
 CREATE TABLE public.churches (id uuid PRIMARY KEY, status text NOT NULL);
 CREATE TABLE public.profiles (
     id uuid PRIMARY KEY,
@@ -56,6 +65,7 @@ INSERT INTO public.profiles (id, church_id, status, is_blocked, role, display_na
     ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001', 'active', true, 'member', 'Blocked Member');
 
 \ir ../supabase/migrations/20261218203000_benevolence_w1_w2_foundation.sql
+\ir ../supabase/migrations/20261218214000_benevolence_retention_engine.sql
 
 -- Absent configuration must deny intake.
 SET LOCAL ROLE authenticated;
@@ -78,7 +88,40 @@ END;
 $disabled_intake$;
 RESET ROLE;
 
--- Synthetic legal/controller/notice/retention readiness, used only to exercise
+-- Test-only class periods, inserted solely in this rolled-back PostgreSQL fixture.
+-- These values are synthetic and are not proposed or seeded church defaults.
+INSERT INTO private.benevolence_retention_policies (
+    church_id, policy_version, record_class_code, retention_days,
+    approved_by_profile_id, approved_at
+) VALUES
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'case_narrative', 30, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'assessment', 45, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'consent_evidence', 60, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'identity_link', 7, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'assignment_history', 45, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'case_lifecycle_audit', 90, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp()),
+    ('00000000-0000-0000-0000-000000000001', 'test-retention-v1', 'case_index', 120, '10000000-0000-0000-0000-000000000003', pg_catalog.clock_timestamp());
+
+DO $policy_ready$
+BEGIN
+    IF NOT private.benevolence_retention_policy_is_ready(
+        '00000000-0000-0000-0000-000000000001', 'test-retention-v1'
+    ) THEN
+        RAISE EXCEPTION 'Synthetic test policy did not satisfy the complete seven-class policy contract';
+    END IF;
+END;
+$policy_ready$;
+
+-- Only the trusted synthetic service identity may attest scheduler setup and
+-- establish the first successful heartbeat in this disposable fixture.
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role', 'service_role', true);
+SELECT public.benevolence_set_retention_scheduler_configured(true);
+SELECT public.benevolence_purge_expired_records(1);
+SELECT pg_catalog.set_config('request.jwt.claim.role', '', true);
+RESET ROLE;
+
+-- Synthetic legal/controller/notice readiness, used only to exercise
 -- successful RPC paths in this disposable test. No real notice or approval is implied.
 INSERT INTO private.benevolence_church_settings (
     church_id, intake_enabled, feature_policy_approved_at,
@@ -101,6 +144,27 @@ SELECT case_id AS member_case_id
 FROM public.benevolence_submit_request('food_household', 'Synthetic member request.', 'test-v1', true)
 \gset
 SELECT pg_catalog.set_config('test.member_case_id', :'member_case_id', true);
+
+DO $retention_snapshots_created$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM private.benevolence_case_retention_snapshots
+     WHERE church_id = '00000000-0000-0000-0000-000000000001'
+       AND case_id = :'member_case_id'::uuid;
+    IF v_count <> 7 THEN
+        RAISE EXCEPTION 'Member case did not snapshot all seven approved retention classes';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = :'member_case_id'::uuid
+           AND (retention_started_at IS NOT NULL OR expires_at IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'Open member case started its retention clock before closure';
+    END IF;
+END;
+$retention_snapshots_created$;
 
 DO $member_receipt$
 DECLARE
@@ -144,9 +208,9 @@ $member_receipt$;
 RESET ROLE;
 
 -- A stale retention heartbeat fails closed, even where the intake switch is on.
-UPDATE private.benevolence_church_settings
-   SET retention_worker_heartbeat_at = pg_catalog.clock_timestamp() - interval '48 hours'
- WHERE church_id = '00000000-0000-0000-0000-000000000001';
+UPDATE private.benevolence_retention_scheduler_state
+   SET last_successful_run_at = pg_catalog.clock_timestamp() - interval '48 hours'
+ WHERE singleton_id IS TRUE;
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
 DO $stale_heartbeat$
@@ -159,9 +223,11 @@ BEGIN
 END;
 $stale_heartbeat$;
 RESET ROLE;
-UPDATE private.benevolence_church_settings
-   SET retention_worker_heartbeat_at = pg_catalog.clock_timestamp()
- WHERE church_id = '00000000-0000-0000-0000-000000000001';
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role', 'service_role', true);
+SELECT public.benevolence_purge_expired_records(1);
+SELECT pg_catalog.set_config('request.jwt.claim.role', '', true);
+RESET ROLE;
 
 -- Church Admin appoints coordinator and two assessors through audited RPCs.
 SET LOCAL ROLE authenticated;
@@ -470,6 +536,164 @@ BEGIN
 END;
 $blocked_member$;
 RESET ROLE;
+
+-- A second open case with an artificially old expiry must not be purged.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
+SELECT case_id AS open_case_id
+FROM public.benevolence_submit_request('transport', NULL, 'test-v1', true)
+\gset
+RESET ROLE;
+UPDATE private.benevolence_case_retention_snapshots
+   SET retention_started_at = pg_catalog.clock_timestamp() - interval '200 days',
+       expires_at = pg_catalog.clock_timestamp() - interval '1 day'
+ WHERE case_id = :'open_case_id'::uuid;
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role', 'service_role', true);
+SELECT public.benevolence_purge_expired_records(50);
+SELECT pg_catalog.set_config('request.jwt.claim.role', '', true);
+RESET ROLE;
+
+DO $open_case_never_purged$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM private.benevolence_cases
+         WHERE id = :'open_case_id'::uuid
+           AND status = 'submitted' AND closed_at IS NULL
+    ) OR NOT EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = :'open_case_id'::uuid
+           AND purged_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Retention worker purged or marked an unresolved open case';
+    END IF;
+END;
+$open_case_never_purged$;
+
+-- Close the fully exercised W2 case as a database-owner test action. The clock
+-- starts from this explicit terminal transition, not from its submission time.
+UPDATE private.benevolence_cases
+   SET status = 'closed'
+ WHERE id = :'member_case_id'::uuid
+   AND church_id = '00000000-0000-0000-0000-000000000001';
+
+DO $closure_clock$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM private.benevolence_cases
+         WHERE id = :'member_case_id'::uuid
+           AND closed_at IS NOT NULL
+    ) OR EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = :'member_case_id'::uuid
+           AND (retention_started_at IS NULL OR expires_at IS NULL)
+    ) THEN
+        RAISE EXCEPTION 'Formal closure did not start all seven class retention clocks';
+    END IF;
+END;
+$closure_clock$;
+
+-- Force expiry only in this disposable fixture; no duration is implied by it.
+UPDATE private.benevolence_case_retention_snapshots
+   SET expires_at = pg_catalog.clock_timestamp() - interval '1 second'
+ WHERE case_id = :'member_case_id'::uuid;
+
+INSERT INTO private.benevolence_retention_holds (
+    church_id, case_id, record_class_code, hold_reason_code, held_by_profile_id
+) VALUES (
+    '00000000-0000-0000-0000-000000000001',
+    :'member_case_id'::uuid, 'case_narrative', 'legal_hold', '10000000-0000-0000-0000-000000000003'
+);
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role', 'service_role', true);
+SELECT public.benevolence_purge_expired_records(50);
+SELECT pg_catalog.set_config('request.jwt.claim.role', '', true);
+RESET ROLE;
+
+DO $class_hold_and_dependency$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM private.benevolence_case_private_details
+         WHERE case_id = :'member_case_id'::uuid
+    ) OR EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = :'member_case_id'::uuid
+           AND record_class_code = 'case_narrative'
+           AND purged_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'Narrative legal hold did not block narrative purge';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.benevolence_case_retention_snapshots
+         WHERE case_id = :'member_case_id'::uuid
+           AND record_class_code = 'assignment_history'
+           AND purged_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Assignment history purged before dependent narrative/assessment classes';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_cases
+         WHERE id = :'member_case_id'::uuid
+    ) THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM private.benevolence_case_retention_snapshots
+             WHERE case_id = :'member_case_id'::uuid
+               AND record_class_code = 'case_index'
+               AND purged_at IS NULL
+        ) THEN
+            RAISE EXCEPTION 'Case index was marked purged while a dependent class remained';
+        END IF;
+    END IF;
+END;
+$class_hold_and_dependency$;
+
+UPDATE private.benevolence_retention_holds
+   SET released_by_profile_id = '10000000-0000-0000-0000-000000000003',
+       released_at = pg_catalog.clock_timestamp(),
+       release_reason_code = 'hold_reviewed'
+ WHERE church_id = '00000000-0000-0000-0000-000000000001'
+   AND case_id = :'member_case_id'::uuid
+   AND record_class_code = 'case_narrative'
+   AND released_at IS NULL;
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role', 'service_role', true);
+SELECT public.benevolence_purge_expired_records(50);
+SELECT pg_catalog.set_config('request.jwt.claim.role', '', true);
+RESET ROLE;
+
+DO $completed_case_purged$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_cases
+         WHERE id = :'member_case_id'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Case index remained after every class expired and its hold was released';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.benevolence_retention_audit
+         WHERE record_class_code = 'case_index'
+           AND action_code = 'case_purged'
+           AND cases_processed > 0
+    ) THEN
+        RAISE EXCEPTION 'Aggregate retention audit did not record case-index purge';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'private'
+           AND table_name = 'benevolence_retention_audit'
+           AND column_name = 'case_id'
+    ) THEN
+        RAISE EXCEPTION 'Retention audit must not retain a case identifier';
+    END IF;
+END;
+$completed_case_purged$;
 
 -- Verify table/function ACL and FORCE-RLS boundaries from the database owner.
 DO $privileges$
