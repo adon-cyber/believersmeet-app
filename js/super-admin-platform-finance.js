@@ -576,8 +576,6 @@
 
         const reject = getElement("platform-finance-approval-reject");
         if (reject) reject.addEventListener("click", () => decideSetup("reject"));
-
-        loadReview();
     };
 
     window.loadSuperAdminPlatformFinanceReview = loadReview;
