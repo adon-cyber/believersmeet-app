@@ -86,11 +86,11 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-setup-review.runtime.sql
 
-      - name: Apply independent platform finance setup maker-checker migration
+      - name: Apply sole-Super-Admin platform finance setup confirmation migration
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218200000_platform_finance_setup_maker_checker_approval.sql
 
-      - name: Run rollback-only platform finance setup maker-checker tests
+      - name: Run rollback-only platform finance single-admin confirmation tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-setup-approval.runtime.sql
 

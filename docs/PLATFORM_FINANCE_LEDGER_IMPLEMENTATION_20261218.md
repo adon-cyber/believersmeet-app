@@ -326,39 +326,31 @@ The read-only setup snapshot is now integrated into the dedicated Super Admin Co
 - No exact-head Vercel Preview deployment or browser acceptance is claimed. Shared Staging and Production were not modified. The Staging rollout gate remains HOLD.
 
 
-## 16. Independent maker/checker setup approval — 18 December 2026
+## 16. Sole-Super-Admin platform finance setup confirmation — 18 December 2026
 
-The fifth migration, `20261218200000_platform_finance_setup_maker_checker_approval.sql`, adds an independent, immutable approval workflow for the platform finance setup configuration.
+The fifth migration, `20261218200000_platform_finance_setup_maker_checker_approval.sql`, now implements an audited two-step setup confirmation flow for the **single designated Super Admin**. It does not create a second Super Admin or a separate Platform Finance Approver.
 
-### Maker submission
+### Governance and lifecycle
 
-- The existing `POST /api/platform-finance/settings` endpoint now supports the typed `submit` action (the existing payload shape remains backward compatible) and requires a reason.
-- The database submission RPC independently checks `auth.uid()` and canonical `public.is_super_admin()`, updates the singleton configuration into `configuration_review`, and creates a pending snapshot containing the maker, timestamp, legal entity, functional currency, IANA timezone, fiscal-year month, optional FX age and change reason.
-- A partial unique index permits only one pending setup submission. Repeating an identical pending submission returns the same request instead of creating a duplicate. Only the original maker may revise their own pending submission, which supersedes that maker's prior immutable snapshot and creates a new revision. A different Super Admin cannot overwrite or replace a maker's pending request: the checker must approve or return it first. The database enforces this restriction, and the workspace disables the setup form for a checker while another maker's request is pending.
-- Setup changes remain blocked for suspended setup and once platform journals have been posted. Functional currency remains immutable through this settings form.
-
-### Independent checker decision
-
-- The same existing settings endpoint dispatches only to the typed `platform_finance_approve_setup(uuid,text)` or `platform_finance_reject_setup(uuid,text)` RPC for the corresponding action. No new Vercel function entry point was added.
-- Both decision RPCs re-check the authenticated actor and canonical Super Admin allowlist inside PostgreSQL, lock the settings and request rows, verify that the pending snapshot still matches the active configuration, require a checker different from the maker, and require a 1–500 character decision reason.
-- A maker cannot approve or return their own submission. Only a pending snapshot can receive one final decision. A checker cannot submit a replacement configuration over another maker's pending item; only the original maker may revise their own pending item. Submitted values, maker identity, timestamp and reason are immutable; decision metadata is also final. Approval/rejection events are appended to the private audit log with the database-verified actor and reason.
-- Approval changes the configuration state to `ready` only after checking the legal entity, supported enabled functional currency, IANA timezone and fiscal-year month. It explicitly retains `posting_enabled = false`. Approval does not seed or create accounts, periods, opening balances, provider events or journals.
-- Rejection leaves setup in `configuration_review`, records feedback and allows the maker to submit a new revision after addressing the feedback. It does not activate posting.
+- The sole Super Admin saves the legal entity, IANA timezone, fiscal-year start month, optional FX-rate maximum age and a mandatory 1–500 character configuration-change reason.
+- PostgreSQL derives the actor from `auth.uid()`, checks canonical `public.is_super_admin()`, records an immutable setup snapshot and places the configuration in `configuration_review`, with `posting_enabled = false`.
+- The same authenticated Super Admin account that saved the snapshot must review it and then confirm or cancel it through a separate typed RPC, with a separate mandatory reason. A different identity cannot confirm, cancel or replace that pending snapshot, even if an extra allowlist identity were accidentally present.
+- This is a **single-operator, audited two-step confirmation**, not independent maker/checker segregation. The save and confirmation/cancellation actor are intentionally the same account.
+- Confirmation may move configuration to `ready` only after the database verifies the legal entity, enabled supported functional currency, IANA timezone and fiscal-year month. It explicitly retains `posting_enabled = false`.
+- Cancellation preserves the setup review state and records the cancellation reason. A later configuration revision creates a new immutable snapshot; prior submitted values and final decision metadata cannot be rewritten or deleted.
+- Submission, confirmation and cancellation events are included in private platform-finance audit history. The read RPC does not return raw actor UUIDs or before/after snapshots.
+- This workflow does not create chart-of-accounts records, periods, opening balances, provider events or journals.
 
 ### Super Admin workspace
 
-- The separate Platform Finance workspace now contains the maker submission form and checker decision panel. The browser calls the existing same-origin, no-store review and settings endpoints with the current Supabase session token; it does not access private tables or invoke finance RPCs directly.
-- Review data enables decision buttons only when the database confirms the viewer is a different Super Admin from the maker and a pending request exists. The browser additionally requires a decision reason. PostgreSQL independently enforces these conditions; the UI is not the security boundary.
-- The server review response exposes the pending request ID and viewer-relative booleans, but does not return raw maker/checker UUIDs. User-supplied reasons and other returned values are rendered using DOM `textContent`.
-- The existing Super Admin authorization path controls when the controller loads the review. The controller attaches form handlers separately but does not issue a pre-authorization review request.
-- Configuration approval is distinct from any future posting activation or provider-ingestion release gate. No posting activation control is present.
+- The Platform Finance panel describes the sole-Super-Admin model explicitly and allows the same administrator to save, inspect, confirm or cancel configuration.
+- Confirm/cancel controls are available only while the current viewer is the original authenticated submitter, a pending snapshot exists, the decision reason is present and the visible form has no unsaved edits.
+- The existing Super Admin session/allowlist check controls when the controller loads review data. The API and PostgreSQL independently re-check the authenticated Super Admin; browser visibility is not the security boundary.
+- The browser uses same-origin no-store endpoints and renders server-returned values through DOM `textContent`.
+- No second Super Admin, independent Platform Finance Approver, church Financial Approver or posting-activation permission is introduced.
 
-### Exact source/test validation — 18 December 2026
+### Revised validation status
 
-**Exact validated source/test head:** `504640f5f5f4ccf27ad2f6c240fc0bb200323ae5`.
+The previous maker/checker-specific CI evidence at source head `504640f5f5f4ccf27ad2f6c240fc0bb200323ae5` validates the old, incompatible multi-admin implementation only. It does **not** validate this correction. The revised PostgreSQL 17 runtime fixture, API tests, UI tests and full repository regression suite must pass on the new exact branch head before any Preview acceptance or Staging rollout can be reconsidered.
 
-- PostgreSQL 17 PR workflow **#178** (run ID `50349020588`) and matching push workflow **#177** (run ID `50349012043`) — **success**. All five migrations applied in order on disposable PostgreSQL 17. The maker/checker rollback-only fixture, including the guard that prevents a checker from replacing another maker's pending request, passed; the existing ledger runtime and two-session posting-concurrency checks passed; the finance static suite reported **58 passed, 0 failed, 0 skipped**.
-- Full repository JavaScript/static PR workflow **#1698** (run ID `50349020503`) — **success**, **472 passed, 0 failed, 0 skipped**. This includes typed submit/approve/reject API tests, maker/checker UI and authorization-loading tests, checker form-lock tests and browser-controller syntax validation.
-- The tests ran only in GitHub Actions and disposable PostgreSQL 17. They do not constitute Vercel Preview deployment or browser acceptance.
-- The `api` tree remains at 12 Vercel function entry points (8 root API files and 4 under `api/platform-finance`); this tranche reuses the existing settings endpoint.
-- The fifth migration has not been applied to shared Staging. Production was not accessed or changed. The separate Staging rollout gate remains **HOLD — preparation only**.
+The change has been made on Draft PR #57 only. It has not been applied to shared Staging or Production. No Vercel Preview deployment or browser acceptance is claimed. The rollout gate remains **HOLD — preparation only**.
