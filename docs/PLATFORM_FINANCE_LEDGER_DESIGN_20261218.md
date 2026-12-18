@@ -82,12 +82,22 @@ For monthly and annual plans, create an auditable recognition schedule tied to t
 - Keep provider status, cash settlement and revenue-recognition consequences distinct.
 - Route post-settlement or post-period-close exceptions to an authorized reviewer. Do not automatically reverse a posted journal without the approved reversal workflow.
 
-### E. Multi-currency
+### E. Multi-currency and approved functional-currency direction
 
-- Retain provider transaction currency, amount, minor-unit exponent, provider settlement currency/amount, exchange-rate source and effective date.
-- Snapshot the platform functional currency and conversion basis on each journal.
-- Apply ISO 4217 precision; never assume every currency has two decimal places.
-- Provide FX gain/loss and period-end valuation treatment only after the platform functional currency and accounting policy are approved.
+**Approved product direction (18 December 2026): UGX is the initial platform functional currency. The ledger must support additional ISO 4217 currencies from its first release.** UGX is the initial configuration, not a hard-coded system limitation and not a reason to discard foreign-currency source values.
+
+- Seed the platform finance settings with functional currency `UGX`. Before the first accounting period is opened or any journal is posted, an authorized setup workflow must be able to confirm the platform legal entity, fiscal calendar and currency configuration.
+- Keep the functional currency as a platform-level setting, separate from church functional currencies and provider settlement currencies. Do not infer the platform currency from a church profile, donation currency, provider account or browser locale.
+- Use the ISO 4217 currency catalogue as the authoritative list of supported codes and minor-unit exponents. The initial UGX setup uses the catalogue's zero-decimal precision. Other enabled currencies must retain their own catalogue-defined precision; do not assume two decimal places or hard-code currency-specific rounding in application code.
+- Store currency codes and amounts explicitly on every monetary source event, journal line, invoice/payment link and settlement. Retain both the original transaction amount/currency and the functional-currency amount/currency. Use exact decimal or integer-minor-unit representations with explicit precision; do not use binary floating-point for posted money.
+- Snapshot the conversion rate, rate direction, source/provider, effective timestamp, rate date and rounding policy used for each conversion. A posted journal must remain reproducible if the currency catalogue, rate source or platform settings change later.
+- For UGX-denominated activity, use a 1:1 conversion to functional currency. For other currencies, require an approved rate for the relevant event/effective date. Missing, stale or ambiguous rates must fail closed into a review queue; never silently substitute 1:1 or the browser's displayed exchange rate.
+- Permit authorized Super Admin finance setup to enable additional currencies and maintain approved rate sources/rates. Every rate edit and currency enable/disable action must be audited. Disabling a currency must not prevent reading, reconciling or reversing historical activity denominated in it.
+- Track provider settlement currency and amount separately from the customer's payment currency. Where the provider converts before payout, retain the provider's gross transaction amount, settlement amount, fees and disclosed conversion details so the clearing and bank reconciliation can explain the difference.
+- Recognize realized FX differences when foreign-currency clearing balances are settled or otherwise derecognized. Provide period-end revaluation for open foreign-currency monetary balances, with approved rates, valuation journals and traceable reversal/recalculation controls.
+- Balance every journal in the platform functional currency while retaining the applicable transaction-currency values on foreign-currency lines. Validate each amount against that currency's ISO 4217 exponent and validate the functional-currency rounding outcome independently.
+- Once the first journal has been posted, changing the platform functional currency must be blocked in ordinary settings. A genuine legal-entity functional-currency change requires a separately approved conversion/opening-balance process with a complete audit trail; it must not rewrite historical journals.
+- Keep currency enablement distinct from provider capability. A currency may exist in the catalogue without being enabled for BelieversMeet, and an enabled currency must not be offered at checkout unless the selected merchant/provider supports collection and settlement for it.
 
 ## 5. Security and control model
 
@@ -110,7 +120,7 @@ For monthly and annual plans, create an auditable recognition schedule tied to t
 5. Provider settlement gross = net payout + withheld fees, by provider, date and currency; partial, duplicate and unmatched settlements enter an exception state.
 6. Annual subscription income follows the approved service-period recognition schedule; monthly recognition is idempotent and period-aware.
 7. Refund, reversal and chargeback events preserve the original journal and create traceable correcting entries.
-8. FX amount precision, functional-currency conversion, rate snapshots and any valuation/reversal tests match the platform's configured currency policy.
+8. UGX is seeded as the initial functional currency; an additional enabled currency can be transacted and reported without changing the functional currency; ISO 4217 zero-, two- and three-decimal precision cases validate correctly; missing/stale rates fail closed; historical rate snapshots remain reproducible; realized and period-end unrealized FX entries balance and reverse correctly.
 9. Direct table access is denied to anon/authenticated; unauthorized users cannot call platform finance RPCs; a non-Super-Admin cannot view platform finance.
 10. Maker-checker, immutable posted journals, period lock/close and audit log controls pass PostgreSQL 17 runtime tests.
 
@@ -118,7 +128,7 @@ For monthly and annual plans, create an auditable recognition schedule tied to t
 
 | Tranche | Deliverable | Gate |
 |---|---|---|
-| 0 | Approve platform functional currency, legal entity, revenue-recognition policy, fee/refund/chargeback treatment and fiscal calendar. | Platform accounting policy owner / accountant review. |
+| 0 | Configure UGX as the initial platform functional currency; confirm the legal entity, enabled ISO 4217 currencies, FX rate governance, revenue-recognition policy, fee/refund/chargeback treatment and fiscal calendar. | Platform accounting policy owner / accountant review; currency and rate settings frozen before the first posted journal. |
 | 1 | Private platform finance schema, chart of accounts, periods, RLS, grants, constraints and audit model. | Disposable PostgreSQL 17 migration, RLS/ACL and negative-access tests. |
 | 2 | Verified payment source-event capture for Pesapal and Flutterwave subscriptions. | Duplicate, mismatch, pending and replay tests. |
 | 3 | Deferred revenue schedule and period-based recognition workflow. | Monthly/annual recognition and close tests. |
