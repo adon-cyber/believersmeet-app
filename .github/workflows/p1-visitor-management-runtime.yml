@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'work/p1-visitor-attendance-*'
+      - 'preview/full-feature-acceptance-*'
   workflow_dispatch:
 
 permissions:
