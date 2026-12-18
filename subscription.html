@@ -367,7 +367,7 @@
                     return;
                 }
                 if (!response.ok || data.success !== true) {
-                    if (data.pending === true || data.terminal === true) {
+                    if (data.pending === true) {
                         localStorage.setItem(storageKey, JSON.stringify({ request_id: requestId, merchant_reference: data.merchant_reference || saved?.merchant_reference || null }));
                     }
                     throw new Error(data.error || 'Unable to prepare your Pesapal subscription invoice.');
@@ -401,6 +401,7 @@
                 body: JSON.stringify({ checkout_request_id: requestId, billing_interval: interval })
             });
             const data = await response.json().catch(() => ({}));
+            if (data.terminal === true) localStorage.removeItem(storageKey);
             if (!response.ok || data.success !== true) throw new Error(data.error || 'Unable to prepare your subscription invoice.');
 
             if (data.already_completed === true) {
