@@ -285,9 +285,13 @@
             return;
         }
 
-        const workerOptions = '<option value="">Choose a follow-up worker</option>' + workers.map(w =>
-            '<option value="' + esc(w.profile_id) + '">' + esc(w.display_name) + ' · ' + esc(w.role) + '</option>'
-        ).join('');
+        const workerOptions = workers.length
+            ? '<option value="">Choose a follow-up worker</option>' + workers.map(w =>
+                '<option value="' + esc(w.profile_id) + '">' + esc(w.display_name) + ' · ' + esc(w.role) + '</option>'
+            ).join('')
+            : '<option value="">No eligible follow-up workers available</option>';
+        const noWorkerHint = workers.length ? '' :
+            '<p class="text-[10px] leading-4 text-amber-800">No eligible follow-up workers are available. A Super Admin must verify an active, email-confirmed member of this approved church. Refresh this page after verification.</p>';
 
         root.innerHTML = '<div class="bm-visitor-table-wrap"><table class="bm-visitor-table">' +
             '<thead><tr><th>Visitor</th><th>Contact</th><th>Visits</th><th>Follow-up assignment</th><th>Member link</th><th>Actions</th></tr></thead><tbody>' +
@@ -302,11 +306,11 @@
                     '<td>' + (phone || email ? phone + email : '<span class="text-slate-400">No contact</span>') + '</td>' +
                     '<td><strong>' + Number(v.visit_count || 0) + '</strong><span class="mt-1 block text-[10px] text-slate-500">Last: ' + esc(dateText(v.last_visit_at, false)) + '</span></td>' +
                     '<td><form class="space-y-2" data-assign-visitor="' + esc(v.visitor_id) + '">' +
-                    '<select class="bm-visitor-input" name="workerId" required>' +
+                    '<select class="bm-visitor-input" name="workerId" required' + (workers.length ? '' : ' disabled') + '>' +
                     workerOptions.replace('value="' + esc(v.assigned_profile_id || '') + '"', 'value="' + esc(v.assigned_profile_id || '') + '" selected') +
                     '</select><input class="bm-visitor-input" name="dueAt" type="datetime-local" aria-label="Follow-up due date">' +
-                    '<button class="bm-visitor-secondary w-full" type="submit">' + (v.assignment_status === 'active' ? 'Reassign / update due date' : 'Assign follow-up') + '</button>' +
-                    currentWorker + '</form></td>' +
+                    '<button class="bm-visitor-secondary w-full" type="submit"' + (workers.length ? '' : ' disabled title="No eligible follow-up workers are available"') + '>' + (v.assignment_status === 'active' ? 'Reassign / update due date' : 'Assign follow-up') + '</button>' +
+                    noWorkerHint + currentWorker + '</form></td>' +
                     '<td>' + (v.linked_profile_id
                         ? '<span class="bm-visitor-pill bg-emerald-50 text-emerald-800">Linked</span><span class="mt-1 block text-[10px] text-slate-600">' + esc(v.linked_profile_name || 'Verified member') + '</span>'
                         : '<details class="min-w-[190px]"><summary class="cursor-pointer text-xs font-bold text-blue-700">Link to verified member</summary>' +
