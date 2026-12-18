@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Church Subscription | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="https://checkout.flutterwave.com/v3.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link rel="stylesheet" href="css/admin-workspace-ui.css?v=20261211-admin-visual-v3">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { background:#f8fafc; font-family:Inter,system-ui,sans-serif; }
+        .bm-sub-card { border:1px solid #e2e8f0; border-radius:1.1rem; background:#fff; box-shadow:0 10px 24px rgba(15,23,42,.05); }
+        .bm-sub-choice { border:1px solid #dbe3ef; border-radius:1rem; background:white; transition:border-color .15s,box-shadow .15s; }
+        .bm-sub-choice:has(input:checked) { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <header class="mb-7 rounded-2xl bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-900 px-6 py-7 text-white shadow-lg sm:px-8">
+            <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-200">BelieversMeet · Church Billing</p>
+            <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Subscription & Billing</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Manage your church plan, renew before expiry, or pay an outstanding subscription invoice securely inside BelieversMeet.</p>
+        </header>
+
+        <div id="subscription-alert" class="hidden mb-5 rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section class="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
+            <div class="bm-sub-card p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Current subscription</p>
+                        <h2 class="mt-1 text-xl font-bold text-slate-900" id="sub-church-name">Loading church…</h2>
+                    </div>
+                    <span id="sub-status" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Checking</span>
+                </div>
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl bg-slate-50 p-4">
+                        <p class="text-xs text-slate-500">Trial ends</p>
+                        <p id="sub-trial-end" class="mt-1 font-semibold text-slate-900">—</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 p-4">
+                        <p class="text-xs text-slate-500">Current period ends</p>
+                        <p id="sub-period-end" class="mt-1 font-semibold text-slate-900">—</p>
+                    </div>
+                </div>
+                <p class="mt-4 text-sm leading-6 text-slate-600">You can pay for a subscription while your trial or current paid period is still active. When an invoice is already awaiting payment, BelieversMeet reuses it instead of creating a duplicate charge.</p>
+            </div>
+
+            <div class="bm-sub-card p-5 sm:p-6">
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Choose a billing term</p>
+                <h2 class="mt-1 text-xl font-bold text-slate-900">Continue your church subscription</h2>
+                <div class="mt-5 space-y-3">
+                    <label class="bm-sub-choice flex cursor-pointer items-start gap-3 p-4">
+                        <input class="mt-1" type="radio" name="billing-interval" value="monthly" checked>
+                        <span class="flex-1">
+                            <span class="block font-bold text-slate-900">Monthly billing</span>
+                            <span class="mt-1 block text-sm text-slate-500">Pay monthly based on the church’s active approved member count.</span>
+                        </span>
+                    </label>
+                    <label class="bm-sub-choice flex cursor-pointer items-start gap-3 p-4">
+                        <input class="mt-1" type="radio" name="billing-interval" value="annual">
+                        <span class="flex-1">
+                            <span class="flex flex-wrap items-center gap-2 font-bold text-slate-900">Annual billing <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">20% discount</span></span>
+                            <span class="mt-1 block text-sm text-slate-500">Pay for twelve months in advance and receive the approved annual discount.</span>
+                        </span>
+                    </label>
+                </div>
+                <div id="invoice-preview" class="mt-4 hidden rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-600">Invoice</span><strong id="invoice-number" class="text-slate-900">—</strong></div>
+                    <div class="mt-2 flex justify-between gap-3 text-sm"><span class="text-slate-600">Member count</span><strong id="invoice-members" class="text-slate-900">—</strong></div>
+                    <div class="mt-2 flex justify-between gap-3 text-sm"><span class="text-slate-600">Billing term</span><strong id="invoice-term" class="text-slate-900">—</strong></div>
+                    <div class="mt-3 flex justify-between gap-3 border-t border-blue-100 pt-3"><span class="font-semibold text-slate-700">Total due</span><strong id="invoice-total" class="text-lg text-blue-900">—</strong></div>
+                </div>
+                <button id="subscribe-button" type="button" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                    <i class="fa-solid fa-lock"></i><span>Continue to secure payment</span>
+                </button>
+                <p class="mt-3 text-center text-xs leading-5 text-slate-500">Payments are processed by Flutterwave and verified by BelieversMeet before subscription access is updated. The platform receives subscription payments; church donations remain separate.</p>
+            </div>
+        </section>
+
+        <section class="mt-5 bm-sub-card p-5 sm:p-6">
+            <h2 class="font-bold text-slate-900">How billing works</h2>
+            <div class="mt-3 grid gap-4 text-sm leading-6 text-slate-600 sm:grid-cols-3">
+                <p><strong class="text-slate-900">1. Create an invoice.</strong><br>BelieversMeet calculates the subscription using the church’s enabled price catalogue and member-count snapshot.</p>
+                <p><strong class="text-slate-900">2. Pay securely.</strong><br>Use the embedded Flutterwave checkout for supported Uganda mobile-money and card payments.</p>
+                <p><strong class="text-slate-900">3. Verify and activate.</strong><br>The invoice and subscription period update only after a verified provider payment is matched to the exact invoice.</p>
+            </div>
+        </section>
+    </main>
+
+<script>
+(() => {
+    const byId = (id) => document.getElementById(id);
+    let currentUser = null;
+    let currentProfile = null;
+    let isSubmitting = false;
+
+    function alertMessage(message, tone = 'info') {
+        const node = byId('subscription-alert');
+        node.className = 'mb-5 rounded-xl border px-4 py-3 text-sm';
+        const classes = {
+            info: 'border-blue-200 bg-blue-50 text-blue-900',
+            success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+            warning: 'border-amber-200 bg-amber-50 text-amber-900',
+            error: 'border-red-200 bg-red-50 text-red-900'
+        };
+        node.classList.add(...(classes[tone] || classes.info).split(' '));
+        node.textContent = message;
+        node.classList.remove('hidden');
+    }
+
+    function money(value, currency) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return '—';
+        try {
+            return new Intl.NumberFormat(undefined, {
+                style: 'currency', currency,
+                maximumFractionDigits: currency === 'UGX' ? 0 : 2
+            }).format(n);
+        } catch { return currency + ' ' + n.toLocaleString(); }
+    }
+
+    function dateText(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'short', day: 'numeric'
+        });
+    }
+
+    async function accessToken() {
+        const { data, error } = await window.sbClient.auth.getSession();
+        if (error || !data?.session?.access_token) throw new Error('Your sign-in session has expired. Sign in again.');
+        return data.session.access_token;
+    }
+
+    async function refreshSubscription() {
+        const { data, error } = await window.sbClient.rpc('get_my_subscription_entitlement');
+        if (error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row) {
+            byId('sub-status').textContent = String(row.subscription_status || 'unknown').replaceAll('_', ' ');
+            byId('sub-trial-end').textContent = dateText(row.trial_ends_at);
+            byId('sub-period-end').textContent = dateText(row.current_period_end);
+        }
+    }
+
+    async function verifyCallback(payment, requestId) {
+        const txRef = String(payment?.tx_ref || '');
+        const transactionId = String(payment?.transaction_id || payment?.id || '');
+        if (!txRef || !transactionId) {
+            alertMessage('Flutterwave has not returned a complete receipt. The payment may still be processing. Do not pay again; check this same subscription attempt with church finance.', 'warning');
+            return;
+        }
+        try {
+            const response = await fetch('/api/flutterwave-verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ tx_ref: txRef, transaction_id: transactionId })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (result.status === 'COMPLETED' && result.verified === true) {
+                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id);
+                alertMessage(result.accounting_capture_pending
+                    ? 'Your subscription payment is verified and saved. Subscription accounting reconciliation is still pending; please do not pay again.'
+                    : 'Subscription payment verified. Your church subscription has been updated successfully.', result.accounting_capture_pending ? 'warning' : 'success');
+                await refreshSubscription();
+            } else if (result.status === 'FAILED') {
+                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id);
+                alertMessage('Flutterwave confirmed that the subscription payment failed. No subscription activation was recorded.', 'error');
+            } else {
+                alertMessage(result.message || 'Subscription payment is pending. Do not pay again. BelieversMeet will update the subscription when Flutterwave confirms the transaction.', 'warning');
+            }
+        } catch {
+            alertMessage('The payment may still be processing. Do not pay again. BelieversMeet will update the subscription after verified confirmation.', 'warning');
+        }
+    }
+
+    async function beginSubscription() {
+        if (isSubmitting) return;
+        const button = byId('subscribe-button');
+        isSubmitting = true;
+        button.disabled = true;
+        button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Preparing invoice…</span>';
+        try {
+            if (typeof window.FlutterwaveCheckout !== 'function') throw new Error('Flutterwave checkout did not load. Refresh this page.');
+            const token = await accessToken();
+            const interval = document.querySelector('input[name="billing-interval"]:checked')?.value || 'monthly';
+            const storageKey = 'bm:subscription-checkout:' + currentProfile.church_id;
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { saved = null; }
+            const requestId = saved?.request_id || crypto.randomUUID();
+
+            const response = await fetch('/api/flutterwave-subscription-checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ checkout_request_id: requestId, billing_interval: interval })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success !== true) throw new Error(data.error || 'Unable to prepare your subscription invoice.');
+
+            if (data.already_completed === true) {
+                localStorage.removeItem(storageKey);
+                alertMessage('This subscription invoice has already been paid. No additional payment is required.', 'success');
+                await refreshSubscription();
+                return;
+            }
+
+            localStorage.setItem(storageKey, JSON.stringify({
+                request_id: requestId,
+                tx_ref: data.tx_ref,
+                invoice_id: data.invoice?.invoice_id || null,
+                created_at: new Date().toISOString()
+            }));
+            byId('invoice-preview').classList.remove('hidden');
+            byId('invoice-number').textContent = data.invoice.invoice_number;
+            byId('invoice-members').textContent = String(data.invoice.member_count);
+            byId('invoice-term').textContent = data.invoice.billing_interval === 'annual' ? 'Annual' : 'Monthly';
+            byId('invoice-total').textContent = money(data.invoice.total_amount, data.invoice.currency);
+
+            let callbackHandled = false;
+            let checkoutModal = null;
+            checkoutModal = window.FlutterwaveCheckout({
+                public_key: data.public_key,
+                tx_ref: data.tx_ref,
+                amount: Number(data.amount),
+                currency: data.currency,
+                payment_options: data.payment_options,
+                payload_hash: data.payload_hash,
+                customer: data.customer,
+                customizations: data.customizations,
+                callback: async (payment) => {
+                    callbackHandled = true;
+                    await verifyCallback(payment, requestId);
+                    checkoutModal?.close();
+                },
+                onclose: (incomplete) => {
+                    if (incomplete === true && callbackHandled === false) {
+                        alertMessage('The payment window closed before a final receipt was received. Your invoice remains pending. Do not pay again; wait for the provider confirmation or contact church finance.', 'warning');
+                    }
+                    isSubmitting = false;
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fa-solid fa-lock"></i><span>Continue to secure payment</span>';
+                }
+            });
+        } catch (error) {
+            alertMessage(error?.message || 'Unable to begin the subscription payment.', 'error');
+        } finally {
+            isSubmitting = false;
+            button.disabled = false;
+            button.innerHTML = '<i class="fa-solid fa-lock"></i><span>Continue to secure payment</span>';
+        }
+    }
+
+    async function init() {
+        let tries = 0;
+        while (!window.sbClient && tries < 20) {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            tries++;
+        }
+        if (!window.sbClient) {
+            alertMessage('BelieversMeet could not connect to Supabase. Refresh the page.', 'error');
+            return;
+        }
+
+        const { data: auth, error: authError } = await window.sbClient.auth.getUser();
+        if (authError || !auth?.user) {
+            window.location.replace('login.html');
+            return;
+        }
+        currentUser = auth.user;
+
+        const { data: profile, error: profileError } = await window.sbClient
+            .from('profiles')
+            .select('id, church_id, full_name, email, phone, role, status, is_blocked')
+            .eq('id', currentUser.id)
+            .maybeSingle();
+
+        if (profileError || !profile || !profile.church_id ||
+            !['church_admin', 'admin'].includes(String(profile.role || '').toLowerCase()) ||
+            String(profile.status || '').toLowerCase() !== 'active' ||
+            profile.is_blocked === true) {
+            alertMessage('Only an active Church Admin can manage the church subscription.', 'error');
+            window.location.replace('feed.html');
+            return;
+        }
+        currentProfile = profile;
+
+        const { data: church } = await window.sbClient
+            .from('churches')
+            .select('name')
+            .eq('id', profile.church_id)
+            .maybeSingle();
+        byId('sub-church-name').textContent = church?.name || 'Your church';
+        await refreshSubscription();
+    }
+
+    byId('subscribe-button').addEventListener('click', beginSubscription);
+    init().catch(error => {
+        console.error('[subscription page] initialization failed:', error);
+        alertMessage('Unable to load subscription details. Refresh the page or contact support.', 'error');
+    });
+})();
+</script>
+</body>
+</html>
