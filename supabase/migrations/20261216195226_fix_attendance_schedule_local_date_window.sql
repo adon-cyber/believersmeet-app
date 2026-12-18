@@ -100,3 +100,5 @@ BEGIN
     RETURN v_total;
 END;
 $function$;
+
+NOTIFY pgrst, 'reload schema';
