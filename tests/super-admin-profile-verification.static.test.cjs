@@ -31,10 +31,15 @@ test('Super Admin user directory shows eligibility and requires method plus reas
     const js = read('js/super-admin.js');
     assert.match(html, /Profile Verification/);
     assert.match(html, /Verification status is separate from email confirmation/);
+    assert.match(html, /Profile Verification Audit History/);
+    assert.match(html, /super-admin-verification-audit-tbody/);
+    assert.match(html, /20261218-profile-verification-v2/);
     assert.match(js, /super_admin_list_profile_verification_users/);
     assert.match(js, /eligible_for_verification/);
     assert.match(js, /verification_block_reason/);
     assert.match(js, /super_admin_set_profile_verification/);
+    assert.match(js, /super_admin_list_profile_verification_audit/);
+    assert.match(js, /loadSuperAdminVerificationAudit/);
     assert.match(js, /verification-reason-/);
     assert.match(js, /verification-type-/);
     assert.match(js, /Do not enter ID numbers, passwords or sensitive personal details/);
