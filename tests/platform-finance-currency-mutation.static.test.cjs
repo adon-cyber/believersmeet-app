@@ -48,7 +48,7 @@ test('isolated PostgreSQL fixture models Supabase auth.uid and canonical Super A
 });
 
 test('HTTP endpoint is typed, fail-closed and calls only the narrow currency RPC', () => {
-    assert.match(endpoint, /authorize\\s*=\\s*authorizePlatformFinanceRequest/);
+    assert.match(endpoint, /authorize\s*=\s*authorizePlatformFinanceRequest/);
     assert.match(endpoint, /req\.method !== 'POST'/);
     assert.match(endpoint, /Cache-Control', 'no-store'/);
     assert.match(endpoint, /platform_finance_set_currency_enabled/);
