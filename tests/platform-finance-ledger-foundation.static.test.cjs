@@ -77,7 +77,7 @@ test('platform finance trigger functions use invoker security and an empty searc
         /CREATE FUNCTION private\.platform_finance_[\s\S]{0,500}?SECURITY DEFINER/i
     );
     assert.match(runtime, /p\.prosecdef IS TRUE/i);
-    assert.match(runtime, /search_path="" /i);
+    assert.match(runtime, /search_path=""/i);
 });
 
 test('currency snapshots and native/functional values have catalogue-driven precision', () => {
