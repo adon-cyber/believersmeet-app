@@ -2,6 +2,9 @@
     "use strict";
 
     let loading = false;
+    let mutating = false;
+    let currentReview = null;
+    let initialized = false;
 
     const getElement = (id) => document.getElementById(id);
 
@@ -37,13 +40,27 @@
         status.dataset.state = state;
     };
 
+    const setFormStatus = (message, state = "info") => {
+        const status = getElement("platform-finance-setup-form-status");
+        if (!status) return;
+        status.textContent = message;
+        status.dataset.state = state;
+    };
+
+    const setApprovalStatus = (message, state = "info") => {
+        const status = getElement("platform-finance-approval-status");
+        if (!status) return;
+        status.textContent = message;
+        status.dataset.state = state;
+    };
+
     const setLoading = (value) => {
         const button = getElement("platform-finance-review-refresh");
         if (!button) return;
-        button.disabled = value;
+        button.disabled = value || mutating;
         button.setAttribute("aria-busy", value ? "true" : "false");
-        button.classList.toggle("opacity-60", value);
-        button.classList.toggle("cursor-not-allowed", value);
+        button.classList.toggle("opacity-60", value || mutating);
+        button.classList.toggle("cursor-not-allowed", value || mutating);
     };
 
     const statusLabel = (value) => ({
@@ -142,21 +159,173 @@
         });
     };
 
+    const getAccessToken = async () => {
+        const client = window.sbClient || window.supabaseClient;
+        if (!client?.auth?.getSession) {
+            throw new Error("The secure sign-in service is unavailable.");
+        }
+
+        const { data, error } = await client.auth.getSession();
+        if (error) throw new Error("The current session could not be verified.");
+
+        const token = data?.session?.access_token;
+        if (typeof token !== "string" || !token.trim()) {
+            throw new Error("A fresh signed-in session is required to manage Platform Finance.");
+        }
+        return token;
+    };
+
+    const requestJson = async (url, options = {}) => {
+        const token = await getAccessToken();
+        const response = await window.fetch(url, {
+            ...options,
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+                Accept: "application/json",
+                Authorization: \`Bearer \${token}\`,
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...(options.headers || {})
+            }
+        });
+
+        let payload;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error("The Platform Finance service returned an unreadable response.");
+        }
+
+        if (!response.ok || payload?.success !== true) {
+            throw new Error(
+                typeof payload?.error === "string"
+                    ? payload.error
+                    : "The Platform Finance request could not be completed."
+            );
+        }
+        return payload;
+    };
+
+    const populateSetupForm = (setup) => {
+        const form = getElement("platform-finance-setup-form");
+        if (!form || form.dataset.dirty === "true") return;
+
+        const entity = getElement("platform-finance-setup-entity-input");
+        const timezone = getElement("platform-finance-setup-timezone-input");
+        const fiscal = getElement("platform-finance-setup-fiscal-month");
+        const fxAge = getElement("platform-finance-setup-fx-age");
+
+        if (entity) entity.value = setup?.legal_entity_name || "";
+        if (timezone) timezone.value = setup?.timezone_name || "";
+        if (fiscal) fiscal.value = setup?.fiscal_year_start_month == null
+            ? ""
+            : String(setup.fiscal_year_start_month);
+        if (fxAge) fxAge.value = setup?.fx_rate_max_age_days == null
+            ? ""
+            : String(setup.fx_rate_max_age_days);
+    };
+
+    const renderSetupFormState = (setup, counts) => {
+        const form = getElement("platform-finance-setup-form");
+        const submit = getElement("platform-finance-setup-submit");
+        if (!form || !submit) return;
+
+        const blocked = setup?.setup_status === "suspended" ||
+            Number(counts?.posted_journal_count || 0) > 0 ||
+            mutating;
+        Array.from(form.elements).forEach((control) => {
+            control.disabled = blocked;
+        });
+        if (blocked) {
+            setFormStatus(
+                setup?.setup_status === "suspended"
+                    ? "Setup is suspended; a separate recovery approval is required."
+                    : "Configuration editing is locked because platform journals have already been posted.",
+                "warning"
+            );
+        }
+        updateDecisionButtons();
+    };
+
+    const renderApprovalSummary = (review) => {
+        const summary = getElement("platform-finance-approval-summary");
+        const approval = review?.setup_approval || {};
+        if (!summary) return;
+        summary.replaceChildren();
+
+        const addLine = (text, className = "") => {
+            const line = document.createElement("p");
+            if (className) line.className = className;
+            line.textContent = text;
+            summary.appendChild(line);
+        };
+
+        const status = String(approval.status || "not_submitted");
+        if (status === "pending") {
+            addLine(
+                approval.revision_no
+                    ? \`Pending independent decision · Revision \${approval.revision_no}\`
+                    : "Pending independent decision",
+                "font-semibold text-slate-900"
+            );
+            addLine(\`Submitted: \${formatDateTime(approval.submitted_at)}\`);
+            addLine(\`Maker's reason: \${approval.change_reason || "Not provided"}\`);
+            addLine(
+                approval.submitted_by_is_viewer === true
+                    ? "You submitted this request. Another Super Admin must review it."
+                    : "This request was submitted by another Super Admin. You may decide it if you are authorized."
+            );
+        } else if (status === "approved") {
+            addLine("Configuration independently approved", "font-semibold text-emerald-800");
+            addLine(\`Approved: \${formatDateTime(approval.approved_at)}\`);
+            addLine(\`Checker's reason: \${approval.approval_reason || "Not provided"}\`);
+            addLine("Journal posting remains disabled.");
+        } else if (status === "rejected") {
+            addLine("Latest configuration was returned for changes", "font-semibold text-amber-900");
+            addLine(\`Returned: \${formatDateTime(approval.rejected_at)}\`);
+            addLine(\`Checker's feedback: \${approval.rejection_reason || "No feedback recorded"}\`);
+            addLine("Update the configuration and submit a new revision.");
+        } else if (status === "superseded") {
+            addLine("The previous request was superseded by a newer configuration.", "font-semibold text-slate-900");
+        } else {
+            addLine("No setup submission is awaiting a decision.", "font-semibold text-slate-900");
+            addLine("Submit the configuration above to create a review request.");
+        }
+    };
+
+    const updateDecisionButtons = () => {
+        const approval = currentReview?.setup_approval || {};
+        const requestId = typeof approval.setup_approval_id === "string" &&
+            approval.setup_approval_id.length > 0;
+        const reason = getElement("platform-finance-approval-decision-reason");
+        const hasReason = Boolean(reason?.value?.trim());
+        const canApprove = approval.approval_action_available === true &&
+            requestId && hasReason && !mutating;
+        const canReject = approval.rejection_action_available === true &&
+            requestId && hasReason && !mutating;
+
+        const approve = getElement("platform-finance-approval-approve");
+        const reject = getElement("platform-finance-approval-reject");
+        if (approve) approve.disabled = !canApprove;
+        if (reject) reject.disabled = !canReject;
+    };
+
     const renderReview = (review) => {
+        currentReview = review;
         const setup = review?.setup || {};
         const currency = review?.functional_currency || {};
         const counts = review?.operational_counts || {};
-        const approval = review?.approval_controls || {};
+        const approvalControls = review?.approval_controls || {};
 
         setText("platform-finance-review-entity", setup.legal_entity_name || "Not configured");
         setText(
             "platform-finance-review-currency",
             currency.currency_code
-                ? `${currency.currency_code} · ${currency.minor_unit_exponent !== null &&
+                ? \`\${currency.currency_code} · \${currency.minor_unit_exponent !== null &&
                   currency.minor_unit_exponent !== undefined &&
                   Number.isInteger(Number(currency.minor_unit_exponent))
-                    ? `${currency.minor_unit_exponent} decimal places`
-                    : "precision unavailable"}`
+                    ? \`\${currency.minor_unit_exponent} decimal places\`
+                    : "precision unavailable"}\`
                 : "Not configured"
         );
         setText("platform-finance-review-timezone", setup.timezone_name || "Not configured");
@@ -165,7 +334,7 @@
             "platform-finance-review-fx-age",
             setup.fx_rate_max_age_days === null || setup.fx_rate_max_age_days === undefined
                 ? "Not configured"
-                : `${setup.fx_rate_max_age_days} days`
+                : \`\${setup.fx_rate_max_age_days} days\`
         );
         setText(
             "platform-finance-review-setup-state",
@@ -181,7 +350,7 @@
 
         setText(
             "platform-finance-review-currencies",
-            `${Number(counts.enabled_currency_count || 0)} / ${Number(counts.provisioned_currency_count || 0)}`
+            \`\${Number(counts.enabled_currency_count || 0)} / \${Number(counts.provisioned_currency_count || 0)}\`
         );
         setText("platform-finance-review-accounts", Number(counts.active_account_count || 0));
         setText("platform-finance-review-periods", Number(counts.open_period_count || 0));
@@ -190,70 +359,229 @@
 
         appendReviewChecks(review?.review_checks);
         appendRecentChanges(review?.recent_setup_changes);
+        populateSetupForm(setup);
+        renderSetupFormState(setup, counts);
+        renderApprovalSummary(review);
+        updateDecisionButtons();
 
-        const approvalMessage = approval.detail ||
-            "This review is read-only. Setup approval and posting activation require separate controls.";
+        const approvalMessage = approvalControls.detail ||
+            "A different Super Admin must review this submission. Approval does not enable posting.";
         setText("platform-finance-review-boundary", approvalMessage);
-        setText("platform-finance-review-updated", `Snapshot generated ${formatDateTime(review?.generated_at)}`);
+        setText("platform-finance-review-updated", \`Snapshot generated \${formatDateTime(review?.generated_at)}\`);
+
+        if (setup?.setup_status === "ready") {
+            setApprovalStatus("Configuration approval is complete. Journal posting is still disabled.", "success");
+        } else if (review?.setup_approval?.status === "pending") {
+            setApprovalStatus(
+                review.setup_approval.submitted_by_is_viewer === true
+                    ? "Waiting for a different Super Admin to review this submission."
+                    : "An independent checker can now approve or return this submission.",
+                "info"
+            );
+        } else if (review?.setup_approval?.status === "rejected") {
+            setApprovalStatus("The configuration was returned. Make the requested changes and submit a new revision.", "warning");
+        } else {
+            setApprovalStatus("Decision controls become available only to a different Super Admin while a request is pending.", "info");
+        }
     };
 
-    window.loadSuperAdminPlatformFinanceReview = async function () {
+    const setMutationState = (value) => {
+        mutating = value;
+        const form = getElement("platform-finance-setup-form");
+        const submit = getElement("platform-finance-setup-submit");
+        if (submit) submit.disabled = value || Boolean(
+            currentReview?.setup?.setup_status === "suspended" ||
+            Number(currentReview?.operational_counts?.posted_journal_count || 0) > 0
+        );
+        const refresh = getElement("platform-finance-review-refresh");
+        if (refresh) refresh.disabled = value || loading;
+        const reason = getElement("platform-finance-approval-decision-reason");
+        if (reason) reason.disabled = value;
+        if (form) {
+            Array.from(form.elements).forEach((control) => {
+                if (value) control.disabled = true;
+            });
+        }
+        updateDecisionButtons();
+    };
+
+    const loadReview = async () => {
         if (loading) return;
         loading = true;
         setLoading(true);
         setStatus("Verifying the signed-in Super Admin session…", "info");
 
         try {
-            const client = window.sbClient || window.supabaseClient;
-            if (!client?.auth?.getSession) {
-                throw new Error("The secure sign-in service is unavailable.");
-            }
-
-            const { data, error } = await client.auth.getSession();
-            if (error) throw new Error("The current session could not be verified.");
-
-            const token = data?.session?.access_token;
-            if (typeof token !== "string" || !token.trim()) {
-                throw new Error("A fresh signed-in session is required to view Platform Finance.");
-            }
-
-            const response = await window.fetch("/api/platform-finance/review", {
-                method: "GET",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    Accept: "application/json"
-                }
+            const payload = await requestJson("/api/platform-finance/review", {
+                method: "GET"
             });
-
-            let payload = null;
-            try {
-                payload = await response.json();
-            } catch {
-                throw new Error("The Platform Finance review service returned an unreadable response.");
-            }
-
-            if (!response.ok || payload?.success !== true) {
-                throw new Error(
-                    typeof payload?.error === "string"
-                        ? payload.error
-                        : "Platform Finance review could not be loaded."
-                );
-            }
-
             if (!payload.review || typeof payload.review !== "object" || Array.isArray(payload.review)) {
                 throw new Error("Platform Finance review returned an invalid snapshot.");
             }
 
             renderReview(payload.review);
-            setStatus("Read-only Platform Finance review loaded successfully.", "success");
+            setStatus("Platform Finance review loaded successfully.", "success");
         } catch (error) {
             console.error("Super Admin Platform Finance review:", error);
             setStatus(error?.message || "Platform Finance review is temporarily unavailable.", "error");
         } finally {
             loading = false;
             setLoading(false);
+            updateDecisionButtons();
         }
     };
+
+    const submitSetup = async (event) => {
+        event.preventDefault();
+        if (mutating) return;
+
+        const entityName = getElement("platform-finance-setup-entity-input")?.value?.trim() || "";
+        const timezoneName = getElement("platform-finance-setup-timezone-input")?.value?.trim() || "";
+        const fiscalValue = getElement("platform-finance-setup-fiscal-month")?.value || "";
+        const fxAgeValue = getElement("platform-finance-setup-fx-age")?.value ?? "";
+        const changeReason = getElement("platform-finance-setup-change-reason")?.value?.trim() || "";
+
+        const fxAge = String(fxAgeValue).trim() === "" ? null : Number(fxAgeValue);
+        const fiscalMonth = Number(fiscalValue);
+
+        if (!entityName || entityName.length > 200 ||
+            !timezoneName || timezoneName.length > 100 ||
+            !Number.isInteger(fiscalMonth) || fiscalMonth < 1 || fiscalMonth > 12 ||
+            (fxAge !== null && (!Number.isInteger(fxAge) || fxAge < 0 || fxAge > 365)) ||
+            !changeReason || changeReason.length > 500) {
+            setFormStatus("Check each required field and provide a reason of up to 500 characters.", "warning");
+            return;
+        }
+
+        setMutationState(true);
+        setFormStatus("Submitting this configuration for independent review…", "info");
+        setStatus("Saving a reasoned setup submission…", "info");
+
+        try {
+            const payload = await requestJson("/api/platform-finance/settings", {
+                method: "POST",
+                body: JSON.stringify({
+                    action: "submit",
+                    legal_entity_name: entityName,
+                    timezone_name: timezoneName,
+                    fiscal_year_start_month: fiscalMonth,
+                    fx_rate_max_age_days: fxAge,
+                    change_reason: changeReason
+                })
+            });
+
+            const form = getElement("platform-finance-setup-form");
+            if (form) {
+                form.dataset.dirty = "false";
+                getElement("platform-finance-setup-change-reason").value = "";
+            }
+            setFormStatus(
+                payload.setup?.approval_status === "pending"
+                    ? "Setup submitted. A different Super Admin must review it."
+                    : "Setup submission was saved.",
+                "success"
+            );
+            setStatus("Setup submission saved. Refreshing the review snapshot…", "success");
+            await loadReview();
+        } catch (error) {
+            console.error("Platform Finance setup submission:", error);
+            setFormStatus(error?.message || "Setup could not be submitted.", "error");
+            setStatus("Platform Finance setup submission failed.", "error");
+        } finally {
+            setMutationState(false);
+            updateDecisionButtons();
+        }
+    };
+
+    const decideSetup = async (action) => {
+        if (mutating || !["approve", "reject"].includes(action)) return;
+
+        const approval = currentReview?.setup_approval || {};
+        const requestId = approval.setup_approval_id;
+        const decisionReason = getElement("platform-finance-approval-decision-reason")?.value?.trim() || "";
+        const available = action === "approve"
+            ? approval.approval_action_available === true
+            : approval.rejection_action_available === true;
+
+        if (!requestId || !available) {
+            setApprovalStatus("Only a different Super Admin can decide a pending setup submission.", "warning");
+            return;
+        }
+        if (!decisionReason || decisionReason.length > 500) {
+            setApprovalStatus("Provide a reason of 1–500 characters before recording this decision.", "warning");
+            return;
+        }
+
+        setMutationState(true);
+        setApprovalStatus(
+            action === "approve" ? "Recording independent configuration approval…" : "Returning the setup for changes…",
+            "info"
+        );
+        setStatus("Recording a maker/checker decision…", "info");
+
+        try {
+            await requestJson("/api/platform-finance/settings", {
+                method: "POST",
+                body: JSON.stringify({
+                    action,
+                    setup_approval_id: requestId,
+                    decision_reason: decisionReason
+                })
+            });
+
+            const reason = getElement("platform-finance-approval-decision-reason");
+            if (reason) reason.value = "";
+            setApprovalStatus(
+                action === "approve"
+                    ? "Configuration approved independently. Journal posting remains disabled."
+                    : "Configuration returned for changes. Posting remains disabled.",
+                action === "approve" ? "success" : "warning"
+            );
+            await loadReview();
+        } catch (error) {
+            console.error("Platform Finance setup decision:", error);
+            setApprovalStatus(error?.message || "The setup decision could not be recorded.", "error");
+            setStatus("Platform Finance decision failed.", "error");
+        } finally {
+            setMutationState(false);
+            updateDecisionButtons();
+        }
+    };
+
+    const initialize = () => {
+        if (initialized) return;
+        initialized = true;
+
+        const form = getElement("platform-finance-setup-form");
+        if (form) {
+            form.addEventListener("input", () => {
+                form.dataset.dirty = "true";
+                updateDecisionButtons();
+            });
+            form.addEventListener("change", () => {
+                form.dataset.dirty = "true";
+                updateDecisionButtons();
+            });
+            form.addEventListener("submit", submitSetup);
+        }
+
+        const decisionReason = getElement("platform-finance-approval-decision-reason");
+        if (decisionReason) decisionReason.addEventListener("input", updateDecisionButtons);
+
+        const approve = getElement("platform-finance-approval-approve");
+        if (approve) approve.addEventListener("click", () => decideSetup("approve"));
+
+        const reject = getElement("platform-finance-approval-reject");
+        if (reject) reject.addEventListener("click", () => decideSetup("reject"));
+
+        loadReview();
+    };
+
+    window.loadSuperAdminPlatformFinanceReview = loadReview;
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initialize, { once: true });
+    } else {
+        initialize();
+    }
 })();
