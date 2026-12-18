@@ -95,6 +95,8 @@ test('PostgreSQL 17 runtime fixture exercises cross-church denial, immutability 
         'consent snapshot mutation',
         'lifecycle event deletion',
         'duplicate active assignment',
+        'Requester profile deletion did not anonymize',
+        'Deleted assignment profiles were not anonymized',
         'FORCE RLS without a policy exposed Benevolence cases',
         'Expected RLS to reject direct insert'
     ]) {
