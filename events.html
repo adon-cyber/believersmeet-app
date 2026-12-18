@@ -2617,7 +2617,11 @@ async function handleAdminRegister(event) {
                 throw new Error('The returned payment URL failed BelieversMeet security validation.');
             }
 
-            window.location.assign(redirect.toString());
+            // Display Pesapal inside BelieversMeet rather than navigating away.
+            const checkoutUrl = new URL('payment-checkout.html', window.location.origin);
+            checkoutUrl.searchParams.set('url', redirect.toString());
+            checkoutUrl.searchParams.set('flow', 'event-ticket');
+            window.location.assign(checkoutUrl.toString());
         } catch (checkoutError) {
             console.error('[event-ticket-checkout-ui] checkout request failed:', checkoutError);
             if (errorBox) {
