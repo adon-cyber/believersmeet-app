@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status (18 December 2026):** The UGX-first platform ledger foundation migration and hardening changes are committed on Draft PR #57. The latest head `46c45e7a43aa906d4f5f1964ae8d3cead208d1d6` passed the isolated PostgreSQL 17 migration/runtime/static workflow (9/9 static tests; rollback-only runtime fixture passed) and the matching PR checks. No shared Staging or Production migration has been applied.
+**Status (18 December 2026):** The UGX-first platform ledger foundation and second integrity-hardening pass are committed on Draft PR #57. Exact head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247` passed the isolated PostgreSQL 17 migration/runtime/concurrency workflow, the finance static suite **10/10**, and the matching repository regression workflow **400/400**. No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -176,3 +176,25 @@ The user generated the canonical migration with `npx --yes supabase@3.6.0 migrat
 Local synchronization was completed successfully in `C:\\Users\\user\\BelieversMeet-platform-finance-ledger-20261218`: `git pull --ff-only` fast-forwarded from `120995e` to `b4d0c25`. The initial committed migration was present locally at 74,216 bytes at that synchronization point. Subsequent lifecycle/FX/account/source-event hardening commits now advance the remote branch through `46c45e7a43aa906d4f5f1964ae8d3cead208d1d6`; pull these latest commits with `git pull --ff-only` before relying on local file size or rerunning local checks. The branch tracks `origin/work/platform-finance-ledger-20261218`. The original zero-byte CLI scaffold was preserved as the untracked file `supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql.generated-empty-backup`; retain it temporarily, do not commit it, and remove it only after the latest hardened migration has been pulled and the user is satisfied that the committed migration is safely synchronized. No unrelated local workspace was modified.
 
 Do not run `db push --remote`, `migration repair --remote` or any Supabase hosted mutation as part of local synchronization. The shared Staging database remains unchanged; its rollout requires separate exact-schema review and explicit approval.
+
+
+## 8. Integrity hardening pass 2 — exact head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247`
+
+The second source-review pass addressed the journal-line ownership, FX recovery, posting concurrency and audit-actor attribution gaps.
+
+- **Journal-line parent identity:** updates cannot change `journal_id`. The PostgreSQL 17 runtime fixture attempts to move a line from a submitted journal to a different draft journal and asserts rejection.
+- **Recoverable FX revision lineage:** revision numbers are allocated monotonically under a transaction-scoped advisory lock for each currency pair/date/rate type. Only one pending replacement may reference an approved rate. An approved rate may be superseded only after its replacement is submitted. If that replacement is rejected, an AFTER trigger restores the prior approved rate in the same transaction. Rejected initial-rate attempts no longer permanently consume the first approved revision path; a later revision can recover.
+- **Posting concurrency:** posting locks referenced accounts, currencies and FX rows in deterministic order, and locks linked source-event evidence before its final verification check. Journal-line authoring also takes shared locks on its account and referenced FX row.
+- **Audit actor context:** audit capture now prefers transaction-local `app.platform_finance_actor_user_id`, falling back to `request.jwt.claim.sub`. The runtime fixture sets the explicit actor context and verifies that the resulting audit row records the expected checker identity. The future server mutation boundary must set this value only after it has authenticated the session and verified the canonical Super Admin authorization.
+- **Two-session PostgreSQL test:** a separate CI script starts two independent `psql` sessions. One session holds an account row lock and deactivates the account; the posting session waits, sees the committed inactive account, and rejects posting. The fixture verifies that the journal remains approved and unposted.
+
+### Exact-head validation evidence
+
+- PostgreSQL 17 PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#53** (run ID `50333228448`) — **success**. The migration applied, the rollback-only runtime fixture passed, the independent two-session posting concurrency test passed, and the platform finance static suite completed **10 passed, 0 failed**.
+- Matching PostgreSQL 17 push workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#52** (run ID `50333223909`) — **success**.
+- Staging JavaScript/syntax PR workflow **#1643** — **success**, **400 passed, 0 failed**.
+- The source-level audit actor test does not constitute acceptance of the future Vercel API authorization boundary. The API must set the actor context in the same database transaction as the mutation after verifying Super Admin authority.
+- No exact-head Preview deployment is claimed. Vercel's branch Ignore Build Step cancels the deployment candidate; browser acceptance remains outstanding.
+- No shared Supabase Staging schema or migration history was changed. Production remains untouched. The preserved zero-byte CLI scaffold backup remains untracked and excluded from the PR.
+
+The local worktree should fast-forward from the updated remote review branch before local acceptance. Retain the generated-empty backup until the latest committed migration and fixtures are synchronized and inspected locally.
