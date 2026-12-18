@@ -109,6 +109,7 @@ async function initSuperAdmin() {
     await loadPlatformAnnouncements();
     await loadPlatformAnnouncementAudit();
     await loadSuperAdminRoleAudit();
+    await loadSuperAdminVerificationAudit();
     await loadSuperAdminModerationAudit();
     await loadSignupAttributionSummary();
 
@@ -562,6 +563,61 @@ async function loadSuperAdminRoleAudit() {
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
     }
 }
+async function loadSuperAdminVerificationAudit() {
+    const tbody = document.getElementById('super-admin-verification-audit-tbody');
+    if (!tbody) return;
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_list_profile_verification_audit',
+            { p_limit: 100 }
+        );
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">No profile verification decisions have been recorded yet.</td></tr>';
+            return;
+        }
+
+        const actionLabels = {
+            verified: 'Profile verified',
+            verification_method_updated: 'Verification method updated',
+            verification_revoked: 'Verification revoked'
+        };
+        const methodLabels = {
+            none: 'Not verified',
+            in_person_identity_check: 'In-person identity check',
+            official_id_sighted: 'Official ID sighted',
+            church_leadership_confirmation: 'Church leadership confirmation',
+            phone_identity_check: 'Phone identity check'
+        };
+
+        tbody.innerHTML = rows.map(row => {
+            const previousMethod = methodLabels[row.previous_verification_type] || row.previous_verification_type || '—';
+            const nextMethod = methodLabels[row.new_verification_type] || row.new_verification_type || '—';
+            const previousState = row.previous_is_verified ? 'Verified' : 'Not verified';
+            const nextState = row.new_is_verified ? 'Verified' : 'Not verified';
+            return `
+                <tr class="align-top hover:bg-slate-50">
+                    <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</td>
+                    <td class="px-4 py-3">
+                        <span class="block text-xs font-bold text-slate-900">${escapeHTML(row.target_name || 'Unknown account')}</span>
+                        <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(row.target_email || '')} · ${escapeHTML(row.church_name || 'Independent / None')}</span>
+                        <span class="mt-1 block text-[10px] text-slate-500">By: ${escapeHTML(row.actor_name || 'Former administrator')}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-700">
+                        <span class="block font-bold text-slate-800">${escapeHTML(actionLabels[row.action] || row.action || 'Verification change')}</span>
+                        <span class="mt-1 block">${escapeHTML(previousState)} · ${escapeHTML(previousMethod)}</span>
+                        <span class="mt-1 block font-semibold text-indigo-700">${escapeHTML(nextState)} · ${escapeHTML(nextMethod)}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs leading-5 text-slate-600">${escapeHTML(row.reason || '—')}</td>
+                </tr>`;
+        }).join('');
+    } catch (error) {
+        console.error('Profile verification audit history could not be loaded:', error);
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load profile verification history.')}</td></tr>`;
+    }
+}
+
 function getViolationStatusPresentation(status) {
     const styles = {
         pending: { label: 'Pending', chip: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' },
