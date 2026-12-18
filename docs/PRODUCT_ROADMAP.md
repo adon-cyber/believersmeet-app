@@ -450,13 +450,12 @@ A feature is **released to Production** only after the controlled release proces
 
 ## 8. Immediate next actions
 1. Build and runtime-test P0.12 platform finance ledger foundation on `work/platform-finance-ledger-20261218`; use the existing ISO catalogue, keep platform FX private and separate from church accounting, and do not mutate shared Staging until separately approved.
-
-8. Finish the identity/email verification hardening for both member and Church Admin registration.
-2. Obtain a fresh Preview for the exact review-branch commit and complete onboarding/browser acceptance.
-3. Complete How It Works and Public Church desktop/mobile acceptance, including the guest and signed-in giving journeys; then finish payment/Pesapal and event/volunteer lifecycle acceptance.
-4. Complete Accounting and Budgeting role, maker-checker and period-end acceptance.
-5. Complete Super Admin, shared navigation, chat media/replies and profile acceptance.
-6. Reconcile Staging migrations and security boundaries; update the release register.
-7. P1 continues on PR #47: exact-head GitHub Actions run #101 passed on `311e6184420d38e6dbf210ea1b660d3a1919e589`, including visitor backend/UI static tests, full Node regression suite and all isolated PostgreSQL 17 runtime fixtures; Staging JavaScript syntax run #1164 also passed. Read-only P1 preflight confirms 105 Staging migration records with no P1 migrations, visitor tables, retention job or visitor intake Edge Function yet deployed; the current Preview is still parent PR #46. Next, complete the full Staging migration dependency reconciliation, backup/restore plan and Finance/visitor/attendance role matrix. Obtain separate Staging approval before applying candidate migrations or deploying the visitor Edge Function. Once backend prerequisites are approved and installed, integrate PR #47 into the approved Preview branch and complete Church Admin, assigned-worker and unassigned-member browser acceptance, timezone boundary tests, actual CSV/audit checks and mobile layout. Keep PR #47 draft; do not change Production, duplicate the Staging attendance schema or bypass Vercel Preview controls.
+2. Finish the identity/email verification hardening for both member and Church Admin registration.
+3. Obtain a fresh Preview for the exact review-branch commit and complete onboarding/browser acceptance.
+4. Complete How It Works and Public Church desktop/mobile acceptance, including the guest and signed-in giving journeys; then finish payment/Pesapal and event/volunteer lifecycle acceptance.
+5. Complete Accounting and Budgeting role, maker-checker and period-end acceptance.
+6. Complete Super Admin, shared navigation, chat media/replies and profile acceptance.
+7. Reconcile Staging migrations and security boundaries; update the release register.
+8. P1 continues on PR #47: exact-head GitHub Actions run #101 passed on `311e6184420d38e6dbf210ea1b660d3a1919e589`, including visitor backend/UI static tests, full Node regression suite and all isolated PostgreSQL 17 runtime fixtures; Staging JavaScript syntax run #1164 also passed. Read-only P1 preflight confirms 105 Staging migration records with no P1 migrations, visitor tables, retention job or visitor intake Edge Function yet deployed; the current Preview is still parent PR #46. Next, complete the full Staging migration dependency reconciliation, backup/restore plan and Finance/visitor/attendance role matrix. Obtain separate Staging approval before applying candidate migrations or deploying the visitor Edge Function. Once backend prerequisites are approved and installed, integrate PR #47 into the approved Preview branch and complete Church Admin, assigned-worker and unassigned-member browser acceptance, timezone boundary tests, actual CSV/audit checks and mobile layout. Keep PR #47 draft; do not change Production, duplicate the Staging attendance schema or bypass Vercel Preview controls.
 
 **Guiding rule:** make the existing BelieversMeet experience trustworthy and connected before making it bigger.
