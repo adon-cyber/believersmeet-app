@@ -101,7 +101,7 @@ Each church that uses Flutterwave must configure its own test merchant credentia
 
 - MCashPay is not yet a live provider adapter; its complete verification/webhook contract is outstanding.
 - The current QR implementation opens a prefilled BelieversMeet Giving page. It is not yet a direct MCash/Flutterwave scan-to-pay request.
-- Platform subscription checkout currently has Flutterwave as the new embedded path; no new Pesapal subscription order flow has been added.
+- Platform subscription checkout currently has Flutterwave as the embedded path. The existing Pesapal Consumer Key/Secret are stored per church and are used by that church's donation checkout; they must not be reused to collect a platform subscription fee because that would route funds to the wrong merchant. There is not yet a platform-owned Pesapal subscription credential/IPN/verification path. To add Pesapal as a second subscription provider, BelieversMeet must configure its own merchant credentials for Preview/Sandbox and a dedicated subscription callback/IPN contract. Until then, the subscription page must not imply that Pesapal is available for platform billing. Existing church donation checkout remains Pesapal-enabled and embedded.
 - Flutterwave and Pesapal browser sandbox flows have not yet been accepted end-to-end. Static source tests do not replace merchant-account tests or browser acceptance.
 - The two candidate SQL migrations remain unapplied. The code must not be treated as Staging-deployed or Production-ready.
 
