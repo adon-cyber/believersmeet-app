@@ -82,13 +82,19 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
 });
 
 
-test('replayed Pesapal callbacks cannot roll a church back to an older paid subscription period', () => {
-  const start = pesapal.indexOf('async function settlePesapalSubscription');
-  const end = pesapal.indexOf('export async function verifyAndApplyPlatformPesapalSubscription');
-  const settlement = pesapal.slice(start, end);
-  assert.ok(settlement.includes('current_period_end.is.null,current_period_end.lte.${invoice.billing_period_end}'));
-  assert.ok(settlement.includes("Date.parse(String(currentSubscription?.current_period_end || ''))"));
-  assert.match(settlement, /A later paid invoice already advanced the subscription/);
+test('replayed provider callbacks cannot roll a church back to an older paid subscription period', () => {
+  const pesapalStart = pesapal.indexOf('async function settlePesapalSubscription');
+  const pesapalEnd = pesapal.indexOf('export async function verifyAndApplyPlatformPesapalSubscription');
+  const pesapalSettlement = pesapal.slice(pesapalStart, pesapalEnd);
+  const flutterwave = read('lib/flutterwave-payment.js');
+  const flutterwaveStart = flutterwave.indexOf('async function settleSubscriptionInvoice');
+  const flutterwaveEnd = flutterwave.indexOf('export async function verifyAndApplyFlutterwaveAttempt');
+  const flutterwaveSettlement = flutterwave.slice(flutterwaveStart, flutterwaveEnd);
+  for (const settlement of [pesapalSettlement, flutterwaveSettlement]) {
+    assert.ok(settlement.includes('current_period_end.is.null,current_period_end.lte.${invoice.billing_period_end}'));
+    assert.ok(settlement.includes("Date.parse(String(currentSubscription?.current_period_end || ''))"));
+    assert.match(settlement, /A later paid invoice already advanced the subscription/);
+  }
 });
 
 test('platform Pesapal IPN setup is Preview-only and Super Admin protected', () => {
