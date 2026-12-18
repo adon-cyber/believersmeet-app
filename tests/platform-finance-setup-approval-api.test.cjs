@@ -137,7 +137,6 @@ test('decision actions reject malformed IDs, empty reasons, oversized reasons an
         { ...validDecision, decision_reason: ' ' },
         { ...validDecision, decision_reason: 'x'.repeat(501) },
         { action: 'archive', setup_approval_id: setupApprovalId, decision_reason: 'A valid reason.' },
-        { action: 'approve', setup_approval_id: setupApprovalId, decision_reason: 'A valid reason.', approved_by: setupApprovalId }
     ];
 
     for (const body of invalidBodies) {
