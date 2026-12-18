@@ -60,7 +60,7 @@ test('security-definer scope checks pin search_path and derive membership from c
         assert.match(candidate, expression, name + ' must be SECURITY DEFINER with an empty search_path');
     }
 
-    assert.match(candidate, /p\.church_id IS DISTINCT FROM NEW\.church_id/);
+    assert.match(candidate, /v_profile_church_id IS DISTINCT FROM NEW\.church_id/);
     assert.match(candidate, /p\.status IS DISTINCT FROM 'active'/);
     assert.match(candidate, /COALESCE\(p\.is_blocked, false\)/);
     assert.match(candidate, /v_church_status IS DISTINCT FROM 'approved'/);
