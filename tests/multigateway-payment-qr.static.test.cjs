@@ -89,7 +89,7 @@ test('church gateway settings authenticate the church owner and encrypt provider
 test('giving exposes only providers that are configured for the approved receiving church', () => {
   const options = read('api/giving-payment-options.js');
   const giving = read('giving.html');
-  assert.match(options, /church\.status !== 'approved'/);
+  assert.match(options, /String\(church\.status \|\| ''\)\.toLowerCase\(\) !== 'approved'/);
   assert.match(options, /providers\.push\('pesapal'\)/);
   assert.match(options, /providers\.push\('flutterwave'\)/);
   assert.match(options, /verification_status === 'verified'/);
@@ -136,6 +136,17 @@ test('MCashPay is fail-closed and is not shown as a live checkout option without
   assert.match(dashboard, /MCashPay remains a future candidate until its full API, payment-verification and webhook contract is confirmed/);
   assert.doesNotMatch(options, /providers\.push\('mcashpay'\)/);
   assert.doesNotMatch(checkout, /provider of \[[^\]]*mcashpay/);
+});
+
+test('Pesapal payment opens inside the BelieversMeet page and returns to its parent window', () => {
+  const checkout = read('api/pesapal-checkout.js');
+  const giving = read('giving.html');
+  assert.match(checkout, /redirect_mode:\s*'PARENT_WINDOW'/);
+  assert.match(giving, /function openPesapalEmbeddedCheckout\(redirectUrl, merchantReference\)/);
+  assert.match(giving, /frame\.src = paymentUrl\.toString\(\)/);
+  assert.match(giving, /data\.redirect_url, data\.merchant_reference/);
+  assert.doesNotMatch(giving, /window\.location\.assign\(data\.redirect_url\)/);
+  assert.match(giving, /GetTransactionStatus|api\/pesapal-verify/);
 });
 
 test('Pesapal checkout and verification source remain present and are not replaced by Flutterwave', () => {
