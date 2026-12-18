@@ -346,8 +346,8 @@ CREATE TABLE private.platform_finance_source_events (
         CHECK (
             transaction_amount > 0
             AND transaction_amount < 100000000000000000000000000
-            AND minor_unit_exponent BETWEEN 0 AND 4
-            AND transaction_amount = pg_catalog.round(transaction_amount, minor_unit_exponent)
+            AND minor_unit_exponent_snapshot BETWEEN 0 AND 4
+            AND transaction_amount = pg_catalog.round(transaction_amount, minor_unit_exponent_snapshot)
         ),
     CONSTRAINT platform_finance_source_events_hash_chk
         CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'),
