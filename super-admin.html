@@ -43,6 +43,9 @@
                         <a href="#super-admin-billing-section" onclick="this.closest('details').open = false">
                             <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Subscriptions &amp; Billing</span>
                         </a>
+                        <a href="#super-admin-platform-finance-section" onclick="this.closest('details').open = false">
+                            <i class="fas fa-scale-balanced" aria-hidden="true"></i><span>Platform Finance</span>
+                        </a>
                         <a href="#super-admin-churches-section" onclick="this.closest('details').open = false">
                             <i class="fas fa-church" aria-hidden="true"></i><span>Church Approvals</span>
                         </a>
@@ -374,6 +377,115 @@
 
             </div>
         </section>
+
+        <!-- Read-only Platform Finance setup review -->
+        <section id="super-admin-platform-finance-section" class="bm-super-admin-panel mb-12 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-col items-start justify-between gap-4 border-b border-slate-200 p-6 sm:flex-row sm:items-center">
+                <div class="min-w-0">
+                    <h3 class="flex items-center gap-2 text-xl font-bold text-slate-900">
+                        <i class="fas fa-scale-balanced text-indigo-600" aria-hidden="true"></i>
+                        Platform Finance Review
+                    </h3>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Review BelieversMeet's platform-owned accounting setup, independent of church accounts and donations.
+                    </p>
+                    <p id="platform-finance-review-status" class="mt-2 text-xs text-slate-500" role="status" aria-live="polite" data-state="info">
+                        Waiting for the secure read-only review…
+                    </p>
+                    <p id="platform-finance-review-updated" class="mt-1 text-xs text-slate-400">
+                        No review snapshot loaded yet.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    id="platform-finance-review-refresh"
+                    onclick="window.loadSuperAdminPlatformFinanceReview()"
+                    class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                    <i class="fas fa-rotate" aria-hidden="true"></i>
+                    Refresh Review
+                </button>
+            </div>
+
+            <div class="space-y-6 p-6">
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="bm-platform-finance-chip" data-state="info">Read-only setup snapshot</span>
+                        <span class="text-sm font-semibold text-blue-950">Approval and posting controls are not available here.</span>
+                    </div>
+                    <p id="platform-finance-review-boundary" class="mt-2 text-sm leading-6 text-blue-900">
+                        This panel cannot approve setup or enable accounting posting. Those actions require separate, independently authorized controls.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Platform accounting activity">
+                    <article class="bm-platform-finance-metric">
+                        <p>Enabled currencies</p>
+                        <strong id="platform-finance-review-currencies">—</strong>
+                        <span>Enabled / provisioned</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Active accounts</p>
+                        <strong id="platform-finance-review-accounts">—</strong>
+                        <span>Platform chart of accounts</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Open periods</p>
+                        <strong id="platform-finance-review-periods">—</strong>
+                        <span>Available accounting periods</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Approved FX rates</p>
+                        <strong id="platform-finance-review-rates">—</strong>
+                        <span>Platform rate records</span>
+                    </article>
+                    <article class="bm-platform-finance-metric">
+                        <p>Posted journals</p>
+                        <strong id="platform-finance-review-journals">—</strong>
+                        <span>Platform books only</span>
+                    </article>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-configuration-heading">
+                        <div class="mb-4 flex items-center justify-between gap-3">
+                            <h4 id="platform-finance-configuration-heading" class="text-base font-bold text-slate-900">Accounting configuration</h4>
+                            <span class="bm-platform-finance-chip" data-state="info">Current snapshot</span>
+                        </div>
+                        <dl class="bm-platform-finance-details">
+                            <div><dt>Legal entity</dt><dd id="platform-finance-review-entity">—</dd></div>
+                            <div><dt>Functional currency</dt><dd id="platform-finance-review-currency">—</dd></div>
+                            <div><dt>Currency validation</dt><dd id="platform-finance-review-currency-validity">—</dd></div>
+                            <div><dt>Timezone</dt><dd id="platform-finance-review-timezone">—</dd></div>
+                            <div><dt>Fiscal year starts</dt><dd id="platform-finance-review-fiscal-year">—</dd></div>
+                            <div><dt>Maximum FX rate age</dt><dd id="platform-finance-review-fx-age">—</dd></div>
+                            <div><dt>Setup state</dt><dd id="platform-finance-review-setup-state">—</dd></div>
+                            <div><dt>Journal posting</dt><dd id="platform-finance-review-posting">—</dd></div>
+                        </dl>
+                    </section>
+
+                    <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-checks-heading">
+                        <div class="mb-4 flex items-center justify-between gap-3">
+                            <h4 id="platform-finance-checks-heading" class="text-base font-bold text-slate-900">Setup review checklist</h4>
+                            <span class="text-xs font-medium text-slate-500">Server-verified checks</span>
+                        </div>
+                        <div id="platform-finance-review-checks" class="space-y-3">
+                            <p class="text-sm text-slate-500">Review checks will appear after the snapshot loads.</p>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="bm-platform-finance-subpanel" aria-labelledby="platform-finance-history-heading">
+                    <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <h4 id="platform-finance-history-heading" class="text-base font-bold text-slate-900">Recent setup changes</h4>
+                        <p class="text-xs text-slate-500">Metadata only · latest ten records</p>
+                    </div>
+                    <div id="platform-finance-review-history" class="space-y-3">
+                        <p class="text-sm text-slate-500">Setup history will appear after the snapshot loads.</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+
         <!-- Church Registrations & Approvals Section -->
         <div id="super-admin-churches-section" class="bm-super-admin-panel bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
             <div class="p-6 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -865,6 +977,7 @@
     <!-- Script Logic -->
     <script src="js/super-admin.js?v=20261213-super-admin-access-state-v1"></script>
     <script src="js/super-admin-billing.js"></script>
-  <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
+    <script src="js/super-admin-platform-finance.js?v=20261218-platform-finance-review-v1"></script>
+    <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
 </body>
 </html>
