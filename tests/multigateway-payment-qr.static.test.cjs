@@ -124,10 +124,11 @@ test('subscription screen presents an in-page Flutterwave checkout and permits a
 
 test('a subscription invoice cannot receive parallel pending provider charges from different request IDs', () => {
   const api = read('api/flutterwave-subscription-checkout.js');
-  const reservationStart = migration.indexOf("IF p_purpose = 'subscription' THEN");
+  const invoiceLookup = migration.indexOf('SELECT i.total_amount, i.currency');
+  const invoiceLock = migration.indexOf('FOR UPDATE', invoiceLookup);
   const pendingGuard = migration.indexOf('This invoice already has a pending payment');
   const paymentInsert = migration.indexOf('INSERT INTO public.church_payments');
-  assert.ok(reservationStart >= 0 && pendingGuard > reservationStart && paymentInsert > pendingGuard);
+  assert.ok(invoiceLookup >= 0 && invoiceLock > invoiceLookup && pendingGuard > invoiceLock && paymentInsert > pendingGuard);
   assert.match(migration, /WHERE cp\.invoice_id = p_invoice_id\s+AND cp\.status = 'pending'/);
   assert.match(migration, /FOR UPDATE/);
   assert.match(api, /message\.includes\('already has a pending payment'\)/);
