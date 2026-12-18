@@ -64,6 +64,7 @@ test('security-definer scope checks pin search_path and derive membership from c
     assert.match(candidate, /p\.status IS DISTINCT FROM 'active'/);
     assert.match(candidate, /COALESCE\(p\.is_blocked, false\)/);
     assert.match(candidate, /v_church_status IS DISTINCT FROM 'approved'/);
+    assert.match(candidate, /An assignment target is immutable; create a new assignment record/);
     assert.match(candidate, /Assignee must be active, unblocked and belong to the case church/);
     assert.match(candidate, /Assigning actor must be active, unblocked and belong to the case church/);
 });
@@ -90,6 +91,12 @@ test('PostgreSQL 17 runtime fixture exercises cross-church denial, immutability 
         'blocked requester',
         'unapproved church',
         'cross-church assignment',
+        'cross-church case detail',
+        'case church transfer',
+        'assignment target mutation',
+        'inactive same-church assignee',
+        'blocked same-church assignee',
+        'inactive assigning actor',
         'foreign-church assignee',
         'foreign-church assigning actor',
         'consent snapshot mutation',
