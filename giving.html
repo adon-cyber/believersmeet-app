@@ -1291,8 +1291,11 @@ if (donorPhoneInput && profile?.phone) {
             data.merchant_reference
         );
 
-        // Redirect to the verified Pesapal-hosted checkout URL.
-        window.location.assign(data.redirect_url);
+        // Keep the donor inside BelieversMeet while Pesapal renders its secure payment form.
+        const checkoutUrl = new URL('payment-checkout.html', window.location.origin);
+        checkoutUrl.searchParams.set('url', data.redirect_url);
+        checkoutUrl.searchParams.set('flow', 'donation');
+        window.location.assign(checkoutUrl.toString());
 
     } catch (error) {
         console.error('Donation checkout error:', error);
