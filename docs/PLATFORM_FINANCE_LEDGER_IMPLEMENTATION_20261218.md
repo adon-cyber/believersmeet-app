@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status (18 December 2026):** The UGX-first platform ledger foundation and second integrity-hardening pass are committed on Draft PR #57. Exact head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247` passed the isolated PostgreSQL 17 migration/runtime/concurrency workflow, the finance static suite **10/10**, and the matching repository regression workflow **400/400**. No shared Staging or Production migration has been applied.
+**Status (18 December 2026):** The UGX-first platform ledger foundation and second integrity-hardening pass are committed on Draft PR #57. Implementation/test head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247` passed the isolated PostgreSQL 17 migration/runtime/concurrency workflow and finance static suite **10/10**. The later PR tip `49676dbbb049b6edb6cb8e6ec92c117a244e394d` (before the final documentation correction) also passed PostgreSQL 17 workflow #56 and repository regression workflow #1644 (**401/401**); only documentation changed after the implementation/test head. No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -147,38 +147,49 @@ Production is expressly out of scope.
 
 ## 7. Validation evidence — 18 December 2026
 
-### Latest hardened implementation/test head
+### Source-tested implementation head
 
-**Exact implementation/test head:** `46c45e7a43aa906d4f5f1964ae8d3cead208d1d6`  
-**Draft PR:** [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
+**Implementation/test head:** `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247`
 
-- GitHub Actions PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#38** (run ID `50315319905`), completed successfully.
-- The exact migration applied to disposable PostgreSQL 17; the rollback-only runtime fixture passed and rolled all synthetic records back.
-- The static platform-finance regression suite completed with **9 passed, 0 failed**.
-- GitHub Actions PR workflow **Staging JavaScript syntax**, run **#1638** (run ID `50315320129`), completed successfully with **400 passed, 0 failed**.
-- The matching push workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#37** (run ID `50315314060`), completed the migration, runtime and static-test steps successfully; the runner was still completing cleanup when checked.
-- Documentation-only commits followed this tested implementation head; the migration, runtime fixture and static test source were not changed by those documentation commits.
-- No Preview deployment for this exact finance branch/head is claimed. The foundation CI uses disposable PostgreSQL and does not require a Vercel deployment.
-- No shared Supabase Staging migration was applied. Production was not touched.
+- PostgreSQL 17 PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#53** (run ID `50333228448`) — **success**. The migration applied to disposable PostgreSQL 17; the rollback-only runtime fixture and two-session posting-concurrency test passed; the finance static suite completed **10 passed, 0 failed**.
+- Matching PostgreSQL 17 push workflow **#52** (run ID `50333223909`) — **success**.
+- Repository JavaScript/syntax PR workflow **#1643** — **success**, **400 passed, 0 failed**.
+- The migration, runtime fixture, concurrency test and finance static test source were not changed by the following documentation-only commits.
 
-The hardened runtime fixture covers initial UGX enablement and disabled ISO currencies; zero/two/three-decimal precision; enabled/disabled currency enforcement; FX direction, approval, freshness, revision lineage and supersession; UGX posting; USD-to-UGX functional conversion; balanced journals; maker-checker separation; immutable submission/approval metadata and descriptions; rejection of invalid approved-to-submitted transitions; parent-journal locking on line deletion; source-event verifier requirements and event transition on posting; period overlap, close-with-unfinished-journals rejection, lifecycle metadata immutability and locking; posted-journal immutability; functional-currency locking; and append-only audit writes.
+### Latest PR-tip validation before this documentation correction
 
-### Earlier baseline evidence
+**PR head at verification:** `49676dbbb049b6edb6cb8e6ec92c117a244e394d`
 
-The initial implementation head `ce9dcdb4c61812e4b415a7c16a5244019768a3b7` also passed PostgreSQL 17 runtime run #9 (`50310509599`) and JavaScript workflow #1625 (`50310509622`, 399 passed). The latest hardened-head results above supersede that baseline for current acceptance.
+- PostgreSQL 17 PR workflow **#56** (run ID `50333540191`) — **success**. The exact branch snapshot applied the migration to disposable PostgreSQL 17, passed the rollback-only runtime fixture, passed the two-session concurrency test and completed the static finance suite.
+- Repository JavaScript/syntax PR workflow **#1644** (run ID `50333540260`) — **success**, **401 passed, 0 failed, 0 skipped**.
+- This PR tip contained documentation-only changes after implementation/test head `e6e6d8f`; application migration and runtime test sources remained unchanged.
+- No exact-head Vercel Preview deployment is claimed. The branch deployment was ignored by the configured Vercel build step, and the Vercel account also reported its daily deployment API limit. Browser acceptance remains outstanding.
 
-These results validate the **schema foundation** in an isolated PostgreSQL 17 fixture. They do not validate actual provider callbacks, production Super Admin authorization through an API, settlement reconciliation, deferred revenue recognition, refunds/chargebacks, browser UI or shared Staging compatibility. Those remain follow-on acceptance gates.
+### Read-only shared Staging compatibility review — 18 December 2026
+
+Project: BelieversMeet-Staging (`namosoubpvwbspuczzqj`).
+
+- The required `public.accounting_currency_catalog` exists. Its primary key is `currency_code`; the required `minor_unit_exponent`, `iso_item_type`, `is_current` and `is_platform_supported` columns have the expected types.
+- Exactly one current, supported UGX currency row exists with `iso_item_type = 'currency'` and exponent `0`. Six sampled additional currencies were present as current, supported currency catalogue entries.
+- None of the nine `private.platform_finance_*` tables or matching private finance functions exists.
+- Migration version `20261218133417` is absent from Staging migration history.
+- The existing `private` schema is owned by `postgres`. The migration explicitly grants `service_role` schema usage and the intended table privileges; it does not rely on current Staging `service_role` schema usage.
+- The migration's object names and canonical catalogue dependency are structurally compatible with the observed Staging schema. This is a read-only compatibility finding, not rollout approval or proof of the future Vercel authorization boundary.
+
+No shared Staging schema, data, privileges, or migration history was changed during this review. Production was not accessed or changed.
+
+These results validate the **schema foundation** in an isolated PostgreSQL 17 fixture and confirm its named dependencies are present in Staging. They do not validate live provider callbacks, the production Super Admin authorization boundary through a Vercel API, settlement reconciliation, deferred revenue recognition, refunds/chargebacks or browser UI. Those remain follow-on acceptance gates.
 
 ## 8. Migration generation and local synchronization
 
 The user generated the canonical migration with `npx --yes supabase@3.6.0 migration new platform_finance_ledger_foundation` in the isolated worktree. The generated filename is `20261218133417_platform_finance_ledger_foundation.sql`; the timestamp was not invented. The completed SQL, static test, preflight fixture, runtime fixture and PostgreSQL 17 workflow are now committed on this branch.
 
-Local synchronization was completed successfully in `C:\\Users\\user\\BelieversMeet-platform-finance-ledger-20261218`: `git pull --ff-only` fast-forwarded from `120995e` to `b4d0c25`. The initial committed migration was present locally at 74,216 bytes at that synchronization point. Subsequent lifecycle/FX/account/source-event hardening commits now advance the remote branch through `46c45e7a43aa906d4f5f1964ae8d3cead208d1d6`; pull these latest commits with `git pull --ff-only` before relying on local file size or rerunning local checks. The branch tracks `origin/work/platform-finance-ledger-20261218`. The original zero-byte CLI scaffold was preserved as the untracked file `supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql.generated-empty-backup`; retain it temporarily, do not commit it, and remove it only after the latest hardened migration has been pulled and the user is satisfied that the committed migration is safely synchronized. No unrelated local workspace was modified.
+Local synchronization was confirmed on 18 December 2026 in the isolated worktree: `git pull --ff-only` fast-forwarded from `b4d0c25` to `49676db` (seven project files changed). The local branch is aligned with `origin/work/platform-finance-ledger-20261218`; `git status --short --branch` showed no modified or staged project files, and `git diff --check` returned no errors. The original zero-byte CLI scaffold remains preserved as the sole untracked file, `supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql.generated-empty-backup`. Keep it temporarily, do not commit it, and remove it only after the latest committed migration and fixtures have been inspected locally and the user is satisfied that synchronization is complete.
 
 Do not run `db push --remote`, `migration repair --remote` or any Supabase hosted mutation as part of local synchronization. The shared Staging database remains unchanged; its rollout requires separate exact-schema review and explicit approval.
 
 
-## 8. Integrity hardening pass 2 — exact head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247`
+## 9. Integrity hardening pass 2 — exact head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247`
 
 The second source-review pass addressed the journal-line ownership, FX recovery, posting concurrency and audit-actor attribution gaps.
 
@@ -197,4 +208,4 @@ The second source-review pass addressed the journal-line ownership, FX recovery,
 - No exact-head Preview deployment is claimed. Vercel's branch Ignore Build Step cancels the deployment candidate; browser acceptance remains outstanding.
 - No shared Supabase Staging schema or migration history was changed. Production remains untouched. The preserved zero-byte CLI scaffold backup remains untracked and excluded from the PR.
 
-The local worktree should fast-forward from the updated remote review branch before local acceptance. Retain the generated-empty backup until the latest committed migration and fixtures are synchronized and inspected locally.
+The local worktree is now synchronized through the documentation tip recorded above. Retain the generated-empty backup until the committed migration and fixtures have been inspected locally and the user confirms it can be removed.
