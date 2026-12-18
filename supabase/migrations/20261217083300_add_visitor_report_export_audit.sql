@@ -92,4 +92,6 @@ GRANT EXECUTE ON FUNCTION public.record_visitor_report_export(text, timestamptz,
 COMMENT ON FUNCTION public.record_visitor_report_export(text, timestamptz, timestamptz, integer) IS
     'Records metadata for an authorised aggregate visitor/follow-up CSV export; no report data or PII is stored.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
