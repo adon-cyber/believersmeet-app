@@ -221,6 +221,16 @@ BEGIN
      FOR UPDATE;
 
     IF FOUND THEN
+        -- A draft can be safely issued here; payment reservation below accepts
+        -- only issued/overdue invoices and the existing invoice trigger snapshots
+        -- the grace/period values when the status changes.
+        IF v_existing.status = 'draft' THEN
+            UPDATE public.church_invoices AS i
+               SET status = 'issued'
+             WHERE i.id = v_existing.id
+             RETURNING i.* INTO v_existing;
+        END IF;
+
         RETURN QUERY
         SELECT v_existing.id, v_existing.invoice_number, v_existing.currency,
                v_existing.billing_interval, v_existing.member_count,
