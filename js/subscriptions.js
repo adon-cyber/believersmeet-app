@@ -1,0 +1,341 @@
+(function () {
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const state = {
+        overview: null,
+        billingInterval: 'monthly',
+        busy: false,
+        pendingInvoiceId: null
+    };
+    const REQUEST_PREFIX = 'bm-subscription-checkout-request:v1:';
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[char]);
+    }
+    function formatMoney(value, currency) {
+        const code = String(currency || 'UGX').toUpperCase();
+        const digits = code === 'UGX' || code === 'TZS' ? 0 : 2;
+        return code + ' ' + new Intl.NumberFormat(undefined, {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits
+        }).format(Number(value || 0));
+    }
+    function formatDate(value, includeTime = false) {
+        if (!value) return 'Not set';
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return 'Not set';
+        return date.toLocaleString(undefined, includeTime
+            ? { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+            : { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function statusClass(status) {
+        const value = String(status || '').toLowerCase();
+        if (['active', 'trial', 'paid', 'completed'].includes(value)) return 'bg-emerald-50 text-emerald-800';
+        if (['issued', 'overdue', 'past_due', 'pending'].includes(value)) return 'bg-amber-50 text-amber-800';
+        if (['failed', 'suspended', 'cancelled', 'refunded', 'review'].includes(value)) return 'bg-rose-50 text-rose-800';
+        if (value === 'exempt') return 'bg-indigo-50 text-indigo-800';
+        return 'bg-slate-100 text-slate-700';
+    }
+    function showMessage(message, type = 'info') {
+        const box = $('subscription-page-message');
+        if (!box) return;
+        box.textContent = message;
+        box.className = 'mb-6 rounded-2xl border px-4 py-3 text-sm ' +
+            (type === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-800'
+                : type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-blue-200 bg-blue-50 text-blue-900');
+        box.classList.remove('hidden');
+    }
+    function clearMessage() {
+        $('subscription-page-message')?.classList.add('hidden');
+    }
+    function calculatePrice(interval = state.billingInterval) {
+        const overview = state.overview;
+        const pricing = overview?.pricing;
+        if (!pricing || pricing.is_enabled !== true) return null;
+        const members = Number(overview.member_count || 0);
+        const included = Number(pricing.included_members || 100);
+        const additional = Math.max(members - included, 0);
+        const months = interval === 'annual' ? 12 : 1;
+        const baseMonthly = Number(pricing.monthly_base_fee || 0);
+        const additionalMonthly = Number(pricing.monthly_additional_member_fee || 0);
+        const subtotal = (baseMonthly + additional * additionalMonthly) * months;
+        const discount = interval === 'annual' ? 0.20 : 0;
+        const currency = String(pricing.currency || 'UGX').toUpperCase();
+        const total = currency === 'UGX'
+            ? Math.round(subtotal * (1 - discount))
+            : Math.round((subtotal * (1 - discount)) * 100) / 100;
+        return {
+            currency, members, included, additional, months,
+            base: baseMonthly * months,
+            additionalAmount: additional * additionalMonthly * months,
+            subtotal, discountPercentage: discount * 100,
+            discountAmount: subtotal * discount,
+            total
+        };
+    }
+    function setBillingInterval(interval) {
+        state.billingInterval = interval === 'annual' ? 'annual' : 'monthly';
+        $('subscription-monthly').setAttribute('aria-pressed', String(state.billingInterval === 'monthly'));
+        $('subscription-annual').setAttribute('aria-pressed', String(state.billingInterval === 'annual'));
+        renderPrice();
+    }
+    function hasOpenInvoice() {
+        const invoices = Array.isArray(state.overview?.invoices) ? state.overview.invoices : [];
+        return invoices.some(invoice => ['issued', 'overdue'].includes(String(invoice.status || '').toLowerCase()));
+    }
+    function renderPrice() {
+        const overview = state.overview;
+        if (!overview) return;
+        const estimate = calculatePrice();
+        const sub = overview.subscription || {};
+        const pricing = overview.pricing || {};
+        const enabled = Boolean(estimate && pricing.is_enabled === true && sub.status !== 'exempt');
+        const openInvoice = hasOpenInvoice();
+        const activeEnd = sub.current_period_end || (sub.status === 'trial' ? sub.trial_ends_at : null);
+        const futureEnd = activeEnd && new Date(activeEnd).getTime() > Date.now();
+        $('subscription-checkout-button').disabled = state.busy || !enabled || openInvoice;
+        $('subscription-checkout-button').innerHTML = state.busy
+            ? '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Preparing checkout…'
+            : openInvoice
+                ? '<i class="fas fa-file-invoice" aria-hidden="true"></i> Pay outstanding invoice below'
+                : '<i class="fas fa-lock" aria-hidden="true"></i> ' + (futureEnd ? 'Renew / Prepay now' : 'Subscribe now');
+
+        if (!estimate) {
+            $('subscription-price-label').textContent = 'Pricing not enabled';
+            $('subscription-price-total').textContent = 'Unavailable';
+            $('subscription-price-period').textContent = '';
+            $('subscription-price-breakdown').textContent = 'BelieversMeet has not enabled online pricing for this church billing currency. Contact support before attempting payment.';
+            $('subscription-annual-savings').classList.add('hidden');
+            return;
+        }
+        $('subscription-price-label').textContent = state.billingInterval === 'annual' ? 'Estimated annual price' : 'Estimated monthly price';
+        $('subscription-price-total').textContent = formatMoney(estimate.total, estimate.currency);
+        $('subscription-price-period').textContent = state.billingInterval === 'annual' ? '/ year' : '/ month';
+        const base = formatMoney(estimate.base, estimate.currency);
+        const extra = formatMoney(estimate.additionalAmount, estimate.currency);
+        $('subscription-price-breakdown').textContent =
+            base + ' base plan (up to ' + estimate.included + ' members) + ' +
+            extra + ' for ' + estimate.additional + ' additional active members' +
+            (state.billingInterval === 'annual' ? ', billed for 12 months.' : '.');
+        if (estimate.discountPercentage > 0) {
+            $('subscription-annual-savings').textContent =
+                'Annual saving: ' + formatMoney(estimate.discountAmount, estimate.currency) + ' (20% discount included).';
+            $('subscription-annual-savings').classList.remove('hidden');
+        } else {
+            $('subscription-annual-savings').classList.add('hidden');
+        }
+        if (openInvoice) {
+            $('subscription-prepay-title').textContent = 'An invoice is already outstanding';
+            $('subscription-prepay-copy').textContent = 'Pay the outstanding invoice in the Invoice History below. BelieversMeet prevents a second invoice from being created for the same church while an invoice remains unpaid.';
+        } else if (futureEnd) {
+            $('subscription-prepay-title').textContent = 'Renew before expiry — keep your current access';
+            $('subscription-prepay-copy').textContent = 'The selected billing period is scheduled after your current ' +
+                (sub.status === 'trial' ? 'trial' : 'subscription') + ' ends on ' + formatDate(activeEnd) +
+                '. A pending or failed payment does not change your current access. The new period is applied only after Pesapal confirms payment.';
+        } else {
+            $('subscription-prepay-title').textContent = 'Start or restore your church subscription';
+            $('subscription-prepay-copy').textContent = 'Your new billing period is calculated by BelieversMeet. Your church subscription is updated only after Pesapal confirms the payment.';
+        }
+    }
+    function renderOverview(overview) {
+        state.overview = overview;
+        const church = overview.church || {};
+        const sub = overview.subscription || {};
+        const currency = String(sub.currency || church.billing_currency || 'UGX').toUpperCase();
+        $('subscription-church-name').textContent = church.name || 'Your church';
+        $('subscription-church-status').textContent = 'Church status: ' + String(church.status || 'unknown').replace(/_/g, ' ');
+        $('subscription-status-badge').textContent = String(sub.status || 'unknown').replace(/_/g, ' ');
+        $('subscription-status-badge').className = 'inline-flex rounded-full px-3 py-1 text-sm font-extrabold ' + statusClass(sub.status);
+        $('subscription-period-hint').textContent = sub.billing_interval
+            ? String(sub.billing_interval).toUpperCase() + ' billing · ' + currency
+            : 'Billing interval not set';
+        $('subscription-current-end').textContent = formatDate(sub.current_period_end || sub.trial_ends_at);
+        $('subscription-next-invoice').textContent = sub.next_invoice_at
+            ? 'Next invoice date: ' + formatDate(sub.next_invoice_at)
+            : (sub.status === 'trial' ? 'Trial ends: ' + formatDate(sub.trial_ends_at) : 'Next invoice date not scheduled');
+        $('subscription-member-count').textContent = new Intl.NumberFormat().format(Number(overview.member_count || 0));
+        $('subscription-member-hint').textContent = 'Included members: ' + Number(sub.included_members || 100);
+        $('subscription-content').classList.remove('hidden');
+        $('subscription-loading').classList.add('hidden');
+        renderInvoices(overview.invoices || []);
+        renderPayments(overview.payments || []);
+        renderPrice();
+    }
+    function renderInvoices(invoices) {
+        const body = $('subscription-invoices-body');
+        if (!Array.isArray(invoices) || !invoices.length) {
+            body.innerHTML = '<tr><td colspan="5" class="px-5 py-9 text-center text-sm text-slate-500">No invoices have been generated for this church yet.</td></tr>';
+            return;
+        }
+        body.innerHTML = invoices.map(invoice => {
+            const status = String(invoice.status || 'unknown').toLowerCase();
+            const payable = ['issued', 'overdue'].includes(status);
+            const period = formatDate(invoice.billing_period_start) + ' – ' + formatDate(invoice.billing_period_end);
+            return '<tr class="align-top hover:bg-slate-50">' +
+                '<td class="px-5 py-4"><span class="block text-sm font-bold text-slate-900">' + escapeHtml(invoice.invoice_number) + '</span>' +
+                    '<span class="mt-1 block text-[10px] text-slate-500">' + escapeHtml(String(invoice.billing_interval || '').toUpperCase()) + ' · ' + Number(invoice.member_count || 0) + ' members</span></td>' +
+                '<td class="px-5 py-4 text-xs text-slate-600">' + escapeHtml(period) + '</td>' +
+                '<td class="px-5 py-4 text-right text-sm font-extrabold text-slate-900">' + escapeHtml(formatMoney(invoice.total_amount, invoice.currency)) +
+                    (Number(invoice.discount_percentage || 0) > 0 ? '<span class="mt-1 block text-[10px] font-semibold text-emerald-700">20% annual discount</span>' : '') + '</td>' +
+                '<td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + statusClass(status) + '">' + escapeHtml(status.replace(/_/g, ' ')) + '</span></td>' +
+                '<td class="px-5 py-4 text-right">' + (payable
+                    ? '<button type="button" data-pay-invoice="' + escapeHtml(invoice.id) + '" class="rounded-lg bg-blue-800 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">Pay invoice</button>'
+                    : '<span class="text-[10px] font-semibold text-slate-400">' + (status === 'paid' ? 'Settled' : '—') + '</span>') + '</td>' +
+                '</tr>';
+        }).join('');
+        body.querySelectorAll('[data-pay-invoice]').forEach(button => {
+            button.addEventListener('click', () => {
+                const invoice = invoices.find(row => row.id === button.dataset.payInvoice);
+                if (invoice) startCheckout(invoice.billing_interval || 'monthly', invoice.id);
+            });
+        });
+    }
+    function renderPayments(payments) {
+        const body = $('subscription-payments-body');
+        if (!Array.isArray(payments) || !payments.length) {
+            body.innerHTML = '<tr><td colspan="4" class="px-5 py-9 text-center text-sm text-slate-500">No subscription payments have been recorded yet.</td></tr>';
+            return;
+        }
+        body.innerHTML = payments.map(payment =>
+            '<tr class="hover:bg-slate-50">' +
+            '<td class="px-5 py-4 text-xs text-slate-600">' + escapeHtml(formatDate(payment.created_at, true)) + '</td>' +
+            '<td class="px-5 py-4 text-xs font-semibold text-slate-700">' + escapeHtml(payment.invoice_number || '—') + '</td>' +
+            '<td class="px-5 py-4 text-right text-sm font-extrabold text-slate-900">' + escapeHtml(formatMoney(payment.amount, payment.currency)) + '</td>' +
+            '<td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + statusClass(payment.status) + '">' + escapeHtml(String(payment.status || '').replace(/_/g, ' ')) + '</span>' +
+                (payment.provider_status ? '<span class="mt-1 block text-[10px] text-slate-500">Pesapal: ' + escapeHtml(payment.provider_status) + '</span>' : '') +
+            '</td></tr>'
+        ).join('');
+    }
+    function uuid() {
+        if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+            const random = Math.random() * 16 | 0;
+            return (char === 'x' ? random : (random & 3 | 8)).toString(16);
+        });
+    }
+    function requestStorageKey(interval, invoiceId) {
+        return REQUEST_PREFIX + (invoiceId || 'new') + ':' + interval;
+    }
+    function getRequestId(key) {
+        try {
+            const existing = sessionStorage.getItem(key);
+            if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+            const next = uuid();
+            sessionStorage.setItem(key, next);
+            return next;
+        } catch {
+            return uuid();
+        }
+    }
+    async function startCheckout(interval, invoiceId = null) {
+        if (state.busy) return;
+        if (!state.overview?.pricing?.is_enabled && !invoiceId) {
+            showMessage('Online subscription pricing is not enabled for your church billing currency yet. Contact BelieversMeet support.', 'error');
+            return;
+        }
+        if (state.overview?.subscription?.status === 'exempt' && !invoiceId) {
+            showMessage('This church has an exempt subscription and does not need to make an online payment.', 'info');
+            return;
+        }
+        clearMessage();
+        state.busy = true;
+        state.pendingInvoiceId = invoiceId;
+        renderPrice();
+        const storageKey = requestStorageKey(interval, invoiceId);
+        try {
+            const { data: sessionData, error: sessionError } = await window.sbClient.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
+            if (sessionError || !accessToken) throw new Error('Your sign-in session has expired. Sign in again.');
+            const response = await fetch('/api/subscription-checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+                body: JSON.stringify({
+                    request_id: getRequestId(storageKey),
+                    billing_interval: interval,
+                    invoice_id: invoiceId
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true) {
+                if (data?.attempt_failed === true) {
+                    try { sessionStorage.removeItem(storageKey); } catch {}
+                }
+                if (data?.pending === true || data?.checkout_submission_started === true) {
+                    showMessage(data.error || 'The Pesapal request may already be in progress. Do not pay again; check Payment History shortly.', 'info');
+                    return;
+                }
+                throw new Error(data?.error || 'Subscription checkout could not be started.');
+            }
+            if (data.already_paid === true) {
+                try { sessionStorage.removeItem(storageKey); } catch {}
+                showMessage(data.message || 'This invoice is already paid.', 'success');
+                await loadOverview();
+                return;
+            }
+            if (typeof data.redirect_url !== 'string' || !data.redirect_url) {
+                throw new Error('Pesapal did not return a payment URL. Check the invoice history before trying again.');
+            }
+            const paymentUrl = new URL(data.redirect_url);
+            if (paymentUrl.protocol !== 'https:' ||
+                !['cybqa.pesapal.com', 'pay.pesapal.com'].includes(paymentUrl.hostname) ||
+                paymentUrl.pathname.replace(/\/+$/, '') !== '/pesapaliframe/PesapalIframe3/Index') {
+                throw new Error('The returned payment URL did not pass BelieversMeet security validation.');
+            }
+            const checkout = new URL('payment-checkout.html', window.location.href);
+            checkout.searchParams.set('url', paymentUrl.toString());
+            checkout.searchParams.set('flow', 'subscription');
+            checkout.searchParams.set('attempt_id', data.attempt_id);
+            window.location.assign(checkout.toString());
+        } catch (error) {
+            showMessage(error?.message || 'Subscription checkout could not be started.', 'error');
+        } finally {
+            state.busy = false;
+            state.pendingInvoiceId = null;
+            renderPrice();
+        }
+    }
+    async function loadOverview() {
+        clearMessage();
+        try {
+            const { data, error } = await window.sbClient.rpc('get_my_church_subscription_overview');
+            if (error) throw error;
+            if (!data || typeof data !== 'object') throw new Error('The subscription service returned an incomplete response.');
+            renderOverview(data);
+        } catch (error) {
+            $('subscription-loading').classList.add('hidden');
+            showMessage(error?.message || 'Could not load your church subscription. Only an approved Church Admin can access this page.', 'error');
+        }
+    }
+    async function loadOverviewWithSession() {
+        if (!window.sbClient) {
+            showMessage('BelieversMeet sign-in could not be initialized.', 'error');
+            $('subscription-loading').classList.add('hidden');
+            return;
+        }
+        const { data, error } = await window.sbClient.auth.getSession();
+        if (error || !data?.session) {
+            window.location.replace('login.html?redirect=subscriptions.html');
+            return;
+        }
+        if (new URLSearchParams(window.location.search).get('payment') === 'completed') {
+            showMessage('Your Pesapal payment was confirmed. Your subscription information has been refreshed below.', 'success');
+            try {
+                Object.keys(sessionStorage).filter(key => key.startsWith(REQUEST_PREFIX)).forEach(key => sessionStorage.removeItem(key));
+            } catch {}
+        }
+        await loadOverview();
+    }
+
+    $('subscription-monthly').addEventListener('click', () => setBillingInterval('monthly'));
+    $('subscription-annual').addEventListener('click', () => setBillingInterval('annual'));
+    $('subscription-checkout-button').addEventListener('click', () => startCheckout(state.billingInterval));
+    $('subscription-refresh').addEventListener('click', loadOverview);
+
+    loadOverviewWithSession();
+})();
