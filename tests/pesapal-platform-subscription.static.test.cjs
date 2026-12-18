@@ -57,6 +57,10 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   const verify = read('api/pesapal-subscription-verify.js');
   const ipn = read('api/pesapal-subscription-ipn.js');
   assert.match(verify, /verifyAndApplyPlatformPesapalSubscription/);
+  assert.match(verify, /getSupabaseUserContext/);
+  assert.match(verify, /Authorization/);
+  assert.match(verify, /profile\.church_id/);
+  assert.match(verify, /attempt\.provider_transaction_id/);
   assert.match(verify, /BM-PES-SUB-/);
   assert.match(ipn, /OrderNotificationType/);
   assert.match(ipn, /IPNCHANGE/);
@@ -95,6 +99,10 @@ test('subscription page offers only configured providers and opens Pesapal in an
   assert.match(page, /api\/subscription-payment-options/);
   assert.match(page, /api\/pesapal-subscription-checkout/);
   assert.match(page, /api\/pesapal-subscription-verify/);
+  assert.match(page, /reconcilePesapalReference/);
+  assert.match(page, /verifySavedPesapalAttempt/);
+  assert.match(page, /order_tracking_id: data\.order_tracking_id/);
+  assert.match(page, /Authorization: 'Bearer ' \+ token/);
   assert.match(page, /pesapal-subscription-frame/);
   assert.match(page, /openPesapalSubscriptionModal/);
   assert.match(page, /payment_review_required/);
