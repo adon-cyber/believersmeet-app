@@ -528,3 +528,6 @@ A feature is **released to Production** only after the controlled release proces
 - A payment cannot be embedded if the attempt is not in the server-confirmed `ready` state, if the attempt belongs to another Church Admin, or if the tracking ID differs. Already-completed attempts are displayed as paid rather than offering a second charge.
 - The Subscriptions & Billing page now explicitly tells active churches that they can pay ahead; the new period is scheduled after the currently paid/trial period so early renewal does not remove current access.
 - Static assertions added for the invoice summary, attempt ownership/tracking verification, in-app iframe path, absence of the external provider tab link and active-term advance-renewal copy. No real Pesapal payment was initiated.
+
+
+- Multi-admin billing handoff hardening: any active, unblocked Church Admin belonging to the same church can resume and verify that church's existing invoice checkout. The original invoice creator is retained for audit/event attribution, but does not own or lock the church's subscription invoice. A different church's Admin remains denied. PostgreSQL 17 runtime fixture includes both same-church handoff and cross-church isolation assertions.
