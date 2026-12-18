@@ -248,3 +248,18 @@ At source head `cd5c84ec55ecdda6f1adccbb586c86093f14d837`:
 - The currency mutation runtime fixture rolled back all synthetic state. It verified the database role grants, non-admin denial, missing-actor denial, JWT-derived audit actor overriding a forged session GUC, typed audit reason, idempotent no-op behavior and rejection of disabling UGX.
 
 No exact-head Vercel Preview deployment or browser acceptance is claimed. Shared Staging remains on HOLD; Production remains out of scope.
+
+
+## 12. Controlled platform accounting setup draft RPC
+
+The next typed mutation is limited to saving initial setup inputs:
+
+- `public.platform_finance_update_setup(text, text, integer, integer, text)` accepts a legal entity name, IANA timezone, fiscal-year start month, optional FX rate maximum age and a mandatory change reason.
+- It requires `auth.uid()` and independently checks `public.is_super_admin()` inside PostgreSQL. The actor ID, role, functional currency, setup status and posting flag are not caller-supplied arguments.
+- The function is `SECURITY DEFINER`, owned by `postgres`, pins an empty `search_path`, and grants EXECUTE only to `authenticated`.
+- It locks the singleton settings row before checking for posted journals. It refuses changes while setup is suspended or after any journal has posted.
+- It sets the transaction-local audit actor and reason from the verified JWT and typed reason, then updates the settings in the same transaction.
+- Every successful non-no-op save is forced to `configuration_review` with `posting_enabled = false`. The RPC cannot approve setup, activate posting or change functional currency. An identical save while already under review is idempotent.
+- The HTTP route is `POST /api/platform-finance/settings`; it calls only the typed RPC through the user's JWT context.
+
+The RPC is a configuration draft/save operation, not approval to enable posting. A separate review/approval operation with independent controls is required before `setup_status = 'ready'` could ever be allowed. The disposable PostgreSQL 17 workflow now applies this migration after the foundation and currency RPC migrations and runs a rollback-only settings runtime fixture. Shared Staging remains on HOLD and Production remains out of scope.
