@@ -94,6 +94,9 @@ test('currency snapshots and native/functional values have catalogue-driven prec
 
 test('FX rates use explicit direction, approval and age checks', () => {
     assert.match(migration, /quote-currency units per one base-currency unit/i);
+    assert.match(migration, /platform_finance_exchange_rate_rejection_recovery_trg/i);
+    assert.match(migration, /next available revision number/i);
+    assert.match(migration, /OLD\.status = 'superseded'[\s\S]*?NEW\.status = 'approved'/i);
     assert.match(migration, /v_rate\.base_currency_code <> NEW\.transaction_currency_code/i);
     assert.match(migration, /v_rate\.quote_currency_code <> v_journal\.functional_currency_code/i);
     assert.match(migration, /journal_date - v_rate\.effective_date > v_max_rate_age/i);
@@ -125,10 +128,19 @@ test('period, FX, account, source-event and journal lifecycle controls remain im
     assert.match(migration, /Platform journal description cannot be modified after submission/i);
     assert.match(migration, /OLD\.status = 'approved' AND NEW\.status IN \('posted','voided'\)/i);
     assert.match(migration, /WHERE j\.journal_id = OLD\.journal_id[\s\S]*?FOR UPDATE/i);
+    assert.match(migration, /NEW\.journal_id IS DISTINCT FROM OLD\.journal_id[\s\S]*?parent journal is immutable/i);
+    assert.match(migration, /ORDER BY a\.account_id[\s\S]*?FOR SHARE OF a/i);
+    assert.match(migration, /ORDER BY c\.currency_code[\s\S]*?FOR SHARE OF c/i);
+    assert.match(migration, /ORDER BY r\.rate_id[\s\S]*?FOR SHARE OF r/i);
+    assert.match(migration, /app\.platform_finance_actor_user_id/i);
     assert.match(runtime, /Expected approved journal description immutability rejection/i);
     assert.match(runtime, /Expected approved-to-submitted transition rejection/i);
     assert.match(runtime, /Expected period close to reject unfinished journals/i);
     assert.match(runtime, /Expected FX revision lineage immutability rejection/i);
+    assert.match(runtime, /Expected journal-line parent identity rejection/i);
+    assert.match(runtime, /Rejecting a replacement FX rate did not restore/i);
+    assert.match(runtime, /Rejected first attempt/i);
+    assert.match(runtime, /explicit server actor context/i);
     assert.match(runtime, /Expected verified source-event actor rejection/i);
 });
 
