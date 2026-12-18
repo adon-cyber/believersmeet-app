@@ -514,8 +514,9 @@ BEGIN
                   AND hold_row.record_class_code = snapshot.record_class_code
                   AND hold_row.released_at IS NULL
            )
-         ORDER BY snapshot.expires_at,
-             CASE snapshot.record_class_code
+         -- Dependency priority precedes wall-clock expiry so a single
+         -- batch cannot select a parent class ahead of its due children.
+         ORDER BY CASE snapshot.record_class_code
                  WHEN 'case_narrative' THEN 1
                  WHEN 'assessment' THEN 2
                  WHEN 'consent_evidence' THEN 3
@@ -525,6 +526,7 @@ BEGIN
                  WHEN 'case_index' THEN 7
                  ELSE 99
              END,
+             snapshot.expires_at,
              snapshot.case_id
          LIMIT v_limit
          FOR UPDATE OF snapshot SKIP LOCKED
