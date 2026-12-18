@@ -86,8 +86,8 @@ test('replayed Pesapal callbacks cannot roll a church back to an older paid subs
   const start = pesapal.indexOf('async function settlePesapalSubscription');
   const end = pesapal.indexOf('export async function verifyAndApplyPlatformPesapalSubscription');
   const settlement = pesapal.slice(start, end);
-  assert.match(settlement, /current_period_end\\.is\\.null,current_period_end\\.lte\\.\\$\\{invoice\\.billing_period_end\\}/);
-  assert.match(settlement, /Date\\.parse\\(currentSubscription\\?\\.current_period_end/);
+  assert.ok(settlement.includes('current_period_end.is.null,current_period_end.lte.${invoice.billing_period_end}'));
+  assert.ok(settlement.includes("Date.parse(String(currentSubscription?.current_period_end || ''))"));
   assert.match(settlement, /A later paid invoice already advanced the subscription/);
 });
 
@@ -117,7 +117,11 @@ test('subscription page offers only configured providers and opens Pesapal in an
   assert.match(page, /pesapal-subscription-frame/);
   assert.match(page, /openPesapalSubscriptionModal/);
   assert.match(page, /payment_review_required/);
-  assert.match(page, /else if \\(result\\.status === 'FAILED'\\) \\{\\s*localStorage\\.removeItem\\('bm:subscription-checkout:' \\+ currentProfile\\.church_id \\+ ':flutterwave'\\)/);
+  const failedFlutterwaveBranch = page.slice(
+    page.indexOf("} else if (result.status === 'FAILED')"),
+    page.indexOf("} else {", page.indexOf("} else if (result.status === 'FAILED')"))
+  );
+  assert.ok(failedFlutterwaveBranch.includes("localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave')"));
   assert.match(page, /Do not pay again/);
 });
 
