@@ -25,6 +25,22 @@ test('Subscription pricing and payment periods are calculated in protected datab
     assert.match(sql, /REVOKE ALL ON TABLE private\.church_subscription_checkout_attempts/);
 });
 
+test('A church-owned subscription checkout can be resumed by another active Church Admin of the same church only', () => {
+    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.get_my_subscription_checkout_attempt');
+    const end = sql.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start, 'checkout attempt RPC must be defined');
+    const reader = sql.slice(start, end);
+    assert.match(reader, /p\.role = 'church_admin'/);
+    assert.match(reader, /p\.status = 'active'/);
+    assert.match(reader, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
+    assert.match(reader, /a\.church_id = v_church_id/);
+    assert.doesNotMatch(reader, /a\.created_by = v_user_id/);
+    const runtime = read('tests/subscription-checkout.runtime.sql');
+    assert.match(runtime, /A second authorised Church Admin must be able to resume the same church checkout/);
+    assert.match(runtime, /A Church Admin from another church must not read this checkout attempt/);
+});
+
 test('Payment submission, callback settlement and idempotency are server controlled', () => {
     const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
     const checkout = read('api/subscription-checkout.js');
