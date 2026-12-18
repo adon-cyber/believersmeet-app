@@ -382,16 +382,31 @@ BEGIN
         RAISE EXCEPTION 'Deleted assignment profiles were not anonymized';
     END IF;
 
+    -- Recreate two disposable active same-church identities after exercising
+    -- profile deletion so the remaining constraint checks have valid actors.
+    INSERT INTO public.profiles (id, church_id, status, is_blocked, role) VALUES
+        ('10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000001', 'active', false, 'member'),
+        ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001', 'active', false, 'member');
+
     -- Database constraints reject unsupported status values and duplicate
     -- active assignments for the same case/assignee.
     BEGIN
         INSERT INTO private.benevolence_cases (church_id, requester_profile_id, category_code, status)
         VALUES ('00000000-0000-0000-0000-000000000001',
-                '10000000-0000-0000-0000-000000000001', 'bad_status', 'paid');
+                '10000000-0000-0000-0000-000000000008', 'bad_status', 'paid');
         RAISE EXCEPTION 'Expected invalid case status to be rejected';
     EXCEPTION WHEN check_violation THEN
         NULL;
     END;
+
+    INSERT INTO private.benevolence_assignments (
+        church_id, case_id, assignee_profile_id, assigned_by_profile_id
+    ) VALUES (
+        '00000000-0000-0000-0000-000000000001',
+        '20000000-0000-0000-0000-000000000001',
+        '10000000-0000-0000-0000-000000000008',
+        '10000000-0000-0000-0000-000000000009'
+    );
 
     BEGIN
         INSERT INTO private.benevolence_assignments (
@@ -399,8 +414,8 @@ BEGIN
         ) VALUES (
             '00000000-0000-0000-0000-000000000001',
             '20000000-0000-0000-0000-000000000001',
-            '10000000-0000-0000-0000-000000000005',
-            '10000000-0000-0000-0000-000000000006'
+            '10000000-0000-0000-0000-000000000008',
+            '10000000-0000-0000-0000-000000000009'
         );
         RAISE EXCEPTION 'Expected duplicate active assignment to be rejected';
     EXCEPTION WHEN unique_violation THEN
@@ -446,7 +461,7 @@ BEGIN
             church_id, requester_profile_id, category_code
         ) VALUES (
             '00000000-0000-0000-0000-000000000001',
-            '10000000-0000-0000-0000-000000000002',
+            '10000000-0000-0000-0000-000000000008',
             'rls_insert'
         );
         RAISE EXCEPTION 'Expected RLS to reject direct insert';
