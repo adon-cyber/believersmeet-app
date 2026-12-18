@@ -182,12 +182,14 @@ INSERT INTO public.churches(id,name,status,billing_currency,country_code,subscri
 INSERT INTO auth.users(id,email,phone,email_confirmed_at) VALUES
 ('20000000-0000-4000-8000-000000000001','admin1@example.test','+256700000001',now()),
 ('20000000-0000-4000-8000-000000000002','admin2@example.test','+256700000002',now()),
-('20000000-0000-4000-8000-000000000003','member@example.test',NULL,now());
+('20000000-0000-4000-8000-000000000003','member@example.test',NULL,now()),
+('20000000-0000-4000-8000-000000000004','admin3@example.test','+256700000004',now());
 
 INSERT INTO public.profiles(id,church_id,role,status,is_blocked,full_name,email,phone) VALUES
 ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','church_admin','active',false,'Church Admin One','admin1@example.test','+256700000001'),
 ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','church_admin','active',false,'Church Admin Two','admin2@example.test','+256700000002'),
-('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','member','active',false,'Ordinary Member','member@example.test',NULL);
+('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','member','active',false,'Ordinary Member','member@example.test',NULL),
+('20000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','church_admin','active',false,'Church Admin Two','admin3@example.test','+256700000004');
 
 INSERT INTO public.church_subscriptions(
     id,church_id,currency,base_fee,included_members,additional_member_fee,
@@ -312,6 +314,8 @@ DECLARE
     v_after_end timestamptz;
     v_amount numeric;
     v_invoice_end timestamptz;
+    v_attempt_view jsonb;
+    v_cross_church_denied boolean := false;
 BEGIN
     SELECT current_period_end INTO v_before_end
       FROM public.church_subscriptions
@@ -340,6 +344,30 @@ BEGIN
     IF v_finalized->>'state' <> 'ready' THEN
         RAISE EXCEPTION 'Expected ready checkout, got %.', v_finalized;
     END IF;
+
+    -- A second active Church Admin of the same church can safely resume
+    -- the church-owned checkout even though the first admin created it.
+    PERFORM set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000004',true);
+    v_attempt_view := public.get_my_subscription_checkout_attempt(v_attempt);
+    IF v_attempt_view->>'attempt_id' <> v_attempt::text
+       OR v_attempt_view->>'merchant_reference' <> v_result->>'merchant_reference'
+       OR v_attempt_view->>'provider_tracking_id' <> 'TRACK-ANNUAL-000001' THEN
+        RAISE EXCEPTION 'A second authorised Church Admin must be able to resume the same church checkout.';
+    END IF;
+
+    -- A Church Admin belonging to another church must not see this invoice.
+    PERFORM set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+    BEGIN
+        PERFORM public.get_my_subscription_checkout_attempt(v_attempt);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_cross_church_denied := true;
+    END;
+    IF NOT v_cross_church_denied THEN
+        RAISE EXCEPTION 'A Church Admin from another church must not read this checkout attempt.';
+    END IF;
+
+    -- Restore the creator context for the rest of this simulated settlement.
+    PERFORM set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 
     v_pending := public.settle_church_subscription_payment(
         (v_result->>'merchant_reference'),
