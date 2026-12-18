@@ -36,3 +36,10 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - This branch is an isolated Preview candidate, not the general Preview alias.
 - No merge to Git staging, Production deployment, Production database change, real payment or real attendee/case writes are authorized by this source integration.
 - P1 Staging dependencies, migration, retention job and visitor Edge Function are now installed and verified. Browser/mobile acceptance remains a release gate. P2 Pastoral Care and P0.11 event-payment Staging rollouts remain separate approvals. The repository still has historical source-only migration files; do not run a broad `supabase db push` before provenance reconciliation.
+
+
+## 18 December 2026 — How It Works and Attendance interface refinement
+
+- The public How It Works guide now includes instructions for Attendance schedules, QR check-in, anonymous visitor counts, consent-based Visitors & Follow-Up, offline first-time manual attendance and server-confirmed reconnection, and assignment-scoped Pastoral Care.
+- Upcoming and Recent Attendance sessions are separated into compact, independently collapsible dropdowns with counts. Both start collapsed; Upcoming is oldest-to-newest and Recent is newest-to-oldest. Selecting a session expands its section. Existing session actions and role checks remain in place.
+- Static acceptance added for feature guidance and session dropdown behavior. Final Preview build and CI checks are the next source-level gates; browser/mobile visual acceptance still needs human testing.
