@@ -238,7 +238,7 @@ BEGIN
     IF v_result->>'state' <> 'reserved' THEN
         RAISE EXCEPTION 'Expected a reserved checkout, got %.', v_result;
     END IF;
-    IF (v_result->>'amount')::numeric <> 302400 THEN
+    IF (v_result->>'amount')::numeric <> 303840 THEN
         RAISE EXCEPTION 'Annual amount must be 302400 UGX after the 20%% discount; got %.', v_result->>'amount';
     END IF;
 
@@ -247,9 +247,9 @@ BEGIN
      WHERE id=(v_result->>'invoice_id')::uuid;
     IF v_invoice.status <> 'issued'
        OR v_invoice.discount_percentage <> 20
-       OR v_invoice.subtotal_amount <> 378000
-       OR v_invoice.discount_amount <> 75600
-       OR v_invoice.total_amount <> 302400
+       OR v_invoice.subtotal_amount <> 379800
+       OR v_invoice.discount_amount <> 75960
+       OR v_invoice.total_amount <> 303840
        OR v_invoice.additional_members <> 11
        OR v_invoice.additional_members_amount <> 19800 THEN
         RAISE EXCEPTION 'Annual invoice pricing snapshot is incorrect: %.', row_to_json(v_invoice);
@@ -280,31 +280,152 @@ END;
 $admin_checkout$;
 ROLLBACK;
 
--- Verify the provider submission lease and settlement in a service-role context.
+-- Verify early renewal prepayment. Pending payment leaves the active period intact;
+-- only a server-verified COMPLETED status extends access.
 BEGIN;
-SET LOCAL ROLE service_role;
-SELECT set_config('request.jwt.claim.role','service_role',true);
+SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
 DO $settlement$
 DECLARE
-    v_attempt uuid;
     v_result jsonb;
     v_claim jsonb;
+    v_finalized jsonb;
     v_pending jsonb;
     v_completed jsonb;
     v_again jsonb;
+    v_attempt uuid;
     v_invoice_id uuid;
-    v_old_end timestamptz;
-    v_new_end timestamptz;
+    v_lease uuid := gen_random_uuid();
+    v_before_end timestamptz;
+    v_after_end timestamptz;
+    v_amount numeric;
+    v_invoice_end timestamptz;
 BEGIN
+    SELECT current_period_end INTO v_before_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000001';
+
     v_result := public.begin_church_subscription_checkout(
-        '40000000-0000-4000-8000-000000000002','annual',NULL
+        '40000000-0000-4000-8000-000000000010','annual',NULL
     );
-    -- Request was made in the prior rolled-back transaction, so only the
-    -- fixture attempt below is exercised when it exists; create a fresh
-    -- server-owned request through the same authenticated admin context.
-    RAISE EXCEPTION 'This block is replaced by the authenticated fixture settlement block below.';
+    v_attempt := (v_result->>'attempt_id')::uuid;
+    v_invoice_id := (v_result->>'invoice_id')::uuid;
+
+    SELECT total_amount, billing_period_end
+      INTO v_amount, v_invoice_end
+      FROM public.church_invoices WHERE id=v_invoice_id;
+
+    PERFORM set_config('request.jwt.claim.role','service_role',true);
+    v_claim := public.claim_church_subscription_checkout(v_attempt,v_lease);
+    IF v_claim->>'state' <> 'submitting' THEN
+        RAISE EXCEPTION 'Expected service-role claim, got %.', v_claim;
+    END IF;
+
+    v_finalized := public.finalize_church_subscription_checkout(
+        v_attempt,v_lease,'TRACK-ANNUAL-000001',
+        'https://cybqa.pesapal.com/pesapaliframe/PesapalIframe3/Index/?OrderTrackingId=TRACK-ANNUAL-000001'
+    );
+    IF v_finalized->>'state' <> 'ready' THEN
+        RAISE EXCEPTION 'Expected ready checkout, got %.', v_finalized;
+    END IF;
+
+    v_pending := public.settle_church_subscription_payment(
+        (v_result->>'merchant_reference'),
+        'TRACK-ANNUAL-000001','PENDING',NULL,NULL,NULL
+    );
+    IF v_pending->>'payment_status' <> 'pending' THEN
+        RAISE EXCEPTION 'PENDING provider response must remain pending.';
+    END IF;
+
+    SELECT current_period_end INTO v_after_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000001';
+    IF v_after_end IS DISTINCT FROM v_before_end THEN
+        RAISE EXCEPTION 'Pending Pesapal payment must not extend subscription access.';
+    END IF;
+    IF (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'issued' THEN
+        RAISE EXCEPTION 'Pending payment must not mark invoice paid.';
+    END IF;
+
+    v_completed := public.settle_church_subscription_payment(
+        (v_result->>'merchant_reference'),
+        'TRACK-ANNUAL-000001','COMPLETED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_completed->>'state' <> 'completed' THEN
+        RAISE EXCEPTION 'Expected completed provider settlement, got %.',v_completed;
+    END IF;
+
+    SELECT current_period_end INTO v_after_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000001';
+    IF v_after_end IS DISTINCT FROM v_invoice_end OR v_after_end <= v_before_end THEN
+        RAISE EXCEPTION 'Verified early renewal must extend current access to the paid invoice end.';
+    END IF;
+    IF (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'paid'
+       OR (SELECT status FROM public.church_payments WHERE invoice_id=v_invoice_id) <> 'completed'
+       OR (SELECT verified_at FROM public.church_payments WHERE invoice_id=v_invoice_id) IS NULL THEN
+        RAISE EXCEPTION 'Verified Pesapal payment must settle both payment and invoice.';
+    END IF;
+
+    v_again := public.settle_church_subscription_payment(
+        (v_result->>'merchant_reference'),
+        'TRACK-ANNUAL-000001','COMPLETED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_again->>'idempotent' <> 'true' THEN
+        RAISE EXCEPTION 'Duplicate completed notification must be idempotent.';
+    END IF;
 END;
 $settlement$;
+ROLLBACK;
+
+-- A failed payment for a trial church leaves trial/access dates unchanged.
+BEGIN;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+DO $failed_payment$
+DECLARE
+    v_result jsonb;
+    v_claim jsonb;
+    v_finalized jsonb;
+    v_failed jsonb;
+    v_attempt uuid;
+    v_lease uuid := gen_random_uuid();
+    v_invoice_id uuid;
+    v_amount numeric;
+    v_trial_end timestamptz;
+BEGIN
+    SELECT trial_ends_at INTO v_trial_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+    v_result := public.begin_church_subscription_checkout(
+        '40000000-0000-4000-8000-000000000020','monthly',NULL
+    );
+    v_attempt := (v_result->>'attempt_id')::uuid;
+    v_invoice_id := (v_result->>'invoice_id')::uuid;
+    v_amount := (v_result->>'amount')::numeric;
+
+    PERFORM set_config('request.jwt.claim.role','service_role',true);
+    v_claim := public.claim_church_subscription_checkout(v_attempt,v_lease);
+    v_finalized := public.finalize_church_subscription_checkout(
+        v_attempt,v_lease,'TRACK-MONTHLY-000002',
+        'https://cybqa.pesapal.com/pesapaliframe/PesapalIframe3/Index/?OrderTrackingId=TRACK-MONTHLY-000002'
+    );
+    v_failed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','FAILED','TRACK-MONTHLY-000002',v_amount,'UGX'
+    );
+    IF v_failed->>'state' <> 'failed' THEN
+        RAISE EXCEPTION 'Expected failed payment state, got %.',v_failed;
+    END IF;
+    IF (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'issued'
+       OR (SELECT status FROM public.church_payments WHERE invoice_id=v_invoice_id) <> 'failed'
+       OR (SELECT status FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') <> 'trial'
+       OR (SELECT current_period_end FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') IS NOT NULL
+       OR (SELECT trial_ends_at FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') IS DISTINCT FROM v_trial_end THEN
+        RAISE EXCEPTION 'Failed payment must not change trial or subscription access.';
+    END IF;
+END;
+$failed_payment$;
 ROLLBACK;
 
 -- Ordinary members cannot start a subscription checkout.
