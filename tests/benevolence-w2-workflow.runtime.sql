@@ -62,7 +62,14 @@ INSERT INTO public.profiles (id, church_id, status, is_blocked, role, display_na
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 DO $disabled_intake$
+DECLARE
+    v_access record;
 BEGIN
+    SELECT * INTO v_access FROM public.benevolence_get_my_access();
+    IF v_access.member_eligible IS NOT TRUE OR v_access.intake_enabled IS NOT FALSE
+       OR v_access.can_manage_appointments IS NOT FALSE THEN
+        RAISE EXCEPTION 'Access projection did not keep intake disabled before church settings exist';
+    END IF;
     BEGIN
         PERFORM * FROM public.benevolence_submit_request('food_household', 'Synthetic request only.', 'test-v1');
         RAISE EXCEPTION 'Expected intake to fail closed when settings are absent';
@@ -108,6 +115,14 @@ BEGIN
         RAISE EXCEPTION 'Member receipt did not return only the member own case';
     END IF;
 
+    PERFORM 1 FROM public.benevolence_get_my_access() AS access_row
+     WHERE access_row.member_eligible IS TRUE
+       AND access_row.intake_enabled IS TRUE
+       AND access_row.can_manage_appointments IS FALSE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Eligible member did not receive the enabled intake access projection';
+    END IF;
+
     BEGIN
         PERFORM * FROM public.benevolence_submit_request('free_text_other', 'Not an approved category.', 'test-v1');
         RAISE EXCEPTION 'Expected unsupported category to be rejected';
@@ -150,6 +165,23 @@ SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-00000
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000004', 'assessor', 'initial_appointment');
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000005', 'assessor', 'initial_appointment');
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000001', 'assessor', 'conflict_test');
+DO $admin_roster$
+DECLARE
+    v_members integer;
+    v_appointments integer;
+    v_access record;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_members
+      FROM public.benevolence_admin_list_eligible_members();
+    SELECT pg_catalog.count(*) INTO v_appointments
+      FROM public.benevolence_admin_list_appointments();
+    SELECT * INTO v_access FROM public.benevolence_get_my_access();
+    IF v_members <> 6 OR v_appointments <> 4
+       OR v_access.can_manage_appointments IS NOT TRUE THEN
+        RAISE EXCEPTION 'Church Admin appointment projections returned unexpected scope';
+    END IF;
+END;
+$admin_roster$;
 RESET ROLE;
 
 -- Coordinator can see queue metadata and the appointed assessor roster, not narrative.
@@ -160,6 +192,10 @@ DECLARE
     v_count integer;
     v_assessors integer;
 BEGIN
+    PERFORM 1 FROM public.benevolence_get_my_access() AS access_row
+     WHERE access_row.can_coordinate IS TRUE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Coordinator access projection did not grant its appointed capability'; END IF;
+
     SELECT pg_catalog.count(*) INTO v_count FROM public.benevolence_coordinator_list_queue(50);
     IF v_count <> 1 THEN RAISE EXCEPTION 'Coordinator queue did not return the expected metadata row'; END IF;
 
@@ -206,6 +242,14 @@ BEGIN
       );
     IF v_summary <> 'Synthetic member request.' THEN
         RAISE EXCEPTION 'Assigned assessor did not receive the private case summary';
+    END IF;
+
+    PERFORM 1 FROM public.benevolence_assessor_list_my_assignments() AS assignment_row
+     WHERE assignment_row.case_id = pg_catalog.current_setting('test.member_case_id')::uuid
+       AND assignment_row.has_open_information_request IS FALSE
+       AND assignment_row.assessment_submitted IS FALSE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Assessor assignment list did not return the current assignment with safe status flags';
     END IF;
 
     PERFORM public.benevolence_assessor_request_information(

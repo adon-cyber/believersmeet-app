@@ -59,6 +59,11 @@ test('W2 uses a separate church-scoped capability appointment model', () => {
 
 test('member intake derives its member/church identity and validates category and notice version', () => {
     assert.match(candidate, /public\.benevolence_submit_request/i);
+    assert.match(candidate, /public\.benevolence_get_my_access/i);
+    assert.match(candidate, /public\.benevolence_admin_list_eligible_members/i);
+    assert.match(candidate, /public\.benevolence_admin_list_appointments/i);
+    assert.match(candidate, /public\.benevolence_assessor_list_my_assignments/i);
+    assert.match(candidate, /open_information_request_id uuid/i);
     assert.match(candidate, /v_actor_id uuid := auth\.uid\(\)/i);
     assert.match(candidate, /SELECT p\.church_id INTO v_church_id/i);
     assert.match(candidate, /p_notice_version <> v_settings\.notice_version/i);
@@ -103,6 +108,9 @@ test('assessment is non-binding and W2 defines no approvals or financial executi
 
 test('public RPCs pin search_path and grant execution only to authenticated', () => {
     const functions = [
+        'benevolence_get_my_access',
+        'benevolence_admin_list_eligible_members',
+        'benevolence_admin_list_appointments',
         'benevolence_admin_grant_appointment',
         'benevolence_admin_revoke_appointment',
         'benevolence_coordinator_list_assessors',
@@ -110,6 +118,7 @@ test('public RPCs pin search_path and grant execution only to authenticated', ()
         'benevolence_get_my_requests',
         'benevolence_coordinator_list_queue',
         'benevolence_coordinator_assign_assessor',
+        'benevolence_assessor_list_my_assignments',
         'benevolence_assessor_get_assigned_case',
         'benevolence_assessor_submit_assessment',
         'benevolence_assessor_request_information',

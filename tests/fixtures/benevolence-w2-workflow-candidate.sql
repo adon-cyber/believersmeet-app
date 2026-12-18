@@ -667,6 +667,77 @@ BEGIN
 END;
 $function$;
 
+-- The browser receives only this caller's eligibility, feature gates and
+-- explicit capabilities. It never reads appointment/settings tables directly.
+CREATE FUNCTION public.benevolence_get_my_access()
+RETURNS TABLE(
+    member_eligible boolean,
+    intake_enabled boolean,
+    can_manage_appointments boolean,
+    can_coordinate boolean,
+    can_assess boolean,
+    notice_version text,
+    notice_text_snapshot text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+    v_is_church_admin boolean := false;
+    v_settings private.benevolence_church_settings%ROWTYPE;
+    v_intake_ready boolean := false;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id, (p.role = 'church_admin')
+      INTO v_church_id, v_is_church_admin
+      FROM public.profiles AS p
+      JOIN public.churches AS c ON c.id = p.church_id
+     WHERE p.id = v_actor_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+       AND c.status = 'approved';
+
+    IF v_church_id IS NULL THEN
+        RETURN QUERY SELECT false, false, false, false, false, NULL::text, NULL::text;
+        RETURN;
+    END IF;
+
+    SELECT * INTO v_settings
+      FROM private.benevolence_church_settings AS s
+     WHERE s.church_id = v_church_id;
+
+    v_intake_ready := FOUND
+       AND v_settings.intake_enabled IS TRUE
+       AND v_settings.feature_policy_approved_at IS NOT NULL
+       AND v_settings.local_legal_reviewed_at IS NOT NULL
+       AND v_settings.church_controller_approved_at IS NOT NULL
+       AND v_settings.notice_code IS NOT NULL
+       AND v_settings.notice_version IS NOT NULL
+       AND v_settings.notice_text_snapshot IS NOT NULL
+       AND v_settings.purpose_code IS NOT NULL
+       AND v_settings.retention_policy_version IS NOT NULL
+       AND v_settings.retention_policy_approved_at IS NOT NULL
+       AND v_settings.retention_worker_heartbeat_at IS NOT NULL
+       AND v_settings.retention_worker_heartbeat_at >=
+           (pg_catalog.clock_timestamp() - interval '24 hours');
+
+    RETURN QUERY SELECT
+        true,
+        v_intake_ready,
+        COALESCE(v_is_church_admin, false),
+        private.benevolence_actor_has_appointment(v_church_id, 'coordinator'),
+        private.benevolence_actor_has_appointment(v_church_id, 'assessor'),
+        CASE WHEN v_intake_ready THEN v_settings.notice_version ELSE NULL END,
+        CASE WHEN v_intake_ready THEN v_settings.notice_text_snapshot ELSE NULL END;
+END;
+$function$;
+
 -- Member receipt is a deliberately narrow projection. It never returns the
 -- request narrative, assignment, staff identity, assessment or internal notes.
 CREATE FUNCTION public.benevolence_get_my_requests()
@@ -676,6 +747,7 @@ RETURNS TABLE(
     case_status text,
     submitted_at timestamptz,
     updated_at timestamptz,
+    open_information_request_id uuid,
     open_information_request_code text
 )
 LANGUAGE plpgsql
@@ -705,10 +777,10 @@ BEGIN
 
     RETURN QUERY
     SELECT c.id, c.category_code, c.status, c.submitted_at, c.updated_at,
-           ir.request_code
+           ir.id, ir.request_code
       FROM private.benevolence_cases AS c
       LEFT JOIN LATERAL (
-          SELECT r.request_code
+          SELECT r.id, r.request_code
             FROM private.benevolence_information_requests AS r
            WHERE r.church_id = c.church_id
              AND r.case_id = c.id
@@ -719,6 +791,101 @@ BEGIN
      WHERE c.church_id = v_church_id
        AND c.requester_profile_id = v_actor_id
      ORDER BY c.submitted_at DESC;
+END;
+$function$;
+
+-- Church Admin manages only Benevolence appointment metadata, never case details.
+CREATE FUNCTION public.benevolence_admin_list_eligible_members()
+RETURNS TABLE(profile_id uuid, display_name text)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles AS p
+      JOIN public.churches AS c ON c.id = p.church_id
+     WHERE p.id = v_actor_id
+       AND p.role = 'church_admin'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+       AND c.status = 'approved';
+
+    IF v_church_id IS NULL THEN
+        RAISE EXCEPTION 'An active Church Admin of an approved church is required'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                    NULLIF(pg_catalog.btrim(p.full_name), ''),
+                    'Church member')
+      FROM public.profiles AS p
+     WHERE p.church_id = v_church_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+     ORDER BY 2, p.id;
+END;
+$function$;
+
+CREATE FUNCTION public.benevolence_admin_list_appointments()
+RETURNS TABLE(
+    appointment_id uuid,
+    profile_id uuid,
+    display_name text,
+    capability_code text,
+    appointment_status text,
+    granted_at timestamptz,
+    revoked_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles AS p
+      JOIN public.churches AS c ON c.id = p.church_id
+     WHERE p.id = v_actor_id
+       AND p.role = 'church_admin'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+       AND c.status = 'approved';
+
+    IF v_church_id IS NULL THEN
+        RAISE EXCEPTION 'An active Church Admin of an approved church is required'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT a.id,
+           a.profile_id,
+           COALESCE(NULLIF(pg_catalog.btrim(p.display_name), ''),
+                    NULLIF(pg_catalog.btrim(p.full_name), ''),
+                    'Former member'),
+           a.capability_code,
+           a.appointment_status,
+           a.granted_at,
+           a.revoked_at
+      FROM private.benevolence_staff_appointments AS a
+      LEFT JOIN public.profiles AS p ON p.id = a.profile_id
+     WHERE a.church_id = v_church_id
+     ORDER BY a.granted_at DESC, a.id;
 END;
 $function$;
 
@@ -885,6 +1052,68 @@ BEGIN
     ) VALUES (v_church_id, p_case_id, v_actor_id, 'assignment_created', p_reason_code);
 
     RETURN v_assignment_id;
+END;
+$function$;
+
+CREATE FUNCTION public.benevolence_assessor_list_my_assignments()
+RETURNS TABLE(
+    case_id uuid,
+    category_code text,
+    case_status text,
+    submitted_at timestamptz,
+    has_open_information_request boolean,
+    assessment_submitted boolean
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_actor_id uuid := auth.uid();
+    v_church_id uuid;
+BEGIN
+    IF v_actor_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles AS p
+      JOIN public.churches AS c ON c.id = p.church_id
+     WHERE p.id = v_actor_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE
+       AND c.status = 'approved';
+
+    IF v_church_id IS NULL
+       OR NOT private.benevolence_actor_has_appointment(v_church_id, 'assessor') THEN
+        RAISE EXCEPTION 'An active Assessor appointment is required'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT c.id, c.category_code, c.status, c.submitted_at,
+           EXISTS (
+               SELECT 1 FROM private.benevolence_information_requests AS request_row
+                WHERE request_row.church_id = c.church_id
+                  AND request_row.case_id = c.id
+                  AND request_row.request_status = 'open'
+           ),
+           EXISTS (
+               SELECT 1 FROM private.benevolence_assessments AS assessment_row
+                WHERE assessment_row.church_id = c.church_id
+                  AND assessment_row.case_id = c.id
+                  AND assessment_row.assignment_id = a.id
+           )
+      FROM private.benevolence_cases AS c
+      JOIN private.benevolence_assignments AS a
+        ON a.church_id = c.church_id
+       AND a.case_id = c.id
+       AND a.assignee_profile_id = v_actor_id
+       AND a.assignment_status = 'active'
+     WHERE c.church_id = v_church_id
+       AND c.requester_profile_id IS DISTINCT FROM v_actor_id
+       AND c.status IN ('assessment', 'more_information')
+     ORDER BY c.submitted_at ASC;
 END;
 $function$;
 
@@ -1182,8 +1411,12 @@ REVOKE ALL ON FUNCTION private.benevolence_require_case_assignment(uuid, text)
 
 -- Security-definer RPCs run only as postgres after checking auth.uid() and
 -- current church/profile/appointment state. Revoke default PUBLIC execution.
+ALTER FUNCTION public.benevolence_get_my_access() OWNER TO postgres;
+ALTER FUNCTION public.benevolence_admin_list_eligible_members() OWNER TO postgres;
+ALTER FUNCTION public.benevolence_admin_list_appointments() OWNER TO postgres;
 ALTER FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) OWNER TO postgres;
+ALTER FUNCTION public.benevolence_assessor_list_my_assignments() OWNER TO postgres;
 ALTER FUNCTION public.benevolence_coordinator_list_assessors() OWNER TO postgres;
 ALTER FUNCTION public.benevolence_submit_request(text, text, text) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_get_my_requests() OWNER TO postgres;
@@ -1195,6 +1428,9 @@ ALTER FUNCTION public.benevolence_assessor_request_information(uuid, text) OWNER
 ALTER FUNCTION public.benevolence_member_respond_information(uuid, text) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_assessor_list_information_responses(uuid) OWNER TO postgres;
 
+REVOKE ALL ON FUNCTION public.benevolence_get_my_access() FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.benevolence_admin_list_eligible_members() FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.benevolence_admin_list_appointments() FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_list_assessors() FROM PUBLIC, anon, service_role;
@@ -1202,12 +1438,16 @@ REVOKE ALL ON FUNCTION public.benevolence_submit_request(text, text, text) FROM 
 REVOKE ALL ON FUNCTION public.benevolence_get_my_requests() FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_list_queue(integer) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_assign_assessor(uuid, uuid, text) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.benevolence_assessor_list_my_assignments() FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_assessor_get_assigned_case(uuid) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_assessor_submit_assessment(uuid, text, text, text, text, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_assessor_request_information(uuid, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_member_respond_information(uuid, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_assessor_list_information_responses(uuid) FROM PUBLIC, anon, service_role;
 
+GRANT EXECUTE ON FUNCTION public.benevolence_get_my_access() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.benevolence_admin_list_eligible_members() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.benevolence_admin_list_appointments() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_list_assessors() TO authenticated;
@@ -1215,6 +1455,7 @@ GRANT EXECUTE ON FUNCTION public.benevolence_submit_request(text, text, text) TO
 GRANT EXECUTE ON FUNCTION public.benevolence_get_my_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_list_queue(integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_assign_assessor(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.benevolence_assessor_list_my_assignments() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_assessor_get_assigned_case(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_assessor_submit_assessment(uuid, text, text, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_assessor_request_information(uuid, text) TO authenticated;
