@@ -255,7 +255,7 @@ Acceptance:
 - Functional-currency debits equal credits; journal immutability, reversal linkage, maker-checker and period-close controls pass.
 - Subscription receipts are traceable to the church invoice/payment but remain platform-owned, never appearing as church donation income.
 
-**Implementation branch:** `work/platform-finance-ledger-20261218`. Read-only Staging findings and implementation details are documented in [Platform Finance Ledger Foundation Implementation Plan](PLATFORM_FINANCE_LEDGER_IMPLEMENTATION_20261218.md). First engineering tranche remains gated on a CLI-generated migration file and disposable PostgreSQL 17 validation. No shared Staging rollout or Production release is approved.
+**Implementation branch:** `work/platform-finance-ledger-20261218`; Draft PR #57. The CLI-generated migration `20261218133417_platform_finance_ledger_foundation.sql` is committed. Exact PR head `ce9dcdb4c61812e4b415a7c16a5244019768a3b7` passed PostgreSQL 17.12 migration-apply, rollback-only runtime and static regression steps in GitHub Actions PR run #9; the Staging JavaScript syntax and repository regression workflow #1625 also passed **399/399**. Evidence and the remaining scope are documented in [Platform Finance Ledger Foundation Implementation Plan](PLATFORM_FINANCE_LEDGER_IMPLEMENTATION_20261218.md). This validates the isolated foundation only: provider webhook capture, production API authorization, settlement reconciliation, deferred revenue recognition, refund/chargeback workflows, UI and exact shared-Staging schema compatibility remain outstanding. No shared Staging rollout or Production release is approved.
 
 ### P1 — Visitor journey and church attendance
 
