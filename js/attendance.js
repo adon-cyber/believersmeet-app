@@ -11,6 +11,8 @@
     let currentSessions = [];
     let selectedSession = null;
     let latestCheckinUrl = '';
+    // Keep the two session dropdowns compact and preserve the manager's choices on refresh.
+    let sessionDropdownState = { upcoming: false, recent: false };
 
     const byId = id => document.getElementById(id);
     const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -293,6 +295,7 @@
     async function loadSessions() {
         if (!currentChurchId) return;
         const container = byId('attendance-sessions-list');
+        captureSessionDropdownState();
         container.innerHTML = '<div class="bm-attendance-empty"><i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>Loading sessions…</div>';
         try {
             const from = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -314,14 +317,19 @@
         return '<span class="bm-attendance-pill bm-attendance-status-' + escapeHTML(value) + '">' + escapeHTML(value.replace('_',' ')) + '</span>';
     }
 
-    function renderSessions() {
-        const container = byId('attendance-sessions-list');
-        if (!currentSessions.length) {
-            container.innerHTML = '<div class="bm-attendance-empty"><i class="fas fa-calendar-day mb-2 text-xl" aria-hidden="true"></i><br>No recurring sessions were found for your management scope. Create a church-service or group schedule to begin.</div>';
-            return;
+    function captureSessionDropdownState() {
+        const upcoming = byId('attendance-upcoming-sessions-dropdown');
+        const recent = byId('attendance-recent-sessions-dropdown');
+        if (upcoming) sessionDropdownState.upcoming = upcoming.open;
+        if (recent) sessionDropdownState.recent = recent.open;
+    }
+
+    function renderSessionCards(sessions) {
+        if (!sessions.length) {
+            return '<div class="bm-attendance-empty">No sessions in this section.</div>';
         }
 
-        container.innerHTML = currentSessions.map(session => {
+        return sessions.map(session => {
             const active = selectedSession?.session_id === session.session_id;
             const kind = session.session_type === 'small_group' ? (session.group_name || 'Small group') : 'Church service';
             const statusAction = session.status === 'open'
@@ -341,6 +349,57 @@
                     '<span class="flex gap-2">' + statusAction + '</span>' +
                 '</div></article>';
         }).join('');
+    }
+
+    function renderSessions() {
+        const container = byId('attendance-sessions-list');
+        captureSessionDropdownState();
+
+        const now = Date.now();
+        const upcoming = [];
+        const recent = [];
+        currentSessions.forEach(session => {
+            const startsAt = new Date(session.starts_at).getTime();
+            if (Number.isFinite(startsAt) && startsAt >= now) upcoming.push(session);
+            else recent.push(session);
+        });
+
+        // Upcoming sessions are chronological; recent sessions are newest first.
+        upcoming.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+        recent.sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime());
+
+        const dropdown = (kind, label, sessions, description) => {
+            const open = sessionDropdownState[kind] ? ' open' : '';
+            const count = sessions.length;
+            const countLabel = count + (count === 1 ? ' session' : ' sessions');
+            return '<details id="attendance-' + kind + '-sessions-dropdown" class="bm-attendance-session-dropdown"' + open + '>' +
+                '<summary aria-label="' + label + ', ' + countLabel + '">' +
+                    '<span class="flex min-w-0 items-center gap-3">' +
+                        '<span class="min-w-0"><span class="block">' + label + '</span>' +
+                        '<span class="mt-0.5 block text-[10px] font-medium text-slate-500">' + description + '</span></span>' +
+                        '<span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-800">' + count + '</span>' +
+                    '</span>' +
+                    '<i class="bm-attendance-session-chevron fas fa-chevron-down shrink-0" aria-hidden="true"></i>' +
+                '</summary>' +
+                '<div id="attendance-' + kind + '-sessions-list" class="bm-attendance-session-dropdown__items">' +
+                    renderSessionCards(sessions) +
+                '</div>' +
+            '</details>';
+        };
+
+        container.innerHTML = '<div class="grid gap-3">' +
+            dropdown('upcoming', 'Upcoming Sessions', upcoming, 'Next scheduled services and group meetings') +
+            dropdown('recent', 'Recent Sessions', recent, 'Previous sessions and their recorded totals') +
+            '</div>';
+
+        const upcomingDetails = byId('attendance-upcoming-sessions-dropdown');
+        const recentDetails = byId('attendance-recent-sessions-dropdown');
+        upcomingDetails?.addEventListener('toggle', () => {
+            sessionDropdownState.upcoming = upcomingDetails.open;
+        });
+        recentDetails?.addEventListener('toggle', () => {
+            sessionDropdownState.recent = recentDetails.open;
+        });
     }
 
     async function handleSessionListClick(event) {
@@ -372,6 +431,8 @@
         const session = currentSessions.find(item => item.session_id === sessionId);
         if (!session) return;
         selectedSession = session;
+        const startsAt = new Date(session.starts_at).getTime();
+        sessionDropdownState[Number.isFinite(startsAt) && startsAt >= Date.now() ? 'upcoming' : 'recent'] = true;
         renderSessions();
         byId('attendance-session-detail').classList.remove('hidden');
         byId('attendance-detail-title').textContent = session.title;
