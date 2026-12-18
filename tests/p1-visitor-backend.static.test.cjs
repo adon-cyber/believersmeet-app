@@ -113,9 +113,10 @@ test('public intake enforces the request body byte limit before buffering JSON',
     assert.ok(!intake.includes('rawBody.length > 4096'));
 });
 
-test('public visitor intake accepts only the verified Staging and general Preview origins', () => {
+test('public visitor intake accepts only the verified Staging, general Preview and dedicated feature Preview origins', () => {
     assert.ok(intake.includes('"https://believersmeet-app-git-staging-adoniakasango-3522s-projects.vercel.app"'));
     assert.ok(intake.includes('"https://believersmeet-app-git-previ-8d5d84-adoniakasango-3522s-projects.vercel.app"'));
+    assert.ok(intake.includes('"https://believersmeet-app-git-previ-163698-adoniakasango-3522s-projects.vercel.app"'));
     assert.match(intake, /parsed\.protocol === "https:"[\s\S]*parsed\.origin === origin[\s\S]*ALLOWED_ORIGINS\.has\(parsed\.origin\)/);
     assert.doesNotMatch(intake, /hostname\.startsWith|hostname\.endsWith/);
 });
