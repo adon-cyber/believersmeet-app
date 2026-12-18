@@ -294,6 +294,11 @@ CREATE TABLE private.platform_finance_exchange_rates (
         UNIQUE (base_currency_code, quote_currency_code, effective_date, rate_type, revision_no)
 );
 
+CREATE UNIQUE INDEX platform_finance_exchange_rates_one_approved_revision_idx
+    ON private.platform_finance_exchange_rates
+       (base_currency_code, quote_currency_code, effective_date, rate_type)
+    WHERE status = 'approved';
+
 CREATE INDEX platform_finance_exchange_rates_lookup_idx
     ON private.platform_finance_exchange_rates
        (base_currency_code, quote_currency_code, rate_type, effective_date DESC, revision_no DESC)
@@ -432,7 +437,7 @@ CREATE TABLE private.platform_finance_journals (
         CHECK (status IN ('draft','submitted','approved','posted','voided')),
     CONSTRAINT platform_finance_journals_submitted_chk
         CHECK (status NOT IN ('submitted','approved','posted')
-            OR (submitted_by IS NOT NULL AND submitted_at IS NOT NULL)),
+            OR (submitted_by IS NOT NULL AND submitted_at IS NOT NULL AND submitted_by = created_by)),
     CONSTRAINT platform_finance_journals_approved_chk
         CHECK (status NOT IN ('approved','posted')
             OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND approved_by <> created_by)),
@@ -716,7 +721,10 @@ RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
+DECLARE
+    v_unfinished_journals bigint;
 BEGIN
+    -- Serialize period creation and lifecycle changes, including overlap checks.
     PERFORM pg_catalog.pg_advisory_xact_lock(642001, 1);
 
     IF TG_OP = 'UPDATE' THEN
@@ -729,21 +737,85 @@ BEGIN
            OR NEW.period_type IS DISTINCT FROM OLD.period_type
            OR NEW.period_start IS DISTINCT FROM OLD.period_start
            OR NEW.period_end IS DISTINCT FROM OLD.period_end
-           OR NEW.created_by IS DISTINCT FROM OLD.created_by THEN
+           OR NEW.created_by IS DISTINCT FROM OLD.created_by
+           OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
             RAISE EXCEPTION 'Platform accounting period identity and date range are immutable.';
         END IF;
 
-        IF NEW.status IS DISTINCT FROM OLD.status THEN
-            IF NOT (
-                (OLD.status = 'draft' AND NEW.status = 'open')
-                OR (OLD.status = 'open' AND NEW.status = 'closed')
-                OR (OLD.status = 'closed' AND NEW.status = 'locked')
-            ) THEN
-                RAISE EXCEPTION 'Invalid platform accounting period transition: % to %.', OLD.status, NEW.status;
-            END IF;
+        IF OLD.opened_by IS NOT NULL
+           AND (NEW.opened_by IS DISTINCT FROM OLD.opened_by
+                OR NEW.opened_at IS DISTINCT FROM OLD.opened_at) THEN
+            RAISE EXCEPTION 'Platform accounting period opening metadata is immutable.';
         END IF;
-    ELSIF NEW.status <> 'draft' THEN
-        RAISE EXCEPTION 'A platform accounting period must be created in draft status.';
+
+        IF OLD.closed_by IS NOT NULL
+           AND (NEW.closed_by IS DISTINCT FROM OLD.closed_by
+                OR NEW.closed_at IS DISTINCT FROM OLD.closed_at) THEN
+            RAISE EXCEPTION 'Platform accounting period closing metadata is immutable.';
+        END IF;
+
+        IF OLD.locked_by IS NOT NULL
+           AND (NEW.locked_by IS DISTINCT FROM OLD.locked_by
+                OR NEW.locked_at IS DISTINCT FROM OLD.locked_at) THEN
+            RAISE EXCEPTION 'Platform accounting period lock metadata is immutable.';
+        END IF;
+
+        IF NEW.status IS DISTINCT FROM OLD.status
+           AND NOT (
+               (OLD.status = 'draft' AND NEW.status = 'open')
+               OR (OLD.status = 'open' AND NEW.status = 'closed')
+               OR (OLD.status = 'closed' AND NEW.status = 'locked')
+           ) THEN
+            RAISE EXCEPTION 'Invalid platform accounting period transition: % to %.', OLD.status, NEW.status;
+        END IF;
+
+        IF OLD.status = 'draft' AND NEW.status = 'open' THEN
+            IF NEW.opened_by IS NULL OR NEW.opened_at IS NULL
+               OR NEW.closed_by IS NOT NULL OR NEW.closed_at IS NOT NULL
+               OR NEW.locked_by IS NOT NULL OR NEW.locked_at IS NOT NULL THEN
+                RAISE EXCEPTION 'Opening a platform accounting period requires only opening actor metadata.';
+            END IF;
+        ELSIF OLD.status = 'open' AND NEW.status = 'closed' THEN
+            IF NEW.opened_by IS DISTINCT FROM OLD.opened_by
+               OR NEW.opened_at IS DISTINCT FROM OLD.opened_at
+               OR NEW.closed_by IS NULL OR NEW.closed_at IS NULL
+               OR NEW.locked_by IS NOT NULL OR NEW.locked_at IS NOT NULL THEN
+                RAISE EXCEPTION 'Closing a platform accounting period requires immutable opening metadata and new closing metadata.';
+            END IF;
+
+            SELECT count(*)
+              INTO v_unfinished_journals
+              FROM private.platform_finance_journals j
+             WHERE j.period_id = OLD.period_id
+               AND j.status NOT IN ('posted', 'voided');
+
+            IF v_unfinished_journals > 0 THEN
+                RAISE EXCEPTION 'A platform accounting period cannot be closed while % journal(s) remain unfinished.', v_unfinished_journals;
+            END IF;
+        ELSIF OLD.status = 'closed' AND NEW.status = 'locked' THEN
+            IF NEW.opened_by IS DISTINCT FROM OLD.opened_by
+               OR NEW.opened_at IS DISTINCT FROM OLD.opened_at
+               OR NEW.closed_by IS DISTINCT FROM OLD.closed_by
+               OR NEW.closed_at IS DISTINCT FROM OLD.closed_at
+               OR NEW.locked_by IS NULL OR NEW.locked_at IS NULL THEN
+                RAISE EXCEPTION 'Locking a platform accounting period requires immutable opening/closing metadata and new lock metadata.';
+            END IF;
+        ELSIF NEW.status IS NOT DISTINCT FROM OLD.status
+          AND (NEW.opened_by IS DISTINCT FROM OLD.opened_by
+               OR NEW.opened_at IS DISTINCT FROM OLD.opened_at
+               OR NEW.closed_by IS DISTINCT FROM OLD.closed_by
+               OR NEW.closed_at IS DISTINCT FROM OLD.closed_at
+               OR NEW.locked_by IS DISTINCT FROM OLD.locked_by
+               OR NEW.locked_at IS DISTINCT FROM OLD.locked_at) THEN
+            RAISE EXCEPTION 'Platform accounting period lifecycle metadata may change only during its matching status transition.';
+        END IF;
+    ELSE
+        IF NEW.status <> 'draft'
+           OR NEW.opened_by IS NOT NULL OR NEW.opened_at IS NOT NULL
+           OR NEW.closed_by IS NOT NULL OR NEW.closed_at IS NOT NULL
+           OR NEW.locked_by IS NOT NULL OR NEW.locked_at IS NOT NULL THEN
+            RAISE EXCEPTION 'A platform accounting period must be created as a clean draft.';
+        END IF;
     END IF;
 
     IF NEW.status IN ('open','closed','locked')
@@ -784,6 +856,7 @@ AS $function$
 DECLARE
     v_base_enabled boolean;
     v_quote_enabled boolean;
+    v_previous private.platform_finance_exchange_rates%ROWTYPE;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF NEW.status <> 'draft' THEN
@@ -792,6 +865,7 @@ BEGIN
         IF NEW.created_by IS NULL THEN
             RAISE EXCEPTION 'Exchange rate creator is required.';
         END IF;
+
         SELECT is_enabled INTO v_base_enabled
           FROM private.platform_finance_currencies
          WHERE currency_code = NEW.base_currency_code;
@@ -800,6 +874,27 @@ BEGIN
          WHERE currency_code = NEW.quote_currency_code;
         IF v_base_enabled IS DISTINCT FROM true OR v_quote_enabled IS DISTINCT FROM true THEN
             RAISE EXCEPTION 'Both currencies must be enabled before creating a platform exchange rate.';
+        END IF;
+
+        IF NEW.supersedes_rate_id IS NULL THEN
+            IF NEW.revision_no <> 1 THEN
+                RAISE EXCEPTION 'A first platform exchange-rate revision must use revision number 1.';
+            END IF;
+        ELSE
+            SELECT * INTO v_previous
+              FROM private.platform_finance_exchange_rates r
+             WHERE r.rate_id = NEW.supersedes_rate_id
+             FOR UPDATE;
+
+            IF NOT FOUND
+               OR v_previous.status <> 'approved'
+               OR v_previous.base_currency_code <> NEW.base_currency_code
+               OR v_previous.quote_currency_code <> NEW.quote_currency_code
+               OR v_previous.effective_date <> NEW.effective_date
+               OR v_previous.rate_type <> NEW.rate_type
+               OR NEW.revision_no <> v_previous.revision_no + 1 THEN
+                RAISE EXCEPTION 'A replacement FX rate must reference the approved prior revision for the same pair, date and rate type.';
+            END IF;
         END IF;
     ELSE
         IF NEW.rate_id IS DISTINCT FROM OLD.rate_id
@@ -812,9 +907,23 @@ BEGIN
            OR NEW.source_reference IS DISTINCT FROM OLD.source_reference
            OR NEW.source_kind IS DISTINCT FROM OLD.source_kind
            OR NEW.revision_no IS DISTINCT FROM OLD.revision_no
+           OR NEW.supersedes_rate_id IS DISTINCT FROM OLD.supersedes_rate_id
            OR NEW.created_by IS DISTINCT FROM OLD.created_by
+           OR NEW.created_at IS DISTINCT FROM OLD.created_at
            OR NEW.change_reason IS DISTINCT FROM OLD.change_reason THEN
-            RAISE EXCEPTION 'Exchange-rate values are immutable; create a new revision instead.';
+            RAISE EXCEPTION 'Exchange-rate values and revision lineage are immutable; create a new revision instead.';
+        END IF;
+
+        IF OLD.status IN ('submitted','approved','superseded')
+           AND (NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
+                OR NEW.submitted_at IS DISTINCT FROM OLD.submitted_at) THEN
+            RAISE EXCEPTION 'Exchange-rate submission metadata is immutable.';
+        END IF;
+
+        IF OLD.status IN ('approved','superseded')
+           AND (NEW.approved_by IS DISTINCT FROM OLD.approved_by
+                OR NEW.approved_at IS DISTINCT FROM OLD.approved_at) THEN
+            RAISE EXCEPTION 'Exchange-rate approval metadata is immutable.';
         END IF;
 
         IF NOT (
@@ -824,11 +933,27 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'Invalid platform exchange-rate transition: % to %.', OLD.status, NEW.status;
         END IF;
+
+        IF OLD.status = 'approved' AND NEW.status = 'superseded'
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM private.platform_finance_exchange_rates r
+                WHERE r.supersedes_rate_id = OLD.rate_id
+                  AND r.base_currency_code = OLD.base_currency_code
+                  AND r.quote_currency_code = OLD.quote_currency_code
+                  AND r.effective_date = OLD.effective_date
+                  AND r.rate_type = OLD.rate_type
+                  AND r.revision_no = OLD.revision_no + 1
+                  AND r.status IN ('draft','submitted','approved')
+           ) THEN
+            RAISE EXCEPTION 'An approved FX rate cannot be superseded without its matching replacement revision.';
+        END IF;
     END IF;
 
-    IF NEW.status = 'submitted' THEN
-        IF NEW.submitted_by IS NULL OR NEW.submitted_at IS NULL THEN
-            RAISE EXCEPTION 'Submitting an exchange rate requires actor and timestamp.';
+    IF NEW.status IN ('submitted','approved','superseded') THEN
+        IF NEW.submitted_by IS NULL OR NEW.submitted_at IS NULL
+           OR NEW.submitted_by <> NEW.created_by THEN
+            RAISE EXCEPTION 'Submitting an exchange rate requires the original maker and a timestamp.';
         END IF;
     END IF;
 
@@ -837,6 +962,25 @@ BEGIN
            OR NEW.approved_by = NEW.created_by THEN
             RAISE EXCEPTION 'An exchange rate must be approved by someone other than its creator.';
         END IF;
+    END IF;
+
+    IF NEW.status = 'approved' AND NEW.supersedes_rate_id IS NOT NULL THEN
+        SELECT * INTO v_previous
+          FROM private.platform_finance_exchange_rates r
+         WHERE r.rate_id = NEW.supersedes_rate_id
+         FOR UPDATE;
+
+        IF NOT FOUND
+           OR v_previous.status <> 'superseded'
+           OR v_previous.base_currency_code <> NEW.base_currency_code
+           OR v_previous.quote_currency_code <> NEW.quote_currency_code
+           OR v_previous.effective_date <> NEW.effective_date
+           OR v_previous.rate_type <> NEW.rate_type
+           OR NEW.revision_no <> v_previous.revision_no + 1 THEN
+            RAISE EXCEPTION 'A replacement FX rate can be approved only after its matching prior revision is superseded.';
+        END IF;
+    ELSIF NEW.status = 'approved' AND NEW.revision_no <> 1 THEN
+        RAISE EXCEPTION 'An FX rate without a predecessor must use revision number 1.';
     END IF;
 
     NEW.updated_at := pg_catalog.clock_timestamp();
@@ -850,19 +994,25 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
 BEGIN
-    IF TG_OP = 'INSERT' AND NEW.currency_policy = 'single_currency'
+    IF NEW.currency_policy = 'single_currency'
+       AND (
+           TG_OP = 'INSERT'
+           OR NEW.currency_policy IS DISTINCT FROM OLD.currency_policy
+           OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
+       )
        AND NOT EXISTS (
            SELECT 1 FROM private.platform_finance_currencies c
             WHERE c.currency_code = NEW.currency_code
               AND c.is_enabled IS TRUE
        ) THEN
-        RAISE EXCEPTION 'A single-currency account requires an enabled platform currency.';
+        RAISE EXCEPTION 'A single-currency platform account requires an enabled platform currency.';
     END IF;
 
     IF TG_OP = 'UPDATE' AND (
         NEW.account_id IS DISTINCT FROM OLD.account_id
         OR NEW.account_code IS DISTINCT FROM OLD.account_code
         OR NEW.created_by IS DISTINCT FROM OLD.created_by
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
         OR NEW.is_system_account IS DISTINCT FROM OLD.is_system_account
         OR NEW.system_key IS DISTINCT FROM OLD.system_key
     ) THEN
@@ -963,8 +1113,10 @@ BEGIN
     END IF;
 
     IF NEW.status IN ('verified','journaled')
-       AND (NEW.verified_at IS NULL OR NULLIF(pg_catalog.btrim(NEW.verification_source), '') IS NULL) THEN
-        RAISE EXCEPTION 'Verified platform source events require a timestamp and verification source.';
+       AND (NEW.verified_at IS NULL
+            OR NEW.verified_by IS NULL
+            OR NULLIF(pg_catalog.btrim(NEW.verification_source), '') IS NULL) THEN
+        RAISE EXCEPTION 'Verified platform source events require actor, timestamp and verification source.';
     END IF;
 
     NEW.updated_at := pg_catalog.clock_timestamp();
@@ -995,8 +1147,11 @@ BEGIN
     END IF;
 
     IF TG_OP = 'INSERT' THEN
-        IF NEW.status <> 'draft' THEN
-            RAISE EXCEPTION 'Platform journals must be created in draft status.';
+        IF NEW.status <> 'draft'
+           OR NEW.submitted_by IS NOT NULL OR NEW.submitted_at IS NOT NULL
+           OR NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL
+           OR NEW.posted_by IS NOT NULL OR NEW.posted_at IS NOT NULL THEN
+            RAISE EXCEPTION 'Platform journals must be created as clean drafts without lifecycle metadata.';
         END IF;
 
         IF NEW.functional_currency_code <> v_settings.functional_currency_code THEN
@@ -1026,7 +1181,8 @@ BEGIN
 
         SELECT * INTO v_period
           FROM private.platform_finance_periods p
-         WHERE p.period_id = NEW.period_id;
+         WHERE p.period_id = NEW.period_id
+         FOR UPDATE;
 
         IF NOT FOUND OR NEW.journal_date < v_period.period_start
            OR NEW.journal_date > v_period.period_end
@@ -1075,12 +1231,36 @@ BEGIN
         RAISE EXCEPTION 'Platform journal identity, date, ownership and currency snapshots are immutable.';
     END IF;
 
+    IF OLD.status IN ('submitted','approved')
+       AND (NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
+            OR NEW.submitted_at IS DISTINCT FROM OLD.submitted_at) THEN
+        RAISE EXCEPTION 'Platform journal submission metadata is immutable.';
+    END IF;
+
+    IF OLD.status = 'approved'
+       AND (NEW.approved_by IS DISTINCT FROM OLD.approved_by
+            OR NEW.approved_at IS DISTINCT FROM OLD.approved_at) THEN
+        RAISE EXCEPTION 'Platform journal approval metadata is immutable.';
+    END IF;
+
     IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
         (OLD.status = 'draft' AND NEW.status IN ('submitted','voided'))
         OR (OLD.status = 'submitted' AND NEW.status IN ('draft','approved','voided'))
         OR (OLD.status = 'approved' AND NEW.status IN ('submitted','posted','voided'))
     ) THEN
         RAISE EXCEPTION 'Invalid platform journal transition: % to %.', OLD.status, NEW.status;
+    END IF;
+
+    IF NEW.status IN ('submitted','approved','posted')
+       AND (NEW.submitted_by IS NULL OR NEW.submitted_at IS NULL
+            OR NEW.submitted_by <> NEW.created_by) THEN
+        RAISE EXCEPTION 'Platform journal submission must be recorded by the original maker.';
+    END IF;
+
+    IF NEW.status = 'submitted'
+       AND (NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL
+            OR NEW.posted_by IS NOT NULL OR NEW.posted_at IS NOT NULL) THEN
+        RAISE EXCEPTION 'A submitted platform journal cannot contain approval or posting metadata.';
     END IF;
 
     IF NEW.status IN ('submitted','approved','posted') THEN
@@ -1101,6 +1281,9 @@ BEGIN
         IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
            OR NEW.approved_by = NEW.created_by THEN
             RAISE EXCEPTION 'Platform journal approval requires a checker distinct from the maker.';
+        END IF;
+        IF NEW.posted_by IS NOT NULL OR NEW.posted_at IS NOT NULL THEN
+            RAISE EXCEPTION 'An approved platform journal cannot contain posting metadata before posting.';
         END IF;
     END IF;
 
@@ -1172,7 +1355,7 @@ BEGIN
                AND l.transaction_currency_code <> NEW.functional_currency_code
                AND (
                    r.rate_id IS NULL
-                   OR r.status <> 'approved'
+                   OR r.status NOT IN ('approved','superseded')
                    OR r.base_currency_code <> l.transaction_currency_code
                    OR r.quote_currency_code <> NEW.functional_currency_code
                    OR r.rate_value <> l.conversion_rate_snapshot
@@ -1181,7 +1364,7 @@ BEGIN
                    OR NEW.journal_date - r.effective_date > v_settings.fx_rate_max_age_days
                )
         ) THEN
-            RAISE EXCEPTION 'A platform journal contains an FX rate that is no longer approved or current.';
+            RAISE EXCEPTION 'A platform journal contains an FX rate that is no longer approved, correctly directed or current.';
         END IF;
 
         IF NEW.source_event_id IS NOT NULL
