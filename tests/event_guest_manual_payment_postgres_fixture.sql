@@ -121,7 +121,8 @@ CREATE TABLE private.event_checkins (
     ticket_reference text,
     admission_type text,
     checked_in_by uuid,
-    checked_in_at timestamptz DEFAULT pg_catalog.clock_timestamp()
+    checked_in_at timestamptz DEFAULT pg_catalog.clock_timestamp(),
+    UNIQUE (event_registration_id)
 );
 
 CREATE TABLE public.church_financial_roles (
@@ -161,3 +162,14 @@ CREATE TABLE public.accounting_source_events (
     CONSTRAINT accounting_source_events_type_chk CHECK (source_type='pesapal_transaction'),
     UNIQUE(church_id,source_type,source_transaction_id,event_type)
 );
+
+
+-- Narrow authorization stubs for the disposable contract database only.
+-- The real Staging implementations are independently reviewed in the application schema.
+CREATE OR REPLACE FUNCTION public.can_manage_event(p_event_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=''
+AS $function$ SELECT TRUE $function$;
+
+CREATE OR REPLACE FUNCTION public.has_church_financial_permission(p_church_id uuid,p_permission_key text)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=''
+AS $function$ SELECT FALSE $function$;
