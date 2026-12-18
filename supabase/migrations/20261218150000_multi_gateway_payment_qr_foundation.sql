@@ -1,4 +1,4 @@
--- BelieversMeet Staging — Flutterwave payments and QR-ready payment foundation
+-- BelieversMeet Staging — multi-gateway payments, platform Pesapal subscriptions and QR-ready payment foundation
 -- Additive only. No existing Pesapal routes, credentials, or ledger rows are removed.
 -- This migration is reviewed in a Preview feature branch; apply to Staging only after approval.
 
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS public.gateway_payment_attempts (
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
     verified_at timestamptz,
     CONSTRAINT gateway_payment_attempts_provider_check
-        CHECK (provider IN ('flutterwave', 'mcashpay')),
+        CHECK (provider IN ('flutterwave', 'pesapal', 'mcashpay')),
     CONSTRAINT gateway_payment_attempts_purpose_check
         CHECK (purpose IN ('donation', 'subscription')),
     CONSTRAINT gateway_payment_attempts_target_check
@@ -382,7 +382,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF p_provider <> 'flutterwave' OR p_purpose NOT IN ('donation', 'subscription') THEN
+    IF p_provider NOT IN ('flutterwave', 'pesapal') OR p_purpose NOT IN ('donation', 'subscription') THEN
         RAISE EXCEPTION 'Unsupported payment provider or purpose.'
             USING ERRCODE = '22023';
     END IF;
@@ -415,8 +415,14 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    v_reference := CASE p_purpose
-        WHEN 'donation' THEN 'BM-FLW-GIVE-' || pg_catalog.gen_random_uuid()::text
+    IF p_purpose = 'donation' AND p_provider <> 'flutterwave' THEN
+        RAISE EXCEPTION 'Pesapal subscription checkout cannot be used for church donations.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    v_reference := CASE
+        WHEN p_purpose = 'donation' THEN 'BM-FLW-GIVE-' || pg_catalog.gen_random_uuid()::text
+        WHEN p_provider = 'pesapal' THEN 'BM-PES-SUB-' || pg_catalog.gen_random_uuid()::text
         ELSE 'BM-FLW-SUB-' || pg_catalog.gen_random_uuid()::text
     END;
 
@@ -499,9 +505,9 @@ BEGIN
             created_at, updated_at
         )
         VALUES (
-            v_payment_id, p_church_id, p_invoice_id, 'flutterwave',
+            v_payment_id, p_church_id, p_invoice_id, p_provider,
             v_reference, v_amount, v_currency, 'pending',
-            'flutterwave', 'awaiting_customer',
+            p_provider, 'awaiting_customer',
             pg_catalog.statement_timestamp(), pg_catalog.statement_timestamp()
         );
     END IF;
