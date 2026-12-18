@@ -599,7 +599,8 @@ $closure_clock$;
 
 -- Force expiry only in this disposable fixture; no duration is implied by it.
 UPDATE private.benevolence_case_retention_snapshots
-   SET expires_at = pg_catalog.clock_timestamp() - interval '1 second'
+   SET retention_started_at = pg_catalog.clock_timestamp() - interval '2 seconds',
+       expires_at = pg_catalog.clock_timestamp() - interval '1 second'
  WHERE case_id = :'member_case_id'::uuid;
 
 INSERT INTO private.benevolence_retention_holds (
