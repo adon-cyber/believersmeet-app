@@ -158,18 +158,19 @@ The platform Pesapal reservation extension was then applied to the same disposab
 
 - The first post-build deployment reached Vercel's deployment step but failed with `exceeded_serverless_functions_per_deployment`: the Hobby plan allows at most 12 serverless functions per deployment and the initial payment candidate exceeded that limit.
 - The 11 new payment HTTP handlers were moved into `lib/payment-api-handlers/` and are dispatched from one serverless entry point, `api/payments.js`. Eleven exact Vercel rewrites preserve the existing public `/api/...` URLs and original query parameters.
-- The branch now contains **9 API JavaScript entry points**, below the Hobby limit of 12. A static regression test checks every payment rewrite, dispatcher mapping and moved handler.
+- The branch now contains **9 API JavaScript entry points**, below the Hobby limit of 12. A static regression test checks every payment rewrite, dispatcher mapping, moved handler, relative import resolution and unchanged request/query passthrough.
 - The consolidation is in source control but has not yet been exercised in a deployed Preview. Vercel's latest commit status still reports the account's daily deployment rate limit; no quota workaround was attempted.
 
 ### GitHub CI
 
-- PR-triggered Staging JavaScript syntax/static regression workflow passed on payment branch head `fce38b6c4b168879bb9b14a31c3b0d9ffac6fac3`: **415 tests passed, 0 failed**.
+- PR-triggered Staging JavaScript syntax/static regression workflow passed on payment branch head `94577bab75b8afd55e4961ca967a1607748585bd`: **415 tests passed, 0 failed**.
 - The matching push-triggered JavaScript/static regression workflow also passed on that exact head. This includes the platform Pesapal, subscription recovery and API dispatcher rewrite tests.
 - The separate Church Registration OTP challenge PostgreSQL workflow also passed on that exact head; it remains separate from payment runtime evidence.
 
 ### Still outstanding
 
 - Direct schema/constraint comparison and explicit migration review against the current Supabase Staging project are still required before application. The disposable Neon replay baseline is older than the live Staging schema.
+- A fresh read-only Staging preflight on 18 December confirmed: `gateway_payment_attempts` and `payment_gateway_credentials` are absent; neither candidate migration version is in `supabase_migrations.schema_migrations`; and the current `church_payments_provider_check` allows only `pesapal`. No Staging migration was applied.
 - Preview-only Flutterwave platform/per-church test credentials and webhook configuration are not yet set.
 - BelieversMeet platform Pesapal Sandbox credentials, callback/IPN URLs and registered Preview IPN ID are not yet configured. The new setup route has not yet been exercised against the platform merchant Sandbox.
 - End-to-end browser tests and actual Flutterwave/Pesapal sandbox transaction, callback and IPN lifecycle tests remain open.
