@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102d63">
+    <title>Subscriptions & Billing | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-ui-polish-v1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: Inter, sans-serif; }
+        .bm-subscription-workspace { background:linear-gradient(180deg,#f7faff 0%,#f1f5f9 100%); }
+        .bm-subscription-card { border:1px solid #e2e8f0; border-radius:20px; background:white; box-shadow:0 12px 32px rgba(15,23,42,.035); }
+        .bm-billing-toggle button[aria-pressed="true"] { background:#102d63; color:white; box-shadow:0 3px 10px rgba(16,45,99,.18); }
+        .bm-subscription-skeleton { background:linear-gradient(90deg,#e8edf5 25%,#f6f8fb 50%,#e8edf5 75%); background-size:200% 100%; animation:bm-shimmer 1.3s infinite; }
+        @keyframes bm-shimmer { to { background-position:-200% 0; } }
+    </style>
+</head>
+<body class="bm-subscription-workspace min-h-screen text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261218-subscriptions-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <section class="mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 p-6 text-white shadow-xl sm:p-8">
+            <div class="flex flex-wrap items-start justify-between gap-5">
+                <div class="max-w-3xl">
+                    <p class="text-xs font-bold uppercase tracking-[.2em] text-blue-200">Church workspace · Billing</p>
+                    <h1 class="mt-2 text-3xl font-extrabold sm:text-4xl">Subscriptions & Billing</h1>
+                    <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100">Manage your church plan, view invoices and renew securely without leaving BelieversMeet.</p>
+                </div>
+                <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white">
+                    <i class="fas fa-shield-halved" aria-hidden="true"></i> Secure checkout
+                </span>
+            </div>
+        </section>
+
+        <div id="subscription-page-message" class="mb-6 hidden rounded-2xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section id="subscription-loading" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading subscription">
+            <div class="bm-subscription-card p-5"><div class="bm-subscription-skeleton h-3 w-24 rounded"></div><div class="bm-subscription-skeleton mt-4 h-8 w-36 rounded"></div><div class="bm-subscription-skeleton mt-3 h-3 w-28 rounded"></div></div>
+            <div class="bm-subscription-card p-5"><div class="bm-subscription-skeleton h-3 w-24 rounded"></div><div class="bm-subscription-skeleton mt-4 h-8 w-36 rounded"></div><div class="bm-subscription-skeleton mt-3 h-3 w-28 rounded"></div></div>
+            <div class="bm-subscription-card p-5"><div class="bm-subscription-skeleton h-3 w-24 rounded"></div><div class="bm-subscription-skeleton mt-4 h-8 w-36 rounded"></div><div class="bm-subscription-skeleton mt-3 h-3 w-28 rounded"></div></div>
+            <div class="bm-subscription-card p-5"><div class="bm-subscription-skeleton h-3 w-24 rounded"></div><div class="bm-subscription-skeleton mt-4 h-8 w-36 rounded"></div><div class="bm-subscription-skeleton mt-3 h-3 w-28 rounded"></div></div>
+        </section>
+
+        <div id="subscription-content" class="hidden space-y-6">
+            <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <article class="bm-subscription-card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Church</p>
+                    <p id="subscription-church-name" class="mt-2 text-lg font-extrabold text-slate-900">—</p>
+                    <p id="subscription-church-status" class="mt-1 text-xs text-slate-500">—</p>
+                </article>
+                <article class="bm-subscription-card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Subscription status</p>
+                    <div class="mt-2"><span id="subscription-status-badge" class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-extrabold text-slate-700">—</span></div>
+                    <p id="subscription-period-hint" class="mt-2 text-xs leading-5 text-slate-500">—</p>
+                </article>
+                <article class="bm-subscription-card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Current access through</p>
+                    <p id="subscription-current-end" class="mt-2 text-lg font-extrabold text-slate-900">—</p>
+                    <p id="subscription-next-invoice" class="mt-1 text-xs text-slate-500">—</p>
+                </article>
+                <article class="bm-subscription-card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Active members</p>
+                    <p id="subscription-member-count" class="mt-2 text-3xl font-extrabold text-slate-900">—</p>
+                    <p id="subscription-member-hint" class="mt-1 text-xs text-slate-500">—</p>
+                </article>
+            </section>
+
+            <section class="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]">
+                <article class="bm-subscription-card overflow-hidden">
+                    <div class="border-b border-slate-200 px-5 py-5 sm:px-7">
+                        <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Your BelieversMeet plan</p>
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl font-extrabold text-slate-950">Church Subscription</h2>
+                                <p class="mt-1 text-sm text-slate-500">Pricing is based on your active church member count.</p>
+                            </div>
+                            <div class="bm-billing-toggle inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Billing interval">
+                                <button type="button" id="subscription-monthly" class="rounded-lg px-4 py-2 text-xs font-extrabold transition" aria-pressed="true">Monthly</button>
+                                <button type="button" id="subscription-annual" class="rounded-lg px-4 py-2 text-xs font-extrabold transition" aria-pressed="false">Annual · Save 20%</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid gap-5 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-end">
+                        <div>
+                            <p id="subscription-price-label" class="text-xs font-bold uppercase tracking-wider text-slate-500">Estimated monthly price</p>
+                            <div class="mt-2 flex flex-wrap items-baseline gap-2">
+                                <span id="subscription-price-total" class="text-4xl font-black tracking-tight text-slate-950">—</span>
+                                <span id="subscription-price-period" class="text-sm font-semibold text-slate-500">/ month</span>
+                            </div>
+                            <p id="subscription-price-breakdown" class="mt-3 text-sm leading-6 text-slate-600">Loading approved pricing…</p>
+                            <div id="subscription-annual-savings" class="mt-2 hidden text-sm font-bold text-emerald-700"></div>
+                        </div>
+                        <button id="subscription-checkout-button" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-800 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-900/10 transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="fas fa-lock" aria-hidden="true"></i> Subscribe / Renew now
+                        </button>
+                    </div>
+                    <div class="border-t border-slate-200 bg-blue-50/70 px-5 py-4 sm:px-7">
+                        <div class="flex gap-3">
+                            <i class="fas fa-calendar-check mt-0.5 text-blue-800" aria-hidden="true"></i>
+                            <div>
+                                <p id="subscription-prepay-title" class="text-sm font-extrabold text-blue-950">Renew before expiry</p>
+                                <p id="subscription-prepay-copy" class="mt-1 text-xs leading-5 text-blue-900">You can pay before your current term expires. A confirmed payment is credited to the next billing period; it does not shorten or replace your current access.</p>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <aside class="bm-subscription-card p-5 sm:p-6">
+                    <h2 class="text-lg font-extrabold text-slate-950">How billing works</h2>
+                    <div class="mt-4 space-y-4 text-sm leading-6 text-slate-600">
+                        <div class="flex gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-extrabold text-blue-800">1</span><p>BelieversMeet calculates the amount using your current active member count and approved church price.</p></div>
+                        <div class="flex gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-extrabold text-blue-800">2</span><p>Pesapal’s secure payment methods appear inside our branded checkout. Your card or mobile-money details are handled by Pesapal.</p></div>
+                        <div class="flex gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-extrabold text-blue-800">3</span><p>BelieversMeet verifies the result directly with Pesapal before marking an invoice paid or extending the subscription.</p></div>
+                    </div>
+                    <p class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-500">Early renewal is a one-time prepayment. Automatic card deductions are not enabled by this checkout.</p>
+                </aside>
+            </section>
+
+            <section class="bm-subscription-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:px-7">
+                    <div><h2 class="text-lg font-extrabold text-slate-950">Invoice history</h2><p class="mt-1 text-xs text-slate-500">Review issued, paid and outstanding subscription invoices.</p></div>
+                    <button id="subscription-refresh" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-rotate mr-1"></i> Refresh</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50"><tr>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Invoice</th>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Billing period</th>
+                            <th class="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Amount</th>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Status</th>
+                            <th class="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Action</th>
+                        </tr></thead>
+                        <tbody id="subscription-invoices-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">Loading invoices…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bm-subscription-card overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-5 sm:px-7"><h2 class="text-lg font-extrabold text-slate-950">Payment history</h2><p class="mt-1 text-xs text-slate-500">Provider status is shown separately from invoice status.</p></div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50"><tr>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Date</th>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Invoice</th>
+                            <th class="px-5 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Amount</th>
+                            <th class="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment status</th>
+                        </tr></thead>
+                        <tbody id="subscription-payments-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-500">Loading payments…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="js/subscriptions.js?v=20261218-subscription-checkout-v1"></script>
+    <script src="js/notifications.js"></script>
+</body>
+</html>
