@@ -462,6 +462,7 @@ DECLARE
     v_church_id uuid;
     v_profile_id uuid;
     v_capability text;
+    v_assignment record;
 BEGIN
     IF v_actor_id IS NULL OR p_appointment_id IS NULL
        OR p_reason_code IS NULL
@@ -514,6 +515,32 @@ BEGIN
         v_church_id, p_appointment_id, v_profile_id, v_actor_id,
         v_capability, 'appointment_revoked', p_reason_code
     );
+
+    IF v_capability = 'assessor' AND v_profile_id IS NOT NULL THEN
+        FOR v_assignment IN
+            SELECT a.id, a.case_id
+              FROM private.benevolence_assignments AS a
+             WHERE a.church_id = v_church_id
+               AND a.assignee_profile_id = v_profile_id
+               AND a.assignment_status = 'active'
+             FOR UPDATE
+        LOOP
+            UPDATE private.benevolence_assignments
+               SET assignment_status = 'revoked',
+                   revoked_at = pg_catalog.clock_timestamp(),
+                   revoked_by_profile_id = v_actor_id,
+                   revocation_reason_code = 'appointment_revoked'
+             WHERE id = v_assignment.id
+               AND assignment_status = 'active';
+
+            INSERT INTO private.benevolence_case_events (
+                church_id, case_id, actor_profile_id, event_code, reason_code
+            ) VALUES (
+                v_church_id, v_assignment.case_id, v_actor_id,
+                'assignment_revoked', 'appointment_revoked'
+            );
+        END LOOP;
+    END IF;
 END;
 $function$;
 
@@ -1118,7 +1145,7 @@ BEGIN
        AND a.assignment_status = 'active'
      WHERE c.church_id = v_church_id
        AND c.requester_profile_id IS DISTINCT FROM v_actor_id
-       AND c.status IN ('assessment', 'more_information')
+       AND c.status IN ('assessment', 'more_information', 'awaiting_decision')
      ORDER BY c.submitted_at ASC;
 END;
 $function$;
@@ -1177,7 +1204,7 @@ BEGIN
     IF p_identity_check_code NOT IN ('confirmed', 'needs_review')
        OR p_need_check_code NOT IN ('confirmed', 'not_confirmed', 'unclear')
        OR p_urgency_code NOT IN ('routine', 'time_sensitive', 'urgent')
-       OR p_assessment_outcome_code NOT IN ('supports_review', 'does_not_support_review', 'more_information')
+       OR p_assessment_outcome_code NOT IN ('supports_review', 'does_not_support_review')
        OR p_existing_support_code NOT IN ('not_checked', 'none_identified', 'other_support_available', 'follow_up_needed') THEN
         RAISE EXCEPTION 'Choose valid structured assessment values'
             USING ERRCODE = '22023';
@@ -1205,7 +1232,8 @@ BEGIN
     RETURNING id INTO v_assessment_id;
 
     UPDATE private.benevolence_cases
-       SET updated_at = pg_catalog.clock_timestamp()
+       SET status = 'awaiting_decision',
+           updated_at = pg_catalog.clock_timestamp()
      WHERE id = p_case_id AND church_id = v_scope.church_id;
 
     INSERT INTO private.benevolence_case_events (

@@ -284,31 +284,6 @@ SELECT public.benevolence_member_respond_information(
 );
 RESET ROLE;
 
--- Only the currently assigned assessor can read the reply.
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', true);
-DO $response_visibility$
-DECLARE
-    v_count integer;
-    v_response text;
-BEGIN
-    PERFORM public.benevolence_assessor_submit_assessment(
-        pg_catalog.current_setting('test.member_case_id')::uuid,
-        'confirmed', 'confirmed', 'routine', 'supports_review', 'not_checked'
-    );
-
-    SELECT pg_catalog.count(*), pg_catalog.max(response_summary)
-      INTO v_count, v_response
-      FROM public.benevolence_assessor_list_information_responses(
-        pg_catalog.current_setting('test.member_case_id')::uuid
-      );
-    IF v_count <> 1 OR v_response <> 'Synthetic timing response.' THEN
-        RAISE EXCEPTION 'Assigned assessor could not read the member response';
-    END IF;
-END;
-$response_visibility$;
-RESET ROLE;
-
 -- Reassignment revokes the original assessor's case access immediately.
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000006', true);
@@ -332,6 +307,80 @@ END;
 $revoked_assignment$;
 RESET ROLE;
 
+-- The newly assigned Assessor receives the member response and submits the non-binding assessment.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+DO $response_visibility$
+DECLARE
+    v_count integer;
+    v_response text;
+    v_case_status text;
+BEGIN
+    PERFORM 1 FROM public.benevolence_assessor_list_my_assignments() AS assignment_row
+     WHERE assignment_row.case_id = pg_catalog.current_setting('test.member_case_id')::uuid
+       AND assignment_row.assessment_submitted IS FALSE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'New assessor did not receive the reassigned case';
+    END IF;
+
+    SELECT pg_catalog.count(*), pg_catalog.max(response_summary)
+      INTO v_count, v_response
+      FROM public.benevolence_assessor_list_information_responses(
+        pg_catalog.current_setting('test.member_case_id')::uuid
+      );
+    IF v_count <> 1 OR v_response <> 'Synthetic timing response.' THEN
+        RAISE EXCEPTION 'Assigned assessor could not read the member response';
+    END IF;
+
+    PERFORM public.benevolence_assessor_submit_assessment(
+        pg_catalog.current_setting('test.member_case_id')::uuid,
+        'confirmed', 'confirmed', 'routine', 'supports_review', 'not_checked'
+    );
+
+    SELECT case_status INTO v_case_status
+      FROM public.benevolence_get_my_requests()
+     WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid;
+    IF v_case_status IS DISTINCT FROM 'awaiting_decision' THEN
+        RAISE EXCEPTION 'Submitted assessment did not move the member case to awaiting_decision';
+    END IF;
+
+    PERFORM 1 FROM public.benevolence_assessor_list_my_assignments() AS assignment_row
+     WHERE assignment_row.case_id = pg_catalog.current_setting('test.member_case_id')::uuid
+       AND assignment_row.case_status = 'awaiting_decision'
+       AND assignment_row.assessment_submitted IS TRUE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Submitted assessment did not move to awaiting_decision with a completed assessor projection';
+    END IF;
+END;
+$response_visibility$;
+RESET ROLE;
+
+-- Completed assessments leave the Coordinator queue and cannot be reassigned.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000006', true);
+DO $completed_case_not_routable$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_count
+      FROM public.benevolence_coordinator_list_queue(50);
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'Completed assessment remained in the Coordinator open queue';
+    END IF;
+
+    BEGIN
+        PERFORM public.benevolence_coordinator_assign_assessor(
+            pg_catalog.current_setting('test.member_case_id')::uuid,
+            '10000000-0000-0000-0000-000000000004',
+            'post_assessment_reassign'
+        );
+        RAISE EXCEPTION 'Coordinator reassigned a case after assessment was submitted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+END;
+$completed_case_not_routable$;
+RESET ROLE;
+
 -- Revoke the second assessor appointment as Church Admin.
 RESET ROLE;
 SELECT id AS appointment_id
@@ -342,6 +391,15 @@ WHERE profile_id = '10000000-0000-0000-0000-000000000005'
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
 SELECT public.benevolence_admin_revoke_appointment(:'appointment_id'::uuid, 'appointment_ended');
+
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_assignments AS a
+         WHERE a.case_id = :'member_case_id'::uuid
+           AND a.assignee_profile_id = '10000000-0000-0000-0000-000000000005'
+           AND a.assignment_status = 'active'
+    ) THEN
+        RAISE EXCEPTION 'Revoking Assessor appointment did not revoke active case assignments';
+    END IF;
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
@@ -357,6 +415,29 @@ BEGIN
     END;
 END;
 $revoked_appointment$;
+RESET ROLE;
+
+-- A new appointment must not restore an old revoked case assignment.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+SELECT public.benevolence_admin_grant_appointment(
+    '10000000-0000-0000-0000-000000000005', 'assessor', 'fresh_appointment'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+DO $reappointment_no_restore$
+BEGIN
+    BEGIN
+        PERFORM * FROM public.benevolence_assessor_get_assigned_case(
+            pg_catalog.current_setting('test.member_case_id')::uuid
+        );
+        RAISE EXCEPTION 'A new appointment restored an old revoked case assignment';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+END;
+$reappointment_no_restore$;
 RESET ROLE;
 
 -- Blocked member cannot read even their own status.

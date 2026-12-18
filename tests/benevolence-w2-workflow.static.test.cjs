@@ -97,6 +97,11 @@ test('coordinator queue is metadata-only and assessor access is assignment-bound
 
 test('assessment is non-binding and W2 defines no approvals or financial execution', () => {
     assert.match(candidate, /assessment_outcome_code IN \('supports_review', 'does_not_support_review'\)/i);
+    assert.match(candidate, /SET status = 'awaiting_decision'/i);
+    assert.match(candidate, /revocation_reason_code = 'appointment_revoked'/i);
+    assert.match(runtime, /Revoking Assessor appointment did not revoke active case assignments/i);
+    assert.match(runtime, /A new appointment restored an old revoked case assignment/i);
+    assert.match(runtime, /Completed assessment remained in the Coordinator open queue/i);
     assert.match(candidate, /non-binding structured recommendation/i);
     assert.match(candidate, /FOREIGN KEY \(church_id, appointment_id\)/i);
     assert.match(candidate, /FOREIGN KEY \(church_id, case_id, information_request_id\)/i);
@@ -152,6 +157,10 @@ test('runtime fixture covers fail-closed intake, privacy, role scope, revocation
         'Assigned assessor did not receive the private case summary',
         'Previous assessor retained access after reassignment',
         'Assessor retained access after appointment revocation',
+        'Revoking Assessor appointment did not revoke active case assignments',
+        'A new appointment restored an old revoked case assignment',
+        'Completed assessment remained in the Coordinator open queue',
+        'Submitted assessment did not move to awaiting_decision with a completed assessor projection',
         'Blocked member unexpectedly received a receipt',
         'W2 private-table privilege/RLS contract failed',
         'W2 function EXECUTE grants are not restricted as expected'

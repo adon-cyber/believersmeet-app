@@ -27,12 +27,13 @@ Approval does not replace qualified local legal review, church/controller approv
 The SQL under `tests/fixtures/benevolence-w2-workflow-candidate.sql` extends only the W1 test fixture and adds:
 
 - Private church activation controls, including a default-disabled intake switch, reviewed notice version/text, policy approvals, a versioned church retention schedule reference and a retention-worker heartbeat.
-- Separate private Coordinator/Assessor appointments with auditable grant/revoke actions.
+- Separate private Coordinator/Assessor appointments with auditable grant/revoke actions. Revoking an Assessor appointment atomically revokes that person's active case assignments, so a later fresh appointment cannot resurrect old case access.
 - Structured assessment records with no monetary, approval or payout fields.
 - Fixed-code information requests and bounded member responses.
 - Authenticated RPCs for a server-derived access projection, appointment management and roster, member submission/receipt, coordinator queue/roster/assignment, assessor assigned-case list/access/assessment/information requests, and member responses.
 - Composite church/case foreign keys on appointment audit and information-response links. A requester cannot be assigned as their own Assessor, and a Coordinator cannot assign themself to a case.
 - An assessor cannot submit an information request after final assessment; the information-gathering loop must finish before the non-binding assessment is submitted.
+- A submitted non-binding assessment moves the case to `awaiting_decision`, removes it from the Coordinator open queue and prevents further W2 reassignment.
 - Private-table FORCE RLS with no direct API-role table privileges or client policies. Public RPCs use an empty `search_path`, derive the actor from `auth.uid()`, recheck current church/profile/appointment/assignment state, revoke default public execution and grant only the authenticated role.
 
 No browser RPC can change the intake settings. Missing settings, disabled intake, missing feature/legal/controller approval, missing notice, missing retention policy/approval or a stale/missing retention heartbeat deny new requests. The heartbeat freshness check is an operational liveness gate; it does not define a retention duration.
@@ -53,7 +54,7 @@ The candidate deliberately remains in `tests/fixtures/`, not `supabase/migration
 2. Runs W1 and W2 candidate SQL inside one transaction against disposable PostgreSQL 17.
 3. Proves that missing configuration and a stale retention heartbeat block intake.
 4. Exercises only synthetic settings to check the positive RPC path.
-5. Checks member receipt boundaries, the access projection, Church Admin appointment roster, the fixed category/notice contract, staff appointment, metadata-only queue, self-case conflict denial, assignment, assessor assigned-case listing/narrative access, structured assessment, neutral information request/response, assignment revocation and appointment revocation.
+5. Checks member receipt boundaries, the access projection, Church Admin appointment roster, the fixed category/notice contract, staff appointment, metadata-only queue, self-case conflict denial, assignment, assessor assigned-case listing/narrative access, structured assessment, neutral information request/response, terminal awaiting-decision state, assignment revocation, appointment revocation and no assignment restoration after reappointment.
 6. Checks private-table privileges, FORCE RLS, no client policies and function EXECUTE ACLs.
 7. Rolls the entire database fixture back.
 

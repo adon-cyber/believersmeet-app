@@ -77,7 +77,8 @@
     function statusLabel(code) {
         const labels = {
             submitted: 'Submitted', triage: 'Awaiting routing', assessment: 'Under assessment',
-            more_information: 'Your response is requested', closed: 'Closed', withdrawn: 'Withdrawn'
+            more_information: 'Your response is requested', awaiting_decision: 'Awaiting independent review',
+            closed: 'Closed', withdrawn: 'Withdrawn'
         };
         return labels[code] || 'In progress';
     }
