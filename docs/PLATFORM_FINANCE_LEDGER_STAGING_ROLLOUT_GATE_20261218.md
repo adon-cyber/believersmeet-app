@@ -4,7 +4,7 @@
 
 - Target: BelieversMeet-Staging
 - Supabase project ID: `namosoubpvwbspuczzqj`
-- Proposed migrations (ordered; neither is approved):
+- Proposed migrations (ordered; none are approved):
   1. `20261218133417_platform_finance_ledger_foundation.sql`
   2. `20261218170000_platform_finance_currency_mutation_rpc.sql` (depends on the foundation migration)
   3. `20261218180000_platform_finance_settings_mutation_rpc.sql` (depends on the foundation and uses the same authenticated actor/audit boundary)
@@ -172,15 +172,15 @@ The fifth migration `20261218200000_platform_finance_setup_maker_checker_approva
 - A maker submits legal entity name, IANA timezone, fiscal-year start month, optional FX-rate age and a 1–500 character reason. PostgreSQL derives the maker from `auth.uid()`, verifies canonical Super Admin status, saves `configuration_review`, and creates an immutable snapshot.
 - Only a different authenticated Super Admin can approve or return a pending request, and both decisions require a reason. Self-approval and self-rejection are denied inside PostgreSQL. Request snapshots and final decisions are immutable and included in private audit history.
 - Approval moves the setup configuration to `ready` only after the database checks the legal entity, timezone, fiscal month and enabled supported functional currency. It explicitly leaves `posting_enabled = false`. It does not create chart-of-accounts records, periods, opening balances, source events or journals.
-- Rejection keeps the configuration in `configuration_review`, retains review feedback and permits a later new submission. A changed pending submission supersedes the prior one rather than mutating its snapshot.
-- The Super Admin Platform Finance workspace now includes a maker form and independent checker controls. It waits for the existing Super Admin authorization path before requesting the review snapshot. The server and PostgreSQL independently enforce authorization; hidden or disabled browser buttons are not relied upon for security.
+- Rejection keeps the configuration in `configuration_review`, retains review feedback and permits a later new submission. Only the original maker may revise their own pending request; the prior snapshot is superseded, never rewritten. Another Super Admin cannot overwrite a maker's pending item by submitting a replacement configuration: the checker must approve or return that request first. PostgreSQL enforces this rule and the UI disables the setup form for a checker while another maker's request is pending.
+- The Super Admin Platform Finance workspace now includes a maker form and independent checker controls. It waits for the existing Super Admin authorization path before requesting the review snapshot. The server and PostgreSQL independently enforce authorization; hidden or disabled browser buttons are not relied upon for security. The interface also disables checker-side configuration submission while a different maker's request is awaiting decision.
 
 ### Exact-head CI evidence
 
-Source/test head `766341ccefe1c543d1e50c8dea766a27734e6a17` passed:
+Source/test head `504640f5f5f4ccf27ad2f6c240fc0bb200323ae5` passed:
 
-- PostgreSQL 17 PR workflow **#164** (run ID `50348233538`) and push workflow **#163** (run ID `50348224074`) — **success**. All five migrations applied on disposable PostgreSQL 17; the maker/checker rollback-only fixture and existing ledger runtime/concurrency checks passed; finance static tests reported **58/58**.
-- Full repository JavaScript/static PR workflow **#1691** (run ID `50348233498`) — **success**, **471/471** passed, 0 failed, 0 skipped.
+- PostgreSQL 17 PR workflow **#178** (run ID `50349020588`) and push workflow **#177** (run ID `50349012043`) — **success**. All five migrations applied on disposable PostgreSQL 17; the maker/checker rollback-only fixture, including checker-overwrite denial, and existing ledger runtime/concurrency checks passed; finance static tests reported **58/58**.
+- Full repository JavaScript/static PR workflow **#1698** (run ID `50349020503`) — **success**, **472/472** passed, 0 failed, 0 skipped.
 - CI did not write to shared Staging or Production. No exact-head Vercel Preview deployment or browser acceptance is claimed. The API tree remains at 12 Vercel function entry points.
 
 ### Rollout status
