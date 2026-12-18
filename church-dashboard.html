@@ -197,7 +197,7 @@
 
     <!-- Navigation Bar -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20261218-subscription-link-v1"></script>
 
     <!-- Main Content -->
     <main class="bm-church-dashboard max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
@@ -673,6 +673,7 @@
                         <span><strong>60-Day Free Trial:</strong> Expires on
                         <span id="church-trial-expiry" class="font-bold underline">${formattedExpiry}</span>
                         (${diffDays > 0 ? diffDays + ' days remaining' : 'Expired'})</span>
+                        <a href="subscriptions.html" class="ml-3 shrink-0 rounded-lg bg-blue-800 px-3 py-2 text-[11px] font-extrabold text-white hover:bg-blue-900">Manage subscription</a>
                     </div>
                 `;
             }
