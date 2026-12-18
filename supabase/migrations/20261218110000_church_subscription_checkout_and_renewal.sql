@@ -150,7 +150,14 @@ BEGIN
             'included_members', v_subscription.included_members,
             'additional_member_fee', v_subscription.additional_member_fee,
             'billing_interval', v_subscription.billing_interval,
-            'status', v_subscription.status,
+            'status', CASE
+                WHEN v_subscription.status = 'trial'
+                     AND v_subscription.trial_ends_at <= clock_timestamp()
+                     AND v_subscription.current_period_start <= clock_timestamp()
+                     AND v_subscription.current_period_end > clock_timestamp()
+                THEN 'active'
+                ELSE v_subscription.status
+            END,
             'trial_starts_at', v_subscription.trial_starts_at,
             'trial_ends_at', v_subscription.trial_ends_at,
             'current_period_start', v_subscription.current_period_start,
@@ -171,6 +178,92 @@ BEGIN
     );
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement(
+    p_church_id uuid,
+    p_as_of timestamptz DEFAULT pg_catalog.statement_timestamp()
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_subscription public.church_subscriptions%ROWTYPE;
+BEGIN
+    IF p_church_id IS NULL OR p_as_of IS NULL THEN
+        RETURN false;
+    END IF;
+
+    SELECT s.* INTO v_subscription
+      FROM public.church_subscriptions s
+     WHERE s.church_id = p_church_id;
+    IF NOT FOUND THEN RETURN false; END IF;
+
+    CASE v_subscription.status
+        WHEN 'trial' THEN
+            RETURN (
+                v_subscription.trial_starts_at IS NOT NULL
+                AND v_subscription.trial_ends_at IS NOT NULL
+                AND v_subscription.trial_starts_at <= p_as_of
+                AND v_subscription.trial_ends_at > p_as_of
+            ) OR (
+                v_subscription.current_period_start IS NOT NULL
+                AND v_subscription.current_period_end IS NOT NULL
+                AND v_subscription.current_period_start <= p_as_of
+                AND v_subscription.current_period_end > p_as_of
+            );
+        WHEN 'active' THEN
+            RETURN v_subscription.current_period_start IS NOT NULL
+               AND v_subscription.current_period_end IS NOT NULL
+               AND v_subscription.current_period_start <= p_as_of
+               AND v_subscription.current_period_end > p_as_of;
+        WHEN 'past_due' THEN
+            RETURN EXISTS (
+                SELECT 1 FROM public.church_invoices i
+                 WHERE i.church_id = p_church_id
+                   AND i.subscription_id = v_subscription.id
+                   AND i.status IN ('issued','overdue')
+                   AND i.paid_at IS NULL
+                   AND i.issued_at IS NOT NULL
+                   AND i.issued_at <= p_as_of
+                   AND i.grace_period_days_snapshot IS NOT NULL
+                   AND i.grace_expires_at IS NOT NULL
+                   AND i.grace_expires_at > p_as_of
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM public.church_invoices i
+                 WHERE i.church_id = p_church_id
+                   AND i.subscription_id = v_subscription.id
+                   AND i.status IN ('issued','overdue')
+                   AND (
+                       i.paid_at IS NOT NULL
+                       OR i.issued_at IS NULL
+                       OR i.issued_at > p_as_of
+                       OR i.grace_period_days_snapshot IS NULL
+                       OR i.grace_expires_at IS NULL
+                       OR i.grace_expires_at <= p_as_of
+                       OR EXISTS (
+                           SELECT 1 FROM public.church_payments cp
+                            WHERE cp.invoice_id = i.id
+                              AND cp.status = 'completed'
+                       )
+                   )
+            );
+        WHEN 'exempt' THEN RETURN true;
+        WHEN 'suspended' THEN RETURN false;
+        WHEN 'cancelled' THEN RETURN false;
+        ELSE RETURN false;
+    END CASE;
+END;
+$function$;
+
+ALTER FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz) OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz)
+    TO authenticated, service_role;
 
 ALTER FUNCTION public.get_my_church_subscription_overview() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.get_my_church_subscription_overview()
@@ -652,6 +745,98 @@ GRANT EXECUTE ON FUNCTION public.fail_church_subscription_checkout(uuid, uuid, t
 -- Verified provider settlement. Called only after the server has queried
 -- Pesapal GetTransactionStatus and validated reference, tracking ID, amount
 -- and currency. PENDING/INVALID never changes the entitlement.
+CREATE OR REPLACE FUNCTION public.get_my_subscription_entitlement()
+RETURNS TABLE (
+    has_subscription_entitlement boolean,
+    subscription_status text,
+    trial_ends_at timestamptz,
+    current_period_end timestamptz,
+    next_invoice_at timestamptz,
+    grace_expires_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_church_id uuid;
+    v_church_approved boolean := false;
+    v_subscription_id uuid;
+    v_status text;
+    v_trial_ends_at timestamptz;
+    v_current_period_start timestamptz;
+    v_current_period_end timestamptz;
+    v_next_invoice_at timestamptz;
+    v_grace_expires_at timestamptz;
+    v_subscription_entitled boolean := false;
+    v_now timestamptz := pg_catalog.statement_timestamp();
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.church_id INTO v_church_id
+      FROM public.profiles p WHERE p.id = v_user_id;
+    IF NOT FOUND OR v_church_id IS NULL THEN
+        RETURN QUERY SELECT false,NULL::text,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz;
+        RETURN;
+    END IF;
+
+    SELECT (c.status = 'approved') INTO v_church_approved
+      FROM public.churches c WHERE c.id = v_church_id;
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT false,NULL::text,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz;
+        RETURN;
+    END IF;
+
+    SELECT s.id,s.status,s.trial_ends_at,s.current_period_start,s.current_period_end,s.next_invoice_at
+      INTO v_subscription_id,v_status,v_trial_ends_at,v_current_period_start,v_current_period_end,v_next_invoice_at
+      FROM public.church_subscriptions s WHERE s.church_id = v_church_id;
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT false,NULL::text,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz;
+        RETURN;
+    END IF;
+
+    v_subscription_entitled := COALESCE(v_church_approved,false)
+        AND private.church_has_subscription_entitlement(v_church_id,v_now);
+
+    IF v_status = 'trial'
+       AND v_trial_ends_at <= v_now
+       AND v_current_period_start <= v_now
+       AND v_current_period_end > v_now THEN
+        v_status := 'active';
+    END IF;
+
+    IF v_status = 'past_due' AND v_subscription_entitled THEN
+        SELECT min(i.grace_expires_at) INTO v_grace_expires_at
+          FROM public.church_invoices i
+         WHERE i.church_id = v_church_id
+           AND i.subscription_id = v_subscription_id
+           AND i.status IN ('issued','overdue')
+           AND i.paid_at IS NULL
+           AND i.issued_at IS NOT NULL
+           AND i.issued_at <= v_now
+           AND i.grace_period_days_snapshot IS NOT NULL
+           AND i.grace_expires_at IS NOT NULL
+           AND i.grace_expires_at > v_now
+           AND NOT EXISTS (
+               SELECT 1 FROM public.church_payments cp
+                WHERE cp.invoice_id = i.id AND cp.status = 'completed'
+           );
+    END IF;
+
+    RETURN QUERY SELECT v_subscription_entitled,v_status,v_trial_ends_at,
+                        v_current_period_end,v_next_invoice_at,v_grace_expires_at;
+END;
+$function$;
+
+ALTER FUNCTION public.get_my_subscription_entitlement() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_my_subscription_entitlement()
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_subscription_entitlement() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment(
     p_merchant_reference text,
     p_tracking_id text,
@@ -810,7 +995,10 @@ BEGIN
      FOR UPDATE;
 
     UPDATE public.church_subscriptions
-       SET status = 'active',
+       SET status = CASE
+               WHEN status = 'trial' AND trial_ends_at > clock_timestamp() THEN 'trial'
+               ELSE 'active'
+           END,
            billing_interval = v_invoice.billing_interval,
            current_period_start = CASE
                WHEN current_period_start IS NULL OR status IN ('trial', 'past_due', 'suspended', 'cancelled')
@@ -825,7 +1013,10 @@ BEGIN
      WHERE id = v_subscription.id;
 
     UPDATE public.churches
-       SET subscription_status = 'active'
+       SET subscription_status = CASE
+               WHEN v_subscription.status = 'trial' AND v_subscription.trial_ends_at > clock_timestamp() THEN 'trial'
+               ELSE 'active'
+           END
      WHERE id = v_attempt.church_id;
 
     UPDATE private.church_subscription_checkout_attempts
