@@ -707,7 +707,10 @@ BEGIN
     FOREACH v_table IN ARRAY ARRAY[
         'benevolence_church_settings', 'benevolence_staff_appointments',
         'benevolence_staff_appointment_events', 'benevolence_assessments',
-        'benevolence_information_requests', 'benevolence_information_responses'
+        'benevolence_information_requests', 'benevolence_information_responses',
+        'benevolence_retention_policies', 'benevolence_case_retention_snapshots',
+        'benevolence_retention_holds', 'benevolence_retention_scheduler_state',
+        'benevolence_retention_audit'
     ] LOOP
         IF has_table_privilege('anon', 'private.' || v_table, 'SELECT')
            OR has_table_privilege('authenticated', 'private.' || v_table, 'SELECT')
@@ -731,8 +734,14 @@ BEGIN
        OR NOT has_function_privilege('authenticated', 'public.benevolence_submit_request(text,text,text,boolean)', 'EXECUTE')
        OR has_function_privilege('anon', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE')
-       OR has_function_privilege('service_role', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE') THEN
-        RAISE EXCEPTION 'W2 function EXECUTE grants are not restricted as expected';
+       OR has_function_privilege('service_role', 'private.benevolence_actor_has_appointment(uuid,text)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.benevolence_set_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.benevolence_set_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR NOT has_function_privilege('service_role', 'public.benevolence_set_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.benevolence_purge_expired_records(integer)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.benevolence_purge_expired_records(integer)', 'EXECUTE')
+       OR NOT has_function_privilege('service_role', 'public.benevolence_purge_expired_records(integer)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'W1/W2/W2.1 function EXECUTE grants are not restricted as expected';
     END IF;
 END;
 $privileges$;

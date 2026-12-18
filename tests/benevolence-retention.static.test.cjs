@@ -117,3 +117,32 @@ test('updated W2 access and submission gates require per-class policy and schedu
     assert.match(migration, /CREATE OR REPLACE FUNCTION public\.benevolence_submit_request/i);
     assert.match(migration, /CREATE OR REPLACE FUNCTION public\.benevolence_get_my_access/i);
 });
+
+
+test('retention worker dependency priority precedes expiry timestamp in a single bounded batch', () => {
+    const start = migration.indexOf('ORDER BY CASE snapshot.record_class_code');
+    const end = migration.indexOf('LIMIT v_limit', start);
+    const order = migration.slice(start, end);
+    assert.notEqual(start, -1);
+    assert.ok(order.indexOf("WHEN 'case_narrative' THEN 1") < order.indexOf("WHEN 'case_index' THEN 7"));
+    assert.ok(order.indexOf("WHEN 'case_index' THEN 7") < order.indexOf('snapshot.expires_at'));
+    assert.match(order, /snapshot\.expires_at,\s*snapshot\.case_id/);
+});
+
+test('runtime denies direct access to every retention table and limits worker/config RPCs to service_role', () => {
+    for (const table of [
+        'benevolence_retention_policies',
+        'benevolence_case_retention_snapshots',
+        'benevolence_retention_holds',
+        'benevolence_retention_scheduler_state',
+        'benevolence_retention_audit'
+    ]) {
+        assert.match(runtime, new RegExp("'" + table + "'"));
+    }
+    assert.match(runtime, /has_function_privilege\('anon', 'public\.benevolence_purge_expired_records\(integer\)', 'EXECUTE'\)/i);
+    assert.match(runtime, /has_function_privilege\('authenticated', 'public\.benevolence_purge_expired_records\(integer\)', 'EXECUTE'\)/i);
+    assert.match(runtime, /has_function_privilege\('service_role', 'public\.benevolence_purge_expired_records\(integer\)', 'EXECUTE'\)/i);
+    assert.match(runtime, /has_function_privilege\('anon', 'public\.benevolence_set_retention_scheduler_configured\(boolean\)', 'EXECUTE'\)/i);
+    assert.match(runtime, /has_function_privilege\('authenticated', 'public\.benevolence_set_retention_scheduler_configured\(boolean\)', 'EXECUTE'\)/i);
+    assert.match(runtime, /has_function_privilege\('service_role', 'public\.benevolence_set_retention_scheduler_configured\(boolean\)', 'EXECUTE'\)/i);
+});
