@@ -8,6 +8,7 @@
   1. `20261218133417_platform_finance_ledger_foundation.sql`
   2. `20261218170000_platform_finance_currency_mutation_rpc.sql` (depends on the foundation migration)
   3. `20261218180000_platform_finance_settings_mutation_rpc.sql` (depends on the foundation and uses the same authenticated actor/audit boundary)
+  4. `20261218190000_platform_finance_setup_review_rpc.sql` (read-only Super Admin review snapshot; depends on the platform-finance foundation)
 - Review PR: [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
 - Production: explicitly excluded
 
@@ -15,7 +16,7 @@
 
 This change would create the first private platform-owned finance ledger foundation. It is not church accounting and must not create or post church journals.
 
-The foundation migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master. Follow-on migrations add typed currency enablement and setup-draft RPCs with user-context HTTP routes; neither is a generic write dispatcher. The setup RPC can only save to `configuration_review` and keeps posting disabled.
+The foundation migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master. Follow-on migrations add typed currency enablement and setup-draft RPCs with user-context HTTP routes; neither is a generic write dispatcher. The setup RPC can only save to `configuration_review` and keeps posting disabled. The fourth migration adds a GET-only, read-only setup review RPC; it cannot approve setup or enable posting.
 
 The migration seeds UGX as the functional currency and leaves posting disabled. It does not ingest live Pesapal or Flutterwave events, reconcile settlements, recognize subscription revenue, process refunds or chargebacks, or provide a Super Admin Finance UI.
 
@@ -123,7 +124,7 @@ A failed application must be investigated from the transaction/error output. Do 
 
 This package is a review aid, not an approval. Before applying, the user must explicitly approve the exact operation, naming:
 
-`APPROVE APPLY migrations 20261218133417_platform_finance_ledger_foundation.sql, 20261218170000_platform_finance_currency_mutation_rpc.sql and 20261218180000_platform_finance_settings_mutation_rpc.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only, in that order.`
+`APPROVE APPLY migrations 20261218133417_platform_finance_ledger_foundation.sql, 20261218170000_platform_finance_currency_mutation_rpc.sql, 20261218180000_platform_finance_settings_mutation_rpc.sql and 20261218190000_platform_finance_setup_review_rpc.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only, in that order.`
 
 That approval is still insufficient while backup/restore readiness and exact Preview/browser acceptance remain unresolved. If the approval names only a subset, apply only those exact migrations and only after all blockers are cleared; do not infer approval for a dependent follow-on migration.
 
@@ -132,3 +133,10 @@ That approval is still insufficient while backup/restore readiness and exact Pre
 Even after a successful schema rollout, the foundation must remain non-posting and server-only. Currency enablement and saving setup details into configuration review are the only finance mutation workflows implemented in this tranche. Setup approval/readiness and posting enablement remain unavailable; the setup-draft RPC cannot perform them. Periods, accounts, FX, source-event and journal workflows also remain unavailable until their own typed RPCs, maker-checker controls where applicable, authorization/audit checks, Preview acceptance and functional tests pass. Legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and provider-event/settlement/revenue-recognition workflows also require separate acceptance gates.
 
 Production stays out of scope throughout this work.
+
+
+## 7. Read-only setup review addition — 18 December 2026
+
+The fourth migration adds `public.platform_finance_get_setup_review()` and `GET /api/platform-finance/review`. The RPC independently checks `auth.uid()` and `public.is_super_admin()`, returns a one-statement summary of setup configuration and operational counts, and exposes at most ten setup audit metadata rows without raw before/after snapshots. It grants EXECUTE only to `authenticated` and does not grant direct access to private finance tables.
+
+This feature is a review surface only. It cannot approve setup, mark setup ready, write approval metadata or enable posting. Its PostgreSQL 17 runtime/static/API checks are wired into the branch workflow; exact-head validation is pending. No Staging application is authorized by this addition. Production remains excluded.
