@@ -18,7 +18,7 @@ The target provider set is:
 
 1. **Flutterwave** for embedded alternative checkout, platform subscriptions, Uganda mobile-money collections and card payments.
 2. **MCashPay** as the preferred lower-fee Uganda provider once its merchant API verification contract is available.
-3. **Pesapal** remains enabled as the existing church donation provider and fallback.
+3. **Pesapal** remains enabled for existing church donations and is now also implemented as a separate platform-owned subscription provider when BelieversMeet's own Sandbox/live merchant configuration is present.
 
 Provider fees are charged per transaction, even where there is no setup or monthly fee. The provider-published fee pages are subject to change and must be reconfirmed with the merchant account before launch.
 
@@ -39,6 +39,17 @@ Provider fees are charged per transaction, even where there is no setup or month
 - The invoice is produced by create_my_subscription_invoice. The migration reuses an outstanding invoice rather than duplicating it, calculates the authoritative member count and pricing from the database, and applies the existing 20% annual discount.
 - Subscription completion updates the platform-side church_payments, invoice and subscription records only after Flutterwave transaction verification. Donation and subscription references/purposes remain separate.
 - The Church Admin can request an invoice while the trial or current paid period is still active; the next billing period is calculated from the existing period end, not from an arbitrary browser date.
+
+### Platform-owned Pesapal subscriptions
+
+- Platform billing uses only `PESAPAL_PLATFORM_CONSUMER_KEY` and `PESAPAL_PLATFORM_CONSUMER_SECRET`; it never reads or reuses a church's donation Consumer Key/Secret.
+- `api/pesapal-subscription-checkout.js` authenticates the active Church Admin, creates/reuses the database-calculated subscription invoice, then reserves one Pesapal subscription payment through the provider-neutral reservation RPC.
+- The merchant reference prefix is `BM-PES-SUB-`. The invoice row is locked inside the shared reservation function, and a second provider attempt is rejected while an earlier payment remains pending.
+- `api/pesapal-platform-ipn-setup.js` is Preview-only and Super Admin-protected. It lists/reuses or registers the exact deployment IPN URL. It returns the IPN ID only; the ID must then be saved securely in Vercel Preview as `PESAPAL_PLATFORM_IPN_ID`.
+- The order uses `redirect_mode: PARENT_WINDOW` and loads Pesapal's trusted HTTPS payment URL in a BelieversMeet modal iframe. Pesapal documents that its payment URL may be loaded inside an iframe and that the parent-window mode returns the callback into the immediate parent window.
+- The callback and IPN include the order tracking ID and merchant reference, not proof of payment. Both handlers call the server-side `GetTransactionStatus` endpoint and compare the exact order reference, tracking ID, amount and currency before completing the invoice.
+- Repeated callback/IPN delivery is idempotent. Pending states remain pending; a failed payment closes that attempt; reversals and conflicting status after completion are flagged for finance review without silently downgrading the completed invoice or subscription. Retryable IPN processing failures return HTTP/acknowledgement status 500 so Pesapal can retry.
+- `subscription.html` asks the server which platform providers are configured and only displays enabled choices. Pesapal remains hidden until BelieversMeet's own Preview credentials, callback/IPN URLs and registered IPN ID are configured.
 
 ### Pesapal embedded donation checkout
 
@@ -137,6 +148,8 @@ Synthetic fixture tests confirmed:
 - RLS was enabled on both new gateway tables; anon and authenticated had no table SELECT privileges. The reservation and accounting-capture RPCs were executable by service_role only, while create_my_subscription_invoice was executable by authenticated and not anon.
 
 This disposable test did not contact Flutterwave or Pesapal, did not send any money, and did not change Supabase Staging. The temporary Neon branch is configured to expire automatically.
+
+The platform Pesapal reservation extension was then applied to the same disposable PostgreSQL 17 branch. Synthetic fixture checks confirmed a `BM-PES-SUB-` reference, one `church_payments` row using provider `pesapal`, same-request idempotent reuse, and rejection of a second request ID while the invoice already had that pending Pesapal payment. The existing fixture's earlier pending Flutterwave payment was closed as failed inside this disposable database only to isolate the Pesapal reservation scenario.
 
 ### GitHub CI
 
