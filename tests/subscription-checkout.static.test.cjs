@@ -52,6 +52,10 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.match(sql, /current_period_start <= p_as_of/);
     assert.match(sql, /trial_ends_at <= v_now/);
     assert.match(sql, /An existing Pesapal order for this invoice needs reconciliation/);
+    assert.match(sql, /v_subscription\.is_internal_test IS TRUE/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_my_subscription_entitlement/);
+    assert.match(sql, /WHEN 'trial' THEN/);
+    assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION private\.church_has_subscription_entitlement/);
 });
 
 test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () => {
@@ -79,6 +83,7 @@ test('Church Admin subscription page allows early renewal and invoice payment', 
     assert.match(page, /Payment history/);
     // Checkout amounts and period data are obtained from the server, not submitted by the page.
     assert.match(js, /api\/subscription-checkout/);
+    assert.match(js, /Renew before expiry/);
     assert.match(js, /invoice_id/);
     assert.match(js, /sessionStorage/);
     assert.match(js, /payment-checkout\.html/);
