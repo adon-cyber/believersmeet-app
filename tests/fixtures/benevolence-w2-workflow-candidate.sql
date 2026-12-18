@@ -162,7 +162,7 @@ CREATE TABLE private.benevolence_assessments (
     CONSTRAINT benevolence_assessments_urgency_chk
         CHECK (urgency_code IN ('routine', 'time_sensitive', 'urgent')),
     CONSTRAINT benevolence_assessments_outcome_chk
-        CHECK (assessment_outcome_code IN ('supports_review', 'does_not_support_review', 'more_information')),
+        CHECK (assessment_outcome_code IN ('supports_review', 'does_not_support_review')),
     CONSTRAINT benevolence_assessments_support_chk
         CHECK (existing_support_code IN ('not_checked', 'none_identified', 'other_support_available', 'follow_up_needed')),
     CONSTRAINT benevolence_assessments_assignment_uk UNIQUE (church_id, assignment_id)
@@ -223,6 +223,25 @@ CREATE INDEX benevolence_assessments_case_idx
     ON private.benevolence_assessments(church_id, case_id, submitted_at DESC);
 CREATE INDEX benevolence_information_requests_case_idx
     ON private.benevolence_information_requests(church_id, case_id, created_at DESC);
+
+-- Composite unique keys and foreign keys prevent cross-church/case links even
+-- if a future trusted server-side writer is introduced.
+ALTER TABLE private.benevolence_staff_appointments
+    ADD CONSTRAINT benevolence_staff_appointments_church_id_id_uk
+    UNIQUE (church_id, id);
+ALTER TABLE private.benevolence_staff_appointment_events
+    ADD CONSTRAINT benevolence_staff_appointment_events_appointment_fk
+    FOREIGN KEY (church_id, appointment_id)
+    REFERENCES private.benevolence_staff_appointments(church_id, id)
+    ON DELETE RESTRICT;
+ALTER TABLE private.benevolence_information_requests
+    ADD CONSTRAINT benevolence_information_requests_church_case_id_uk
+    UNIQUE (church_id, case_id, id);
+ALTER TABLE private.benevolence_information_responses
+    ADD CONSTRAINT benevolence_information_responses_request_fk
+    FOREIGN KEY (church_id, case_id, information_request_id)
+    REFERENCES private.benevolence_information_requests(church_id, case_id, id)
+    ON DELETE RESTRICT;
 
 -- Expand only the metadata event vocabulary; narratives and response text are
 -- never copied into this append-only event stream.
@@ -318,10 +337,11 @@ BEGIN
     SELECT c.church_id
       INTO v_church_id
       FROM private.benevolence_cases AS c
-     WHERE c.id = p_case_id;
+     WHERE c.id = p_case_id
+       AND c.requester_profile_id IS DISTINCT FROM v_actor_id;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Case was not found' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'A requester cannot access their own case as an assessor' USING ERRCODE = '42501';
     END IF;
 
     PERFORM private.benevolence_require_active_actor(v_church_id);
@@ -766,6 +786,7 @@ AS $function$
 DECLARE
     v_actor_id uuid := auth.uid();
     v_church_id uuid;
+    v_requester_profile_id uuid;
     v_assignment_id uuid;
     v_old_assignment record;
 BEGIN
@@ -790,7 +811,9 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    PERFORM 1 FROM private.benevolence_cases AS c
+    SELECT c.requester_profile_id
+      INTO v_requester_profile_id
+      FROM private.benevolence_cases AS c
      WHERE c.id = p_case_id
        AND c.church_id = v_church_id
        AND c.status IN ('submitted', 'triage', 'assessment', 'more_information')
@@ -798,6 +821,12 @@ BEGIN
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Open case was not found in this church'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_assessor_profile_id = v_actor_id
+       OR p_assessor_profile_id = v_requester_profile_id THEN
+        RAISE EXCEPTION 'A Coordinator cannot assess or assign the requester to their own case'
             USING ERRCODE = '42501';
     END IF;
 
@@ -985,7 +1014,14 @@ BEGIN
        AND c.status IN ('assessment', 'more_information')
      FOR UPDATE;
 
-    IF NOT FOUND THEN
+    IF NOT FOUND
+       OR EXISTS (
+           SELECT 1
+             FROM private.benevolence_assessments AS existing_assessment
+            WHERE existing_assessment.church_id = v_scope.church_id
+              AND existing_assessment.case_id = p_case_id
+              AND existing_assessment.assignment_id = v_scope.assignment_id
+       ) THEN
         RAISE EXCEPTION 'The case is not open for an information request'
             USING ERRCODE = '42501';
     END IF;

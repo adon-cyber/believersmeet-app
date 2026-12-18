@@ -149,6 +149,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-0
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000006', 'coordinator', 'initial_appointment');
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000004', 'assessor', 'initial_appointment');
 SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000005', 'assessor', 'initial_appointment');
+SELECT public.benevolence_admin_grant_appointment('10000000-0000-0000-0000-000000000001', 'assessor', 'conflict_test');
 RESET ROLE;
 
 -- Coordinator can see queue metadata and the appointed assessor roster, not narrative.
@@ -163,7 +164,17 @@ BEGIN
     IF v_count <> 1 THEN RAISE EXCEPTION 'Coordinator queue did not return the expected metadata row'; END IF;
 
     SELECT pg_catalog.count(*) INTO v_assessors FROM public.benevolence_coordinator_list_assessors();
-    IF v_assessors <> 2 THEN RAISE EXCEPTION 'Coordinator assessor roster did not return two appointed assessors'; END IF;
+    IF v_assessors <> 3 THEN RAISE EXCEPTION 'Coordinator assessor roster did not return three appointed assessors'; END IF;
+
+    BEGIN
+        PERFORM public.benevolence_coordinator_assign_assessor(
+            pg_catalog.current_setting('test.member_case_id')::uuid,
+            '10000000-0000-0000-0000-000000000001',
+            'requester_conflict'
+        );
+        RAISE EXCEPTION 'A requester who is appointed Assessor was assigned to their own case';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
 
     BEGIN
         PERFORM * FROM public.benevolence_assessor_get_assigned_case(
@@ -197,10 +208,6 @@ BEGIN
         RAISE EXCEPTION 'Assigned assessor did not receive the private case summary';
     END IF;
 
-    PERFORM public.benevolence_assessor_submit_assessment(
-        pg_catalog.current_setting('test.member_case_id')::uuid,
-        'confirmed', 'confirmed', 'routine', 'supports_review', 'not_checked'
-    );
     PERFORM public.benevolence_assessor_request_information(
         pg_catalog.current_setting('test.member_case_id')::uuid, 'confirm_timing'
     );
@@ -235,6 +242,11 @@ DECLARE
     v_count integer;
     v_response text;
 BEGIN
+    PERFORM public.benevolence_assessor_submit_assessment(
+        pg_catalog.current_setting('test.member_case_id')::uuid,
+        'confirmed', 'confirmed', 'routine', 'supports_review', 'not_checked'
+    );
+
     SELECT pg_catalog.count(*), pg_catalog.max(response_summary)
       INTO v_count, v_response
       FROM public.benevolence_assessor_list_information_responses(

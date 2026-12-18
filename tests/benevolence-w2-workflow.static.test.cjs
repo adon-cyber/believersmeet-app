@@ -80,13 +80,19 @@ test('coordinator queue is metadata-only and assessor access is assignment-bound
     assert.match(candidate, /benevolence_require_case_assignment/i);
     assert.match(candidate, /a\.assignee_profile_id = v_actor_id/i);
     assert.match(candidate, /a\.assignment_status = 'active'/i);
+    assert.match(candidate, /requester_profile_id IS DISTINCT FROM v_actor_id/i);
+    assert.match(candidate, /p_assessor_profile_id = v_requester_profile_id/i);
+    assert.match(candidate, /p_assessor_profile_id = v_actor_id/i);
     assert.match(candidate, /benevolence_coordinator_assign_assessor/i);
     assert.match(candidate, /assignment_status = 'revoked'/i);
 });
 
 test('assessment is non-binding and W2 defines no approvals or financial execution', () => {
-    assert.match(candidate, /assessment_outcome_code IN \('supports_review', 'does_not_support_review', 'more_information'\)/i);
+    assert.match(candidate, /assessment_outcome_code IN \('supports_review', 'does_not_support_review'\)/i);
     assert.match(candidate, /non-binding structured recommendation/i);
+    assert.match(candidate, /FOREIGN KEY \(church_id, appointment_id\)/i);
+    assert.match(candidate, /FOREIGN KEY \(church_id, case_id, information_request_id\)/i);
+    assert.match(candidate, /existing_assessment\.assignment_id = v_scope\.assignment_id/i);
     assert.match(candidate, /request_code IN \([\s\S]*'clarify_assistance_need'/i);
     assert.match(candidate, /information_responses/i);
     assert.doesNotMatch(candidate, /CREATE TABLE private\.benevolence_(?:approvals|fund_reservations|disbursements|payouts|journals)/i);
@@ -130,6 +136,7 @@ test('runtime fixture covers fail-closed intake, privacy, role scope, revocation
         'Expected stale retention heartbeat to block intake',
         'Member receipt did not return only the member own case',
         'Coordinator unexpectedly read private assigned-case data',
+        'A requester who is appointed Assessor was assigned to their own case',
         'Assigned assessor did not receive the private case summary',
         'Previous assessor retained access after reassignment',
         'Assessor retained access after appointment revocation',
