@@ -196,6 +196,13 @@ BEGIN
     ) RETURNING account_id INTO v_usd_asset;
 
     -- An account cannot be changed to a disabled single-currency code.
+    UPDATE private.platform_finance_currencies
+       SET is_enabled=false,
+           disabled_by=v_checker,
+           disabled_at=pg_catalog.clock_timestamp(),
+           change_reason='Temporary disabled-currency runtime assertion.'
+     WHERE currency_code='KWD';
+
     BEGIN
         UPDATE private.platform_finance_accounts
            SET currency_code = 'KWD'
@@ -207,6 +214,13 @@ BEGIN
             RAISE;
         END IF;
     END;
+
+    UPDATE private.platform_finance_currencies
+       SET is_enabled=true,
+           enabled_by=v_checker,
+           enabled_at=pg_catalog.clock_timestamp(),
+           change_reason='Re-enabled for ISO precision runtime assertions.'
+     WHERE currency_code='KWD';
 
     -- Dated USD -> UGX rate. Rate convention: UGX per one USD.
     INSERT INTO private.platform_finance_exchange_rates (
@@ -585,7 +599,7 @@ BEGIN
         RAISE EXCEPTION 'Expected stale FX rate rejection.';
     EXCEPTION WHEN raise_exception THEN
         GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-        IF v_message NOT LIKE '%not approved, correctly directed, or current%' THEN
+        IF v_message NOT LIKE '%not approved, correctly directed or current%' THEN
             RAISE;
         END IF;
     END;
