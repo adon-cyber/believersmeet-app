@@ -444,4 +444,6 @@ GRANT EXECUTE ON FUNCTION public.get_my_visitor_followup_report(timestamptz, tim
 COMMENT ON FUNCTION public.get_my_visitor_followup_report(timestamptz, timestamptz) IS
     'Returns aggregate-only active assignment and follow-up counts for the signed-in active worker, excluding other workers and visitor contact fields.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
