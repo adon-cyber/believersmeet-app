@@ -34,9 +34,9 @@ test('W2 additions remain in private schema with intake disabled by default', ()
         'benevolence_information_requests',
         'benevolence_information_responses'
     ]) {
-        assert.match(candidate, new RegExp('CREATE TABLE private\\\\.' + table + '\\\\b', 'i'));
-        assert.match(candidate, new RegExp('ALTER TABLE private\\\\.' + table + ' ENABLE ROW LEVEL SECURITY', 'i'));
-        assert.match(candidate, new RegExp('ALTER TABLE private\\\\.' + table + ' FORCE ROW LEVEL SECURITY', 'i'));
+        assert.match(candidate, new RegExp('CREATE TABLE private\\.' + table + '\\\\b', 'i'));
+        assert.match(candidate, new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY', 'i'));
+        assert.match(candidate, new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY', 'i'));
     }
     assert.match(candidate, /intake_enabled boolean NOT NULL DEFAULT false/i);
     assert.match(candidate, /local_legal_reviewed_at IS NULL/i);
@@ -86,7 +86,7 @@ test('coordinator queue is metadata-only and assessor access is assignment-bound
 
 test('assessment is non-binding and W2 defines no approvals or financial execution', () => {
     assert.match(candidate, /assessment_outcome_code IN \('supports_review', 'does_not_support_review', 'more_information'\)/i);
-    assert.match(candidate, /non-binding structured assessment recommendation/i);
+    assert.match(candidate, /non-binding structured recommendation/i);
     assert.match(candidate, /request_code IN \([\s\S]*'clarify_assistance_need'/i);
     assert.match(candidate, /information_responses/i);
     assert.doesNotMatch(candidate, /CREATE TABLE private\.benevolence_(?:approvals|fund_reservations|disbursements|payouts|journals)/i);
@@ -117,8 +117,8 @@ test('public RPCs pin search_path and grant execution only to authenticated', ()
         const section = candidate.slice(start, next === -1 ? candidate.length : next);
         assert.match(section, /SECURITY DEFINER/i, name + ' must be definer');
         assert.match(section, /SET search_path = ''/i, name + ' must pin empty search_path');
-        assert.match(candidate, new RegExp('REVOKE ALL ON FUNCTION public\\\\.' + name + '\\\\(', 'i'));
-        assert.match(candidate, new RegExp('GRANT EXECUTE ON FUNCTION public\\\\.' + name + '\\\\(', 'i'));
+        assert.match(candidate, new RegExp('REVOKE ALL ON FUNCTION public\\.' + name + '\\(', 'i'));
+        assert.match(candidate, new RegExp('GRANT EXECUTE ON FUNCTION public\\.' + name + '\\(', 'i'));
     }
     assert.match(candidate, /FROM PUBLIC, anon, service_role/i);
     assert.match(candidate, /TO authenticated/i);
