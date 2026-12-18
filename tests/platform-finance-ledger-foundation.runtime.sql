@@ -241,14 +241,14 @@ BEGIN
            submitted_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_usd_ugx;
 
-    --      -- The sole Super Admin who created and submitted the FX rate confirms it.
-     UPDATE private.platform_finance_exchange_rates
-        SET status='approved',
-            approved_by=v_checker,
-            approved_at=pg_catalog.clock_timestamp()
-      WHERE rate_id=v_rate_usd_ugx;
+    -- The sole Super Admin who created and submitted the FX rate confirms it.
+    UPDATE private.platform_finance_exchange_rates
+       SET status='approved',
+           approved_by=v_checker,
+           approved_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_usd_ugx;
 
-A source event cannot be marked verified without an accountable verifier.
+    -- A source event cannot be marked verified without an accountable verifier.
     INSERT INTO private.platform_finance_source_events (
         provider_code,event_type,provider_event_key,idempotency_key,
         transaction_currency_code,transaction_amount,minor_unit_exponent_snapshot,
@@ -358,14 +358,14 @@ A source event cannot be marked verified without an accountable verifier.
        SET status='voided'
      WHERE journal_id=v_journal_reparent_target;
 
-    --      -- The sole Super Admin who created and submitted the journal confirms it.
-     UPDATE private.platform_finance_journals
-        SET status='approved',
-            approved_by=v_checker,
-            approved_at=pg_catalog.clock_timestamp()
-      WHERE journal_id=v_journal_ugx;
+    -- The sole Super Admin who created and submitted the journal confirms it.
+    UPDATE private.platform_finance_journals
+       SET status='approved',
+           approved_by=v_checker,
+           approved_at=pg_catalog.clock_timestamp()
+     WHERE journal_id=v_journal_ugx;
 
-Submission and approval evidence cannot be rewritten after each transition.
+    -- Submission and approval evidence cannot be rewritten after each transition.
     BEGIN
         UPDATE private.platform_finance_journals
            SET submitted_by='ffffffff-ffff-4fff-8fff-ffffffffffff'

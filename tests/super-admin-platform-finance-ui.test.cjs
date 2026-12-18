@@ -97,8 +97,8 @@ test('only the original sole Super Admin can confirm or cancel their own pending
 });
 
 test('confirmation and cancellation buttons require the same submitter, a reason and an unchanged saved snapshot', () => {
-    assert.match(controller, /approval\.approval_action_available === true/);
-    assert.match(controller, /approval\.rejection_action_available === true/);
+    assert.match(controller, /confirmation\.approval_action_available === true/);
+    assert.match(controller, /confirmation\.rejection_action_available === true/);
     assert.match(controller, /ownsPendingSnapshot = confirmation\.submitted_by_is_viewer === true/);
     assert.match(controller, /savedSnapshotIsCurrent/);
     assert.match(controller, /hasReason && savedSnapshotIsCurrent && !mutating/);
