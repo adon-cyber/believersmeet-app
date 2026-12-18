@@ -83,3 +83,12 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Existing donation and event-ticket payments now display the same BelieversMeet-branded checkout shell; their existing settlement/accounting logic remains separate. Stable same-deployment callback/IPN fallback added for the dedicated Preview branch.
 - Integrated CI passed: subscription checkout/renewal PostgreSQL 17 contract, static checkout tests, complete 470-test repository suite, P1 Attendance/Visitor PostgreSQL runtime, P2 Pastoral Care security/runtime, profile-verification PostgreSQL 17 security, Church Registration OTP SQL and JavaScript syntax.
 - **No live billing changes:** candidate migration `20261218110000_church_subscription_checkout_and_renewal.sql` has not been applied to Staging. No real Pesapal payments or Vercel environment setting changes were performed. Preview browser acceptance and a separate Staging migration approval remain required.
+
+
+## 18 December 2026 — In-app subscription checkout polish
+
+- The Church Admin subscription action opens BelieversMeet's own secure checkout page, not a Pesapal top-level website. Pesapal's hosted form is embedded in an iframe within the BelieversMeet branded page. The provider's “open in a new tab” fallback was removed.
+- The checkout confirms the saved attempt with the signed-in Church Admin's `get_my_subscription_checkout_attempt` RPC before loading the iframe. It verifies attempt ownership/state and the saved Pesapal tracking ID, and displays the server-recorded invoice number, amount, currency, billing interval and pre-paid period dates.
+- Active Church Admins can select monthly or annual prepayment while the current plan remains valid. The new period begins after the current period/trial end; failed or pending payments do not change current access. Outstanding invoices must be paid/reconciled before another invoice is created.
+- The page navigation and expired-subscription route expose Subscriptions & Billing to Church Admins. No live payment was initiated.
+- Subscription checkout migration `20261218110000_church_subscription_checkout_and_renewal.sql` remains source-only pending Staging rollout approval. This branch's subscription runtime workflow must pass on the latest commit; Vercel Preview build availability is tracked separately.
