@@ -154,11 +154,18 @@ This disposable test did not contact Flutterwave or Pesapal, did not send any mo
 
 The platform Pesapal reservation extension was then applied to the same disposable PostgreSQL 17 branch. Synthetic fixture checks confirmed a `BM-PES-SUB-` reference, one `church_payments` row using provider `pesapal`, same-request idempotent reuse, and rejection of a second request ID while the invoice already had that pending Pesapal payment. The existing fixture's earlier pending Flutterwave payment was closed as failed inside this disposable database only to isolate the Pesapal reservation scenario.
 
+### Vercel Hobby function-count hardening
+
+- The first post-build deployment reached Vercel's deployment step but failed with `exceeded_serverless_functions_per_deployment`: the Hobby plan allows at most 12 serverless functions per deployment and the initial payment candidate exceeded that limit.
+- The 11 new payment HTTP handlers were moved into `lib/payment-api-handlers/` and are dispatched from one serverless entry point, `api/payments.js`. Eleven exact Vercel rewrites preserve the existing public `/api/...` URLs and original query parameters.
+- The branch now contains **9 API JavaScript entry points**, below the Hobby limit of 12. A static regression test checks every payment rewrite, dispatcher mapping and moved handler.
+- The consolidation is in source control but has not yet been exercised in a deployed Preview. Vercel's latest commit status still reports the account's daily deployment rate limit; no quota workaround was attempted.
+
 ### GitHub CI
 
-- PR #56 exact source head `12127cc4c72ae80844119b6f5e2132dabad4e680`: PR-triggered Staging JavaScript syntax and static regression workflow passed; **414 tests passed, 0 failed**.
-- The matching push-triggered JavaScript syntax/static regression workflow also passed on the same exact head. The 414-test suite includes `tests/pesapal-platform-subscription.static.test.cjs`.
-- The separate Church Registration OTP challenge PostgreSQL workflow is unrelated to payment release and is not counted as payment runtime evidence.
+- PR-triggered Staging JavaScript syntax/static regression workflow passed on payment branch head `fce38b6c4b168879bb9b14a31c3b0d9ffac6fac3`: **415 tests passed, 0 failed**.
+- The matching push-triggered JavaScript/static regression workflow also passed on that exact head. This includes the platform Pesapal, subscription recovery and API dispatcher rewrite tests.
+- The separate Church Registration OTP challenge PostgreSQL workflow also passed on that exact head; it remains separate from payment runtime evidence.
 
 ### Still outstanding
 
@@ -167,7 +174,7 @@ The platform Pesapal reservation extension was then applied to the same disposab
 - BelieversMeet platform Pesapal Sandbox credentials, callback/IPN URLs and registered Preview IPN ID are not yet configured. The new setup route has not yet been exercised against the platform merchant Sandbox.
 - End-to-end browser tests and actual Flutterwave/Pesapal sandbox transaction, callback and IPN lifecycle tests remain open.
 - MCashPay remains disabled pending vendor API verification/webhook/idempotency/QR documentation and sandbox access.
-- General Preview deployment is still blocked by the Vercel daily deployment quota. No attempt was made to bypass it.
+- The original Hobby function-count blocker is addressed in source (9 API entry points, limit 12). The latest exact-commit deployment is still absent because Vercel reports the account's daily deployment rate limit; the function consolidation has not yet been exercised in deployed Preview.
 
 ## Provider references reviewed
 
