@@ -336,12 +336,26 @@ BEGIN
         'confirmed', 'confirmed', 'routine', 'supports_review', 'not_checked'
     );
 
+    -- Check the member receipt as the original requester, then restore the
+    -- assigned Assessor identity for the assessor-only projection below.
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '10000000-0000-0000-0000-000000000001',
+        true
+    );
+
     SELECT case_status INTO v_case_status
       FROM public.benevolence_get_my_requests()
      WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid;
     IF v_case_status IS DISTINCT FROM 'awaiting_decision' THEN
         RAISE EXCEPTION 'Submitted assessment did not move the member case to awaiting_decision';
     END IF;
+
+    PERFORM pg_catalog.set_config(
+        'request.jwt.claim.sub',
+        '10000000-0000-0000-0000-000000000005',
+        true
+    );
 
     PERFORM 1 FROM public.benevolence_assessor_list_my_assignments() AS assignment_row
      WHERE assignment_row.case_id = pg_catalog.current_setting('test.member_case_id')::uuid
