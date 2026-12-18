@@ -67,7 +67,7 @@ test('Church Admin subscription page allows early renewal and invoice payment', 
     const js = read('js/subscriptions.js');
     const nav = read('js/workspace-nav.js');
     const expired = read('subscription-expired.html');
-    assert.match(page, /Subscriptions &amp; Billing/);
+    assert.match(page, /Subscriptions & Billing/);
     assert.match(page, /Subscribe \/ Renew now/);
     assert.match(page, /Annual · Save 20%/);
     assert.match(page, /Invoice history/);
