@@ -863,7 +863,7 @@ async function loadAllUsersAndChurches() {
                 ...profile,
                 eligible_for_verification: false,
                 verification_workflow_available: false,
-                verification_block_reason: 'The audited verification workflow is awaiting its approved Staging database rollout.'
+                verification_block_reason: 'The audited verification workflow is awaiting its approved Staging database rollout. This fallback view is limited by profile row-level security and is not a complete platform-wide user directory.'
             }));
         }
 
