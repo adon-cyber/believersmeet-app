@@ -232,7 +232,7 @@ test('finance guard documents that mutations require transactional actor attribu
         'utf8'
     );
 
-    assert.match(helper, /Mutating finance handlers must call narrowly scoped SQL RPCs/i);
+    assert.match(helper, /Mutating finance\\s+handlers must call narrowly scoped SQL RPCs/i);
     assert.match(helper, /app\.platform_finance_actor_user_id transaction-locally/i);
     assert.match(helper, /userContext\.rpc\('is_super_admin'\)/);
     assert.doesNotMatch(helper, /req\.body\.user_id|req\.query\.user_id/);
