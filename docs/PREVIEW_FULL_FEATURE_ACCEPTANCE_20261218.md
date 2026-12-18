@@ -94,4 +94,4 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Subscription checkout migration `20261218110000_church_subscription_checkout_and_renewal.sql` remains source-only pending Staging rollout approval. This branch's subscription runtime workflow must pass on the latest commit; Vercel Preview build availability is tracked separately.
 
 
-- Multi-admin authorization: subscription checkout attempts are church-owned. Any active, unblocked Church Admin in the same church can resume the existing invoice/attempt; a Church Admin from another church is denied. The runtime PostgreSQL 17 contract includes both cases.
+- Multi-admin authorization: subscription checkout attempts are church-owned. Any active, unblocked Church Admin in the same approved church can resume the existing invoice/attempt; a Church Admin from another church or an unapproved church is denied. The runtime PostgreSQL 17 contract includes both cases.
