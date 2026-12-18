@@ -599,7 +599,7 @@ BEGIN
         RAISE EXCEPTION 'Expected stale FX rate rejection.';
     EXCEPTION WHEN raise_exception THEN
         GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-        IF v_message NOT LIKE '%not approved, correctly directed or current%' THEN
+        IF v_message NOT LIKE '%not approved, correctly directed, or current%' THEN
             RAISE;
         END IF;
     END;
