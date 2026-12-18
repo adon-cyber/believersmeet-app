@@ -1,6 +1,6 @@
--- Independent maker/checker approval for platform finance setup.
--- A submitted configuration is frozen as an immutable snapshot. A different
--- authenticated Super Admin must approve or reject it. Approval never enables posting.
+-- Single-Super-Admin two-step setup confirmation for platform finance.
+-- The sole authenticated Super Admin saves, reviews, then confirms or cancels
+-- their own immutable setup snapshot. This is not independent maker/checker.
 
 BEGIN;
 
@@ -13,7 +13,7 @@ BEGIN
        OR pg_catalog.to_regprocedure('public.platform_finance_get_setup_review()') IS NULL
        OR pg_catalog.to_regprocedure('auth.uid()') IS NULL
        OR pg_catalog.to_regprocedure('public.is_super_admin()') IS NULL THEN
-        RAISE EXCEPTION 'Apply the platform finance foundation, settings and review RPC migrations before maker/checker approval.';
+        RAISE EXCEPTION 'Apply the platform finance foundation, settings and review RPC migrations before single-Super-Admin setup confirmation.';
     END IF;
 
     IF pg_catalog.to_regclass('private.platform_finance_setup_approvals') IS NOT NULL
@@ -25,7 +25,7 @@ END;
 $preflight$;
 
 -- ---------------------------------------------------------------------------
--- 1. Immutable submission snapshots and independent decision metadata.
+-- 1. Immutable configuration snapshots and single-operator confirmation metadata.
 -- ---------------------------------------------------------------------------
 CREATE TABLE private.platform_finance_setup_approvals (
     setup_approval_id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
@@ -79,7 +79,6 @@ CREATE TABLE private.platform_finance_setup_approvals (
             (
                 status = 'approved'
                 AND approved_by IS NOT NULL AND approved_at IS NOT NULL
-                AND approved_by <> submitted_by
                 AND approval_reason IS NOT NULL
                 AND rejected_by IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL
             )
@@ -87,7 +86,6 @@ CREATE TABLE private.platform_finance_setup_approvals (
             (
                 status = 'rejected'
                 AND rejected_by IS NOT NULL AND rejected_at IS NOT NULL
-                AND rejected_by <> submitted_by
                 AND rejection_reason IS NOT NULL
                 AND approved_by IS NULL AND approved_at IS NULL AND approval_reason IS NULL
             )
@@ -150,17 +148,15 @@ BEGIN
 
     IF NEW.status = 'approved' THEN
         IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
-           OR NEW.approved_by = NEW.submitted_by
            OR NULLIF(pg_catalog.btrim(NEW.approval_reason), '') IS NULL
            OR NEW.rejected_by IS NOT NULL OR NEW.rejected_at IS NOT NULL OR NEW.rejection_reason IS NOT NULL THEN
-            RAISE EXCEPTION 'Setup approval requires a distinct checker, timestamp and reason.';
+            RAISE EXCEPTION 'Setup confirmation requires the sole Super Admin, a timestamp and a reason.';
         END IF;
     ELSIF NEW.status = 'rejected' THEN
         IF NEW.rejected_by IS NULL OR NEW.rejected_at IS NULL
-           OR NEW.rejected_by = NEW.submitted_by
            OR NULLIF(pg_catalog.btrim(NEW.rejection_reason), '') IS NULL
            OR NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL OR NEW.approval_reason IS NOT NULL THEN
-            RAISE EXCEPTION 'Returning setup for changes requires a distinct checker, timestamp and reason.';
+            RAISE EXCEPTION 'Cancelling a setup draft requires the sole Super Admin, a timestamp and a reason.';
         END IF;
     ELSE
         IF NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL OR NEW.approval_reason IS NOT NULL
@@ -296,8 +292,8 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    -- Lock order is settings first, then approval request. Decision RPCs use
-    -- the same order to avoid a submission/decision deadlock.
+    -- Lock settings first, then the immutable setup request. Confirmation and
+    -- cancellation RPCs use the same order to avoid a submission/decision deadlock.
     SELECT s.*
       INTO v_settings
       FROM private.platform_finance_settings s
@@ -357,12 +353,11 @@ BEGIN
         );
     END IF;
 
-    -- A different Super Admin must decide the current maker's pending
-    -- submission rather than replacing the request they were asked to review.
-    -- The original maker may revise their own pending submission; the request
-    -- is then explicitly superseded and a new immutable revision is recorded.
+    -- Only the authenticated Super Admin identity that created a pending
+    -- snapshot may revise, confirm or cancel it. The single-operator model
+    -- never delegates a pending platform setup to another identity.
     IF v_has_pending AND v_pending.submitted_by <> v_actor THEN
-        RAISE EXCEPTION 'A pending setup submission from another Super Admin must be approved or returned before a new configuration can be submitted.'
+        RAISE EXCEPTION 'A pending setup submission belongs to a different Super Admin identity. Only its original submitter may revise or confirm it.'
             USING ERRCODE = 'P0001';
     END IF;
 
@@ -439,7 +434,7 @@ GRANT EXECUTE ON FUNCTION public.platform_finance_update_setup(text,text,integer
     TO authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. Independent checker decisions. Neither RPC accepts a caller-supplied actor.
+-- 4. Same-operator confirmation/cancellation. Neither RPC accepts a caller-supplied actor.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION public.platform_finance_approve_setup(
     p_setup_approval_id uuid,
@@ -494,8 +489,8 @@ BEGIN
         RAISE EXCEPTION 'Only a pending setup submission can be approved.'
             USING ERRCODE = 'P0001';
     END IF;
-    IF v_request.submitted_by = v_actor THEN
-        RAISE EXCEPTION 'The setup submitter cannot approve their own submission; an independent Super Admin is required.'
+    IF v_request.submitted_by IS DISTINCT FROM v_actor THEN
+        RAISE EXCEPTION 'Only the original submitting Super Admin may confirm this setup in the single-operator model.'
             USING ERRCODE = 'P0001';
     END IF;
     IF v_settings.setup_status <> 'configuration_review'
@@ -621,8 +616,8 @@ BEGIN
         RAISE EXCEPTION 'Only a pending setup submission can be returned for changes.'
             USING ERRCODE = 'P0001';
     END IF;
-    IF v_request.submitted_by = v_actor THEN
-        RAISE EXCEPTION 'The setup submitter cannot return their own submission; an independent Super Admin is required.'
+    IF v_request.submitted_by IS DISTINCT FROM v_actor THEN
+        RAISE EXCEPTION 'Only the original submitting Super Admin may cancel this setup in the single-operator model.'
             USING ERRCODE = 'P0001';
     END IF;
     IF v_settings.setup_status <> 'configuration_review'
@@ -669,12 +664,12 @@ GRANT EXECUTE ON FUNCTION public.platform_finance_approve_setup(uuid,text) TO au
 GRANT EXECUTE ON FUNCTION public.platform_finance_reject_setup(uuid,text) TO authenticated;
 
 COMMENT ON FUNCTION public.platform_finance_approve_setup(uuid,text) IS
-    'Independently approves one pending platform finance setup snapshot. Requires a different Super Admin than the submitter, records a reason and moves setup to ready while preserving posting_enabled=false.';
+    'Confirms one pending platform finance setup snapshot for its original submitting Super Admin only, records a separate confirmation reason and moves setup to ready while preserving posting_enabled=false. This is not independent maker/checker.';
 COMMENT ON FUNCTION public.platform_finance_reject_setup(uuid,text) IS
-    'Returns one pending platform finance setup snapshot for changes. Requires a different Super Admin than the submitter and records an immutable decision reason.';
+    'Cancels one pending platform finance setup snapshot for its original submitting Super Admin only and records an immutable cancellation reason.';
 
 -- ---------------------------------------------------------------------------
--- 5. Extend the one-statement read-only review with latest maker/checker state.
+-- 5. Extend the one-statement read-only review with latest setup confirmation state.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.platform_finance_get_setup_review()
 RETURNS jsonb
@@ -854,23 +849,23 @@ BEGIN
                 'rejected_at', a.rejected_at,
                 'rejected_by_is_viewer', a.rejected_by = v_actor,
                 'rejection_reason', a.rejection_reason,
-                'approval_action_available', a.status = 'pending' AND a.submitted_by <> v_actor,
-                'rejection_action_available', a.status = 'pending' AND a.submitted_by <> v_actor
+                'approval_action_available', a.status = 'pending' AND a.submitted_by = v_actor,
+                'rejection_action_available', a.status = 'pending' AND a.submitted_by = v_actor
             )
         END,
         'approval_controls', pg_catalog.jsonb_build_object(
-            'approval_action_available', COALESCE(a.status = 'pending' AND a.submitted_by <> v_actor, false),
-            'rejection_action_available', COALESCE(a.status = 'pending' AND a.submitted_by <> v_actor, false),
+            'approval_action_available', COALESCE(a.status = 'pending' AND a.submitted_by = v_actor, false),
+            'rejection_action_available', COALESCE(a.status = 'pending' AND a.submitted_by = v_actor, false),
             'posting_activation_available', false,
             'detail', CASE
                 WHEN a.status = 'pending' AND a.submitted_by = v_actor
-                    THEN 'This submission was made by your account. A different Super Admin must approve or return it. Posting remains disabled.'
+                    THEN 'You saved this configuration. Review the snapshot, then confirm or cancel it with a separate reason. This is an audited single-operator decision, not independent maker/checker. Posting remains disabled.'
                 WHEN a.status = 'pending'
-                    THEN 'An independent Super Admin may approve or return this submission. Approval does not enable posting.'
+                    THEN 'This pending configuration belongs to the designated Super Admin account. Other identities cannot confirm or cancel it. Posting remains disabled.'
                 WHEN a.status = 'approved'
-                    THEN 'Configuration was independently approved. Chart-of-accounts and period setup remain separate, and posting is still disabled.'
+                    THEN 'The sole Super Admin confirmed this configuration. Chart-of-accounts and period setup remain separate, and posting is still disabled.'
                 WHEN a.status = 'rejected'
-                    THEN 'The latest submission was returned for changes. Update the configuration and submit a new revision.'
+                    THEN 'The sole Super Admin cancelled this setup draft. Review the recorded reason and submit a new configuration if required.'
                 ELSE 'No setup submission is awaiting a decision. Posting remains disabled.'
             END
         )

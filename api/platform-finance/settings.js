@@ -55,7 +55,7 @@ export function createPlatformFinanceSettingsHandler(
         let rpcName;
         let rpcArgs;
 
-        if (action === 'approve' || action === 'reject') {
+        if (action === 'confirm' || action === 'cancel') {
             const setupApprovalId = typeof body.setup_approval_id === 'string'
                 ? body.setup_approval_id.trim()
                 : '';
@@ -72,10 +72,10 @@ export function createPlatformFinanceSettingsHandler(
                 );
             }
 
-            rpcName = action === 'approve'
+            rpcName = action === 'confirm'
                 ? 'platform_finance_approve_setup'
                 : 'platform_finance_reject_setup';
-            rpcArgs = action === 'approve'
+            rpcArgs = action === 'confirm'
                 ? {
                     p_setup_approval_id: setupApprovalId,
                     p_approval_reason: decisionReason
