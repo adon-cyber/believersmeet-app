@@ -128,10 +128,10 @@ test('Vercel routes the new payment endpoints through one bounded serverless dis
     assert.ok(fs.existsSync(handlerPath));
     assert.ok(!fs.existsSync(path.join(__dirname, '..', 'api', name + '.js')));
     const source = fs.readFileSync(handlerPath, 'utf8');
-    for (const match of source.matchAll(/from\\s+['"]((?:\\.\\.?\\/)[^'"]+)['"]/g)) {
+    for (const match of source.matchAll(/from\s+['"]((?:\.\.?\/)[^'"]+)['"]/g)) {
       const resolved = path.resolve(path.dirname(handlerPath), match[1]);
       assert.ok(fs.existsSync(resolved), 'unresolved handler import in ' + name + ': ' + match[1]);
     }
   }
-  assert.match(router, /return selected\\(req, res\\)/);
+  assert.match(router, /return selected\(req, res\)/);
 });
