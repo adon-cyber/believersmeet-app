@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status (18 December 2026):** The UGX-first private platform ledger foundation, two typed mutation workflows and read-only setup review slice are committed on Draft PR #57. Validated code head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b` passed the full disposable PostgreSQL 17 migration/runtime/concurrency workflow and the repository JavaScript suite (**432/432**). No shared Staging or Production migration has been applied.
+**Current status (18 December 2026):** The UGX-first private platform ledger foundation now includes reasoned setup submissions, immutable setup-approval history, independent Super Admin approval/rejection and the Super Admin maker/checker workspace. Exact source/test head `766341ccefe1c543d1e50c8dea766a27734e6a17` passed PostgreSQL 17 PR and push workflows (finance static suite **58/58**, maker/checker rollback-only runtime fixture and ledger concurrency checks) and the repository JavaScript suite (**471/471**). The Staging rollout gate remains HOLD. No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -324,3 +324,41 @@ The read-only setup snapshot is now integrated into the dedicated Super Admin Co
 - Full repository JavaScript/static regression PR workflow **#1673** (run ID `50344677780`) — **success**, **451 passed, 0 failed, 0 skipped**. This includes the eight new Super Admin Platform Finance UI regressions.
 - The `api` tree currently contains 8 root API entrypoint files plus 4 `api/platform-finance` entrypoints (12 total). The UI integration adds browser JavaScript only and does not add another Vercel API function. Any future serverless route additions must account for the current 12-function deployment ceiling.
 - No exact-head Vercel Preview deployment or browser acceptance is claimed. Shared Staging and Production were not modified. The Staging rollout gate remains HOLD.
+
+
+## 16. Independent maker/checker setup approval — 18 December 2026
+
+The fifth migration, `20261218200000_platform_finance_setup_maker_checker_approval.sql`, adds an independent, immutable approval workflow for the platform finance setup configuration.
+
+### Maker submission
+
+- The existing `POST /api/platform-finance/settings` endpoint now supports the typed `submit` action (the existing payload shape remains backward compatible) and requires a reason.
+- The database submission RPC independently checks `auth.uid()` and canonical `public.is_super_admin()`, updates the singleton configuration into `configuration_review`, and creates a pending snapshot containing the maker, timestamp, legal entity, functional currency, IANA timezone, fiscal-year month, optional FX age and change reason.
+- A partial unique index permits only one pending setup submission. Repeating an identical pending submission returns the same request instead of creating a duplicate. A later changed submission supersedes the previous pending snapshot and creates a new revision.
+- Setup changes remain blocked for suspended setup and once platform journals have been posted. Functional currency remains immutable through this settings form.
+
+### Independent checker decision
+
+- The same existing settings endpoint dispatches only to the typed `platform_finance_approve_setup(uuid,text)` or `platform_finance_reject_setup(uuid,text)` RPC for the corresponding action. No new Vercel function entry point was added.
+- Both decision RPCs re-check the authenticated actor and canonical Super Admin allowlist inside PostgreSQL, lock the settings and request rows, verify that the pending snapshot still matches the active configuration, require a checker different from the maker, and require a 1–500 character decision reason.
+- A maker cannot approve or return their own submission. Only a pending snapshot can receive one final decision. Submitted values, maker identity, timestamp and reason are immutable; decision metadata is also final. Approval/rejection events are appended to the private audit log with the database-verified actor and reason.
+- Approval changes the configuration state to `ready` only after checking the legal entity, supported enabled functional currency, IANA timezone and fiscal-year month. It explicitly retains `posting_enabled = false`. Approval does not seed or create accounts, periods, opening balances, provider events or journals.
+- Rejection leaves setup in `configuration_review`, records feedback and allows the maker to submit a new revision after addressing the feedback. It does not activate posting.
+
+### Super Admin workspace
+
+- The separate Platform Finance workspace now contains the maker submission form and checker decision panel. The browser calls the existing same-origin, no-store review and settings endpoints with the current Supabase session token; it does not access private tables or invoke finance RPCs directly.
+- Review data enables decision buttons only when the database confirms the viewer is a different Super Admin from the maker and a pending request exists. The browser additionally requires a decision reason. PostgreSQL independently enforces these conditions; the UI is not the security boundary.
+- The server review response exposes the pending request ID and viewer-relative booleans, but does not return raw maker/checker UUIDs. User-supplied reasons and other returned values are rendered using DOM `textContent`.
+- The existing Super Admin authorization path controls when the controller loads the review. The controller attaches form handlers separately but does not issue a pre-authorization review request.
+- Configuration approval is distinct from any future posting activation or provider-ingestion release gate. No posting activation control is present.
+
+### Exact source/test validation — 18 December 2026
+
+**Exact validated source/test head:** `766341ccefe1c543d1e50c8dea766a27734e6a17`.
+
+- PostgreSQL 17 PR workflow **#164** (run ID `50348233538`) and matching push workflow **#163** (run ID `50348224074`) — **success**. All five migrations applied in order on disposable PostgreSQL 17. The maker/checker rollback-only fixture passed, the existing ledger runtime and two-session posting-concurrency checks passed, and the finance static suite reported **58 passed, 0 failed, 0 skipped**.
+- Full repository JavaScript/static PR workflow **#1691** (run ID `50348233498`) — **success**, **471 passed, 0 failed, 0 skipped**. This includes the typed submit/approve/reject API tests, maker/checker UI and authorization-loading tests, and browser-controller syntax validation.
+- The tests ran only in GitHub Actions and disposable PostgreSQL 17. They do not constitute Vercel Preview deployment or browser acceptance.
+- The `api` tree remains at 12 Vercel function entry points (8 root API files and 4 under `api/platform-finance`); this tranche reuses the existing settings endpoint.
+- The fifth migration has not been applied to shared Staging. Production was not accessed or changed. The separate Staging rollout gate remains **HOLD — preparation only**.
