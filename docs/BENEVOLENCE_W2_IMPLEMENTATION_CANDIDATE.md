@@ -1,0 +1,83 @@
+# Benevolence W2 — Intake and Assessment Implementation Candidate
+
+**Date:** 18 December 2026 (Africa/Kampala)  
+**Status:** Product-owner defaults approved on 18 December 2026. The backend SQL remains a test-only candidate; the authenticated role-gated workspace is implemented against the RPC contract. This is not a migration, shared Staging rollout, live feature or Production release.  
+**Dependency:** W1 private-schema candidate in PR #61, branch `work/benevolence-w1-private-schema-20261218`.  
+**Branch:** `work/benevolence-w2-intake-assessment-20261218`.
+
+## 1. Approval recorded
+
+The product owner approved the W2 policy defaults in `docs/BENEVOLENCE_W2_POLICY_PROPOSAL.md`:
+
+- Authenticated, active, unblocked members of an approved church can request assistance for themselves only.
+- The first intake uses the six fixed approved categories; non-member, child/guardian, anonymous and staff-created requests remain outside this tranche.
+- Attachments are disabled.
+- A private request explanation is optional and bounded; the interface must warn users not to enter diagnoses, children's details, passwords, PINs, OTPs, bank credentials or unrelated private records.
+- Church Admins explicitly appoint church-scoped Coordinators and Assessors. No `profiles.role` value is added and Accounting/Finance roles are not reused.
+- Coordinators see queue metadata and the appointed assessor roster, not case narrative.
+- Assessors see only cases with a current active assignment and active assessor appointment.
+- Assessment is a structured, non-binding recommendation. It is not an approval, eligibility decision, funding commitment or payout instruction.
+- Information requests use neutral fixed codes; staff cannot send free-text prompts in W2.
+- Welfare and Finance approval, budget reservation, disbursement, Accounting writes, file uploads, AI access and live intake activation remain excluded.
+
+Approval does not replace qualified local legal review, church/controller approval, retention design or separate Staging/Production release approval.
+
+## 2. Backend candidate contents
+
+The SQL under `tests/fixtures/benevolence-w2-workflow-candidate.sql` extends only the W1 test fixture and adds:
+
+- Private church activation controls, including a default-disabled intake switch, reviewed notice version/text, policy approvals, a versioned church retention schedule reference and a retention-worker heartbeat.
+- Separate private Coordinator/Assessor appointments with auditable grant/revoke actions. Revoking an Assessor appointment atomically revokes that person's active case assignments, so a later fresh appointment cannot resurrect old case access.
+- Structured assessment records with no monetary, approval or payout fields.
+- Fixed-code information requests and bounded member responses.
+- Authenticated RPCs for a server-derived access projection, appointment management and roster, member submission/receipt, coordinator queue/roster/assignment, assessor assigned-case list/access/assessment/information requests, and member responses.
+- Composite church/case foreign keys on appointment audit and information-response links. A requester cannot be assigned as their own Assessor, and a Coordinator cannot assign themself to a case.
+- An assessor cannot submit an information request after final assessment; the information-gathering loop must finish before the non-binding assessment is submitted.
+- A submitted non-binding assessment moves the case to `awaiting_decision`, removes it from the Coordinator open queue and prevents further W2 reassignment.
+- Private-table FORCE RLS with no direct API-role table privileges or client policies. Public RPCs use an empty `search_path`, derive the actor from `auth.uid()`, recheck current church/profile/appointment/assignment state, revoke default public execution and grant only the authenticated role.
+
+No browser RPC can change the intake settings. Missing settings, disabled intake, missing feature/legal/controller approval, missing notice, missing retention policy/approval or a stale/missing retention heartbeat deny new requests. The heartbeat freshness check is an operational liveness gate; it does not define a retention duration.
+
+## 3. Frontend workspace
+
+- `benevolence.html` provides the member request form and receipt/status area, Church Admin appointment management, Coordinator metadata-only routing queue, and assigned-Assessor workspace.
+- `js/benevolence.js` uses the Supabase client only through the approved Benevolence RPCs. It does not query private tables, call an external AI/provider, or use `innerHTML` for returned data; dynamic values are inserted through DOM text APIs.
+- The member form is displayed only when the server access projection confirms an active approved-church member, an enabled church intake gate and a current versioned notice. Otherwise the form remains hidden and a paused/unavailable message is shown.
+- Team panels are displayed only from the server-returned appointment capabilities. The page rechecks access when the browser tab becomes visible and clears the assessor detail panel when current assignment access is no longer present.
+- The workspace has no file upload controls, financial decision controls, payout actions or AI integration. The sidebar entry is shown only to active profiles with a church association; the page itself remains server-gated.
+
+## 4. Test-only execution model
+
+The candidate deliberately remains in `tests/fixtures/`, not `supabase/migrations/`. Its companion runtime fixture:
+
+1. Creates synthetic churches, member profiles, a Church Admin, a Coordinator, two working Assessors and a requester who is deliberately also appointed as an Assessor to prove self-case assignment is rejected.
+2. Runs W1 and W2 candidate SQL inside one transaction against disposable PostgreSQL 17.
+3. Proves that missing configuration and a stale retention heartbeat block intake.
+4. Exercises only synthetic settings to check the positive RPC path.
+5. Checks member receipt boundaries, the access projection, Church Admin appointment roster, the fixed category/notice contract, staff appointment, metadata-only queue, self-case conflict denial, assignment, assessor assigned-case listing/narrative access, structured assessment, neutral information request/response, terminal awaiting-decision state, assignment revocation, appointment revocation and no assignment restoration after reappointment.
+6. Checks private-table privileges, FORCE RLS, no client policies and function EXECUTE ACLs.
+7. Rolls the entire database fixture back.
+
+The synthetic test timestamps are not real legal approvals or a real church retention policy.
+
+## 4. Activation gates and exclusions
+
+The following remain fail-closed or absent:
+
+- No settings-management RPC, scheduler, retention purge worker or deployment secret is added.
+- No shared Staging or Production migration is created or applied.
+- No real intake, file upload, signed URL, retention purge, approval, budget reservation, disbursement, provider payout, journal, Accounting source event or transaction row is created.
+- No welfare case, assessment or response is sent to BelieversMeet AI, analytics, Realtime, chat, notifications, ordinary exports or public church pages.
+- No live browser acceptance is claimed. The page and JavaScript are added to the Draft PR, but browser acceptance requires the exact-head Preview and the backend migration to be reviewed and safely deployed to a disposable/shared Staging environment first.
+
+Before any church can enable intake, the church-specific notice, local legal review, controller responsibility, retention schedule, tested purge process/heartbeat, role appointments, maker-checker staffing, and desktop/mobile browser acceptance must be reviewed and approved. A passing test suite is not launch approval.
+
+## 5. Exact next acceptance work
+
+- Run W2 static tests and the complete repository Node test suite.
+- Run the W1+W2 candidates against disposable PostgreSQL 17, including positive and negative role scenarios.
+- Fix all SQL/static/runtime failures and rerun the exact-head workflows.
+- Generate and review the forward-only Supabase migration from the tested W1+W2 candidate using the repository's migration tooling; do not apply it without explicit Staging approval.
+- Complete desktop/mobile browser acceptance against the exact-head Preview after the reviewed schema is available.
+- Complete the per-church notice, controller and retention-purge operational setup before any real church intake is enabled.
+- Keep this PR Draft and dependent on PR #61 until W1 is accepted. Do not merge, apply a migration, enable a church or deploy to Production as part of this candidate.
