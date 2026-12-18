@@ -46,6 +46,7 @@ test('Super Admin user directory shows eligibility and requires method plus reas
     assert.match(js, /Revoke verification/);
     assert.match(js, /verificationRpcUnavailable/);
     assert.match(js, /verification_workflow_available: false/);
+    assert.match(js, /fallback view is limited by profile row-level security/);
     assert.match(js, /Setup pending/);
 });
 
