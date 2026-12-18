@@ -108,6 +108,8 @@ test('public intake enforces the request body byte limit before buffering JSON',
     assert.ok(intake.includes('value.byteLength'));
     assert.ok(intake.includes('await reader.cancel()'));
     assert.ok(intake.includes('request.headers.get("content-length")'));
+    assert.ok(intake.includes('if (!/^\\d+$/.test(contentLength)) return { status: "invalid" };'),
+        'content-length must accept ordinary decimal digits rather than a double-escaped literal \\d');
     assert.ok(intake.includes('new TextDecoder("utf-8", { fatal: true })'));
     assert.ok(!intake.includes('request.text()'));
     assert.ok(!intake.includes('rawBody.length > 4096'));
