@@ -205,7 +205,7 @@
                     : 'Subscription payment verified. Your church subscription has been updated successfully.', result.accounting_capture_pending ? 'warning' : 'success');
                 await refreshSubscription();
             } else if (result.status === 'FAILED') {
-                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id);
+                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave');
                 alertMessage('Flutterwave confirmed that the subscription payment failed. No subscription activation was recorded.', 'error');
             } else {
                 alertMessage(result.message || 'Subscription payment is pending. Do not pay again. BelieversMeet will update the subscription when Flutterwave confirms the transaction.', 'warning');
