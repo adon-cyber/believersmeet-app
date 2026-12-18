@@ -63,10 +63,10 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 
 ### A. Server authorization and audit actor boundary
 
-**Implemented in two layers on the review branch:**
+**Implemented in three layers on the review branch:**
 - `lib/platform-finance-auth.js` validates the bearer token using Supabase Auth, then executes canonical `public.is_super_admin()` through the same user's JWT context.
 - `GET /api/platform-finance/access` is a no-store read-only access check and reveals no profile, token, service credential or finance data.
-- The first typed mutation, `public.platform_finance_set_currency_enabled(text, boolean, text)`, changes only the enabled state of an existing currency. The second, `public.platform_finance_update_setup(text, text, integer, integer, text)`, saves legal entity/timezone/fiscal-year/FX-age setup inputs, locks and checks the singleton row, refuses suspended or posted books, and can only set `configuration_review` with posting disabled. Both recheck `auth.uid()` and `public.is_super_admin()` inside PostgreSQL, set audit actor/reason transaction-locally, and grant EXECUTE only to `authenticated`.
+- The typed currency mutation, `public.platform_finance_set_currency_enabled(text, boolean, text)`, changes only the enabled state of an existing currency. The typed setup-draft mutation, `public.platform_finance_update_setup(text, text, integer, integer, text)`, saves legal entity/timezone/fiscal-year/FX-age setup inputs, locks and checks the singleton row, refuses suspended or posted books, and can only set `configuration_review` with posting disabled. Both recheck `auth.uid()` and `public.is_super_admin()` inside PostgreSQL, set audit actor/reason transaction-locally, and grant EXECUTE only to `authenticated`.
 - Unit tests cover missing/invalid sessions, Auth/RPC outages, unauthorized users, request-supplied role spoofing and the verified success path.
 
 **Still required before additional finance mutations or any shared Staging rollout:**
@@ -79,7 +79,7 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 6. Prove maker/checker separation and prohibit self-approval.
 7. Exercise the endpoint and mutation RPCs in the exact Preview/Staging test environment after a suitable deployment is available.
 
-The currency mutation fixture exercised the first transactional RPC boundary, including role grants, JWT-derived actor attribution, denial paths, idempotency and functional-currency protection. The settings mutation fixture additionally checks typed configuration validation, non-admin/missing-actor denial, forged actor replacement, audit reason, idempotency, invalid timezone rejection, suspended-state refusal and the invariant that posting remains disabled. On exact source head `cd5c84ec55ecdda6f1adccbb586c86093f14d837`, the PostgreSQL 17 PR workflow `50340000657` and matching push workflow `50339990663` both succeeded; the combined finance static suite passed **19/19**. The JavaScript/syntax workflow `50340000614` passed **421/421**. These checks ran only in disposable CI PostgreSQL 17, not shared Staging. Preview/browser acceptance and all remaining mutation paths are still outstanding.
+The currency mutation fixture exercises role grants, JWT-derived actor attribution, denial paths, idempotency and functional-currency protection. The settings mutation fixture additionally checks typed configuration validation, non-admin/missing-actor denial, forged actor replacement, audit reason, idempotency, invalid timezone rejection, suspended-state refusal and the invariant that posting remains disabled. On exact source head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b`, the PostgreSQL 17 PR workflow `50341162330` succeeded after applying all three migrations in order, passing both mutation fixtures, the original ledger runtime, the concurrency test and the finance static suite **19/19**. The JavaScript/syntax workflow `50341170897` passed **432/432**. These checks ran only in disposable CI PostgreSQL 17, not shared Staging. Preview/browser acceptance and all remaining mutation paths are still outstanding.
 
 ### B. Backup and restore readiness
 
@@ -112,7 +112,7 @@ If, and only if, the required blockers are resolved and the user explicitly appr
 4. Confirm deny-all client policies exist and `anon`/`authenticated` have no direct table privileges.
 5. Confirm `service_role` receives only the grants declared by the migration and required sequence privileges.
 6. Confirm all platform-finance trigger functions use invoker security, an empty `search_path`, and no unintended direct EXECUTE grants.
-7. Confirm UGX is the only initially enabled platform currency and platform posting remains disabled.
+7. Confirm UGX is the only initially enabled platform currency, setup remains in `setup_required` unless an explicitly approved configuration save moves it to `configuration_review`, and platform posting remains disabled.
 8. Confirm no chart-of-accounts records, accounting periods, journals, source events or balances were fabricated by the bootstrap.
 9. Run the applicable Supabase security advisors and capture results.
 10. Recheck that existing church-owned accounting tables and policies are unchanged.
@@ -129,6 +129,6 @@ That approval is still insufficient while backup/restore readiness and exact Pre
 
 ## 6. Release boundary
 
-Even after a successful schema rollout, the foundation must remain non-posting and server-only. Currency enablement and saving setup details into configuration review are the only finance mutation workflows implemented in this tranche. Setup approval/readiness, posting enablement, periods, accounts, FX, source-event and journal workflows remain unavailable until their own typed RPCs, maker-checker controls where applicable, authorization/audit checks, Preview acceptance and functional tests pass. Legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and provider-event/settlement/revenue-recognition workflows also require separate acceptance gates.
+Even after a successful schema rollout, the foundation must remain non-posting and server-only. Currency enablement and saving setup details into configuration review are the only finance mutation workflows implemented in this tranche. Setup approval/readiness and posting enablement remain unavailable; the setup-draft RPC cannot perform them. Periods, accounts, FX, source-event and journal workflows also remain unavailable until their own typed RPCs, maker-checker controls where applicable, authorization/audit checks, Preview acceptance and functional tests pass. Legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and provider-event/settlement/revenue-recognition workflows also require separate acceptance gates.
 
 Production stays out of scope throughout this work.

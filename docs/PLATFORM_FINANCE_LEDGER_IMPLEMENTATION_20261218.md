@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status (18 December 2026):** The UGX-first platform ledger foundation and second integrity-hardening pass are committed on Draft PR #57. Implementation/test head `e6e6d8f1fdb5e035b7d53447ee1817dafedc5247` passed the isolated PostgreSQL 17 migration/runtime/concurrency workflow and finance static suite **10/10**. The later PR tip `49676dbbb049b6edb6cb8e6ec92c117a244e394d` (before the final documentation correction) also passed PostgreSQL 17 workflow #56 and repository regression workflow #1644 (**401/401**); only documentation changed after the implementation/test head. No shared Staging or Production migration has been applied.
+**Status (18 December 2026):** The UGX-first private platform ledger foundation and its first two typed mutation workflows are committed on Draft PR #57. Validated code head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b` passed the full disposable PostgreSQL 17 migration/runtime/concurrency workflow and the repository JavaScript suite (**432/432**). No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -263,3 +263,17 @@ The next typed mutation is limited to saving initial setup inputs:
 - The HTTP route is `POST /api/platform-finance/settings`; it calls only the typed RPC through the user's JWT context.
 
 The RPC is a configuration draft/save operation, not approval to enable posting. A separate review/approval operation with independent controls is required before `setup_status = 'ready'` could ever be allowed. The disposable PostgreSQL 17 workflow now applies this migration after the foundation and currency RPC migrations and runs a rollback-only settings runtime fixture. Shared Staging remains on HOLD and Production remains out of scope.
+
+
+## 13. Exact validation — first two typed mutation workflows
+
+**Validated source head:** `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b`.
+
+- PostgreSQL 17 PR workflow run `50341162330` — **success**. It created the isolated Supabase-compatible roles/catalogue fixture, applied the foundation, currency RPC and settings RPC migrations in order, ran both rollback-only mutation fixtures, ran the original ledger runtime fixture, ran the two-session posting concurrency test and passed the combined static suite.
+- The settings mutation runtime fixture passed its typed-input/security/audit checks and rolled back all synthetic setup and audit changes. It verified non-admin denial, missing-actor denial, forged actor replacement, audit reason, no-op idempotency, invalid timezone rejection, suspension protection, and that posting remained disabled.
+- The currency mutation runtime fixture passed, including function grants, JWT-derived actor attribution, idempotency and protection of UGX as functional currency.
+- Combined finance static regression suite: **19 passed, 0 failed**.
+- JavaScript/syntax PR workflow run `50341170897`: **success**, **432 passed, 0 failed**.
+- No Vercel Preview deployment or browser acceptance is claimed for this commit. CI used only an ephemeral PostgreSQL 17 service. Shared Staging and Production were not modified.
+
+The next security boundary is separate setup review/approval. This draft-save RPC cannot set `setup_status = 'ready'`, switch `posting_enabled` on, change the functional currency, or approve itself. Period/account/FX/source-event/journal operations remain unimplemented.
