@@ -731,6 +731,11 @@ BEGIN
     END IF;
 
     IF v_status IN ('INVALID', 'REVERSED') THEN
+        IF v_attempt.state = 'review'
+           AND v_attempt.last_error = 'Pesapal returned ' || v_status || '; subscription access was not changed.' THEN
+            RETURN jsonb_build_object('state', 'review', 'idempotent', true,
+                                      'payment_status', lower(v_status));
+        END IF;
         UPDATE private.church_subscription_checkout_attempts
            SET state = 'review',
                last_error = 'Pesapal returned ' || v_status || '; subscription access was not changed.',
@@ -751,6 +756,10 @@ BEGIN
         RETURN jsonb_build_object('state', 'review', 'payment_status', lower(v_status),
                                   'message', 'Payment requires review. Subscription access has not been changed.');
     ELSIF v_status = 'FAILED' THEN
+        IF v_attempt.state = 'failed' AND v_payment.status = 'failed' THEN
+            RETURN jsonb_build_object('state', 'failed', 'idempotent', true,
+                                      'payment_status', 'failed');
+        END IF;
         UPDATE public.church_payments
            SET status = 'failed', provider_status = v_status, updated_at = clock_timestamp()
          WHERE id = v_payment.id AND status = 'pending';
