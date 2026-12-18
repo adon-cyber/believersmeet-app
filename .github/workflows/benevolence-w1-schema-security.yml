@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - 'work/benevolence-w1-private-schema-*'
+  pull_request:
+    branches:
+      - 'preview/chat-profile-superadmin-integration-20261216'
   workflow_dispatch:
 
 permissions:
