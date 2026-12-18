@@ -147,24 +147,25 @@ Production is expressly out of scope.
 
 ## 7. Validation evidence — 18 December 2026
 
-### Latest hardened head
+### Latest hardened implementation/test head
 
-**Exact PR head:** `83761c92f0d84a579db16369029f4c2fe9b9b560`  
+**Exact implementation/test head:** `46c45e7a43aa906d4f5f1964ae8d3cead208d1d6`  
 **Draft PR:** [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
 
-- GitHub Actions PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#29** (run ID `50314804378`), completed successfully.
-- The matching push workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#28** (run ID `50314797360`), completed successfully.
-- The exact migration applied successfully to disposable PostgreSQL 17. The rollback-only runtime fixture passed and rolled all synthetic records back.
+- GitHub Actions PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#38** (run ID `50315319905`), completed successfully.
+- The exact migration applied to disposable PostgreSQL 17; the rollback-only runtime fixture passed and rolled all synthetic records back.
 - The static platform-finance regression suite completed with **9 passed, 0 failed**.
-- GitHub Actions PR workflow **Staging JavaScript syntax**, run **#1634** (run ID `50314804421`), completed successfully.
+- GitHub Actions PR workflow **Staging JavaScript syntax**, run **#1638** (run ID `50315320129`), completed successfully with **400 passed, 0 failed**.
+- The matching push workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#37** (run ID `50315314060`), completed the migration, runtime and static-test steps successfully; the runner was still completing cleanup when checked.
+- Documentation-only commits followed this tested implementation head; the migration, runtime fixture and static test source were not changed by those documentation commits.
 - No Preview deployment for this exact finance branch/head is claimed. The foundation CI uses disposable PostgreSQL and does not require a Vercel deployment.
 - No shared Supabase Staging migration was applied. Production was not touched.
+
+The hardened runtime fixture covers initial UGX enablement and disabled ISO currencies; zero/two/three-decimal precision; enabled/disabled currency enforcement; FX direction, approval, freshness, revision lineage and supersession; UGX posting; USD-to-UGX functional conversion; balanced journals; maker-checker separation; immutable submission/approval metadata and descriptions; rejection of invalid approved-to-submitted transitions; parent-journal locking on line deletion; source-event verifier requirements and event transition on posting; period overlap, close-with-unfinished-journals rejection, lifecycle metadata immutability and locking; posted-journal immutability; functional-currency locking; and append-only audit writes.
 
 ### Earlier baseline evidence
 
 The initial implementation head `ce9dcdb4c61812e4b415a7c16a5244019768a3b7` also passed PostgreSQL 17 runtime run #9 (`50310509599`) and JavaScript workflow #1625 (`50310509622`, 399 passed). The latest hardened-head results above supersede that baseline for current acceptance.
-
-The hardened runtime fixture covers initial UGX enablement and disabled ISO currencies; zero/two/three-decimal precision; enabled/disabled currency enforcement; FX direction, approval, freshness, revision lineage and supersession; UGX posting; USD-to-UGX functional conversion; balanced journals; maker-checker separation; immutable submission/approval metadata; source-event verifier requirements and event transition on posting; period overlap, close-with-unfinished-journals rejection, lifecycle metadata immutability and locking; posted-journal immutability; functional-currency locking; and append-only audit writes.
 
 These results validate the **schema foundation** in an isolated PostgreSQL 17 fixture. They do not validate actual provider callbacks, production Super Admin authorization through an API, settlement reconciliation, deferred revenue recognition, refunds/chargebacks, browser UI or shared Staging compatibility. Those remain follow-on acceptance gates.
 
