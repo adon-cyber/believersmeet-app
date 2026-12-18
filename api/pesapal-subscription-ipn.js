@@ -53,9 +53,11 @@ export default async function handler(req, res) {
             .maybeSingle();
         if (error) throw new Error('Could not load the platform subscription payment.');
         if (!attempt) {
-            return res.status(404).json({
-                ...ack(notificationType, trackingId, reference, 404),
-                message: 'BelieversMeet platform subscription reference not found.'
+            // A syntactically valid Pesapal notification may arrive before the
+            // checkout request has persisted its tracking ID. Ask Pesapal to retry.
+            return res.status(500).json({
+                ...ack(notificationType, trackingId, reference, 500),
+                message: 'BelieversMeet platform subscription reference is not ready for verification. Retry is required.'
             });
         }
 
@@ -70,8 +72,8 @@ export default async function handler(req, res) {
     } catch (error) {
         console.error('[pesapal-subscription-ipn] reconciliation failed:', error?.message || 'Unknown error');
         // A non-2xx response asks Pesapal to retry the notification.
-        return res.status(503).json({
-            ...ack(notificationType, trackingId, reference, 503),
+        return res.status(500).json({
+            ...ack(notificationType, trackingId, reference, 500),
             message: 'BelieversMeet could not verify the subscription payment. Retry is required.'
         });
     }
