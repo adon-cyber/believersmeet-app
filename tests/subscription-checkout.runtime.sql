@@ -441,6 +441,88 @@ END;
 $failed_payment$;
 ROLLBACK;
 
+-- A paid period can be prepaid during a trial without ending the remaining trial.
+-- The future paid period becomes entitled automatically when its start date arrives.
+BEGIN;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+DO $trial_prepayment$
+DECLARE
+    v_result jsonb;
+    v_claim jsonb;
+    v_finalized jsonb;
+    v_completed jsonb;
+    v_attempt uuid;
+    v_lease uuid := gen_random_uuid();
+    v_trial_end timestamptz;
+    v_period_start timestamptz;
+    v_period_end timestamptz;
+    v_amount numeric;
+    v_entitled boolean;
+    v_effective_status text;
+BEGIN
+    SELECT trial_ends_at INTO v_trial_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+
+    v_result := public.begin_church_subscription_checkout(
+        '40000000-0000-4000-8000-000000000030','monthly',NULL
+    );
+    IF (v_result->>'billing_period_start')::timestamptz IS DISTINCT FROM v_trial_end THEN
+        RAISE EXCEPTION 'Trial prepayment must begin when the original trial ends.';
+    END IF;
+    v_amount := (v_result->>'amount')::numeric;
+    v_attempt := (v_result->>'attempt_id')::uuid;
+
+    PERFORM set_config('request.jwt.claim.role','service_role',true);
+    v_claim := public.claim_church_subscription_checkout(v_attempt,v_lease);
+    v_finalized := public.finalize_church_subscription_checkout(
+        v_attempt,v_lease,'TRACK-TRIAL-000003',
+        'https://cybqa.pesapal.com/pesapaliframe/PesapalIframe3/Index/?OrderTrackingId=TRACK-TRIAL-000003'
+    );
+    v_completed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-TRIAL-000003','COMPLETED','CONFIRM-TRIAL-000003',v_amount,'UGX'
+    );
+
+    SELECT status,current_period_start,current_period_end
+      INTO v_effective_status,v_period_start,v_period_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+    IF v_effective_status <> 'trial'
+       OR v_period_start IS DISTINCT FROM v_trial_end
+       OR v_period_end IS DISTINCT FROM (v_result->>'billing_period_end')::timestamptz THEN
+        RAISE EXCEPTION 'A trial prepayment must preserve the trial status and queue the paid period after trial.';
+    END IF;
+
+    IF NOT private.church_has_subscription_entitlement(
+        '10000000-0000-4000-8000-000000000002',clock_timestamp()
+    ) THEN
+        RAISE EXCEPTION 'The remaining free-trial period must keep its existing entitlement.';
+    END IF;
+    IF NOT private.church_has_subscription_entitlement(
+        '10000000-0000-4000-8000-000000000002',v_trial_end + interval '1 second'
+    ) THEN
+        RAISE EXCEPTION 'The prepaid period must grant entitlement automatically after trial expiry.';
+    END IF;
+
+    -- Simulate the clock after the trial ends and verify the public entitlement
+    -- RPC reports the queued paid period as Active.
+    UPDATE public.church_subscriptions
+       SET trial_ends_at = clock_timestamp() - interval '1 second',
+           current_period_start = clock_timestamp() - interval '1 second'
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+
+    SELECT has_subscription_entitlement,subscription_status
+      INTO v_entitled,v_effective_status
+      FROM public.get_my_subscription_entitlement();
+    IF v_entitled IS NOT TRUE OR v_effective_status <> 'active' THEN
+        RAISE EXCEPTION 'After trial expiry, the prepaid subscription must be reported as active.';
+    END IF;
+END;
+$trial_prepayment$;
+ROLLBACK;
+
 -- Ordinary members cannot start a subscription checkout.
 BEGIN;
 SET LOCAL ROLE authenticated;
