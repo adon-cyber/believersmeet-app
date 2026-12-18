@@ -183,7 +183,7 @@
             cache: "no-store",
             headers: {
                 Accept: "application/json",
-                Authorization: \`Bearer \${token}\`,
+                Authorization: `Bearer ${token}`,
                 ...(options.body ? { "Content-Type": "application/json" } : {}),
                 ...(options.headers || {})
             }
@@ -264,12 +264,12 @@
         if (status === "pending") {
             addLine(
                 approval.revision_no
-                    ? \`Pending independent decision · Revision \${approval.revision_no}\`
+                    ? `Pending independent decision · Revision ${approval.revision_no}`
                     : "Pending independent decision",
                 "font-semibold text-slate-900"
             );
-            addLine(\`Submitted: \${formatDateTime(approval.submitted_at)}\`);
-            addLine(\`Maker's reason: \${approval.change_reason || "Not provided"}\`);
+            addLine(`Submitted: ${formatDateTime(approval.submitted_at)}`);
+            addLine(`Maker's reason: ${approval.change_reason || "Not provided"}`);
             addLine(
                 approval.submitted_by_is_viewer === true
                     ? "You submitted this request. Another Super Admin must review it."
@@ -277,13 +277,13 @@
             );
         } else if (status === "approved") {
             addLine("Configuration independently approved", "font-semibold text-emerald-800");
-            addLine(\`Approved: \${formatDateTime(approval.approved_at)}\`);
-            addLine(\`Checker's reason: \${approval.approval_reason || "Not provided"}\`);
+            addLine(`Approved: ${formatDateTime(approval.approved_at)}`);
+            addLine(`Checker's reason: ${approval.approval_reason || "Not provided"}`);
             addLine("Journal posting remains disabled.");
         } else if (status === "rejected") {
             addLine("Latest configuration was returned for changes", "font-semibold text-amber-900");
-            addLine(\`Returned: \${formatDateTime(approval.rejected_at)}\`);
-            addLine(\`Checker's feedback: \${approval.rejection_reason || "No feedback recorded"}\`);
+            addLine(`Returned: ${formatDateTime(approval.rejected_at)}`);
+            addLine(`Checker's feedback: ${approval.rejection_reason || "No feedback recorded"}`);
             addLine("Update the configuration and submit a new revision.");
         } else if (status === "superseded") {
             addLine("The previous request was superseded by a newer configuration.", "font-semibold text-slate-900");
@@ -321,11 +321,11 @@
         setText(
             "platform-finance-review-currency",
             currency.currency_code
-                ? \`\${currency.currency_code} · \${currency.minor_unit_exponent !== null &&
+                ? `${currency.currency_code} · ${currency.minor_unit_exponent !== null &&
                   currency.minor_unit_exponent !== undefined &&
                   Number.isInteger(Number(currency.minor_unit_exponent))
-                    ? \`\${currency.minor_unit_exponent} decimal places\`
-                    : "precision unavailable"}\`
+                    ? `${currency.minor_unit_exponent} decimal places`
+                    : "precision unavailable"}`
                 : "Not configured"
         );
         setText("platform-finance-review-timezone", setup.timezone_name || "Not configured");
@@ -334,7 +334,7 @@
             "platform-finance-review-fx-age",
             setup.fx_rate_max_age_days === null || setup.fx_rate_max_age_days === undefined
                 ? "Not configured"
-                : \`\${setup.fx_rate_max_age_days} days\`
+                : `${setup.fx_rate_max_age_days} days`
         );
         setText(
             "platform-finance-review-setup-state",
@@ -350,7 +350,7 @@
 
         setText(
             "platform-finance-review-currencies",
-            \`\${Number(counts.enabled_currency_count || 0)} / \${Number(counts.provisioned_currency_count || 0)}\`
+            `${Number(counts.enabled_currency_count || 0)} / ${Number(counts.provisioned_currency_count || 0)}`
         );
         setText("platform-finance-review-accounts", Number(counts.active_account_count || 0));
         setText("platform-finance-review-periods", Number(counts.open_period_count || 0));
@@ -367,7 +367,7 @@
         const approvalMessage = approvalControls.detail ||
             "A different Super Admin must review this submission. Approval does not enable posting.";
         setText("platform-finance-review-boundary", approvalMessage);
-        setText("platform-finance-review-updated", \`Snapshot generated \${formatDateTime(review?.generated_at)}\`);
+        setText("platform-finance-review-updated", `Snapshot generated ${formatDateTime(review?.generated_at)}`);
 
         if (setup?.setup_status === "ready") {
             setApprovalStatus("Configuration approval is complete. Journal posting is still disabled.", "success");
