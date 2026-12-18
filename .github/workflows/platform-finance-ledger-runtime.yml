@@ -66,6 +66,10 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-ledger-foundation.runtime.sql
 
+      - name: Run two-session platform finance posting concurrency test
+        run: |
+          bash tests/platform-finance-ledger-foundation.concurrent.sh
+
       - name: Run platform finance static regression tests
         run: |
           node --test tests/platform-finance-ledger-foundation.static.test.cjs
