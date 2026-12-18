@@ -59,6 +59,7 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   assert.match(verify, /verifyAndApplyPlatformPesapalSubscription/);
   assert.match(verify, /getSupabaseUserContext/);
   assert.match(verify, /Authorization/);
+  assert.ok(verify.includes('const match = /^Bearer\\s+(.+)$/i.exec'), 'the verify endpoint must parse a standard Bearer token');
   assert.match(verify, /profile\.church_id/);
   assert.match(verify, /attempt\.provider_transaction_id/);
   assert.match(verify, /BM-PES-SUB-/);
