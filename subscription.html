@@ -199,7 +199,7 @@
             });
             const result = await response.json().catch(() => ({}));
             if (result.status === 'COMPLETED' && result.verified === true) {
-                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id);
+                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave');
                 alertMessage(result.accounting_capture_pending
                     ? 'Your subscription payment is verified and saved. Subscription accounting reconciliation is still pending; please do not pay again.'
                     : 'Subscription payment verified. Your church subscription has been updated successfully.', result.accounting_capture_pending ? 'warning' : 'success');
@@ -462,7 +462,13 @@
             .maybeSingle();
         byId('sub-church-name').textContent = church?.name || 'Your church';
         await refreshSubscription();
-        await loadSubscriptionPaymentOptions();
+        try {
+            await loadSubscriptionPaymentOptions();
+        } catch (providerError) {
+            byId('subscribe-button').disabled = true;
+            byId('subscription-provider-status').textContent = 'Payment methods could not be checked. Refresh this page before starting a payment.';
+            alertMessage(providerError?.message || 'Unable to check available subscription payment methods.', 'warning');
+        }
         await verifyPesapalReturn();
     }
 
