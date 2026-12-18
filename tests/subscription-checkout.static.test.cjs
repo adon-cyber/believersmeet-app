@@ -103,4 +103,9 @@ test('Giving and event Pesapal payments also use the shared branded iframe shell
     assert.match(events, /flow', 'event-ticket'/);
     assert.match(donationApi, /redirect_mode: 'PARENT_WINDOW'/);
     assert.match(eventApi, /redirect_mode: 'PARENT_WINDOW'/);
+    assert.match(donationApi, /getDeploymentOrigin/);
+    assert.match(donationApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_IPN_URL, '\/api\/pesapal-ipn'/);
+    assert.match(donationApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_CALLBACK_URL, '\/giving.html'/);
+    assert.match(eventApi, /getDeploymentOrigin/);
+    assert.match(eventApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_EVENT_CALLBACK_URL, '\/event-payment-success.html'/);
 });
