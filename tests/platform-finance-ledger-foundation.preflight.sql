@@ -31,7 +31,7 @@ $function$;
 GRANT USAGE ON SCHEMA auth TO PUBLIC;
 GRANT EXECUTE ON FUNCTION auth.uid() TO PUBLIC;
 
-CREATE FUNCTION public.is_super_admin()
+CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE

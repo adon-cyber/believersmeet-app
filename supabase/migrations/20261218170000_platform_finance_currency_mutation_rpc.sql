@@ -87,7 +87,7 @@ BEGIN
             USING ERRCODE = 'P0002';
     END IF;
 
-    IF v_current_enabled IS p_is_enabled THEN
+    IF v_current_enabled = p_is_enabled THEN
         RETURN pg_catalog.jsonb_build_object(
             'currency_code', v_currency_code,
             'is_enabled', v_current_enabled,
