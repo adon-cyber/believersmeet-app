@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'super-admin.html'), 'utf8');
@@ -55,6 +56,14 @@ test('Super Admin page loads the dedicated Platform Finance controller after the
     const financeScript = html.indexOf('js/super-admin-platform-finance.js');
     assert.ok(superAdminScript >= 0);
     assert.ok(financeScript > superAdminScript);
+});
+
+test('Platform Finance controller parses and does not fetch before the authorized Super Admin caller', () => {
+    assert.doesNotThrow(() => new vm.Script(controller));
+    const initialize = controller.match(/const initialize = \(\) => \{([\s\S]*?)\n    \};/)?.[1] || '';
+    assert.ok(initialize.length > 0);
+    assert.doesNotMatch(initialize, /loadReview\(/);
+    assert.match(controller, /window\.loadSuperAdminPlatformFinanceReview = loadReview/);
 });
 
 test('Platform Finance review runs only after the existing Super Admin authorization path', () => {
