@@ -35,7 +35,7 @@ export function createPlatformFinanceReviewHandler(
                     code: String(error.code || 'unknown')
                 });
 
-                return res.status(error.code === 'P0002' ? 503 : 503).json({
+                return res.status(503).json({
                     success: false,
                     error: 'Platform accounting setup review is temporarily unavailable.'
                 });
