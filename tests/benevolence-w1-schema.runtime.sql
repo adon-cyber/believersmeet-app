@@ -268,6 +268,46 @@ BEGIN
         NULL;
     END;
 
+    -- Profile deletion anonymizes identity references without deleting the case,
+    -- consent evidence, assignment history or immutable lifecycle event.
+    DELETE FROM public.profiles
+     WHERE id = '10000000-0000-0000-0000-000000000001';
+
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_cases
+         WHERE id = '20000000-0000-0000-0000-000000000001'
+           AND requester_profile_id IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'Requester profile deletion did not anonymize the case reference';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_consent_snapshots
+         WHERE case_id = '20000000-0000-0000-0000-000000000001'
+           AND accepted_by_profile_id IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'Requester profile deletion did not anonymize immutable consent identity';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_case_events
+         WHERE case_id = '20000000-0000-0000-0000-000000000001'
+           AND actor_profile_id IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'Requester profile deletion did not anonymize immutable audit identity';
+    END IF;
+
+    DELETE FROM public.profiles
+     WHERE id IN (
+        '10000000-0000-0000-0000-000000000005',
+        '10000000-0000-0000-0000-000000000006'
+     );
+    IF EXISTS (
+        SELECT 1 FROM private.benevolence_assignments
+         WHERE case_id = '20000000-0000-0000-0000-000000000001'
+           AND (assignee_profile_id IS NOT NULL OR assigned_by_profile_id IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'Deleted assignment profiles were not anonymized';
+    END IF;
+
     -- Database constraints reject unsupported status values and duplicate
     -- active assignments for the same case/assignee.
     BEGIN
