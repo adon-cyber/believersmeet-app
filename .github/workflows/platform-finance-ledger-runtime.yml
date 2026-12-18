@@ -78,6 +78,14 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-settings-mutation.runtime.sql
 
+      - name: Apply read-only platform finance setup review RPC migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218190000_platform_finance_setup_review_rpc.sql
+
+      - name: Run rollback-only platform finance setup review RPC tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-setup-review.runtime.sql
+
       - name: Run rollback-only platform finance ledger runtime tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-ledger-foundation.runtime.sql
@@ -88,4 +96,4 @@ jobs:
 
       - name: Run platform finance static regression tests
         run: |
-          node --test tests/platform-finance-ledger-foundation.static.test.cjs tests/platform-finance-currency-mutation.static.test.cjs tests/platform-finance-currency-api.test.cjs tests/platform-finance-settings-mutation.static.test.cjs tests/platform-finance-settings-api.test.cjs
+          node --test tests/platform-finance-ledger-foundation.static.test.cjs tests/platform-finance-currency-mutation.static.test.cjs tests/platform-finance-currency-api.test.cjs tests/platform-finance-settings-mutation.static.test.cjs tests/platform-finance-settings-api.test.cjs tests/platform-finance-setup-review.static.test.cjs tests/platform-finance-setup-review-api.test.cjs
