@@ -149,6 +149,16 @@ test('Pesapal payment opens inside the BelieversMeet page and returns to its par
   assert.match(giving, /GetTransactionStatus|api\/pesapal-verify/);
 });
 
+test('provider-neutral accounting migration terminates its function before applying owner and ACL statements', () => {
+  const accountingMigration = read('supabase/migrations/20261218160000_provider_neutral_payment_accounting.sql');
+  assert.match(
+    accountingMigration,
+    /\$function\$;\s+ALTER FUNCTION public\.accounting_process_gateway_transaction\(uuid, numeric\)\s+OWNER TO postgres/
+  );
+  assert.match(accountingMigration, /REVOKE ALL ON FUNCTION public\.accounting_process_gateway_transaction\(uuid, numeric\)/);
+  assert.match(accountingMigration, /GRANT EXECUTE ON FUNCTION public\.accounting_process_gateway_transaction\(uuid, numeric\)\s+TO service_role/);
+});
+
 test('Pesapal checkout and verification source remain present and are not replaced by Flutterwave', () => {
   const checkout = read('api/pesapal-checkout.js');
   const verify = read('api/pesapal-verify.js');
