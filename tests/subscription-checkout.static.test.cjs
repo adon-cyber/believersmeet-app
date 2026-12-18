@@ -88,6 +88,9 @@ test('Church Admin subscription page allows early renewal and invoice payment', 
     assert.match(page, /Annual · Save 20%/);
     assert.match(page, /Invoice history/);
     assert.match(page, /Payment history/);
+    assert.match(page, /You can pay ahead at any time/);
+    assert.match(page, /current access ends/);
+
     // Checkout amounts and period data are obtained from the server, not submitted by the page.
     assert.match(js, /api\/subscription-checkout/);
     assert.match(js, /Renew before expiry/);
