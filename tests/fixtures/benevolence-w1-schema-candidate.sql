@@ -52,7 +52,6 @@ END;
 $preflight$;
 
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated, service_role;
 
 -- Queue-safe case index. No financial amount, fund, payee, payment reference,
 -- private narrative or attachment URL is stored in this projection.
@@ -291,13 +290,14 @@ BEGIN
 
     IF TG_OP = 'INSERT'
        OR NEW.assignee_profile_id IS DISTINCT FROM OLD.assignee_profile_id THEN
-        IF NEW.assignee_profile_id IS NULL OR NOT EXISTS (
-            SELECT 1 FROM public.profiles AS p
-             WHERE p.id = NEW.assignee_profile_id
-               AND p.church_id = NEW.church_id
-               AND p.status = 'active'
-               AND COALESCE(p.is_blocked, false) IS FALSE
-        ) THEN
+        IF (TG_OP = 'INSERT' AND NEW.assignee_profile_id IS NULL)
+           OR (NEW.assignee_profile_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM public.profiles AS p
+                 WHERE p.id = NEW.assignee_profile_id
+                   AND p.church_id = NEW.church_id
+                   AND p.status = 'active'
+                   AND COALESCE(p.is_blocked, false) IS FALSE
+           )) THEN
             RAISE EXCEPTION 'Assignee must be active, unblocked and belong to the case church'
                 USING ERRCODE = '42501';
         END IF;
@@ -305,13 +305,14 @@ BEGIN
 
     IF TG_OP = 'INSERT'
        OR NEW.assigned_by_profile_id IS DISTINCT FROM OLD.assigned_by_profile_id THEN
-        IF NEW.assigned_by_profile_id IS NULL OR NOT EXISTS (
-            SELECT 1 FROM public.profiles AS p
-             WHERE p.id = NEW.assigned_by_profile_id
-               AND p.church_id = NEW.church_id
-               AND p.status = 'active'
-               AND COALESCE(p.is_blocked, false) IS FALSE
-        ) THEN
+        IF (TG_OP = 'INSERT' AND NEW.assigned_by_profile_id IS NULL)
+           OR (NEW.assigned_by_profile_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM public.profiles AS p
+                 WHERE p.id = NEW.assigned_by_profile_id
+                   AND p.church_id = NEW.church_id
+                   AND p.status = 'active'
+                   AND COALESCE(p.is_blocked, false) IS FALSE
+           )) THEN
             RAISE EXCEPTION 'Assigning actor must be active, unblocked and belong to the case church'
                 USING ERRCODE = '42501';
         END IF;
@@ -327,7 +328,25 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $function$
 BEGIN
-    RAISE EXCEPTION 'Benevolence consent and event evidence is append-only'
+    -- Allow profile-reference anonymization when a profile is deleted, while
+    -- preventing changes to the consent or lifecycle evidence itself.
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'benevolence_consent_snapshots'
+       AND OLD.accepted_by_profile_id IS NOT NULL
+       AND NEW.accepted_by_profile_id IS NULL
+       AND (pg_catalog.to_jsonb(NEW) - 'accepted_by_profile_id') =
+           (pg_catalog.to_jsonb(OLD) - 'accepted_by_profile_id') THEN
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'benevolence_case_events'
+       AND OLD.actor_profile_id IS NOT NULL
+       AND NEW.actor_profile_id IS NULL
+       AND (pg_catalog.to_jsonb(NEW) - 'actor_profile_id') =
+           (pg_catalog.to_jsonb(OLD) - 'actor_profile_id') THEN
+        RETURN NEW;
+    END IF;
+
+    RAISE EXCEPTION 'Benevolence consent and event evidence is append-only except identity anonymization'
         USING ERRCODE = '42501';
 END;
 $function$;
@@ -387,8 +406,6 @@ REVOKE ALL ON FUNCTION private.benevolence_assert_assignment_scope()
 REVOKE ALL ON FUNCTION private.benevolence_reject_immutable_change()
     FROM PUBLIC, anon, authenticated, service_role;
 
-COMMENT ON SCHEMA private IS
-    'Contains non-API application data. This candidate adds no schema USAGE for browser or service roles.';
 COMMENT ON TABLE private.benevolence_cases IS
     'Benevolence case index only. Sensitive explanation, consent evidence and lifecycle events are stored in separate private tables.';
 COMMENT ON TABLE private.benevolence_case_private_details IS
