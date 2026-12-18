@@ -122,6 +122,18 @@ test('subscription screen presents an in-page Flutterwave checkout and permits a
   assert.match(api, /create_my_subscription_invoice/);
 });
 
+test('a subscription invoice cannot receive parallel pending provider charges from different request IDs', () => {
+  const api = read('api/flutterwave-subscription-checkout.js');
+  const reservationStart = migration.indexOf("IF p_purpose = 'subscription' THEN");
+  const pendingGuard = migration.indexOf('This invoice already has a pending payment');
+  const paymentInsert = migration.indexOf('INSERT INTO public.church_payments');
+  assert.ok(reservationStart >= 0 && pendingGuard > reservationStart && paymentInsert > pendingGuard);
+  assert.match(migration, /WHERE cp\.invoice_id = p_invoice_id\s+AND cp\.status = 'pending'/);
+  assert.match(migration, /FOR UPDATE/);
+  assert.match(api, /message\.includes\('already has a pending payment'\)/);
+  assert.match(api, /Do not pay again; check the existing payment status/);
+});
+
 test('subscription invoice generation applies the approved annual discount and reuses outstanding invoices', () => {
   assert.match(migration, /v_discount_percent := CASE WHEN p_billing_interval = 'annual' THEN 20 ELSE 0 END/);
   assert.match(migration, /i\.status IN \('draft', 'issued', 'overdue'\)/);
