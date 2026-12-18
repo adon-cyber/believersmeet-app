@@ -66,7 +66,9 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   assert.match(pesapal, /expectedAmount/);
   assert.match(pesapal, /attempt\.provider_transaction_id/);
   assert.match(pesapal, /settlePesapalSubscription/);
-  assert.match(pesapal, /const previouslyCompleted = String\\(attempt\\.status/);
+  assert.match(pesapal, /const previouslyCompleted = String\(attempt\.status/);
+  assert.doesNotMatch(pesapal, /if \(attempt\.status === 'completed'\) \{\s*return/);
+  assert.match(pesapal, /provider_status_check_pending/);
   assert.match(pesapal, /FAILED_AFTER_COMPLETION_REVIEW/);
   assert.match(pesapal, /REVERSED_REVIEW/);
   assert.match(pesapal, /original completed state is preserved/);
