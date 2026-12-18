@@ -246,9 +246,9 @@ BEGIN
     IF v_result->>'changed' IS DISTINCT FROM 'false' THEN
         RAISE EXCEPTION 'Repeated same-method verification must be idempotent.';
     END IF;
-    SELECT count(*) INTO v_audit_count
-      FROM private.profile_verification_audit
-     WHERE target_profile_id = '10000000-0000-0000-0000-000000000002';
+    SELECT public.fixture_profile_verification_audit_count(
+        '10000000-0000-0000-0000-000000000002'
+    ) INTO v_audit_count;
     IF v_audit_count <> 1 THEN
         RAISE EXCEPTION 'Idempotent verification must not create duplicate audit rows.';
     END IF;
