@@ -380,6 +380,31 @@ BEGIN
         END IF;
     END;
 
+    -- Submitted/approved journal description and approval cannot be rewritten.
+    BEGIN
+        UPDATE private.platform_finance_journals
+           SET description='Attempt to rewrite an approved journal'
+         WHERE journal_id=v_journal_ugx;
+        RAISE EXCEPTION 'Expected approved journal description immutability rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%description cannot be modified after submission%' THEN
+            RAISE;
+        END IF;
+    END;
+
+    BEGIN
+        UPDATE private.platform_finance_journals
+           SET status='submitted'
+         WHERE journal_id=v_journal_ugx;
+        RAISE EXCEPTION 'Expected approved-to-submitted transition rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%Invalid platform journal transition%' THEN
+            RAISE;
+        END IF;
+    END;
+
     UPDATE private.platform_finance_journals
        SET status='posted',
            posted_by=v_checker
