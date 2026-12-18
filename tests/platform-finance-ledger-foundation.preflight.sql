@@ -15,6 +15,36 @@ BEGIN
 END;
 $roles$;
 
+-- Minimal Supabase identity/authorization stubs for isolated RPC testing only.
+-- The runtime test controls these GUCs; no real identities or credentials exist.
+CREATE SCHEMA auth;
+
+CREATE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+GRANT USAGE ON SCHEMA auth TO PUBLIC;
+GRANT EXECUTE ON FUNCTION auth.uid() TO PUBLIC;
+
+CREATE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $function$
+    SELECT COALESCE(
+        NULLIF(pg_catalog.current_setting('app.test_super_admin', true), ''),
+        'false'
+    )::boolean;
+$function$;
+
+GRANT EXECUTE ON FUNCTION public.is_super_admin() TO PUBLIC;
+
 CREATE SCHEMA private AUTHORIZATION postgres;
 
 CREATE TABLE public.accounting_currency_catalog (

@@ -224,3 +224,18 @@ A reusable fail-closed guard and a read-only authorization endpoint have been ad
 **Strict boundary:** this slice is authorization-only/read-only. It does not create, update, read or post finance ledger records. It does not set the transaction-local audit actor. Every future finance mutation must use a narrowly scoped database RPC that rechecks `public.is_super_admin()`, derives the actor from `auth.uid()`, sets `app.platform_finance_actor_user_id` with transaction-local scope, and performs the mutation in that same transaction. No generic client-supplied SQL or arbitrary payload dispatcher is permitted.
 
 The Staging rollout remains on HOLD. The guard's CI and Preview/browser acceptance must be reviewed, and transactional finance mutation RPCs plus backup/restore readiness remain separate prerequisites.
+
+
+## 11. First typed platform-finance mutation RPC — currency enablement
+
+The first database-backed write boundary is deliberately narrow:
+
+- `public.platform_finance_set_currency_enabled(text, boolean, text)` changes only the enablement state of an already-provisioned currency row.
+- It requires a non-null `auth.uid()` and independently rechecks `public.is_super_admin()` inside PostgreSQL. No actor ID or role parameter exists.
+- The function is `SECURITY DEFINER`, owned by `postgres`, and pins `search_path = ''`. Its execute privilege is revoked from `PUBLIC`, `anon` and `service_role`, and granted only to `authenticated`.
+- It locks the target currency row, validates the code/state/reason, and keeps the existing guard trigger responsible for canonical-catalogue validation and protection against disabling the functional currency.
+- It sets `app.platform_finance_actor_user_id` and `app.platform_finance_reason` with transaction-local scope, then performs the mutation in the same transaction. The existing audit trigger records the verified JWT actor and typed reason.
+- Repeated requests that do not change state are idempotent and do not create duplicate audit rows.
+- `POST /api/platform-finance/currency` validates a strict typed payload and calls only this RPC through the same request's user-JWT context. The database still rechecks authority; HTTP authorization is not the sole control.
+
+This is the first mutation slice only. It does not implement currency catalogue reads, settings, period lifecycle, chart-of-accounts maintenance, FX lifecycle, source-event ingestion or journal workflows. It does not enable posting. The RPC migration and its rollback-only PostgreSQL 17 fixture must pass in CI before this slice is considered source-validated. Shared Staging remains on HOLD and Production remains out of scope.

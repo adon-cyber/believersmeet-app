@@ -62,6 +62,14 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218133417_platform_finance_ledger_foundation.sql
 
+      - name: Apply typed platform finance currency mutation RPC migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218170000_platform_finance_currency_mutation_rpc.sql
+
+      - name: Run rollback-only platform finance currency mutation RPC tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/platform-finance-currency-mutation.runtime.sql
+
       - name: Run rollback-only platform finance ledger runtime tests
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/platform-finance-ledger-foundation.runtime.sql
@@ -72,4 +80,4 @@ jobs:
 
       - name: Run platform finance static regression tests
         run: |
-          node --test tests/platform-finance-ledger-foundation.static.test.cjs
+          node --test tests/platform-finance-ledger-foundation.static.test.cjs tests/platform-finance-currency-mutation.static.test.cjs tests/platform-finance-currency-api.test.cjs

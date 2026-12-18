@@ -60,22 +60,23 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 
 ### A. Server authorization and audit actor boundary
 
-**Implemented as an initial read-only slice on the review branch:**
+**Implemented in two layers on the review branch:**
 - `lib/platform-finance-auth.js` validates the bearer token using Supabase Auth, then executes canonical `public.is_super_admin()` through the same user's JWT context.
-- `GET /api/platform-finance/access` is a no-store access check and reveals no profile, token, service credential or finance data.
+- `GET /api/platform-finance/access` is a no-store read-only access check and reveals no profile, token, service credential or finance data.
+- The first typed mutation, `public.platform_finance_set_currency_enabled(text, boolean, text)`, changes only the enabled state of an existing currency. It rechecks `auth.uid()` and `public.is_super_admin()` inside PostgreSQL, sets the audit actor/reason transaction-locally, and grants EXECUTE only to `authenticated`.
 - Unit tests cover missing/invalid sessions, Auth/RPC outages, unauthorized users, request-supplied role spoofing and the verified success path.
 
 **Still required before finance mutations or rollout:**
 
-1. Every future mutation RPC must independently re-check `public.is_super_admin()` using the authenticated caller's JWT context.
+1. Every additional mutation RPC must independently re-check `public.is_super_admin()` using the authenticated caller's JWT context. The currency enablement RPC is the first implemented example, not a reusable bypass or generic dispatcher.
 2. Derive the actor only from `auth.uid()`; never trust a browser-supplied user ID or role.
-3. Set `app.platform_finance_actor_user_id` transaction-locally inside each mutation RPC and perform the corresponding write in that same transaction.
+3. Set `app.platform_finance_actor_user_id` transaction-locally inside each mutation RPC and perform the corresponding write in that same transaction. The currency RPC follows this pattern; every subsequent write function must be reviewed independently.
 4. Keep the actor/reason context inaccessible to arbitrary client SQL; do not add generic SQL or arbitrary-payload execution endpoints.
 5. Keep every read/write narrowly scoped, audited and fail closed.
 6. Prove maker/checker separation and prohibit self-approval.
 7. Exercise the endpoint and mutation RPCs in the exact Preview/Staging test environment after a suitable deployment is available.
 
-The database fixture verifies trigger support for explicit transaction-local actor attribution. The new request guard verifies the canonical Super Admin check at the HTTP boundary. Neither proves the still-unimplemented transactional mutation RPC boundary.
+The existing ledger fixture verifies trigger support for explicit transaction-local actor attribution. The new currency mutation fixture is intended to exercise the first transactional RPC boundary, including role grants, JWT-derived actor attribution, denial paths, and functional-currency protection. CI must pass before source validation is recorded; Preview/browser acceptance and all remaining mutation paths are still outstanding.
 
 ### B. Backup and restore readiness
 
