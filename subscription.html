@@ -215,40 +215,71 @@
         }
     }
 
+    async function reconcilePesapalReference(merchantReference, trackingId = '') {
+        const reference = String(merchantReference || '').trim();
+        if (!reference) return;
+
+        const token = await accessToken();
+        const response = await fetch('/api/pesapal-subscription-verify', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                Authorization: 'Bearer ' + token
+            },
+            body: JSON.stringify({
+                merchant_reference: reference,
+                ...(trackingId ? { order_tracking_id: trackingId } : {})
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+        const storageKey = 'bm:subscription-checkout:' + currentProfile.church_id + ':pesapal';
+
+        if (result.payment_review_required === true) {
+            alertMessage(result.message || 'Pesapal reported a payment status that needs finance review. Do not pay again; the existing subscription payment record has been preserved for reconciliation.', 'warning');
+        } else if (result.status === 'COMPLETED' && result.verified === true) {
+            localStorage.removeItem(storageKey);
+            alertMessage(result.message || 'Pesapal verified your subscription payment. Your church subscription has been updated.', 'success');
+            await refreshSubscription();
+        } else if (result.status === 'FAILED' && result.verified === true) {
+            localStorage.removeItem(storageKey);
+            alertMessage('Pesapal confirmed that this subscription payment failed. No subscription activation was recorded. You may now prepare a new payment attempt.', 'error');
+        } else if (!response.ok) {
+            alertMessage(result.error || 'BelieversMeet could not check this Pesapal payment. Do not pay again; try checking the same reference again.', 'warning');
+        } else {
+            alertMessage(result.message || 'Pesapal has not confirmed a final payment status yet. Do not pay again; BelieversMeet will check this same reference again.', 'warning');
+        }
+    }
+
     async function verifyPesapalReturn() {
         const params = new URLSearchParams(window.location.search);
         const trackingId = String(params.get('OrderTrackingId') || '').trim();
         const merchantReference = String(params.get('OrderMerchantReference') || '').trim();
         const notificationType = String(params.get('OrderNotificationType') || '').trim();
-        if (!trackingId || !merchantReference || notificationType !== 'CALLBACKURL') return;
+        if (!trackingId || !merchantReference || notificationType !== 'CALLBACKURL') return false;
 
         // Remove one-use provider identifiers from the address bar after capturing them.
         try { window.history.replaceState({}, document.title, window.location.pathname + window.location.hash); } catch { /* optional browser cleanup */ }
         alertMessage('Pesapal returned you to BelieversMeet. We are verifying the subscription payment directly with Pesapal; do not pay again.', 'info');
         try {
-            const response = await fetch('/api/pesapal-subscription-verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({
-                    merchant_reference: merchantReference,
-                    order_tracking_id: trackingId
-                })
-            });
-            const result = await response.json().catch(() => ({}));
-            if (result.payment_review_required === true) {
-                alertMessage(result.message || 'Pesapal reported a payment status that needs finance review. Do not pay again; the existing subscription payment record has been preserved for reconciliation.', 'warning');
-            } else if (result.status === 'COMPLETED' && result.verified === true) {
-                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':pesapal');
-                alertMessage(result.message || 'Pesapal verified your subscription payment. Your church subscription has been updated.', 'success');
-                await refreshSubscription();
-            } else if (result.status === 'FAILED' && result.verified === true) {
-                localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':pesapal');
-                alertMessage('Pesapal confirmed that this subscription payment failed. No subscription activation was recorded.', 'error');
-            } else {
-                alertMessage(result.message || 'Pesapal has not confirmed a final payment status yet. Do not pay again; BelieversMeet will check this same reference again.', 'warning');
-            }
+            await reconcilePesapalReference(merchantReference, trackingId);
         } catch {
             alertMessage('The Pesapal payment may still be processing. Do not pay again; check the same subscription reference again shortly.', 'warning');
+        }
+        return true;
+    }
+
+    async function verifySavedPesapalAttempt() {
+        const storageKey = 'bm:subscription-checkout:' + currentProfile.church_id + ':pesapal';
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { saved = null; }
+        if (!saved?.merchant_reference) return;
+
+        alertMessage('Checking your previous Pesapal subscription payment. Do not start another payment while this reference is being verified.', 'info');
+        try {
+            await reconcilePesapalReference(saved.merchant_reference, saved.order_tracking_id || '');
+        } catch {
+            alertMessage('Your previous Pesapal payment could still be processing. Do not pay again; BelieversMeet will keep checking the same reference.', 'warning');
         }
     }
 
@@ -344,7 +375,9 @@
                 localStorage.setItem(storageKey, JSON.stringify({
                     request_id: requestId,
                     merchant_reference: data.merchant_reference,
+                    order_tracking_id: data.order_tracking_id,
                     invoice_id: data.invoice?.invoice_id || null,
+                    billing_interval: data.invoice?.billing_interval || interval,
                     created_at: new Date().toISOString()
                 }));
                 byId('invoice-preview').classList.remove('hidden');
@@ -471,7 +504,8 @@
             byId('subscription-provider-status').textContent = 'Payment methods could not be checked. Refresh this page before starting a payment.';
             alertMessage(providerError?.message || 'Unable to check available subscription payment methods.', 'warning');
         }
-        await verifyPesapalReturn();
+        const returnedFromPesapal = await verifyPesapalReturn();
+        if (!returnedFromPesapal) await verifySavedPesapalAttempt();
     }
 
     byId('subscribe-button').addEventListener('click', beginSubscription);
