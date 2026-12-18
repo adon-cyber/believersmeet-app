@@ -48,7 +48,7 @@ test('Platform Finance browser controller calls only the no-store same-origin re
 });
 
 test('Platform Finance controller does not create approval or posting mutations', () => {
-    assert.doesNotMatch(controller, /method:\\s*["'](?:POST|PUT|PATCH|DELETE)["']|platform_finance_approve|platform_finance_enable_posting/i);
+    assert.doesNotMatch(controller, /method:\s*["'](?:POST|PUT|PATCH|DELETE)["']|platform_finance_approve|platform_finance_enable_posting/i);
 });
 
 test('Platform Finance review uses textContent for server-returned values', () => {
