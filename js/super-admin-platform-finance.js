@@ -225,24 +225,37 @@
             : String(setup.fx_rate_max_age_days);
     };
 
+    const isSetupFormBlocked = (review = currentReview) => {
+        const setup = review?.setup || {};
+        const counts = review?.operational_counts || {};
+        const approval = review?.setup_approval || {};
+        const pendingFromAnotherMaker = approval.status === "pending" &&
+            approval.submitted_by_is_viewer === false;
+
+        return setup.setup_status === "suspended" ||
+            Number(counts.posted_journal_count || 0) > 0 ||
+            pendingFromAnotherMaker;
+    };
+
     const renderSetupFormState = (setup, counts) => {
         const form = getElement("platform-finance-setup-form");
         const submit = getElement("platform-finance-setup-submit");
         if (!form || !submit) return;
 
-        const blocked = setup?.setup_status === "suspended" ||
-            Number(counts?.posted_journal_count || 0) > 0 ||
-            mutating;
+        const blocked = isSetupFormBlocked() || mutating;
         Array.from(form.elements).forEach((control) => {
             control.disabled = blocked;
         });
         if (blocked) {
-            setFormStatus(
-                setup?.setup_status === "suspended"
-                    ? "Setup is suspended; a separate recovery approval is required."
-                    : "Configuration editing is locked because platform journals have already been posted.",
-                "warning"
-            );
+            const approval = currentReview?.setup_approval || {};
+            const message = setup?.setup_status === "suspended"
+                ? "Setup is suspended; a separate recovery approval is required."
+                : Number(counts?.posted_journal_count || 0) > 0
+                    ? "Configuration editing is locked because platform journals have already been posted."
+                    : approval.status === "pending"
+                        ? "Another Super Admin submitted this request. Decide it before a new setup submission."
+                        : "Configuration editing is unavailable.";
+            setFormStatus(message, "warning");
         }
         updateDecisionButtons();
     };
@@ -389,18 +402,13 @@
         mutating = value;
         const form = getElement("platform-finance-setup-form");
         const submit = getElement("platform-finance-setup-submit");
-        if (submit) submit.disabled = value || Boolean(
-            currentReview?.setup?.setup_status === "suspended" ||
-            Number(currentReview?.operational_counts?.posted_journal_count || 0) > 0
-        );
+        if (submit) submit.disabled = value || isSetupFormBlocked();
         const refresh = getElement("platform-finance-review-refresh");
         if (refresh) refresh.disabled = value || loading;
         const reason = getElement("platform-finance-approval-decision-reason");
         if (reason) reason.disabled = value;
         if (form) {
-            const shouldDisableForm = value ||
-                currentReview?.setup?.setup_status === "suspended" ||
-                Number(currentReview?.operational_counts?.posted_journal_count || 0) > 0;
+            const shouldDisableForm = value || isSetupFormBlocked();
             Array.from(form.elements).forEach((control) => {
                 control.disabled = shouldDisableForm;
             });
@@ -437,6 +445,10 @@
     const submitSetup = async (event) => {
         event.preventDefault();
         if (mutating) return;
+        if (isSetupFormBlocked()) {
+            setFormStatus("Another Super Admin has a pending request to decide, or setup editing is otherwise locked.", "warning");
+            return;
+        }
 
         const entityName = getElement("platform-finance-setup-entity-input")?.value?.trim() || "";
         const timezoneName = getElement("platform-finance-setup-timezone-input")?.value?.trim() || "";
