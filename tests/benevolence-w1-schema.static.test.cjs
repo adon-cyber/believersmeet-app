@@ -14,7 +14,7 @@ test('W1 candidate is a test fixture, not a deployable Supabase migration', () =
     assert.ok(fs.existsSync(path.join(root, 'tests/fixtures/benevolence-w1-schema-candidate.sql')));
     assert.match(candidate, /TEST-ONLY Benevolence W1 schema candidate/i);
     assert.match(candidate, /NOT a Supabase migration/i);
-    assert.match(candidate, /BEGIN;[\s\S]*COMMIT;/);
+    assert.doesNotMatch(candidate, /^(?:BEGIN|COMMIT);/m);
     assert.doesNotMatch(candidate, /CREATE TABLE\s+(?:public|auth)\./i);
     assert.doesNotMatch(candidate, /ALTER TABLE\s+public\./i);
     assert.doesNotMatch(candidate, /INSERT INTO\s+public\./i);
