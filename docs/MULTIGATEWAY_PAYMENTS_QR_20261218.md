@@ -105,6 +105,44 @@ Each church that uses Flutterwave must configure its own test merchant credentia
 - Flutterwave and Pesapal browser sandbox flows have not yet been accepted end-to-end. Static source tests do not replace merchant-account tests or browser acceptance.
 - The two candidate SQL migrations remain unapplied. The code must not be treated as Staging-deployed or Production-ready.
 
+## Validation log — 18 December 2026
+
+The following source/database defects were found and corrected during the implementation review:
+
+- The provider-neutral accounting migration initially lacked the statement terminator after the definition of public.accounting_process_gateway_transaction. PostgreSQL would have treated the following ALTER FUNCTION statement as part of the function text. The migration now terminates the function correctly, and the static regression suite checks that boundary.
+- Subscription reservation now checks for an existing pending church_payments row after locking the target invoice. A different browser/request ID cannot create a second pending provider order for the same invoice. A same-request retry still reuses its original gateway_payment_attempt. The Church Admin API returns a conflict message instructing the user not to pay again.
+
+### Disposable PostgreSQL 17 runtime evidence
+
+Both candidate migrations were applied successfully on the expiring disposable Neon PostgreSQL 17 branch bm-multigateway-payment-sql-preflight-20261218, based on the BelieversMeet accounting replay baseline. This is a replay/fixture test environment, not a byte-for-byte clone of the current Supabase Staging database.
+
+Synthetic fixture tests confirmed:
+
+- The annual pricing calculation for 101 active approved members: UGX 361,800 subtotal, UGX 72,360 annual discount, UGX 289,440 total.
+- The invoice function reused the same outstanding annual invoice when called again with a different requested billing interval; no second invoice was inserted.
+- A repeated subscription reservation with the same request ID reused the exact existing payment reference.
+- A different request ID was rejected while the invoice already had a pending payment; no second church_payments record was created.
+- A Flutterwave donation reservation created a public.transactions row and a separate gateway_payment_attempt.
+- On a verified-completion simulation, the new transaction status trigger recorded payment_completed_at. The provider-neutral accounting RPC created a payment_gateway_transaction / payment_completed source event and a balanced two-line submitted journal.
+- The accounting journal-line compatibility triggers populated the required UGX functional-identity native-currency snapshots. The resulting journal passed the native-currency guard and minor-unit precision validation.
+- The source-event currency trigger populated the UGX minor-unit exponent as zero.
+- RLS was enabled on both new gateway tables; anon and authenticated had no table SELECT privileges. The reservation and accounting-capture RPCs were executable by service_role only, while create_my_subscription_invoice was executable by authenticated and not anon.
+
+This disposable test did not contact Flutterwave or Pesapal, did not send any money, and did not change Supabase Staging. The temporary Neon branch is configured to expire automatically.
+
+### GitHub CI
+
+- PR #56 exact head c8ce7593ff36683c291984855ff8d9c0a7190df0: Staging JavaScript syntax and repository regression workflow passed; **407 tests passed, 0 failed**.
+- The Church Registration OTP PostgreSQL workflow is unrelated to these payment migrations and is not counted as payment runtime evidence.
+
+### Still outstanding
+
+- Direct schema/constraint comparison and explicit migration review against the current Supabase Staging project are still required before application. The disposable Neon replay baseline is older than the live Staging schema.
+- Preview-only Flutterwave platform and per-church test credentials, a correctly configured webhook secret hash and branch-scoped webhook endpoint are not yet set.
+- End-to-end browser tests and actual Flutterwave sandbox transaction/webhook lifecycle tests remain open.
+- MCashPay remains disabled pending vendor API verification/webhook/idempotency/QR documentation and sandbox access.
+- General Preview deployment is still blocked by the Vercel daily deployment quota. No attempt was made to bypass it.
+
 ## Provider references reviewed
 
 - MCashPay FAQ: https://pay.mcash.ug/faqs
