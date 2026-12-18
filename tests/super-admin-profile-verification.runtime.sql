@@ -264,9 +264,9 @@ BEGIN
         RAISE EXCEPTION 'Expected verification revocation, got %.', v_result;
     END IF;
 
-    SELECT count(*) INTO v_audit_count
-      FROM private.profile_verification_audit
-     WHERE target_profile_id = '10000000-0000-0000-0000-000000000002';
+    SELECT public.fixture_profile_verification_audit_count(
+        '10000000-0000-0000-0000-000000000002'
+    ) INTO v_audit_count;
     IF v_audit_count <> 2 THEN
         RAISE EXCEPTION 'Verification and revocation must both be audited.';
     END IF;
