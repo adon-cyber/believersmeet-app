@@ -617,7 +617,7 @@ DO $class_hold_and_dependency$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM private.benevolence_case_private_details
-         WHERE case_id = :'member_case_id'::uuid
+         WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
     ) OR EXISTS (
         SELECT 1 FROM private.benevolence_case_retention_snapshots
          WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
@@ -638,11 +638,11 @@ BEGIN
 
     IF EXISTS (
         SELECT 1 FROM private.benevolence_cases
-         WHERE id = :'member_case_id'::uuid
+         WHERE id = pg_catalog.current_setting('test.member_case_id')::uuid
     ) THEN
         IF NOT EXISTS (
             SELECT 1 FROM private.benevolence_case_retention_snapshots
-             WHERE case_id = :'member_case_id'::uuid
+             WHERE case_id = pg_catalog.current_setting('test.member_case_id')::uuid
                AND record_class_code = 'case_index'
                AND purged_at IS NULL
         ) THEN
