@@ -10,6 +10,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const candidate = read('tests/fixtures/benevolence-w2-workflow-candidate.sql');
 const runtime = read('tests/benevolence-w2-workflow.runtime.sql');
 const migration = read('supabase/migrations/20261218203000_benevolence_w1_w2_foundation.sql');
+const retentionMigration = read('supabase/migrations/20261218214000_benevolence_retention_engine.sql');
 const workflow = read('.github/workflows/benevolence-w2-workflow-security.yml');
 
 test('source SQL fixtures remain test-only and one combined migration is explicit', () => {
@@ -21,8 +22,12 @@ test('source SQL fixtures remain test-only and one combined migration is explici
     assert.doesNotMatch(candidate, /CREATE TABLE\s+(?:auth|storage)\./i);
     const migrations = path.join(root, 'supabase', 'migrations');
     const names = fs.readdirSync(migrations).filter(name => /benevolence|welfare/i.test(name));
-    assert.deepEqual(names, ['20261218203000_benevolence_w1_w2_foundation.sql']);
+    assert.deepEqual(names, [
+        '20261218203000_benevolence_w1_w2_foundation.sql',
+        '20261218214000_benevolence_retention_engine.sql'
+    ]);
     assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261218203000_benevolence_w1_w2_foundation\.sql/);
+    assert.match(runtime, /\\ir \.\.\/supabase\/migrations\/20261218214000_benevolence_retention_engine\.sql/);
 });
 
 test('combined W1/W2 migration is forward-only, fail-closed and contains both schema and RPC layers', () => {

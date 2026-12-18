@@ -5,10 +5,12 @@ on:
     branches:
       - 'work/benevolence-w2-release-line-*'
       - 'work/benevolence-retention-governance-*'
+      - 'work/benevolence-retention-runtime-*'
   pull_request:
     branches:
       - 'preview/full-feature-acceptance-20261218'
       - 'work/benevolence-w2-release-line-20261218'
+      - 'work/benevolence-retention-governance-20261218'
   workflow_dispatch:
 
 permissions:
