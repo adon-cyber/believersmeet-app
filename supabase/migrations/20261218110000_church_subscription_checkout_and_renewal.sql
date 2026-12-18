@@ -1121,11 +1121,10 @@ BEGIN
       FROM private.church_subscription_checkout_attempts a
       JOIN public.church_invoices i ON i.id = a.invoice_id
      WHERE a.id = p_attempt_id
-       AND a.church_id = v_church_id
-       AND a.created_by = v_user_id;
+       AND a.church_id = v_church_id;
 
     IF v_result IS NULL THEN
-        RAISE EXCEPTION 'Subscription checkout attempt was not found for this Church Admin.' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'Subscription checkout attempt was not found for this church.' USING ERRCODE = '42501';
     END IF;
     RETURN v_result;
 END;
