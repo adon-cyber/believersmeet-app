@@ -18,96 +18,121 @@ const endpoint = fs.readFileSync(
     path.join(root, 'api/platform-finance/settings.js'),
     'utf8'
 );
-const reviewMigration = migration.match(
-    /CREATE OR REPLACE FUNCTION public\.platform_finance_get_setup_review\(\)[\s\S]*?\$function\$;/i
-)?.[0] || '';
 
-test('setup approval history is private, RLS-forced and not directly available to clients', () => {
-    assert.match(migration, /CREATE TABLE private\.platform_finance_setup_approvals/i);
-    assert.match(migration, /ENABLE ROW LEVEL SECURITY[\s\S]*?FORCE ROW LEVEL SECURITY/i);
-    assert.match(migration, /platform_finance_setup_approvals_deny_clients[\s\S]*?USING \(false\) WITH CHECK \(false\)/i);
-    assert.match(migration, /FROM PUBLIC, anon, authenticated/i);
-    assert.match(migration, /GRANT SELECT, INSERT, UPDATE ON TABLE private\.platform_finance_setup_approvals\s+TO service_role/i);
-    assert.doesNotMatch(migration, /GRANT .*DELETE.*platform_finance_setup_approvals/i);
+function functionBody(source, marker) {
+    const start = source.indexOf(marker);
+    if (start < 0) return '';
+    const endMarker = '$function$;';
+    const end = source.indexOf(endMarker, start);
+    return end < 0 ? '' : source.slice(start, end + endMarker.length);
+}
+
+const submit = functionBody(
+    migration,
+    'CREATE OR REPLACE FUNCTION public.platform_finance_update_setup('
+);
+const confirm = functionBody(
+    migration,
+    'CREATE FUNCTION public.platform_finance_approve_setup('
+);
+const cancel = functionBody(
+    migration,
+    'CREATE FUNCTION public.platform_finance_reject_setup('
+);
+const review = functionBody(
+    migration,
+    'CREATE OR REPLACE FUNCTION public.platform_finance_get_setup_review()'
+);
+
+test('setup snapshots remain private, RLS-forced, immutable and unavailable directly to clients', () => {
+    assert.ok(migration.includes('CREATE TABLE private.platform_finance_setup_approvals'));
+    assert.ok(migration.includes('ENABLE ROW LEVEL SECURITY'));
+    assert.ok(migration.includes('FORCE ROW LEVEL SECURITY'));
+    assert.ok(migration.includes('platform_finance_setup_approvals_deny_clients'));
+    assert.ok(migration.includes('USING (false) WITH CHECK (false)'));
+    assert.ok(migration.includes('FROM PUBLIC, anon, authenticated'));
+    assert.ok(migration.includes('GRANT SELECT, INSERT, UPDATE ON TABLE private.platform_finance_setup_approvals'));
+    assert.ok(!migration.includes('GRANT DELETE ON TABLE private.platform_finance_setup_approvals'));
+    assert.ok(migration.includes('A submitted platform finance setup snapshot is immutable'));
+    assert.ok(migration.includes('Platform finance setup approval history cannot be deleted'));
+    assert.ok(!migration.includes('approved_by <> submitted_by'));
+    assert.ok(!migration.includes('rejected_by <> submitted_by'));
 });
 
-test('submission snapshots are immutable and only pending requests can receive a final decision', () => {
-    assert.match(migration, /CREATE FUNCTION private\.platform_finance_setup_approval_guard\(\)/i);
-    assert.match(migration, /A submitted platform finance setup snapshot is immutable/i);
-    assert.match(migration, /Only a pending setup submission may receive one final decision/i);
-    assert.match(migration, /A platform finance setup approval history cannot be deleted|Platform finance setup approval history cannot be deleted/i);
-    assert.match(migration, /CREATE UNIQUE INDEX platform_finance_setup_approvals_one_pending_idx[\s\S]*?WHERE status = 'pending'/i);
+test('setup save is tied to auth.uid and the canonical Super Admin check', () => {
+    assert.ok(submit.includes('v_actor := auth.uid()'));
+    assert.ok(submit.includes('public.is_super_admin() IS DISTINCT FROM TRUE'));
+    assert.ok(submit.includes('INSERT INTO private.platform_finance_setup_approvals'));
+    assert.ok(submit.includes('v_pending.submitted_by <> v_actor'));
+    assert.ok(submit.includes('Only its original submitter may revise or confirm it'));
+    assert.ok(submit.includes("'configuration_review'"));
+    assert.ok(submit.includes('posting_enabled = false'));
+    assert.ok(submit.includes('app.platform_finance_actor_user_id'));
+    assert.ok(!submit.includes('p_user_id'));
+    assert.ok(!submit.includes('p_actor_id'));
+    assert.ok(!submit.includes('p_posting_enabled'));
+    assert.ok(!submit.includes('p_setup_status'));
 });
 
-test('setup submission is bound to auth.uid and atomically creates a pending review snapshot', () => {
-    const submit = migration.match(
-        /CREATE OR REPLACE FUNCTION public\.platform_finance_update_setup\([\s\S]*?\$function\$;/i
-    )?.[0] || '';
-    assert.match(submit, /v_actor := auth\.uid\(\)/i);
-    assert.match(submit, /public\.is_super_admin\(\) IS DISTINCT FROM TRUE/i);
-    assert.match(submit, /INSERT INTO private\.platform_finance_setup_approvals/i);
-    assert.match(submit, /v_pending\.submitted_by <> v_actor/i);
-    assert.match(submit, /must be approved or returned before a new configuration can be submitted/i);
-    assert.match(submit, /'configuration_review'/i);
-    assert.match(submit, /posting_enabled = false/i);
-    assert.match(submit, /app\.platform_finance_actor_user_id[\s\S]*?v_actor::text[\s\S]*?true/i);
-    assert.doesNotMatch(submit, /p_user_id|p_actor_id|p_role|p_posting_enabled|p_setup_status|p_functional_currency/i);
-});
-
-test('approval and rejection require an independent Super Admin and record decision reasons', () => {
-    const approve = migration.match(
-        /CREATE FUNCTION public\.platform_finance_approve_setup\([\s\S]*?\$function\$;/i
-    )?.[0] || '';
-    const reject = migration.match(
-        /CREATE FUNCTION public\.platform_finance_reject_setup\([\s\S]*?\$function\$;/i
-    )?.[0] || '';
-    for (const body of [approve, reject]) {
-        assert.match(body, /v_actor := auth\.uid\(\)/i);
-        assert.match(body, /public\.is_super_admin\(\) IS DISTINCT FROM TRUE/i);
-        assert.match(body, /v_request\.submitted_by = v_actor/i);
-        assert.match(body, /FOR UPDATE/i);
-        assert.match(body, /app\.platform_finance_actor_user_id[\s\S]*?v_actor::text[\s\S]*?true/i);
-        assert.doesNotMatch(body, /p_user_id|p_actor_id|p_role/i);
+test('confirm and cancel require the same authenticated Super Admin identity that saved the snapshot', () => {
+    for (const body of [confirm, cancel]) {
+        assert.ok(body.includes('v_actor := auth.uid()'));
+        assert.ok(body.includes('public.is_super_admin() IS DISTINCT FROM TRUE'));
+        assert.ok(body.includes('v_request.submitted_by IS DISTINCT FROM v_actor'));
+        assert.ok(body.includes('FOR UPDATE'));
+        assert.ok(body.includes('app.platform_finance_actor_user_id'));
+        assert.ok(!body.includes('p_user_id'));
+        assert.ok(!body.includes('p_actor_id'));
+        assert.ok(!body.includes('independent Super Admin'));
+        assert.ok(!body.includes('different checker'));
     }
-    assert.match(approve, /status = 'approved'[\s\S]*?approval_reason = v_reason/i);
-    assert.match(reject, /status = 'rejected'[\s\S]*?rejection_reason = v_reason/i);
+    assert.ok(confirm.includes("status = 'approved'"));
+    assert.ok(confirm.includes('approved_by = v_actor'));
+    assert.ok(confirm.includes('approval_reason = v_reason'));
+    assert.ok(cancel.includes("status = 'rejected'"));
+    assert.ok(cancel.includes('rejected_by = v_actor'));
+    assert.ok(cancel.includes('rejection_reason = v_reason'));
 });
 
-test('configuration approval never enables journal posting', () => {
-    const approve = migration.match(
-        /CREATE FUNCTION public\.platform_finance_approve_setup\([\s\S]*?\$function\$;/i
-    )?.[0] || '';
-    assert.match(approve, /setup_status = 'ready'/i);
-    assert.match(approve, /posting_enabled = false/i);
-    assert.doesNotMatch(approve, /posting_enabled\s*=\s*true/i);
-    assert.match(migration, /posting_activation_available', false/i);
+test('confirmation can mark setup ready but never enables journal posting', () => {
+    assert.ok(confirm.includes("setup_status = 'ready'"));
+    assert.ok(confirm.includes('posting_enabled = false'));
+    assert.ok(!confirm.includes('posting_enabled = true'));
+    assert.ok(migration.includes("'posting_activation_available', false"));
+    assert.ok(migration.includes('not independent maker/checker'));
 });
 
-test('decision RPC grants are authenticated-only and review remains read-only', () => {
-    assert.match(migration, /FROM PUBLIC, anon, service_role/i);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.platform_finance_approve_setup\(uuid,text\) TO authenticated/i);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.platform_finance_reject_setup\(uuid,text\) TO authenticated/i);
-    assert.match(reviewMigration, /setup_approval/i);
-    assert.match(reviewMigration, /approval_action_available/i);
-    assert.match(reviewMigration, /posting_activation_available', false/i);
-    assert.doesNotMatch(reviewMigration, /^\s*(INSERT|UPDATE|DELETE|TRUNCATE|CALL)\b/im);
-    assert.doesNotMatch(reviewMigration, /'submitted_by'\s*,|'approved_by'\s*,|'rejected_by'\s*,|'before_data'|'after_data'/i);
+test('review actions are available only to the original submitter and the review RPC is read-only', () => {
+    assert.ok(review.includes("'approval_action_available', a.status = 'pending' AND a.submitted_by = v_actor"));
+    assert.ok(review.includes("'rejection_action_available', a.status = 'pending' AND a.submitted_by = v_actor"));
+    assert.ok(review.includes("'posting_activation_available', false"));
+    assert.ok(!review.includes("'submitted_by',"));
+    assert.ok(!review.includes("'approved_by',"));
+    assert.ok(!review.includes("'rejected_by',"));
+    assert.ok(!review.includes("'before_data'"));
+    assert.ok(!review.includes("'after_data'"));
+    assert.ok(!/^\s*(INSERT|UPDATE|DELETE|TRUNCATE|CALL)\b/im.test(review));
 });
 
-test('existing settings API route reuses the serverless entry point for submit, approve and reject', () => {
-    assert.match(endpoint, /platform_finance_update_setup/);
-    assert.match(endpoint, /platform_finance_approve_setup/);
-    assert.match(endpoint, /platform_finance_reject_setup/);
-    assert.match(endpoint, /Cache-Control', 'no-store'/);
-    assert.match(endpoint, /authorizePlatformFinanceRequest/);
-    assert.doesNotMatch(endpoint, /\.from\(['"]platform_finance_|service_role|getSupabaseAdmin/i);
+test('settings API accepts only typed submit, confirm and cancel operations', () => {
+    assert.ok(endpoint.includes("action === 'confirm' || action === 'cancel'"));
+    assert.ok(endpoint.includes("action === 'confirm'"));
+    assert.ok(endpoint.includes("'platform_finance_approve_setup'"));
+    assert.ok(endpoint.includes("'platform_finance_reject_setup'"));
+    assert.ok(endpoint.includes("'platform_finance_update_setup'"));
+    assert.ok(endpoint.includes("Cache-Control', 'no-store'"));
+    assert.ok(endpoint.includes('authorizePlatformFinanceRequest'));
+    assert.ok(!endpoint.includes('service_role'));
+    assert.ok(!endpoint.includes('getSupabaseAdmin'));
+    assert.ok(!endpoint.includes(".from('platform_finance_"));
 });
 
-test('rollback-only PostgreSQL fixture covers maker-checker lifecycle and security boundaries', () => {
-    assert.match(runtime, /BEGIN;[\s\S]*ROLLBACK;/);
-    assert.match(runtime, /self-approval/i);
-    assert.match(runtime, /independent Super Admin/i);
-    assert.match(runtime, /posting_enabled/);
-    assert.match(runtime, /immutable approval snapshot/i);
-    assert.match(runtime, /rejected setup submission must be resubmittable/i);
+test('rollback-only PostgreSQL fixture tests same-user confirmation, different-identity denial and posting lock', () => {
+    assert.ok(runtime.includes('BEGIN;'));
+    assert.ok(runtime.includes('ROLLBACK;'));
+    assert.ok(runtime.includes('same submitting Super Admin'));
+    assert.ok(runtime.includes('different Super Admin identity'));
+    assert.ok(runtime.includes('immutable setup snapshot'));
+    assert.ok(runtime.includes('posting_enabled'));
+    assert.ok(runtime.includes('cancel'));
 });

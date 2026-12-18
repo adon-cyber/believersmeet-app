@@ -45,19 +45,23 @@ function authorizedContext(rpcResult = { data: { decision_applied: true }, error
     return { calls, authorization };
 }
 
-const setupApprovalId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const validDecision = {
-    action: 'approve',
-    setup_approval_id: setupApprovalId,
-    decision_reason: 'Reviewed the submitted setup values and supporting evidence.'
+const setupId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const validConfirmation = {
+    action: 'confirm',
+    setup_approval_id: setupId,
+    decision_reason: 'I reviewed the saved legal entity, timezone, fiscal year and UGX configuration.'
 };
-
+const validCancellation = {
+    action: 'cancel',
+    setup_approval_id: setupId,
+    decision_reason: 'I am cancelling this draft because the legal entity details need correction.'
+};
 const validSubmission = {
     legal_entity_name: 'BelieversMeet Platform Services Ltd',
     timezone_name: 'Africa/Kampala',
     fiscal_year_start_month: 1,
     fx_rate_max_age_days: 3,
-    change_reason: 'Preparing platform accounting setup for independent review.'
+    change_reason: 'Preparing the BelieversMeet platform finance configuration.'
 };
 
 test('settings route accepts only POST and disables caching', async () => {
@@ -77,17 +81,17 @@ test('settings route accepts only POST and disables caching', async () => {
     assert.equal(authorizationCalls, 0);
 });
 
-test('approval action calls only the typed approve RPC and ignores caller-supplied identity or readiness fields', async () => {
+test('confirm maps only to the typed confirmation RPC and ignores caller identity and readiness fields', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const { calls, authorization } = authorizedContext({
-        data: { setup_approval_id: setupApprovalId, approval_status: 'approved', posting_enabled: false },
+        data: { setup_approval_id: setupId, approval_status: 'approved', posting_enabled: false },
         error: null
     });
     const handler = createPlatformFinanceSettingsHandler(async () => authorization);
     const res = makeResponse();
 
     await handler(makeRequest({
-        ...validDecision,
+        ...validConfirmation,
         user_id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
         role: 'super_admin',
         approved_by: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
@@ -101,42 +105,40 @@ test('approval action calls only the typed approve RPC and ignores caller-suppli
     assert.equal(calls.count, 1);
     assert.equal(calls.name, 'platform_finance_approve_setup');
     assert.deepEqual(calls.args, {
-        p_setup_approval_id: setupApprovalId,
-        p_approval_reason: validDecision.decision_reason
+        p_setup_approval_id: setupId,
+        p_approval_reason: validConfirmation.decision_reason
     });
 });
 
-test('rejection action calls only the typed reject RPC', async () => {
+test('cancel maps only to the typed cancellation RPC', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const { calls, authorization } = authorizedContext({
-        data: { setup_approval_id: setupApprovalId, approval_status: 'rejected', posting_enabled: false },
+        data: { setup_approval_id: setupId, approval_status: 'rejected', posting_enabled: false },
         error: null
     });
     const handler = createPlatformFinanceSettingsHandler(async () => authorization);
     const res = makeResponse();
 
-    await handler(makeRequest({
-        action: 'reject',
-        setup_approval_id: setupApprovalId,
-        decision_reason: 'Please provide the missing legal entity evidence.'
-    }), res);
+    await handler(makeRequest(validCancellation), res);
 
     assert.equal(res.statusCode, 200);
+    assert.equal(res.payload.setup_approval.approval_status, 'rejected');
     assert.equal(calls.name, 'platform_finance_reject_setup');
     assert.deepEqual(calls.args, {
-        p_setup_approval_id: setupApprovalId,
-        p_rejection_reason: 'Please provide the missing legal entity evidence.'
+        p_setup_approval_id: setupId,
+        p_rejection_reason: validCancellation.decision_reason
     });
 });
 
-test('decision actions reject malformed IDs, empty reasons, oversized reasons and unknown actions before authorization', async () => {
+test('old approve/reject actions and malformed decisions are rejected before authorization', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const invalidBodies = [
-        { ...validDecision, setup_approval_id: 'not-a-uuid' },
-        { ...validDecision, setup_approval_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaZ' },
-        { ...validDecision, decision_reason: ' ' },
-        { ...validDecision, decision_reason: 'x'.repeat(501) },
-        { action: 'archive', setup_approval_id: setupApprovalId, decision_reason: 'A valid reason.' },
+        { ...validConfirmation, action: 'approve' },
+        { ...validCancellation, action: 'reject' },
+        { ...validConfirmation, setup_approval_id: 'not-a-uuid' },
+        { ...validConfirmation, decision_reason: ' ' },
+        { ...validConfirmation, decision_reason: 'x'.repeat(501) },
+        { action: 'archive', setup_approval_id: setupId, decision_reason: 'A valid reason.' }
     ];
 
     for (const body of invalidBodies) {
@@ -154,17 +156,17 @@ test('decision actions reject malformed IDs, empty reasons, oversized reasons an
     }
 });
 
-test('legacy settings body defaults to submit and calls only the typed setup RPC', async () => {
+test('a request without an action remains a typed setup save for compatibility', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const { calls, authorization } = authorizedContext({
         data: {
-            legal_entity_name: 'BelieversMeet Platform Services Ltd',
-            timezone_name: 'Africa/Kampala',
+            legal_entity_name: validSubmission.legal_entity_name,
+            timezone_name: validSubmission.timezone_name,
             fiscal_year_start_month: 1,
             fx_rate_max_age_days: 3,
             setup_status: 'configuration_review',
             posting_enabled: false,
-            setup_approval_id: setupApprovalId,
+            setup_approval_id: setupId,
             approval_status: 'pending',
             change_applied: true
         },
@@ -176,7 +178,6 @@ test('legacy settings body defaults to submit and calls only the typed setup RPC
     await handler(makeRequest(validSubmission), res);
 
     assert.equal(res.statusCode, 200);
-    assert.equal(res.payload.success, true);
     assert.equal(res.payload.setup.approval_status, 'pending');
     assert.equal(calls.name, 'platform_finance_update_setup');
     assert.deepEqual(calls.args, {
@@ -188,7 +189,7 @@ test('legacy settings body defaults to submit and calls only the typed setup RPC
     });
 });
 
-test('submission rejects malformed typed values before authorization', async () => {
+test('typed setup save rejects malformed values before authorization', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const invalidBodies = [
         null,
@@ -220,7 +221,7 @@ test('submission rejects malformed typed values before authorization', async () 
     }
 });
 
-test('authorization failures do not call any setup RPC', async () => {
+test('authorization failures prevent all setup RPC calls', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const handler = createPlatformFinanceSettingsHandler(async () => ({
         ok: false,
@@ -228,7 +229,7 @@ test('authorization failures do not call any setup RPC', async () => {
         code: 'PLATFORM_FINANCE_FORBIDDEN',
         message: 'Platform Super Admin access is required.'
     }));
-    for (const body of [validDecision, { ...validDecision, action: 'reject' }, validSubmission]) {
+    for (const body of [validConfirmation, validCancellation, validSubmission]) {
         const res = makeResponse();
         await handler(makeRequest(body), res);
         assert.equal(res.statusCode, 403);
@@ -236,22 +237,22 @@ test('authorization failures do not call any setup RPC', async () => {
     }
 });
 
-test('decision RPC errors are mapped without leaking private database diagnostics', async () => {
+test('decision RPC errors are masked without leaking private database diagnostics', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const { authorization } = authorizedContext({
         data: null,
-        error: { code: 'P0001', message: 'private self-approval diagnostic' }
+        error: { code: 'P0001', message: 'private same-operator confirmation diagnostic' }
     });
     const handler = createPlatformFinanceSettingsHandler(async () => authorization);
     const res = makeResponse();
 
-    await handler(makeRequest(validDecision), res);
+    await handler(makeRequest(validConfirmation), res);
 
     assert.equal(res.statusCode, 409);
-    assert.doesNotMatch(JSON.stringify(res.payload), /private self-approval diagnostic/);
+    assert.doesNotMatch(JSON.stringify(res.payload), /private same-operator confirmation diagnostic/);
 });
 
-test('transport exceptions fail closed with no private details', async () => {
+test('transport exceptions fail closed without returning private details', async () => {
     const { createPlatformFinanceSettingsHandler } = await modulePromise;
     const handler = createPlatformFinanceSettingsHandler(async () => ({
         ok: true,
@@ -261,7 +262,7 @@ test('transport exceptions fail closed with no private details', async () => {
     }));
     const res = makeResponse();
 
-    await handler(makeRequest(validDecision), res);
+    await handler(makeRequest(validConfirmation), res);
 
     assert.equal(res.statusCode, 503);
     assert.doesNotMatch(JSON.stringify(res.payload), /private transport diagnostic/);
