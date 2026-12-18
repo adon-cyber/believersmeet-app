@@ -18,6 +18,7 @@
     <title>Tithes & Offerings | BelieversMeet</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
+    <script src="https://checkout.flutterwave.com/v3.js"></script>
     <script src="js/auth-guard.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -177,7 +178,7 @@
             </div>
             <div>
                 <h2 class="text-2xl font-bold text-gray-900">Secure Online Giving</h2>
-                <p class="text-sm text-gray-500">Choose who receives your gift, then continue to Pesapal. You do not need a BelieversMeet account.</p>
+                <p class="text-sm text-gray-500">Choose who receives your gift and select a secure payment provider. You do not need a BelieversMeet account.</p>
             </div>
         </div>
 
@@ -208,6 +209,13 @@
     </p>
 </div>
 
+                <div>
+                    <label for="giving-payment-provider" class="block text-sm font-bold text-gray-700 mb-2">Payment provider</label>
+                    <select id="giving-payment-provider" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-gray-50 font-medium">
+                        <option value="pesapal">Pesapal</option>
+                    </select>
+                    <p id="giving-payment-provider-note" class="mt-2 text-xs text-gray-500" aria-live="polite">Available providers are loaded for the selected church.</p>
+                </div>
                 <label class="block text-sm font-bold text-gray-700 mb-2">Select Giving Category</label>
                 <select id="giving-category" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-gray-50 font-medium">
                     <option value="Tithes">Tithes</option>
@@ -271,7 +279,7 @@
     <div>
         <h3 class="text-lg font-bold text-gray-900">Donor Information</h3>
         <p class="text-sm text-gray-500">
-            These details identify the donor on the payment record and are used for Pesapal checkout. See the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline">Privacy Notice</a> for how donor information is handled.
+            These details identify the donor on the payment record and are used for secure online checkout. See the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline">Privacy Notice</a> for how donor information is handled.
         </p>
     </div>
 
@@ -504,7 +512,7 @@
         </div>
         <h3 id="modal-result-title" class="text-2xl font-black text-gray-900 mb-2">Checking your payment...</h3>
         <p id="modal-result-message" class="text-gray-600 text-sm mb-6 leading-relaxed">
-            We are checking your payment directly with Pesapal.
+            We are checking your payment directly with the selected payment provider.
         </p>
         <div class="bg-gray-50 rounded-xl p-4 text-left text-xs space-y-2 mb-6 border border-gray-100">
             <div class="flex justify-between">
@@ -759,6 +767,7 @@ if (donorPhoneInput && profile?.phone) {
     }
 
     await fetchGivingSettings(selectedGivingChurchId);
+    await loadGivingPaymentOptions(selectedGivingChurchId);
     await checkPesapalCallback();
     }
 
@@ -797,6 +806,7 @@ if (donorPhoneInput && profile?.phone) {
         selectedGivingChurchId = churchId || null;
         updateGivingDestinationNote();
         await fetchGivingSettings(selectedGivingChurchId);
+        await loadGivingPaymentOptions(selectedGivingChurchId);
     }
 
     function updateGivingDestinationNote() {
@@ -1087,6 +1097,133 @@ if (donorPhoneInput && profile?.phone) {
         }
     }
 
+
+    async function loadGivingPaymentOptions(churchId) {
+        const select = document.getElementById('giving-payment-provider');
+        const note = document.getElementById('giving-payment-provider-note');
+        if (!select) return;
+        select.disabled = true;
+        if (!churchId) {
+            select.innerHTML = '<option value="">Choose a receiving church first</option>';
+            if (note) note.textContent = 'Choose a church to see its available online payment providers.';
+            return;
+        }
+        try {
+            const response = await fetch(`/api/giving-payment-options?church_id=${encodeURIComponent(churchId)}`, {
+                headers: { Accept: 'application/json' }, cache: 'no-store'
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success !== true) throw new Error(data.error || 'Payment options could not be loaded.');
+            const providers = Array.isArray(data.providers) ? data.providers : [];
+            select.innerHTML = '';
+            for (const provider of ['flutterwave', 'pesapal']) {
+                if (!providers.includes(provider)) continue;
+                const option = document.createElement('option');
+                option.value = provider;
+                option.textContent = provider === 'flutterwave'
+                    ? 'Flutterwave — Mobile Money / Card'
+                    : 'Pesapal — Mobile Money / Card';
+                select.appendChild(option);
+            }
+            if (!providers.length) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'No online gateway configured';
+                select.appendChild(option);
+                if (note) note.textContent = 'This church has not completed online gateway setup. Use its published bank/mobile-money instructions or contact church finance.';
+            } else {
+                select.value = data.default_provider && providers.includes(data.default_provider)
+                    ? data.default_provider : providers[0];
+                if (note) note.textContent = providers.length > 1
+                    ? 'Both providers deposit to the selected church account. Choose the option you prefer.'
+                    : 'Only one online payment provider is configured for this church.';
+            }
+        } catch (error) {
+            console.warn('Unable to load church payment providers:', error?.message || error);
+            select.innerHTML = '<option value="pesapal">Pesapal (check availability)</option>';
+            if (note) note.textContent = 'Payment-provider availability could not be refreshed. Try again or contact church finance.';
+        } finally {
+            select.disabled = false;
+        }
+    }
+
+    function showFlutterwaveDonationResult(title, message, status, tone, amountText = '—', reference = '') {
+        const modal = document.getElementById('success-donation-modal');
+        const iconContainer = document.getElementById('modal-result-icon');
+        const icon = document.getElementById('modal-result-icon-symbol');
+        const titleNode = document.getElementById('modal-result-title');
+        const messageNode = document.getElementById('modal-result-message');
+        const statusNode = document.getElementById('modal-payment-status');
+        const referenceNode = document.getElementById('modal-tx-ref');
+        const amountNode = document.getElementById('modal-amount');
+        const retryButton = document.getElementById('modal-check-status-btn');
+        const styles = {
+            success: { container: 'bg-emerald-100 text-emerald-600', icon: 'fas fa-check', status: 'text-emerald-600' },
+            warning: { container: 'bg-amber-100 text-amber-600', icon: 'fas fa-clock', status: 'text-amber-600' },
+            failure: { container: 'bg-red-100 text-red-600', icon: 'fas fa-times', status: 'text-red-600' }
+        };
+        const style = styles[tone] || styles.warning;
+        if (iconContainer) iconContainer.className = `w-20 h-20 ${style.container} rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner`;
+        if (icon) icon.className = style.icon;
+        if (titleNode) titleNode.textContent = title;
+        if (messageNode) messageNode.textContent = message;
+        if (statusNode) { statusNode.className = `font-bold uppercase ${style.status}`; statusNode.textContent = status; }
+        if (referenceNode && reference) referenceNode.textContent = reference;
+        if (amountNode) amountNode.textContent = amountText;
+        retryButton?.classList.add('hidden');
+        modal?.classList.remove('hidden');
+    }
+
+    async function verifyFlutterwaveDonation(payment, requestId) {
+        const transactionId = String(payment?.transaction_id || payment?.id || '');
+        const txRef = String(payment?.tx_ref || '');
+        if (!transactionId || !txRef) {
+            showFlutterwaveDonationResult('Payment still processing',
+                'Flutterwave has not returned a complete receipt yet. Do not pay again. The church giving record will update after the provider notification is verified.',
+                'Pending', 'warning', '—', txRef || 'Reference pending');
+            return;
+        }
+        try {
+            const response = await fetch('/api/flutterwave-verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ tx_ref: txRef, transaction_id: transactionId })
+            });
+            const result = await response.json().catch(() => ({}));
+            const amount = Number(result.amount);
+            const amountText = Number.isFinite(amount)
+                ? new Intl.NumberFormat(undefined, {
+                    style: 'currency', currency: result.currency || 'UGX',
+                    maximumFractionDigits: result.currency === 'UGX' ? 0 : 2
+                }).format(amount) : '—';
+            if (result.status === 'COMPLETED' && result.verified === true) {
+                clearDonationCheckoutAttempt(txRef);
+                showFlutterwaveDonationResult('Donation successful!',
+                    result.accounting_capture_pending
+                        ? 'Flutterwave confirmed your donation. The transaction is saved; accounting capture is still being finalized. Please do not pay again.'
+                        : 'Flutterwave verified your donation. Thank you for supporting this church.',
+                    result.accounting_capture_pending ? 'Confirmed — accounting pending' : 'Successful',
+                    result.accounting_capture_pending ? 'warning' : 'success', amountText, txRef);
+            } else if (result.status === 'FAILED') {
+                clearDonationCheckoutAttempt(txRef);
+                showFlutterwaveDonationResult('Payment not completed',
+                    'Flutterwave confirmed that this payment attempt failed. No successful donation was recorded. You may start a new payment.',
+                    'Failed', 'failure', amountText, txRef);
+            } else {
+                showFlutterwaveDonationResult('Payment is still pending',
+                    result.message || 'Flutterwave has not confirmed this donation yet. Do not pay again for the same reference.',
+                    'Pending', 'warning', amountText, txRef);
+            }
+        } catch {
+            showFlutterwaveDonationResult('Payment verification pending',
+                'The payment may still be processing. Do not pay again. BelieversMeet will update the donation after the provider notification is verified.',
+                'Pending', 'warning', '—', txRef);
+        } finally {
+            const button = document.getElementById('proceed-give-btn');
+            if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-heart mr-2"></i><span>Give Securely</span>'; }
+        }
+    }
+
     // Task 2 & 3: Database Logic, Unique Transaction Reference Generation & Pesapal v3.0 API Integration
     async function handleProceedToGive(event) {
     event.preventDefault();
@@ -1185,6 +1322,77 @@ if (donorPhoneInput && profile?.phone) {
 
         if (accessToken) {
             headers.Authorization = `Bearer ${accessToken}`;
+        }
+
+
+        const selectedProvider = document.getElementById('giving-payment-provider')?.value || 'pesapal';
+        if (selectedProvider === 'flutterwave') {
+            if (typeof window.FlutterwaveCheckout !== 'function') {
+                throw new Error('Flutterwave checkout could not load. Refresh the page or choose Pesapal.');
+            }
+            const checkoutAttempt = await getOrCreateDonationCheckoutAttempt({
+                provider: 'flutterwave',
+                user_id: loggedInUser?.id || null,
+                church_id: selectedChurchId,
+                amount: finalAmount,
+                currency,
+                category,
+                payer_name: payerName.replace(/\s+/g, ' ').trim(),
+                payer_email: payerEmail.toLowerCase(),
+                payer_phone: payerPhone.trim(),
+                payer_country: payerCountry.toUpperCase()
+            });
+            const response = await fetch('/api/flutterwave-donation-checkout', {
+                method: 'POST', headers,
+                body: JSON.stringify({
+                    checkout_request_id: checkoutAttempt.request_id,
+                    church_id: selectedChurchId,
+                    amount: finalAmount, currency, category,
+                    payer_name: payerName, payer_email: payerEmail,
+                    payer_phone: payerPhone, payer_country: payerCountry
+                })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success !== true) throw new Error(data.error || 'Flutterwave checkout could not be initialized.');
+            if (data.already_completed === true) {
+                clearDonationCheckoutAttempt(data.merchant_reference);
+                showFlutterwaveDonationResult('Donation already confirmed',
+                    'BelieversMeet has already recorded this donation. Do not pay again.',
+                    'Successful', 'success', String(data.currency) + ' ' + Number(data.amount).toLocaleString(), data.merchant_reference);
+                proceedBtn.disabled = false;
+                proceedBtn.innerHTML = originalButtonContent;
+                return;
+            }
+            saveDonationCheckoutReference(checkoutAttempt.request_id, data.merchant_reference, null);
+            let callbackHandled = false;
+            let checkoutModal = null;
+            checkoutModal = window.FlutterwaveCheckout({
+                public_key: data.public_key,
+                tx_ref: data.tx_ref,
+                amount: Number(data.amount),
+                currency: data.currency,
+                payment_options: data.payment_options,
+                payload_hash: data.payload_hash,
+                customer: data.customer,
+                customizations: data.customizations,
+                callback: async (payment) => {
+                    callbackHandled = true;
+                    await verifyFlutterwaveDonation(payment, checkoutAttempt.request_id);
+                    checkoutModal?.close();
+                },
+                onclose: (incomplete) => {
+                    if (incomplete === true && callbackHandled === false) {
+                        showFlutterwaveDonationResult('Payment status not confirmed yet',
+                            'You closed the payment window before a final receipt was received. Do not pay again. Flutterwave will notify BelieversMeet when the payment finishes.',
+                            'Pending', 'warning', '—', data.merchant_reference);
+                    }
+                    proceedBtn.disabled = false;
+                    proceedBtn.innerHTML = originalButtonContent;
+                }
+            });
+            proceedBtn.disabled = true;
+            proceedBtn.innerHTML = '<i class="fas fa-clock mr-2"></i><span>Waiting for payment verification...</span>';
+            return;
         }
 
         const checkoutAttempt = await getOrCreateDonationCheckoutAttempt({
