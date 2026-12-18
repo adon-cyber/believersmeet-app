@@ -61,3 +61,15 @@ test('Privacy Notice links to the correct legal and support destinations', () =>
   assert.match(notice, /href="https:\/\/www\.pdpo\.go\.ug\/complaint\//);
   assert.match(notice, /href="tel:\+256751522766"/);
 });
+
+
+test('planned Benevolence privacy scope remains disabled and separate from Finance narratives and AI', () => {
+  const notice = read('privacy-notice.html');
+  assert.match(notice, /Benevolence and welfare \(planned; not currently enabled\)/i);
+  assert.match(notice, /The feature will remain unavailable until its access, retention and notice controls are approved and tested/i);
+  assert.match(notice, /Financial approvers are intended to receive only the minimum amount, currency/i);
+  assert.match(notice, /not intended for public church pages, general member search, group messages or BelieversMeet AI/i);
+  assert.match(notice, /Benevolence and welfare case information \(only if enabled\)/i);
+  assert.match(notice, /workflow will not be enabled until the schedule and a tested retention process are in place/i);
+  assert.match(notice, /Welfare request details must not be entered into the help assistant/i);
+});
