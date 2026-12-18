@@ -387,5 +387,69 @@ REVOKE ALL ON FUNCTION public.super_admin_set_profile_verification(uuid, boolean
 GRANT EXECUTE ON FUNCTION public.super_admin_set_profile_verification(uuid, boolean, text, text)
     TO authenticated;
 
+
+CREATE OR REPLACE FUNCTION public.super_admin_list_profile_verification_audit(
+    p_limit integer DEFAULT 100
+)
+RETURNS TABLE (
+    audit_id uuid,
+    target_profile_id uuid,
+    target_name text,
+    target_email text,
+    target_role text,
+    church_name text,
+    actor_user_id uuid,
+    actor_name text,
+    action text,
+    previous_is_verified boolean,
+    new_is_verified boolean,
+    previous_verification_type text,
+    new_verification_type text,
+    reason text,
+    created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_super_admin() THEN
+        RAISE EXCEPTION 'Only an allowlisted Super Admin may view profile verification audit history.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        a.id,
+        a.target_profile_id,
+        COALESCE(NULLIF(target.full_name, ''), 'Unknown account')::text,
+        COALESCE(target.email, '')::text,
+        COALESCE(target.role, '')::text,
+        COALESCE(church.name, 'Independent / None')::text,
+        a.actor_user_id,
+        COALESCE(NULLIF(actor.full_name, ''), 'Former administrator')::text,
+        a.action,
+        a.previous_is_verified,
+        a.new_is_verified,
+        a.previous_verification_type,
+        a.new_verification_type,
+        a.reason,
+        a.created_at
+    FROM private.profile_verification_audit a
+    LEFT JOIN public.profiles target ON target.id = a.target_profile_id
+    LEFT JOIN public.profiles actor ON actor.id = a.actor_user_id
+    LEFT JOIN public.churches church ON church.id = target.church_id
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 250);
+END;
+$function$;
+
+ALTER FUNCTION public.super_admin_list_profile_verification_audit(integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.super_admin_list_profile_verification_audit(integer)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.super_admin_list_profile_verification_audit(integer)
+    TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
