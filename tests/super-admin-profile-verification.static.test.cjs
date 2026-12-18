@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 test('Super Admin profile verification uses a protected allowlist-checked backend workflow', () => {
-    const sql = read('supabase/migrations/20261218130000_super_admin_profile_verification_workflow.sql');
+    const sql = read('supabase/migrations/20261218094850_super_admin_profile_verification_workflow.sql');
     assert.match(sql, /IF v_actor IS NULL OR NOT public\.is_super_admin\(\)/);
     assert.match(sql, /private\.platform_admins/);
     assert.match(sql, /auth\.users u ON u\.id = p\.id/);
