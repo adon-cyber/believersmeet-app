@@ -244,6 +244,9 @@
         } else if (result.status === 'FAILED' && result.verified === true) {
             localStorage.removeItem(storageKey);
             alertMessage('Pesapal confirmed that this subscription payment failed. No subscription activation was recorded. You may now prepare a new payment attempt.', 'error');
+        } else if (result.status === 'CANCELLED' && result.verified === false) {
+            localStorage.removeItem(storageKey);
+            alertMessage(result.message || 'This Pesapal checkout was cancelled. No subscription was activated; you may start a new payment attempt.', 'info');
         } else if (!response.ok) {
             alertMessage(result.error || 'BelieversMeet could not check this Pesapal payment. Do not pay again; try checking the same reference again.', 'warning');
         } else {
