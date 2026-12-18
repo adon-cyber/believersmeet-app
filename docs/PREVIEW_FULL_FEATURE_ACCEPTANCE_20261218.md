@@ -16,8 +16,8 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Shared workspace navigation uses the PR #48 head, including role-gated Pastoral Care links.
 - Product roadmap files from the individual feature branches are not overwritten; this addendum preserves their separate review records.
 - PR #50's Staging migration version 20261217164838 is recorded as applied on BelieversMeet-Staging. The private receipt table was empty after application in the recorded check.
-- P1 candidate migrations and the Pastoral Care migration remain subject to separate Staging schema/provenance review and explicit rollout approval. This Preview source integration does not apply database migrations.
-- Pastoral Care intake must remain disabled until trusted retention scheduler attestation and a fresh purge heartbeat are configured and verified. This source package does not install that scheduler.
+- P1 visitor/attendance/reporting work has now been applied to BelieversMeet-Staging as forward-only migration `20261218083549_p1_visitor_attendance_reporting_forward_rollout`. Its exact SQL is recorded at `supabase/migrations/20261218083549_p1_visitor_attendance_reporting_forward_rollout.sql`. The P1 migration and Edge Function deployment were verified after application. P2 Pastoral Care remains source-only and has not been applied.
+- Pastoral Care intake must remain disabled until its own migration, trusted retention scheduler attestation and a fresh purge heartbeat are configured and verified. P1 visitor retention is a separate job and does not satisfy Pastoral Care's scheduler gate. No pastoral request data has been created.
 - The P5.3 queue remains opt-in and default-off. Enable only for controlled browser acceptance with the documented query flag; it is not an authorization boundary.
 
 ## Required acceptance
@@ -35,4 +35,4 @@ This isolated Preview candidate combines the exact reviewed sources for:
 
 - This branch is an isolated Preview candidate, not the general Preview alias.
 - No merge to Git staging, Production deployment, Production database change, real payment or real attendee/case writes are authorized by this source integration.
-- Browser/mobile acceptance, live Staging dependency checks and any separately approved database/Edge Function/scheduler rollout remain release gates.
+- P1 Staging dependencies, migration, retention job and visitor Edge Function are now installed and verified. Browser/mobile acceptance remains a release gate. P2 Pastoral Care and P0.11 event-payment Staging rollouts remain separate approvals. The repository still has historical source-only migration files; do not run a broad `supabase db push` before provenance reconciliation.
