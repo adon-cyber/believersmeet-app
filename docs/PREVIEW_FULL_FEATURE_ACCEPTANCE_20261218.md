@@ -48,7 +48,7 @@ This isolated Preview candidate combines the exact reviewed sources for:
 ## 18 December 2026 — Super Admin profile verification workflow
 
 - Added a Super Admin-only verification workflow to Platform User Directory. Super Admins can review eligibility, choose an approved verification method, provide a written reason and verify or revoke a profile. The UI clearly separates email confirmation from profile verification.
-- Backend migration candidate: `supabase/migrations/20261218094850_super_admin_profile_verification_workflow.sql`. It includes an allowlist-checked list/update RPC, private audit records and a transaction-scoped trigger guard so direct profile updates cannot bypass the audited RPC.
+- Applied Staging migration source: `supabase/migrations/20261218094850_super_admin_profile_verification_workflow.sql`. It includes allowlist-checked list/update/audit RPCs, private audit records and a transaction-scoped trigger guard so direct profile updates cannot bypass the audited RPC. Supabase recorded this single application under ledger version `20261218094850`.
 - The workflow rejects self-verification, platform-admin targets, unconfirmed emails, unapproved/unlinked churches, inactive or blocked accounts. It does not change roles or unblock accounts. No existing Staging accounts have been automatically verified.
 - Until the separately approved Staging migration is applied, Super Admin's user directory remains usable and shows “Setup pending”; no Verify button is offered.
 - Visitors & Follow-Up explains and disables assignment when the church has no eligible active, verified follow-up worker.
@@ -62,7 +62,7 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - The verification audit is private, append-only and viewable only through a Super Admin-only audit RPC. A transaction-scoped guard rejects direct profile writes that attempt to change verification status or type outside the audited workflow.
 - Approved methods: in-person identity check, official ID sighted (never store its number), church leadership confirmation and phone identity check. Reasons must not include ID numbers, passwords or sensitive details.
 - Visitor Follow-Up now explains why no eligible workers appear and directs the Church Admin to a Super Admin for profile verification. A blocked profile remains ineligible until separately unblocked.
-- Candidate migration: `20261218094850_super_admin_profile_verification_workflow.sql`. **Applied to Staging**; no live account flags have been changed. The Super Admin UI still needs a fresh Vercel Preview deployment before browser acceptance.
+- Applied migration: `20261218094850_super_admin_profile_verification_workflow.sql`. No live account flags have been changed. The Super Admin UI still needs a fresh Vercel Preview deployment before browser acceptance.
 
 
 ### Final-head CI result and deployment status
@@ -71,4 +71,4 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Passed: Super Admin profile verification UI and PostgreSQL 17 security contract; full repository Node regression; P1 Attendance/Visitor PostgreSQL 17 runtime (including timezone and QR/manual check-in); P2 Pastoral Care two-church security/runtime; Staging JavaScript syntax; Church Registration OTP PostgreSQL runtime.
 - The Super Admin and Visitor scripts have new cache-busting versions in source. The Super Admin audit reader and audit-history panel are included.
 - Vercel did not create a deployment for this exact commit because the project daily build-rate limit was reached. The existing dedicated Preview deployment remains older and should not be used to validate the new verification UI.
-- The candidate migration `20261218094850_super_admin_profile_verification_workflow.sql` is applied to Staging. No existing member has been verified or unverified by this work.
+- The migration `20261218094850_super_admin_profile_verification_workflow.sql` is applied to Staging. No existing member has been verified or unverified by this work.
