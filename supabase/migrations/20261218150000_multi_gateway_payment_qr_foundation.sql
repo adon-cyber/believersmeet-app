@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS public.payment_gateway_credentials (
     provider text NOT NULL,
     environment text NOT NULL DEFAULT 'sandbox',
     public_key text NOT NULL,
-    secret_key text NOT NULL,
-    webhook_secret text NOT NULL,
+    secret_key_encrypted text NOT NULL,
+    webhook_secret_encrypted text NOT NULL,
     is_enabled boolean NOT NULL DEFAULT false,
     verification_status text NOT NULL DEFAULT 'unverified',
     verified_at timestamptz,
@@ -37,8 +37,8 @@ CREATE TABLE IF NOT EXISTS public.payment_gateway_credentials (
     CONSTRAINT payment_gateway_credentials_key_lengths_check
         CHECK (
             pg_catalog.length(public_key) BETWEEN 8 AND 200
-            AND pg_catalog.length(secret_key) BETWEEN 8 AND 500
-            AND pg_catalog.length(webhook_secret) BETWEEN 8 AND 500
+            AND pg_catalog.length(secret_key_encrypted) BETWEEN 32 AND 2000
+            AND pg_catalog.length(webhook_secret_encrypted) BETWEEN 32 AND 2000
         ),
     CONSTRAINT payment_gateway_credentials_church_provider_key
         UNIQUE (church_id, provider)
@@ -51,7 +51,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.payment_gateway_credentials
     TO service_role;
 
 COMMENT ON TABLE public.payment_gateway_credentials IS
-    'Server-only per-church payment credentials. Never expose secret_key or webhook_secret to browser clients.';
+    'Server-only per-church payment credentials. Secret and webhook keys are AES-256-GCM encrypted before storage.';
 
 CREATE TABLE IF NOT EXISTS public.gateway_payment_attempts (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
