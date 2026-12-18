@@ -92,3 +92,6 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Active Church Admins can select monthly or annual prepayment while the current plan remains valid. The new period begins after the current period/trial end; failed or pending payments do not change current access. Outstanding invoices must be paid/reconciled before another invoice is created.
 - The page navigation and expired-subscription route expose Subscriptions & Billing to Church Admins. No live payment was initiated.
 - Subscription checkout migration `20261218110000_church_subscription_checkout_and_renewal.sql` remains source-only pending Staging rollout approval. This branch's subscription runtime workflow must pass on the latest commit; Vercel Preview build availability is tracked separately.
+
+
+- Multi-admin authorization: subscription checkout attempts are church-owned. Any active, unblocked Church Admin in the same church can resume the existing invoice/attempt; a Church Admin from another church is denied. The runtime PostgreSQL 17 contract includes both cases.
