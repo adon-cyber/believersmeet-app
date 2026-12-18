@@ -54,3 +54,12 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - Visitors & Follow-Up explains and disables assignment when the church has no eligible active, verified follow-up worker.
 - Exact-head isolated PostgreSQL 17 security/audit contract, UI static checks and full repository regression passed, as did the integrated P1/P2/OTP workflows and JavaScript syntax on source commit `c76c479f6321a73b80a215bf407c4d05449e5772`. The dedicated Preview was READY.
 - Staging rollout of migration `20261218130000` remains pending explicit approval. Production and the general Preview alias are unchanged.
+
+
+## 18 December 2026 — Super Admin profile verification workflow
+
+- The dedicated Preview source now includes an allowlist-only Super Admin profile-verification RPC and user-directory controls. Verifying requires a confirmed Auth email, approved church, active/unblocked account and an explicit reviewed method; a reason is mandatory. The operation does not automatically verify existing users.
+- The verification audit is private, append-only and viewable only through a Super Admin-only audit RPC. A transaction-scoped guard rejects direct profile writes that attempt to change verification status or type outside the audited workflow.
+- Approved methods: in-person identity check, official ID sighted (never store its number), church leadership confirmation and phone identity check. Reasons must not include ID numbers, passwords or sensitive details.
+- Visitor Follow-Up now explains why no eligible workers appear and directs the Church Admin to a Super Admin for profile verification. A blocked profile remains ineligible until separately unblocked.
+- Candidate migration: `20261218130000_super_admin_profile_verification_workflow.sql`. **Not applied to Staging**; no live account flags have been changed. Staging rollout requires separate explicit approval after exact-head CI and Preview review.
