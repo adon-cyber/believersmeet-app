@@ -50,6 +50,7 @@ Provider fees are charged per transaction, even where there is no setup or month
 - The callback and IPN include the order tracking ID and merchant reference, not proof of payment. Both handlers call the server-side `GetTransactionStatus` endpoint and compare the exact order reference, tracking ID, amount and currency before completing the invoice.
 - Repeated callback/IPN delivery is idempotent. Pending states remain pending; a failed payment closes that attempt; reversals and conflicting status after completion are flagged for finance review without silently downgrading the completed invoice or subscription. Retryable IPN processing failures return HTTP/acknowledgement status 500 so Pesapal can retry.
 - `subscription.html` asks the server which platform providers are configured and only displays enabled choices. Pesapal remains hidden until BelieversMeet's own Preview credentials, callback/IPN URLs and registered IPN ID are configured.
+- The Pesapal status-check endpoint now requires a valid active Church Admin session and scopes the reference lookup to that admin's church. The page saves the order tracking ID and re-checks a saved attempt when the admin returns later, including after closing the browser while Pesapal IPN completes in the background.
 
 ### Pesapal embedded donation checkout
 
