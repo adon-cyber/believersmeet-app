@@ -368,6 +368,10 @@ BEGIN
         IF v_message NOT LIKE '%parent journal is immutable%' THEN RAISE; END IF;
     END;
 
+    UPDATE private.platform_finance_journals
+       SET status='voided'
+     WHERE journal_id=v_journal_reparent_target;
+
     -- Journal maker cannot approve their own journal.
     BEGIN
         UPDATE private.platform_finance_journals
