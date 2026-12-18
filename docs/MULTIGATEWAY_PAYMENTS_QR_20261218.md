@@ -105,6 +105,8 @@ Each church that uses Flutterwave must configure its own test merchant credentia
 
 For platform Pesapal, an authorized Platform Super Admin can call `POST /api/pesapal-platform-ipn-setup` from the deployed Preview once the platform Sandbox key, secret and exact-origin callback/IPN URLs are present. The endpoint registers or reuses the matching IPN and returns only its ID. Store that ID in the Vercel Preview environment as `PESAPAL_PLATFORM_IPN_ID`; do not put platform credentials in church settings or send secrets in chat.
 
+The complete step-by-step Vercel Preview environment and Super Admin IPN-registration procedure is in `docs/PESAPAL_PLATFORM_SUBSCRIPTION_PREVIEW_SETUP_20261218.md`.
+
 ## Required acceptance before Staging rollout
 
 1. Run the complete repository Node regression suite, `tests/multigateway-payment-qr.static.test.cjs`, and `tests/pesapal-platform-subscription.static.test.cjs`.
