@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-  .replace(/^\\uFEFF/, '').replace(/\\r\\n/g, '\\n');
+  .replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
 const migration = read('supabase/migrations/20261218150000_multi_gateway_payment_qr_foundation.sql');
 const pesapal = read('lib/pesapal-platform-payment.js');
@@ -16,41 +16,41 @@ test('platform Pesapal credentials are independent from church donation merchant
   assert.match(pesapal, /PESAPAL_PLATFORM_IPN_URL/);
   assert.match(pesapal, /PESAPAL_PLATFORM_CALLBACK_URL/);
   assert.match(pesapal, /PESAPAL_PLATFORM_ENV/);
-  assert.match(pesapal, /Development and Preview deployments are restricted[\\s\\S]{0,50}Sandbox/);
-  assert.doesNotMatch(pesapal, /from\\('churches'\\)|pesapal_consumer_secret/);
+  assert.match(pesapal, /Development and Preview deployments are restricted[\s\S]{0,50}Sandbox/);
+  assert.doesNotMatch(pesapal, /from\('churches'\)|pesapal_consumer_secret/);
 });
 
 test('gateway reservation permits Pesapal subscription only and retains Flutterwave donation references', () => {
-  assert.match(migration, /gateway_payment_attempts_provider_check[\\s\\S]{0,100}provider IN \\('flutterwave', 'pesapal', 'mcashpay'\\)/);
-  assert.match(migration, /IF p_provider NOT IN \\('flutterwave', 'pesapal'\\)/);
+  assert.match(migration, /gateway_payment_attempts_provider_check[\s\S]{0,100}provider IN \('flutterwave', 'pesapal', 'mcashpay'\)/);
+  assert.match(migration, /IF p_provider NOT IN \('flutterwave', 'pesapal'\)/);
   assert.match(migration, /p_purpose = 'donation' AND p_provider <> 'flutterwave'/);
   assert.match(migration, /WHEN p_provider = 'pesapal' THEN 'BM-PES-SUB-'/);
-  assert.match(migration, /INSERT INTO public\\.church_payments[\\s\\S]{0,500}p_provider/);
+  assert.match(migration, /INSERT INTO public\.church_payments[\s\S]{0,500}p_provider/);
 });
 
 test('Pesapal subscription checkout authenticates Church Admin and reserves through the shared invoice guard', () => {
   const checkout = read('api/pesapal-subscription-checkout.js');
   assert.match(checkout, /getPlatformPesapalCredentials/);
-  assert.match(checkout, /admin\\.auth\\.getUser\\(token\\)/);
-  assert.match(checkout, /\\['admin', 'church_admin'\\]/);
+  assert.match(checkout, /admin\.auth\.getUser\(token\)/);
+  assert.match(checkout, /\['admin', 'church_admin'\]/);
   assert.match(checkout, /p_provider: 'pesapal'/);
   assert.match(checkout, /p_purpose: 'subscription'/);
   assert.match(checkout, /create_my_subscription_invoice/);
   assert.match(checkout, /create_gateway_payment_attempt/);
   assert.match(checkout, /pesapal_submission_state: 'submitting'/);
   assert.match(checkout, /pesapal_submission_state: 'ambiguous'/);
-  assert.match(checkout, /eq\\('updated_at', attempt\\.updated_at\\)/);
-  assert.doesNotMatch(checkout, /churches[\\s\\S]{0,200}pesapal_consumer_secret/);
+  assert.match(checkout, /eq\('updated_at', attempt\.updated_at\)/);
+  assert.doesNotMatch(checkout, /churches[\s\S]{0,200}pesapal_consumer_secret/);
 });
 
 test('Pesapal order adapter uses the platform account, a same-origin callback/IPN contract and parent-window iframe return', () => {
   assert.match(pesapal, /SubmitOrderRequest/);
   assert.match(pesapal, /redirect_mode: 'PARENT_WINDOW'/);
-  assert.match(pesapal, /notification_id: credentials\\.ipnId/);
+  assert.match(pesapal, /notification_id: credentials\.ipnId/);
   assert.match(pesapal, /PESAPAL_PLATFORM_IPN_URL/);
   assert.match(pesapal, /PESAPAL_PLATFORM_CALLBACK_URL/);
-  assert.match(pesapal, /ipnUrl\\.origin !== callbackUrl\\.origin/);
-  assert.match(pesapal, /redirect\\.hostname === 'pesapal\\.com'/);
+  assert.match(pesapal, /ipnUrl\.origin !== callbackUrl\.origin/);
+  assert.match(pesapal, /redirect\.hostname === 'pesapal\.com'/);
 });
 
 test('callback and IPN always re-query Pesapal and validate tracking ID, reference, amount and currency', () => {
@@ -64,13 +64,13 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
   assert.match(pesapal, /GetTransactionStatus/);
   assert.match(pesapal, /returnedCurrency/);
   assert.match(pesapal, /expectedAmount/);
-  assert.match(pesapal, /attempt\\.provider_transaction_id/);
+  assert.match(pesapal, /attempt\.provider_transaction_id/);
   assert.match(pesapal, /settlePesapalSubscription/);
 });
 
 test('platform Pesapal IPN setup is Preview-only and Super Admin protected', () => {
   const setup = read('api/pesapal-platform-ipn-setup.js');
-  assert.match(setup, /VERCEL_ENV[\\s\\S]{0,100}production/);
+  assert.match(setup, /VERCEL_ENV[\s\S]{0,100}production/);
   assert.match(setup, /is_super_admin/);
   assert.match(setup, /ensurePlatformPesapalIpn/);
   assert.match(setup, /PESAPAL_PLATFORM_IPN_ID/);
@@ -84,9 +84,9 @@ test('subscription page offers only configured providers and opens Pesapal in an
   assert.match(options, /getPlatformPesapalCredentials/);
   assert.match(page, /data-payment-provider="flutterwave"/);
   assert.match(page, /data-payment-provider="pesapal"/);
-  assert.match(page, /api\\/subscription-payment-options/);
-  assert.match(page, /api\\/pesapal-subscription-checkout/);
-  assert.match(page, /api\\/pesapal-subscription-verify/);
+  assert.match(page, /api\/subscription-payment-options/);
+  assert.match(page, /api\/pesapal-subscription-checkout/);
+  assert.match(page, /api\/pesapal-subscription-verify/);
   assert.match(page, /pesapal-subscription-frame/);
   assert.match(page, /openPesapalSubscriptionModal/);
   assert.match(page, /Do not pay again/);
