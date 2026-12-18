@@ -1,6 +1,7 @@
 import { getSupabaseAdmin, getSupabaseUserContext } from '../lib/supabase-admin.js';
 import {
     createRequestFingerprint,
+    createFlutterwavePayloadHash,
     getPlatformFlutterwaveCredentials
 } from '../lib/flutterwave-payment.js';
 
@@ -123,6 +124,20 @@ export default async function handler(req, res) {
         const attempt = Array.isArray(attemptData) ? attemptData[0] : attemptData;
         if (!attempt?.merchant_reference) throw new Error('The subscription payment reservation was incomplete.');
 
+        const { data: paymentRecord, error: paymentReadError } = await admin
+            .from('church_payments')
+            .select('amount, currency, provider_order_id, provider')
+            .eq('id', attempt.payment_id)
+            .maybeSingle();
+
+        if (paymentReadError || !paymentRecord ||
+            paymentRecord.provider !== 'flutterwave' ||
+            paymentRecord.provider_order_id !== attempt.merchant_reference ||
+            Number(paymentRecord.amount) !== Number(attempt.amount) ||
+            paymentRecord.currency !== attempt.currency) {
+            throw new Error('The subscription payment record does not match its reserved checkout.');
+        }
+
         if (String(attempt.attempt_status).toLowerCase() === 'completed') {
             return res.status(200).json({
                 success: true,
@@ -134,10 +149,20 @@ export default async function handler(req, res) {
             });
         }
 
+        const payerEmail = String(profile.email || authData.user.email || '').toLowerCase();
+        const payloadHash = createFlutterwavePayloadHash(
+            credentials.secretKey,
+            paymentRecord.amount,
+            paymentRecord.currency,
+            payerEmail,
+            attempt.merchant_reference
+        );
+
         return res.status(200).json({
             success: true,
             provider: 'flutterwave',
             public_key: credentials.publicKey,
+            payload_hash: payloadHash,
             tx_ref: attempt.merchant_reference,
             merchant_reference: attempt.merchant_reference,
             amount: Number(attempt.amount),
@@ -147,7 +172,7 @@ export default async function handler(req, res) {
                 email: String(profile.email || authData.user.email || ''),
                 phone_number: String(profile.phone || '')
             },
-            payment_options: 'card,mobilemoneyuganda',
+            payment_options: invoice.currency === 'UGX' ? 'card,mobilemoneyuganda' : 'card',
             customizations: {
                 title: 'BelieversMeet Subscription',
                 description: `Subscription invoice ${invoice.invoice_number}`
