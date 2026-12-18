@@ -91,4 +91,6 @@ COMMENT ON TABLE private.church_report_export_audit_log IS
 COMMENT ON FUNCTION public.record_attendance_report_export(uuid, timestamptz, timestamptz, text, integer) IS
     'Records metadata for an authorised aggregate attendance CSV export; no report data or PII is stored.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
