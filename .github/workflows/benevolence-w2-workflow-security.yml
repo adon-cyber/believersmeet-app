@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - 'work/benevolence-w2-release-line-*'
+      - 'work/benevolence-retention-governance-*'
   pull_request:
     branches:
       - 'preview/full-feature-acceptance-20261218'
+      - 'work/benevolence-w2-release-line-20261218'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +54,9 @@ jobs:
 
       - name: Verify Benevolence legal documentation boundaries
         run: node --test tests/benevolence-legal-docs.static.test.cjs
+
+      - name: Verify W2.1 retention governance design contract
+        run: node --test tests/benevolence-w2_1-retention-governance.static.test.cjs
 
       - name: Verify W2 backend privacy and non-deployment contract
         run: node --test tests/benevolence-w2-workflow.static.test.cjs
