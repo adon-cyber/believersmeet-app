@@ -128,6 +128,12 @@ test('subscription page offers only configured providers and opens Pesapal in an
     page.indexOf("} else {", page.indexOf("} else if (result.status === 'FAILED')"))
   );
   assert.ok(failedFlutterwaveBranch.includes("localStorage.removeItem('bm:subscription-checkout:' + currentProfile.church_id + ':flutterwave')"));
+  const pesapalVerifyBranch = page.slice(
+    page.indexOf("async function reconcilePesapalReference"),
+    page.indexOf("async function verifyPesapalReturn")
+  );
+  assert.ok(pesapalVerifyBranch.includes("result.status === 'CANCELLED' && result.verified === false"));
+  assert.ok(pesapalVerifyBranch.includes("localStorage.removeItem(storageKey)"));
 
   const pesapalCheckoutBranch = page.slice(
     page.indexOf("if (provider === 'pesapal') {"),
@@ -147,6 +153,23 @@ test('subscription page offers only configured providers and opens Pesapal in an
   );
   assert.ok(flutterwaveCheckoutBranch.includes("if (data.terminal === true) localStorage.removeItem(storageKey);"));
   assert.match(page, /Do not pay again/);
+});
+
+test('cancelled Pesapal attempts are restartable while reversed attempts remain under finance review', () => {
+  const verify = read('lib/pesapal-platform-payment.js');
+  const terminalStart = verify.indexOf('const savedAttemptStatus =');
+  const terminalEnd = verify.indexOf('const credentials =', terminalStart);
+  const terminal = verify.slice(terminalStart, terminalEnd);
+  assert.ok(terminal.includes("payment_review_required: savedAttemptStatus === 'reversed'"));
+  assert.ok(terminal.includes("savedAttemptStatus === 'cancelled'"));
+  assert.ok(terminal.includes('you may start a new payment attempt'));
+  const page = read('subscription.html');
+  const verifyBranch = page.slice(
+    page.indexOf("async function reconcilePesapalReference"),
+    page.indexOf("async function verifyPesapalReturn")
+  );
+  assert.ok(verifyBranch.includes("result.status === 'CANCELLED' && result.verified === false"));
+  assert.ok(verifyBranch.includes("localStorage.removeItem(storageKey)"));
 });
 
 test('closed Flutterwave subscription attempts are terminal and cannot reopen provider checkout', () => {
