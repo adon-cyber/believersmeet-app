@@ -9,6 +9,7 @@
   2. `20261218170000_platform_finance_currency_mutation_rpc.sql` (depends on the foundation migration)
   3. `20261218180000_platform_finance_settings_mutation_rpc.sql` (depends on the foundation and uses the same authenticated actor/audit boundary)
   4. `20261218190000_platform_finance_setup_review_rpc.sql` (read-only Super Admin review snapshot; depends on the platform-finance foundation)
+  5. `20261218200000_platform_finance_setup_maker_checker_approval.sql` (immutable setup submissions and independent Super Admin approval/rejection; depends on the preceding foundation, settings and review RPC migrations)
 - Review PR: [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
 - Production: explicitly excluded
 
@@ -16,9 +17,9 @@
 
 This change would create the first private platform-owned finance ledger foundation. It is not church accounting and must not create or post church journals.
 
-The foundation migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master. Follow-on migrations add typed currency enablement and setup-draft RPCs with user-context HTTP routes; neither is a generic write dispatcher. The setup RPC can only save to `configuration_review` and keeps posting disabled. The fourth migration adds a GET-only, read-only setup review RPC; it cannot approve setup or enable posting.
+The foundation migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master. Follow-on migrations add typed currency enablement and setup-submission RPCs with user-context HTTP routes; neither is a generic write dispatcher. The fourth migration adds a GET-only setup review RPC. The fifth migration adds immutable maker submissions and independent checker approval/rejection through the existing settings endpoint. Approval may move the configuration state to `ready` only after its database checks, but `posting_enabled` remains false.
 
-The migration seeds UGX as the functional currency and leaves posting disabled. It does not ingest live Pesapal or Flutterwave events, reconcile settlements, recognize subscription revenue, process refunds or chargebacks, or provide a Super Admin Finance UI.
+The migration seeds UGX as the functional currency and leaves posting disabled. The Super Admin workspace now supports configuration submission and independent approval/rejection only. Approval does not create accounts or periods and never enables posting. The tranche does not ingest live Pesapal or Flutterwave events, reconcile settlements, recognize subscription revenue, process refunds or chargebacks.
 
 This gate does not authorize:
 - Applying any migration to shared Staging.
@@ -77,7 +78,7 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 3. Set `app.platform_finance_actor_user_id` transaction-locally inside each mutation RPC and perform the corresponding write in that same transaction. The currency RPC follows this pattern; every subsequent write function must be reviewed independently.
 4. Keep the actor/reason context inaccessible to arbitrary client SQL; do not add generic SQL or arbitrary-payload execution endpoints.
 5. Keep every read/write narrowly scoped, audited and fail closed.
-6. Prove maker/checker separation and prohibit self-approval.
+6. Setup maker/checker is implemented by the fifth migration: confirm an independent Super Admin reviews the pending snapshot, self-approval/self-rejection is denied, decision reasons are audited, and immutable request history cannot be rewritten. Every later finance mutation still requires its own independently reviewed authorization and maker/checker design where material.
 7. Exercise the endpoint and mutation RPCs in the exact Preview/Staging test environment after a suitable deployment is available.
 
 The currency mutation fixture exercises role grants, JWT-derived actor attribution, denial paths, idempotency and functional-currency protection. The settings mutation fixture additionally checks typed configuration validation, non-admin/missing-actor denial, forged actor replacement, audit reason, idempotency, invalid timezone rejection, suspended-state refusal and the invariant that posting remains disabled. On exact source head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b`, the PostgreSQL 17 PR workflow `50341162330` succeeded after applying all three migrations in order, passing both mutation fixtures, the original ledger runtime, the concurrency test and the finance static suite **30/30**. The JavaScript/syntax workflow `50341170897` passed **432/432**. These checks ran only in disposable CI PostgreSQL 17, not shared Staging. Preview/browser acceptance and all remaining mutation paths are still outstanding.
@@ -107,13 +108,13 @@ If any check differs, stop and reconcile rather than adapting the migration ad h
 
 If, and only if, the required blockers are resolved and the user explicitly approves this exact migration on this exact Staging project:
 
-1. Apply only the explicitly approved migrations, in dependency order, using the agreed Supabase migration process: foundation `20261218133417_platform_finance_ledger_foundation.sql`, currency RPC `20261218170000_platform_finance_currency_mutation_rpc.sql`, and setup RPC `20261218180000_platform_finance_settings_mutation_rpc.sql` only if each is named in the approval.
+1. Apply only the explicitly approved migrations, in dependency order, using the agreed Supabase migration process: foundation `20261218133417_platform_finance_ledger_foundation.sql`, currency RPC `20261218170000_platform_finance_currency_mutation_rpc.sql`, settings/submission RPC `20261218180000_platform_finance_settings_mutation_rpc.sql`, read-only review RPC `20261218190000_platform_finance_setup_review_rpc.sql`, and maker/checker approval `20261218200000_platform_finance_setup_maker_checker_approval.sql` only if each is individually named in the approval.
 2. Confirm migration history records each approved version and no others.
 3. Confirm all nine ledger tables are in `private`, with RLS enabled and forced.
 4. Confirm deny-all client policies exist and `anon`/`authenticated` have no direct table privileges.
 5. Confirm `service_role` receives only the grants declared by the migration and required sequence privileges.
 6. Confirm all platform-finance trigger functions use invoker security, an empty `search_path`, and no unintended direct EXECUTE grants.
-7. Confirm UGX is the only initially enabled platform currency, setup remains in `setup_required` unless an explicitly approved configuration save moves it to `configuration_review`, and platform posting remains disabled.
+7. Confirm UGX is the only initially enabled platform currency, setup remains in `setup_required` until a maker submits configuration, and the state moves to `configuration_review`. Only a separately authorized checker decision may move it to `ready`; confirm `posting_enabled` remains false before and after approval.
 8. Confirm no chart-of-accounts records, accounting periods, journals, source events or balances were fabricated by the bootstrap.
 9. Run the applicable Supabase security advisors and capture results.
 10. Recheck that existing church-owned accounting tables and policies are unchanged.
@@ -124,13 +125,13 @@ A failed application must be investigated from the transaction/error output. Do 
 
 This package is a review aid, not an approval. Before applying, the user must explicitly approve the exact operation, naming:
 
-`APPROVE APPLY migrations 20261218133417_platform_finance_ledger_foundation.sql, 20261218170000_platform_finance_currency_mutation_rpc.sql, 20261218180000_platform_finance_settings_mutation_rpc.sql and 20261218190000_platform_finance_setup_review_rpc.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only, in that order.`
+`APPROVE APPLY migrations 20261218133417_platform_finance_ledger_foundation.sql, 20261218170000_platform_finance_currency_mutation_rpc.sql, 20261218180000_platform_finance_settings_mutation_rpc.sql, 20261218190000_platform_finance_setup_review_rpc.sql and 20261218200000_platform_finance_setup_maker_checker_approval.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only, in that order.`
 
 That approval is still insufficient while backup/restore readiness and exact Preview/browser acceptance remain unresolved. If the approval names only a subset, apply only those exact migrations and only after all blockers are cleared; do not infer approval for a dependent follow-on migration.
 
 ## 6. Release boundary
 
-Even after a successful schema rollout, the foundation must remain non-posting and server-only. Currency enablement and saving setup details into configuration review are the only finance mutation workflows implemented in this tranche. Setup approval/readiness and posting enablement remain unavailable; the setup-draft RPC cannot perform them. Periods, accounts, FX, source-event and journal workflows also remain unavailable until their own typed RPCs, maker-checker controls where applicable, authorization/audit checks, Preview acceptance and functional tests pass. Legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and provider-event/settlement/revenue-recognition workflows also require separate acceptance gates.
+Even after a successful schema rollout, the foundation must remain non-posting and server-only. Currency enablement, setup submission and independent setup approval/rejection are implemented in this branch. The approval sets only the configuration state to `ready`; it does not enable journal posting. Posting activation remains unavailable. Periods, accounts, FX, source-event and journal workflows also remain unavailable until their own typed RPCs, maker/checker controls where applicable, authorization/audit checks, Preview acceptance and functional tests pass. Chart-of-accounts design, period creation and provider-event/settlement/revenue-recognition workflows require separate acceptance gates.
 
 Production stays out of scope throughout this work.
 
@@ -159,3 +160,29 @@ The interface shows setup details, operational summary counts, the server-genera
 Exact workspace integration head `109eeccb121b0f36862160b21d717f189c4886d2` passed PostgreSQL 17 PR run **#125** (`50344677710`) and push run **#124** (`50344665756`), including all four migrations and finance static tests **41/41**. Full repository PR workflow **#1673** (`50344677780`) passed **451/451** tests, including eight new UI checks. These tests ran in GitHub Actions and disposable PostgreSQL 17; they are not Vercel browser acceptance.
 
 The branch has 12 API function entry points at this point (8 root plus 4 under `api/platform-finance`). The new workspace uses the existing review endpoint and adds no serverless function. No exact-head Preview deployment or browser acceptance is claimed. No Staging or Production changes were made. This remains **HOLD — preparation only**.
+
+
+## 9. Independent maker/checker setup approval — 18 December 2026
+
+The fifth migration `20261218200000_platform_finance_setup_maker_checker_approval.sql` is implemented on Draft PR #57. It has not been applied to BelieversMeet-Staging.
+
+### Scope and controls
+
+- The existing `POST /api/platform-finance/settings` function dispatches typed `submit`, `approve` and `reject` actions to separate PostgreSQL RPCs. This reuses the current API entry point; no Vercel function was added.
+- A maker submits legal entity name, IANA timezone, fiscal-year start month, optional FX-rate age and a 1–500 character reason. PostgreSQL derives the maker from `auth.uid()`, verifies canonical Super Admin status, saves `configuration_review`, and creates an immutable snapshot.
+- Only a different authenticated Super Admin can approve or return a pending request, and both decisions require a reason. Self-approval and self-rejection are denied inside PostgreSQL. Request snapshots and final decisions are immutable and included in private audit history.
+- Approval moves the setup configuration to `ready` only after the database checks the legal entity, timezone, fiscal month and enabled supported functional currency. It explicitly leaves `posting_enabled = false`. It does not create chart-of-accounts records, periods, opening balances, source events or journals.
+- Rejection keeps the configuration in `configuration_review`, retains review feedback and permits a later new submission. A changed pending submission supersedes the prior one rather than mutating its snapshot.
+- The Super Admin Platform Finance workspace now includes a maker form and independent checker controls. It waits for the existing Super Admin authorization path before requesting the review snapshot. The server and PostgreSQL independently enforce authorization; hidden or disabled browser buttons are not relied upon for security.
+
+### Exact-head CI evidence
+
+Source/test head `766341ccefe1c543d1e50c8dea766a27734e6a17` passed:
+
+- PostgreSQL 17 PR workflow **#164** (run ID `50348233538`) and push workflow **#163** (run ID `50348224074`) — **success**. All five migrations applied on disposable PostgreSQL 17; the maker/checker rollback-only fixture and existing ledger runtime/concurrency checks passed; finance static tests reported **58/58**.
+- Full repository JavaScript/static PR workflow **#1691** (run ID `50348233498`) — **success**, **471/471** passed, 0 failed, 0 skipped.
+- CI did not write to shared Staging or Production. No exact-head Vercel Preview deployment or browser acceptance is claimed. The API tree remains at 12 Vercel function entry points.
+
+### Rollout status
+
+**HOLD — preparation only.** Backup/restore readiness has not been established, and exact Preview/browser acceptance remains outstanding. The exact five migration filenames above must all be named in any future approval if the full chain is to be applied. If a future approval names a subset, only that subset may be applied, and only once all blockers have been cleared. This document is not approval to apply any migration. Production remains expressly excluded.
