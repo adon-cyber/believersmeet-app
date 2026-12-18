@@ -102,6 +102,7 @@
                     { href: 'testimonies.html', label: 'Testimonies', icon: 'fa-heart' },
                     { href: 'gallery.html', label: 'Gallery', icon: 'fa-images' },
                     { href: 'volunteer.html', label: 'Volunteer', icon: 'fa-handshake-angle' },
+                    ...(active && profile?.church_id ? [{ href: 'benevolence.html', label: 'Benevolence & Support', icon: 'fa-hand-holding-heart' }] : []),
                     ...(canUseLeadershipInbox ? [{ href: 'leadership-inbox.html', label: 'Leadership Inbox', icon: 'fa-inbox' }] : [])
                 ]
             },
