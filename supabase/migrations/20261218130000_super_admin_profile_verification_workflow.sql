@@ -34,6 +34,73 @@ REVOKE ALL ON TABLE private.profile_verification_audit
 COMMENT ON TABLE private.profile_verification_audit IS
     'Private immutable audit trail for allowlisted Super Admin profile identity verification decisions. Reasons must not contain document numbers, passwords or sensitive personal details.';
 
+
+CREATE TABLE private.profile_verification_authorizations (
+    backend_pid integer NOT NULL,
+    transaction_id bigint NOT NULL,
+    actor_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    target_profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    next_is_verified boolean NOT NULL,
+    next_verification_type text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    PRIMARY KEY (backend_pid, transaction_id, target_profile_id)
+);
+ALTER TABLE private.profile_verification_authorizations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.profile_verification_authorizations
+    FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.enforce_profile_verification_authorization()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_authorized boolean := false;
+BEGIN
+    IF OLD.is_verified IS NOT DISTINCT FROM NEW.is_verified
+       AND OLD.verification_type IS NOT DISTINCT FROM NEW.verification_type THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT true INTO v_authorized
+      FROM private.profile_verification_authorizations a
+     WHERE a.backend_pid = pg_catalog.pg_backend_pid()
+       AND a.transaction_id = pg_catalog.txid_current()
+       AND a.actor_user_id = auth.uid()
+       AND a.target_profile_id = NEW.id
+       AND a.next_is_verified = NEW.is_verified
+       AND a.next_verification_type = NEW.verification_type
+     FOR UPDATE;
+
+    IF NOT COALESCE(v_authorized, false) THEN
+        RAISE EXCEPTION 'Profile verification may only be changed through the audited Super Admin verification RPC.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    DELETE FROM private.profile_verification_authorizations a
+     WHERE a.backend_pid = pg_catalog.pg_backend_pid()
+       AND a.transaction_id = pg_catalog.txid_current()
+       AND a.actor_user_id = auth.uid()
+       AND a.target_profile_id = NEW.id
+       AND a.next_is_verified = NEW.is_verified
+       AND a.next_verification_type = NEW.verification_type;
+
+    RETURN NEW;
+END;
+$function$;
+ALTER FUNCTION private.enforce_profile_verification_authorization() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.enforce_profile_verification_authorization()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS tr_profile_verification_authorization_guard ON public.profiles;
+CREATE TRIGGER tr_profile_verification_authorization_guard
+    BEFORE UPDATE OF is_verified, verification_type
+    ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION private.enforce_profile_verification_authorization();
+
+
 CREATE OR REPLACE FUNCTION public.super_admin_list_profile_verification_users()
 RETURNS TABLE (
     id uuid,
@@ -228,6 +295,15 @@ BEGIN
             ELSE 'verified'
         END;
 
+        INSERT INTO private.profile_verification_authorizations (
+            backend_pid, transaction_id, actor_user_id, target_profile_id,
+            next_is_verified, next_verification_type
+        )
+        VALUES (
+            pg_catalog.pg_backend_pid(), pg_catalog.txid_current(), v_actor,
+            p_target_profile_id, true, v_new_type
+        );
+
         UPDATE public.profiles
            SET is_verified = true,
                verification_type = v_new_type,
@@ -251,6 +327,15 @@ BEGIN
 
         v_new_type := 'none';
         v_action := 'verification_revoked';
+
+        INSERT INTO private.profile_verification_authorizations (
+            backend_pid, transaction_id, actor_user_id, target_profile_id,
+            next_is_verified, next_verification_type
+        )
+        VALUES (
+            pg_catalog.pg_backend_pid(), pg_catalog.txid_current(), v_actor,
+            p_target_profile_id, false, 'none'
+        );
 
         UPDATE public.profiles
            SET is_verified = false,
