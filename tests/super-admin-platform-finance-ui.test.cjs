@@ -18,10 +18,11 @@ test('dedicated Super Admin Administration menu exposes Platform Finance separat
     assert.match(html, /Platform Finance Review/i);
 });
 
-test('Platform Finance workspace explains maker/checker separation and the non-posting boundary', () => {
-    assert.match(html, /Maker\/checker-controlled setup/i);
-    assert.match(html, /Approval is independent; posting remains disabled/i);
-    assert.match(html, /different Super Admin/i);
+test('Platform Finance workspace explains sole-Super-Admin control and the non-posting boundary', () => {
+    assert.match(html, /Single-Super-Admin setup control/i);
+    assert.match(html, /Two-step confirmation; posting remains disabled/i);
+    assert.match(html, /sole Super Admin/i);
+    assert.match(html, /not independent maker\/checker/i);
     assert.match(html, /id="platform-finance-setup-form"/);
     assert.match(html, /id="platform-finance-approval-summary"/);
     assert.match(html, /id="platform-finance-approval-decision-reason"/);
@@ -83,22 +84,24 @@ test('browser review and mutation requests use same-origin no-store endpoints an
     assert.match(controller, /requestJson\("\/api\/platform-finance\/review",\s*\{\s*method: "GET"/);
     assert.match(controller, /requestJson\("\/api\/platform-finance\/settings",\s*\{\s*method: "POST"/);
     assert.match(controller, /action: "submit"/);
-    assert.match(controller, /decideSetup\("approve"\)/);
-    assert.match(controller, /decideSetup\("reject"\)/);
+    assert.match(controller, /decideSetup\("confirm"\)/);
+    assert.match(controller, /decideSetup\("cancel"\)/);
     assert.doesNotMatch(controller, /\b(?:client|supabase|sbClient)\.(?:rpc|from)\s*\(|service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
 
-test('reviewer cannot edit or replace another maker pending setup submission', () => {
-    assert.match(controller, /pendingFromAnotherMaker = approval\.status === "pending"[\s\S]*?submitted_by_is_viewer === false/);
-    assert.match(controller, /Another Super Admin submitted this request\. Decide it before a new setup submission/);
-    assert.match(controller, /if \(isSetupFormBlocked\(\)\)[\s\S]*?return;/);
+test('only the original sole Super Admin can confirm or cancel their own pending setup', () => {
+    assert.match(controller, /pendingFromAnotherIdentity = confirmation\.status === "pending"[\s\S]*?submitted_by_is_viewer !== true/);
+    assert.match(controller, /Only the sole Super Admin who saved this setup can confirm or cancel it/);
+    assert.match(controller, /if \(isSetupFormBlocked\(\)[\s\S]*?return;/);
+    assert.match(controller, /confirmation\.submitted_by_is_viewer === true/);
 });
 
-test('checker buttons are enabled only for an independent reviewer with a reason and pending request', () => {
+test('confirmation and cancellation buttons require the same submitter, a reason and an unchanged saved snapshot', () => {
     assert.match(controller, /approval\.approval_action_available === true/);
     assert.match(controller, /approval\.rejection_action_available === true/);
-    assert.match(controller, /hasReason && !mutating/);
-    assert.match(controller, /Only a different Super Admin can decide a pending setup submission/);
+    assert.match(controller, /ownsPendingSnapshot = confirmation\.submitted_by_is_viewer === true/);
+    assert.match(controller, /savedSnapshotIsCurrent/);
+    assert.match(controller, /hasReason && savedSnapshotIsCurrent && !mutating/);
     assert.match(controller, /setup_approval_id: requestId/);
 });
 

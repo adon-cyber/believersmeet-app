@@ -228,13 +228,13 @@
     const isSetupFormBlocked = (review = currentReview) => {
         const setup = review?.setup || {};
         const counts = review?.operational_counts || {};
-        const approval = review?.setup_approval || {};
-        const pendingFromAnotherMaker = approval.status === "pending" &&
-            approval.submitted_by_is_viewer === false;
+        const confirmation = review?.setup_approval || {};
+        const pendingFromAnotherIdentity = confirmation.status === "pending" &&
+            confirmation.submitted_by_is_viewer !== true;
 
         return setup.setup_status === "suspended" ||
             Number(counts.posted_journal_count || 0) > 0 ||
-            pendingFromAnotherMaker;
+            pendingFromAnotherIdentity;
     };
 
     const renderSetupFormState = (setup, counts) => {
@@ -247,13 +247,13 @@
             control.disabled = blocked;
         });
         if (blocked) {
-            const approval = currentReview?.setup_approval || {};
+            const confirmation = currentReview?.setup_approval || {};
             const message = setup?.setup_status === "suspended"
-                ? "Setup is suspended; a separate recovery approval is required."
+                ? "Setup is suspended; a separate recovery process is required."
                 : Number(counts?.posted_journal_count || 0) > 0
                     ? "Configuration editing is locked because platform journals have already been posted."
-                    : approval.status === "pending"
-                        ? "Another Super Admin submitted this request. Decide it before a new setup submission."
+                    : confirmation.status === "pending"
+                        ? "This setup belongs to a different Super Admin identity and cannot be changed from this session."
                         : "Configuration editing is unavailable.";
             setFormStatus(message, "warning");
         }
@@ -262,7 +262,7 @@
 
     const renderApprovalSummary = (review) => {
         const summary = getElement("platform-finance-approval-summary");
-        const approval = review?.setup_approval || {};
+        const confirmation = review?.setup_approval || {};
         if (!summary) return;
         summary.replaceChildren();
 
@@ -273,54 +273,53 @@
             summary.appendChild(line);
         };
 
-        const status = String(approval.status || "not_submitted");
+        const status = String(confirmation.status || "not_submitted");
         if (status === "pending") {
             addLine(
-                approval.revision_no
-                    ? `Pending independent decision · Revision ${approval.revision_no}`
-                    : "Pending independent decision",
+                confirmation.revision_no
+                    ? `Awaiting your confirmation · Revision ${confirmation.revision_no}`
+                    : "Awaiting your confirmation",
                 "font-semibold text-slate-900"
             );
-            addLine(`Submitted: ${formatDateTime(approval.submitted_at)}`);
-            addLine(`Maker's reason: ${approval.change_reason || "Not provided"}`);
-            addLine(
-                approval.submitted_by_is_viewer === true
-                    ? "You submitted this request. Another Super Admin must review it."
-                    : "This request was submitted by another Super Admin. You may decide it if you are authorized."
-            );
+            addLine(`Saved: ${formatDateTime(confirmation.submitted_at)}`);
+            addLine(`Change reason: ${confirmation.change_reason || "Not provided"}`);
+            addLine("You saved this setup. Review the configuration and provide a separate confirmation reason below. This is an audited single-operator decision, not independent maker/checker.");
         } else if (status === "approved") {
-            addLine("Configuration independently approved", "font-semibold text-emerald-800");
-            addLine(`Approved: ${formatDateTime(approval.approved_at)}`);
-            addLine(`Checker's reason: ${approval.approval_reason || "Not provided"}`);
+            addLine("Configuration confirmed by the sole Super Admin", "font-semibold text-emerald-800");
+            addLine(`Confirmed: ${formatDateTime(confirmation.approved_at)}`);
+            addLine(`Confirmation reason: ${confirmation.approval_reason || "Not provided"}`);
             addLine("Journal posting remains disabled.");
         } else if (status === "rejected") {
-            addLine("Latest configuration was returned for changes", "font-semibold text-amber-900");
-            addLine(`Returned: ${formatDateTime(approval.rejected_at)}`);
-            addLine(`Checker's feedback: ${approval.rejection_reason || "No feedback recorded"}`);
-            addLine("Update the configuration and submit a new revision.");
+            addLine("Setup draft cancelled by the sole Super Admin", "font-semibold text-amber-900");
+            addLine(`Cancelled: ${formatDateTime(confirmation.rejected_at)}`);
+            addLine(`Cancellation reason: ${confirmation.rejection_reason || "Not provided"}`);
+            addLine("Update the configuration and save a new revision if required.");
         } else if (status === "superseded") {
-            addLine("The previous request was superseded by a newer configuration.", "font-semibold text-slate-900");
+            addLine("The previous setup snapshot was superseded by a newer configuration.", "font-semibold text-slate-900");
         } else {
-            addLine("No setup submission is awaiting a decision.", "font-semibold text-slate-900");
-            addLine("Submit the configuration above to create a review request.");
+            addLine("No setup confirmation is pending.", "font-semibold text-slate-900");
+            addLine("Save the platform finance configuration above, review it, then confirm it here.");
         }
     };
 
     const updateDecisionButtons = () => {
-        const approval = currentReview?.setup_approval || {};
-        const requestId = typeof approval.setup_approval_id === "string" &&
-            approval.setup_approval_id.length > 0;
+        const confirmation = currentReview?.setup_approval || {};
+        const requestId = typeof confirmation.setup_approval_id === "string" &&
+            confirmation.setup_approval_id.length > 0;
         const reason = getElement("platform-finance-approval-decision-reason");
         const hasReason = Boolean(reason?.value?.trim());
-        const canApprove = approval.approval_action_available === true &&
-            requestId && hasReason && !mutating;
-        const canReject = approval.rejection_action_available === true &&
-            requestId && hasReason && !mutating;
+        const form = getElement("platform-finance-setup-form");
+        const savedSnapshotIsCurrent = form?.dataset.dirty !== "true";
+        const ownsPendingSnapshot = confirmation.submitted_by_is_viewer === true;
+        const canConfirm = ownsPendingSnapshot && confirmation.approval_action_available === true &&
+            requestId && hasReason && savedSnapshotIsCurrent && !mutating;
+        const canCancel = ownsPendingSnapshot && confirmation.rejection_action_available === true &&
+            requestId && hasReason && savedSnapshotIsCurrent && !mutating;
 
-        const approve = getElement("platform-finance-approval-approve");
-        const reject = getElement("platform-finance-approval-reject");
-        if (approve) approve.disabled = !canApprove;
-        if (reject) reject.disabled = !canReject;
+        const confirm = getElement("platform-finance-approval-approve");
+        const cancel = getElement("platform-finance-approval-reject");
+        if (confirm) confirm.disabled = !canConfirm;
+        if (cancel) cancel.disabled = !canCancel;
     };
 
     const renderReview = (review) => {
@@ -378,23 +377,23 @@
         updateDecisionButtons();
 
         const approvalMessage = approvalControls.detail ||
-            "A different Super Admin must review this submission. Approval does not enable posting.";
+            "The sole Super Admin saves, reviews and confirms platform finance configuration. Confirmation never enables posting.";
         setText("platform-finance-review-boundary", approvalMessage);
         setText("platform-finance-review-updated", `Snapshot generated ${formatDateTime(review?.generated_at)}`);
 
         if (setup?.setup_status === "ready") {
-            setApprovalStatus("Configuration approval is complete. Journal posting is still disabled.", "success");
+            setApprovalStatus("The sole Super Admin confirmed the configuration. Journal posting is still disabled.", "success");
         } else if (review?.setup_approval?.status === "pending") {
             setApprovalStatus(
                 review.setup_approval.submitted_by_is_viewer === true
-                    ? "Waiting for a different Super Admin to review this submission."
-                    : "An independent checker can now approve or return this submission.",
+                    ? "Your saved configuration is awaiting your confirmation."
+                    : "This pending setup belongs to a different Super Admin identity and cannot be confirmed here.",
                 "info"
             );
         } else if (review?.setup_approval?.status === "rejected") {
-            setApprovalStatus("The configuration was returned. Make the requested changes and submit a new revision.", "warning");
+            setApprovalStatus("The setup draft was cancelled. You may update the configuration and save a new revision.", "warning");
         } else {
-            setApprovalStatus("Decision controls become available only to a different Super Admin while a request is pending.", "info");
+            setApprovalStatus("Save the setup, review the snapshot and record your confirmation with a reason.", "info");
         }
     };
 
@@ -469,8 +468,8 @@
         }
 
         setMutationState(true);
-        setFormStatus("Submitting this configuration for independent review…", "info");
-        setStatus("Saving a reasoned setup submission…", "info");
+        setFormStatus("Saving the platform finance configuration for your review…", "info");
+        setStatus("Saving a reasoned setup snapshot…", "info");
 
         try {
             const payload = await requestJson("/api/platform-finance/settings", {
@@ -492,8 +491,8 @@
             }
             setFormStatus(
                 payload.setup?.approval_status === "pending"
-                    ? "Setup submitted. A different Super Admin must review it."
-                    : "Setup submission was saved.",
+                    ? "Configuration saved. Review the snapshot and confirm it below."
+                    : "Platform finance configuration was saved.",
                 "success"
             );
             setStatus("Setup submission saved. Refreshing the review snapshot…", "success");
@@ -509,30 +508,32 @@
     };
 
     const decideSetup = async (action) => {
-        if (mutating || !["approve", "reject"].includes(action)) return;
+        if (mutating || !["confirm", "cancel"].includes(action)) return;
 
-        const approval = currentReview?.setup_approval || {};
-        const requestId = approval.setup_approval_id;
+        const confirmation = currentReview?.setup_approval || {};
+        const requestId = confirmation.setup_approval_id;
         const decisionReason = getElement("platform-finance-approval-decision-reason")?.value?.trim() || "";
-        const available = action === "approve"
-            ? approval.approval_action_available === true
-            : approval.rejection_action_available === true;
+        const available = confirmation.submitted_by_is_viewer === true && (
+            action === "confirm"
+                ? confirmation.approval_action_available === true
+                : confirmation.rejection_action_available === true
+        );
 
         if (!requestId || !available) {
-            setApprovalStatus("Only a different Super Admin can decide a pending setup submission.", "warning");
+            setApprovalStatus("Only the sole Super Admin who saved this setup can confirm or cancel it.", "warning");
             return;
         }
         if (!decisionReason || decisionReason.length > 500) {
-            setApprovalStatus("Provide a reason of 1–500 characters before recording this decision.", "warning");
+            setApprovalStatus("Provide a reason of 1–500 characters before confirming or cancelling this setup.", "warning");
             return;
         }
 
         setMutationState(true);
         setApprovalStatus(
-            action === "approve" ? "Recording independent configuration approval…" : "Returning the setup for changes…",
+            action === "confirm" ? "Recording your setup confirmation…" : "Cancelling your pending setup draft…",
             "info"
         );
-        setStatus("Recording a maker/checker decision…", "info");
+        setStatus("Recording a reasoned single-Super-Admin confirmation…", "info");
 
         try {
             await requestJson("/api/platform-finance/settings", {
@@ -547,16 +548,16 @@
             const reason = getElement("platform-finance-approval-decision-reason");
             if (reason) reason.value = "";
             setApprovalStatus(
-                action === "approve"
-                    ? "Configuration approved independently. Journal posting remains disabled."
-                    : "Configuration returned for changes. Posting remains disabled.",
-                action === "approve" ? "success" : "warning"
+                action === "confirm"
+                    ? "Configuration confirmed by the sole Super Admin. Journal posting remains disabled."
+                    : "Setup draft cancelled by the sole Super Admin. Posting remains disabled.",
+                action === "confirm" ? "success" : "warning"
             );
             await loadReview();
         } catch (error) {
-            console.error("Platform Finance setup decision:", error);
-            setApprovalStatus(error?.message || "The setup decision could not be recorded.", "error");
-            setStatus("Platform Finance decision failed.", "error");
+            console.error("Platform Finance setup confirmation:", error);
+            setApprovalStatus(error?.message || "The setup confirmation could not be recorded.", "error");
+            setStatus("Platform Finance confirmation failed.", "error");
         } finally {
             setMutationState(false);
             updateDecisionButtons();
@@ -583,11 +584,11 @@
         const decisionReason = getElement("platform-finance-approval-decision-reason");
         if (decisionReason) decisionReason.addEventListener("input", updateDecisionButtons);
 
-        const approve = getElement("platform-finance-approval-approve");
-        if (approve) approve.addEventListener("click", () => decideSetup("approve"));
+        const confirm = getElement("platform-finance-approval-approve");
+        if (confirm) confirm.addEventListener("click", () => decideSetup("confirm"));
 
-        const reject = getElement("platform-finance-approval-reject");
-        if (reject) reject.addEventListener("click", () => decideSetup("reject"));
+        const cancel = getElement("platform-finance-approval-reject");
+        if (cancel) cancel.addEventListener("click", () => decideSetup("cancel"));
     };
 
     window.loadSuperAdminPlatformFinanceReview = loadReview;
