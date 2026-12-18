@@ -110,4 +110,6 @@ GRANT EXECUTE ON FUNCTION public.get_church_attendance_report(uuid, timestamptz,
 COMMENT ON FUNCTION public.get_church_attendance_report(uuid, timestamptz, timestamptz, text) IS
     'Returns aggregate service/group attendance counts only for sessions the caller is authorised to manage. Anonymous visitor counts remain separate from member attendance.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
