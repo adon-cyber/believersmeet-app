@@ -158,7 +158,7 @@ export default async function handler(req, res) {
         }
 
         const deployment = String(process.env.VERCEL_ENV || '').toLowerCase();
-        if (deployment === 'preview' && environment !== 'sandbox') {
+        if (deployment !== 'production' && environment !== 'sandbox') {
             return send(res, 400, { error: 'Staging and Preview can only save Flutterwave sandbox credentials.' });
         }
         if (deployment === 'production' && environment !== 'live') {
@@ -173,7 +173,6 @@ export default async function handler(req, res) {
             .select('id', { count: 'exact', head: true })
             .eq('church_id', auth.church.id)
             .eq('provider', 'flutterwave')
-            .eq('purpose', 'donation')
             .eq('status', 'pending');
 
         if (pendingError) throw pendingError;
