@@ -29,7 +29,7 @@ test('gateway reservation permits Pesapal subscription only and retains Flutterw
 });
 
 test('Pesapal subscription checkout authenticates Church Admin and reserves through the shared invoice guard', () => {
-  const checkout = read('api/pesapal-subscription-checkout.js');
+  const checkout = read('lib/payment-api-handlers/pesapal-subscription-checkout.js');
   assert.match(checkout, /getPlatformPesapalCredentials/);
   assert.match(checkout, /admin\.auth\.getUser\(token\)/);
   assert.match(checkout, /\['admin', 'church_admin'\]/);
@@ -54,8 +54,8 @@ test('Pesapal order adapter uses the platform account, a same-origin callback/IP
 });
 
 test('callback and IPN always re-query Pesapal and validate tracking ID, reference, amount and currency', () => {
-  const verify = read('api/pesapal-subscription-verify.js');
-  const ipn = read('api/pesapal-subscription-ipn.js');
+  const verify = read('lib/payment-api-handlers/pesapal-subscription-verify.js');
+  const ipn = read('lib/payment-api-handlers/pesapal-subscription-ipn.js');
   assert.match(verify, /verifyAndApplyPlatformPesapalSubscription/);
   assert.match(verify, /getSupabaseUserContext/);
   assert.match(verify, /Authorization/);
@@ -81,7 +81,7 @@ test('callback and IPN always re-query Pesapal and validate tracking ID, referen
 });
 
 test('platform Pesapal IPN setup is Preview-only and Super Admin protected', () => {
-  const setup = read('api/pesapal-platform-ipn-setup.js');
+  const setup = read('lib/payment-api-handlers/pesapal-platform-ipn-setup.js');
   assert.match(setup, /VERCEL_ENV[\s\S]{0,100}production/);
   assert.match(setup, /is_super_admin/);
   assert.match(setup, /ensurePlatformPesapalIpn/);
@@ -91,7 +91,7 @@ test('platform Pesapal IPN setup is Preview-only and Super Admin protected', () 
 
 test('subscription page offers only configured providers and opens Pesapal in an embedded iframe', () => {
   const page = read('subscription.html');
-  const options = read('api/subscription-payment-options.js');
+  const options = read('lib/payment-api-handlers/subscription-payment-options.js');
   assert.match(options, /getPlatformFlutterwaveCredentials/);
   assert.match(options, /getPlatformPesapalCredentials/);
   assert.match(page, /data-payment-provider="flutterwave"/);
@@ -107,4 +107,24 @@ test('subscription page offers only configured providers and opens Pesapal in an
   assert.match(page, /openPesapalSubscriptionModal/);
   assert.match(page, /payment_review_required/);
   assert.match(page, /Do not pay again/);
+});
+
+test('Vercel routes the new payment endpoints through one bounded serverless dispatcher', () => {
+  const router = read('api/payments.js');
+  const config = JSON.parse(read('vercel.json'));
+  const rewrites = config.rewrites || [];
+  const names = [
+    'flutterwave-donation-checkout', 'flutterwave-subscription-checkout',
+    'flutterwave-verify', 'flutterwave-webhook', 'giving-payment-options',
+    'payment-gateway-settings', 'pesapal-platform-ipn-setup',
+    'pesapal-subscription-checkout', 'pesapal-subscription-ipn',
+    'pesapal-subscription-verify', 'subscription-payment-options'
+  ];
+  for (const name of names) {
+    assert.ok(rewrites.some(route => route.source === '/api/' + name &&
+      route.destination === '/api/payments?handler=' + name), 'missing rewrite for ' + name);
+    assert.ok(router.includes("'" + name + "':"), 'missing dispatcher handler ' + name);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'lib', 'payment-api-handlers', name + '.js')));
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', 'api', name + '.js')));
+  }
 });

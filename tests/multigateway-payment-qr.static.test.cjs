@@ -27,7 +27,7 @@ test('payment reservation RPC is restricted to the backend service role', () => 
 });
 
 test('Flutterwave donation checkout derives the receiving church and reserves before opening checkout', () => {
-  const api = read('api/flutterwave-donation-checkout.js');
+  const api = read('lib/payment-api-handlers/flutterwave-donation-checkout.js');
   assert.match(api, /admin\.auth\.getUser\(token\)/);
   assert.match(api, /user && profile\?\.church_id/);
   assert.match(api, /church\.status[\s\S]{0,80}approved/i);
@@ -39,7 +39,7 @@ test('Flutterwave donation checkout derives the receiving church and reserves be
 });
 
 test('Flutterwave subscription checkout is limited to active Church Admins and platform credentials', () => {
-  const api = read('api/flutterwave-subscription-checkout.js');
+  const api = read('lib/payment-api-handlers/flutterwave-subscription-checkout.js');
   assert.match(api, /getPlatformFlutterwaveCredentials/);
   assert.match(api, /admin\.auth\.getUser\(token\)/);
   assert.match(api, /\['admin', 'church_admin'\]/);
@@ -50,7 +50,7 @@ test('Flutterwave subscription checkout is limited to active Church Admins and p
 });
 
 test('Flutterwave verification confirms provider transaction ID, reference, currency and exact amount', () => {
-  const verify = read('api/flutterwave-verify.js');
+  const verify = read('lib/payment-api-handlers/flutterwave-verify.js');
   const library = read('lib/flutterwave-payment.js');
   assert.match(verify, /verifyAndApplyFlutterwaveAttempt/);
   assert.match(library, /fetchFlutterwaveTransaction/);
@@ -61,7 +61,7 @@ test('Flutterwave verification confirms provider transaction ID, reference, curr
 });
 
 test('Flutterwave webhook authenticates its signing hash and re-verifies with the provider API', () => {
-  const webhook = read('api/flutterwave-webhook.js');
+  const webhook = read('lib/payment-api-handlers/flutterwave-webhook.js');
   assert.match(webhook, /verif-hash/);
   assert.match(webhook, /safeCompareSecret/);
   assert.match(webhook, /verifyAndApplyFlutterwaveAttempt/);
@@ -71,7 +71,7 @@ test('Flutterwave webhook authenticates its signing hash and re-verifies with th
 });
 
 test('church gateway settings authenticate the church owner and encrypt provider secrets', () => {
-  const api = read('api/payment-gateway-settings.js');
+  const api = read('lib/payment-api-handlers/payment-gateway-settings.js');
   const crypto = read('lib/payment-credential-crypto.js');
   assert.match(api, /admin\.auth\.getUser\(token\)/);
   assert.match(api, /profile\.church_id/);
@@ -87,7 +87,7 @@ test('church gateway settings authenticate the church owner and encrypt provider
 });
 
 test('giving exposes only providers that are configured for the approved receiving church', () => {
-  const options = read('api/giving-payment-options.js');
+  const options = read('lib/payment-api-handlers/giving-payment-options.js');
   const giving = read('giving.html');
   assert.match(options, /church\.status !== 'approved'/);
   assert.match(options, /providers\.push\('pesapal'\)/);
@@ -113,7 +113,7 @@ test('church QR supports a reusable church link and a prefilled amount, currency
 
 test('subscription screen presents an in-page Flutterwave checkout and permits active-period renewal', () => {
   const page = read('subscription.html');
-  const api = read('api/flutterwave-subscription-checkout.js');
+  const api = read('lib/payment-api-handlers/flutterwave-subscription-checkout.js');
   assert.match(page, /Current period ends/);
   assert.match(page, /while your trial or current paid period is still active/);
   assert.match(page, /window\.FlutterwaveCheckout\(/);
@@ -123,7 +123,7 @@ test('subscription screen presents an in-page Flutterwave checkout and permits a
 });
 
 test('a subscription invoice cannot receive parallel pending provider charges from different request IDs', () => {
-  const api = read('api/flutterwave-subscription-checkout.js');
+  const api = read('lib/payment-api-handlers/flutterwave-subscription-checkout.js');
   const invoiceLookup = migration.indexOf('SELECT i.total_amount, i.currency');
   const invoiceLock = migration.indexOf('FOR UPDATE', invoiceLookup);
   const pendingGuard = migration.indexOf('This invoice already has a pending payment');
@@ -144,7 +144,7 @@ test('subscription invoice generation applies the approved annual discount and r
 
 test('MCashPay is fail-closed and is not shown as a live checkout option without its verified API contract', () => {
   const dashboard = read('church-dashboard.html');
-  const options = read('api/giving-payment-options.js');
+  const options = read('lib/payment-api-handlers/giving-payment-options.js');
   const checkout = read('giving.html');
   assert.match(dashboard, /MCashPay remains a future candidate until its full API, payment-verification and webhook contract is confirmed/);
   assert.doesNotMatch(options, /providers\.push\('mcashpay'\)/);
