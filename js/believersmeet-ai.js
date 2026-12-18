@@ -12,6 +12,7 @@
     if (!form || !input || !output || !status || !suggestions) return;
 
     const stopWords = new Set(['a','about','an','and','are','can','do','does','for','how','i','in','is','it','me','my','of','on','or','the','to','where','with','your']);
+    const MIN_CONFIDENT_SCORE = 5;
     function normalize(value) {
         return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     }
@@ -61,6 +62,31 @@
             detail.textContent = hint;
             card.appendChild(detail);
         }
+        output.appendChild(card);
+    }
+    function renderDisambiguation(entries) {
+        output.replaceChildren();
+        const card = document.createElement('section');
+        card.className = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7';
+        const heading = document.createElement('h2');
+        heading.className = 'text-lg font-extrabold text-slate-950';
+        heading.textContent = 'Which part of BelieversMeet do you need help with?';
+        card.appendChild(heading);
+        const detail = document.createElement('p');
+        detail.className = 'mt-2 text-sm leading-6 text-slate-600';
+        detail.textContent = 'Your question could match more than one topic. Choose the closest topic to see its reviewed instructions.';
+        card.appendChild(detail);
+        const list = document.createElement('div');
+        list.className = 'mt-4 grid gap-2 sm:grid-cols-2';
+        entries.forEach(entry => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left text-sm font-bold text-slate-800 hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2';
+            button.textContent = entry.title;
+            button.addEventListener('click', () => renderEntry(entry));
+            list.appendChild(button);
+        });
+        card.appendChild(list);
         output.appendChild(card);
     }
     function renderEntry(entry, relatedEntries = []) {
@@ -140,13 +166,27 @@
         }
         const ranked = content.map(entry => ({ entry, score: scoreEntry(entry, cleanQuestion, queryTokens) }))
             .filter(item => item.score > 0).sort((a, b) => b.score - a.score);
-        if (!ranked.length) {
-            showEmpty('I do not have a verified answer for that question yet.', 'Try a feature name or use the links in the workspace. This preview only answers from reviewed BelieversMeet help content.');
-            status.textContent = 'No verified help entry matched your question.';
+        if (!ranked.length || ranked[0].score < MIN_CONFIDENT_SCORE) {
+            showEmpty('I do not have a verified answer for that question yet.', 'Try a specific feature name or use the links in the workspace. This preview only answers from reviewed BelieversMeet help content.');
+            status.textContent = 'No sufficiently strong verified help match was found.';
             return;
         }
+
         const top = ranked[0];
-        const related = ranked.slice(1, 4).filter(item => item.score >= Math.max(2, top.score * 0.55)).map(item => item.entry);
+        const second = ranked[1];
+        const normalizedQuestion = normalize(cleanQuestion);
+        const exactTopMatch = normalize(top.entry.title) === normalizedQuestion ||
+            (top.entry.questions || []).some(phrase => normalize(phrase) === normalizedQuestion);
+        const ambiguityGap = Math.max(3, Math.ceil(top.score * 0.25));
+        if (second && !exactTopMatch && top.score - second.score < ambiguityGap) {
+            renderDisambiguation(ranked.slice(0, 4).map(item => item.entry));
+            status.textContent = 'Several topics are a close match. Choose the topic that best describes your question.';
+            return;
+        }
+
+        const related = ranked.slice(1, 4)
+            .filter(item => item.score >= Math.max(MIN_CONFIDENT_SCORE, top.score * 0.55))
+            .map(item => item.entry);
         renderEntry(top.entry, related);
         status.textContent = 'Showing the closest reviewed help entry. Check its source page for the latest on-screen instructions.';
     }
