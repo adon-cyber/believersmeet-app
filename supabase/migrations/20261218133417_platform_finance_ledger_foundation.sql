@@ -567,7 +567,10 @@ DECLARE
 BEGIN
     v_row := CASE WHEN TG_OP = 'DELETE' THEN pg_catalog.to_jsonb(OLD) ELSE pg_catalog.to_jsonb(NEW) END;
 
-    v_actor_text := NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '');
+    v_actor_text := COALESCE(
+        NULLIF(pg_catalog.current_setting('app.platform_finance_actor_user_id', true), ''),
+        NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')
+    );
     IF v_actor_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
         v_actor := v_actor_text::uuid;
     END IF;
@@ -857,8 +860,17 @@ DECLARE
     v_base_enabled boolean;
     v_quote_enabled boolean;
     v_previous private.platform_finance_exchange_rates%ROWTYPE;
+    v_next_revision_no integer;
 BEGIN
     IF TG_OP = 'INSERT' THEN
+        PERFORM pg_catalog.pg_advisory_xact_lock(
+            pg_catalog.hashtextextended(
+                NEW.base_currency_code || '|' || NEW.quote_currency_code || '|' ||
+                pg_catalog.to_char(NEW.effective_date, 'YYYYMMDD') || '|' || NEW.rate_type,
+                0
+            )
+        );
+
         IF NEW.status <> 'draft' THEN
             RAISE EXCEPTION 'Exchange rates must be created in draft status.';
         END IF;
@@ -876,11 +888,19 @@ BEGIN
             RAISE EXCEPTION 'Both currencies must be enabled before creating a platform exchange rate.';
         END IF;
 
-        IF NEW.supersedes_rate_id IS NULL THEN
-            IF NEW.revision_no <> 1 THEN
-                RAISE EXCEPTION 'A first platform exchange-rate revision must use revision number 1.';
-            END IF;
-        ELSE
+        SELECT COALESCE(pg_catalog.max(r.revision_no), 0) + 1
+          INTO v_next_revision_no
+          FROM private.platform_finance_exchange_rates r
+         WHERE r.base_currency_code = NEW.base_currency_code
+           AND r.quote_currency_code = NEW.quote_currency_code
+           AND r.effective_date = NEW.effective_date
+           AND r.rate_type = NEW.rate_type;
+
+        IF NEW.revision_no <> v_next_revision_no THEN
+            RAISE EXCEPTION 'A platform exchange-rate revision must use the next available revision number (%).', v_next_revision_no;
+        END IF;
+
+        IF NEW.supersedes_rate_id IS NOT NULL THEN
             SELECT * INTO v_previous
               FROM private.platform_finance_exchange_rates r
              WHERE r.rate_id = NEW.supersedes_rate_id
@@ -892,8 +912,17 @@ BEGIN
                OR v_previous.quote_currency_code <> NEW.quote_currency_code
                OR v_previous.effective_date <> NEW.effective_date
                OR v_previous.rate_type <> NEW.rate_type
-               OR NEW.revision_no <> v_previous.revision_no + 1 THEN
-                RAISE EXCEPTION 'A replacement FX rate must reference the approved prior revision for the same pair, date and rate type.';
+               OR NEW.revision_no <= v_previous.revision_no THEN
+                RAISE EXCEPTION 'A replacement FX rate must reference the current approved prior revision for the same pair, date and rate type.';
+            END IF;
+
+            IF EXISTS (
+                SELECT 1
+                  FROM private.platform_finance_exchange_rates r
+                 WHERE r.supersedes_rate_id = NEW.supersedes_rate_id
+                   AND r.status IN ('draft','submitted')
+            ) THEN
+                RAISE EXCEPTION 'A pending replacement already exists for this approved FX revision.';
             END IF;
         END IF;
     ELSE
@@ -930,23 +959,37 @@ BEGIN
             (OLD.status = 'draft' AND NEW.status IN ('submitted','rejected'))
             OR (OLD.status = 'submitted' AND NEW.status IN ('approved','rejected'))
             OR (OLD.status = 'approved' AND NEW.status = 'superseded')
+            OR (
+                OLD.status = 'superseded'
+                AND NEW.status = 'approved'
+                AND EXISTS (
+                    SELECT 1
+                      FROM private.platform_finance_exchange_rates r
+                     WHERE r.supersedes_rate_id = OLD.rate_id
+                       AND r.status = 'rejected'
+                       AND r.base_currency_code = OLD.base_currency_code
+                       AND r.quote_currency_code = OLD.quote_currency_code
+                       AND r.effective_date = OLD.effective_date
+                       AND r.rate_type = OLD.rate_type
+                )
+            )
         ) THEN
             RAISE EXCEPTION 'Invalid platform exchange-rate transition: % to %.', OLD.status, NEW.status;
         END IF;
 
         IF OLD.status = 'approved' AND NEW.status = 'superseded'
            AND NOT EXISTS (
-               SELECT 1
-                 FROM private.platform_finance_exchange_rates r
-                WHERE r.supersedes_rate_id = OLD.rate_id
-                  AND r.base_currency_code = OLD.base_currency_code
-                  AND r.quote_currency_code = OLD.quote_currency_code
-                  AND r.effective_date = OLD.effective_date
-                  AND r.rate_type = OLD.rate_type
-                  AND r.revision_no = OLD.revision_no + 1
-                  AND r.status IN ('draft','submitted','approved')
+                SELECT 1
+                  FROM private.platform_finance_exchange_rates r
+                 WHERE r.supersedes_rate_id = OLD.rate_id
+                   AND r.base_currency_code = OLD.base_currency_code
+                   AND r.quote_currency_code = OLD.quote_currency_code
+                   AND r.effective_date = OLD.effective_date
+                   AND r.rate_type = OLD.rate_type
+                   AND r.revision_no > OLD.revision_no
+                   AND r.status = 'submitted'
            ) THEN
-            RAISE EXCEPTION 'An approved FX rate cannot be superseded without its matching replacement revision.';
+            RAISE EXCEPTION 'An approved FX rate cannot be superseded without its matching submitted replacement revision.';
         END IF;
     END IF;
 
@@ -976,14 +1019,55 @@ BEGIN
            OR v_previous.quote_currency_code <> NEW.quote_currency_code
            OR v_previous.effective_date <> NEW.effective_date
            OR v_previous.rate_type <> NEW.rate_type
-           OR NEW.revision_no <> v_previous.revision_no + 1 THEN
-            RAISE EXCEPTION 'A replacement FX rate can be approved only after its matching prior revision is superseded.';
+           OR NEW.revision_no <= v_previous.revision_no
+           OR EXISTS (
+                SELECT 1
+                  FROM private.platform_finance_exchange_rates r
+                 WHERE r.base_currency_code = NEW.base_currency_code
+                   AND r.quote_currency_code = NEW.quote_currency_code
+                   AND r.effective_date = NEW.effective_date
+                   AND r.rate_type = NEW.rate_type
+                   AND r.status = 'approved'
+                   AND r.rate_id <> NEW.rate_id
+           ) THEN
+            RAISE EXCEPTION 'A replacement FX rate can be approved only after its matching prior revision is superseded and no other revision remains current.';
         END IF;
-    ELSIF NEW.status = 'approved' AND NEW.revision_no <> 1 THEN
-        RAISE EXCEPTION 'An FX rate without a predecessor must use revision number 1.';
+    ELSIF NEW.status = 'approved' AND EXISTS (
+        SELECT 1
+          FROM private.platform_finance_exchange_rates r
+         WHERE r.base_currency_code = NEW.base_currency_code
+           AND r.quote_currency_code = NEW.quote_currency_code
+           AND r.effective_date = NEW.effective_date
+           AND r.rate_type = NEW.rate_type
+           AND r.status IN ('approved','superseded')
+           AND r.rate_id <> NEW.rate_id
+    ) THEN
+        RAISE EXCEPTION 'An FX rate with prior approved history must explicitly supersede its approved predecessor.';
     END IF;
 
     NEW.updated_at := pg_catalog.clock_timestamp();
+    RETURN NEW;
+END;
+$function$;
+
+CREATE FUNCTION private.platform_finance_exchange_rate_rejection_recovery()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+BEGIN
+    IF OLD.status IS DISTINCT FROM 'rejected'
+       AND NEW.status = 'rejected'
+       AND NEW.supersedes_rate_id IS NOT NULL THEN
+        UPDATE private.platform_finance_exchange_rates
+           SET status = 'approved'
+         WHERE rate_id = NEW.supersedes_rate_id
+           AND status = 'superseded'
+           AND base_currency_code = NEW.base_currency_code
+           AND quote_currency_code = NEW.quote_currency_code
+           AND effective_date = NEW.effective_date
+           AND rate_type = NEW.rate_type;
+    END IF;
     RETURN NEW;
 END;
 $function$;
@@ -1203,7 +1287,8 @@ BEGIN
         IF NEW.source_event_id IS NOT NULL THEN
             SELECT e.status INTO v_source_status
               FROM private.platform_finance_source_events e
-             WHERE e.source_event_id = NEW.source_event_id;
+             WHERE e.source_event_id = NEW.source_event_id
+             FOR SHARE;
             IF v_source_status IS DISTINCT FROM 'verified' THEN
                 RAISE EXCEPTION 'Only a verified platform source event may be linked to a source journal.';
             END IF;
@@ -1330,6 +1415,33 @@ BEGIN
             RAISE EXCEPTION 'The journal accounting period is not open for posting.';
         END IF;
 
+        PERFORM 1
+          FROM private.platform_finance_accounts a
+         WHERE a.account_id IN (
+             SELECT l.account_id FROM private.platform_finance_journal_lines l
+              WHERE l.journal_id = NEW.journal_id
+         )
+         ORDER BY a.account_id
+         FOR SHARE OF a;
+
+        PERFORM 1
+          FROM private.platform_finance_currencies c
+         WHERE c.currency_code IN (
+             SELECT l.transaction_currency_code FROM private.platform_finance_journal_lines l
+              WHERE l.journal_id = NEW.journal_id
+         )
+         ORDER BY c.currency_code
+         FOR SHARE OF c;
+
+        PERFORM 1
+          FROM private.platform_finance_exchange_rates r
+         WHERE r.rate_id IN (
+             SELECT l.exchange_rate_id FROM private.platform_finance_journal_lines l
+              WHERE l.journal_id = NEW.journal_id AND l.exchange_rate_id IS NOT NULL
+         )
+         ORDER BY r.rate_id
+         FOR SHARE OF r;
+
         IF EXISTS (
             SELECT 1
               FROM private.platform_finance_journal_lines l
@@ -1377,6 +1489,7 @@ BEGIN
                SELECT 1 FROM private.platform_finance_source_events e
                 WHERE e.source_event_id = NEW.source_event_id
                   AND e.status = 'verified'
+                FOR SHARE
            ) THEN
             RAISE EXCEPTION 'The linked platform source event is not verified and available for posting.';
         END IF;
@@ -1410,6 +1523,9 @@ BEGIN
     IF TG_OP = 'UPDATE' AND NEW.journal_line_id IS DISTINCT FROM OLD.journal_line_id THEN
         RAISE EXCEPTION 'Platform journal-line identity is immutable.';
     END IF;
+    IF TG_OP = 'UPDATE' AND NEW.journal_id IS DISTINCT FROM OLD.journal_id THEN
+        RAISE EXCEPTION 'Platform journal-line parent journal is immutable; create a replacement line in the intended draft journal.';
+    END IF;
 
     SELECT * INTO v_journal
       FROM private.platform_finance_journals j
@@ -1422,7 +1538,8 @@ BEGIN
 
     SELECT * INTO v_account
       FROM private.platform_finance_accounts a
-     WHERE a.account_id = NEW.account_id;
+     WHERE a.account_id = NEW.account_id
+     FOR SHARE;
 
     IF NOT FOUND OR v_account.is_active IS NOT TRUE OR v_account.allow_direct_posting IS NOT TRUE THEN
         RAISE EXCEPTION 'The selected platform account is not active and directly postable.';
@@ -1491,7 +1608,8 @@ BEGIN
         SELECT * INTO v_rate
           FROM private.platform_finance_exchange_rates r
          WHERE r.rate_id = NEW.exchange_rate_id
-           AND r.status = 'approved';
+           AND r.status = 'approved'
+         FOR SHARE;
 
         IF NOT FOUND
            OR v_rate.base_currency_code <> NEW.transaction_currency_code
@@ -1574,6 +1692,10 @@ FOR EACH ROW EXECUTE FUNCTION private.platform_finance_account_guard();
 CREATE TRIGGER platform_finance_exchange_rates_guard_trg
 BEFORE INSERT OR UPDATE ON private.platform_finance_exchange_rates
 FOR EACH ROW EXECUTE FUNCTION private.platform_finance_exchange_rate_guard();
+
+CREATE TRIGGER platform_finance_exchange_rate_rejection_recovery_trg
+AFTER UPDATE OF status ON private.platform_finance_exchange_rates
+FOR EACH ROW EXECUTE FUNCTION private.platform_finance_exchange_rate_rejection_recovery();
 
 CREATE TRIGGER platform_finance_source_events_guard_trg
 BEFORE INSERT OR UPDATE ON private.platform_finance_source_events
@@ -1737,6 +1859,7 @@ REVOKE ALL ON FUNCTION private.platform_finance_settings_guard() FROM PUBLIC, an
 REVOKE ALL ON FUNCTION private.platform_finance_currency_guard() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.platform_finance_period_guard() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.platform_finance_exchange_rate_guard() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.platform_finance_exchange_rate_rejection_recovery() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.platform_finance_account_guard() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.platform_finance_source_event_guard() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.platform_finance_journal_guard() FROM PUBLIC, anon, authenticated, service_role;
