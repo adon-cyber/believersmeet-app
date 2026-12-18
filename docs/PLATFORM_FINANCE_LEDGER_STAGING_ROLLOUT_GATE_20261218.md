@@ -4,7 +4,9 @@
 
 - Target: BelieversMeet-Staging
 - Supabase project ID: `namosoubpvwbspuczzqj`
-- Proposed migration: `20261218133417_platform_finance_ledger_foundation.sql`
+- Proposed migrations (ordered; neither is approved):
+  1. `20261218133417_platform_finance_ledger_foundation.sql`
+  2. `20261218170000_platform_finance_currency_mutation_rpc.sql` (depends on the foundation migration)
 - Review PR: [#57 — Platform finance ledger foundation](https://github.com/adon-cyber/believersmeet-app/pull/57)
 - Production: explicitly excluded
 
@@ -12,7 +14,7 @@
 
 This change would create the first private platform-owned finance ledger foundation. It is not church accounting and must not create or post church journals.
 
-The migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master.
+The foundation migration creates nine private tables, trigger guards, audit history, RLS policies and server-role table grants. It reuses `public.accounting_currency_catalog`; it must not create a duplicate currency master. The follow-on migration adds one typed currency enablement RPC and a user-context HTTP route; it does not broaden the ledger to generic writes.
 
 The migration seeds UGX as the functional currency and leaves posting disabled. It does not ingest live Pesapal or Flutterwave events, reconcile settlements, recognize subscription revenue, process refunds or chargebacks, or provide a Super Admin Finance UI.
 
@@ -66,7 +68,7 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 - The first typed mutation, `public.platform_finance_set_currency_enabled(text, boolean, text)`, changes only the enabled state of an existing currency. It rechecks `auth.uid()` and `public.is_super_admin()` inside PostgreSQL, sets the audit actor/reason transaction-locally, and grants EXECUTE only to `authenticated`.
 - Unit tests cover missing/invalid sessions, Auth/RPC outages, unauthorized users, request-supplied role spoofing and the verified success path.
 
-**Still required before finance mutations or rollout:**
+**Still required before additional finance mutations or any shared Staging rollout:**
 
 1. Every additional mutation RPC must independently re-check `public.is_super_admin()` using the authenticated caller's JWT context. The currency enablement RPC is the first implemented example, not a reusable bypass or generic dispatcher.
 2. Derive the actor only from `auth.uid()`; never trust a browser-supplied user ID or role.
@@ -76,7 +78,7 @@ No exact-head Vercel Preview deployment or browser acceptance is claimed. The br
 6. Prove maker/checker separation and prohibit self-approval.
 7. Exercise the endpoint and mutation RPCs in the exact Preview/Staging test environment after a suitable deployment is available.
 
-The existing ledger fixture verifies trigger support for explicit transaction-local actor attribution. The new currency mutation fixture is intended to exercise the first transactional RPC boundary, including role grants, JWT-derived actor attribution, denial paths, and functional-currency protection. CI must pass before source validation is recorded; Preview/browser acceptance and all remaining mutation paths are still outstanding.
+The currency mutation fixture exercised the first transactional RPC boundary, including role grants, JWT-derived actor attribution, denial paths, idempotency and functional-currency protection. On exact source head `cd5c84ec55ecdda6f1adccbb586c86093f14d837`, the PostgreSQL 17 PR workflow `50340000657` and matching push workflow `50339990663` both succeeded; the combined finance static suite passed **19/19**. The JavaScript/syntax workflow `50340000614` passed **421/421**. These checks ran only in disposable CI PostgreSQL 17, not shared Staging. Preview/browser acceptance and all remaining mutation paths are still outstanding.
 
 ### B. Backup and restore readiness
 
@@ -103,8 +105,8 @@ If any check differs, stop and reconcile rather than adapting the migration ad h
 
 If, and only if, the required blockers are resolved and the user explicitly approves this exact migration on this exact Staging project:
 
-1. Apply only migration `20261218133417_platform_finance_ledger_foundation.sql` using the agreed Supabase migration process.
-2. Confirm the migration history records version `20261218133417`.
+1. Apply only the explicitly approved migrations, in dependency order, using the agreed Supabase migration process: foundation `20261218133417_platform_finance_ledger_foundation.sql`, followed by `20261218170000_platform_finance_currency_mutation_rpc.sql` only if that second migration is also named in the approval.
+2. Confirm migration history records each approved version and no others.
 3. Confirm all nine ledger tables are in `private`, with RLS enabled and forced.
 4. Confirm deny-all client policies exist and `anon`/`authenticated` have no direct table privileges.
 5. Confirm `service_role` receives only the grants declared by the migration and required sequence privileges.
@@ -120,12 +122,12 @@ A failed application must be investigated from the transaction/error output. Do 
 
 This package is a review aid, not an approval. Before applying, the user must explicitly approve the exact operation, naming:
 
-`APPROVE APPLY migration 20261218133417_platform_finance_ledger_foundation.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only.`
+`APPROVE APPLY migrations 20261218133417_platform_finance_ledger_foundation.sql and 20261218170000_platform_finance_currency_mutation_rpc.sql to BelieversMeet-Staging project namosoubpvwbspuczzqj only, in that order.`
 
-That approval is still insufficient while the mandatory authorization and backup/restore blockers above remain unresolved.
+That approval is still insufficient while backup/restore readiness and exact Preview/browser acceptance remain unresolved. If only the foundation migration is approved, do not apply the follow-on currency RPC migration.
 
 ## 6. Release boundary
 
-Even after a successful schema rollout, the foundation must remain non-posting and server-only until the API authorization boundary, legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and separate provider-event/settlement/revenue-recognition workflows have passed their own acceptance gates.
+Even after a successful schema rollout, the foundation must remain non-posting and server-only. The currency enablement RPC is the only finance mutation implemented in this tranche; settings, periods, accounts, FX, source-event and journal workflows remain unavailable until their own typed RPCs, authorization/audit checks, Preview acceptance and functional tests pass. Legal-entity configuration, timezone, fiscal calendar, chart-of-accounts design and provider-event/settlement/revenue-recognition workflows also require separate acceptance gates.
 
 Production stays out of scope throughout this work.

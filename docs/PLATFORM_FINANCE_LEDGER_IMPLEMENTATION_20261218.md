@@ -211,7 +211,7 @@ The second source-review pass addressed the journal-line ownership, FX recovery,
 The local worktree is now synchronized through the documentation tip recorded above. Retain the generated-empty backup until the committed migration and fixtures have been inspected locally and the user confirms it can be removed.
 
 
-## 10. Server-side Super Admin request guard — initial slice
+## 10. Server-side Super Admin HTTP authorization guard
 
 A reusable fail-closed guard and a read-only authorization endpoint have been added on this branch:
 
@@ -221,9 +221,9 @@ A reusable fail-closed guard and a read-only authorization endpoint have been ad
 - `GET /api/platform-finance/access` provides a minimal no-store access check and returns only `{ authorized: true }` after the database authorization check succeeds. It exposes no profile, email, JWT, service key or finance data.
 - `tests/platform-finance-auth.test.cjs` covers bearer parsing, missing and invalid sessions, Auth/RPC outages, denied non-admin users, request-supplied role spoofing, and the successful user-context path.
 
-**Strict boundary:** this slice is authorization-only/read-only. It does not create, update, read or post finance ledger records. It does not set the transaction-local audit actor. Every future finance mutation must use a narrowly scoped database RPC that rechecks `public.is_super_admin()`, derives the actor from `auth.uid()`, sets `app.platform_finance_actor_user_id` with transaction-local scope, and performs the mutation in that same transaction. No generic client-supplied SQL or arbitrary payload dispatcher is permitted.
+**Scope of this HTTP guard:** the access endpoint itself is authorization-only/read-only. It does not read or mutate finance ledger records and does not set the audit actor. The following typed currency RPC is the first separate database mutation boundary. Every additional finance mutation must follow the same transaction-scoped authorization and actor-attribution pattern; no generic client-supplied SQL or arbitrary payload dispatcher is permitted.
 
-The Staging rollout remains on HOLD. The guard's CI and Preview/browser acceptance must be reviewed, and transactional finance mutation RPCs plus backup/restore readiness remain separate prerequisites.
+The Staging rollout remains on HOLD. Exact-head CI for the first typed currency mutation has passed, but Preview/browser acceptance, all remaining mutation paths and backup/restore readiness remain separate prerequisites.
 
 
 ## 11. First typed platform-finance mutation RPC — currency enablement
@@ -238,4 +238,13 @@ The first database-backed write boundary is deliberately narrow:
 - Repeated requests that do not change state are idempotent and do not create duplicate audit rows.
 - `POST /api/platform-finance/currency` validates a strict typed payload and calls only this RPC through the same request's user-JWT context. The database still rechecks authority; HTTP authorization is not the sole control.
 
-This is the first mutation slice only. It does not implement currency catalogue reads, settings, period lifecycle, chart-of-accounts maintenance, FX lifecycle, source-event ingestion or journal workflows. It does not enable posting. The RPC migration and its rollback-only PostgreSQL 17 fixture must pass in CI before this slice is considered source-validated. Shared Staging remains on HOLD and Production remains out of scope.
+This is the first mutation slice only. It does not implement currency catalogue reads, settings, period lifecycle, chart-of-accounts maintenance, FX lifecycle, source-event ingestion or journal workflows. It does not enable posting. ### Exact-head validation — 18 December 2026
+
+At source head `cd5c84ec55ecdda6f1adccbb586c86093f14d837`:
+
+- PostgreSQL 17 PR workflow run `50340000657` — **success**. Both migrations applied to disposable PostgreSQL 17; the currency RPC runtime fixture, original ledger runtime fixture, two-session posting-concurrency test and combined static suite all passed. The static suite reported **19 passed, 0 failed**.
+- Matching PostgreSQL 17 push workflow run `50339990663` — **success** on the same commit.
+- JavaScript/syntax PR workflow run `50340000614` — **success**, **421 passed, 0 failed**.
+- The currency mutation runtime fixture rolled back all synthetic state. It verified the database role grants, non-admin denial, missing-actor denial, JWT-derived audit actor overriding a forged session GUC, typed audit reason, idempotent no-op behavior and rejection of disabling UGX.
+
+No exact-head Vercel Preview deployment or browser acceptance is claimed. Shared Staging remains on HOLD; Production remains out of scope.
