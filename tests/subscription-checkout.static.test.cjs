@@ -36,6 +36,9 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.match(checkout, /finalize_church_subscription_checkout/);
     assert.match(checkout, /finalized\?\.state === 'completed'/);
     assert.match(checkout, /redirect_mode: 'PARENT_WINDOW'/);
+    assert.match(checkout, /validatePesapalIframeUrl/);
+    assert.match(checkout, /p_redirect_url: iframeUrl/);
+
     assert.match(checkout, /amount: Number\(claim\.amount\)/);
     assert.doesNotMatch(checkout, /body\.amount/);
     assert.match(verify, /getVerifiedPesapalStatus/);
@@ -87,6 +90,10 @@ test('Church Admin subscription page allows early renewal and invoice payment', 
     assert.match(js, /invoice_id/);
     assert.match(js, /sessionStorage/);
     assert.match(js, /payment-checkout\.html/);
+    assert.match(js, /checkout\.searchParams\.set\('flow', 'subscription'\)/);
+    assert.match(js, /window\.location\.assign\(checkout\.toString\(\)\)/);
+    assert.doesNotMatch(js, /window\.location\.assign\(data\.redirect_url\)/);
+
     assert.match(nav, /active && role === 'church_admin'[\s\S]{0,180}subscriptions\.html/);
     assert.match(expired, /href="subscriptions\.html"/);
     assert.match(expired, /Manage Subscription/);
