@@ -72,3 +72,14 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - The Super Admin and Visitor scripts have new cache-busting versions in source. The Super Admin audit reader and audit-history panel are included.
 - Vercel did not create a deployment for this exact commit because the project daily build-rate limit was reached. The existing dedicated Preview deployment remains older and should not be used to validate the new verification UI.
 - The migration `20261218094850_super_admin_profile_verification_workflow.sql` is applied to Staging. No existing member has been verified or unverified by this work.
+
+
+## 18 December 2026 — Branded Pesapal subscription checkout and renewals
+
+- Added branded Pesapal iframe shell, Church Admin Subscriptions & Billing page, invoice/payment history, monthly/annual pricing display and early-renewal actions.
+- Server-side subscription checkout uses platform Pesapal credentials and dedicated callback/IPN endpoints; subscription provider settlement is isolated from donation and event-ticket payment handling.
+- A new invoice is calculated from active member count and the approved currency catalogue. Annual billing receives the existing 20% discount. Pending/failed/ambiguous provider results do not alter the current access period. Only a verified COMPLETED status with matching provider identifiers, amount and currency marks the invoice paid and extends access.
+- Trial prepayment preserves the unexpired free-trial period; the prepaid period starts after trial end. Internal test subscriptions are not billable.
+- Existing donation and event-ticket payments now display the same BelieversMeet-branded checkout shell; their existing settlement/accounting logic remains separate. Stable same-deployment callback/IPN fallback added for the dedicated Preview branch.
+- Integrated CI passed: subscription checkout/renewal PostgreSQL 17 contract, static checkout tests, complete 470-test repository suite, P1 Attendance/Visitor PostgreSQL runtime, P2 Pastoral Care security/runtime, profile-verification PostgreSQL 17 security, Church Registration OTP SQL and JavaScript syntax.
+- **No live billing changes:** candidate migration `20261218110000_church_subscription_checkout_and_renewal.sql` has not been applied to Staging. No real Pesapal payments or Vercel environment setting changes were performed. Preview browser acceptance and a separate Staging migration approval remain required.
