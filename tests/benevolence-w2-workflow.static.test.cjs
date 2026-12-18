@@ -34,7 +34,7 @@ test('W2 additions remain in private schema with intake disabled by default', ()
         'benevolence_information_requests',
         'benevolence_information_responses'
     ]) {
-        assert.match(candidate, new RegExp('CREATE TABLE private\\.' + table + '\\\\b', 'i'));
+        assert.match(candidate, new RegExp('CREATE TABLE private\\.' + table + '\\b', 'i'));
         assert.match(candidate, new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY', 'i'));
         assert.match(candidate, new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY', 'i'));
     }
