@@ -638,8 +638,7 @@ BEGIN
         RETURN pg_catalog.jsonb_build_object('event_id', v_event_id, 'status', 'requires_review');
     END IF;
 END;
-$function$
-
+$function$;
 
 ALTER FUNCTION public.accounting_process_gateway_transaction(uuid, numeric)
     OWNER TO postgres;
