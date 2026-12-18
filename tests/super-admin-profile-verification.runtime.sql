@@ -331,6 +331,23 @@ BEGIN
 END;
 $unauthorized$;
 RESET ROLE;
+
+-- Even an allowlisted Super Admin cannot bypass the audited RPC with a direct
+-- UPDATE against profiles. The trigger requires a one-use transaction grant.
+DO $direct_update_guard$
+BEGIN
+    BEGIN
+        UPDATE public.profiles
+           SET is_verified = true,
+               verification_type = 'in_person_identity_check'
+         WHERE id = '10000000-0000-0000-0000-000000000002';
+        RAISE EXCEPTION 'Direct profile verification update unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$direct_update_guard$;
+
 COMMIT;
 
-SELECT 'PASS: protected profile verification, eligibility checks, idempotency, revocation and audit contract' AS result;
+SELECT 'PASS: protected profile verification, eligibility checks, idempotency, revocation, private audit and direct-update guard' AS result;
