@@ -269,11 +269,12 @@ The RPC is a configuration draft/save operation, not approval to enable posting.
 
 **Validated source head:** `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b`.
 
-- PostgreSQL 17 PR workflow run `50341162330` — **success**. It created the isolated Supabase-compatible roles/catalogue fixture, applied the foundation, currency RPC and settings RPC migrations in order, ran both rollback-only mutation fixtures, ran the original ledger runtime fixture, ran the two-session posting concurrency test and passed the combined static suite.
+- PostgreSQL 17 PR workflow run `50341398913` — **success** on the latest documentation head `c61c90482335484284b3e043c6588a7c1cf45355`. It created the isolated Supabase-compatible roles/catalogue fixture, applied the foundation, currency RPC and settings RPC migrations in order, ran both rollback-only mutation fixtures, ran the original ledger runtime fixture, ran the two-session posting concurrency test and passed the combined static suite **30/30**.
+- Matching PostgreSQL 17 push workflow run `50341390270` — **success** on the same documentation head; runtime and test sources are identical to validated code head `9a066c5bf76a96e6d14ed482ab5292283ae4ce0b`.
 - The settings mutation runtime fixture passed its typed-input/security/audit checks and rolled back all synthetic setup and audit changes. It verified non-admin denial, missing-actor denial, forged actor replacement, audit reason, no-op idempotency, invalid timezone rejection, suspension protection, and that posting remained disabled.
 - The currency mutation runtime fixture passed, including function grants, JWT-derived actor attribution, idempotency and protection of UGX as functional currency.
-- Combined finance static regression suite: **19 passed, 0 failed**.
-- JavaScript/syntax PR workflow run `50341170897`: **success**, **432 passed, 0 failed**.
+- Combined finance static regression suite: **30 passed, 0 failed**.
+- JavaScript/syntax PR workflow run `50341398869`: **success**, **432 passed, 0 failed** on the same documentation head.
 - No Vercel Preview deployment or browser acceptance is claimed for this commit. CI used only an ephemeral PostgreSQL 17 service. Shared Staging and Production were not modified.
 
 The next security boundary is separate setup review/approval. This draft-save RPC cannot set `setup_status = 'ready'`, switch `posting_enabled` on, change the functional currency, or approve itself. Period/account/FX/source-event/journal operations remain unimplemented.
