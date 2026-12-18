@@ -42,6 +42,15 @@
         .bm-attendance-muted { color:#718096; }
         .bm-attendance-session { display:flex; width:100%; align-items:flex-start; justify-content:space-between; gap:12px; padding:14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; text-align:left; }
         .bm-attendance-session:hover, .bm-attendance-session[aria-pressed="true"] { border-color:#93b4ef; background:#f8fbff; }
+
+        .bm-attendance-session-dropdown { overflow:hidden; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+        .bm-attendance-session-dropdown > summary { display:flex; min-height:54px; cursor:pointer; list-style:none; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; color:#172033; font-size:.82rem; font-weight:800; }
+        .bm-attendance-session-dropdown > summary::-webkit-details-marker { display:none; }
+        .bm-attendance-session-dropdown > summary:focus-visible { outline:3px solid rgba(37,99,235,.24); outline-offset:-3px; }
+        .bm-attendance-session-dropdown[open] > summary { border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+        .bm-attendance-session-dropdown .bm-attendance-session-chevron { color:#64748b; transition:transform .16s ease; }
+        .bm-attendance-session-dropdown[open] .bm-attendance-session-chevron { transform:rotate(180deg); }
+        .bm-attendance-session-dropdown__items { display:grid; gap:9px; padding:10px; }
         .bm-attendance-session:focus-visible, .bm-attendance-page button:focus-visible, .bm-attendance-page a:focus-visible { outline:3px solid rgba(37,99,235,.24); outline-offset:2px; }
         .bm-attendance-empty { padding:28px 16px; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; background:#f8fafc; text-align:center; font-size:.8rem; }
         .bm-attendance-stat { padding:13px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
@@ -333,7 +342,7 @@
 
     <script src="js/notifications.js"></script>
     <script src="js/offline-attendance-queue.js?v=20261217-p5-3-v1"></script>
-    <script src="js/attendance.js?v=20261217-p5-3-queue-v1"></script>
+    <script src="js/attendance.js?v=20261218-session-dropdown-v1"></script>
     <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
     <script src="js/pwa-register.js" defer></script>
 </body>
