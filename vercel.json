@@ -1,5 +1,51 @@
 {
-    "$schema":  "https://openapi.vercel.sh/vercel.json",
-    "buildCommand":  "npm run build",
-    "outputDirectory":  "."
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "npm run build",
+    "outputDirectory": ".",
+    "rewrites": [
+        {
+            "source": "/api/flutterwave-donation-checkout",
+            "destination": "/api/payments?handler=flutterwave-donation-checkout"
+        },
+        {
+            "source": "/api/flutterwave-subscription-checkout",
+            "destination": "/api/payments?handler=flutterwave-subscription-checkout"
+        },
+        {
+            "source": "/api/flutterwave-verify",
+            "destination": "/api/payments?handler=flutterwave-verify"
+        },
+        {
+            "source": "/api/flutterwave-webhook",
+            "destination": "/api/payments?handler=flutterwave-webhook"
+        },
+        {
+            "source": "/api/giving-payment-options",
+            "destination": "/api/payments?handler=giving-payment-options"
+        },
+        {
+            "source": "/api/payment-gateway-settings",
+            "destination": "/api/payments?handler=payment-gateway-settings"
+        },
+        {
+            "source": "/api/pesapal-platform-ipn-setup",
+            "destination": "/api/payments?handler=pesapal-platform-ipn-setup"
+        },
+        {
+            "source": "/api/pesapal-subscription-checkout",
+            "destination": "/api/payments?handler=pesapal-subscription-checkout"
+        },
+        {
+            "source": "/api/pesapal-subscription-ipn",
+            "destination": "/api/payments?handler=pesapal-subscription-ipn"
+        },
+        {
+            "source": "/api/pesapal-subscription-verify",
+            "destination": "/api/payments?handler=pesapal-subscription-verify"
+        },
+        {
+            "source": "/api/subscription-payment-options",
+            "destination": "/api/payments?handler=subscription-payment-options"
+        }
+    ]
 }

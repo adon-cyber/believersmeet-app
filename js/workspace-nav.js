@@ -107,6 +107,7 @@
                 items: [
                     { href: 'giving.html', label: 'Giving', icon: 'fa-hand-holding-heart' },
                     { href: 'giving-history.html', label: 'Giving History', icon: 'fa-receipt' },
+                    ...(active && ['church_admin', 'admin'].includes(role) ? [{ href: 'subscription.html', label: 'Subscription & Billing', icon: 'fa-credit-card' }] : []),
                     ...(canSeeAccounting ? [{ href: 'accounting.html', label: 'Accounting', icon: 'fa-calculator' }] : []),
                     ...(canManageChurchContent ? [{ href: 'accounting-team.html', label: 'Accounting Team', icon: 'fa-people-arrows-left-right' }] : [])
                 ]
