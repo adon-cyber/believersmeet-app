@@ -133,6 +133,9 @@ The following source/database defects were found and corrected during the implem
 
 - The provider-neutral accounting migration initially lacked the statement terminator after the definition of public.accounting_process_gateway_transaction. PostgreSQL would have treated the following ALTER FUNCTION statement as part of the function text. The migration now terminates the function correctly, and the static regression suite checks that boundary.
 - Subscription reservation now checks for an existing pending church_payments row after locking the target invoice. A different browser/request ID cannot create a second pending provider order for the same invoice. A same-request retry still reuses its original gateway_payment_attempt. The Church Admin API returns a conflict message instructing the user not to pay again.
+- The platform Pesapal subscription verify endpoint now parses standard `Authorization: Bearer ...` headers correctly; a regression assertion prevents the over-escaped parser from returning 401 for valid Church Admin sessions.
+- Flutterwave's terminal failed-subscription path now clears the provider-specific localStorage request key, allowing the next checkout to receive a fresh idempotency request ID instead of reusing a closed attempt.
+- Both Flutterwave and Pesapal subscription settlement paths now apply an atomic `current_period_end` guard. A delayed duplicate callback for an older paid invoice cannot move an already-renewed church back to an earlier subscription period; the callback is accepted as already superseded when a later entitlement period is present.
 
 ### Disposable PostgreSQL 17 runtime evidence
 
@@ -164,6 +167,7 @@ The platform Pesapal reservation extension was then applied to the same disposab
 ### GitHub CI
 
 - PR-triggered Staging JavaScript syntax/static regression workflow passed on payment branch head `94577bab75b8afd55e4961ca967a1607748585bd`: **415 tests passed, 0 failed**.
+- Latest push-triggered Staging JavaScript syntax/static regression workflow passed on payment branch head `3a024e4d4ca53a74dd602baa8638fc59009c1cd1`: **416 tests passed, 0 failed**. The expanded suite covers the standard Bearer parser, correct failed-checkout retry cleanup, and monotonic subscription-period settlement for both gateways.
 - The matching push-triggered JavaScript/static regression workflow also passed on that exact head. This includes the platform Pesapal, subscription recovery and API dispatcher rewrite tests.
 - The separate Church Registration OTP challenge PostgreSQL workflow also passed on that exact head; it remains separate from payment runtime evidence.
 
