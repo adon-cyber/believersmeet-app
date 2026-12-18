@@ -404,16 +404,20 @@ WHERE profile_id = '10000000-0000-0000-0000-000000000005'
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
 SELECT public.benevolence_admin_revoke_appointment(:'appointment_id'::uuid, 'appointment_ended');
+RESET ROLE;
 
+DO $appointment_revocation_cascade$
+BEGIN
     IF EXISTS (
         SELECT 1 FROM private.benevolence_assignments AS a
-         WHERE a.case_id = :'member_case_id'::uuid
+         WHERE a.case_id = pg_catalog.current_setting('test.member_case_id')::uuid
            AND a.assignee_profile_id = '10000000-0000-0000-0000-000000000005'
            AND a.assignment_status = 'active'
     ) THEN
         RAISE EXCEPTION 'Revoking Assessor appointment did not revoke active case assignments';
     END IF;
-RESET ROLE;
+END;
+$appointment_revocation_cascade$;
 
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
