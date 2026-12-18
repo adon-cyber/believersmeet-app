@@ -217,7 +217,7 @@ BEGIN
     IF v_user_id IS NULL OR p_request_id IS NULL THEN
         RAISE EXCEPTION 'Sign-in and a valid checkout request ID are required.' USING ERRCODE = '42501';
     END IF;
-    IF p_billing_interval NOT IN ('monthly', 'annual') THEN
+    IF p_billing_interval IS NULL OR p_billing_interval NOT IN ('monthly', 'annual') THEN
         RAISE EXCEPTION 'Choose monthly or annual billing.';
     END IF;
 
@@ -299,6 +299,32 @@ BEGIN
         IF v_invoice.currency <> v_subscription.currency THEN
             RAISE EXCEPTION 'Invoice currency does not match this church subscription.';
         END IF;
+
+        -- A payable invoice may have only one active/ambiguous provider order.
+        -- Reuse that attempt instead of creating a second charge.
+        SELECT a.* INTO v_attempt
+          FROM private.church_subscription_checkout_attempts a
+         WHERE a.invoice_id = v_invoice.id
+           AND a.state IN ('reserved', 'submitting', 'ready', 'review')
+         ORDER BY a.created_at DESC
+         LIMIT 1
+         FOR UPDATE;
+        IF FOUND THEN
+            RETURN jsonb_build_object(
+                'attempt_id', v_attempt.id,
+                'state', v_attempt.state,
+                'merchant_reference', v_attempt.merchant_reference,
+                'redirect_url', v_attempt.redirect_url,
+                'provider_tracking_id', v_attempt.provider_tracking_id,
+                'invoice_id', v_invoice.id,
+                'message', CASE
+                    WHEN v_attempt.state = 'ready' THEN 'Continue the existing checkout.'
+                    WHEN v_attempt.state = 'review' THEN 'This payment needs reconciliation. Do not pay again.'
+                    ELSE 'This payment attempt is already being processed. Do not pay again.'
+                END
+            );
+        END IF;
+
         v_period_start := v_invoice.billing_period_start;
         v_period_end := v_invoice.billing_period_end;
         p_billing_interval := v_invoice.billing_interval;
@@ -389,6 +415,11 @@ BEGIN
        AND cp.church_id = v_church_id
        AND cp.status = 'pending'
        AND cp.provider_order_id IS NULL
+       AND NOT EXISTS (
+           SELECT 1
+             FROM private.church_subscription_checkout_attempts a
+            WHERE a.payment_id = cp.id
+       )
      ORDER BY cp.created_at DESC
      LIMIT 1
      FOR UPDATE;
