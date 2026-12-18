@@ -204,6 +204,14 @@ export default async function handler(req, res) {
         });
         if (finalizeError) throw new Error(finalizeError.message || 'Pesapal accepted the order but its checkout record could not be finalized.');
         const finalized = normalizeRpcData(finalizedData);
+        if (finalized?.state === 'completed') {
+            return res.status(200).json({
+                success: true,
+                already_paid: true,
+                attempt_id: attemptId,
+                message: 'Pesapal already confirmed this subscription payment.'
+            });
+        }
         if (finalized?.state !== 'ready') {
             throw new Error('Pesapal accepted the order but BelieversMeet could not confirm the saved checkout. Do not pay again.');
         }
