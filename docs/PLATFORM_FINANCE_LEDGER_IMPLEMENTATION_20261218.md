@@ -302,3 +302,25 @@ The PostgreSQL 17 workflow now applies this migration after the foundation, curr
 - The tested code head includes the final simplification of the review endpoint's generic RPC-error response. PostgreSQL work ran only on disposable PostgreSQL 17. Shared Staging and Production were not changed. No exact-head Vercel Preview deployment or browser acceptance is claimed.
 
 
+
+
+## 15. Super Admin Platform Finance review workspace
+
+The read-only setup snapshot is now integrated into the dedicated Super Admin Control Center:
+
+- Added a separate **Platform Finance** destination under the dedicated Super Admin Administration menu, with a responsive review panel in `super-admin.html`. This is not the ordinary church Admin Console.
+- The panel shows the legal entity, functional currency and ISO validation, timezone, fiscal-year start, FX freshness policy, setup state and posting state. It also displays enabled/provisioned currency totals, active account count, open periods, approved FX-rate count, posted-journal count, the database-generated review checklist and up to ten recent setup audit metadata entries.
+- `js/super-admin-platform-finance.js` is loaded by the Super Admin page. `js/super-admin.js` invokes it only after the existing signed-in session, canonical `public.is_super_admin()` allowlist check and Super Admin profile check have succeeded.
+- The browser obtains the current access token from Supabase Auth and calls only `GET /api/platform-finance/review` using same-origin credentials and `cache: no-store`. It does not query `private` tables or call platform-finance RPCs directly. The server endpoint and PostgreSQL RPC repeat authentication/authorization at their own boundary.
+- Server-returned values and audit reasons are rendered with DOM `textContent`, not HTML interpolation. The interface intentionally does not display actor UUIDs, raw before/after audit data or provider payloads.
+- A clear read-only notice explains that setup approval and journal posting cannot be performed in this panel. No approval, setup-ready or posting-activation control was added.
+- Eight dedicated UI regression tests protect menu placement, the read-only boundary, script wiring, authorization order, no-store same-origin fetch, absence of mutation methods, safe text rendering and responsive styling.
+
+### Exact-head validation — 18 December 2026
+
+**Latest validated workspace integration head:** `109eeccb121b0f36862160b21d717f189c4886d2`.
+
+- PostgreSQL 17 PR workflow **#125** (run ID `50344677710`) and matching push workflow **#124** (run ID `50344665756`) — **success**. All four finance migrations applied in order; currency, settings and setup-review runtime fixtures passed; ledger foundation and two-session posting concurrency passed; finance static tests **41 passed, 0 failed**.
+- Full repository JavaScript/static regression PR workflow **#1673** (run ID `50344677780`) — **success**, **451 passed, 0 failed, 0 skipped**. This includes the eight new Super Admin Platform Finance UI regressions.
+- The `api` tree currently contains 8 root API entrypoint files plus 4 `api/platform-finance` entrypoints (12 total). The UI integration adds browser JavaScript only and does not add another Vercel API function. Any future serverless route additions must account for the current 12-function deployment ceiling.
+- No exact-head Vercel Preview deployment or browser acceptance is claimed. Shared Staging and Production were not modified. The Staging rollout gate remains HOLD.
