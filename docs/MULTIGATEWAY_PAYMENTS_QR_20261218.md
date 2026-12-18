@@ -1,0 +1,116 @@
+# BelieversMeet Multi-Gateway Payments, Embedded Checkout and QR — 18 December 2026
+
+## Scope and release boundary
+
+This feature branch extends the integrated BelieversMeet Preview source line. It is a Staging-first review candidate only.
+
+- The live project checked for this work was **BelieversMeet-Staging** (namosoubpvwbspuczzqj).
+- Read-only inspection found neither payment_gateway_credentials nor gateway_payment_attempts, and the two payment foundation migrations are not recorded in the Staging migration ledger.
+- The candidate migrations are 20261218150000_multi_gateway_payment_qr_foundation.sql followed by 20261218160000_provider_neutral_payment_accounting.sql.
+- Neither migration has been applied to Staging. No Staging data or schema, Vercel settings, aliases, or Production resources were changed during source implementation.
+- No live payment or real-money test was performed.
+
+Do not enable the new payment experience until the Preview environment has its test credentials, required database migrations, provider webhook configuration, and exact-SHA browser acceptance.
+
+## Provider decision
+
+The target provider set is:
+
+1. **Flutterwave** for embedded alternative checkout, platform subscriptions, Uganda mobile-money collections and card payments.
+2. **MCashPay** as the preferred lower-fee Uganda provider once its merchant API verification contract is available.
+3. **Pesapal** remains enabled as the existing church donation provider and fallback.
+
+Provider fees are charged per transaction, even where there is no setup or monthly fee. The provider-published fee pages are subject to change and must be reconfirmed with the merchant account before launch.
+
+## Implemented source in this branch
+
+### Flutterwave donations
+
+- api/flutterwave-donation-checkout.js verifies the Supabase user if a bearer token is supplied, derives the member's linked church from the trusted profile, and otherwise validates the selected approved receiving church for guest giving.
+- The server reserves a payment attempt through create_gateway_payment_attempt before returning checkout details. The amount, currency, merchant reference and payer email are hashed on the server for Flutterwave's payload checksum.
+- giving.html opens Flutterwave Inline checkout in the page and submits the callback transaction ID to api/flutterwave-verify.js. The browser callback never marks a transaction paid.
+- api/flutterwave-webhook.js checks the configured verif-hash and re-queries Flutterwave using its server-side secret before changing any payment state.
+- The verification library compares transaction ID, merchant reference, exact amount and currency. It preserves pending states, records terminal failures, and routes donation accounting capture through the payment-gateway accounting RPC.
+
+### Flutterwave platform subscriptions
+
+- subscription.html provides a Church Admin subscription and billing screen, including current status, trial/period end dates, monthly or annual billing, invoice preview and embedded Flutterwave checkout.
+- api/flutterwave-subscription-checkout.js requires an active, unblocked Church Admin and uses platform-level credentials. It does not use a church's donation credentials.
+- The invoice is produced by create_my_subscription_invoice. The migration reuses an outstanding invoice rather than duplicating it, calculates the authoritative member count and pricing from the database, and applies the existing 20% annual discount.
+- Subscription completion updates the platform-side church_payments, invoice and subscription records only after Flutterwave transaction verification. Donation and subscription references/purposes remain separate.
+- The Church Admin can request an invoice while the trial or current paid period is still active; the next billing period is calculated from the existing period end, not from an arbitrary browser date.
+
+### Pesapal embedded donation checkout
+
+- api/pesapal-checkout.js continues to create and reserve Pesapal orders through the existing idempotent flow.
+- The order request now sets redirect_mode to PARENT_WINDOW, as documented by Pesapal for iframe checkout.
+- giving.html loads the validated Pesapal redirect URL in a BelieversMeet-branded iframe modal. Closing the modal does not mark the transaction failed or clear the stored payment attempt; the donor is directed to check the same payment reference.
+- Pesapal callback and IPN processing still call the server-side transaction-status verification path. A callback URL alone is never treated as proof of payment.
+- Existing Pesapal pending-response handling, bounded requests, donation idempotency, ticket-payment separation and accounting capture must remain unchanged.
+
+### Church giving QR
+
+The Church Dashboard can generate and download:
+- A reusable church giving QR that opens the public giving page for that church.
+- A prefilled giving QR with a fixed amount, currency and giving category for an offering/campaign.
+
+The QR encodes a BelieversMeet URL; it does not contain a payment secret, mark a transaction paid, or bypass checkout. The donor reviews the details, chooses an available provider and completes the normal verified checkout.
+
+**Important distinction:** this is a BelieversMeet checkout QR, not yet an MCash wallet-native transaction QR. Flutterwave's published regional payment-method matrix lists Uganda's options as card and Uganda mobile money; its QR channel is listed for Nigeria's NQR route, not Uganda. Native in-app QR payments must only be exposed where the provider confirms they are enabled for the merchant's Ugandan account.
+
+## MCashPay integration gate
+
+MCashPay is the planned second gateway, but it is deliberately **not selectable and not allowed to settle a payment yet**.
+
+The public MCashPay site currently advertises MTN/Airtel mobile money, QR payments, a REST API and no setup fee. Its FAQ advertises transaction pricing of 2.5% for mobile money, 1.5% for bank transfers and 1% for wallet payments. The public sample only shows a request to POST https://pay.mcash.ug/v1/payments with an API key and amount/currency/payment-method/phone/reference fields.
+
+The publicly accessible information inspected for this review does not provide the full response schema, authoritative status-verification endpoint, webhook signing/verification contract, sandbox base URL, retry/idempotency rules or QR payload/expiry semantics. The linked developer portal (docs.mcashpay.com) could not be retrieved during this review. Those details are required before implementing a safe settlement path. We must not infer a verification URL or trust a browser redirect as proof of payment.
+
+Until MCashPay supplies its current merchant API package and sandbox credentials:
+- Its option remains hidden from donor checkout.
+- No payment attempt can be reserved as an MCashPay transaction by the current reservation RPC.
+- The database's future-provider allowance is not an activation switch.
+- Do not store merchant keys, request money, accept callback-only success, or create a live settlement record for MCashPay.
+
+Required vendor hand-off: current API specification/OpenAPI or Postman collection; sandbox API base URL and credentials; sample create-payment and status-verification responses; webhook callback examples and signature rules; idempotency and duplicate-notification semantics; QR generation and expiry rules; supported collection/settlement currencies; merchant settlement and reversal/refund rules; confirmation of the contracting legal entity and applicable Bank of Uganda authorisation.
+
+## Security and environment configuration
+
+The candidate uses these server-side environment variables:
+- PAYMENT_CREDENTIALS_ENCRYPTION_KEY: exactly 32 bytes, encoded as 64 hex characters or base64url. Used for AES-256-GCM encryption of church gateway secrets.
+- FLUTTERWAVE_PLATFORM_PUBLIC_KEY
+- FLUTTERWAVE_PLATFORM_SECRET_KEY
+- FLUTTERWAVE_PLATFORM_WEBHOOK_SECRET
+
+Preview/Staging must use Flutterwave test keys only. Production credentials are neither requested nor configured by this work. Platform subscription credentials are distinct from per-church donation credentials. Secret keys and webhook secrets are never returned to the browser.
+
+Each church that uses Flutterwave must configure its own test merchant credentials through the authenticated Church Admin payment settings screen. The webhook endpoint must be registered in the relevant Flutterwave sandbox merchant account. For a Preview deployment, the callback/webhook URLs must use that exact Preview origin.
+
+## Required acceptance before Staging rollout
+
+1. Run the complete repository Node regression suite and the new tests/multigateway-payment-qr.static.test.cjs.
+2. Apply both candidate migrations to a disposable PostgreSQL 17 database and verify table RLS/grants, function ACLs, duplicate request behavior, subscription invoice reuse, period dates and provider-specific payment ledger constraints.
+3. Reconcile candidate migration definitions against live BelieversMeet-Staging columns, constraints, trigger behavior and accounting RPC contracts. Do not apply either migration if the source is not an exact additive match for the Staging schema.
+4. Configure Preview-only test credentials and the Flutterwave sandbox webhook.
+5. Browser-test signed-in members, guest donors, Church Admins, pending/failed/successful checkout, duplicate callbacks, mismatched amount/currency/reference, webhook retries, iframe close/return, QR scanning on a second device, monthly/annual invoice creation and renewal while a trial or paid period is still active.
+6. Confirm church donations post to the receiving church's transactions and giving history; subscriptions post to the platform's church-payment/invoice records. Test that these streams never cross.
+7. Complete MCashPay sandbox integration and independent verification tests before enabling it in donor checkout.
+8. Obtain explicit Staging rollout approval before applying the migrations to the shared Staging database. Production remains out of scope.
+
+## Known implementation gaps
+
+- MCashPay is not yet a live provider adapter; its complete verification/webhook contract is outstanding.
+- The current QR implementation opens a prefilled BelieversMeet Giving page. It is not yet a direct MCash/Flutterwave scan-to-pay request.
+- Platform subscription checkout currently has Flutterwave as the new embedded path; no new Pesapal subscription order flow has been added.
+- Flutterwave and Pesapal browser sandbox flows have not yet been accepted end-to-end. Static source tests do not replace merchant-account tests or browser acceptance.
+- The two candidate SQL migrations remain unapplied. The code must not be treated as Staging-deployed or Production-ready.
+
+## Provider references reviewed
+
+- MCashPay FAQ: https://pay.mcash.ug/faqs
+- MCashPay public API sample: https://pay.mcash.ug/
+- Flutterwave Uganda pricing: https://www.flutterwave.com/ug/pricing
+- Flutterwave Uganda payment channels: https://flutterwave.com/ug/support/payment-methods/payment-channels
+- Flutterwave Inline documentation: https://developer.flutterwave.com/docs/collections-inflow/inline
+- Flutterwave checksum documentation: https://developer.flutterwave.com/docs/checksum
+- Pesapal API 3.0 SubmitOrderRequest: https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/submitorderrequest
