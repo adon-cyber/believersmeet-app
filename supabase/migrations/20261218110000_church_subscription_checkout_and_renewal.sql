@@ -1098,6 +1098,9 @@ BEGIN
 
     SELECT p.church_id INTO v_church_id
       FROM public.profiles p
+      JOIN public.churches c
+        ON c.id = p.church_id
+       AND c.status = 'approved'
      WHERE p.id = v_user_id
        AND p.role = 'church_admin'
        AND p.status = 'active'
