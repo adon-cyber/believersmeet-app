@@ -43,3 +43,14 @@ This isolated Preview candidate combines the exact reviewed sources for:
 - The public How It Works guide now includes instructions for Attendance schedules, QR check-in, anonymous visitor counts, consent-based Visitors & Follow-Up, offline first-time manual attendance and server-confirmed reconnection, and assignment-scoped Pastoral Care.
 - Upcoming and Recent Attendance sessions are separated into compact, independently collapsible dropdowns with counts. Both start collapsed; Upcoming is oldest-to-newest and Recent is newest-to-oldest. Selecting a session expands its section. Existing session actions and role checks remain in place.
 - Static acceptance added for feature guidance and session dropdown behavior. Final Preview build and CI checks are the next source-level gates; browser/mobile visual acceptance still needs human testing.
+
+
+## 18 December 2026 — Super Admin profile verification workflow
+
+- Added a Super Admin-only verification workflow to Platform User Directory. Super Admins can review eligibility, choose an approved verification method, provide a written reason and verify or revoke a profile. The UI clearly separates email confirmation from profile verification.
+- Backend migration candidate: `supabase/migrations/20261218130000_super_admin_profile_verification_workflow.sql`. It includes an allowlist-checked list/update RPC, private audit records and a transaction-scoped trigger guard so direct profile updates cannot bypass the audited RPC.
+- The workflow rejects self-verification, platform-admin targets, unconfirmed emails, unapproved/unlinked churches, inactive or blocked accounts. It does not change roles or unblock accounts. No existing Staging accounts have been automatically verified.
+- Until the separately approved Staging migration is applied, Super Admin's user directory remains usable and shows “Setup pending”; no Verify button is offered.
+- Visitors & Follow-Up explains and disables assignment when the church has no eligible active, verified follow-up worker.
+- Exact-head isolated PostgreSQL 17 security/audit contract, UI static checks and full repository regression passed, as did the integrated P1/P2/OTP workflows and JavaScript syntax on source commit `c76c479f6321a73b80a215bf407c4d05449e5772`. The dedicated Preview was READY.
+- Staging rollout of migration `20261218130000` remains pending explicit approval. Production and the general Preview alias are unchanged.
