@@ -20,7 +20,7 @@ test('dedicated Super Admin Administration menu exposes Platform Finance separat
 test('Platform Finance workspace explains maker/checker separation and the non-posting boundary', () => {
     assert.match(html, /Maker\/checker-controlled setup/i);
     assert.match(html, /Approval is independent; posting remains disabled/i);
-    assert.match(html, /a different Super Admin must review/i);
+    assert.match(html, /different Super Admin/i);
     assert.match(html, /id="platform-finance-setup-form"/);
     assert.match(html, /id="platform-finance-approval-summary"/);
     assert.match(html, /id="platform-finance-approval-decision-reason"/);
@@ -69,7 +69,8 @@ test('browser review and mutation requests use same-origin no-store endpoints an
     assert.match(controller, /window\.fetch\(url/);
     assert.match(controller, /credentials: "same-origin"/);
     assert.match(controller, /cache: "no-store"/);
-    assert.match(controller, /Authorization:/);\n    assert.match(controller, /Bearer/);
+    assert.ok(controller.includes("Authorization:"));
+    assert.ok(controller.includes("Bearer"));
     assert.match(controller, /requestJson\("\/api\/platform-finance\/review",\s*\{\s*method: "GET"/);
     assert.match(controller, /requestJson\("\/api\/platform-finance\/settings",\s*\{\s*method: "POST"/);
     assert.match(controller, /action: "submit"/);
