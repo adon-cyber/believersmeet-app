@@ -224,7 +224,6 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 DO $admin_checkout$
@@ -525,7 +524,6 @@ ROLLBACK;
 
 -- Ordinary members cannot start a subscription checkout.
 BEGIN;
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 DO $non_admin$
