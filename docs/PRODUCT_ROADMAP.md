@@ -276,6 +276,8 @@ Extend the existing Counselling, Prayer Wall and Volunteer capabilities rather t
 
 **W2.1 retention governance status (18 December 2026):** The follow-on design separates case narratives, assessments, consent evidence, identity links, assignments, lifecycle audit, case index, retention-operation audit and staff-appointment audit. Every class requires a church/controller-approved, versioned schedule with no default duration; each case snapshots the active policy. Retention starts only from an authorised terminal closure event, not from submission age or inactivity. A trusted service-role purge worker, class-scoped holds, dependency-order checks and a fresh scheduler heartbeat are required before intake can be enabled. This is design-only on the dependent retention-governance Draft PR; no migration, scheduler, duration or shared database change has been created.
 
+**W2.1 retention engine candidate (18 December 2026):** A follow-on migration candidate now implements seven per-case class policies and snapshots, class-scoped holds, trusted scheduler state, aggregate purge audit and a bounded service-role worker. The exact-head PostgreSQL 17 runtime proves open cases are excluded, legal holds block their class, the worker processes dependent classes before the case index and audit aggregates retain no case ID. The 519-test repository suite, static checks and W1/W2/W2.1 runtime pass on the latest candidate head. The migration is not applied to shared Staging or Production. No durations are seeded, no cron is installed, no policy-adoption UI/RPC is present and intake remains disabled.
+
 #### Children and family ministry
 - Household/family relationships and guardian contacts.
 - Children's ministry and Sunday-school class rosters.
