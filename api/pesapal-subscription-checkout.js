@@ -54,8 +54,6 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: 'Choose monthly or annual billing.' });
         }
 
-        const credentials = getPlatformPesapalCredentials();
-        const platformToken = await getPlatformPesapalToken(credentials);
         admin = getSupabaseAdmin();
         const { data: authData, error: authError } = await admin.auth.getUser(token);
         if (authError || !authData?.user) {
@@ -72,6 +70,11 @@ export default async function handler(req, res) {
             String(profile.status || '').toLowerCase() !== 'active' || profile.is_blocked === true) {
             return res.status(403).json({ success: false, error: 'An active Church Admin is required to subscribe.' });
         }
+
+        // Load and authenticate with the platform merchant only after the
+        // caller has been authenticated and authorized as a Church Admin.
+        const credentials = getPlatformPesapalCredentials();
+        const platformToken = await getPlatformPesapalToken(credentials);
 
         const payerEmail = String(profile.email || authData.user.email || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
