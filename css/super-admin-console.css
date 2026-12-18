@@ -643,3 +643,55 @@ body.bm-super-admin-console #super-admin-platform-finance-section {
     .bm-platform-finance-review-check { flex-direction: column; }
     .bm-platform-finance-review-check .bm-platform-finance-chip { align-self: flex-start; }
 }
+
+
+/* Maker/checker setup controls: compact, keyboard-visible and mobile safe. */
+.bm-platform-finance-setup-form :is(input,select,textarea),
+#platform-finance-approval-decision-reason {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 11px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.bm-platform-finance-setup-form :is(input,select,textarea):focus,
+#platform-finance-approval-decision-reason:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(99,102,241,.14);
+}
+
+.bm-platform-finance-setup-form :is(input,select,textarea):disabled,
+#platform-finance-approval-decision-reason:disabled {
+    cursor: not-allowed;
+    color: #64748b;
+    background: #f1f5f9;
+}
+
+#platform-finance-approval-summary {
+    overflow-wrap: anywhere;
+}
+
+#platform-finance-approval-summary p + p {
+    margin-top: 7px;
+}
+
+#platform-finance-setup-form-status[data-state="success"],
+#platform-finance-approval-status[data-state="success"] { color: #15803d; }
+
+#platform-finance-setup-form-status[data-state="warning"],
+#platform-finance-approval-status[data-state="warning"] { color: #92400e; }
+
+#platform-finance-setup-form-status[data-state="error"],
+#platform-finance-approval-status[data-state="error"] { color: #b91c1c; }
+
+@media (max-width: 720px) {
+    #platform-finance-approval-summary { font-size: .82rem; }
+    #platform-finance-approval-approve,
+    #platform-finance-approval-reject,
+    #platform-finance-setup-submit { width: 100%; }
+}
