@@ -61,8 +61,10 @@ test('security-definer scope checks pin search_path and derive membership from c
     }
 
     assert.match(candidate, /v_profile_church_id IS DISTINCT FROM NEW\.church_id/);
-    assert.match(candidate, /p\.status IS DISTINCT FROM 'active'/);
-    assert.match(candidate, /COALESCE\(p\.is_blocked, false\)/);
+    assert.match(candidate, /v_profile_status IS DISTINCT FROM 'active'/);
+    assert.match(candidate, /p\.status = 'active'/);
+    assert.match(candidate, /v_profile_blocked IS TRUE/);
+    assert.match(candidate, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
     assert.match(candidate, /v_church_status IS DISTINCT FROM 'approved'/);
     assert.match(candidate, /An assignment target is immutable; create a new assignment record/);
     assert.match(candidate, /Assignee must be active, unblocked and belong to the case church/);
