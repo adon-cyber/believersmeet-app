@@ -243,6 +243,7 @@ Until these decisions are approved, W1 may implement only schema/runtime tests i
 ## 11. Source references
 
 - `docs/BENEVOLENCE_AND_BELIEVERSMEET_AI_ARCHITECTURE.md` — architecture contract and read-only Staging source inventory, 18 December 2026.
+- `docs/BENEVOLENCE_W2_POLICY_PROPOSAL.md` — proposed operating-policy defaults for W2; product-owner and church/controller approval is still required.
 - PR #48, `docs/P2_PASTORAL_CARE_FAMILY_SAFEGUARDING_DESIGN.md` — Pastoral Care candidate boundary and separate P2C welfare/Accounting requirements. It remains separate and unmerged.
 - PR #36, `docs/accounting-permissions-acceptance-audit-20261214.md` — six-role Accounting model, maker-checker and journal/budget/reconciliation controls.
 - PR #58 — product roadmap, How It Works and Terms of Use updates; documentation-only Draft.
