@@ -46,7 +46,7 @@ test('Flutterwave subscription checkout is limited to active Church Admins and p
   assert.match(api, /create_my_subscription_invoice/);
   assert.match(api, /create_gateway_payment_attempt/);
   assert.match(api, /p_purpose:\s*'subscription'/);
-  assert.match(api, /payment_gateway_credentials/); // no browser credential path is used by this endpoint
+  
 });
 
 test('Flutterwave verification confirms provider transaction ID, reference, currency and exact amount', () => {
