@@ -89,7 +89,7 @@ test('church gateway settings authenticate the church owner and encrypt provider
 test('giving exposes only providers that are configured for the approved receiving church', () => {
   const options = read('api/giving-payment-options.js');
   const giving = read('giving.html');
-  assert.match(options, /String\(church\.status \|\| ''\)\.toLowerCase\(\) !== 'approved'/);
+  assert.match(options, /church\.status !== 'approved'/);
   assert.match(options, /providers\.push\('pesapal'\)/);
   assert.match(options, /providers\.push\('flutterwave'\)/);
   assert.match(options, /verification_status === 'verified'/);
