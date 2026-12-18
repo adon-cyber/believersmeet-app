@@ -71,7 +71,7 @@ BEGIN
         RAISE EXCEPTION 'Access projection did not keep intake disabled before church settings exist';
     END IF;
     BEGIN
-        PERFORM * FROM public.benevolence_submit_request('food_household', 'Synthetic request only.', 'test-v1');
+        PERFORM * FROM public.benevolence_submit_request('food_household', 'Synthetic request only.', 'test-v1', true);
         RAISE EXCEPTION 'Expected intake to fail closed when settings are absent';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
@@ -99,7 +99,7 @@ INSERT INTO private.benevolence_church_settings (
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 SELECT case_id AS member_case_id
-FROM public.benevolence_submit_request('food_household', 'Synthetic member request.', 'test-v1')
+FROM public.benevolence_submit_request('food_household', 'Synthetic member request.', 'test-v1', true)
 \gset
 SELECT pg_catalog.set_config('test.member_case_id', :'member_case_id', true);
 
@@ -124,13 +124,19 @@ BEGIN
     END IF;
 
     BEGIN
-        PERFORM * FROM public.benevolence_submit_request('free_text_other', 'Not an approved category.', 'test-v1');
+        PERFORM * FROM public.benevolence_submit_request('free_text_other', 'Not an approved category.', 'test-v1', true);
         RAISE EXCEPTION 'Expected unsupported category to be rejected';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
 
     BEGIN
-        PERFORM * FROM public.benevolence_submit_request('transport', 'Synthetic request.', 'wrong-version');
+        PERFORM * FROM public.benevolence_submit_request('transport', 'No consent supplied.', 'test-v1', false);
+        RAISE EXCEPTION 'Expected missing affirmative consent to be rejected';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+
+    BEGIN
+        PERFORM * FROM public.benevolence_submit_request('transport', 'Synthetic request.', 'wrong-version', true);
         RAISE EXCEPTION 'Expected stale notice version to be rejected';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
@@ -147,7 +153,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-0
 DO $stale_heartbeat$
 BEGIN
     BEGIN
-        PERFORM * FROM public.benevolence_submit_request('transport', NULL, 'test-v1');
+        PERFORM * FROM public.benevolence_submit_request('transport', NULL, 'test-v1', true);
         RAISE EXCEPTION 'Expected stale retention heartbeat to block intake';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;

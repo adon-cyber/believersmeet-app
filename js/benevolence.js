@@ -385,7 +385,8 @@
                 await rpc('benevolence_submit_request', {
                     p_category_code: category,
                     p_request_summary: summary || null,
-                    p_notice_version: state.access.notice_version
+                    p_notice_version: state.access.notice_version,
+                    p_consent_accepted: true
                 });
                 byId('request-form').reset();
                 setStatus('request-form-status', 'Your request was submitted.', 'success');

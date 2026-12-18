@@ -66,6 +66,7 @@ test('Benevolence dynamic content is rendered with DOM text APIs and role panels
     assert.match(script, /p_assessor_profile_id: select\.value/);
     assert.match(script, /p_case_id: current\.case_id/);
     assert.match(script, /state\.access\.notice_version/);
+    assert.match(script, /p_consent_accepted: true/);
     assert.match(script, /function clearAssessorCase/);
     assert.match(script, /refreshAccessOnFocus/);
     assert.match(script, /document\.visibilityState === 'visible'/);

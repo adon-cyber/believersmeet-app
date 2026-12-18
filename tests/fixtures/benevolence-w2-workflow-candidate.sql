@@ -565,7 +565,8 @@ $function$;
 CREATE FUNCTION public.benevolence_submit_request(
     p_category_code text,
     p_request_summary text,
-    p_notice_version text
+    p_notice_version text,
+    p_consent_accepted boolean
 )
 RETURNS TABLE(case_id uuid, category_code text, submitted_at timestamptz)
 LANGUAGE plpgsql
@@ -635,6 +636,11 @@ BEGIN
 
     IF p_notice_version IS NULL OR p_notice_version <> v_settings.notice_version THEN
         RAISE EXCEPTION 'The current Benevolence notice must be reviewed before submitting'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF p_consent_accepted IS NOT TRUE THEN
+        RAISE EXCEPTION 'Affirmative acceptance of the current Benevolence notice is required'
             USING ERRCODE = '22023';
     END IF;
 
@@ -1418,7 +1424,7 @@ ALTER FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) OWNE
 ALTER FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_assessor_list_my_assignments() OWNER TO postgres;
 ALTER FUNCTION public.benevolence_coordinator_list_assessors() OWNER TO postgres;
-ALTER FUNCTION public.benevolence_submit_request(text, text, text) OWNER TO postgres;
+ALTER FUNCTION public.benevolence_submit_request(text, text, text, boolean) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_get_my_requests() OWNER TO postgres;
 ALTER FUNCTION public.benevolence_coordinator_list_queue(integer) OWNER TO postgres;
 ALTER FUNCTION public.benevolence_coordinator_assign_assessor(uuid, uuid, text) OWNER TO postgres;
@@ -1434,7 +1440,7 @@ REVOKE ALL ON FUNCTION public.benevolence_admin_list_appointments() FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_list_assessors() FROM PUBLIC, anon, service_role;
-REVOKE ALL ON FUNCTION public.benevolence_submit_request(text, text, text) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION public.benevolence_submit_request(text, text, text, boolean) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_get_my_requests() FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_list_queue(integer) FROM PUBLIC, anon, service_role;
 REVOKE ALL ON FUNCTION public.benevolence_coordinator_assign_assessor(uuid, uuid, text) FROM PUBLIC, anon, service_role;
@@ -1451,7 +1457,7 @@ GRANT EXECUTE ON FUNCTION public.benevolence_admin_list_appointments() TO authen
 GRANT EXECUTE ON FUNCTION public.benevolence_admin_grant_appointment(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_admin_revoke_appointment(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_list_assessors() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.benevolence_submit_request(text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.benevolence_submit_request(text, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_get_my_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_list_queue(integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.benevolence_coordinator_assign_assessor(uuid, uuid, text) TO authenticated;

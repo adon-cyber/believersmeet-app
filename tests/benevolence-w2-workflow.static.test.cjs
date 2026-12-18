@@ -67,6 +67,9 @@ test('member intake derives its member/church identity and validates category an
     assert.match(candidate, /v_actor_id uuid := auth\.uid\(\)/i);
     assert.match(candidate, /SELECT p\.church_id INTO v_church_id/i);
     assert.match(candidate, /p_notice_version <> v_settings\.notice_version/i);
+    assert.match(candidate, /p_consent_accepted boolean/i);
+    assert.match(candidate, /p_consent_accepted IS NOT TRUE/i);
+    assert.match(runtime, /Expected missing affirmative consent to be rejected/i);
     for (const code of [
         'food_household',
         'emergency_practical',
