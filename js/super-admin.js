@@ -755,7 +755,7 @@ async function loadAllUsersAndChurches() {
     const totalChurches = document.getElementById('stat-total-churches');
 
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">Loading platform records securely…</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500 italic">Loading platform records securely…</td></tr>`;
     }
 
     try {
@@ -780,9 +780,7 @@ async function loadAllUsersAndChurches() {
         }
 
         const { data: profiles, error: profilesError } = await window.sbClient
-            .from('profiles')
-            .select('id,church_id,role,email,full_name')
-            .order('full_name', { ascending: true });
+            .rpc('super_admin_list_profile_verification_users');
 
         if (profilesError) throw profilesError;
 
@@ -818,9 +816,17 @@ function renderUsersTable(users) {
     if (!tbody) return;
 
     if (!users || users.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 italic">No user profiles found in database.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500 italic">No user profiles found in database.</td></tr>`;
         return;
     }
+
+    const verificationMethods = [
+        ['in_person_identity_check', 'In-person identity check'],
+        ['official_id_sighted', 'Official ID sighted (do not store its number)'],
+        ['church_leadership_confirmation', 'Confirmed by church leadership'],
+        ['phone_identity_check', 'Phone identity check']
+    ];
+    const verificationLabels = Object.fromEntries(verificationMethods);
 
     tbody.innerHTML = users.map(user => {
         const churchData = user.church_id && allChurchesMap[user.church_id] ? allChurchesMap[user.church_id] : null;
@@ -871,6 +877,40 @@ function renderUsersTable(users) {
                     <option value="church_admin" ${currentRole === 'church_admin' ? 'selected' : ''}>Church Admin</option>
                 </select>
                 <button id="role-update-btn-${escapeHTML(user.id)}" type="button" disabled onclick="updateUserRole('${escapeHTML(user.id)}')" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs px-3 py-2 rounded-lg font-semibold shadow transition">Update</button>`;
+
+        const verificationMethod = String(user.verification_type || 'none');
+        const isVerified = user.is_verified === true;
+        const verificationTypeLabel = verificationLabels[verificationMethod] || verificationMethod;
+        const verificationProtected = isProtectedAccount ||
+            user.verification_block_reason === 'Platform administrator accounts are protected.';
+        let verificationControls = '';
+        if (verificationProtected) {
+            verificationControls = `<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600"><i class="fas fa-lock" aria-hidden="true"></i> Protected account</span>`;
+        } else if (isVerified) {
+            verificationControls = `
+                <div class="space-y-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"><i class="fas fa-check-circle" aria-hidden="true"></i> Verified</span>
+                    <p class="text-[10px] leading-4 text-slate-500">${escapeHTML(verificationTypeLabel)}</p>
+                    <input id="verification-reason-${escapeHTML(user.id)}" type="text" minlength="10" maxlength="500" placeholder="Reason to revoke (10–500 chars)" aria-label="Reason to revoke verification for ${escapeHTML(user.full_name || user.email || 'profile')}" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                    <button id="verification-action-${escapeHTML(user.id)}" type="button" onclick="updateUserProfileVerification('${escapeHTML(user.id)}', false)" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100">Revoke verification</button>
+                </div>`;
+        } else if (user.eligible_for_verification === true) {
+            verificationControls = `
+                <div class="space-y-2">
+                    <span class="inline-flex rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">Not verified</span>
+                    <select id="verification-type-${escapeHTML(user.id)}" aria-label="Verification method for ${escapeHTML(user.full_name || user.email || 'profile')}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs">
+                        ${verificationMethods.map(([value, label]) => `<option value="${value}">${escapeHTML(label)}</option>`).join('')}
+                    </select>
+                    <input id="verification-reason-${escapeHTML(user.id)}" type="text" minlength="10" maxlength="500" required placeholder="Reason for verification (10–500 chars)" aria-label="Verification reason for ${escapeHTML(user.full_name || user.email || 'profile')}" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                    <p class="text-[10px] leading-4 text-slate-500">Do not enter ID numbers, passwords or sensitive personal details.</p>
+                    <button id="verification-action-${escapeHTML(user.id)}" type="button" onclick="updateUserProfileVerification('${escapeHTML(user.id)}', true)" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Verify profile</button>
+                </div>`;
+        } else {
+            verificationControls = `
+                <span class="inline-flex rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">Not verified</span>
+                <p class="mt-1 max-w-[240px] whitespace-normal text-[10px] leading-4 text-slate-500">${escapeHTML(user.verification_block_reason || 'This profile is not eligible for verification.')}</p>`;
+        }
+
         const deletionState = `<button type="button" disabled aria-label="Account deletion unavailable" title="Account deletion is disabled until a secure Auth-user deletion workflow with audit logging is implemented" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed"><i class="fas fa-lock" aria-hidden="true"></i><span>Unavailable</span></button>`;
 
         return `
@@ -894,6 +934,9 @@ function renderUsersTable(users) {
                 <td class="px-6 py-4 whitespace-nowrap">
                     <span class="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${roleBadgeColor}">${escapeHTML(user.role || 'user')}</span>
                 </td>
+                <td class="px-6 py-4 min-w-[260px]">
+                    ${verificationControls}
+                </td>
                 <td class="px-6 py-4 text-right text-sm font-medium">
                     <div class="flex flex-wrap items-center justify-end gap-2">
                         ${roleControls}
@@ -903,6 +946,57 @@ function renderUsersTable(users) {
             </tr>
         `;
     }).join('');
+}
+
+
+async function updateUserProfileVerification(profileId, shouldVerify) {
+    const methodInput = document.getElementById(`verification-type-${profileId}`);
+    const reasonInput = document.getElementById(`verification-reason-${profileId}`);
+    const actionButton = document.getElementById(`verification-action-${profileId}`);
+    const method = shouldVerify ? String(methodInput?.value || '') : 'none';
+    const reason = String(reasonInput?.value || '').trim();
+
+    if (!profileId || !reasonInput || !actionButton) {
+        showNotification('The verification controls could not be found. Refresh the user directory and try again.', 'error');
+        return;
+    }
+    if (reason.length < 10 || reason.length > 500) {
+        showNotification('Enter a reason between 10 and 500 characters. Do not include ID numbers, passwords or sensitive personal details.', 'error');
+        reasonInput.focus();
+        return;
+    }
+    if (shouldVerify && !method) {
+        showNotification('Choose how the person’s identity was checked.', 'error');
+        methodInput?.focus();
+        return;
+    }
+
+    const action = shouldVerify ? 'verify this profile' : 'revoke this profile verification';
+    if (!window.confirm(`Are you sure you want to ${action}? The decision and reason will be recorded in the private audit log.`)) {
+        return;
+    }
+
+    actionButton.disabled = true;
+    actionButton.textContent = shouldVerify ? 'Verifying…' : 'Revoking…';
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_set_profile_verification',
+            {
+                p_target_profile_id: profileId,
+                p_is_verified: shouldVerify,
+                p_verification_type: method,
+                p_reason: reason
+            }
+        );
+        if (error) throw error;
+        showNotification(data?.message || (shouldVerify ? 'Profile verification saved.' : 'Profile verification revoked.'), 'success');
+        await loadAllUsersAndChurches();
+    } catch (error) {
+        console.error('Super Admin profile verification failed:', error);
+        showNotification(error?.message || 'Profile verification could not be saved.', 'error');
+        actionButton.disabled = false;
+        actionButton.textContent = shouldVerify ? 'Verify profile' : 'Revoke verification';
+    }
 }
 
 async function extendChurchTrial(churchId) {
