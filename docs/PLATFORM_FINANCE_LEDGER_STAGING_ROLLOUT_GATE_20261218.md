@@ -139,4 +139,12 @@ Production stays out of scope throughout this work.
 
 The fourth migration adds `public.platform_finance_get_setup_review()` and `GET /api/platform-finance/review`. The RPC independently checks `auth.uid()` and `public.is_super_admin()`, returns a one-statement summary of setup configuration and operational counts, and exposes at most ten setup audit metadata rows without raw before/after snapshots. It grants EXECUTE only to `authenticated` and does not grant direct access to private finance tables.
 
-This feature is a review surface only. It cannot approve setup, mark setup ready, write approval metadata or enable posting. Its PostgreSQL 17 runtime/static/API checks are wired into the branch workflow; exact-head validation is pending. No Staging application is authorized by this addition. Production remains excluded.
+This feature is a review surface only. It cannot approve setup, mark setup ready, write approval metadata or enable posting. Its exact-head PostgreSQL 17 and full repository regression checks have passed:
+
+The exact setup-review implementation/test head `fb16069492ed4f0085005f245500dd5f31fc4be2` passed all CI checks:
+
+- PostgreSQL 17 PR workflow **#103** (run ID `50342967204`) and matching push workflow **#102** (run ID `50342955064`) — **success**. All four migrations applied in order; currency, settings and setup-review rollback-only fixtures passed; the original ledger runtime and two-session posting-concurrency fixtures passed; the finance static suite reported **41 passed, 0 failed**.
+- Full repository JavaScript/static regression workflow **#1665** (run ID `50342967400`) — **success**, `node --test tests/*.test.cjs` reported **443 passed, 0 failed, 0 skipped**.
+- The PostgreSQL work ran only on disposable PostgreSQL 17. Shared Staging and Production were not changed. No exact-head Vercel Preview deployment or browser acceptance is claimed.
+
+No Staging application is authorized by this addition. Production remains excluded.
