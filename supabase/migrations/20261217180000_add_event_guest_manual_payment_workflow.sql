@@ -346,7 +346,7 @@ BEGIN
      WHERE t.id = p_transaction_id
      FOR UPDATE;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'The Pesapal transaction was not found.' USING ERRCODE = 'P0002';
+        RAISE EXCEPTION 'The event-ticket payment transaction was not found.' USING ERRCODE = 'P0002';
     END IF;
 
     v_source_type := CASE WHEN pg_catalog.lower(COALESCE(v_tx.payment_method,''))='pesapal'
@@ -1505,7 +1505,7 @@ BEGIN
            OR (v_ticket.event_host_church_id IS NOT NULL
                AND v_ticket.event_host_church_id IS DISTINCT FROM v_order.church_id)
            OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$' THEN
-            RAISE EXCEPTION 'This paid ticket is not linked to a matching completed Pesapal payment and issued ticket.'
+            RAISE EXCEPTION 'This paid ticket is not linked to a matching verified completed payment and issued ticket.'
                 USING ERRCODE = '23514';
         END IF;
 
@@ -2090,10 +2090,15 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object(
       'event_id',p_event_id,
       'free_coupons',(SELECT pg_catalog.jsonb_build_object(
-          'issued',pg_catalog.count(*),'redeemed',pg_catalog.count(*) FILTER(WHERE c.id IS NOT NULL),
-          'unused',pg_catalog.count(*) FILTER(WHERE c.id IS NULL),'financial_value',0)
+          'issued',pg_catalog.count(*),
+          'redeemed',pg_catalog.count(*) FILTER(WHERE EXISTS(
+              SELECT 1 FROM private.event_checkins c
+               WHERE c.event_registration_id=r.id AND c.event_id=p_event_id AND c.admission_type='free_coupon')),
+          'unused',pg_catalog.count(*) FILTER(WHERE NOT EXISTS(
+              SELECT 1 FROM private.event_checkins c
+               WHERE c.event_registration_id=r.id AND c.event_id=p_event_id AND c.admission_type='free_coupon')),
+          'financial_value',0)
         FROM public.event_registrations r
-        LEFT JOIN private.event_checkins c ON c.event_registration_id=r.id AND c.admission_type='free_coupon'
         WHERE r.event_id=p_event_id AND r.is_free IS TRUE AND NULLIF(pg_catalog.btrim(r.coupon_number),'') IS NOT NULL),
       'paid_orders',(SELECT pg_catalog.jsonb_build_object(
           'total',pg_catalog.count(*),
@@ -2101,6 +2106,8 @@ BEGIN
           'guest',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NULL),
           'pending',pg_catalog.count(*) FILTER(WHERE o.payment_status='PENDING'),
           'completed',pg_catalog.count(*) FILTER(WHERE o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
+          'completed_member',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NOT NULL AND o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
+          'completed_guest',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NULL AND o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
           'failed',pg_catalog.count(*) FILTER(WHERE o.payment_status='FAILED'),
           'not_issued',pg_catalog.count(*) FILTER(WHERE o.ticket_status<>'ISSUED'))
         FROM public.event_ticket_orders o WHERE o.event_id=p_event_id),
