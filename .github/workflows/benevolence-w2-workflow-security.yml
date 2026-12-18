@@ -6,11 +6,13 @@ on:
       - 'work/benevolence-w2-release-line-*'
       - 'work/benevolence-retention-governance-*'
       - 'work/benevolence-retention-runtime-*'
+      - 'work/benevolence-policy-adoption-design-*'
   pull_request:
     branches:
       - 'preview/full-feature-acceptance-20261218'
       - 'work/benevolence-w2-release-line-20261218'
       - 'work/benevolence-retention-governance-20261218'
+      - 'work/benevolence-retention-runtime-20261218'
   workflow_dispatch:
 
 permissions:
@@ -59,6 +61,9 @@ jobs:
 
       - name: Verify W2.1 retention governance design contract
         run: node --test tests/benevolence-w2_1-retention-governance.static.test.cjs
+
+      - name: Verify W2.2 policy adoption design contract
+        run: node --test tests/benevolence-w2_2-policy-adoption.static.test.cjs
 
       - name: Verify W2 backend privacy and non-deployment contract
         run: node --test tests/benevolence-w2-workflow.static.test.cjs
