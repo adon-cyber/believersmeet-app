@@ -209,3 +209,18 @@ The second source-review pass addressed the journal-line ownership, FX recovery,
 - No shared Supabase Staging schema or migration history was changed. Production remains untouched. The preserved zero-byte CLI scaffold backup remains untracked and excluded from the PR.
 
 The local worktree is now synchronized through the documentation tip recorded above. Retain the generated-empty backup until the committed migration and fixtures have been inspected locally and the user confirms it can be removed.
+
+
+## 10. Server-side Super Admin request guard — initial slice
+
+A reusable fail-closed guard and a read-only authorization endpoint have been added on this branch:
+
+- `lib/platform-finance-auth.js` validates the bearer token using the server Supabase Auth client, then calls the canonical `public.is_super_admin()` RPC through a request-scoped client carrying the same user's JWT.
+- The canonical database function checks the platform-admin allowlist and the active, unblocked Super Admin profile. The helper does not trust `user_id`, `role` or any authorization claim from the request body or query.
+- The service-role client is used only to validate the session and is not returned to the route handler.
+- `GET /api/platform-finance/access` provides a minimal no-store access check and returns only `{ authorized: true }` after the database authorization check succeeds. It exposes no profile, email, JWT, service key or finance data.
+- `tests/platform-finance-auth.test.cjs` covers bearer parsing, missing and invalid sessions, Auth/RPC outages, denied non-admin users, request-supplied role spoofing, and the successful user-context path.
+
+**Strict boundary:** this slice is authorization-only/read-only. It does not create, update, read or post finance ledger records. It does not set the transaction-local audit actor. Every future finance mutation must use a narrowly scoped database RPC that rechecks `public.is_super_admin()`, derives the actor from `auth.uid()`, sets `app.platform_finance_actor_user_id` with transaction-local scope, and performs the mutation in that same transaction. No generic client-supplied SQL or arbitrary payload dispatcher is permitted.
+
+The Staging rollout remains on HOLD. The guard's CI and Preview/browser acceptance must be reviewed, and transactional finance mutation RPCs plus backup/restore readiness remain separate prerequisites.
