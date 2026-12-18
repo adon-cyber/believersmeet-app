@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - 'preview/chat-profile-superadmin-integration-20261216'
+      - 'work/benevolence-w1-private-schema-20261218'
   workflow_dispatch:
 
 permissions:
@@ -44,7 +45,13 @@ jobs:
         with:
           node-version: 24
 
-      - name: Verify W2 privacy and non-deployment contract
+      - name: Check Benevolence browser script syntax
+        run: node --check js/benevolence.js
+
+      - name: Verify W2 frontend privacy and RPC contract
+        run: node --test tests/benevolence-w2-frontend.static.test.cjs
+
+      - name: Verify W2 backend privacy and non-deployment contract
         run: node --test tests/benevolence-w2-workflow.static.test.cjs
 
       - name: Run repository Node regression suite
