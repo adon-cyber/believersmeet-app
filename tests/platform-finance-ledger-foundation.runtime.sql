@@ -22,9 +22,13 @@ DECLARE
     v_journal_usd uuid;
     v_journal_stale uuid;
     v_journal_unbalanced uuid;
+    v_journal_reparent_target uuid;
     v_rate_usd_ugx uuid;
     v_rate_stale uuid;
     v_rate_revision uuid;
+    v_rate_revision_rejected uuid;
+    v_rate_initial_rejected uuid;
+    v_rate_initial_recovery uuid;
     v_count bigint;
     v_message text;
 BEGIN
@@ -292,12 +296,24 @@ BEGIN
         'UGX',1000,0,pg_catalog.repeat('a',64)
     ) RETURNING source_event_id INTO v_event_ugx;
 
+    PERFORM pg_catalog.set_config('app.platform_finance_actor_user_id', v_checker::text, true);
+
     UPDATE private.platform_finance_source_events
        SET status='verified',
            verified_at=pg_catalog.clock_timestamp(),
            verified_by=v_checker,
            verification_source='synthetic PostgreSQL 17 runtime fixture'
      WHERE source_event_id=v_event_ugx;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.platform_finance_audit_log a
+         WHERE a.entity_type='platform_finance_source_events'
+           AND a.entity_id=v_event_ugx::text
+           AND a.actor_user_id=v_checker
+           AND a.after_data ->> 'status'='verified'
+    ) THEN
+        RAISE EXCEPTION 'Platform finance audit did not preserve the explicit server actor context.';
+    END IF;
 
     INSERT INTO private.platform_finance_journals (
         journal_date,period_id,journal_type,source_event_id,
@@ -333,6 +349,24 @@ BEGIN
            submitted_by=v_maker,
            submitted_at=pg_catalog.clock_timestamp()
      WHERE journal_id=v_journal_ugx;
+
+    INSERT INTO private.platform_finance_journals (
+        journal_date,period_id,journal_type,functional_currency_code,
+        functional_currency_exponent_snapshot,description,created_by
+    ) VALUES (
+        CURRENT_DATE,v_period,'manual','UGX',0,
+        'Alternate draft journal for parent identity test',v_maker
+    ) RETURNING journal_id INTO v_journal_reparent_target;
+
+    BEGIN
+        UPDATE private.platform_finance_journal_lines
+           SET journal_id=v_journal_reparent_target
+         WHERE journal_id=v_journal_ugx AND line_number=1;
+        RAISE EXCEPTION 'Expected journal-line parent identity rejection.';
+    EXCEPTION WHEN raise_exception THEN
+        GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+        IF v_message NOT LIKE '%parent journal is immutable%' THEN RAISE; END IF;
+    END;
 
     -- Journal maker cannot approve their own journal.
     BEGIN
@@ -537,20 +571,74 @@ BEGIN
     END;
 
     UPDATE private.platform_finance_exchange_rates
-       SET status='superseded'
-     WHERE rate_id=v_rate_usd_ugx;
-
-    UPDATE private.platform_finance_exchange_rates
        SET status='submitted',
            submitted_by=v_maker,
            submitted_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_revision;
 
     UPDATE private.platform_finance_exchange_rates
+       SET status='superseded'
+     WHERE rate_id=v_rate_usd_ugx;
+
+    UPDATE private.platform_finance_exchange_rates
        SET status='approved',
            approved_by=v_checker,
            approved_at=pg_catalog.clock_timestamp()
      WHERE rate_id=v_rate_revision;
+
+    INSERT INTO private.platform_finance_exchange_rates (
+        base_currency_code,quote_currency_code,effective_date,rate_type,
+        rate_value,rate_source,source_kind,revision_no,status,created_by,
+        supersedes_rate_id,change_reason
+    ) VALUES (
+        'USD','UGX',CURRENT_DATE,'spot',3670.000000000000000000,
+        'Synthetic rejected replacement','manual',3,'draft',v_maker,
+        v_rate_revision,'Runtime replacement rejection recovery.'
+    ) RETURNING rate_id INTO v_rate_revision_rejected;
+    UPDATE private.platform_finance_exchange_rates
+       SET status='submitted',submitted_by=v_maker,submitted_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_revision_rejected;
+    UPDATE private.platform_finance_exchange_rates SET status='superseded'
+     WHERE rate_id=v_rate_revision;
+    UPDATE private.platform_finance_exchange_rates SET status='rejected'
+     WHERE rate_id=v_rate_revision_rejected;
+
+    IF NOT EXISTS (SELECT 1 FROM private.platform_finance_exchange_rates
+                    WHERE rate_id=v_rate_revision AND status='approved') THEN
+        RAISE EXCEPTION 'Rejecting a replacement FX rate did not restore its approved predecessor.';
+    END IF;
+
+    INSERT INTO private.platform_finance_exchange_rates (
+        base_currency_code,quote_currency_code,effective_date,rate_type,
+        rate_value,rate_source,source_kind,revision_no,status,created_by,change_reason
+    ) VALUES (
+        'USD','UGX',CURRENT_DATE,'average',3655.000000000000000000,
+        'Rejected initial test rate','manual',1,'draft',v_maker,'Rejected first attempt.'
+    ) RETURNING rate_id INTO v_rate_initial_rejected;
+    UPDATE private.platform_finance_exchange_rates
+       SET status='submitted',submitted_by=v_maker,submitted_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_initial_rejected;
+    UPDATE private.platform_finance_exchange_rates SET status='rejected'
+     WHERE rate_id=v_rate_initial_rejected;
+
+    INSERT INTO private.platform_finance_exchange_rates (
+        base_currency_code,quote_currency_code,effective_date,rate_type,
+        rate_value,rate_source,source_kind,revision_no,status,created_by,change_reason
+    ) VALUES (
+        'USD','UGX',CURRENT_DATE,'average',3656.000000000000000000,
+        'Recovered initial test rate','manual',2,'draft',v_maker,'Recovery after rejected first attempt.'
+    ) RETURNING rate_id INTO v_rate_initial_recovery;
+    UPDATE private.platform_finance_exchange_rates
+       SET status='submitted',submitted_by=v_maker,submitted_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_initial_recovery;
+    UPDATE private.platform_finance_exchange_rates
+       SET status='approved',approved_by=v_checker,approved_at=pg_catalog.clock_timestamp()
+     WHERE rate_id=v_rate_initial_recovery;
+
+    IF NOT EXISTS (SELECT 1 FROM private.platform_finance_exchange_rates
+                    WHERE rate_id=v_rate_initial_recovery AND status='approved') THEN
+        RAISE EXCEPTION 'A replacement for a rejected initial FX rate was not approved.';
+    END IF;
 
     -- Stale approved rate must be rejected for journal-date conversion.
     INSERT INTO private.platform_finance_exchange_rates (
@@ -581,7 +669,7 @@ BEGIN
         RAISE EXCEPTION 'Expected missing FX replacement rejection.';
     EXCEPTION WHEN raise_exception THEN
         GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-        IF v_message NOT LIKE '%without its matching replacement revision%' THEN
+        IF v_message NOT LIKE '%without its matching submitted replacement revision%' THEN
             RAISE;
         END IF;
     END;
