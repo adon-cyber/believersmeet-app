@@ -17,17 +17,44 @@ test('dedicated Super Admin Administration menu exposes Platform Finance separat
     assert.match(html, /Platform Finance Review/i);
 });
 
-test('Platform Finance workspace communicates its read-only and non-posting boundary', () => {
-    assert.match(html, /Read-only setup snapshot/i);
-    assert.match(html, /cannot approve setup or enable accounting posting/i);
+test('Platform Finance workspace explains maker/checker separation and the non-posting boundary', () => {
+    assert.match(html, /Maker\/checker-controlled setup/i);
+    assert.match(html, /Approval is independent; posting remains disabled/i);
+    assert.match(html, /a different Super Admin must review/i);
+    assert.match(html, /id="platform-finance-setup-form"/);
+    assert.match(html, /id="platform-finance-approval-summary"/);
+    assert.match(html, /id="platform-finance-approval-decision-reason"/);
+    assert.match(html, /id="platform-finance-approval-approve"/);
+    assert.match(html, /id="platform-finance-approval-reject"/);
     assert.match(html, /id="platform-finance-review-status"/);
     assert.match(html, /id="platform-finance-review-checks"/);
     assert.match(html, /id="platform-finance-review-history"/);
-    assert.doesNotMatch(html, /id="platform-finance-(?:approve|activate-posting|post-journal)[^"]*"/i);
+    assert.match(html, /Journal posting remains disabled|posting remains disabled/i);
+    assert.doesNotMatch(html, /id="platform-finance-(?:activate-posting|post-journal)[^"]*"/i);
 });
 
-test('Super Admin page loads the dedicated Platform Finance controller', () => {
+test('setup form captures typed accounting configuration and a mandatory maker reason', () => {
+    for (const id of [
+        'platform-finance-setup-entity-input',
+        'platform-finance-setup-timezone-input',
+        'platform-finance-setup-fiscal-month',
+        'platform-finance-setup-fx-age',
+        'platform-finance-setup-change-reason',
+        'platform-finance-setup-submit'
+    ]) {
+        assert.match(html, new RegExp(`id="${id}"`));
+    }
+    assert.match(html, /name="change_reason"[^>]*required/i);
+    assert.match(html, /Maximum FX rate age in days/i);
+    assert.match(html, /functional currency in this tranche is UGX/i);
+});
+
+test('Super Admin page loads the dedicated Platform Finance controller after the authorization controller', () => {
     assert.match(html, /js\/super-admin-platform-finance\.js\?v=/);
+    const superAdminScript = html.indexOf('js/super-admin.js');
+    const financeScript = html.indexOf('js/super-admin-platform-finance.js');
+    assert.ok(superAdminScript >= 0);
+    assert.ok(financeScript > superAdminScript);
 });
 
 test('Platform Finance review runs only after the existing Super Admin authorization path', () => {
@@ -37,28 +64,46 @@ test('Platform Finance review runs only after the existing Super Admin authoriza
     assert.ok(reviewLoad > authorize);
 });
 
-test('Platform Finance browser controller calls only the no-store same-origin review endpoint', () => {
-    assert.match(controller, /client\.auth\.getSession\(\)/);
-    assert.match(controller, /window\.fetch\("\/api\/platform-finance\/review"/);
-    assert.match(controller, /method: "GET"/);
+test('browser review and mutation requests use same-origin no-store endpoints and a verified bearer session', () => {
+    assert.match(controller, /client\?\.auth\?\.getSession/);
+    assert.match(controller, /window\.fetch\(url/);
     assert.match(controller, /credentials: "same-origin"/);
     assert.match(controller, /cache: "no-store"/);
-    assert.match(controller, /Authorization: `Bearer \${token}`/);
+    assert.match(controller, /Authorization: `Bearer \\${token\\u007D`/);
+    assert.match(controller, /requestJson\("\/api\/platform-finance\/review",\s*\{\s*method: "GET"/);
+    assert.match(controller, /requestJson\("\/api\/platform-finance\/settings",\s*\{\s*method: "POST"/);
+    assert.match(controller, /action: "submit"/);
+    assert.match(controller, /decideSetup\("approve"\)/);
+    assert.match(controller, /decideSetup\("reject"\)/);
     assert.doesNotMatch(controller, /\.rpc\(|\.from\(|service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
 
-test('Platform Finance controller does not create approval or posting mutations', () => {
-    assert.doesNotMatch(controller, /method:\s*["'](?:POST|PUT|PATCH|DELETE)["']|platform_finance_approve|platform_finance_enable_posting/i);
+test('checker buttons are enabled only for an independent reviewer with a reason and pending request', () => {
+    assert.match(controller, /approval\.approval_action_available === true/);
+    assert.match(controller, /approval\.rejection_action_available === true/);
+    assert.match(controller, /hasReason && !mutating/);
+    assert.match(controller, /Only a different Super Admin can decide a pending setup submission/);
+    assert.match(controller, /setup_approval_id: requestId/);
 });
 
-test('Platform Finance review uses textContent for server-returned values', () => {
+test('setup approval UI cannot activate posting and uses reasoned, typed actions', () => {
+    assert.match(controller, /decision_reason: decisionReason/);
+    assert.match(controller, /change_reason: changeReason/);
+    assert.match(controller, /posting remains disabled/i);
+    assert.doesNotMatch(controller, /posting_enabled\s*:\s*true|setup_status\s*:\s*["']ready["']/i);
+});
+
+test('server-returned review and audit values are rendered with textContent, never HTML interpolation', () => {
     assert.match(controller, /element\.textContent/);
+    assert.match(controller, /line\.textContent/);
     assert.match(controller, /reason\.textContent/);
     assert.doesNotMatch(controller, /innerHTML\s*=/);
 });
 
-test('Super Admin Platform Finance panel uses the current light workspace styling and mobile layout', () => {
+test('Super Admin Platform Finance panel retains light workspace styling and responsive controls', () => {
     assert.match(stylesheet, /#super-admin-platform-finance-section/);
     assert.match(stylesheet, /bm-platform-finance-review-check/);
+    assert.match(stylesheet, /bm-platform-finance-setup-form/);
+    assert.match(stylesheet, /#platform-finance-approval-summary/);
     assert.match(stylesheet, /@media \(max-width: 720px\)/);
 });
