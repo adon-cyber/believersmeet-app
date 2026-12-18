@@ -183,6 +183,16 @@ BEGIN
         'public.super_admin_set_profile_verification(uuid,boolean,text,text)', 'EXECUTE') THEN
         RAISE EXCEPTION 'Service role must not receive the browser Super Admin verification RPC.';
     END IF;
+    IF NOT has_function_privilege('authenticated',
+        'public.super_admin_list_profile_verification_audit(integer)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Authenticated role must execute the protected verification audit reader.';
+    END IF;
+    IF has_function_privilege('anon',
+        'public.super_admin_list_profile_verification_audit(integer)', 'EXECUTE')
+       OR has_function_privilege('service_role',
+        'public.super_admin_list_profile_verification_audit(integer)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Only authenticated Super Admin sessions may execute the verification audit reader.';
+    END IF;
     SELECT count(*) INTO v_eligible_count
       FROM public.super_admin_list_profile_verification_users()
      WHERE eligible_for_verification IS TRUE;
@@ -271,6 +281,21 @@ BEGIN
         RAISE EXCEPTION 'Verification and revocation must both be audited.';
     END IF;
 
+    SELECT * INTO v_row
+      FROM public.super_admin_list_profile_verification_audit(100)
+     WHERE target_profile_id = '10000000-0000-0000-0000-000000000002'
+     ORDER BY created_at DESC
+     LIMIT 1;
+    IF v_row.action IS DISTINCT FROM 'verification_revoked'
+       OR v_row.previous_is_verified IS DISTINCT FROM true
+       OR v_row.new_is_verified IS DISTINCT FROM false
+       OR v_row.new_verification_type IS DISTINCT FROM 'none'
+       OR v_row.reason IS DISTINCT FROM 'Verification revoked after the evidence review was withdrawn.'
+       OR v_row.actor_name IS DISTINCT FROM 'Platform Admin'
+       OR v_row.target_name IS DISTINCT FROM 'Eligible Worker' THEN
+        RAISE EXCEPTION 'Super Admin verification history must return the correct actor, target, decision and reason.';
+    END IF;
+
     BEGIN
         PERFORM public.super_admin_set_profile_verification(
             '10000000-0000-0000-0000-000000000003',
@@ -349,6 +374,11 @@ BEGIN
             'Ordinary members must not verify other profiles.'
         );
         RAISE EXCEPTION 'Expected non-Super Admin verification to fail.';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM * FROM public.super_admin_list_profile_verification_audit(100);
+        RAISE EXCEPTION 'Expected non-Super Admin verification-audit access to fail.';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 END;
