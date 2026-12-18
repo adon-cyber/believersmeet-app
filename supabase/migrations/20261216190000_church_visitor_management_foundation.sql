@@ -1879,4 +1879,6 @@ $schedule$;
 
 SELECT public.run_church_visitor_retention();
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
