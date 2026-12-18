@@ -765,6 +765,7 @@
                 <option value="archive">📁 Past Events Archive</option>
                 <option value="roster">🤝 Volunteer Roster</option>
                 <option value="admin">⚙️ Admin Coupon Section</option>
+                <option value="payments" id="event-payment-view-option" class="hidden">💳 Payments &amp; Reconciliation</option>
             </select>
         </div>
     </div>
@@ -778,7 +779,7 @@
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
-            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets must go through verified checkout; an amount typed here can never prove payment.
+            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets use verified Pesapal checkout or the separately audited venue payment and Finance Approver workflow; a coupon or amount typed here can never prove payment.
         </p>
         <div id="admin-coupon-pricing-status" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">
             Select an event you manage. Attendee details and coupon issuance unlock only for an explicitly Free event.
@@ -848,7 +849,7 @@
                     <span aria-hidden="true">✅</span> Event Admission Check-in
                 </h3>
                 <p class="mt-1 text-xs text-gray-500">
-                    Find the attendee's admission ID below, or enter the BM-TKT reference from a verified paid pass / coupon number from an issued free pass. The server validates admission before recording check-in.
+                    Find the attendee's admission ID below, or enter a BM-TKT member reference, BM-GUEST-TKT guest reference, or coupon number from an issued free pass. The server validates admission before recording check-in.
                 </p>
             </div>
 
@@ -889,6 +890,78 @@
                 role="status" aria-live="polite"></div>
         </div>
     </div>
+
+
+    <section id="section-event-payments" class="hidden bm-card space-y-5" aria-labelledby="event-payments-title">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 border-b border-gray-100 pb-4">
+        <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Event Payments &amp; Reconciliation</h2>
+          <p class="mt-1 text-sm text-gray-600">Record venue payments, approve receipts independently, issue tickets and reconcile check-ins. Free coupons remain zero-value admissions and never become transactions.</p></div>
+        <span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
+        <div><label for="event-payment-workspace-event-select" class="bm-form-label">Select event</label>
+          <select id="event-payment-workspace-event-select" class="bm-select"><option value="">Loading authorised events...</option></select></div>
+        <div id="event-payment-workspace-capability" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700" role="status" aria-live="polite">Your assigned event and finance permissions determine which actions are available here.</div>
+      </div>
+      <div id="event-payment-workspace-feedback" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+      <div id="event-venue-order-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div><h3 class="font-bold text-gray-900">Register a member or walk-in guest</h3>
+          <p class="mt-1 text-xs text-gray-600">The server fixes the event price and currency. This creates an unpaid order only; no admission ticket is valid until an independent Finance Approver approves the payment.</p></div>
+        <form id="event-venue-order-form" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><label for="event-venue-attendee-type" class="bm-form-label">Attendee type</label>
+              <select id="event-venue-attendee-type" class="bm-select"><option value="member">Existing BelieversMeet member</option><option value="guest">Walk-in guest / non-member</option></select></div>
+            <div id="event-venue-member-search-panel"><label for="event-venue-member-search" class="bm-form-label">Find member in this church</label>
+              <div class="flex gap-2"><input id="event-venue-member-search" type="search" minlength="3" maxlength="80" autocomplete="off" class="bm-input" placeholder="Name, username or email">
+                <button id="event-venue-member-search-button" type="button" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-semibold">Search</button></div></div>
+          </div>
+          <div id="event-venue-member-results" class="hidden rounded-xl border border-slate-200 p-3 space-y-2" aria-live="polite"></div>
+          <div id="event-venue-selected-member" class="hidden rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900" aria-live="polite"></div>
+          <div id="event-venue-guest-fields" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label for="event-venue-guest-name" class="bm-form-label">Guest full name</label><input id="event-venue-guest-name" type="text" maxlength="120" class="bm-input" autocomplete="name"></div>
+            <div><label for="event-venue-guest-email" class="bm-form-label">Email (optional)</label><input id="event-venue-guest-email" type="email" maxlength="254" class="bm-input" autocomplete="email"></div>
+            <div><label for="event-venue-guest-phone" class="bm-form-label">Phone (optional)</label><input id="event-venue-guest-phone" type="tel" maxlength="24" class="bm-input" autocomplete="tel"></div>
+            <p class="md:col-span-3 text-xs text-gray-500">A guest needs at least one contact method. Guests receive an event-only identity; BelieversMeet will not create a member account for them.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="event-venue-order-price" class="text-sm font-semibold text-gray-700">Select an event to view its saved ticket price.</p>
+            <button id="event-venue-order-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold disabled:opacity-50">Create unpaid ticket order</button>
+          </div>
+        </form>
+        <div id="event-venue-order-result" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status" aria-live="polite"></div>
+      </div>
+
+      <div id="event-manual-payment-record-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div><h3 class="font-bold text-gray-900">Record a venue payment</h3>
+          <p class="mt-1 text-xs text-gray-600">Enter the order ID and receipt details. Amount and currency are read from the saved order and cannot be changed here. The payment remains pending until Finance approval.</p></div>
+        <form id="event-manual-payment-form" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div class="md:col-span-2 xl:col-span-3"><label for="event-manual-payment-order-id" class="bm-form-label">Ticket order ID</label><input id="event-manual-payment-order-id" type="text" required maxlength="36" pattern="[0-9a-fA-F-]{36}" class="bm-input font-mono" placeholder="Paste the UUID returned when the venue order was created"></div>
+          <div><label for="event-manual-payment-method" class="bm-form-label">Payment method</label>
+            <select id="event-manual-payment-method" required class="bm-select"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="pos_card">POS / card</option><option value="other">Other (describe)</option></select></div>
+          <div><label for="event-manual-payment-reference" class="bm-form-label">Receipt / transaction reference</label><input id="event-manual-payment-reference" type="text" maxlength="120" class="bm-input" placeholder="Required except for cash"></div>
+          <div><label for="event-manual-payment-date" class="bm-form-label">Date received</label><input id="event-manual-payment-date" type="date" required class="bm-input"></div>
+          <div id="event-manual-payment-other-wrap" class="hidden"><label for="event-manual-payment-other" class="bm-form-label">Describe other method</label><input id="event-manual-payment-other" type="text" maxlength="120" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-name" class="bm-form-label">Payer name (optional)</label><input id="event-manual-payment-payer-name" type="text" maxlength="120" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-email" class="bm-form-label">Payer email (optional)</label><input id="event-manual-payment-payer-email" type="email" maxlength="254" class="bm-input"></div>
+          <div><label for="event-manual-payment-payer-phone" class="bm-form-label">Payer phone (optional)</label><input id="event-manual-payment-payer-phone" type="tel" maxlength="24" class="bm-input"></div>
+          <div class="md:col-span-2 xl:col-span-3"><label for="event-manual-payment-notes" class="bm-form-label">Internal notes (optional)</label><textarea id="event-manual-payment-notes" rows="2" maxlength="500" class="bm-input" placeholder="Non-sensitive reconciliation notes"></textarea></div>
+          <div class="md:col-span-2 xl:col-span-3 flex justify-end"><button id="event-manual-payment-submit" type="submit" class="px-5 py-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-bold">Submit for Finance approval</button></div>
+        </form>
+      </div>
+
+      <div id="event-manual-payment-inbox-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h3 class="font-bold text-gray-900">Manual payment review inbox</h3><p class="mt-1 text-xs text-gray-600">Only a different, authorised Finance Approver can approve or reject the operator's receipt.</p></div>
+          <button id="event-manual-payment-refresh" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Refresh inbox</button></div>
+        <div id="event-manual-payment-inbox" class="space-y-3" aria-live="polite"><p class="text-sm text-gray-500">Select an event to load its payment records.</p></div>
+      </div>
+
+      <div id="event-payment-summary-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><h3 class="font-bold text-gray-900">Admission and transaction reconciliation</h3><p class="mt-1 text-xs text-gray-600">Coupons, tickets, transactions and actual check-ins are separate measures.</p></div>
+          <button id="event-payment-summary-refresh" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Refresh summary</button></div>
+        <div id="event-payment-summary" class="space-y-4" aria-live="polite"><p class="text-sm text-gray-500">Select an event to load reconciliation.</p></div>
+      </div>
+    </section>
 
     <!-- Category Filter Tabs & Volunteer Toggle -->
     <div class="bm-events-category-row flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -1296,6 +1369,7 @@
 
         loadEvents();
         loadAdminEventsDropdown();
+        await loadEventPaymentWorkspace();
         initRealtimeSync();
     }
 
@@ -1819,6 +1893,21 @@ async function handleEventCheckinLookup(e) {
             })
             .filter(registration => registration.ticketReference);
 
+        const { data: guestData, error: guestError } = await window.sbClient.rpc('search_event_guest_tickets', {
+            p_event_id: eventId,
+            p_search: query
+        });
+        if (guestError) throw guestError;
+        const guestMatches = (Array.isArray(guestData) ? guestData : [])
+            .filter(guest => guest.payment_status === 'COMPLETED' && guest.ticket_reference)
+            .map(guest => ({
+                attendeeName: guest.attendee_name || 'Guest attendee',
+                attendeeEmail: guest.attendee_email || '',
+                ticketReference: guest.ticket_reference,
+                admissionLabel: 'Guest paid ticket'
+            }));
+        matches.push(...guestMatches);
+
         if (!matches.length) {
             if (lookupResults) {
                 lookupResults.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
@@ -1937,8 +2026,10 @@ async function handleEventCheckin(e) {
         const isDuplicate = data.status === 'already_checked_in';
 
         const admissionLabel = data.admission_type === 'paid_ticket'
-            ? 'Verified paid ticket'
-            : 'Issued free-event coupon';
+            ? 'Verified paid member ticket'
+            : data.admission_type === 'guest_paid_ticket'
+                ? 'Verified guest paid ticket'
+                : 'Issued free-event coupon';
         const finalReference = data.ticket_reference || ticketReference;
 
         if (resultBox) {
@@ -3648,23 +3739,562 @@ async function renderCouponCards(regList) {
         if (modal && !modal.classList.contains('hidden')) window.closeFreeEventRegistration();
     });
 
+
+    let eventPaymentWorkspaceEvents = [];
+    let selectedVenueTicketMember = null;
+
+    function eventPaymentElement(id) {
+        return document.getElementById(id);
+    }
+
+    function setEventPaymentFeedback(message, type) {
+        const box = eventPaymentElement('event-payment-workspace-feedback');
+        if (!box) return;
+        const classes = {
+            success: 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900',
+            error: 'rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800',
+            warning: 'rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900',
+            info: 'rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900'
+        };
+        box.className = classes[type || 'info'] || classes.info;
+        box.textContent = message;
+    }
+
+    function hideEventPaymentFeedback() {
+        const box = eventPaymentElement('event-payment-workspace-feedback');
+        if (box) {
+            box.className = 'hidden rounded-xl border px-4 py-3 text-sm';
+            box.textContent = '';
+        }
+    }
+
+    function formatEventPaymentMoney(amount, currency) {
+        const value = Number(amount);
+        const code = String(currency || 'UGX').toUpperCase();
+        if (!Number.isFinite(value)) return '—';
+        try {
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: code }).format(value);
+        } catch (_) {
+            return value.toLocaleString() + ' ' + code;
+        }
+    }
+
+    function localDateInputValue() {
+        const now = new Date();
+        return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    function getSelectedEventPaymentEvent() {
+        const eventId = eventPaymentElement('event-payment-workspace-event-select')?.value;
+        return eventPaymentWorkspaceEvents.find(item => String(item.event_id) === String(eventId)) || null;
+    }
+
+    async function loadEventPaymentWorkspace() {
+        const viewOption = eventPaymentElement('event-payment-view-option');
+        const section = eventPaymentElement('section-event-payments');
+        const select = eventPaymentElement('event-payment-workspace-event-select');
+        if (!window.sbClient || !viewOption || !section || !select) return;
+
+        try {
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events');
+            if (error) throw error;
+            eventPaymentWorkspaceEvents = Array.isArray(data) ? data : [];
+            window.eventPaymentWorkspaceEvents = eventPaymentWorkspaceEvents;
+
+            if (!eventPaymentWorkspaceEvents.length) {
+                viewOption.classList.add('hidden');
+                section.classList.add('hidden');
+                return;
+            }
+
+            viewOption.classList.remove('hidden');
+            select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
+                const date = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date not set';
+                return '<option value="' + escapeHtml(evt.event_id) + '">' +
+                    escapeHtml(evt.event_title) + ' (' + escapeHtml(date) + ')</option>';
+            }).join('');
+
+            if (!select.dataset.bound) {
+                select.addEventListener('change', function () {
+                    selectedVenueTicketMember = null;
+                    renderEventPaymentWorkspace();
+                });
+                eventPaymentElement('event-venue-attendee-type')?.addEventListener('change', updateVenueAttendeeType);
+                eventPaymentElement('event-venue-member-search-button')?.addEventListener('click', searchVenueMembers);
+                eventPaymentElement('event-venue-order-form')?.addEventListener('submit', createVenueTicketOrder);
+                eventPaymentElement('event-manual-payment-form')?.addEventListener('submit', recordVenueManualPayment);
+                eventPaymentElement('event-manual-payment-method')?.addEventListener('change', updateManualPaymentMethodFields);
+                eventPaymentElement('event-manual-payment-refresh')?.addEventListener('click', refreshEventPaymentInbox);
+                eventPaymentElement('event-payment-summary-refresh')?.addEventListener('click', refreshEventPaymentSummary);
+                select.dataset.bound = 'true';
+            }
+
+            const dateInput = eventPaymentElement('event-manual-payment-date');
+            if (dateInput && !dateInput.value) dateInput.value = localDateInputValue();
+            updateVenueAttendeeType();
+            updateManualPaymentMethodFields();
+
+            const preferred = eventPaymentWorkspaceEvents.find(item =>
+                item.can_manage || item.can_record_payment || item.can_approve_payment || item.can_read_payments
+            );
+            if (preferred) select.value = preferred.event_id;
+            await renderEventPaymentWorkspace();
+        } catch (error) {
+            console.error('[events] Event payment workspace could not be loaded:', error);
+            viewOption.classList.add('hidden');
+            section.classList.add('hidden');
+        }
+    }
+
+    async function renderEventPaymentWorkspace() {
+        const evt = getSelectedEventPaymentEvent();
+        const panels = {
+            venue: eventPaymentElement('event-venue-order-panel'),
+            record: eventPaymentElement('event-manual-payment-record-panel'),
+            inbox: eventPaymentElement('event-manual-payment-inbox-panel'),
+            summary: eventPaymentElement('event-payment-summary-panel')
+        };
+        if (!evt) {
+            Object.values(panels).forEach(panel => panel?.classList.add('hidden'));
+            const cap = eventPaymentElement('event-payment-workspace-capability');
+            if (cap) cap.textContent = 'Choose an event to view the actions allowed by your assigned permissions.';
+            return;
+        }
+
+        panels.venue?.classList.toggle('hidden', evt.can_manage !== true);
+        panels.record?.classList.toggle('hidden', evt.can_record_payment !== true);
+        const canSeeInbox = evt.can_manage === true || evt.can_approve_payment === true || evt.can_read_payments === true;
+        panels.inbox?.classList.toggle('hidden', !canSeeInbox);
+        panels.summary?.classList.toggle('hidden', !(evt.can_manage === true || evt.can_read_payments === true));
+
+        const price = eventPaymentElement('event-venue-order-price');
+        if (price) price.textContent = 'Saved ticket price: ' +
+            formatEventPaymentMoney(evt.ticket_price, evt.currency_code) +
+            '. Amount and currency are locked by the server.';
+
+        const capabilities = [];
+        if (evt.can_manage) capabilities.push('Venue attendee registration');
+        if (evt.can_record_payment) capabilities.push('Record manual payments');
+        if (evt.can_approve_payment) capabilities.push('Approve/reject payments');
+        if (evt.can_read_payments) capabilities.push('Read finance reconciliation');
+        const cap = eventPaymentElement('event-payment-workspace-capability');
+        if (cap) cap.textContent = capabilities.length
+            ? 'Available for this event: ' + capabilities.join(' • ') + '.'
+            : 'Your role has no event-payment actions for this event.';
+
+        const refreshes = [];
+        if (canSeeInbox) refreshes.push(refreshEventPaymentInbox());
+        if (evt.can_manage || evt.can_read_payments) refreshes.push(refreshEventPaymentSummary());
+        await Promise.all(refreshes);
+    }
+
+    function updateVenueAttendeeType() {
+        const type = eventPaymentElement('event-venue-attendee-type')?.value || 'member';
+        const isGuest = type === 'guest';
+        eventPaymentElement('event-venue-member-search-panel')?.classList.toggle('hidden', isGuest);
+        eventPaymentElement('event-venue-guest-fields')?.classList.toggle('hidden', !isGuest);
+        if (isGuest) {
+            selectedVenueTicketMember = null;
+            const results = eventPaymentElement('event-venue-member-results');
+            if (results) {
+                results.className = 'hidden rounded-xl border border-slate-200 p-3 space-y-2';
+                results.innerHTML = '';
+            }
+            eventPaymentElement('event-venue-selected-member')?.classList.add('hidden');
+        }
+    }
+
+    function updateManualPaymentMethodFields() {
+        const method = eventPaymentElement('event-manual-payment-method')?.value;
+        eventPaymentElement('event-manual-payment-other-wrap')?.classList.toggle('hidden', method !== 'other');
+    }
+
+    async function searchVenueMembers() {
+        hideEventPaymentFeedback();
+        const evt = getSelectedEventPaymentEvent();
+        const query = eventPaymentElement('event-venue-member-search')?.value?.trim() || '';
+        const results = eventPaymentElement('event-venue-member-results');
+        const button = eventPaymentElement('event-venue-member-search-button');
+        if (!evt || evt.can_manage !== true) {
+            setEventPaymentFeedback('Only an event manager can search members for venue registration.', 'error');
+            return;
+        }
+        if (query.length < 3) {
+            setEventPaymentFeedback('Enter at least three characters to search this church’s active members.', 'warning');
+            return;
+        }
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Searching...';
+        }
+        try {
+            const { data, error } = await window.sbClient.rpc('search_event_ticket_members', {
+                p_event_id: evt.event_id,
+                p_search: query
+            });
+            if (error) throw error;
+            const members = Array.isArray(data) ? data : [];
+            if (!results) return;
+            results.className = 'rounded-xl border border-slate-200 p-3 space-y-2';
+            if (!members.length) {
+                results.textContent = 'No active member in this event church matched your search.';
+                return;
+            }
+            results.innerHTML = members.map(member =>
+                '<button type="button" data-event-member-id="' + escapeHtml(member.member_id) +
+                '" data-event-member-name="' + escapeHtml(member.full_name || 'Member') +
+                '" data-event-member-email="' + escapeHtml(member.email || '') +
+                '" class="w-full text-left rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50 p-3">' +
+                '<span class="block font-semibold text-gray-900">' + escapeHtml(member.full_name || 'Member') + '</span>' +
+                '<span class="block text-xs text-gray-600">' + escapeHtml(member.email || member.username || 'No email') + '</span></button>'
+            ).join('');
+
+            results.querySelectorAll('[data-event-member-id]').forEach(buttonEl => {
+                buttonEl.addEventListener('click', function () {
+                    selectedVenueTicketMember = {
+                        id: buttonEl.dataset.eventMemberId,
+                        name: buttonEl.dataset.eventMemberName,
+                        email: buttonEl.dataset.eventMemberEmail
+                    };
+                    const selected = eventPaymentElement('event-venue-selected-member');
+                    if (selected) {
+                        selected.textContent = 'Selected member: ' + selectedVenueTicketMember.name +
+                            (selectedVenueTicketMember.email ? ' • ' + selectedVenueTicketMember.email : '');
+                        selected.className = 'rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900';
+                    }
+                    setEventPaymentFeedback('Member selected. Creating an order does not issue a ticket; Finance approval is still required.', 'success');
+                });
+            });
+        } catch (error) {
+            console.error('[events] Member search failed:', error);
+            setEventPaymentFeedback(error?.message || 'Unable to search members.', 'error');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = 'Search';
+            }
+        }
+    }
+
+    async function createVenueTicketOrder(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        hideEventPaymentFeedback();
+        const evt = getSelectedEventPaymentEvent();
+        if (!evt || evt.can_manage !== true) {
+            setEventPaymentFeedback('You are not authorised to create venue ticket orders for this event.', 'error');
+            return;
+        }
+        const type = eventPaymentElement('event-venue-attendee-type')?.value || 'member';
+        if (type === 'member' && !selectedVenueTicketMember) {
+            setEventPaymentFeedback('Search for and select an active member first.', 'warning');
+            return;
+        }
+        const guestName = eventPaymentElement('event-venue-guest-name')?.value?.trim() || '';
+        const guestEmail = eventPaymentElement('event-venue-guest-email')?.value?.trim() || '';
+        const guestPhone = eventPaymentElement('event-venue-guest-phone')?.value?.trim() || '';
+        if (type === 'guest' && (!guestName || (!guestEmail && !guestPhone))) {
+            setEventPaymentFeedback('Enter the guest name and at least one contact method.', 'warning');
+            return;
+        }
+        const button = eventPaymentElement('event-venue-order-submit');
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Creating order...';
+        }
+        try {
+            const { data, error } = await window.sbClient.rpc('create_event_ticket_venue_order', {
+                p_event_id: evt.event_id,
+                p_buyer_user_id: type === 'member' ? selectedVenueTicketMember.id : null,
+                p_guest_name: type === 'guest' ? guestName : null,
+                p_guest_email: type === 'guest' ? guestEmail : null,
+                p_guest_phone: type === 'guest' ? guestPhone : null
+            });
+            if (error) throw error;
+            const result = eventPaymentElement('event-venue-order-result');
+            if (result) {
+                result.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950';
+                result.innerHTML = '<p class="font-bold">Unpaid ticket order created. No admission ticket has been issued.</p>' +
+                    '<p class="mt-2">Attendee: ' + escapeHtml(type === 'member' ? selectedVenueTicketMember.name : guestName) + '</p>' +
+                    '<p>Amount: ' + escapeHtml(formatEventPaymentMoney(data.amount, data.currency_code)) + '</p>' +
+                    '<p>Order ID: <code class="font-mono break-all">' + escapeHtml(data.order_id) + '</code></p>' +
+                    (data.ticket_reference
+                        ? '<p>Guest reference (not valid until approval): <code class="font-mono break-all">' + escapeHtml(data.ticket_reference) + '</code></p>'
+                        : '') +
+                    '<button type="button" id="event-venue-copy-order-id" class="mt-3 px-3 py-2 rounded-lg bg-white border border-amber-300 font-semibold">Copy order ID</button>';
+                result.querySelector('#event-venue-copy-order-id')?.addEventListener('click', async function () {
+                    try {
+                        await navigator.clipboard.writeText(String(data.order_id));
+                        setEventPaymentFeedback('Order ID copied.', 'success');
+                    } catch (_) {
+                        setEventPaymentFeedback('Copy was unavailable. Select the order ID above and copy it manually.', 'warning');
+                    }
+                });
+            }
+            const paymentOrder = eventPaymentElement('event-manual-payment-order-id');
+            if (paymentOrder && evt.can_record_payment === true) paymentOrder.value = data.order_id;
+            setEventPaymentFeedback('Order created. Record the actual receipt separately; admission is locked until independent Finance approval.', 'success');
+            form.reset();
+            selectedVenueTicketMember = null;
+            updateVenueAttendeeType();
+        } catch (error) {
+            console.error('[events] Venue ticket order creation failed:', error);
+            setEventPaymentFeedback(error?.message || 'Unable to create venue ticket order.', 'error');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = 'Create unpaid ticket order';
+            }
+        }
+    }
+
+    async function recordVenueManualPayment(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        hideEventPaymentFeedback();
+        const evt = getSelectedEventPaymentEvent();
+        if (!evt || evt.can_record_payment !== true) {
+            setEventPaymentFeedback('Your finance role cannot record payments for this event.', 'error');
+            return;
+        }
+        const orderId = eventPaymentElement('event-manual-payment-order-id')?.value?.trim() || '';
+        const method = eventPaymentElement('event-manual-payment-method')?.value || '';
+        const reference = eventPaymentElement('event-manual-payment-reference')?.value?.trim() || null;
+        const methodDescription = eventPaymentElement('event-manual-payment-other')?.value?.trim() || null;
+        const date = eventPaymentElement('event-manual-payment-date')?.value || null;
+        const notes = eventPaymentElement('event-manual-payment-notes')?.value?.trim() || null;
+        if (method !== 'cash' && !reference) {
+            setEventPaymentFeedback('Enter the receipt or transaction reference for this payment method.', 'warning');
+            return;
+        }
+        if (method === 'other' && !methodDescription) {
+            setEventPaymentFeedback('Describe the other payment method.', 'warning');
+            return;
+        }
+        const button = eventPaymentElement('event-manual-payment-submit');
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Submitting...';
+        }
+        try {
+            const { data, error } = await window.sbClient.rpc('record_event_ticket_manual_payment', {
+                p_order_id: orderId,
+                p_payment_method: method,
+                p_payment_reference: reference,
+                p_payment_date: date,
+                p_payer_name: eventPaymentElement('event-manual-payment-payer-name')?.value?.trim() || null,
+                p_payer_email: eventPaymentElement('event-manual-payment-payer-email')?.value?.trim() || null,
+                p_payer_phone: eventPaymentElement('event-manual-payment-payer-phone')?.value?.trim() || null,
+                p_method_description: methodDescription,
+                p_notes: notes
+            });
+            if (error) throw error;
+            setEventPaymentFeedback(
+                'Payment recorded as ' + (data.payment_status || 'awaiting_approval') +
+                '. No admission ticket is valid until the independent Finance Approver approves it.',
+                'success'
+            );
+            form.reset();
+            const dateInput = eventPaymentElement('event-manual-payment-date');
+            if (dateInput) dateInput.value = localDateInputValue();
+            await Promise.all([refreshEventPaymentInbox(), refreshEventPaymentSummary()]);
+        } catch (error) {
+            console.error('[events] Manual payment recording failed:', error);
+            setEventPaymentFeedback(error?.message || 'Unable to record the manual payment.', 'error');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = 'Submit for Finance approval';
+            }
+        }
+    }
+
+    async function refreshEventPaymentInbox() {
+        const evt = getSelectedEventPaymentEvent();
+        const container = eventPaymentElement('event-manual-payment-inbox');
+        if (!evt || !container) return;
+        if (!(evt.can_manage || evt.can_read_payments || evt.can_approve_payment)) {
+            container.textContent = 'Your role cannot view this payment inbox.';
+            return;
+        }
+        container.textContent = 'Loading payment records...';
+        try {
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_manual_payment_inbox', {
+                p_event_id: evt.event_id,
+                p_status: 'all'
+            });
+            if (error) throw error;
+            const rows = Array.isArray(data) ? data : [];
+            if (!rows.length) {
+                container.innerHTML = '<p class="text-sm text-gray-500">No manual payment records have been recorded for this event.</p>';
+                return;
+            }
+            container.innerHTML = rows.map(row => {
+                const pending = row.payment_status === 'awaiting_approval';
+                const actions = evt.can_approve_payment === true && pending
+                    ? '<div class="flex flex-wrap gap-2 pt-2">' +
+                        '<button type="button" data-approve-event-payment="' + escapeHtml(row.payment_id) + '" class="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold">Approve &amp; issue ticket</button>' +
+                        '<button type="button" data-reject-event-payment="' + escapeHtml(row.payment_id) + '" class="px-3 py-2 rounded-lg border border-red-200 text-red-700 text-xs font-bold">Reject</button></div>'
+                    : '';
+                return '<article class="rounded-xl border border-slate-200 p-3">' +
+                    '<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2"><div>' +
+                    '<p class="font-bold text-gray-900">' + escapeHtml(row.attendee_name || 'Attendee') + '</p>' +
+                    '<p class="text-xs text-gray-500">' + escapeHtml(row.attendee_type || '') + ' • ' +
+                    escapeHtml(row.attendee_email || row.attendee_phone || 'No contact details') + '</p>' +
+                    '<p class="mt-1 text-xs text-gray-600">' + escapeHtml(row.event_title || 'Event') + ' • ' +
+                    escapeHtml(row.payment_method || '') + '</p></div><div class="sm:text-right">' +
+                    '<p class="font-bold text-gray-900">' + escapeHtml(formatEventPaymentMoney(row.amount, row.currency_code)) + '</p>' +
+                    '<span class="inline-block mt-1 rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">' +
+                    escapeHtml(row.payment_status || '') + '</span></div></div>' +
+                    '<div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-1 text-xs text-gray-600">' +
+                    '<p>Receipt: ' + escapeHtml(row.payment_reference || 'Not supplied (cash)') + '</p>' +
+                    '<p>Payment date: ' + escapeHtml(row.payment_date || '—') + '</p>' +
+                    '<p>Recorded by: ' + escapeHtml(row.recorder_name || row.recorded_by || '—') + '</p>' +
+                    '<p>Recorded at: ' + escapeHtml(row.recorded_at ? new Date(row.recorded_at).toLocaleString() : '—') + '</p>' +
+                    (row.method_description ? '<p class="md:col-span-2">Method details: ' + escapeHtml(row.method_description) + '</p>' : '') +
+                    (row.rejection_reason ? '<p class="md:col-span-2 text-red-700">Rejection: ' + escapeHtml(row.rejection_reason) + '</p>' : '') +
+                    '</div>' + actions + '</article>';
+            }).join('');
+            container.querySelectorAll('[data-approve-event-payment]').forEach(button => {
+                button.addEventListener('click', function () {
+                    decideEventManualPayment(button.dataset.approveEventPayment, 'approve');
+                });
+            });
+            container.querySelectorAll('[data-reject-event-payment]').forEach(button => {
+                button.addEventListener('click', function () {
+                    decideEventManualPayment(button.dataset.rejectEventPayment, 'reject');
+                });
+            });
+        } catch (error) {
+            console.error('[events] Payment inbox load failed:', error);
+            container.textContent = error?.message || 'Unable to load the manual payment inbox.';
+        }
+    }
+
+    async function decideEventManualPayment(paymentId, decision) {
+        const promptText = decision === 'approve'
+            ? 'Optional: enter the Finance Approver reason for approving this receipt.'
+            : 'Enter the reason for rejecting this receipt.';
+        const reason = window.prompt(promptText, decision === 'approve' ? 'Receipt independently verified' : '');
+        if (reason === null) return;
+        if (decision === 'reject' && reason.trim().length < 5) {
+            setEventPaymentFeedback('A rejection reason of at least five characters is required.', 'warning');
+            return;
+        }
+        try {
+            const rpc = decision === 'approve'
+                ? 'approve_event_ticket_manual_payment'
+                : 'reject_event_ticket_manual_payment';
+            const args = decision === 'approve'
+                ? { p_payment_id: paymentId, p_reason: reason.trim() || null }
+                : { p_payment_id: paymentId, p_reason: reason.trim() };
+            const { data, error } = await window.sbClient.rpc(rpc, args);
+            if (error) throw error;
+            setEventPaymentFeedback(
+                decision === 'approve'
+                    ? 'Payment approved. Ticket status: ' + (data.ticket_status || 'ISSUED') +
+                        '. Share reference ' + (data.ticket_reference || '') + ' with the attendee.'
+                    : 'Payment rejected. No paid ticket was issued.',
+                decision === 'approve' ? 'success' : 'warning'
+            );
+            await Promise.all([refreshEventPaymentInbox(), refreshEventPaymentSummary()]);
+        } catch (error) {
+            console.error('[events] Payment decision failed:', error);
+            setEventPaymentFeedback(error?.message || 'Unable to process the Finance decision.', 'error');
+        }
+    }
+
+    async function refreshEventPaymentSummary() {
+        const evt = getSelectedEventPaymentEvent();
+        const container = eventPaymentElement('event-payment-summary');
+        if (!evt || !container) return;
+        if (!(evt.can_manage || evt.can_read_payments)) {
+            container.textContent = 'Your role cannot view this reconciliation summary.';
+            return;
+        }
+        container.textContent = 'Loading reconciliation summary...';
+        try {
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_admission_summary', {
+                p_event_id: evt.event_id
+            });
+            if (error) throw error;
+            const coupons = data?.free_coupons || {};
+            const orders = data?.paid_orders || {};
+            const checkins = data?.check_ins || {};
+            const byMethod = Array.isArray(data?.completed_transactions_by_method_currency)
+                ? data.completed_transactions_by_method_currency : [];
+
+            const completedPaymentCount = byMethod.reduce((total, row) => total + Number(row.transactions || 0), 0);
+            const cards = [
+                ['Free coupons issued', Number(coupons.issued || 0), Number(coupons.redeemed || 0) + ' redeemed • ' + Number(coupons.unused || 0) + ' unused • zero value'],
+                ['Paid tickets issued', Number(orders.completed || 0), Number(orders.completed_member || 0) + ' member • ' + Number(orders.completed_guest || 0) + ' guest tickets'],
+                ['Completed payments', completedPaymentCount, 'Completed event-ticket transactions'],
+                ['Paid orders not issued', Number(orders.not_issued || 0), Number(orders.pending || 0) + ' pending • ' + Number(orders.failed || 0) + ' failed'],
+                ['Awaiting approval', Number(data?.awaiting_manual_approval || 0), 'Manual receipts pending'],
+                ['Accounting review', Number(data?.accounting_review || 0), 'Source events requiring review']
+            ];
+            const cardHtml = cards.map(card =>
+                '<div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">' + escapeHtml(card[0]) +
+                '</p><p class="text-2xl font-bold">' + Number(card[1]).toLocaleString() + '</p><p class="text-xs text-slate-500">' +
+                escapeHtml(card[2]) + '</p></div>'
+            ).join('');
+
+            const checkinCards = [
+                ['Member paid check-ins', checkins.member_paid],
+                ['Guest paid check-ins', checkins.guest_paid],
+                ['Free coupon check-ins', checkins.free_coupon]
+            ].map(card =>
+                '<div class="rounded-xl border border-slate-200 p-3"><p class="text-xs text-slate-500">' +
+                escapeHtml(card[0]) + '</p><p class="text-xl font-bold">' +
+                Number(card[1] || 0).toLocaleString() + '</p></div>'
+            ).join('');
+
+            let methodHtml = '<p class="text-sm text-gray-500">No completed paid-ticket transactions have been recorded.</p>';
+            if (byMethod.length) {
+                methodHtml = '<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-gray-500 border-b">' +
+                    '<th class="py-2 pr-3">Method</th><th class="py-2 pr-3">Currency</th><th class="py-2 pr-3">Transactions</th><th class="py-2 text-right">Amount</th>' +
+                    '</tr></thead><tbody>' + byMethod.map(row =>
+                        '<tr class="border-b border-slate-100"><td class="py-2 pr-3">' + escapeHtml(row.payment_method || '') +
+                        '</td><td class="py-2 pr-3">' + escapeHtml(row.currency || '') + '</td><td class="py-2 pr-3">' +
+                        Number(row.transactions || 0).toLocaleString() + '</td><td class="py-2 text-right font-semibold">' +
+                        escapeHtml(formatEventPaymentMoney(row.amount, row.currency)) + '</td></tr>'
+                    ).join('') + '</tbody></table></div>';
+            }
+
+            container.innerHTML = '<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">' + cardHtml + '</div>' +
+                '<div class="grid grid-cols-2 lg:grid-cols-3 gap-3">' + checkinCards + '</div>' +
+                '<div><h4 class="font-semibold text-gray-900 mb-2">Completed transactions by method and currency</h4>' +
+                methodHtml + '</div>';
+        } catch (error) {
+            console.error('[events] Admission reconciliation load failed:', error);
+            container.textContent = error?.message || 'Unable to load event reconciliation.';
+        }
+    }
+
     window.switchPageView = function(selected) {
         const isAdmin = ['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role);
+        const hasPaymentWorkspace = Array.isArray(eventPaymentWorkspaceEvents) && eventPaymentWorkspaceEvents.length > 0;
         if (selected === 'admin' && !isAdmin) {
             selected = 'upcoming';
             const selector = document.getElementById('events-view-switcher');
             if (selector) selector.value = selected;
         }
+        if (selected === 'payments' && !hasPaymentWorkspace) {
+            selected = 'upcoming';
+            const selector = document.getElementById('events-view-switcher');
+            if (selector) selector.value = selected;
+        }
         const sections = {
-            'all': ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin'],
+            'all': ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin', ...(hasPaymentWorkspace ? ['section-event-payments'] : [])],
             'upcoming': ['widget-upcoming'],
             'archive': ['widget-archive'],
             'roster': ['widget-registrations'],
-            'admin': ['section-admin']
+            'admin': ['section-admin'],
+            'payments': ['section-event-payments']
         };
 
-        const allKeys = ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin'];
-        const activeKeys = sections[selected] || allKeys;
+        const allKeys = ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin', 'section-event-payments'];
+        const activeKeys = sections[selected] || sections.all;
 
         allKeys.forEach(id => {
             const el = document.getElementById(id);
