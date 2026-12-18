@@ -553,23 +553,30 @@ BEGIN
         RAISE EXCEPTION 'Pesapal checkout details are invalid.';
     END IF;
 
+    SELECT * INTO v_attempt
+      FROM private.church_subscription_checkout_attempts
+     WHERE id = p_attempt_id
+     FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Subscription checkout attempt not found.'; END IF;
+
+    IF v_attempt.state = 'completed' AND v_attempt.provider_tracking_id = p_tracking_id THEN
+        RETURN jsonb_build_object('state', 'completed', 'message', 'Payment was verified before checkout finalization.');
+    END IF;
+    IF v_attempt.state = 'ready' AND v_attempt.provider_tracking_id = p_tracking_id THEN
+        RETURN jsonb_build_object('state', 'ready', 'redirect_url', v_attempt.redirect_url);
+    END IF;
+    IF v_attempt.state <> 'submitting' OR v_attempt.lease_id IS DISTINCT FROM p_lease_id THEN
+        RAISE EXCEPTION 'The subscription checkout lease is no longer valid.';
+    END IF;
+
     UPDATE private.church_subscription_checkout_attempts
        SET state = 'ready',
            provider_tracking_id = p_tracking_id,
            redirect_url = p_redirect_url,
            last_error = NULL,
            updated_at = clock_timestamp()
-     WHERE id = p_attempt_id
-       AND lease_id = p_lease_id
-       AND state = 'submitting'
+     WHERE id = v_attempt.id
      RETURNING * INTO v_attempt;
-    IF NOT FOUND THEN
-        SELECT * INTO v_attempt FROM private.church_subscription_checkout_attempts WHERE id = p_attempt_id;
-        IF FOUND AND v_attempt.state = 'ready' AND v_attempt.provider_tracking_id = p_tracking_id THEN
-            RETURN jsonb_build_object('state', 'ready', 'redirect_url', v_attempt.redirect_url);
-        END IF;
-        RAISE EXCEPTION 'The subscription checkout lease is no longer valid.';
-    END IF;
 
     UPDATE public.church_payments
        SET provider_order_id = p_tracking_id,
@@ -670,8 +677,8 @@ BEGIN
         RAISE EXCEPTION 'Service role required.' USING ERRCODE = '42501';
     END IF;
     IF p_merchant_reference IS NULL OR p_tracking_id IS NULL
-       OR length(p_tracking_id) < 8 OR p_amount IS NULL OR p_currency IS NULL THEN
-        RAISE EXCEPTION 'Verified Pesapal identifiers and amount are required.';
+       OR length(p_tracking_id) < 8 OR length(p_tracking_id) > 120 THEN
+        RAISE EXCEPTION 'Verified Pesapal identifiers are required.';
     END IF;
 
     SELECT * INTO v_attempt
@@ -687,11 +694,17 @@ BEGIN
     IF v_attempt.provider_tracking_id IS NOT NULL AND v_attempt.provider_tracking_id <> p_tracking_id THEN
         RAISE EXCEPTION 'Pesapal tracking ID does not match the subscription attempt.';
     END IF;
-    IF v_invoice.total_amount <> p_amount
-       OR upper(v_invoice.currency) <> upper(p_currency)
-       OR v_payment.amount <> p_amount
-       OR upper(v_payment.currency) <> upper(p_currency) THEN
-        RAISE EXCEPTION 'Pesapal amount or currency does not match the saved subscription invoice.';
+
+    IF v_attempt.provider_tracking_id IS NULL THEN
+        UPDATE private.church_subscription_checkout_attempts
+           SET provider_tracking_id = p_tracking_id,
+               updated_at = clock_timestamp()
+         WHERE id = v_attempt.id;
+        UPDATE public.church_payments
+           SET provider_order_id = p_tracking_id,
+               updated_at = clock_timestamp()
+         WHERE id = v_payment.id
+           AND provider_order_id IS NULL;
     END IF;
 
     IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN
@@ -703,7 +716,21 @@ BEGIN
     IF v_status = 'PENDING' THEN
         RETURN jsonb_build_object('state', v_attempt.state, 'payment_status', 'pending',
                                   'message', 'Pesapal is still processing this payment.');
-    ELSIF v_status IN ('INVALID', 'REVERSED') THEN
+    END IF;
+
+    IF p_amount IS NOT NULL AND
+       (v_invoice.total_amount <> p_amount OR v_payment.amount <> p_amount) THEN
+        RAISE EXCEPTION 'Pesapal amount does not match the saved subscription invoice.';
+    END IF;
+    IF p_currency IS NOT NULL AND
+       (upper(v_invoice.currency) <> upper(p_currency) OR upper(v_payment.currency) <> upper(p_currency)) THEN
+        RAISE EXCEPTION 'Pesapal currency does not match the saved subscription invoice.';
+    END IF;
+    IF v_status IN ('COMPLETED', 'FAILED') AND (p_amount IS NULL OR p_currency IS NULL) THEN
+        RAISE EXCEPTION 'Pesapal amount and currency are required for a terminal payment status.';
+    END IF;
+
+    IF v_status IN ('INVALID', 'REVERSED') THEN
         UPDATE private.church_subscription_checkout_attempts
            SET state = 'review',
                last_error = 'Pesapal returned ' || v_status || '; subscription access was not changed.',
