@@ -274,7 +274,7 @@ BEGIN
 
     -- Preserve restrictive foreign-key ordering: assignments outlive
     -- information exchanges and assessments; case index outlives all classes.
-    RETURN v_assignment >= pg_catalog.greatest(v_narrative, v_assessment)
+    RETURN v_assignment >= GREATEST(v_narrative, v_assessment)
        AND v_case_index >= v_max_other;
 END;
 $function$;
