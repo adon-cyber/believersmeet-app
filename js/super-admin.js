@@ -112,6 +112,12 @@ async function initSuperAdmin() {
     await loadSuperAdminModerationAudit();
     await loadSignupAttributionSummary();
 
+    // Load the read-only Platform Finance review only after this page has
+    // completed the canonical Super Admin allowlist and profile checks.
+    if (typeof window.loadSuperAdminPlatformFinanceReview === 'function') {
+        await window.loadSuperAdminPlatformFinanceReview();
+    }
+
     // Wire up search input filter
     const searchInput = document.getElementById('user-search-input');
     if (searchInput) {
