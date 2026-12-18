@@ -664,6 +664,28 @@
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
                     <div>
+                        <h3 class="flex items-center gap-2 text-lg font-extrabold text-slate-900"><i class="fas fa-id-card-alt text-indigo-600"></i> Profile Verification Audit History</h3>
+                        <p class="mt-1 text-xs text-slate-500">Review who verified or revoked a profile, the evidence method selected and the recorded reason.</p>
+                    </div>
+                    <button type="button" onclick="loadSuperAdminVerificationAudit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-sync-alt mr-1"></i> Refresh</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50"><tr>
+                            <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Date</th>
+                            <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Profile / Actor</th>
+                            <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Verification change</th>
+                            <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Reason</th>
+                        </tr></thead>
+                        <tbody id="super-admin-verification-audit-tbody" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Loading profile verification history…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
+                    <div>
                         <h3 class="flex items-center gap-2 text-lg font-extrabold text-slate-900"><i class="fas fa-bullhorn text-blue-600"></i> Announcement Audit History</h3>
                         <p class="mt-1 text-xs text-slate-500">Creation, edits, early expiry and deletion reasons with the responsible administrator.</p>
                     </div>
@@ -865,7 +887,7 @@
 </footer>
 
     <!-- Script Logic -->
-    <script src="js/super-admin.js?v=20261213-super-admin-access-state-v1"></script>
+    <script src="js/super-admin.js?v=20261218-profile-verification-v2"></script>
     <script src="js/super-admin-billing.js"></script>
   <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
 </body>
