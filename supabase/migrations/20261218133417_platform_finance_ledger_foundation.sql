@@ -1237,6 +1237,11 @@ BEGIN
         RAISE EXCEPTION 'Platform journal submission metadata is immutable.';
     END IF;
 
+    IF OLD.status IN ('submitted','approved')
+       AND NEW.description IS DISTINCT FROM OLD.description THEN
+        RAISE EXCEPTION 'Platform journal description cannot be modified after submission; return it to draft or create a replacement journal.';
+    END IF;
+
     IF OLD.status = 'approved'
        AND (NEW.approved_by IS DISTINCT FROM OLD.approved_by
             OR NEW.approved_at IS DISTINCT FROM OLD.approved_at) THEN
@@ -1246,7 +1251,7 @@ BEGIN
     IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
         (OLD.status = 'draft' AND NEW.status IN ('submitted','voided'))
         OR (OLD.status = 'submitted' AND NEW.status IN ('draft','approved','voided'))
-        OR (OLD.status = 'approved' AND NEW.status IN ('submitted','posted','voided'))
+        OR (OLD.status = 'approved' AND NEW.status IN ('posted','voided'))
     ) THEN
         RAISE EXCEPTION 'Invalid platform journal transition: % to %.', OLD.status, NEW.status;
     END IF;
@@ -1517,9 +1522,11 @@ AS $function$
 DECLARE
     v_status text;
 BEGIN
+    -- Lock the header so delete cannot race a draft -> submitted/approved transition.
     SELECT j.status INTO v_status
       FROM private.platform_finance_journals j
-     WHERE j.journal_id = OLD.journal_id;
+     WHERE j.journal_id = OLD.journal_id
+     FOR UPDATE;
 
     IF v_status IS DISTINCT FROM 'draft' THEN
         RAISE EXCEPTION 'Platform journal lines cannot be deleted after submission.';
