@@ -78,6 +78,35 @@ GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
 
 \ir ../supabase/migrations/20261218130000_super_admin_profile_verification_workflow.sql
 
+DO $audit_grants$
+BEGIN
+    IF has_table_privilege('authenticated', 'private.profile_verification_audit', 'SELECT') THEN
+        RAISE EXCEPTION 'Authenticated role must not read the private verification audit table directly.';
+    END IF;
+    IF has_table_privilege('anon', 'private.profile_verification_audit', 'SELECT') THEN
+        RAISE EXCEPTION 'Anonymous role must not read the private verification audit table.';
+    END IF;
+END;
+$audit_grants$;
+
+-- Test-only security-definer reader lets the fixture assert audit outcomes
+-- without granting browser roles access to the private audit table itself.
+CREATE OR REPLACE FUNCTION public.fixture_profile_verification_audit_count(p_target_profile_id uuid)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT count(*)::integer
+      FROM private.profile_verification_audit
+     WHERE target_profile_id = p_target_profile_id;
+$function$;
+REVOKE ALL ON FUNCTION public.fixture_profile_verification_audit_count(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.fixture_profile_verification_audit_count(uuid)
+    TO authenticated;
+
 INSERT INTO public.churches (id, name, status) VALUES
 ('20000000-0000-0000-0000-000000000001', 'Approved Church', 'approved'),
 ('20000000-0000-0000-0000-000000000002', 'Pending Church', 'pending');
@@ -133,10 +162,6 @@ BEGIN
         'public.super_admin_set_profile_verification(uuid,boolean,text,text)', 'EXECUTE') THEN
         RAISE EXCEPTION 'Service role must not receive the browser Super Admin verification RPC.';
     END IF;
-    IF has_table_privilege('authenticated', 'private.profile_verification_audit', 'SELECT') THEN
-        RAISE EXCEPTION 'Authenticated role must not read the private verification audit table directly.';
-    END IF;
-
     SELECT count(*) INTO v_eligible_count
       FROM public.super_admin_list_profile_verification_users()
      WHERE eligible_for_verification IS TRUE;
@@ -182,9 +207,9 @@ BEGIN
         RAISE EXCEPTION 'Verification must update only verification fields and preserve role/block status.';
     END IF;
 
-    SELECT count(*) INTO v_audit_count
-      FROM private.profile_verification_audit
-     WHERE target_profile_id = '10000000-0000-0000-0000-000000000002';
+    SELECT public.fixture_profile_verification_audit_count(
+        '10000000-0000-0000-0000-000000000002'
+    ) INTO v_audit_count;
     IF v_audit_count <> 1 THEN
         RAISE EXCEPTION 'Successful verification must create exactly one audit row.';
     END IF;
