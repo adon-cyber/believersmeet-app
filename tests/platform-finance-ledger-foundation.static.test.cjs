@@ -120,7 +120,7 @@ test('period, FX, account, source-event and journal lifecycle controls remain im
     assert.match(migration, /p\.period_id = NEW\.period_id[\s\S]*?FOR UPDATE/i);
     assert.match(migration, /platform_finance_exchange_rates_one_approved_revision_idx/i);
     assert.match(migration, /supersedes_rate_id IS DISTINCT FROM OLD\.supersedes_rate_id/i);
-    assert.match(migration, /matching replacement revision/i);
+    assert.match(migration, /matching submitted replacement revision/i);
     assert.match(migration, /single-currency platform account requires an enabled platform currency/i);
     assert.match(migration, /NEW\.verified_by IS NULL/i);
     assert.match(migration, /journal submission metadata is immutable/i);
@@ -142,6 +142,19 @@ test('period, FX, account, source-event and journal lifecycle controls remain im
     assert.match(runtime, /Rejected first attempt/i);
     assert.match(runtime, /explicit server actor context/i);
     assert.match(runtime, /Expected verified source-event actor rejection/i);
+});
+
+const concurrency = fs.readFileSync(
+    path.join(__dirname, 'platform-finance-ledger-foundation.concurrent.sh'),
+    'utf8'
+);
+
+test('posting dependency locks are exercised with two concurrent PostgreSQL sessions', () => {
+    assert.match(concurrency, /FOR UPDATE/);
+    assert.match(concurrency, /pg_catalog\.pg_sleep\(2\)/);
+    assert.match(concurrency, /inactive or non-postable account/);
+    assert.match(concurrency, /status='approved'/);
+    assert.match(concurrency, /posting_status/);
 });
 
 test('platform journals never write subscription receipts into church accounting', () => {
