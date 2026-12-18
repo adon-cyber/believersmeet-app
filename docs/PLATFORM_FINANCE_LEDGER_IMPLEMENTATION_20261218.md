@@ -1,6 +1,6 @@
 # Platform Finance Ledger — Foundation Implementation Plan
 
-**Status:** Branch preparation and read-only schema preflight only. No migration file has been created or applied.
+**Status:** Foundation migration and isolated PostgreSQL 17 runtime/static checks are committed and passing on the Draft PR head. No shared Staging or Production migration has been applied.
 **Date:** 18 December 2026
 **Branch:** `work/platform-finance-ledger-20261218`
 **Target:** BelieversMeet Staging workflow first; Production excluded.
@@ -145,18 +145,26 @@ No shared Staging migration is authorized by this branch creation or documentati
 
 Production is expressly out of scope.
 
-## 7. Required local migration-generation step
+## 7. Validation evidence — 18 December 2026
 
-Supabase CLI v3 creates migration files locally with `supabase migration new <name>`. This workspace does not contain the user's local repository checkout or PowerShell session, so I must not invent a migration timestamp or claim the CLI created the migration.
+**Exact PR head:** `ce9dcdb4c61812e4b415a7c16a5244019768a3b7`
 
-From the repository root on the new branch, use:
+- GitHub Actions PR workflow **Platform Finance Ledger PostgreSQL 17 Runtime**, run **#9** (run ID `50310509599`), completed successfully.
+- The isolated PostgreSQL 17.12 service container successfully applied the complete migration.
+- The rollback-only runtime fixture completed successfully. Its synthetic settings, account, period, FX, source-event and journal data were rolled back at the end of the test.
+- The static platform finance ledger regression suite completed successfully.
+- GitHub Actions PR workflow **Staging JavaScript syntax**, run **#1625** (run ID `50310509622`), completed successfully with **399 tests passed, 0 failed**.
+- The feature branch still reports the Vercel deployment rate-limit failure. No Preview deployment for this exact finance branch/head is claimed or required by the database-only foundation test.
+- No shared Supabase Staging migration was applied and Production was not touched.
 
-```powershell
-git status --short --branch
-git switch work/platform-finance-ledger-20261218
-npx --yes supabase@3.6.0 migration new platform_finance_ledger_foundation
-```
+The runtime fixture specifically covers initial UGX enablement and other currencies disabled, ISO precision for zero/two/three-decimal examples, FX approval and freshness, UGX posting, USD-to-UGX functional conversion, journal balancing, maker-checker separation, source-event transition on posting, period overlap rejection, posted-journal immutability, functional-currency locking and append-only audit writes.
 
-The CLI-generated filename in `supabase/migrations` becomes the canonical migration path. Keep the generated file empty until its contents have been reviewed. Do not run `db push --remote`, `migration repair --remote` or any Supabase hosted mutation as part of this step.
+These results validate the **schema foundation** in an isolated PostgreSQL 17 fixture. They do not yet validate actual provider callbacks, production Super Admin authorization through an API, settlement reconciliation, deferred revenue recognition, refunds/chargebacks, browser UI or shared Staging compatibility. Those remain follow-on acceptance gates.
 
-Once the CLI-generated migration path is committed or supplied for review, the foundation SQL and disposable PostgreSQL runtime tests can be added against that exact file. Do not fabricate the timestamp or apply it to the shared Staging project.
+## 8. Migration generation and local synchronization
+
+The user generated the canonical migration with `npx --yes supabase@3.6.0 migration new platform_finance_ledger_foundation` in the isolated worktree. The generated filename is `20261218133417_platform_finance_ledger_foundation.sql`; the timestamp was not invented. The completed SQL, static test, preflight fixture, runtime fixture and PostgreSQL 17 workflow are now committed on this branch.
+
+The local worktree still has the original zero-byte CLI scaffold as an untracked file until the user safely moves it aside and pulls the committed version. Do not overwrite or delete unrelated local files. From `C:\\Users\\user\\BelieversMeet-platform-finance-ledger-20261218`, verify the scaffold is still zero bytes, move only that exact file to a backup name, then use `git pull --ff-only` to receive the remote implementation. The backup should be retained until the pulled migration is confirmed non-empty.
+
+Do not run `db push --remote`, `migration repair --remote` or any Supabase hosted mutation as part of local synchronization. The shared Staging database remains unchanged; its rollout requires separate exact-schema review and explicit approval.
