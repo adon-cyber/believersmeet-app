@@ -44,7 +44,7 @@
         <section class="mb-7">
             <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-700">BelieversMeet · Legal & privacy</p>
             <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Privacy Notice</h1>
-            <p class="mt-3 text-sm text-slate-500">Effective 11 December 2026 · Version 1.0</p>
+            <p class="mt-3 text-sm text-slate-500">Proposed update: 19 December 2026 · Version 1.1 (publish after review)</p>
             <p class="mt-4 max-w-4xl text-sm leading-7 text-slate-600">
                 This Notice applies to people who visit or use BelieversMeet, contact us, register or administer a church, participate in church activities, or use the platform's community, communication, event, giving and payment features in any country. BelieversMeet is built for churches and users worldwide, with its principal operating base in Jinja, Uganda. The availability of particular features, payment methods and providers may vary by country.
             </p>
@@ -81,12 +81,17 @@
                 <li><strong>Content and communications:</strong> posts, comments, messages, group conversations, documents, photographs, testimonies, prayer requests, counselling or ministry requests, and information you submit to a church or another user.</li>
                 <li><strong>Events and programmes:</strong> registrations, invitations, RSVPs, ticket and coupon references, payment status, attendee information, check-in and attendance records, programme schedules and venue details.</li>
                 <li><strong>Giving and financial records:</strong> donor name and contact details, donation amount and currency, receiving church, transaction references, payment status, subscription details, invoices, receipts and accounting records.</li>
+                <li><strong>Pastoral Care workflow information (only where enabled):</strong> the selected fixed support category, consent version and notice snapshot, request status, current Pastor assignment and the retention period captured when the request is submitted. The limited intake is designed for adults and does not request free-text case narratives, medical information, child information or safeguarding disclosures.</li>
+                <li><strong>Benevolence and welfare information (planned; not currently enabled in the general Preview):</strong> if a church-enabled workflow is introduced, it may collect an assistance category, a limited request explanation, consent or eligibility information, assessment and assignment records, decision status and limited supporting evidence. Exact fields and retention classes will be explained before intake is enabled.</li>
+                <li><strong>Help questions (where the Help Preview is offered):</strong> the question text is matched locally in the browser against reviewed BelieversMeet help entries. The initial Help Preview does not send questions to an external AI provider or retrieve private account, church, giving, pastoral, welfare or messaging records.</li>
                 <li><strong>Calls and media:</strong> call invitations, participant identifiers, connection details and audio/video streams processed when you use one-to-one or group calling features.</li>
                 <li><strong>Technical and security information:</strong> IP address, browser and device information, session and sign-in events, diagnostic information, security logs and records used to prevent abuse or investigate an incident.</li>
                 <li><strong>Location information:</strong> a church's address and map coordinates. When an authorised church administrator chooses the browser's GPS option, the browser supplies coordinates to save as that church's location. BelieversMeet does not need continuous background GPS tracking to provide that feature.</li>
             </ul>
 
             <h2>3. Sensitive and special personal data</h2>
+            <p>Pastoral Care, where enabled, is limited to adult, non-clinical support categories and workflow metadata. It is not designed to collect medical records, child-related information, safeguarding disclosures or detailed counselling narratives. Welfare or benevolence records are not currently enabled in the general Preview; any future intake will require its own approved access, notice and retention controls before it is opened.</p>
+            
             <p>
                 Some information used in a faith-community service may be sensitive, special-category or otherwise specially protected personal data under the laws of Uganda and other countries where users are located. This may include information revealing religious or philosophical beliefs, health information in a counselling or support request, or financial information in a giving record.
             </p>
@@ -121,6 +126,8 @@
             </p>
 
             <h2>6. Public content, church access and sharing choices</h2>
+            <p>Pastoral Care request details are not public church-directory or general member-search content. Where the workflow is enabled, access is limited to the authorised church configuration role and Pastors with a current assignment. If Benevolence and welfare tools are enabled in future, private case explanations and supporting material are intended to be restricted to currently authorised welfare personnel. Financial approvers should receive only the minimum amount, currency, approved funding reference and status needed for their financial task; a finance permission does not grant access to confidential case narratives or assessment notes.</p>
+            
             <p>
                 Information you choose to publish in a public church listing, public profile, public testimony, public event or public community area may be visible to people beyond your church. Information submitted to a private workflow is intended to be available only to authorised people who need it for that workflow, subject to the church's role and access settings.
             </p>
@@ -165,6 +172,9 @@
                         <tr><td>Prayer, counselling, messages and group communications</td><td>For the period needed to deliver the requested communication or ministry workflow, subject to the controls available in that feature, safety requirements, disputes and lawful retention needs.</td></tr>
                         <tr><td>Donations, payments, tickets, subscriptions, invoices and accounting records</td><td>For payment reconciliation, audit, tax, accounting, dispute and statutory recordkeeping periods that apply to the transaction and responsible organisation.</td></tr>
                         <tr><td>Event registration, attendance and check-in</td><td>For event administration, attendance verification, refund or payment queries, safety and dispute handling, then deleted or de-identified when no longer required.</td></tr>
+                        <tr><td>Pastoral Care request metadata (only where enabled)</td><td>The request retains the consent and retention period shown at submission. Closure, withdrawal, loss of eligibility or account changes are handled under that request's captured retention period and the configured, verified purge process, subject to lawful holds.</td></tr>
+                        <tr><td>Benevolence and welfare case information (planned; only if enabled)</td><td>Private explanations and supporting evidence require retention classes separate from minimum financial, approval and audit references. The church's approved schedule and legal obligations must be explained before intake; the workflow must not be enabled until a tested retention process is in place.</td></tr>
+                        <tr><td>Help Preview questions</td><td>The initial local Help Preview matches the question in the browser against reviewed help content and does not send it to an external AI provider. Any future model-backed processing and retention will be disclosed before that service is enabled.</td></tr>
                         <tr><td>Security, diagnostic and access logs</td><td>For the period needed to protect the service, investigate suspicious activity, troubleshoot issues and demonstrate security or access decisions.</td></tr>
                         <tr><td>Backups and recovery copies</td><td>Until the relevant backup cycle expires or the data is securely overwritten, subject to restoration, security and legal requirements.</td></tr>
                     </tbody>
@@ -173,6 +183,9 @@
             <p>
                 Where a law requires a longer period, or information is needed to establish, exercise or defend a legal claim, it may be retained for that reason. At the end of the applicable period, information is securely deleted, destroyed or de-identified in accordance with the relevant process. A deletion from the live service may not immediately remove a record from a protected backup that is awaiting its normal expiry cycle.
             </p>
+
+            
+            <p>The initial Help Preview is a local help-content matcher, not a connected generative model. It does not use private church, member, payment, Pastoral Care or welfare records as answer context. Any future change to provider use, data categories, processing location or retention will be described in an updated Notice before that processing is enabled.</p>
 
             <h2>10. Your privacy rights and choices</h2>
             <p>Subject to the conditions and limits in applicable law, you may:</p>
