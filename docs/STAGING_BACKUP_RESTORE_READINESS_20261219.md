@@ -96,8 +96,22 @@ Current code release position:
 - PR #67 Subscription Checkout preflight remains Draft, open and unmerged. Its latest exact-head Subscription Checkout workflow passed: 7/7 focused tests, 504/504 repository Node tests, explicit incomplete-database rejection, and positive PostgreSQL 17 runtime contract.
 - No Staging migration has been applied, repaired or pushed as part of this backup/readiness work. Production was not accessed.
 
-## 7. Official references
+## 7. Source-helper validation results
 
+On the final PR #68 head (`8e4bddd8ca054ba24adc4ba24b267c7e7145b5f5`), the following GitHub Actions pull-request workflows completed successfully:
+
+- Backup helper safety contract: 6/6 checks passed.
+- PowerShell parser: passed; the export script was not executed.
+- JavaScript syntax: passed.
+- Subscription Checkout PostgreSQL 17 runtime contract: passed.
+- Event Guest / Manual Payment PostgreSQL 17 runtime contract: passed.
+- Super Admin profile-verification PostgreSQL 17 contract: passed, including the full repository Node regression suite.
+
+Vercel marked the PR preview deployment as skipped. No new Preview deployment was produced by this recovery PR.
+
+These checks validate source/test code only. They do not mean a local backup archive exists or that the live Staging project has been restored.
+
+## 8. Official references
 - Supabase Database Backups: https://supabase.com/docs/guides/platform/backups
 - Supabase Backup and Restore using the CLI: https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
 - Supabase CLI `db dump` reference: https://supabase.com/docs/reference/cli/supabase-db-dump
