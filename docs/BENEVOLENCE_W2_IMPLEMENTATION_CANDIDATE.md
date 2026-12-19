@@ -77,7 +77,7 @@ Before any church can enable intake, the church-specific notice, local legal rev
 
 ## 5. Exact-head acceptance — 18 December 2026
 
-Full application code/test commit: `45a70308531d4bcd6a0e6c27d5dc6ba2660c74f7`. The exact acceptance results were then recorded in documentation-only commit `c7d5db1c2a0d1f6e18f23f60bf36cd76151fd06d`; the Preview-base CI workflows reran successfully on that recorded head.
+Full application code/test commit: `45a70308531d4bcd6a0e6c27d5dc6ba2660c74f7`. The exact acceptance results were recorded in documentation-only commits `c7d5db1c2a0d1f6e18f23f60bf36cd76151fd06d` and `6c4b41d14b82501354b54f14aa31660f70d19edf`. The latest PR head reran the complete CI set successfully, including the 503-test suite and W1/W2 PostgreSQL runtime.
 
 GitHub Actions completed successfully on this exact head:
 
@@ -93,7 +93,7 @@ The migration candidate has **not** been applied to shared Staging or Production
 
 ## 6. Remaining release gates
 
-- Obtain a fresh exact-head Vercel Preview; the current deployment status reports a build/deployment rate limit. Browser acceptance is not yet complete.
+- Preview delivery: the `preview/benevolence-w2-acceptance-20261219` mirror for the same source tree is READY. Static GET checks returned HTTP 200 for `benevolence.html`, `js/benevolence.js`, shared navigation, How It Works, Terms, Privacy and the browser Supabase configuration; no `service_role` reference was found in that browser configuration. Authenticated role-by-role desktop/mobile browser acceptance remains outstanding because the shared Staging migration has not been applied. The direct `work/*` deployment is canceled by the existing Vercel Ignore Build Step; no Vercel project setting was changed.
 - Review the migration diff, preflight checks, backup/restore plan and rollback/recovery procedure.
 - Obtain separate explicit Staging application approval before any shared migration is applied.
 - Complete the participating church's feature-specific notice, controller/legal review, data-class retention schedule and tested purge process before a church can enable intake.

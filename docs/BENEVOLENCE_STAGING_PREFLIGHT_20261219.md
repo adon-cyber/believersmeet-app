@@ -97,7 +97,7 @@ No shared Staging or Production DDL was run during these checks. No church intak
 
 1. Reconcile the integrated Preview source migration history with live Staging, including the subscription checkout/renewal migration and historical source-only versions.
 2. Review the Benevolence migration, its preflight, ownership/ACL changes, backup/restore plan and recovery approach.
-3. Obtain a fresh exact-head Vercel Preview and complete desktop/mobile browser acceptance. The last Vercel attempt was rate-limited by the `api-deployments-free-per-day` quota; no exact-head deployment is confirmed.
+3. Vercel delivery: a Preview mirror of the same source tree is now READY at https://believersmeet-app-git-previ-353adf-adoniakasango-3522s-projects.vercel.app. Static GET smoke checks for the Benevolence page/JavaScript, shared navigation, How It Works, Terms, Privacy and the browser Supabase configuration returned HTTP 200; no `service_role` reference appears in the browser configuration. The direct `work/*` deployment was canceled by the existing Ignore Build Step. Complete authenticated desktop/mobile role acceptance after the separately approved Staging schema rollout.
 4. Obtain separate explicit Staging authorization before any shared migration is applied.
 5. Keep intake disabled until each participating church's notice, controller/legal review, retention schedule and tested purge process are approved.
 
