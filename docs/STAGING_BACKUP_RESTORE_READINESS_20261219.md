@@ -31,7 +31,7 @@ Script: `scripts/backup-staging-application-db.ps1`.
 
 The helper is designed for Windows PowerShell 5.1 or newer and a native PostgreSQL 17-or-newer client installation. It does not require Docker. It exports **both object definitions and table data** for the selected application schemas, including private operational records. The resulting archive is sensitive and must remain on encrypted, access-controlled storage. It:
 
-- Prompts for the Staging Session Pooler URI using hidden secure input and refuses a URI that does not contain the Staging project reference.
+- Prompts for the Staging database URI using hidden secure input and validates the endpoint fields: either `db.namosoubpvwbspuczzqj.supabase.co` with user `postgres`, or a Supabase Session Pooler hostname with user `postgres.namosoubpvwbspuczzqj`; it also requires database `postgres` and port `5432`.
 - Uses the native `pg_dump` client with SSL required.
 - Exports object definitions and table data from application-owned schemas `public`, `private` and `supabase_migrations` into a custom-format archive.
 - Writes an archive contents listing, SHA-256 hash and manifest.
