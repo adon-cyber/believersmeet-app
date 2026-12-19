@@ -177,3 +177,9 @@ test('Subscriptions page loads the shared BelieversMeet workspace navigation sty
     assert.match(html, /css\/workspace-nav\.css/);
     assert.match(html, /js\/workspace-nav\.js/);
 });
+
+test('Subscription page uses a fresh cache key for its billing controller', () => {
+    const html = read('subscriptions.html');
+    assert.match(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
+    assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261218-subscription-checkout-v1/);
+});
