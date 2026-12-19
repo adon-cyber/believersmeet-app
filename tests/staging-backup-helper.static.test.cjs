@@ -17,11 +17,14 @@ test('Staging export helper requires PostgreSQL 17 native client tools and a hid
 });
 
 test('Staging export refuses a connection URI for another project', () => {
-    assert.match(script, /namosoubpvwbspuczzqj/);
-    assert.match(script, /\$uri\.Host -eq \$expectedDirectHost/);
-    assert.match(script, /\$dbUser -eq 'postgres'/);
-    assert.match(script, /\$uri\.Host -match '\^\[a-z0-9-\]\+\\\.pooler\\\.supabase\\\.com\
-
+    assert.ok(script.includes('namosoubpvwbspuczzqj'));
+    assert.ok(script.includes('$uri.Host -eq $expectedDirectHost'));
+    assert.ok(script.includes("$uri.Host -match '^[a-z0-9-]+[.]pooler[.]supabase[.]com$' -and $dbUser -eq $expectedPoolerUser"));
+    assert.ok(script.includes("$dbUser -eq 'postgres'"));
+    assert.ok(script.includes("$dbName -ne 'postgres'"));
+    assert.ok(script.includes('$dbPort -ne 5432'));
+    assert.ok(script.includes('Refusing to continue'));
+});
 test('Application snapshot scope is explicit and does not claim a full Supabase backup', () => {
     assert.match(script, /'--schema=public'/);
     assert.match(script, /'--schema=private'/);
