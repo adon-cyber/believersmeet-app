@@ -77,7 +77,7 @@ Before any church can enable intake, the church-specific notice, local legal rev
 
 ## 5. Exact-head acceptance — 18 December 2026
 
-Latest release-line commit: `45a70308531d4bcd6a0e6c27d5dc6ba2660c74f7`.
+Full application code/test commit: `45a70308531d4bcd6a0e6c27d5dc6ba2660c74f7`. The exact acceptance results were then recorded in documentation-only commit `c7d5db1c2a0d1f6e18f23f60bf36cd76151fd06d`; the Preview-base CI workflows reran successfully on that recorded head.
 
 GitHub Actions completed successfully on this exact head:
 
