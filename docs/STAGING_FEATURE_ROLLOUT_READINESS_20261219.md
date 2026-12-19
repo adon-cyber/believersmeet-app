@@ -29,8 +29,9 @@
 - This is the inbuilt branded checkout requested; the source does not send the user to a separate Pesapal page.
 
 ### Remaining gate
-- The SQL candidate has no explicit fail-closed dependency/preflight block. Add one for the base relations/columns, schema/role prerequisites and target-object conflict state, then rerun the exact PostgreSQL 17 runtime/static tests before any shared Staging apply.
-- Readiness: **source/product design substantially ready; Staging apply held for migration preflight hardening, final backup/recovery review and separate explicit authorization.**
+- The fail-closed migration preflight is now implemented in Draft PR #67: https://github.com/adon-cyber/believersmeet-app/pull/67. It checks the postgres owner, Supabase roles/schemas/Auth helpers, all required base relations and billing columns, the private target-table conflict, the five-table RLS/no-direct-browser-access baseline, and the paired entitlement-helper state.
+- Exact-head CI on PR #67's branch passed: subscription static contract **7/7**, full repository Node suite **504/504**, expected rejection on an intentionally incomplete PostgreSQL database, and the positive PostgreSQL 17 subscription checkout/prepayment/settlement runtime fixture.
+- Readiness: **source/product and migration preflight checks ready for review; shared Staging apply remains held for backup/recovery review and separate explicit authorization.**
 
 ## 2. Benevolence W1/W2
 
