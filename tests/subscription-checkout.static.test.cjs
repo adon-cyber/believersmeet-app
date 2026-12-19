@@ -164,7 +164,8 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
     assert.match(guard, /empty-search_path contract/);
 
     const runtime = read('tests/subscription-checkout.runtime.sql');
-    for (const table of ['church_subscriptions', 'church_invoices', 'church_payments', 'subscription_price_catalog']) {
-        assert.match(runtime, new RegExp('ALTER TABLE public\\\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
-    }
+    assert.match(runtime, /ALTER TABLE public\\.church_subscriptions ENABLE ROW LEVEL SECURITY/);
+    assert.match(runtime, /ALTER TABLE public\\.church_invoices ENABLE ROW LEVEL SECURITY/);
+    assert.match(runtime, /ALTER TABLE public\\.church_payments ENABLE ROW LEVEL SECURITY/);
+    assert.match(runtime, /ALTER TABLE public\\.subscription_price_catalog ENABLE ROW LEVEL SECURITY/);
 });
