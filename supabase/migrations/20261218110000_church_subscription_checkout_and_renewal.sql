@@ -63,10 +63,10 @@ BEGIN
       LEFT JOIN pg_catalog.pg_namespace AS ns
         ON ns.nspname = required.schema_name
       LEFT JOIN pg_catalog.pg_class AS base_relation
-        ON base_base_relation.relnamespace = ns.oid
+        ON base_relation.relnamespace = ns.oid
        AND base_relation.relname = required.relation_name
-       AND base_base_relation.relkind IN ('r', 'p')
-     WHERE base_base_relation.oid IS NULL;
+       AND base_relation.relkind IN ('r', 'p')
+     WHERE base_relation.oid IS NULL;
 
     IF v_missing_relations IS NOT NULL THEN
         RAISE EXCEPTION
@@ -184,7 +184,7 @@ BEGIN
                'church_payments', 'subscription_price_catalog'
            )
            AND (
-               base_base_relation.relrowsecurity IS NOT TRUE
+               base_relation.relrowsecurity IS NOT TRUE
                OR has_table_privilege('anon', base_relation.oid, 'SELECT')
                OR has_table_privilege('anon', base_relation.oid, 'INSERT')
                OR has_table_privilege('anon', base_relation.oid, 'UPDATE')
