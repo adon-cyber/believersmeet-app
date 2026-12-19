@@ -228,7 +228,7 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
        'Active Member ' || member_number,'member-' || member_number || '@example.test'
   FROM subscription_test_members;
 
-\ir ../supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql
+\ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;

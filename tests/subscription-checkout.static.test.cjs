@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Subscription pricing and payment periods are calculated in protected database RPCs', () => {
-    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
     assert.match(sql, /CREATE TABLE IF NOT EXISTS private\.church_subscription_checkout_attempts/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_my_church_subscription_overview/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.begin_church_subscription_checkout/);
@@ -26,7 +26,7 @@ test('Subscription pricing and payment periods are calculated in protected datab
 });
 
 test('A church-owned subscription checkout can be resumed by another active Church Admin of the same church only', () => {
-    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
     const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.get_my_subscription_checkout_attempt');
     const end = sql.indexOf('$function$;', start);
     assert.ok(start >= 0 && end > start, 'checkout attempt RPC must be defined');
@@ -44,7 +44,7 @@ test('A church-owned subscription checkout can be resumed by another active Chur
 });
 
 test('Payment submission, callback settlement and idempotency are server controlled', () => {
-    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
     const checkout = read('api/subscription-checkout.js');
     const verify = read('api/subscription-verify.js');
     const ipn = read('api/pesapal-subscription-ipn.js');
@@ -146,7 +146,7 @@ test('Giving and event Pesapal payments also use the shared branded iframe shell
 
 
 test('Subscription checkout migration fails closed before DDL when Staging prerequisites or security baseline are not met', () => {
-    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
     const preflight = sql.indexOf('DO $preflight$');
     const table = sql.indexOf('CREATE TABLE IF NOT EXISTS private.church_subscription_checkout_attempts');
     assert.ok(preflight >= 0 && table > preflight, 'preflight must run before the checkout-attempt table is created');

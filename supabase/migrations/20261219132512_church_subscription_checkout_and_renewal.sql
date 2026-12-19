@@ -1,6 +1,6 @@
--- BelieversMeet Staging candidate
+-- BelieversMeet Staging migration applied as 20261219132512.
 -- Church Admin subscription checkout, prepayment and verified Pesapal settlement.
--- This migration is source-only until separately approved for Staging.
+-- The fail-closed preflight and PostgreSQL 17 runtime contract are retained.
 -- Amounts, membership counts and billing periods are calculated server-side.
 -- Active subscription access is never changed by a pending/failed payment.
 -- The preflight below is read-only and must pass before any schema object is created.
