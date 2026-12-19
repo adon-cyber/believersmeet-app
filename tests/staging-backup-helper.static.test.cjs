@@ -24,6 +24,9 @@ test('Application snapshot scope is explicit and does not claim a full Supabase 
     assert.match(script, /'--schema=public'/);
     assert.match(script, /'--schema=private'/);
     assert.match(script, /'--schema=supabase_migrations'/);
+    assert.match(script, /IncludedContent=Selected schema definitions and table data/);
+    assert.match(script, /'--format=custom'/);
+    assert.doesNotMatch(script, /'--schema-only'|'--data-only'/);
     assert.match(script, /auth\/storage schemas, auth user records, Storage object files/);
     assert.match(script, /not a full Supabase project backup/);
 });
