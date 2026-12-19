@@ -51,6 +51,28 @@ jobs:
       - name: Run complete repository regression suite
         run: node --test tests/*.test.cjs
 
+      - name: Verify migration preflight rejects an incomplete target database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --command "CREATE DATABASE subscription_preflight_missing;"
+          if docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/subscription_preflight_missing" \
+              --set ON_ERROR_STOP=1 \
+              --file supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql; then
+            echo "The migration preflight unexpectedly accepted an incomplete database."
+            exit 1
+          else
+            echo "The migration preflight correctly rejected an incomplete database."
+          fi
+
       - name: Run subscription checkout, prepayment and settlement PostgreSQL 17 contract
         env:
           PGPASSWORD: postgres
