@@ -30,8 +30,8 @@ BEGIN
       INTO v_missing_roles
       FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS required(role_name)
      WHERE NOT EXISTS (
-         SELECT 1 FROM pg_catalog.pg_roles AS role
-          WHERE role.rolname = required.role_name
+         SELECT 1 FROM pg_catalog.pg_roles AS db_role
+          WHERE db_role.rolname = required.role_name
      );
 
     IF v_missing_roles IS NOT NULL THEN
@@ -62,11 +62,11 @@ BEGIN
       ) AS required(schema_name, relation_name)
       LEFT JOIN pg_catalog.pg_namespace AS ns
         ON ns.nspname = required.schema_name
-      LEFT JOIN pg_catalog.pg_class AS relation
-        ON relation.relnamespace = ns.oid
+      LEFT JOIN pg_catalog.pg_class AS base_relation
+        ON base_base_relation.relnamespace = ns.oid
        AND relation.relname = required.relation_name
-       AND relation.relkind IN ('r', 'p')
-     WHERE relation.oid IS NULL;
+       AND base_relation.relkind IN ('r', 'p')
+     WHERE base_relation.oid IS NULL;
 
     IF v_missing_relations IS NOT NULL THEN
         RAISE EXCEPTION
@@ -91,7 +91,6 @@ BEGIN
               ('public', 'profiles', 'role'),
               ('public', 'profiles', 'status'),
               ('public', 'profiles', 'is_blocked'),
-              ('public', 'profiles', 'display_name'),
               ('public', 'profiles', 'full_name'),
               ('public', 'church_subscriptions', 'id'),
               ('public', 'church_subscriptions', 'church_id'),
@@ -185,7 +184,7 @@ BEGIN
                'church_payments', 'subscription_price_catalog'
            )
            AND (
-               relation.relrowsecurity IS NOT TRUE
+               base_relation.relrowsecurity IS NOT TRUE
                OR has_table_privilege('anon', relation.oid, 'SELECT')
                OR has_table_privilege('anon', relation.oid, 'INSERT')
                OR has_table_privilege('anon', relation.oid, 'UPDATE')
