@@ -165,6 +165,7 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
 
     const runtime = read('tests/subscription-checkout.runtime.sql');
     assert.match(runtime, /ALTER TABLE public\\.church_subscriptions ENABLE ROW LEVEL SECURITY/);
+    assert.match(runtime, /ALTER TABLE public\\.subscription_events ENABLE ROW LEVEL SECURITY/);
     assert.match(runtime, /ALTER TABLE public\\.church_invoices ENABLE ROW LEVEL SECURITY/);
     assert.match(runtime, /ALTER TABLE public\\.church_payments ENABLE ROW LEVEL SECURITY/);
     assert.match(runtime, /ALTER TABLE public\\.subscription_price_catalog ENABLE ROW LEVEL SECURITY/);
