@@ -79,6 +79,7 @@ ALTER TABLE public.church_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.church_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.church_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscription_price_catalog ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subscription_events ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE public.church_invoices (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
