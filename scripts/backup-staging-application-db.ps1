@@ -101,7 +101,18 @@ try {
     $expectedDirectHost = 'db.' + $expectedProjectRef + '.supabase.co'
     $expectedPoolerUser = 'postgres.' + $expectedProjectRef
     $isStagingDirect = $uri.Host -eq $expectedDirectHost -and $dbUser -eq 'postgres'
-    $isStagingSessionPooler = $uri.Host -match '^[a-z0-9-]+\.pooler\.supabase\.com    if (-not (Test-Path -LiteralPath $OutputRoot)) {
+    $isStagingSessionPooler = $uri.Host -match '^[a-z0-9-]+[.]pooler[.]supabase[.]com$' -and $dbUser -eq $expectedPoolerUser
+
+    if (-not ($isStagingDirect -or $isStagingSessionPooler)) {
+        throw 'The connection host/user pair is not a recognized BelieversMeet-Staging direct or Session Pooler endpoint. Refusing to continue.'
+    }
+    if ($dbName -ne 'postgres') {
+        throw 'The connection URI must target the postgres database. Refusing to continue.'
+    }
+    if ($dbPort -ne 5432) {
+        throw 'Only the PostgreSQL direct or Session Pooler port 5432 is accepted. Refusing to continue.'
+    }
+    if (-not (Test-Path -LiteralPath $OutputRoot)) {
         New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
     }
 
