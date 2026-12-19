@@ -139,7 +139,7 @@ try {
         '--file', $dumpPath
     )
 
-    Write-Host 'Creating a read-only application-schema snapshot from BelieversMeet-Staging...'
+    Write-Host 'Creating a read-only application-schema-and-data snapshot from BelieversMeet-Staging...'
     Write-Host ("PostgreSQL client: " + $versionText)
     Write-Host ("Target project: namosoubpvwbspuczzqj")
     Write-Host 'Included schemas: public, private, supabase_migrations'
@@ -174,6 +174,7 @@ try {
         ('ConnectionPort=' + $dbPort)
         'IncludedSchemas=public,private,supabase_migrations'
         'Format=PostgreSQL custom archive'
+        'IncludedContent=Selected schema definitions and table data'
         'ArchiveTocVerified=True'
         'RestoreDrillCompleted=False'
         'NotIncluded=Supabase-managed auth/storage schemas, auth user records, Storage object files, project settings, secrets, and Edge Functions'
@@ -185,7 +186,7 @@ try {
     ($hash + '  ' + [System.IO.Path]::GetFileName($dumpPath)) | Set-Content -LiteralPath $hashPath -Encoding ASCII
 
     Write-Host ''
-    Write-Host 'APPLICATION-SCHEMA SNAPSHOT CREATED AND ARCHIVE TOC VERIFIED.'
+    Write-Host 'APPLICATION SCHEMA + DATA SNAPSHOT CREATED AND ARCHIVE TOC VERIFIED.'
     Write-Host ("Local output: " + $runDirectory)
     Write-Host 'This is not a full Supabase project backup and has not been restored to a separate database.'
 }
