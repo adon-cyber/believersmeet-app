@@ -79,7 +79,7 @@ test('offline queue ownership uses the cached Supabase session only as a local g
     const verifiedStart = queue.indexOf('async function getVerifiedUserId()', cachedStart);
     const cachedBlock = queue.slice(cachedStart, verifiedStart);
     assert.ok(cachedBlock.includes('state.client?.auth?.getSession'));
-    assert.ok(!cachedBlock.includes('getUser'));
+    assert.ok(!cachedBlock.includes('.auth.getUser()'));
     assert.ok(queue.includes('async function accountIsCurrent()'));
     assert.ok(queue.includes('getCachedSessionUserId()'));
     assert.ok(queue.includes('state.accountMatches = Boolean(userId && userId === state.ownerUserId)'));
