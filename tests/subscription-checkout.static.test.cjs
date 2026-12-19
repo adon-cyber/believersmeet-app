@@ -143,3 +143,31 @@ test('Giving and event Pesapal payments also use the shared branded iframe shell
     assert.match(eventApi, /getDeploymentOrigin/);
     assert.match(eventApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_EVENT_CALLBACK_URL, '\/event-payment-success.html'/);
 });
+
+
+test('Subscription checkout migration fails closed before DDL when Staging prerequisites or security baseline are not met', () => {
+    const sql = read('supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql');
+    const preflight = sql.indexOf('DO $preflight$');
+    const table = sql.indexOf('CREATE TABLE IF NOT EXISTS private.church_subscription_checkout_attempts');
+    assert.ok(preflight >= 0 && table > preflight, 'preflight must run before the checkout-attempt table is created');
+    const guard = sql.slice(preflight, table);
+    assert.match(guard, /current_user IS DISTINCT FROM 'postgres'/);
+    assert.match(guard, /required Supabase roles are missing/);
+    assert.match(guard, /auth\.uid\(\)/);
+    assert.match(guard, /auth\.role\(\)/);
+    assert.match(guard, /required base tables are missing/);
+    assert.match(guard, /required billing columns are missing/);
+    assert.match(guard, /church_subscription_checkout_attempts already exists/);
+    assert.match(guard, /relrowsecurity IS NOT TRUE/);
+    assert.match(guard, /has_table_privilege\('authenticated'/);
+    assert.match(guard, /partial state; expected both helpers or neither/);
+    assert.match(guard, /empty-search_path contract/);
+
+    const runtime = read('tests/subscription-checkout.runtime.sql');
+    for (const table of ['church_subscriptions', 'church_invoices', 'church_payments', 'subscription_price_catalog', 'subscription_events']) {
+        assert.ok(
+            runtime.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`),
+            `runtime fixture must enable RLS on public.${table}`
+        );
+    }
+});
