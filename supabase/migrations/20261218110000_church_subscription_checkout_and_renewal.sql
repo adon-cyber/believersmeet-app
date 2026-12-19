@@ -6,6 +6,251 @@
 
 BEGIN;
 
+DO $preflight$
+DECLARE
+    v_missing_roles text;
+    v_missing_relations text;
+    v_missing_columns text;
+    v_helper_count integer;
+    v_secure_helper_count integer;
+BEGIN
+    IF current_user IS DISTINCT FROM 'postgres' THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: expected postgres owner, current_user=%',
+            current_user;
+    END IF;
+
+    IF to_regnamespace('auth') IS NULL
+       OR to_regnamespace('private') IS NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: required auth/private schemas are missing.';
+    END IF;
+
+    SELECT string_agg(required.role_name, ', ' ORDER BY required.role_name)
+      INTO v_missing_roles
+      FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS required(role_name)
+     WHERE NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_roles AS role
+          WHERE role.rolname = required.role_name
+     );
+
+    IF v_missing_roles IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: required Supabase roles are missing: %',
+            v_missing_roles;
+    END IF;
+
+    IF to_regprocedure('auth.uid()') IS NULL
+       OR to_regprocedure('auth.role()') IS NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: auth.uid() and auth.role() must exist.';
+    END IF;
+
+    SELECT string_agg(format('%I.%I', required.schema_name, required.relation_name), ', '
+                      ORDER BY required.schema_name, required.relation_name)
+      INTO v_missing_relations
+      FROM (
+          VALUES
+              ('auth', 'users'),
+              ('public', 'churches'),
+              ('public', 'profiles'),
+              ('public', 'church_subscriptions'),
+              ('public', 'subscription_price_catalog'),
+              ('public', 'church_invoices'),
+              ('public', 'church_payments'),
+              ('public', 'subscription_events')
+      ) AS required(schema_name, relation_name)
+      LEFT JOIN pg_catalog.pg_namespace AS ns
+        ON ns.nspname = required.schema_name
+      LEFT JOIN pg_catalog.pg_class AS relation
+        ON relation.relnamespace = ns.oid
+       AND relation.relname = required.relation_name
+       AND relation.relkind IN ('r', 'p')
+     WHERE relation.oid IS NULL;
+
+    IF v_missing_relations IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: required base tables are missing: %',
+            v_missing_relations;
+    END IF;
+
+    SELECT string_agg(
+               format('%I.%I.%I', required.schema_name, required.table_name, required.column_name),
+               ', ' ORDER BY required.schema_name, required.table_name, required.column_name
+           )
+      INTO v_missing_columns
+      FROM (
+          VALUES
+              ('public', 'churches', 'id'),
+              ('public', 'churches', 'name'),
+              ('public', 'churches', 'status'),
+              ('public', 'churches', 'billing_currency'),
+              ('public', 'churches', 'country_code'),
+              ('public', 'profiles', 'id'),
+              ('public', 'profiles', 'church_id'),
+              ('public', 'profiles', 'role'),
+              ('public', 'profiles', 'status'),
+              ('public', 'profiles', 'is_blocked'),
+              ('public', 'profiles', 'display_name'),
+              ('public', 'profiles', 'full_name'),
+              ('public', 'church_subscriptions', 'id'),
+              ('public', 'church_subscriptions', 'church_id'),
+              ('public', 'church_subscriptions', 'plan_name'),
+              ('public', 'church_subscriptions', 'currency'),
+              ('public', 'church_subscriptions', 'base_fee'),
+              ('public', 'church_subscriptions', 'included_members'),
+              ('public', 'church_subscriptions', 'additional_member_fee'),
+              ('public', 'church_subscriptions', 'billing_interval'),
+              ('public', 'church_subscriptions', 'status'),
+              ('public', 'church_subscriptions', 'trial_starts_at'),
+              ('public', 'church_subscriptions', 'trial_ends_at'),
+              ('public', 'church_subscriptions', 'current_period_start'),
+              ('public', 'church_subscriptions', 'current_period_end'),
+              ('public', 'church_subscriptions', 'next_invoice_at'),
+              ('public', 'church_subscriptions', 'grace_period_days'),
+              ('public', 'church_subscriptions', 'is_internal_test'),
+              ('public', 'church_invoices', 'id'),
+              ('public', 'church_invoices', 'church_id'),
+              ('public', 'church_invoices', 'subscription_id'),
+              ('public', 'church_invoices', 'invoice_number'),
+              ('public', 'church_invoices', 'currency'),
+              ('public', 'church_invoices', 'billing_interval'),
+              ('public', 'church_invoices', 'billing_period_start'),
+              ('public', 'church_invoices', 'billing_period_end'),
+              ('public', 'church_invoices', 'member_count'),
+              ('public', 'church_invoices', 'included_members'),
+              ('public', 'church_invoices', 'additional_members'),
+              ('public', 'church_invoices', 'base_fee'),
+              ('public', 'church_invoices', 'additional_member_fee'),
+              ('public', 'church_invoices', 'additional_members_amount'),
+              ('public', 'church_invoices', 'subtotal_amount'),
+              ('public', 'church_invoices', 'discount_percentage'),
+              ('public', 'church_invoices', 'discount_amount'),
+              ('public', 'church_invoices', 'total_amount'),
+              ('public', 'church_invoices', 'status'),
+              ('public', 'church_invoices', 'issued_at'),
+              ('public', 'church_invoices', 'due_at'),
+              ('public', 'church_invoices', 'paid_at'),
+              ('public', 'church_invoices', 'grace_expires_at'),
+              ('public', 'church_invoices', 'grace_period_days_snapshot'),
+              ('public', 'church_payments', 'id'),
+              ('public', 'church_payments', 'church_id'),
+              ('public', 'church_payments', 'invoice_id'),
+              ('public', 'church_payments', 'provider'),
+              ('public', 'church_payments', 'provider_order_id'),
+              ('public', 'church_payments', 'provider_transaction_id'),
+              ('public', 'church_payments', 'amount'),
+              ('public', 'church_payments', 'currency'),
+              ('public', 'church_payments', 'status'),
+              ('public', 'church_payments', 'payment_method'),
+              ('public', 'church_payments', 'provider_status'),
+              ('public', 'church_payments', 'verified_at'),
+              ('public', 'subscription_price_catalog', 'currency'),
+              ('public', 'subscription_price_catalog', 'monthly_base_fee'),
+              ('public', 'subscription_price_catalog', 'monthly_additional_member_fee'),
+              ('public', 'subscription_price_catalog', 'is_enabled'),
+              ('public', 'subscription_events', 'church_id'),
+              ('public', 'subscription_events', 'subscription_id'),
+              ('public', 'subscription_events', 'invoice_id'),
+              ('public', 'subscription_events', 'event_type'),
+              ('public', 'subscription_events', 'description'),
+              ('public', 'subscription_events', 'actor_user_id'),
+              ('public', 'subscription_events', 'metadata')
+      ) AS required(schema_name, table_name, column_name)
+      LEFT JOIN information_schema.columns AS column_info
+        ON column_info.table_schema = required.schema_name
+       AND column_info.table_name = required.table_name
+       AND column_info.column_name = required.column_name
+     WHERE column_info.column_name IS NULL;
+
+    IF v_missing_columns IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: required billing columns are missing: %',
+            v_missing_columns;
+    END IF;
+
+    IF to_regclass('private.church_subscription_checkout_attempts') IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: private.church_subscription_checkout_attempts already exists; inspect partial or prior rollout state.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_class AS relation
+          JOIN pg_catalog.pg_namespace AS ns
+            ON ns.oid = relation.relnamespace
+         WHERE ns.nspname = 'public'
+           AND relation.relname IN (
+               'church_subscriptions', 'church_invoices',
+               'church_payments', 'subscription_price_catalog'
+           )
+           AND (
+               relation.relrowsecurity IS NOT TRUE
+               OR has_table_privilege('anon', relation.oid, 'SELECT')
+               OR has_table_privilege('anon', relation.oid, 'INSERT')
+               OR has_table_privilege('anon', relation.oid, 'UPDATE')
+               OR has_table_privilege('anon', relation.oid, 'DELETE')
+               OR has_table_privilege('authenticated', relation.oid, 'SELECT')
+               OR has_table_privilege('authenticated', relation.oid, 'INSERT')
+               OR has_table_privilege('authenticated', relation.oid, 'UPDATE')
+               OR has_table_privilege('authenticated', relation.oid, 'DELETE')
+           )
+    ) THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: billing base tables must retain RLS and no direct anon/authenticated table privileges.';
+    END IF;
+
+    SELECT count(*)::integer
+      INTO v_helper_count
+      FROM pg_catalog.pg_proc AS proc
+      JOIN pg_catalog.pg_namespace AS ns ON ns.oid = proc.pronamespace
+     WHERE (ns.nspname = 'private' AND proc.proname = 'church_has_subscription_entitlement')
+        OR (ns.nspname = 'public' AND proc.proname = 'get_my_subscription_entitlement');
+
+    IF v_helper_count NOT IN (0, 2) THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: existing entitlement helpers are in a partial state; expected both helpers or neither.';
+    END IF;
+
+    IF v_helper_count = 2 THEN
+        SELECT count(*)::integer
+          INTO v_secure_helper_count
+          FROM pg_catalog.pg_proc AS proc
+         WHERE proc.oid IN (
+                   to_regprocedure('private.church_has_subscription_entitlement(uuid,timestamptz)'),
+                   to_regprocedure('public.get_my_subscription_entitlement()')
+               )
+           AND proc.prosecdef IS TRUE
+           AND pg_catalog.pg_get_userbyid(proc.proowner) = 'postgres'
+           AND COALESCE(proc.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""'];
+
+        IF v_secure_helper_count <> 2 THEN
+            RAISE EXCEPTION
+                'Refusing subscription checkout migration: existing entitlement helpers do not match the expected postgres-owned SECURITY DEFINER/empty-search_path contract.';
+        END IF;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_proc AS proc
+          JOIN pg_catalog.pg_namespace AS ns ON ns.oid = proc.pronamespace
+         WHERE ns.nspname = 'public'
+           AND proc.proname IN (
+               'get_my_church_subscription_overview',
+               'begin_church_subscription_checkout',
+               'claim_church_subscription_checkout',
+               'finalize_church_subscription_checkout',
+               'fail_church_subscription_checkout',
+               'settle_church_subscription_payment',
+               'get_my_subscription_checkout_attempt'
+           )
+    ) THEN
+        RAISE EXCEPTION
+            'Refusing subscription checkout migration: one or more checkout RPCs already exist; inspect partial or prior rollout state.';
+    END IF;
+END;
+$preflight$;
+
 CREATE TABLE IF NOT EXISTS private.church_subscription_checkout_attempts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
