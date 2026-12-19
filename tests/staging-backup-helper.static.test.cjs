@@ -12,6 +12,7 @@ test('Staging export helper requires PostgreSQL 17 native client tools and a hid
     assert.match(script, /Get-Command pg_dump/);
     assert.match(script, /Get-Command pg_restore/);
     assert.match(script, /clientMajor -lt 17/);
+    assert.match(script, /restoreMajor -lt 17/);
     assert.match(script, /Read-Host[\s\S]{0,120}-AsSecureString/);
 });
 
