@@ -75,36 +75,42 @@ test('offline marks are limited to first-time manual attendance and never correc
 });
 
 test('offline queue ownership uses the cached Supabase session only as a local guard', () => {
-    assert.match(queue, /async function getCachedSessionUserId\(\)/);
-    assert.match(queue, /state\.client\?\.auth\?\.getSession/);
-    assert.match(queue, /async function accountIsCurrent\(\)/);
-    assert.match(queue, /getCachedSessionUserId\(\)/);
-    assert.match(queue, /state\.accountMatches = Boolean\(userId && userId === state\.ownerUserId\)/);
+    const cachedStart = queue.indexOf('async function getCachedSessionUserId()');
+    const verifiedStart = queue.indexOf('async function getVerifiedUserId()', cachedStart);
+    const cachedBlock = queue.slice(cachedStart, verifiedStart);
+    assert.match(cachedBlock, /state\\.client\\?\\.auth\\?\\.getSession/);
+    assert.doesNotMatch(cachedBlock, /getUser/);
+    assert.match(queue, /async function accountIsCurrent\\(\\)/);
+    assert.match(queue, /getCachedSessionUserId\\(\\)/);
+    assert.match(queue, /state\\.accountMatches = Boolean\\(userId && userId === state\\.ownerUserId\\)/);
 
     const enqueueStart = queue.indexOf('async function enqueue(');
     const enqueueEnd = queue.indexOf('async function acquireLease(', enqueueStart);
     const enqueueBlock = queue.slice(enqueueStart, enqueueEnd);
-    assert.match(enqueueBlock, /await accountIsCurrent\(\)/);
-    assert.doesNotMatch(enqueueBlock, /serverAccountIsCurrent\(\)/);
+    assert.match(enqueueBlock, /await accountIsCurrent\\(\\)/);
+    assert.doesNotMatch(enqueueBlock, /serverAccountIsCurrent\\(\\)/);
 });
 
 test('online sync requires server-verified identity before sending each attendance RPC', () => {
-    assert.match(queue, /async function getVerifiedUserId\(\)/);
-    assert.match(queue, /state\.client\?\.auth\?\.getUser/);
-    assert.match(queue, /async function serverAccountIsCurrent\(\)/);
-    assert.match(queue, /getVerifiedUserId\(\)/);
-    assert.match(queue, /document\.visibilityState !== 'visible'/);
-    assert.match(queue, /navigator\.onLine === false/);
+    assert.match(queue, /async function getVerifiedUserId\\(\\)/);
+    assert.match(queue, /state\\.client\\?\\.auth\\?\\.getUser/);
+    assert.match(queue, /async function serverAccountIsCurrent\\(\\)/);
+    assert.match(queue, /getVerifiedUserId\\(\\)/);
+    assert.match(queue, /document\\.visibilityState !== 'visible'/);
+    assert.match(queue, /navigator\\.onLine === false/);
+    assert.match(queue, /onAuthStateChange/);
+    assert.match(queue, /queueMicrotask\\(\\(\\) => \\{/);
 
     const syncStart = queue.indexOf('async function syncNow(');
     const syncEnd = queue.indexOf('async function discard(', syncStart);
     const syncBlock = queue.slice(syncStart, syncEnd);
     const firstRpc = syncBlock.indexOf("state.client.rpc('attendance_sync_first_mark'");
     assert.ok(firstRpc > 0, 'sync RPC is present');
-    assert.ok(syncBlock.indexOf('await serverAccountIsCurrent()') < firstRpc,
+    const serverChecks = [...syncBlock.matchAll(/await serverAccountIsCurrent\\(\\)/g)];
+    assert.ok(serverChecks.length >= 3, 'server identity is rechecked before and during delivery');
+    assert.ok(serverChecks.every(match => match.index < firstRpc),
         'server account verification must run before the attendance RPC');
-    assert.match(syncBlock, /onAuthStateChange|state\.accountMatches/);
-    assert.doesNotMatch(queue, /navigator\.serviceWorker|registration\.sync|syncManager/);
+    assert.doesNotMatch(queue, /navigator\\.serviceWorker|registration\\.sync|syncManager/);
 });
 test('retries preserve the same operation UUID, timestamp and immutable payload', () => {
     for (const field of [
