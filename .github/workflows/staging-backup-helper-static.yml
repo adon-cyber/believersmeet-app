@@ -1,0 +1,47 @@
+name: Staging backup helper static validation
+
+on:
+  push:
+    branches:
+      - 'work/recovery-staging-migration-sources-*'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-backup-helper-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-local-backup-helper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check the helper's safety contract
+        run: node --test tests/staging-backup-helper.static.test.cjs
+
+      - name: Parse PowerShell without executing the backup script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $path = Join-Path $PWD 'scripts/backup-staging-application-db.ps1'
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path,
+            [ref]$tokens,
+            [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List
+            throw "PowerShell parser found errors in the backup helper."
+          }
+          Write-Host "PowerShell syntax parsed successfully. The script was not executed."
