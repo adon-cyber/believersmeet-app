@@ -64,9 +64,9 @@ BEGIN
         ON ns.nspname = required.schema_name
       LEFT JOIN pg_catalog.pg_class AS base_relation
         ON base_base_relation.relnamespace = ns.oid
-       AND relation.relname = required.relation_name
-       AND base_relation.relkind IN ('r', 'p')
-     WHERE base_relation.oid IS NULL;
+       AND base_relation.relname = required.relation_name
+       AND base_base_relation.relkind IN ('r', 'p')
+     WHERE base_base_relation.oid IS NULL;
 
     IF v_missing_relations IS NOT NULL THEN
         RAISE EXCEPTION
@@ -175,24 +175,24 @@ BEGIN
 
     IF EXISTS (
         SELECT 1
-          FROM pg_catalog.pg_class AS relation
+          FROM pg_catalog.pg_class AS base_relation
           JOIN pg_catalog.pg_namespace AS ns
-            ON ns.oid = relation.relnamespace
+            ON ns.oid = base_relation.relnamespace
          WHERE ns.nspname = 'public'
-           AND relation.relname IN (
+           AND base_relation.relname IN (
                'church_subscriptions', 'church_invoices',
                'church_payments', 'subscription_price_catalog'
            )
            AND (
-               base_relation.relrowsecurity IS NOT TRUE
-               OR has_table_privilege('anon', relation.oid, 'SELECT')
-               OR has_table_privilege('anon', relation.oid, 'INSERT')
-               OR has_table_privilege('anon', relation.oid, 'UPDATE')
-               OR has_table_privilege('anon', relation.oid, 'DELETE')
-               OR has_table_privilege('authenticated', relation.oid, 'SELECT')
-               OR has_table_privilege('authenticated', relation.oid, 'INSERT')
-               OR has_table_privilege('authenticated', relation.oid, 'UPDATE')
-               OR has_table_privilege('authenticated', relation.oid, 'DELETE')
+               base_base_relation.relrowsecurity IS NOT TRUE
+               OR has_table_privilege('anon', base_relation.oid, 'SELECT')
+               OR has_table_privilege('anon', base_relation.oid, 'INSERT')
+               OR has_table_privilege('anon', base_relation.oid, 'UPDATE')
+               OR has_table_privilege('anon', base_relation.oid, 'DELETE')
+               OR has_table_privilege('authenticated', base_relation.oid, 'SELECT')
+               OR has_table_privilege('authenticated', base_relation.oid, 'INSERT')
+               OR has_table_privilege('authenticated', base_relation.oid, 'UPDATE')
+               OR has_table_privilege('authenticated', base_relation.oid, 'DELETE')
            )
     ) THEN
         RAISE EXCEPTION
