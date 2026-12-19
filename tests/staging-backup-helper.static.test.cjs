@@ -29,7 +29,7 @@ test('Application snapshot scope is explicit and does not claim a full Supabase 
 });
 
 test('Snapshot checks archive readability and writes a SHA-256 manifest', () => {
-    assert.match(script, /pg_restore\.Source '--list'/);
+    assert.match(script, /\$pgRestore\.Source '--list'/);
     assert.match(script, /Get-FileHash[\s\S]{0,100}SHA256/);
     assert.match(script, /ArchiveTocVerified=True/);
     assert.match(script, /RestoreDrillCompleted=False/);
