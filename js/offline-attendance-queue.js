@@ -163,7 +163,22 @@
         });
     }
 
-    async function getCurrentUserId() {
+    // getSession reads the Supabase client's persisted browser session. This is
+    // only a local queue-owner guard; it is never used to authorize attendance.
+    async function getCachedSessionUserId() {
+        if (!state.client?.auth?.getSession) return null;
+        try {
+            const { data, error } = await state.client.auth.getSession();
+            if (error) return null;
+            return data?.session?.user?.id || null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    // getUser contacts Supabase Auth. Require this server-confirmed identity
+    // before any queued attendance operation is sent to the database.
+    async function getVerifiedUserId() {
         if (!state.client?.auth?.getUser) return null;
         try {
             const { data, error } = await state.client.auth.getUser();
@@ -175,9 +190,14 @@
     }
 
     async function accountIsCurrent() {
-        const userId = await getCurrentUserId();
+        const userId = await getCachedSessionUserId();
         state.accountMatches = Boolean(userId && userId === state.ownerUserId);
         return state.accountMatches;
+    }
+
+    async function serverAccountIsCurrent() {
+        const userId = await getVerifiedUserId();
+        return Boolean(userId && userId === state.ownerUserId);
     }
 
     function isUuid(value) {
@@ -383,6 +403,11 @@
             await render();
             return;
         }
+        if (!await serverAccountIsCurrent()) {
+            state.showFeedback?.('The signed-in account could not be verified with the server. Pending marks remain on this device and were not sent.', 'error');
+            await render();
+            return;
+        }
 
         let token = null;
         try {
@@ -415,6 +440,10 @@
                 }
                 if (navigator.onLine === false || document.visibilityState !== 'visible') break;
                 if (!await accountIsCurrent()) break;
+                if (!await serverAccountIsCurrent()) {
+                    state.showFeedback?.('The signed-in account could not be verified with the server. Pending marks remain on this device and were not sent.', 'error');
+                    break;
+                }
 
                 operation.localState = 'syncing';
                 operation.attemptCount = Number(operation.attemptCount || 0) + 1;
@@ -423,7 +452,9 @@
 
                 // Recheck after the IndexedDB write so an account switch during
                 // that await pauses delivery before the RPC is started.
-                if (!state.accountMatches || !await accountIsCurrent()) {
+                if (!state.accountMatches ||
+                    !await accountIsCurrent() ||
+                    !await serverAccountIsCurrent()) {
                     operation.localState = 'queued';
                     operation.nextAttemptAt = new Date().toISOString();
                     await saveOperation(operation);

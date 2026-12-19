@@ -62,6 +62,10 @@ Do not store names, phone numbers, email addresses, member/visitor details, full
 ## Sync rules
 
 - Sync only while the attendance page is open, visible and online, with a currently authenticated user matching `ownerUserId`.
+
+- The browser-local queue owner check reads the persisted Supabase session with `auth.getSession()` so a network-dependent `getUser()` call does not block local offline saves. This is only a client-side queue partition/continuity check; it does not grant permission or authorize an attendance write.
+- Before sync starts and again before each queued RPC is sent, require `auth.getUser()` to confirm the original account with the Auth server. The `attendance_sync_first_mark` RPC remains the final authority for user identity, church scope, session eligibility, and attendance permissions. If server verification is unavailable, leave the mark queued and do not send it.
+
 - Never sync from the service worker or an unauthenticated background task. Do not rely on Background Sync availability.
 - On page load, online event, visibility return or explicit retry, attempt sync after rechecking current authentication. Server-side authorization and membership remain authoritative.
 - Use a short IndexedDB lease to coordinate tabs. An expired lease may be reclaimed. If two requests still race, P5.2 server idempotency remains the correctness boundary.
