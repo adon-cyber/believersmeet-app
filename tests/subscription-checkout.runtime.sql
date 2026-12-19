@@ -75,7 +75,7 @@ CREATE TABLE public.subscription_price_catalog (
     monthly_additional_member_fee numeric(18,2),
     is_enabled boolean NOT NULL DEFAULT false
 );
-ALTER TABLE public.subscription_price_catalog ENABLE ROW LEVEL SECURITY;
+
 
 CREATE TABLE public.church_invoices (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -137,6 +137,12 @@ CREATE TABLE public.subscription_events (
     metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.church_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.church_invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.church_payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subscription_price_catalog ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subscription_events ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION private.snapshot_invoice_grace_period()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
