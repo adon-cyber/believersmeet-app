@@ -183,7 +183,7 @@ BEGIN
          WHERE ns.nspname = 'public'
            AND base_relation.relname IN (
                'church_subscriptions', 'church_invoices',
-               'church_payments', 'subscription_price_catalog'
+               'church_payments', 'subscription_price_catalog', 'subscription_events'
            )
            AND (
                base_relation.relrowsecurity IS NOT TRUE
