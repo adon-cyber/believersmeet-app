@@ -153,13 +153,18 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
     const guard = sql.slice(preflight, table);
     assert.match(guard, /current_user IS DISTINCT FROM 'postgres'/);
     assert.match(guard, /required Supabase roles are missing/);
-    assert.match(guard, /auth\\.uid\\(\\)/);
-    assert.match(guard, /auth\\.role\\(\\)/);
+    assert.match(guard, /auth\.uid\(\)/);
+    assert.match(guard, /auth\.role\(\)/);
     assert.match(guard, /required base tables are missing/);
     assert.match(guard, /required billing columns are missing/);
     assert.match(guard, /church_subscription_checkout_attempts already exists/);
     assert.match(guard, /relrowsecurity IS NOT TRUE/);
-    assert.match(guard, /has_table_privilege\\('authenticated'/);
+    assert.match(guard, /has_table_privilege\('authenticated'/);
     assert.match(guard, /partial state; expected both helpers or neither/);
     assert.match(guard, /empty-search_path contract/);
+
+    const runtime = read('tests/subscription-checkout.runtime.sql');
+    for (const table of ['church_subscriptions', 'church_invoices', 'church_payments', 'subscription_price_catalog']) {
+        assert.match(runtime, new RegExp('ALTER TABLE public\\\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
+    }
 });
