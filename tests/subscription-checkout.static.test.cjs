@@ -171,3 +171,9 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
         );
     }
 });
+
+test('Subscriptions page loads the shared BelieversMeet workspace navigation stylesheet', () => {
+    const html = read('subscriptions.html');
+    assert.match(html, /css\/workspace-nav\.css/);
+    assert.match(html, /js\/workspace-nav\.js/);
+});
