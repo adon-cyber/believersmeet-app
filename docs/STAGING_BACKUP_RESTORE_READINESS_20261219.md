@@ -29,11 +29,11 @@ Supabase's published backup documentation says Free projects do not receive auto
 
 Script: `scripts/backup-staging-application-db.ps1`.
 
-The helper is designed for Windows PowerShell 5.1 or newer and a native PostgreSQL 17-or-newer client installation. It does not require Docker. It:
+The helper is designed for Windows PowerShell 5.1 or newer and a native PostgreSQL 17-or-newer client installation. It does not require Docker. It exports **both object definitions and table data** for the selected application schemas, including private operational records. The resulting archive is sensitive and must remain on encrypted, access-controlled storage. It:
 
 - Prompts for the Staging Session Pooler URI using hidden secure input and refuses a URI that does not contain the Staging project reference.
 - Uses the native `pg_dump` client with SSL required.
-- Exports application-owned schemas `public`, `private` and `supabase_migrations` into a custom-format archive.
+- Exports object definitions and table data from application-owned schemas `public`, `private` and `supabase_migrations` into a custom-format archive.
 - Writes an archive contents listing, SHA-256 hash and manifest.
 - Restricts the output directory to the current Windows account and does not upload or commit the archive.
 - Makes no database changes.
@@ -63,9 +63,9 @@ The archive is written under `backups\staging-manual\staging-<UTC timestamp>`. K
 
 ## 4. Snapshot scope and restore limitations
 
-The helper intentionally exports only the application-owned `public`, `private` and `supabase_migrations` schemas. This gives us a local snapshot of the application schema objects, RLS policies, functions, triggers, application rows and migration ledger. It is **not a full Supabase project backup**.
+The helper intentionally exports both schema definitions and table data from only the application-owned `public`, `private` and `supabase_migrations` schemas. This includes RLS policies, functions, triggers on application tables, application rows (including private operational records), and the migration ledger. Treat the archive as sensitive production-like data even though it is from Staging. It is **not a full Supabase project backup**.
 
-It does not export Supabase-managed `auth` or `storage` schemas, Auth user records, Storage object file contents, project settings, API keys/secrets, Auth provider configuration, Realtime settings or Edge Function deployments. Supabase's CLI backup documentation also notes that managed schemas and Storage objects need separate handling.
+It does not export Supabase-managed `auth` or `storage` schemas, Auth user records, Storage object file contents, extension-owned schemas/definitions, project settings, API keys/secrets, Auth provider configuration, Realtime settings or Edge Function deployments. Supabase's CLI backup documentation also notes that managed schemas and Storage objects need separate handling.
 
 Three custom triggers on managed Auth tables were verified on Staging and their attachment/function definitions are already represented in version-controlled migrations:
 
