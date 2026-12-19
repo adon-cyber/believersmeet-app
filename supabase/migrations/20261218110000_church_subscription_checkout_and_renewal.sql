@@ -3,6 +3,7 @@
 -- This migration is source-only until separately approved for Staging.
 -- Amounts, membership counts and billing periods are calculated server-side.
 -- Active subscription access is never changed by a pending/failed payment.
+-- The preflight below is read-only and must pass before any schema object is created.
 
 BEGIN;
 
