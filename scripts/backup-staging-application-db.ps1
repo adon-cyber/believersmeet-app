@@ -25,6 +25,9 @@ $databaseUrl = $null
 $dbPassword = $null
 $secureUri = $null
 $pointer = [IntPtr]::Zero
+$previousPgPassword = $env:PGPASSWORD
+$previousPgSslMode = $env:PGSSLMODE
+$previousPgConnectTimeout = $env:PGCONNECT_TIMEOUT
 
 try {
     $pgDump = Get-Command pg_dump -ErrorAction SilentlyContinue
@@ -187,9 +190,9 @@ try {
     Write-Host 'This is not a full Supabase project backup and has not been restored to a separate database.'
 }
 finally {
-    $env:PGPASSWORD = $null
-    $env:PGSSLMODE = $null
-    $env:PGCONNECT_TIMEOUT = $null
+    $env:PGPASSWORD = $previousPgPassword
+    $env:PGSSLMODE = $previousPgSslMode
+    $env:PGCONNECT_TIMEOUT = $previousPgConnectTimeout
     $databaseUrl = $null
     $dbPassword = $null
     if ($null -ne $secureUri) {
