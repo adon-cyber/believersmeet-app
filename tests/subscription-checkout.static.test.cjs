@@ -164,9 +164,10 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
     assert.match(guard, /empty-search_path contract/);
 
     const runtime = read('tests/subscription-checkout.runtime.sql');
-    assert.match(runtime, /ALTER TABLE public\\.church_subscriptions ENABLE ROW LEVEL SECURITY/);
-    assert.match(runtime, /ALTER TABLE public\\.subscription_events ENABLE ROW LEVEL SECURITY/);
-    assert.match(runtime, /ALTER TABLE public\\.church_invoices ENABLE ROW LEVEL SECURITY/);
-    assert.match(runtime, /ALTER TABLE public\\.church_payments ENABLE ROW LEVEL SECURITY/);
-    assert.match(runtime, /ALTER TABLE public\\.subscription_price_catalog ENABLE ROW LEVEL SECURITY/);
+    for (const table of ['church_subscriptions', 'church_invoices', 'church_payments', 'subscription_price_catalog', 'subscription_events']) {
+        assert.ok(
+            runtime.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`),
+            `runtime fixture must enable RLS on public.${table}`
+        );
+    }
 });
