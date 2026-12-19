@@ -51,6 +51,7 @@ jobs:
       - name: Run complete repository regression suite
         run: node --test tests/*.test.cjs
 
+      # Intentionally expects a specific preflight error before any migration DDL.
       - name: Verify migration preflight rejects an incomplete target database
         env:
           PGPASSWORD: postgres
