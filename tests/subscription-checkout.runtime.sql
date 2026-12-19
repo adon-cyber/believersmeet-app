@@ -75,6 +75,9 @@ CREATE TABLE public.subscription_price_catalog (
     monthly_additional_member_fee numeric(18,2),
     is_enabled boolean NOT NULL DEFAULT false
 );
+ALTER TABLE public.church_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.church_invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.church_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscription_price_catalog ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE public.church_invoices (
