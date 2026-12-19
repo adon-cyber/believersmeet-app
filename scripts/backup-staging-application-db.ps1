@@ -46,6 +46,15 @@ try {
         throw "PostgreSQL 17 or newer pg_dump is required for the Staging PostgreSQL 17.11 server. Detected: $versionText"
     }
 
+    $restoreVersionText = (& $pgRestore.Source --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $restoreVersionText -notmatch 'PostgreSQL\)\s+(\d+)') {
+        throw 'Could not determine the pg_restore version.'
+    }
+    $restoreMajor = [int]$Matches[1]
+    if ($restoreMajor -lt 17) {
+        throw "PostgreSQL 17 or newer pg_restore is required to inspect the Staging archive. Detected: $restoreVersionText"
+    }
+
     $secureUri = Read-Host -Prompt 'Paste the Staging Session Pooler connection URI (input is hidden)' -AsSecureString
     if ($null -eq $secureUri -or $secureUri.Length -eq 0) {
         throw 'No connection URI was supplied.'
@@ -140,7 +149,8 @@ try {
     )
 
     Write-Host 'Creating a read-only application-schema-and-data snapshot from BelieversMeet-Staging...'
-    Write-Host ("PostgreSQL client: " + $versionText)
+    Write-Host ("pg_dump client: " + $versionText)
+    Write-Host ("pg_restore client: " + $restoreVersionText)
     Write-Host ("Target project: namosoubpvwbspuczzqj")
     Write-Host 'Included schemas: public, private, supabase_migrations'
     & $pgDump.Source @dumpArguments
@@ -169,7 +179,8 @@ try {
         'ProjectName=BelieversMeet-Staging'
         'ProjectRef=namosoubpvwbspuczzqj'
         ('CreatedAtUtc=' + (Get-Date).ToUniversalTime().ToString('o'))
-        ('PostgreSQLClient=' + $versionText)
+        ('PgDumpClient=' + $versionText)
+        ('PgRestoreClient=' + $restoreVersionText)
         ('ConnectionHost=' + $uri.Host)
         ('ConnectionPort=' + $dbPort)
         'IncludedSchemas=public,private,supabase_migrations'
