@@ -66,10 +66,14 @@ jobs:
             postgres:17 \
             psql "postgresql://postgres@127.0.0.1:5432/subscription_preflight_missing" \
               --set ON_ERROR_STOP=1 \
-              --file supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql; then
+              --file supabase/migrations/20261218110000_church_subscription_checkout_and_renewal.sql \
+              > /tmp/subscription-preflight.log 2>&1; then
+            cat /tmp/subscription-preflight.log
             echo "The migration preflight unexpectedly accepted an incomplete database."
             exit 1
           else
+            cat /tmp/subscription-preflight.log
+            grep -F "Refusing subscription checkout migration: required auth/private schemas are missing." /tmp/subscription-preflight.log
             echo "The migration preflight correctly rejected an incomplete database."
           fi
 
