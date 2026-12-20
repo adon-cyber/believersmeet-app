@@ -690,4 +690,155 @@ COMMENT ON FUNCTION public.issue_due_church_subscription_invoices() IS
 END;
 $subscription_invoice_snapshot_patch$;
 
+
+-- Church Admin estimates must reflect the same immutable subscription price
+-- snapshot that the scheduler uses for renewal invoices, not today's catalogue.
+DO $subscription_overview_snapshot_patch$
+BEGIN
+    IF pg_catalog.to_regprocedure('public.get_my_church_subscription_overview()') IS NOT NULL THEN
+        EXECUTE $subscription_overview_snapshot_ddl$
+CREATE OR REPLACE FUNCTION public.get_my_church_subscription_overview()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_profile public.profiles%ROWTYPE;
+    v_church public.churches%ROWTYPE;
+    v_subscription public.church_subscriptions%ROWTYPE;
+    v_member_count integer := 0;
+    v_invoices jsonb := '[]'::jsonb;
+    v_payments jsonb := '[]'::jsonb;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT p.* INTO v_profile
+      FROM public.profiles p
+     WHERE p.id = v_user_id;
+
+    IF NOT FOUND
+       OR v_profile.role <> 'church_admin'
+       OR v_profile.status <> 'active'
+       OR COALESCE(v_profile.is_blocked, false)
+       OR v_profile.church_id IS NULL THEN
+        RAISE EXCEPTION 'An active Church Admin account is required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT c.* INTO v_church
+      FROM public.churches c
+     WHERE c.id = v_profile.church_id;
+
+    IF NOT FOUND OR v_church.status <> 'approved' THEN
+        RAISE EXCEPTION 'Only an approved church can manage its subscription.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT s.* INTO v_subscription
+      FROM public.church_subscriptions s
+     WHERE s.church_id = v_church.id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The church subscription record is not available. Contact BelieversMeet support.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_member_count
+      FROM public.profiles p
+     WHERE p.church_id = v_church.id
+       AND p.role = 'member'
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    SELECT COALESCE(
+               jsonb_agg(
+                   to_jsonb(x)
+                   ORDER BY x.issued_at DESC NULLS LAST, x.created_at DESC
+               ),
+               '[]'::jsonb
+           )
+      INTO v_invoices
+      FROM (
+        SELECT i.id, i.invoice_number, i.currency, i.pricing_version,
+               i.billing_interval, i.billing_period_start, i.billing_period_end,
+               i.member_count, i.included_members, i.additional_members,
+               i.subtotal_amount, i.discount_percentage, i.discount_amount,
+               i.total_amount, i.status, i.issued_at, i.due_at, i.paid_at,
+               i.grace_expires_at, i.created_at
+          FROM public.church_invoices i
+         WHERE i.church_id = v_church.id
+           AND i.subscription_id = v_subscription.id
+         ORDER BY i.issued_at DESC NULLS LAST, i.created_at DESC
+         LIMIT 20
+      ) x;
+
+    SELECT COALESCE(
+               jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),
+               '[]'::jsonb
+           )
+      INTO v_payments
+      FROM (
+        SELECT cp.id, cp.invoice_id, i.invoice_number, cp.provider,
+               cp.amount, cp.currency, cp.status, cp.payment_method,
+               cp.provider_status, cp.verified_at, cp.created_at
+          FROM public.church_payments cp
+          JOIN public.church_invoices i ON i.id = cp.invoice_id
+         WHERE cp.church_id = v_church.id
+         ORDER BY cp.created_at DESC
+         LIMIT 20
+      ) x;
+
+    RETURN jsonb_build_object(
+        'church', jsonb_build_object(
+            'id', v_church.id,
+            'name', v_church.name,
+            'status', v_church.status,
+            'billing_currency', v_subscription.currency,
+            'country_code', v_church.country_code
+        ),
+        'subscription', jsonb_build_object(
+            'id', v_subscription.id,
+            'plan_name', v_subscription.plan_name,
+            'currency', v_subscription.currency,
+            'base_fee', v_subscription.base_fee,
+            'included_members', v_subscription.included_members,
+            'additional_member_fee', v_subscription.additional_member_fee,
+            'pricing_version', v_subscription.pricing_version,
+            'billing_interval', v_subscription.billing_interval,
+            'status', CASE
+                WHEN v_subscription.status = 'trial'
+                     AND v_subscription.trial_ends_at <= clock_timestamp()
+                     AND v_subscription.current_period_start <= clock_timestamp()
+                     AND v_subscription.current_period_end > clock_timestamp()
+                THEN 'active'
+                ELSE v_subscription.status
+            END,
+            'trial_starts_at', v_subscription.trial_starts_at,
+            'trial_ends_at', v_subscription.trial_ends_at,
+            'current_period_start', v_subscription.current_period_start,
+            'current_period_end', v_subscription.current_period_end,
+            'next_invoice_at', v_subscription.next_invoice_at,
+            'grace_period_days', v_subscription.grace_period_days
+        ),
+        'member_count', v_member_count,
+        'pricing', jsonb_build_object(
+            'currency', v_subscription.currency,
+            'monthly_base_fee', v_subscription.base_fee,
+            'monthly_additional_member_fee', v_subscription.additional_member_fee,
+            'is_enabled', true,
+            'included_members', v_subscription.included_members,
+            'pricing_version', v_subscription.pricing_version
+        ),
+        'invoices', v_invoices,
+        'payments', v_payments
+    );
+END;
+$function$;
+        $subscription_overview_snapshot_ddl$;
+    END IF;
+END;
+$subscription_overview_snapshot_patch$;
+
 COMMIT;
