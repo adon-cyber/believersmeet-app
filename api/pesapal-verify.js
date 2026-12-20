@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
+import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
 
 function getRequestBody(req) {
     if (req.body && typeof req.body === 'object') return req.body;
@@ -15,13 +16,7 @@ function getRequestBody(req) {
 }
 
 function getPesapalBaseUrl(environment) {
-    if (environment === 'live') return 'https://pay.pesapal.com/v3';
-
-    if (environment === 'sandbox' || !environment) {
-        return 'https://cybqa.pesapal.com/pesapalv3';
-    }
-
-    throw new Error('Unsupported Pesapal environment setting.');
+    return getPesapalApiBaseUrl(environment);
 }
 
 async function readPesapalJson(response, label, allowPending = false) {
