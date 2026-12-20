@@ -106,7 +106,7 @@ test('Church Admin subscription page saves billing frequency and only pays syste
     assert.match(page, /Annual · Save 20%/);
     assert.match(page, /Invoice history/);
     assert.match(page, /Payment history/);
-    assert.match(page, /BelieversMeet will issue the invoice automatically/);
+    assert.match(page, /BelieversMeet issues the invoice automatically/);
     assert.doesNotMatch(page, /Subscribe \/ Renew now/);
 
     assert.match(js, /set_my_church_subscription_billing_interval/);
