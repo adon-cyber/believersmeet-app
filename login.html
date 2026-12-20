@@ -225,10 +225,12 @@ if (role === 'church_admin' || role === 'admin') {
     const entitlement = Array.isArray(entitlementRows)
         ? entitlementRows[0]
         : entitlementRows;
-    // A past-due invoice may still be inside the grace period. The database
-    // entitlement is authoritative for whether the church workspace is blocked.
+    // Show an issued/past-due invoice on sign-in. The admin workspace still
+    // honours the database grace entitlement when accessed directly.
+    const subscriptionStatus = String(entitlement?.subscription_status || '').toLowerCase();
     const billingRequired =
-        entitlement?.has_subscription_entitlement !== true;
+        entitlement?.has_subscription_entitlement !== true ||
+        subscriptionStatus === 'past_due';
 
     window.location.replace(
         billingRequired
