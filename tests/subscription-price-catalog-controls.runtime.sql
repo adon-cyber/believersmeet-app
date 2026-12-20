@@ -117,6 +117,7 @@ DECLARE
     v_count integer;
     v_row record;
     v_audit_count integer;
+    v_price_version integer;
 BEGIN
     -- An ordinary authenticated user must not read the price catalogue RPC.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
@@ -158,6 +159,12 @@ BEGIN
         RAISE EXCEPTION 'KES regional price must be seeded and remain disabled with two-decimal precision.';
     END IF;
 
+    SELECT pricing_version INTO v_price_version
+      FROM public.subscription_price_catalog WHERE currency='KES';
+    IF v_price_version <> 1 THEN
+        RAISE EXCEPTION 'Initial KES regional catalogue version must be 1.';
+    END IF;
+
     SELECT * INTO v_row
       FROM public.super_admin_list_subscription_price_catalog()
      WHERE currency='TZS';
@@ -166,12 +173,24 @@ BEGIN
         RAISE EXCEPTION 'TZS regional price must be seeded and remain disabled with two-decimal precision.';
     END IF;
 
+    SELECT pricing_version INTO v_price_version
+      FROM public.subscription_price_catalog WHERE currency='TZS';
+    IF v_price_version <> 1 THEN
+        RAISE EXCEPTION 'Initial TZS regional catalogue version must be 1.';
+    END IF;
+
     SELECT * INTO v_row
       FROM public.super_admin_list_subscription_price_catalog()
      WHERE currency='USD';
     IF v_row.minor_unit_exponent <> 2 OR v_row.monthly_base_fee <> 9.99
        OR v_row.monthly_additional_member_fee <> 0.05 OR v_row.is_enabled THEN
         RAISE EXCEPTION 'USD regional price must be seeded and remain disabled with two-decimal precision.';
+    END IF;
+
+    SELECT pricing_version INTO v_price_version
+      FROM public.subscription_price_catalog WHERE currency='USD';
+    IF v_price_version <> 1 THEN
+        RAISE EXCEPTION 'Initial USD regional catalogue version must be 1.';
     END IF;
 
     SELECT pg_catalog.count(*) INTO v_audit_count
@@ -188,6 +207,12 @@ BEGIN
       FROM public.super_admin_set_subscription_price_catalog('KES',3500.00,20.00,false,NULL);
     IF v_row.is_enabled OR v_row.monthly_base_fee <> 3500 OR v_row.monthly_additional_member_fee <> 20 THEN
         RAISE EXCEPTION 'KES draft price did not save while remaining disabled.';
+    END IF;
+
+    SELECT pricing_version INTO v_price_version
+      FROM public.subscription_price_catalog WHERE currency='KES';
+    IF v_price_version <> 2 THEN
+        RAISE EXCEPTION 'A changed KES rate must increment its catalogue version exactly once.';
     END IF;
 
     -- Enabling a non-UGX currency without Pesapal merchant confirmation is rejected.
@@ -245,6 +270,12 @@ BEGIN
         RAISE EXCEPTION 'KES enablement did not preserve the Pesapal confirmation audit metadata.';
     END IF;
 
+    SELECT pricing_version INTO v_price_version
+      FROM public.subscription_price_catalog WHERE currency='KES';
+    IF v_price_version <> 2 THEN
+        RAISE EXCEPTION 'Enabling an unchanged KES rate must not increment its price version.';
+    END IF;
+
     SELECT pg_catalog.count(*) INTO v_audit_count
       FROM private.platform_settings_audit_log
      WHERE setting_key='subscription_currency_price' AND setting_identifier='KES';
@@ -257,6 +288,19 @@ BEGIN
            AND currency='UGX' AND base_fee=30000 AND additional_member_fee=150
     ) THEN
         RAISE EXCEPTION 'Existing subscription price snapshot was modified.';
+    END IF;
+
+    -- A new subscription gets the then-current catalogue version.
+    INSERT INTO public.church_subscriptions(
+        church_id,currency,base_fee,additional_member_fee
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000002','KES',3500,20
+    );
+    SELECT pricing_version INTO v_price_version
+      FROM public.church_subscriptions
+     WHERE church_id='20000000-0000-4000-8000-000000000002';
+    IF v_price_version <> 2 THEN
+        RAISE EXCEPTION 'New subscription did not snapshot the current KES catalogue version.';
     END IF;
 
     -- The private audit ledger is closed to application and service roles.
