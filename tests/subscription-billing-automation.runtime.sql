@@ -132,6 +132,8 @@ $legacy_invoice$;
 
 \ir ../supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql
 
+\ir ../supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql
+
 DO $legacy_correction$
 DECLARE
     v_invoice_status text;
@@ -192,6 +194,40 @@ BEGIN
     END IF;
 END;
 $preference$;
+COMMIT;
+
+-- A catalogue price change affects only future approvals. The current
+-- subscription retains the fee snapshot captured when the church was approved.
+BEGIN;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000005',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+DO $price_snapshot$
+DECLARE
+    v_price record;
+    v_base numeric;
+    v_additional numeric;
+BEGIN
+    SELECT * INTO v_price
+      FROM public.super_admin_set_subscription_price_catalog(
+          'UGX',60000.00,250.00,true,NULL
+      );
+
+    IF v_price.monthly_base_fee <> 60000.00
+       OR v_price.monthly_additional_member_fee <> 250.00
+       OR NOT v_price.is_enabled THEN
+        RAISE EXCEPTION 'The new catalogue price was not saved for future approvals.';
+    END IF;
+
+    SELECT base_fee,additional_member_fee
+      INTO v_base,v_additional
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+
+    IF v_base <> 30000.00 OR v_additional <> 150.00 THEN
+        RAISE EXCEPTION 'Existing subscription fee snapshots were rewritten by a catalogue update.';
+    END IF;
+END;
+$price_snapshot$;
 COMMIT;
 
 -- When the scheduled billing date arrives, the database job issues exactly
