@@ -163,6 +163,7 @@ BEGIN
             SELECT 1 FROM public.church_payments p
              WHERE p.invoice_id = OLD.id AND p.church_id = OLD.church_id
                AND p.status = 'completed' AND p.verified_at IS NOT NULL
+               AND p.verified_at <= pg_catalog.statement_timestamp()
                AND p.provider_transaction_id IS NOT NULL
                AND p.amount = OLD.total_amount AND p.currency = OLD.currency
         ) THEN RAISE EXCEPTION 'Cannot mark invoice paid without matching completed verified payment'; END IF;
@@ -229,6 +230,7 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
   FROM subscription_test_members;
 
 \ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
+\ir ../supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;
