@@ -10,7 +10,10 @@ test('Super Admin workspace exposes a controlled subscription price catalogue se
     assert.match(html, /id="billing-price-catalog-status"/);
     assert.match(html, /id="billing-price-catalog-list"/);
     assert.match(html, /Existing subscription and invoice price snapshots are never rewritten/);
-    assert.match(html, /KES, TZS and USD remain disabled/);
+    assert.match(html, /KES 1,500 \+ KES 3 per additional member/);
+    assert.match(html, /TZS 40,000 \+ TZS 150 per additional member/);
+    assert.match(html, /USD 9\.99 \+ USD 0\.05 per additional member/);
+    assert.match(html, /remain disabled for new church approvals until the platform Pesapal merchant confirms/);
     assert.match(html, /RWF and ZMW are not in the subscription catalogue yet/);
 });
 
@@ -44,4 +47,22 @@ test('Non-UGX activation requires a Pesapal confirmation reference in the UI', a
     const js = await readRepoFile('../js/super-admin-billing.js');
     assert.match(js, /enabled && currency !== "UGX" && reference\.length < 6/);
     assert.match(js, /Pesapal API 3\/live merchant support confirmation reference is required/);
+});
+
+
+test('Approved regional prices are seeded disabled and renewals use saved subscription fee snapshots', async () => {
+    const migration = await readRepoFile('../supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql');
+    assert.match(migration, /\('KES'::text, 1500\.00::numeric, 3\.00::numeric\)/);
+    assert.match(migration, /\('TZS'::text, 40000\.00::numeric, 150\.00::numeric\)/);
+    assert.match(migration, /\('USD'::text, 9\.99::numeric, 0\.05::numeric\)/);
+    assert.match(migration, /is_enabled = false/);
+    assert.match(migration, /provider_confirmation_reference/);
+    assert.match(migration, /v_base_fee := v_subscription\.base_fee \* v_months/);
+    assert.match(migration, /v_additional_fee := v_subscription\.additional_member_fee \* v_months/);
+
+    const snapshotStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()');
+    const snapshotEnd = migration.indexOf('$function$;', snapshotStart);
+    assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart);
+    const snapshotFunction = migration.slice(snapshotStart, snapshotEnd);
+    assert.doesNotMatch(snapshotFunction, /subscription_price_catalog/);
 });
