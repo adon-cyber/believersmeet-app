@@ -142,7 +142,7 @@ BEGIN
     SELECT status INTO v_invoice_status
       FROM public.church_invoices
      WHERE invoice_number='BM-SUB-LEGACYEARLY000000000001';
-    SELECT status INTO v_payment_status
+    SELECT p.status INTO v_payment_status
       FROM public.church_payments p
       JOIN public.church_invoices i ON i.id=p.invoice_id
      WHERE i.invoice_number='BM-SUB-LEGACYEARLY000000000001';
