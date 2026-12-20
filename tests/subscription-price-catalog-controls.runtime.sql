@@ -153,9 +153,34 @@ BEGIN
     SELECT * INTO v_row
       FROM public.super_admin_list_subscription_price_catalog()
      WHERE currency='KES';
-    IF v_row.minor_unit_exponent <> 2 OR v_row.monthly_base_fee IS NOT NULL
-       OR v_row.monthly_additional_member_fee IS NOT NULL OR v_row.is_enabled THEN
-        RAISE EXCEPTION 'KES must start unpriced and disabled with two-decimal precision.';
+    IF v_row.minor_unit_exponent <> 2 OR v_row.monthly_base_fee <> 1500.00
+       OR v_row.monthly_additional_member_fee <> 3.00 OR v_row.is_enabled THEN
+        RAISE EXCEPTION 'KES regional price must be seeded and remain disabled with two-decimal precision.';
+    END IF;
+
+    SELECT * INTO v_row
+      FROM public.super_admin_list_subscription_price_catalog()
+     WHERE currency='TZS';
+    IF v_row.minor_unit_exponent <> 2 OR v_row.monthly_base_fee <> 40000.00
+       OR v_row.monthly_additional_member_fee <> 150.00 OR v_row.is_enabled THEN
+        RAISE EXCEPTION 'TZS regional price must be seeded and remain disabled with two-decimal precision.';
+    END IF;
+
+    SELECT * INTO v_row
+      FROM public.super_admin_list_subscription_price_catalog()
+     WHERE currency='USD';
+    IF v_row.minor_unit_exponent <> 2 OR v_row.monthly_base_fee <> 9.99
+       OR v_row.monthly_additional_member_fee <> 0.05 OR v_row.is_enabled THEN
+        RAISE EXCEPTION 'USD regional price must be seeded and remain disabled with two-decimal precision.';
+    END IF;
+
+    SELECT pg_catalog.count(*) INTO v_audit_count
+      FROM private.platform_settings_audit_log
+     WHERE setting_key='subscription_currency_price'
+       AND setting_identifier IN ('KES','TZS','USD')
+       AND changed_by IS NULL;
+    IF v_audit_count <> 3 THEN
+        RAISE EXCEPTION 'Expected one auditable initial regional-price seed per currency, got %.',v_audit_count;
     END IF;
 
     -- Price entry is permitted while the currency remains disabled.
@@ -223,7 +248,7 @@ BEGIN
     SELECT pg_catalog.count(*) INTO v_audit_count
       FROM private.platform_settings_audit_log
      WHERE setting_key='subscription_currency_price' AND setting_identifier='KES';
-    IF v_audit_count <> 2 THEN RAISE EXCEPTION 'Expected two KES price audit entries, got %.', v_audit_count; END IF;
+    IF v_audit_count <> 3 THEN RAISE EXCEPTION 'Expected one seed plus two KES price-control audit entries, got %.', v_audit_count; END IF;
 
     -- Catalogue edits must never rewrite existing subscription fee snapshots.
     IF NOT EXISTS (
