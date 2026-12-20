@@ -196,10 +196,11 @@ const isAuthEntryPage =
                     const entitlement = Array.isArray(entitlementRows)
                         ? entitlementRows[0]
                         : entitlementRows;
-                    const status = String(entitlement?.subscription_status || '').toLowerCase();
+                    // A past-due invoice may still be within its database-approved
+                    // grace period. Respect the server entitlement result until that
+                    // grace period expires; the billing page remains available.
                     const billingRequired =
-                        entitlement?.has_subscription_entitlement !== true ||
-                        ['past_due', 'suspended', 'cancelled'].includes(status);
+                        entitlement?.has_subscription_entitlement !== true;
 
                     const destination = billingRequired
                         ? 'subscriptions.html?access=expired'
@@ -226,11 +227,9 @@ const isAuthEntryPage =
                 const entitlement = Array.isArray(entitlementRows)
                     ? entitlementRows[0]
                     : entitlementRows;
-                const status = String(entitlement?.subscription_status || '').toLowerCase();
-                if (
-                    entitlement?.has_subscription_entitlement !== true ||
-                    ['past_due', 'suspended', 'cancelled'].includes(status)
-                ) {
+                // Keep the church workspace available while the server confirms
+                // a valid trial, paid term or configured invoice grace period.
+                if (entitlement?.has_subscription_entitlement !== true) {
                     window.location.replace('subscriptions.html?access=expired');
                     return;
                 }
