@@ -7,6 +7,8 @@ on:
     paths:
       - "supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql"
       - "tests/subscription-price-catalog-controls.runtime.sql"
+      - "tests/subscription-checkout.runtime.sql"
+      - "tests/subscription-billing-automation.runtime.sql"
       - ".github/workflows/subscription-price-catalog-controls.yml"
   pull_request:
     branches:
