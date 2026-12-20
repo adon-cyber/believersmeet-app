@@ -98,9 +98,10 @@
         }">${escapeHTML(status.replaceAll("_", " ").toUpperCase())}</span>`;
     };
 
-    const environmentBadge = (isTest) => isTest
-        ? '<span class="inline-flex px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">TEST</span>'
-        : '<span class="inline-flex px-2 py-1 rounded-full bg-green-100 text-green-800 text-xs font-bold">LIVE</span>';
+    // This classifies internal test records; it does not describe the gateway mode.
+    const recordTypeBadge = (isInternalTest) => isInternalTest
+        ? '<span title="Internal test record; not a payment gateway environment." class="inline-flex px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">INTERNAL TEST</span>'
+        : '<span title="Standard subscription record; not a payment gateway environment." class="inline-flex px-2 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">STANDARD</span>';
 
     const showTableMessage = (id, columns, message) => {
         const body = getElement(id);
@@ -239,7 +240,7 @@
                     <td class="px-5 py-4">${statusBadge(row.subscription_status)}</td>
                     <td class="px-5 py-4 text-sm text-gray-600">${formatDate(row.trial_ends_at)}</td>
                     <td class="px-5 py-4 text-sm text-gray-600">${formatPeriodEnd(row)}</td>
-                    <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                    <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
                     <td class="px-5 py-4">${action}</td>
                 </tr>
             `;
@@ -276,7 +277,7 @@
                     <div>Grace: ${formatDate(row.grace_expires_at)}</div>
                     <div>Paid: ${formatDate(row.paid_at)}</div>
                 </td>
-                <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
         `).join("");
     };
@@ -304,7 +305,7 @@
                     <div>${escapeHTML(row.provider_status || "Provider status unavailable")}</div>
                     <div class="mt-1">Verified: ${formatDate(row.verified_at)}</div>
                 </td>
-                <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
         `).join("");
     };
@@ -319,7 +320,13 @@
             setText("billing-collection-settlement", "Configure the merchant settlement destination in the Pesapal merchant profile.");
             return;
         }
-        setText("billing-collection-owner", row.platform_owner_name || "BelieversMeet Super Admin");
+        const ownerName = String(row.platform_owner_name || "").trim();
+        setText(
+            "billing-collection-owner",
+            !ownerName || ownerName.toLowerCase() === "new user"
+                ? "BelieversMeet Super Admin"
+                : ownerName
+        );
         setText("billing-collection-email", row.platform_owner_email || "No email on the allowlisted account");
         setText("billing-collection-provider", row.collection_provider || "Pesapal");
         setText("billing-collection-label", row.collection_account_label || "BelieversMeet Platform Merchant Account");
