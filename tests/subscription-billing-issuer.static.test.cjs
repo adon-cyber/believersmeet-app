@@ -1,0 +1,81 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('Automatic subscription invoices are server-issued on the scheduled billing date', () => {
+    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.issue_due_church_subscription_invoices/);
+    assert.match(sql, /COALESCE\(s\.next_invoice_at, s\.current_period_end, s\.trial_ends_at\) <= v_now/);
+    assert.match(sql, /FOR UPDATE OF s SKIP LOCKED/);
+    assert.match(sql, /INSERT INTO public\.church_invoices/);
+    assert.match(sql, /'subscription_invoice_issued'/);
+    assert.match(sql, /'believersmeet_billing_scheduler'/);
+    assert.match(sql, /cron\.schedule/);
+    assert.match(sql, /'\\*\/15 \\* \\* \\* \\*'/);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.issue_due_church_subscription_invoices\(\)\s+TO postgres/);
+    assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION public\.issue_due_church_subscription_invoices\(\)\s+TO authenticated/);
+});
+
+test('Church Admin checkout cannot issue an invoice and can only pay an issued invoice', () => {
+    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.begin_church_subscription_checkout');
+    const end = sql.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start);
+    const body = sql.slice(start, end);
+    assert.match(body, /IF p_invoice_id IS NULL THEN/);
+    assert.match(body, /BelieversMeet issues subscription invoices automatically/);
+    assert.match(body, /i\.id = p_invoice_id/);
+    assert.match(body, /i\.status NOT IN \('issued', 'overdue'\)/);
+    assert.doesNotMatch(body, /INSERT INTO public\.church_invoices/);
+});
+
+test('The Super Admin is the platform billing owner and receives in-app payment receipts', () => {
+    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const page = read('super-admin.html');
+    const js = read('js/super-admin-billing.js');
+    assert.match(sql, /public\.super_admin_get_subscription_collection_account/);
+    assert.match(sql, /private\.platform_admins/);
+    assert.match(sql, /BelieversMeet Platform Merchant Account/);
+    assert.match(sql, /Bank or mobile-money settlement is configured in the BelieversMeet Pesapal merchant profile/);
+    assert.match(sql, /private\.notify_platform_admin_on_subscription_payment/);
+    assert.match(sql, /'subscription_payment'/);
+    assert.match(page, /Platform Subscription Collection Account/);
+    assert.match(page, /billing-collection-owner/);
+    assert.match(js, /super_admin_get_subscription_collection_account/);
+    assert.match(js, /renderCollectionAccount/);
+});
+
+test('Checkout receives the church billing identity from the protected claim RPC', () => {
+    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const api = read('api/subscription-checkout.js');
+    assert.match(sql, /'church_name', v_church\.name/);
+    assert.match(sql, /'country_code', v_church\.country_code/);
+    assert.match(api, /claim\.church_name/);
+    assert.match(api, /claim\.country_code/);
+    assert.doesNotMatch(api, /\.from\('churches'\)/);
+});
+
+test('Expired, past-due or unentitled Church Admins are routed to billing after login and cannot open the admin workspace', () => {
+    const login = read('login.html');
+    const guard = read('js/auth-guard.js');
+    const admin = read('admin.html');
+    assert.match(login, /get_my_subscription_entitlement/);
+    assert.match(login, /subscriptions\.html\?access=expired/);
+    assert.match(guard, /get_my_subscription_entitlement/);
+    assert.match(guard, /subscriptions\.html\?access=expired/);
+    assert.match(admin, /js\/auth-guard\.js/);
+});
+
+test('The old failed pre-provider invoice is voided without deleting payment or attempt history', () => {
+    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    assert.match(sql, /The church billing identity could not be loaded/);
+    assert.match(sql, /SET status = 'void'/);
+    assert.match(sql, /preserved_payment_and_attempt_history/);
+    assert.match(sql, /'subscription_invoice_voided'/);
+});
