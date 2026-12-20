@@ -77,6 +77,7 @@ CREATE TABLE public.church_subscriptions (
     church_id uuid PRIMARY KEY,
     currency text NOT NULL,
     base_fee numeric(18,2) NOT NULL,
+    included_members integer NOT NULL DEFAULT 100,
     additional_member_fee numeric(18,2) NOT NULL
 );
 
@@ -291,11 +292,33 @@ BEGIN
         RAISE EXCEPTION 'Existing subscription price snapshot was modified.';
     END IF;
 
+    -- Updates (including approval upserts) cannot rewrite agreed pricing,
+    -- currency, included-member allowance or the historic pricing version.
+    UPDATE public.church_subscriptions
+       SET currency='KES',
+           base_fee=99999,
+           included_members=200,
+           additional_member_fee=999,
+           pricing_version=99
+     WHERE church_id='20000000-0000-4000-8000-000000000001';
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.church_subscriptions
+         WHERE church_id='20000000-0000-4000-8000-000000000001'
+           AND currency='UGX'
+           AND base_fee=30000
+           AND included_members=100
+           AND additional_member_fee=150
+           AND pricing_version=0
+    ) THEN
+        RAISE EXCEPTION 'An update rewrote an existing subscription commercial snapshot.';
+    END IF;
+
     -- A new subscription gets the then-current catalogue version.
     INSERT INTO public.church_subscriptions(
-        church_id,currency,base_fee,additional_member_fee
+        church_id,currency,base_fee,included_members,additional_member_fee
     ) VALUES (
-        '20000000-0000-4000-8000-000000000002','KES',3500,20
+        '20000000-0000-4000-8000-000000000002','KES',3500,100,20
     );
     SELECT pricing_version INTO v_price_version
       FROM public.church_subscriptions
