@@ -31,7 +31,7 @@ test('Church Admin checkout cannot issue an invoice and can only pay an issued i
     assert.match(body, /IF p_invoice_id IS NULL THEN/);
     assert.match(body, /BelieversMeet issues subscription invoices automatically/);
     assert.match(body, /i\.id = p_invoice_id/);
-    assert.match(body, /i\.status NOT IN \('issued', 'overdue'\)/);
+    assert.match(body, /v_invoice\.status NOT IN \('issued', 'overdue'\)/);
     assert.doesNotMatch(body, /INSERT INTO public\.church_invoices/);
 });
 
