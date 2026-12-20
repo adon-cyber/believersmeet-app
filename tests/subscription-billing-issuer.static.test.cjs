@@ -97,7 +97,7 @@ test('Terms of Use and How It Works describe the automated church billing respon
     assert.match(terms, /BelieversMeet, rather than the Church Admin, automatically calculates and issues a subscription invoice/);
     assert.match(terms, /BelieversMeet platform merchant account/);
     assert.match(terms, /designated BelieversMeet Super Admin account oversees platform billing/);
-    assert.match(terms, /Expired or past-due Church Admins may still sign in/);
+    assert.match(terms, /Church Admins remain able to sign in and access Subscriptions &amp; Billing/);
     assert.match(flow, /How church subscriptions and invoices work/);
     assert.match(flow, /BelieversMeet issues the invoice/);
     assert.match(flow, /platform Pesapal merchant account/);
