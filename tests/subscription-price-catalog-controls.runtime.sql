@@ -286,6 +286,7 @@ BEGIN
         SELECT 1 FROM public.church_subscriptions
          WHERE church_id='20000000-0000-4000-8000-000000000001'
            AND currency='UGX' AND base_fee=30000 AND additional_member_fee=150
+           AND pricing_version=0
     ) THEN
         RAISE EXCEPTION 'Existing subscription price snapshot was modified.';
     END IF;
