@@ -1,0 +1,36 @@
+name: Pesapal API client regression tests
+
+on:
+  push:
+    branches:
+      - work/pesapal-only-gateway-foundation-20261220
+    paths:
+      - "lib/pesapal-api-client.js"
+      - "lib/pesapal-platform.js"
+      - "tests/pesapal-api-client.test.js"
+      - ".github/workflows/pesapal-api-client-tests.yml"
+  pull_request:
+    branches:
+      - preview/subscription-sandbox-acceptance-20261220
+    paths:
+      - "lib/pesapal-api-client.js"
+      - "lib/pesapal-platform.js"
+      - "tests/pesapal-api-client.test.js"
+      - ".github/workflows/pesapal-api-client-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pesapal-api-client-tests:
+    name: pesapal-api-client-node-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run Pesapal API client regression tests
+        run: node --test tests/pesapal-api-client.test.js
