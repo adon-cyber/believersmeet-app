@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
 import { isValidMinorUnitExponent, toMinorUnits } from '../lib/event-ticket-currency.js';
 import { classifyEventTicketAccountingOutcome } from '../lib/event-ticket-accounting-outcomes.js';
+import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
 
 function getRequestBody(req) {
     if (req.body && typeof req.body === 'object') return req.body;
@@ -34,9 +35,7 @@ function requirePreviewAndReleaseFlags() {
 }
 
 function getPesapalBaseUrl(environment) {
-    if (environment === 'live') return 'https://pay.pesapal.com/v3';
-    if (environment === 'sandbox' || !environment) return 'https://cybqa.pesapal.com/pesapalv3';
-    throw new Error('Unsupported Pesapal environment setting.');
+    return getPesapalApiBaseUrl(environment);
 }
 
 async function fetchPesapalJsonWithTimeout(url, options, label, allowPending = false, timeoutMs = 15000) {
