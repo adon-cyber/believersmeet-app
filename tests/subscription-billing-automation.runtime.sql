@@ -274,6 +274,8 @@ DECLARE
     v_begin jsonb;
     v_claim jsonb;
     v_attempt_id uuid;
+    v_lease uuid := gen_random_uuid();
+    v_failed jsonb;
 BEGIN
     SELECT * INTO v_invoice
       FROM public.church_invoices
@@ -295,12 +297,21 @@ BEGIN
     END IF;
 
     PERFORM set_config('request.jwt.claim.role','service_role',true);
-    v_claim := public.claim_church_subscription_checkout(v_attempt_id,gen_random_uuid());
+    v_claim := public.claim_church_subscription_checkout(v_attempt_id,v_lease);
 
     IF v_claim->>'state' <> 'submitting'
        OR v_claim->>'church_name' <> 'Trial Test Church'
        OR v_claim->>'country_code' <> 'UG' THEN
         RAISE EXCEPTION 'Secure checkout claim did not return the authoritative church billing identity: %',v_claim;
+    END IF;
+
+    v_failed := public.fail_church_subscription_checkout(
+        v_attempt_id,v_lease,
+        'Runtime claim identity assertion completed without a provider submission.',
+        false
+    );
+    IF v_failed->>'state' <> 'failed' THEN
+        RAISE EXCEPTION 'The identity contract attempt should be closed without reaching Pesapal: %',v_failed;
     END IF;
 END;
 $claim_identity$;
