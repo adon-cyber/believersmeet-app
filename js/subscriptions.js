@@ -105,6 +105,7 @@
             saveButton.disabled = state.savingPreference ||
                 preferenceSaved ||
                 openInvoice ||
+                overview.pricing?.is_enabled !== true ||
                 ['exempt', 'cancelled', 'suspended'].includes(String(sub.status || '').toLowerCase());
             saveButton.innerHTML = state.savingPreference
                 ? '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Saving preference…'
