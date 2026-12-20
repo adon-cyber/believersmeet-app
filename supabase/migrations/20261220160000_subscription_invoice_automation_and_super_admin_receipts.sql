@@ -745,6 +745,28 @@ BEGIN
         WHERE p.status = 'active'
           AND COALESCE(p.is_blocked, false) IS FALSE;
 
+        INSERT INTO public.notifications (
+            user_id, title, message, is_read, type, content,
+            actor_id, church_id, link
+        )
+        SELECT
+            p.id,
+            'Church subscription invoice ready',
+            'BelieversMeet issued invoice ' || v_invoice.invoice_number ||
+                ' for ' || v_invoice.currency || ' ' || v_invoice.total_amount::text ||
+                '. Open Subscriptions & Billing to review and pay.',
+            false,
+            'subscription_billing',
+            'A new church subscription invoice is ready for payment.',
+            NULL,
+            v_subscription.church_id,
+            'subscriptions.html'
+        FROM public.profiles p
+        WHERE p.church_id = v_subscription.church_id
+          AND p.role = 'church_admin'
+          AND p.status = 'active'
+          AND COALESCE(p.is_blocked, false) IS FALSE;
+
         v_issued_count := v_issued_count + 1;
     END LOOP;
 
