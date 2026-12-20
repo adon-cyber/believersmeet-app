@@ -26,9 +26,9 @@ RWF and ZMW are not launch currencies yet. Do not add or enable them until Pesap
 
 ## Shared Pesapal API foundation
 
-The first implementation slice extracts provider-neutral API transport primitives into `lib/pesapal-api-client.js`: official Sandbox/Live base URL selection, timeout-bounded JSON requests that include response-body reading, and API success-envelope validation. The platform subscription library now consumes those primitives.
+The first implementation slice extracts provider-neutral API transport primitives into `lib/pesapal-api-client.js`: official Sandbox/Live base URL selection, timeout-bounded JSON requests that include response-body reading, and API success-envelope validation. The subscription library consumes the shared transport. Donation checkout, donation verification/IPN, event-ticket checkout/verification, and the subscription library now use the same canonical Sandbox/Live API base URL resolver.
 
-This extraction does not yet replace the existing donation and event-ticket adapters. Those flows already use Pesapal but retain product-specific provider request code, merchant credentials, callback/IPN ownership, and accounting decisions. They should be migrated incrementally with regression coverage, without changing their merchant identity or settlement destination.
+The donation and event-ticket adapters still retain their product-specific authentication/request transport code, merchant credentials, callback/IPN ownership, and accounting decisions. Those remaining provider calls should be migrated incrementally with regression coverage, without changing merchant identity or settlement destination.
 
 ## Release boundaries
 
