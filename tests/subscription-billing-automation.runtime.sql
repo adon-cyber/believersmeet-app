@@ -206,6 +206,7 @@ DECLARE
     v_price record;
     v_base numeric;
     v_additional numeric;
+    v_version integer;
 BEGIN
     SELECT * INTO v_price
       FROM public.super_admin_set_subscription_price_catalog(
@@ -218,13 +219,13 @@ BEGIN
         RAISE EXCEPTION 'The new catalogue price was not saved for future approvals.';
     END IF;
 
-    SELECT base_fee,additional_member_fee
-      INTO v_base,v_additional
+    SELECT base_fee,additional_member_fee,pricing_version
+      INTO v_base,v_additional,v_version
       FROM public.church_subscriptions
      WHERE church_id='10000000-0000-4000-8000-000000000002';
 
-    IF v_base <> 30000.00 OR v_additional <> 150.00 THEN
-        RAISE EXCEPTION 'Existing subscription fee snapshots were rewritten by a catalogue update.';
+    IF v_base <> 30000.00 OR v_additional <> 150.00 OR v_version <> 0 THEN
+        RAISE EXCEPTION 'Existing subscription fee or legacy-version snapshots were rewritten by a catalogue update.';
     END IF;
 END;
 $price_snapshot$;
