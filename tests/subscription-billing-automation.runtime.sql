@@ -202,6 +202,7 @@ DECLARE
     v_invoice public.church_invoices%ROWTYPE;
     v_due timestamptz := clock_timestamp()-interval '1 hour';
     v_again jsonb;
+    v_church_notifications integer;
 BEGIN
     UPDATE public.church_subscriptions
        SET status='trial',
@@ -236,6 +237,17 @@ BEGIN
        OR (SELECT subscription_status FROM public.churches
             WHERE id='10000000-0000-4000-8000-000000000002') <> 'past_due' THEN
         RAISE EXCEPTION 'Issuing the due invoice must enter the past_due billing state.';
+    END IF;
+
+    SELECT count(*) INTO v_church_notifications
+      FROM public.notifications
+     WHERE user_id='20000000-0000-4000-8000-000000000002'
+       AND type='subscription_billing'
+       AND church_id='10000000-0000-4000-8000-000000000002'
+       AND link='subscriptions.html';
+
+    IF v_church_notifications <> 1 THEN
+        RAISE EXCEPTION 'The Church Admin must receive exactly one in-app notification for the automatically issued invoice.';
     END IF;
 
     v_again := public.issue_due_church_subscription_invoices();
