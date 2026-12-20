@@ -451,16 +451,33 @@ BEGIN
       FROM public.church_invoices i
      WHERE i.id = v_attempt.invoice_id;
 
+    IF NOT FOUND
+       OR v_invoice.church_id IS DISTINCT FROM v_attempt.church_id
+       OR v_invoice.subscription_id IS DISTINCT FROM v_attempt.subscription_id
+       OR v_invoice.status NOT IN ('issued', 'overdue') THEN
+        RAISE EXCEPTION 'The invoice attached to this checkout is not an open invoice for this church.';
+    END IF;
+
     SELECT p.* INTO v_payment
       FROM public.church_payments p
      WHERE p.id = v_attempt.payment_id;
+
+    IF NOT FOUND
+       OR v_payment.invoice_id IS DISTINCT FROM v_invoice.id
+       OR v_payment.church_id IS DISTINCT FROM v_attempt.church_id
+       OR v_payment.status IS DISTINCT FROM 'pending'
+       OR v_payment.provider_order_id IS NOT NULL
+       OR v_payment.amount IS DISTINCT FROM v_invoice.total_amount
+       OR v_payment.currency IS DISTINCT FROM v_invoice.currency THEN
+        RAISE EXCEPTION 'The payment record attached to this checkout does not match the issued invoice.';
+    END IF;
 
     SELECT c.* INTO v_church
       FROM public.churches c
      WHERE c.id = v_attempt.church_id;
 
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'The church attached to this subscription invoice no longer exists.';
+    IF NOT FOUND OR v_church.status <> 'approved' THEN
+        RAISE EXCEPTION 'The church attached to this subscription invoice is not approved.';
     END IF;
 
     RETURN jsonb_build_object(
