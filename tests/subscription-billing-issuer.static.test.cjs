@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Automatic subscription invoices are server-issued on the scheduled billing date', () => {
-    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const sql = read('supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.issue_due_church_subscription_invoices/);
     assert.match(sql, /COALESCE\(s\.next_invoice_at, s\.current_period_end, s\.trial_ends_at\) <= v_now/);
     assert.match(sql, /FOR UPDATE OF s SKIP LOCKED/);
@@ -26,7 +26,7 @@ test('Automatic subscription invoices are server-issued on the scheduled billing
 });
 
 test('Church Admin checkout cannot issue an invoice and can only pay an issued invoice', () => {
-    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const sql = read('supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql');
     const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.begin_church_subscription_checkout');
     const end = sql.indexOf('$function$;', start);
     assert.ok(start >= 0 && end > start);
@@ -48,7 +48,7 @@ test('Church Admin checkout cannot issue an invoice and can only pay an issued i
 });
 
 test('The Super Admin is the platform billing owner and receives in-app payment receipts', () => {
-    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const sql = read('supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql');
     const page = read('super-admin.html');
     const js = read('js/super-admin-billing.js');
     assert.match(sql, /public\.super_admin_get_subscription_collection_account/);
@@ -64,7 +64,7 @@ test('The Super Admin is the platform billing owner and receives in-app payment 
 });
 
 test('Checkout receives the church billing identity from the protected claim RPC', () => {
-    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const sql = read('supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql');
     const api = read('api/subscription-checkout.js');
     assert.match(sql, /'church_name', v_church\.name/);
     assert.match(sql, /'country_code', v_church\.country_code/);
@@ -105,7 +105,7 @@ test('Terms of Use and How It Works describe the automated church billing respon
 });
 
 test('The old failed pre-provider invoice is voided without deleting payment or attempt history', () => {
-    const sql = read('supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql');
+    const sql = read('supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql');
     assert.match(sql, /The church billing identity could not be loaded/);
     assert.match(sql, /SET status = 'void'/);
     assert.match(sql, /preserved_payment_and_attempt_history/);
