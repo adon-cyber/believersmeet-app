@@ -196,11 +196,13 @@ const isAuthEntryPage =
                     const entitlement = Array.isArray(entitlementRows)
                         ? entitlementRows[0]
                         : entitlementRows;
-                    // A past-due invoice may still be within its database-approved
-                    // grace period. Respect the server entitlement result until that
-                    // grace period expires; the billing page remains available.
+                    // A newly issued/past-due invoice should be shown on the next
+                    // sign-in. Existing grace entitlement still protects direct
+                    // access to the church workspace until its configured expiry.
+                    const status = String(entitlement?.subscription_status || '').toLowerCase();
                     const billingRequired =
-                        entitlement?.has_subscription_entitlement !== true;
+                        entitlement?.has_subscription_entitlement !== true ||
+                        status === 'past_due';
 
                     const destination = billingRequired
                         ? 'subscriptions.html?access=expired'
