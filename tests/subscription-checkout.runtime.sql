@@ -76,6 +76,24 @@ CREATE TABLE public.subscription_price_catalog (
     is_enabled boolean NOT NULL DEFAULT false
 );
 
+-- Mirror the canonical subscription currencies available in Staging. The
+-- regional prices are initially unconfigured until the price-catalogue migration.
+CREATE TABLE public.accounting_currency_catalog (
+    currency_code text PRIMARY KEY,
+    currency_name text NOT NULL,
+    minor_unit_exponent smallint NOT NULL,
+    is_current boolean NOT NULL,
+    is_platform_supported boolean NOT NULL
+);
+
+INSERT INTO public.accounting_currency_catalog
+    (currency_code,currency_name,minor_unit_exponent,is_current,is_platform_supported)
+VALUES
+    ('UGX','Uganda Shilling',0,true,true),
+    ('KES','Kenyan Shilling',2,true,true),
+    ('TZS','Tanzanian Shilling',2,true,true),
+    ('USD','US Dollar',2,true,true);
+
 
 CREATE TABLE public.church_invoices (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -180,7 +198,11 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
 
 INSERT INTO public.subscription_price_catalog(currency,monthly_base_fee,monthly_additional_member_fee,is_enabled)
-VALUES ('UGX',30000,150,true);
+VALUES
+    ('UGX',30000,150,true),
+    ('KES',NULL,NULL,false),
+    ('TZS',NULL,NULL,false),
+    ('USD',NULL,NULL,false);
 
 INSERT INTO public.churches(id,name,status,billing_currency,country_code,subscription_status) VALUES
 ('10000000-0000-4000-8000-000000000001','Active Renewal Test Church','approved','UGX','UG','active'),
