@@ -664,7 +664,7 @@ GRANT EXECUTE ON FUNCTION public.issue_due_church_subscription_invoices()
     TO postgres;
 COMMENT ON FUNCTION public.issue_due_church_subscription_invoices() IS
     'Scheduler-only invoice issuer. Uses the immutable subscription fee snapshot; the live price catalogue applies only to future church approvals.';
-        $snapshot_invoice_ddl$;
+        $subscription_invoice_snapshot_ddl$;
     END IF;
 END;
 $subscription_invoice_snapshot_patch$;
