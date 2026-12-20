@@ -23,6 +23,31 @@ ALTER TABLE public.subscription_price_catalog
             OR char_length(provider_confirmation_reference) BETWEEN 6 AND 250
         );
 
+ALTER TABLE public.subscription_price_catalog
+    ADD CONSTRAINT subscription_price_catalog_provider_confirmation_metadata_check
+        CHECK (
+            (
+                provider_confirmation_reference IS NULL
+                AND provider_confirmed_at IS NULL
+                AND provider_confirmed_by IS NULL
+            )
+            OR (
+                provider_confirmation_reference IS NOT NULL
+                AND provider_confirmed_at IS NOT NULL
+                AND provider_confirmed_by IS NOT NULL
+            )
+        ),
+    ADD CONSTRAINT subscription_price_catalog_non_ugx_provider_confirmation_check
+        CHECK (
+            currency = 'UGX'
+            OR NOT is_enabled
+            OR (
+                provider_confirmation_reference IS NOT NULL
+                AND provider_confirmed_at IS NOT NULL
+                AND provider_confirmed_by IS NOT NULL
+            )
+        );
+
 CREATE TABLE IF NOT EXISTS private.platform_settings_audit_log (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     setting_key text NOT NULL,
