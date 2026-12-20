@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import {
     fetchPesapalJsonWithTimeout,
@@ -131,4 +132,26 @@ test('Pesapal JSON transport rejects invalid timeout settings', async () => {
         () => fetchPesapalJsonWithTimeout('https://example.test/provider', {}, 'Pesapal test', 0),
         /between 1 and 120000/
     );
+});
+
+test('all current Pesapal payment routes use the shared API environment resolver', async () => {
+    const paymentRoutes = [
+        '../api/pesapal-checkout.js',
+        '../api/pesapal-verify.js',
+        '../api/pesapal-ipn.js',
+        '../api/pesapal-event-ticket-checkout.js',
+        '../api/pesapal-event-ticket-verify.js',
+        '../lib/pesapal-platform.js'
+    ];
+
+    for (const route of paymentRoutes) {
+        const source = await readFile(new URL(route, import.meta.url), 'utf8');
+        assert.match(source, /pesapal-api-client\.js/, route + ' must import the shared Pesapal client');
+        assert.match(source, /getPesapalApiBaseUrl/, route + ' must use the canonical environment resolver');
+        assert.doesNotMatch(
+            source,
+            /https:\/\/(?:pay\.pesapal\.com\/v3|cybqa\.pesapal\.com\/pesapalv3)/,
+            route + ' must not define a duplicate API base URL'
+        );
+    }
 });
