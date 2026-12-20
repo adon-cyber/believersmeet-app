@@ -309,6 +309,24 @@
         `).join("");
     };
 
+    const renderCollectionAccount = (rows) => {
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        if (!row) {
+            setText("billing-collection-owner", "No Super Admin account configured");
+            setText("billing-collection-email", "Add the platform owner to the private Super Admin allowlist.");
+            setText("billing-collection-provider", "Not configured");
+            setText("billing-collection-label", "BelieversMeet platform merchant account");
+            setText("billing-collection-settlement", "Configure the merchant settlement destination in the Pesapal merchant profile.");
+            return;
+        }
+        setText("billing-collection-owner", row.platform_owner_name || "BelieversMeet Super Admin");
+        setText("billing-collection-email", row.platform_owner_email || "No email on the allowlisted account");
+        setText("billing-collection-provider", row.collection_provider || "Pesapal");
+        setText("billing-collection-label", row.collection_account_label || "BelieversMeet Platform Merchant Account");
+        setText("billing-collection-settlement", row.settlement_destination_note ||
+            "Bank or mobile-money settlement is configured in the Pesapal merchant profile.");
+    };
+
     const showLoadError = (message) => {
         showTableMessage("billing-subscriptions-tbody", 7, message);
         showTableMessage("billing-invoices-tbody", 8, message);
@@ -958,14 +976,16 @@
                 client.rpc("super_admin_get_billing_dashboard_summary"),
                 client.rpc("super_admin_list_subscription_dashboard", { p_limit: 100 }),
                 client.rpc("super_admin_list_billing_invoices", { p_limit: 50 }),
-                client.rpc("super_admin_list_billing_payments", { p_limit: 50 })
+                client.rpc("super_admin_list_billing_payments", { p_limit: 50 }),
+                client.rpc("super_admin_get_subscription_collection_account")
             ]);
 
             const labels = [
                 "Billing summary",
                 "Subscription list",
                 "Invoice list",
-                "Payment list"
+                "Payment list",
+                "Platform collection account"
             ];
 
             results.forEach((result, index) => {
@@ -983,6 +1003,7 @@
             renderSubscriptions(subscriptions);
             renderInvoices(invoices);
             renderPayments(payments);
+            renderCollectionAccount(results[4].data || []);
 
             // Optional until the reviewed Staging migration is applied.
             await loadTrialExtensionHistory(client);
