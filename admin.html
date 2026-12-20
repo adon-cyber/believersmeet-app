@@ -1858,6 +1858,32 @@ Hint: ${profileError.hint || 'Not provided'}`
                 currentUserProfile = profile;
             }
 
+            // Independently enforce church subscription entitlement before loading
+            // any Church Admin workspace data. The global page guard is not the
+            // sole protection because this page also initialises its own UI.
+            if (
+                !isSuperAdmin &&
+                ['church_admin', 'admin'].includes(String(currentUserProfile?.role || '').toLowerCase()) &&
+                currentUserProfile?.church_id
+            ) {
+                try {
+                    const { data: entitlementRows, error: entitlementError } =
+                        await window.sbClient.rpc('get_my_subscription_entitlement');
+                    if (entitlementError) throw entitlementError;
+                    const entitlement = Array.isArray(entitlementRows)
+                        ? entitlementRows[0]
+                        : entitlementRows;
+                    if (entitlement?.has_subscription_entitlement !== true) {
+                        window.location.replace('subscriptions.html?access=expired');
+                        return;
+                    }
+                } catch (entitlementError) {
+                    console.error('Church subscription entitlement check failed:', entitlementError);
+                    window.location.replace('subscriptions.html?access=check');
+                    return;
+                }
+            }
+
             // Legacy Finance profiles belong in the Accounting workspace, not the Church Admin Console.
             // accounting.html performs the authoritative, per-permission database checks.
             if (!isSuperAdmin && currentUserProfile?.role === 'finance') {
