@@ -191,6 +191,23 @@ BEGIN
     END;
     IF NOT v_denied THEN RAISE EXCEPTION 'UGX price accepted fractional shillings.'; END IF;
 
+    -- Direct SQL writes cannot enable a non-UGX row without a complete
+    -- provider-confirmation snapshot, even if an operator bypasses the RPC.
+    UPDATE public.subscription_price_catalog
+       SET monthly_base_fee=10.00, monthly_additional_member_fee=1.00
+     WHERE currency='USD';
+    v_denied := false;
+    BEGIN
+        UPDATE public.subscription_price_catalog
+           SET is_enabled=true
+         WHERE currency='USD';
+    EXCEPTION WHEN check_violation THEN
+        v_denied := true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Database constraint allowed USD activation without provider-confirmation metadata.';
+    END IF;
+
     -- A reference is recorded with actor and timestamp when non-UGX is enabled.
     SELECT * INTO v_row
       FROM public.super_admin_set_subscription_price_catalog(
