@@ -10,7 +10,7 @@ const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), '
 test('Privacy Notice is published without draft warnings or unfinished placeholders', () => {
   const notice = read('privacy-notice.html');
   assert.match(notice, /<title>Privacy Notice \| BelieversMeet<\/title>/);
-  assert.match(notice, /Effective 11 December 2026/);
+  assert.match(notice, /Effective 18 December 2026/);
   assert.match(notice, /BelieversMeet is built for churches and users worldwide/);
   assert.match(notice, /Jinja, Uganda/);
   assert.match(notice, /Kasango Adonia/);

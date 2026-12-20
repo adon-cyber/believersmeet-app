@@ -272,6 +272,8 @@ Extend the existing Counselling, Prayer Wall and Volunteer capabilities rather t
 - Benevolence/welfare requests, approval, disbursement and accounting traceability.
 - Clear consent, retention and case-closure processes.
 
+**W2 implementation status (18 December 2026):** The product owner approved the initial member-only self-request policy and fixed category set. The W1/W2 private schema, authenticated Coordinator/Assessor workflow, member/staff workspace, consent enforcement and forward-only migration candidate are being integrated against the current full-feature Preview line. The migration is exercised only in disposable PostgreSQL 17 tests; it has not been applied to shared Staging or Production. Intake remains disabled until church-specific notice, controller/legal approval, a retention schedule and tested purge process are available. Welfare approvals, Finance decisions, funding reservations, payouts and Accounting journal integration are separate later tranches.
+
 #### Children and family ministry
 - Household/family relationships and guardian contacts.
 - Children's ministry and Sunday-school class rosters.
