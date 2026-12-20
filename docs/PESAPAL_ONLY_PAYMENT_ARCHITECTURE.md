@@ -14,6 +14,8 @@ A single provider does not mean a single merchant or a single settlement destina
 
 The current subscription schema accepts UGX, KES, TZS, and USD. The Staging price catalogue has only UGX enabled and priced (UGX 30,000 monthly base fee plus UGX 150 per additional active member). KES, TZS, and USD remain unpriced and disabled. Their presence in a database constraint is not approval to charge in those currencies.
 
+The Super Admin pricing controls are delivered through `20261220210000_super_admin_subscription_price_catalog_controls.sql`. They use Super Admin-only RPCs, a private before/after audit ledger, ISO-catalogue minor-unit validation, and a database constraint that prevents non-UGX activation without complete Pesapal confirmation metadata. Price changes affect new church approvals only; existing subscription fee snapshots and issued invoices are not rewritten. This migration is feature-branch only and must be separately approved before Staging application.
+
 The country-to-currency rule must be revised before regional rollout. It currently maps UG to UGX, KE to KES, TZ to TZS, and every other two-letter country to USD. Do not silently infer that all other countries should pay in USD.
 
 Before enabling a subscription currency:
