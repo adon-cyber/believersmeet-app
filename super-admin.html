@@ -170,6 +170,41 @@
 
             <div class="p-6 space-y-8">
 
+                <!-- Platform subscription collection account -->
+                <section id="billing-collection-account" class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <h4 class="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                                <i class="fas fa-building-columns text-indigo-700" aria-hidden="true"></i>
+                                Platform Subscription Collection Account
+                            </h4>
+                            <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                                Church subscription payments are collected through BelieversMeet's platform Pesapal merchant account. The designated Super Admin account receives the platform billing receipts and oversees collections.
+                            </p>
+                        </div>
+                        <span class="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-indigo-800">Platform-owned</span>
+                    </div>
+                    <div class="mt-4 grid gap-3 md:grid-cols-3">
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Designated Super Admin</p>
+                            <p id="billing-collection-owner" class="mt-1 break-words text-sm font-extrabold text-slate-900">Loading…</p>
+                            <p id="billing-collection-email" class="mt-1 break-all text-xs text-slate-600">Verifying account…</p>
+                        </div>
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Collection provider</p>
+                            <p id="billing-collection-provider" class="mt-1 text-sm font-extrabold text-slate-900">Loading…</p>
+                            <p id="billing-collection-label" class="mt-1 text-xs text-slate-600">Loading platform merchant account…</p>
+                        </div>
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Settlement destination</p>
+                            <p id="billing-collection-settlement" class="mt-1 text-xs leading-5 text-slate-700">Loading settlement configuration…</p>
+                        </div>
+                    </div>
+                    <p class="mt-3 text-[11px] leading-5 text-slate-500">
+                        Bank or mobile-money payout details are managed in the Pesapal merchant profile. BelieversMeet never routes church subscription payments to an individual Church Admin account or exposes payment-provider secrets here.
+                    </p>
+                </section>
+
                 <!-- Billing Statistics -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
 
