@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+    fetchPesapalJsonWithTimeout,
+    getPesapalApiBaseUrl,
+    requirePesapalSuccess
+} from '../lib/pesapal-api-client.js';
+
+test('Pesapal API base URL selects the official Sandbox endpoint', () => {
+    assert.equal(
+        getPesapalApiBaseUrl('sandbox'),
+        'https://cybqa.pesapal.com/pesapalv3'
+    );
+    assert.equal(
+        getPesapalApiBaseUrl(' SANDBOX '),
+        'https://cybqa.pesapal.com/pesapalv3'
+    );
+});
+
+test('Pesapal API base URL selects the official Live endpoint', () => {
+    assert.equal(
+        getPesapalApiBaseUrl('live'),
+        'https://pay.pesapal.com/v3'
+    );
+});
+
+test('Pesapal API base URL fails closed for an unsupported environment', () => {
+    assert.throws(
+        () => getPesapalApiBaseUrl('production'),
+        /either sandbox or live/
+    );
+});
+
+test('Pesapal success-envelope validator returns the provider payload', () => {
+    const payload = { status: '200', token: 'test-token' };
+    assert.equal(requirePesapalSuccess({ ok: true }, payload, 'Pesapal request'), payload);
+});
+
+test('Pesapal success-envelope validator rejects HTTP and provider failures', () => {
+    assert.throws(
+        () => requirePesapalSuccess({ ok: false }, { status: '200' }, 'Pesapal request'),
+        /Pesapal request failed/
+    );
+    assert.throws(
+        () => requirePesapalSuccess({ ok: true }, { status: '500', message: 'Rejected' }, 'Pesapal request'),
+        /Rejected/
+    );
+});
+
+test('Pesapal success-envelope validator bounds provider error text', () => {
+    const longMessage = 'x'.repeat(500);
+    assert.throws(
+        () => requirePesapalSuccess({ ok: true }, { status: '500', message: longMessage }, 'Pesapal request'),
+        error => error.message.length === 200
+    );
+});
+
+test('Pesapal JSON transport parses a successful response and returns its Response', async () => {
+    const originalFetch = globalThis.fetch;
+    const response = {
+        ok: true,
+        text: async () => JSON.stringify({ status: '200', result: 'accepted' })
+    };
+    globalThis.fetch = async () => response;
+    try {
+        const result = await fetchPesapalJsonWithTimeout(
+            'https://example.test/provider',
+            { method: 'GET' },
+            'Pesapal test',
+            1000
+        );
+        assert.equal(result.response, response);
+        assert.deepEqual(result.payload, { status: '200', result: 'accepted' });
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('Pesapal JSON transport rejects unreadable provider responses', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+        ok: true,
+        text: async () => 'not-json'
+    });
+    try {
+        await assert.rejects(
+            () => fetchPesapalJsonWithTimeout(
+                'https://example.test/provider',
+                { method: 'GET' },
+                'Pesapal test',
+                1000
+            ),
+            /returned an unreadable response/
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('Pesapal timeout remains active while the response body is read', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (_url, options) => ({
+        ok: true,
+        text: () => new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () => {
+                const error = new Error('Request aborted while reading body');
+                error.name = 'AbortError';
+                reject(error);
+            }, { once: true });
+        })
+    });
+    try {
+        await assert.rejects(
+            () => fetchPesapalJsonWithTimeout(
+                'https://example.test/provider',
+                { method: 'GET' },
+                'Pesapal body read',
+                10
+            ),
+            error => error.code === 'PESAPAL_TIMEOUT' && error.statusCode === 503
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('Pesapal JSON transport rejects invalid timeout settings', async () => {
+    await assert.rejects(
+        () => fetchPesapalJsonWithTimeout('https://example.test/provider', {}, 'Pesapal test', 0),
+        /between 1 and 120000/
+    );
+});
