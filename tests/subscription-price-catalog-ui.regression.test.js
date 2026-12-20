@@ -73,6 +73,14 @@ test('Approved regional prices are seeded disabled and renewals use saved subscr
     assert.ok(migration.includes('pc.monthly_additional_member_fee = NEW.additional_member_fee'));
     assert.ok(migration.includes('FOR SHARE'));
     assert.ok(migration.includes('BEFORE INSERT OR UPDATE ON public.church_subscriptions'));
+    const overviewStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_my_church_subscription_overview()');
+    const overviewEnd = migration.indexOf('$function$;', overviewStart);
+    assert.ok(overviewStart >= 0 && overviewEnd > overviewStart);
+    const overviewFunction = migration.slice(overviewStart, overviewEnd);
+    assert.ok(overviewFunction.includes("'monthly_base_fee', v_subscription.base_fee"));
+    assert.ok(overviewFunction.includes("'monthly_additional_member_fee', v_subscription.additional_member_fee"));
+    assert.ok(overviewFunction.includes("'pricing_version', v_subscription.pricing_version"));
+    assert.doesNotMatch(overviewFunction, /subscription_price_catalog/);
 
     const snapshotStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()');
     const snapshotEnd = migration.indexOf('$function$;', snapshotStart);
