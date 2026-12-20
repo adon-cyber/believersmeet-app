@@ -101,7 +101,8 @@ window.addEventListener('hashchange', handleUrlHashOnLoad);
     // 3. Identify current page
     const currentPath = window.location.pathname.toLowerCase();
 
-    const isTrialPage = currentPath.includes('trial'); 
+    const isTrialPage = currentPath.includes('trial');
+const isSubscriptionPage = currentPath.endsWith('subscriptions.html');
 const isPublicPage =
     currentPath.endsWith('index.html') ||
     currentPath.endsWith('login.html') ||
@@ -175,68 +176,70 @@ const isAuthEntryPage =
                 return;
             }
 
-            // Logged in users shouldn't be on index/login.
-            if (isAdmin) {
+            // Platform ownership, church billing and member routing are separate.
+            if (isPlatformAdmin) {
+                if (!currentPath.endsWith('super-admin.html')) {
+                    window.location.replace('super-admin.html');
+                    return;
+                }
+            } else if (isAdmin) {
                 if (!profile.church_id) {
-                    console.error("Admin user is missing church_id.");
-                } else {
-                    try {
-                        const { data: churches, error: churchError } = await window.sbClient
-                            .rpc('get_my_church_subscription');
-
-                        const church = churches && churches.length > 0 ? churches[0] : null;
-
-                        if (churchError) {
-                            console.error("Error fetching church subscription status:", churchError);
-                        } else if (!church) {
-                            console.error("Associated church record not found for church_id:", profile.church_id);
-                        } else {
-                            const status = church.subscription_status;
-                            const trialEndsAt = church.trial_ends_at ? new Date(church.trial_ends_at) : null;
-                            const now = new Date();
-
-                            // Determine if trial is expired
-                            const isTrialExpired = trialEndsAt && trialEndsAt < now;
-
-                            if (status === 'pending_trial') {
-                                window.location.replace('church-status.html');
-                                return;
-                            } else if (status === 'trial') {
-                                if (isTrialExpired) {
-                                    if (!currentPath.endsWith('subscription-expired.html')) {
-                                        window.location.replace('subscription-expired.html');
-                                        return;
-                                    }
-                                } else {
-                                    if (!currentPath.endsWith('admin.html')) {
-                                        window.location.replace('admin.html');
-                                        return;
-                                    }
-                                }
-                            } else if (status === 'active' || status === 'paid') {
-                                if (!currentPath.endsWith('admin.html')) {
-                                    window.location.replace('admin.html');
-                                    return;
-                                }
-                            } else {
-                                // Fallback for unrecognized status or if no specific match
-                                console.warn("Unrecognized church subscription status:", status);
-                            }
-                        }
-                    } catch (err) {
-                        console.error("Unexpected error in admin subscription check:", err);
-                    }
+                    window.location.replace('register-church.html');
+                    return;
                 }
 
-                // Fallback default redirect if subscription check didn't redirect
-                if (!currentPath.endsWith('admin.html') && !currentPath.endsWith('subscription-expired.html')) {
-                    window.location.replace('admin.html');
+                try {
+                    const { data: entitlementRows, error: entitlementError } =
+                        await window.sbClient.rpc('get_my_subscription_entitlement');
+                    if (entitlementError) throw entitlementError;
+
+                    const entitlement = Array.isArray(entitlementRows)
+                        ? entitlementRows[0]
+                        : entitlementRows;
+                    const status = String(entitlement?.subscription_status || '').toLowerCase();
+                    const billingRequired =
+                        entitlement?.has_subscription_entitlement !== true ||
+                        ['past_due', 'suspended', 'cancelled'].includes(status);
+
+                    const destination = billingRequired
+                        ? 'subscriptions.html?access=expired'
+                        : 'admin.html';
+                    if (!currentPath.endsWith(billingRequired ? 'subscriptions.html' : 'admin.html')) {
+                        window.location.replace(destination);
+                        return;
+                    }
+                } catch (err) {
+                    console.error('Church subscription entitlement could not be verified:', err);
+                    window.location.replace('subscriptions.html?access=check');
+                    return;
                 }
             } else {
-                window.location.replace('feed.html'); // Route normal members to feed
+                window.location.replace('feed.html');
+            }
+        } else if (isAdmin && !isPlatformAdmin && profile?.church_id && !isSubscriptionPage) {
+            // The billing page is the one permitted destination when a church
+            // subscription is due, past due or no longer entitled.
+            try {
+                const { data: entitlementRows, error: entitlementError } =
+                    await window.sbClient.rpc('get_my_subscription_entitlement');
+                if (entitlementError) throw entitlementError;
+                const entitlement = Array.isArray(entitlementRows)
+                    ? entitlementRows[0]
+                    : entitlementRows;
+                const status = String(entitlement?.subscription_status || '').toLowerCase();
+                if (
+                    entitlement?.has_subscription_entitlement !== true ||
+                    ['past_due', 'suspended', 'cancelled'].includes(status)
+                ) {
+                    window.location.replace('subscriptions.html?access=expired');
+                    return;
+                }
+            } catch (err) {
+                console.error('Church subscription entitlement could not be verified:', err);
+                window.location.replace('subscriptions.html?access=check');
+                return;
             }
         } else if (isTrialPage && !isAdmin) {
-            // Kick NON-ADMINS out of the trial page immediately
             window.location.replace('feed.html');
         }
     } else {
