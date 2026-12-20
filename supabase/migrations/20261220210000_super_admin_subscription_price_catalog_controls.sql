@@ -10,6 +10,21 @@
 
 BEGIN;
 
+-- Version each catalogue price set and snapshot its version onto subscriptions
+-- and invoices. Existing records receive version 0 (legacy / unknown); new
+-- approvals receive the catalogue version through the insert trigger.
+ALTER TABLE public.subscription_price_catalog
+    ADD COLUMN IF NOT EXISTS pricing_version integer NOT NULL DEFAULT 1
+        CHECK (pricing_version >= 1);
+
+ALTER TABLE IF EXISTS public.church_subscriptions
+    ADD COLUMN IF NOT EXISTS pricing_version integer NOT NULL DEFAULT 0
+        CHECK (pricing_version >= 0);
+
+ALTER TABLE IF EXISTS public.church_invoices
+    ADD COLUMN IF NOT EXISTS pricing_version integer NOT NULL DEFAULT 0
+        CHECK (pricing_version >= 0);
+
 ALTER TABLE public.subscription_price_catalog
     ADD COLUMN IF NOT EXISTS provider_confirmation_reference text,
     ADD COLUMN IF NOT EXISTS provider_confirmed_at timestamptz,
@@ -67,6 +82,42 @@ CREATE TABLE IF NOT EXISTS private.platform_settings_audit_log (
 ALTER TABLE private.platform_settings_audit_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.platform_settings_audit_log
     FROM PUBLIC, anon, authenticated, service_role;
+-- New subscriptions snapshot the catalogue version once at creation.
+-- Updates never rewrite the version of an existing subscription.
+CREATE OR REPLACE FUNCTION private.snapshot_church_subscription_pricing_version()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_pricing_version integer;
+BEGIN
+    SELECT pc.pricing_version
+      INTO v_pricing_version
+      FROM public.subscription_price_catalog AS pc
+     WHERE pc.currency = NEW.currency;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Subscription pricing version is unavailable for currency %.', NEW.currency;
+    END IF;
+
+    NEW.pricing_version := v_pricing_version;
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION private.snapshot_church_subscription_pricing_version() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.snapshot_church_subscription_pricing_version()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_snapshot_church_subscription_pricing_version
+    ON public.church_subscriptions;
+CREATE TRIGGER trg_snapshot_church_subscription_pricing_version
+    BEFORE INSERT ON public.church_subscriptions
+    FOR EACH ROW
+    EXECUTE FUNCTION private.snapshot_church_subscription_pricing_version();
+
 
 -- Record the approved regional starting prices without enabling those currencies.
 -- Refuse to overwrite any already-configured or enabled regional rate.
@@ -125,12 +176,14 @@ BEGIN
                 pg_catalog.jsonb_build_object(
                     'monthly_base_fee', v_current.monthly_base_fee,
                     'monthly_additional_member_fee', v_current.monthly_additional_member_fee,
+                    'pricing_version', 1,
                     'is_enabled', v_current.is_enabled,
                     'provider_confirmation_reference', v_current.provider_confirmation_reference
                 ),
                 pg_catalog.jsonb_build_object(
                     'monthly_base_fee', v_rate.monthly_base_fee,
                     'monthly_additional_member_fee', v_rate.monthly_additional_member_fee,
+                    'pricing_version', 1,
                     'is_enabled', false,
                     'provider_confirmation_reference', NULL
                 ),
@@ -278,6 +331,12 @@ BEGIN
         UPDATE public.subscription_price_catalog AS pc
            SET monthly_base_fee = p_monthly_base_fee,
                monthly_additional_member_fee = p_monthly_additional_member_fee,
+               pricing_version = CASE
+                   WHEN v_old.monthly_base_fee IS DISTINCT FROM p_monthly_base_fee
+                     OR v_old.monthly_additional_member_fee IS DISTINCT FROM p_monthly_additional_member_fee
+                   THEN v_old.pricing_version + 1
+                   ELSE v_old.pricing_version
+               END,
                is_enabled = true,
                provider_confirmation_reference = v_reference,
                provider_confirmed_at = pg_catalog.statement_timestamp(),
@@ -289,6 +348,12 @@ BEGIN
         UPDATE public.subscription_price_catalog AS pc
            SET monthly_base_fee = p_monthly_base_fee,
                monthly_additional_member_fee = p_monthly_additional_member_fee,
+               pricing_version = CASE
+                   WHEN v_old.monthly_base_fee IS DISTINCT FROM p_monthly_base_fee
+                     OR v_old.monthly_additional_member_fee IS DISTINCT FROM p_monthly_additional_member_fee
+                   THEN v_old.pricing_version + 1
+                   ELSE v_old.pricing_version
+               END,
                is_enabled = p_is_enabled,
                updated_at = pg_catalog.statement_timestamp()
          WHERE pc.currency = v_currency
@@ -310,12 +375,14 @@ BEGIN
         pg_catalog.jsonb_build_object(
             'monthly_base_fee', v_old.monthly_base_fee,
             'monthly_additional_member_fee', v_old.monthly_additional_member_fee,
+            'pricing_version', v_old.pricing_version,
             'is_enabled', v_old.is_enabled,
             'provider_confirmation_reference', v_old.provider_confirmation_reference
         ),
         pg_catalog.jsonb_build_object(
             'monthly_base_fee', v_new.monthly_base_fee,
             'monthly_additional_member_fee', v_new.monthly_additional_member_fee,
+            'pricing_version', v_new.pricing_version,
             'is_enabled', v_new.is_enabled,
             'provider_confirmation_reference', v_new.provider_confirmation_reference
         ),
@@ -392,6 +459,7 @@ BEGIN
             s.currency,
             s.base_fee,
             s.additional_member_fee,
+            s.pricing_version,
             s.billing_interval,
             s.included_members,
             s.grace_period_days,
@@ -483,7 +551,7 @@ BEGIN
             upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 20));
 
         INSERT INTO public.church_invoices (
-            church_id, subscription_id, invoice_number, currency,
+            church_id, subscription_id, invoice_number, currency, pricing_version,
             billing_period_start, billing_period_end, member_count,
             included_members, additional_members, base_fee,
             additional_member_fee, additional_members_amount,
@@ -491,7 +559,7 @@ BEGIN
             total_amount, status, billing_interval
         ) VALUES (
             v_subscription.church_id, v_subscription.subscription_id,
-            v_invoice_number, v_subscription.currency,
+            v_invoice_number, v_subscription.currency, v_subscription.pricing_version,
             v_period_start, v_period_end, v_member_count,
             v_subscription.included_members, v_additional_members,
             v_base_fee, v_additional_fee, v_additional_amount,
@@ -526,6 +594,7 @@ BEGIN
                 'billing_period_end', v_invoice.billing_period_end,
                 'member_count', v_invoice.member_count,
                 'currency', v_invoice.currency,
+                'pricing_version', v_invoice.pricing_version,
                 'total_amount', v_invoice.total_amount,
                 'issued_by', 'believersmeet_billing_scheduler',
                 'pricing_source', 'subscription_fee_snapshot'
