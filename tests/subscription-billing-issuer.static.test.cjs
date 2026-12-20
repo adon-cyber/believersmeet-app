@@ -16,6 +16,9 @@ test('Automatic subscription invoices are server-issued on the scheduled billing
     assert.match(sql, /INSERT INTO public\.church_invoices/);
     assert.match(sql, /'subscription_invoice_issued'/);
     assert.match(sql, /'believersmeet_billing_scheduler'/);
+    assert.match(sql, /Church subscription invoice ready/);
+    assert.match(sql, /p\.role = 'church_admin'/);
+    assert.match(sql, /'subscriptions\.html'/);
     assert.match(sql, /cron\.schedule/);
     assert.match(sql, /'\\*\/15 \\* \\* \\* \\*'/);
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.issue_due_church_subscription_invoices\(\)\s+TO postgres/);
