@@ -93,13 +93,34 @@ AS $function$
 DECLARE
     v_pricing_version integer;
 BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        -- A church's agreed subscription price is immutable. In particular,
+        -- approval's ON CONFLICT update may refresh status/trial metadata but
+        -- must never rewrite the existing commercial terms.
+        NEW.currency := OLD.currency;
+        NEW.base_fee := OLD.base_fee;
+        NEW.included_members := OLD.included_members;
+        NEW.additional_member_fee := OLD.additional_member_fee;
+        NEW.pricing_version := OLD.pricing_version;
+        RETURN NEW;
+    END IF;
+
+    -- Snapshot the version from the exact enabled price row that matches the
+    -- fees read by the approval flow. FOR SHARE prevents a concurrent catalogue
+    -- edit between validation and transaction commit.
     SELECT pc.pricing_version
       INTO v_pricing_version
       FROM public.subscription_price_catalog AS pc
-     WHERE pc.currency = NEW.currency;
+     WHERE pc.currency = NEW.currency
+       AND pc.is_enabled IS TRUE
+       AND pc.monthly_base_fee = NEW.base_fee
+       AND pc.monthly_additional_member_fee = NEW.additional_member_fee
+     FOR SHARE;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Subscription pricing version is unavailable for currency %.', NEW.currency;
+        RAISE EXCEPTION
+            'Subscription pricing changed or is unavailable for currency %. Retry approval using the current approved catalogue price.',
+            NEW.currency;
     END IF;
 
     NEW.pricing_version := v_pricing_version;
@@ -114,7 +135,7 @@ REVOKE ALL ON FUNCTION private.snapshot_church_subscription_pricing_version()
 DROP TRIGGER IF EXISTS trg_snapshot_church_subscription_pricing_version
     ON public.church_subscriptions;
 CREATE TRIGGER trg_snapshot_church_subscription_pricing_version
-    BEFORE INSERT ON public.church_subscriptions
+    BEFORE INSERT OR UPDATE ON public.church_subscriptions
     FOR EACH ROW
     EXECUTE FUNCTION private.snapshot_church_subscription_pricing_version();
 
