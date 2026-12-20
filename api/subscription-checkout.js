@@ -147,12 +147,13 @@ export default async function handler(req, res) {
         if (profileError || !profile?.church_id || profile.church_id !== claim.church_id) {
             throw new Error('The signed-in Church Admin profile could not be matched to this checkout.');
         }
-        const { data: church, error: churchError } = await admin
-            .from('churches')
-            .select('name, country_code')
-            .eq('id', profile.church_id)
-            .maybeSingle();
-        if (churchError || !church) throw new Error('The church billing identity could not be loaded.');
+        const church = {
+            name: String(claim.church_name || '').trim(),
+            country_code: claim.country_code || 'UG'
+        };
+        if (!church.name) {
+            throw new Error('The secure checkout reservation did not include the church billing identity.');
+        }
 
         const email = String(profile.email || authData.user.email || '').trim().toLowerCase();
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
