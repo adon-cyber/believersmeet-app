@@ -85,6 +85,8 @@ test('Expired, past-due or unentitled Church Admins are routed to billing after 
     assert.match(admin, /get_my_subscription_entitlement/);
     assert.match(login, /entitlement\?\.has_subscription_entitlement !== true/);
     assert.match(guard, /entitlement\?\.has_subscription_entitlement !== true/);
+    assert.match(login, /subscriptionStatus === 'past_due'/);
+    assert.match(guard, /status === 'past_due'/);
     assert.doesNotMatch(login, /\['past_due', 'suspended', 'cancelled'\]/);
     assert.doesNotMatch(guard, /\['past_due', 'suspended', 'cancelled'\]/);
 });
