@@ -61,6 +61,12 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.doesNotMatch(checkout, /body\.amount/);
     assert.match(verify, /getVerifiedPesapalStatus/);
     assert.match(verify, /settle_church_subscription_payment/);
+    const timestampFix = read('supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql');
+    const runtime = read('tests/subscription-checkout.runtime.sql');
+    assert.ok(timestampFix.includes('verified_at = statement_timestamp()'));
+    assert.ok(!timestampFix.includes('verified_at = clock_timestamp()'));
+    assert.ok(runtime.includes('p.verified_at <= pg_catalog.statement_timestamp()'));
+    assert.ok(runtime.includes('20261220184350_subscription_verified_at_statement_timestamp_alignment.sql'));
     assert.match(ipn, /OrderNotificationType/);
     assert.match(ipn, /IPNCHANGE/);
     assert.match(ipn, /getVerifiedPesapalStatus/);
