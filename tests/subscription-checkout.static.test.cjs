@@ -94,6 +94,11 @@ test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () =>
     assert.match(shell, /api\/subscription-verify/);
     assert.match(shell, /Do not pay again/);
     assert.doesNotMatch(shell, /<iframe[^>]+sandbox=/i);
+    assert.ok(shell.includes("retryButton.textContent = 'Checking...'"));
+    assert.ok(shell.includes("retryButton.setAttribute('aria-busy', 'true')"));
+    assert.ok(shell.includes("cache: 'no-store'"));
+    assert.ok(shell.includes("Your request was received. BelieversMeet is contacting Pesapal now."));
+    assert.ok(shell.includes("[subscription-checkout] status check failed:"));
 });
 
 test('Church Admin subscription page saves billing frequency and only pays system-issued invoices', () => {
