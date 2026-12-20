@@ -5,6 +5,7 @@ on:
     branches:
       - 'preview/full-feature-acceptance-*'
       - 'work/subscription-checkout-*'
+      - 'work/subscription-billing-*'
   pull_request:
     branches:
       - 'preview/full-feature-acceptance-*'
@@ -90,3 +91,16 @@ jobs:
             psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
               --set ON_ERROR_STOP=1 \
               --file tests/subscription-checkout.runtime.sql
+
+      - name: Run automatic invoicing and Super Admin receipt PostgreSQL 17 contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file subscription-billing-automation.runtime.sql
