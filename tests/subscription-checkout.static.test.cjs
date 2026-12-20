@@ -96,30 +96,30 @@ test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () =>
     assert.doesNotMatch(shell, /<iframe[^>]+sandbox=/i);
 });
 
-test('Church Admin subscription page allows early renewal and invoice payment', () => {
+test('Church Admin subscription page saves billing frequency and only pays system-issued invoices', () => {
     const page = read('subscriptions.html');
     const js = read('js/subscriptions.js');
     const nav = read('js/workspace-nav.js');
     const expired = read('subscription-expired.html');
     assert.match(page, /Subscriptions & Billing/);
-    assert.match(page, /Subscribe \/ Renew now/);
+    assert.match(page, /Save billing preference/);
     assert.match(page, /Annual · Save 20%/);
     assert.match(page, /Invoice history/);
     assert.match(page, /Payment history/);
-    assert.match(page, /You can pay ahead at any time/);
-    assert.match(page, /current access ends/);
+    assert.match(page, /BelieversMeet will issue the invoice automatically/);
+    assert.doesNotMatch(page, /Subscribe \/ Renew now/);
 
-    // Checkout amounts and period data are obtained from the server, not submitted by the page.
+    assert.match(js, /set_my_church_subscription_billing_interval/);
     assert.match(js, /api\/subscription-checkout/);
-    assert.match(js, /Renew before expiry/);
-    assert.match(js, /const futureEnd = activeEnd && new Date\(activeEnd\)\.getTime\(\) > Date\.now\(\)/);
-    assert.match(js, /futureEnd \? 'Renew \/ Prepay now' : 'Subscribe now'/);
+    assert.match(js, /BelieversMeet only accepts payment for an invoice that has already been issued/);
+    assert.match(js, /if \(!invoiceId\)/);
     assert.match(js, /invoice_id/);
     assert.match(js, /sessionStorage/);
     assert.match(js, /payment-checkout\.html/);
     assert.match(js, /checkout\.searchParams\.set\('flow', 'subscription'\)/);
     assert.match(js, /window\.location\.assign\(checkout\.toString\(\)\)/);
     assert.doesNotMatch(js, /window\.location\.assign\(data\.redirect_url\)/);
+    assert.doesNotMatch(js, /startCheckout\(state\.billingInterval\)/);
 
     assert.match(nav, /active && role === 'church_admin'[\s\S]{0,180}subscriptions\.html/);
     assert.match(expired, /href="subscriptions\.html"/);
@@ -180,6 +180,6 @@ test('Subscriptions page loads the shared BelieversMeet workspace navigation sty
 
 test('Subscription page uses a fresh cache key for its billing controller', () => {
     const html = read('subscriptions.html');
-    assert.match(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
-    assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261218-subscription-checkout-v1/);
+    assert.match(html, /js\/subscriptions\.js\?v=20261220-invoice-only-auto-billing-v1/);
+    assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
 });
