@@ -64,6 +64,15 @@ test('Approved regional prices are seeded disabled and renewals use saved subscr
     assert.ok(migration.includes('NEW.pricing_version := v_pricing_version'));
     assert.ok(migration.includes('v_subscription.pricing_version'));
     assert.ok(migration.includes("'pricing_version', v_invoice.pricing_version"));
+    assert.ok(migration.includes('NEW.currency := OLD.currency'));
+    assert.ok(migration.includes('NEW.base_fee := OLD.base_fee'));
+    assert.ok(migration.includes('NEW.included_members := OLD.included_members'));
+    assert.ok(migration.includes('NEW.additional_member_fee := OLD.additional_member_fee'));
+    assert.ok(migration.includes('NEW.pricing_version := OLD.pricing_version'));
+    assert.ok(migration.includes('pc.monthly_base_fee = NEW.base_fee'));
+    assert.ok(migration.includes('pc.monthly_additional_member_fee = NEW.additional_member_fee'));
+    assert.ok(migration.includes('FOR SHARE'));
+    assert.ok(migration.includes('BEFORE INSERT OR UPDATE ON public.church_subscriptions'));
 
     const snapshotStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()');
     const snapshotEnd = migration.indexOf('$function$;', snapshotStart);
