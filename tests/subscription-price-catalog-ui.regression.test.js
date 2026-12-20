@@ -60,6 +60,11 @@ test('Approved regional prices are seeded disabled and renewals use saved subscr
     assert.match(migration, /v_base_fee := v_subscription\.base_fee \* v_months/);
     assert.match(migration, /v_additional_fee := v_subscription\.additional_member_fee \* v_months/);
 
+    assert.match(migration, /ADD COLUMN IF NOT EXISTS pricing_version integer NOT NULL DEFAULT 1/);
+    assert.match(migration, /NEW\\.pricing_version := v_pricing_version/);
+    assert.match(migration, /v_subscription\\.pricing_version/);
+    assert.match(migration, /pricing_version', v_invoice\\.pricing_version/);
+
     const snapshotStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()');
     const snapshotEnd = migration.indexOf('$function$;', snapshotStart);
     assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart);
