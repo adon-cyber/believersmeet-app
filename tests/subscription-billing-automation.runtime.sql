@@ -207,6 +207,7 @@ DECLARE
     v_base numeric;
     v_additional numeric;
     v_version integer;
+    v_overview jsonb;
 BEGIN
     SELECT * INTO v_price
       FROM public.super_admin_set_subscription_price_catalog(
@@ -226,6 +227,18 @@ BEGIN
 
     IF v_base <> 30000.00 OR v_additional <> 150.00 OR v_version <> 0 THEN
         RAISE EXCEPTION 'Existing subscription fee or legacy-version snapshots were rewritten by a catalogue update.';
+    END IF;
+
+    -- The Church Admin estimate must show the saved subscription price, not
+    -- the newly edited catalogue price intended only for future approvals.
+    PERFORM set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+    v_overview := public.get_my_church_subscription_overview();
+    IF (v_overview->'pricing'->>'monthly_base_fee')::numeric <> 30000.00
+       OR (v_overview->'pricing'->>'monthly_additional_member_fee')::numeric <> 150.00
+       OR (v_overview->'pricing'->>'pricing_version')::integer <> 0
+       OR (v_overview->'subscription'->>'pricing_version')::integer <> 0
+       OR v_overview->'church'->>'billing_currency' <> 'UGX' THEN
+        RAISE EXCEPTION 'Church Admin overview did not return the immutable subscription price snapshot: %',v_overview;
     END IF;
 END;
 $price_snapshot$;
