@@ -872,9 +872,19 @@ WITH invalid_early_invoices AS (
        AND cp.provider_order_id IS NULL
        AND cp.provider_transaction_id IS NULL
        AND NOT EXISTS (
-           SELECT 1 FROM public.church_payments completed
-            WHERE completed.invoice_id = i.id
-              AND completed.status = 'completed'
+           SELECT 1
+             FROM private.church_subscription_checkout_attempts active_attempt
+            WHERE active_attempt.invoice_id = i.id
+              AND active_attempt.state IN ('reserved', 'submitting', 'ready', 'review')
+       )
+       AND NOT EXISTS (
+           SELECT 1 FROM public.church_payments unsettled
+            WHERE unsettled.invoice_id = i.id
+              AND (
+                  unsettled.status IN ('pending', 'completed')
+                  OR unsettled.provider_order_id IS NOT NULL
+                  OR unsettled.provider_transaction_id IS NOT NULL
+              )
        )
 ),
 voided AS (
