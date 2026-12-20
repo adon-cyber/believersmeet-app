@@ -12,9 +12,17 @@ A single provider does not mean a single merchant or a single settlement destina
 
 ## Currency gates
 
-The current subscription schema accepts UGX, KES, TZS, and USD. The Staging price catalogue has only UGX enabled and priced (UGX 30,000 monthly base fee plus UGX 150 per additional active member). KES, TZS, and USD remain unpriced and disabled. Their presence in a database constraint is not approval to charge in those currencies.
+The current subscription schema accepts UGX, KES, TZS, and USD. The Staging price catalogue has only UGX enabled and priced (UGX 30,000 monthly base fee plus UGX 150 per additional active member). KES, TZS, and USD remain unpriced and disabled in the shared Staging database. The reviewed feature branch seeds the product-approved starting prices below but keeps those currencies disabled; their presence in a database constraint or a disabled price row is not approval to charge in those currencies.
 
-The Super Admin pricing controls are delivered through `20261220210000_super_admin_subscription_price_catalog_controls.sql`. They use Super Admin-only RPCs, a private before/after audit ledger, ISO-catalogue minor-unit validation, and a database constraint that prevents non-UGX activation without complete Pesapal confirmation metadata. Price changes affect new church approvals only; existing subscription fee snapshots and issued invoices are not rewritten. This migration is feature-branch only and must be separately approved before Staging application.
+Approved starting subscription prices (monthly; first 100 active members included):
+- Uganda: UGX 30,000 base + UGX 150 per additional active member.
+- Kenya: KES 1,500 base + KES 3 per additional active member.
+- Tanzania: TZS 40,000 base + TZS 150 per additional active member.
+- International: USD 9.99 base + USD 0.05 per additional active member.
+
+All markets retain a 60-day free trial and 20% annual discount. KES, TZS and USD remain gated until the platform Pesapal merchant's API 3/live acceptance, payment methods and settlement arrangements are confirmed in writing and recorded through the Super Admin control.
+
+The Super Admin pricing controls are delivered through `20261220210000_super_admin_subscription_price_catalog_controls.sql`. They use Super Admin-only RPCs, a private before/after audit ledger, ISO-catalogue minor-unit validation, and a database constraint that prevents non-UGX activation without complete Pesapal confirmation metadata. New church approvals snapshot the enabled currency, base fee, 100-member allowance, additional-member fee and pricing version. Subscription price snapshots are immutable on later updates/re-approval; renewal invoices and the Church Admin estimate use that same saved snapshot rather than the live catalogue. Future catalogue prices affect future approvals only. This migration is feature-branch only and must be separately approved before Staging application.
 
 The country-to-currency rule must be revised before regional rollout. It currently maps UG to UGX, KE to KES, TZ to TZS, and every other two-letter country to USD. Do not silently infer that all other countries should pay in USD.
 
