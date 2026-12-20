@@ -116,6 +116,15 @@ BEGIN
         RAISE EXCEPTION 'The billing preference cannot be changed for this subscription status.';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.subscription_price_catalog pc
+         WHERE pc.currency = v_subscription.currency
+           AND pc.is_enabled IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Online subscription pricing is not enabled for this church billing currency.';
+    END IF;
+
     IF EXISTS (
         SELECT 1
           FROM public.church_invoices i
