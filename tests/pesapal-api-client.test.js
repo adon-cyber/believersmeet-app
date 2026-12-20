@@ -30,6 +30,7 @@ test('Pesapal API base URL fails closed for an unsupported environment', () => {
         () => getPesapalApiBaseUrl('production'),
         /either sandbox or live/
     );
+    assert.throws(() => getPesapalApiBaseUrl('toString'), /either sandbox or live/);
 });
 
 test('Pesapal success-envelope validator returns the provider payload', () => {
