@@ -264,6 +264,9 @@ BEGIN
        OR v_invoice.billing_interval <> 'annual'
        OR v_invoice.billing_period_start IS DISTINCT FROM v_due
        OR v_invoice.billing_period_end IS DISTINCT FROM (v_due+interval '1 year')
+       OR v_invoice.base_fee <> 360000
+       OR v_invoice.additional_member_fee <> 1800
+       OR v_invoice.pricing_version <> 0
        OR v_invoice.total_amount <> 288000
        OR v_invoice.grace_period_days_snapshot <> 7 THEN
         RAISE EXCEPTION 'The system-issued annual invoice did not preserve the due date, annual discount and grace snapshot: %',row_to_json(v_invoice);
