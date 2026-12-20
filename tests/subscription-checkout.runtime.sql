@@ -73,7 +73,9 @@ CREATE TABLE public.subscription_price_catalog (
     currency text PRIMARY KEY,
     monthly_base_fee numeric(18,2),
     monthly_additional_member_fee numeric(18,2),
-    is_enabled boolean NOT NULL DEFAULT false
+    is_enabled boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- Mirror the canonical subscription currencies available in Staging. The
