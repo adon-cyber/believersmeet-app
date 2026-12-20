@@ -33,6 +33,15 @@ test('Church Admin checkout cannot issue an invoice and can only pay an issued i
     assert.match(body, /i\.id = p_invoice_id/);
     assert.match(body, /v_invoice\.status NOT IN \('issued', 'overdue'\)/);
     assert.doesNotMatch(body, /INSERT INTO public\.church_invoices/);
+
+    const claimStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.claim_church_subscription_checkout');
+    const claimEnd = sql.indexOf('$function$;', claimStart);
+    assert.ok(claimStart >= 0 && claimEnd > claimStart);
+    const claim = sql.slice(claimStart, claimEnd);
+    assert.match(claim, /v_invoice\.status NOT IN \('issued', 'overdue'\)/);
+    assert.match(claim, /v_payment\.status IS DISTINCT FROM 'pending'/);
+    assert.match(claim, /v_payment\.amount IS DISTINCT FROM v_invoice\.total_amount/);
+    assert.match(claim, /v_church\.status <> 'approved'/);
 });
 
 test('The Super Admin is the platform billing owner and receives in-app payment receipts', () => {
@@ -70,6 +79,24 @@ test('Expired, past-due or unentitled Church Admins are routed to billing after 
     assert.match(guard, /get_my_subscription_entitlement/);
     assert.match(guard, /subscriptions\.html\?access=expired/);
     assert.match(admin, /js\/auth-guard\.js/);
+    assert.match(admin, /get_my_subscription_entitlement/);
+    assert.match(login, /entitlement\?\.has_subscription_entitlement !== true/);
+    assert.match(guard, /entitlement\?\.has_subscription_entitlement !== true/);
+    assert.doesNotMatch(login, /\['past_due', 'suspended', 'cancelled'\]/);
+    assert.doesNotMatch(guard, /\['past_due', 'suspended', 'cancelled'\]/);
+});
+
+test('Terms of Use and How It Works describe the automated church billing responsibility correctly', () => {
+    const terms = read('terms-of-use.html');
+    const flow = read('system-flow.html');
+    assert.match(terms, /BelieversMeet, rather than the Church Admin, automatically calculates and issues a subscription invoice/);
+    assert.match(terms, /BelieversMeet platform merchant account/);
+    assert.match(terms, /designated BelieversMeet Super Admin account oversees platform billing/);
+    assert.match(terms, /Expired or past-due Church Admins may still sign in/);
+    assert.match(flow, /How church subscriptions and invoices work/);
+    assert.match(flow, /BelieversMeet issues the invoice/);
+    assert.match(flow, /platform Pesapal merchant account/);
+    assert.match(flow, /When a subscription expires/);
 });
 
 test('The old failed pre-provider invoice is voided without deleting payment or attempt history', () => {
