@@ -988,7 +988,10 @@
                 "Platform collection account"
             ];
 
-            results.forEach((result, index) => {
+            // The four existing billing-report RPCs remain required. The new
+            // collection-owner card is additive and must not blank the dashboard
+            // on an older Preview before its companion migration is applied.
+            results.slice(0, 4).forEach((result, index) => {
                 if (result.error) {
                     throw new Error(`${labels[index]} failed: ${result.error.message}`);
                 }
@@ -1003,7 +1006,15 @@
             renderSubscriptions(subscriptions);
             renderInvoices(invoices);
             renderPayments(payments);
-            renderCollectionAccount(results[4].data || []);
+            if (results[4].error) {
+                setText("billing-collection-owner", "Collection owner setup pending");
+                setText("billing-collection-email", "The platform collection-owner migration has not been applied to this environment.");
+                setText("billing-collection-provider", "Pesapal");
+                setText("billing-collection-label", "BelieversMeet Platform Merchant Account");
+                setText("billing-collection-settlement", "Configure or verify the bank/mobile-money settlement destination in the platform Pesapal merchant profile.");
+            } else {
+                renderCollectionAccount(results[4].data || []);
+            }
 
             // Optional until the reviewed Staging migration is applied.
             await loadTrialExtensionHistory(client);
