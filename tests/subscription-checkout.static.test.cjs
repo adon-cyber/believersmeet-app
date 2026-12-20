@@ -175,10 +175,10 @@ test('Subscription checkout migration fails closed before DDL when Staging prere
 test('Subscriptions page loads church-owned branding before the shared workspace navigation', () => {
     const html = read('subscriptions.html');
     const nav = read('js/workspace-nav.js');
-    assert.match(html, /css\\/workspace-nav\\.css/);
-    assert.match(html, /js\\/church-branding\\.js\\?v=20261211-church-owned-brand-v1/);
-    assert.match(html, /js\\/workspace-nav\\.js/);
-    assert.match(nav, /BelieversMeetChurchBranding\\?\\.refresh/);
+    assert.ok(html.includes('css/workspace-nav.css'));
+    assert.ok(html.includes('js/church-branding.js?v=20261211-church-owned-brand-v1'));
+    assert.ok(html.includes('js/workspace-nav.js'));
+    assert.ok(nav.includes('BelieversMeetChurchBranding?.refresh'));
 });
 
 test('Subscription page uses a fresh cache key for its billing controller', () => {
