@@ -130,7 +130,7 @@ BEGIN
 END;
 $legacy_invoice$;
 
-\ir ../supabase/migrations/20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql
+\ir ../supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql
 
 DO $legacy_correction$
 DECLARE
