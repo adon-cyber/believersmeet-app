@@ -7,6 +7,7 @@ import {
     getPesapalApiBaseUrl,
     requirePesapalSuccess
 } from '../lib/pesapal-api-client.js';
+import { getSubscriptionIpnUrl } from '../lib/pesapal-platform.js';
 
 test('Pesapal API base URL selects the official Sandbox endpoint', () => {
     assert.equal(
@@ -153,5 +154,51 @@ test('all current Pesapal payment routes use the shared API environment resolver
             /https:\/\/(?:pay\.pesapal\.com\/v3|cybqa\.pesapal\.com\/pesapalv3)/,
             route + ' must not define a duplicate API base URL'
         );
+    }
+});
+
+
+test('subscription IPN URL adds only an opt-in Vercel protection bypass on Preview deployments', () => {
+    const keys = [
+        'VERCEL_ENV',
+        'VERCEL_URL',
+        'PESAPAL_SUBSCRIPTION_IPN_URL',
+        'PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS'
+    ];
+    const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    try {
+        process.env.VERCEL_ENV = 'preview';
+        process.env.VERCEL_URL = 'believersmeet-feature-test.vercel.app';
+        delete process.env.PESAPAL_SUBSCRIPTION_IPN_URL;
+        delete process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS;
+
+        assert.equal(
+            getSubscriptionIpnUrl(),
+            'https://believersmeet-feature-test.vercel.app/api/pesapal-subscription-ipn'
+        );
+
+        process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS = 'A'.repeat(32);
+        const url = new URL(getSubscriptionIpnUrl());
+        assert.equal(url.origin, 'https://believersmeet-feature-test.vercel.app');
+        assert.equal(url.pathname, '/api/pesapal-subscription-ipn');
+        assert.equal(url.searchParams.get('x-vercel-protection-bypass'), 'A'.repeat(32));
+
+        process.env.VERCEL_ENV = 'production';
+        assert.throws(
+            () => getSubscriptionIpnUrl(),
+            /may only be used on Vercel Preview deployments/
+        );
+
+        process.env.VERCEL_ENV = 'preview';
+        process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS = 'not-a-valid-secret';
+        assert.throws(
+            () => getSubscriptionIpnUrl(),
+            /protection bypass secret is not valid/
+        );
+    } finally {
+        for (const key of keys) {
+            if (previous[key] === undefined) delete process.env[key];
+            else process.env[key] = previous[key];
+        }
     }
 });
