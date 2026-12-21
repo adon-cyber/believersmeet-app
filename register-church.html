@@ -868,7 +868,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
     async function issueChurchRegistrationOtpChallenge(client, email) {
         const normalizedEmail = String(email || '').trim().toLowerCase();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             throw new Error('A valid email address is required before requesting verification.');
         }
 
