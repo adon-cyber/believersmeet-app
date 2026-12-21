@@ -154,7 +154,9 @@ BEGIN
         v_user_id,
         jsonb_build_object(
             'previous_interval', v_previous_interval,
+            'previous_period_months', CASE v_previous_interval WHEN 'monthly' THEN 1 WHEN 'two_months' THEN 2 WHEN 'quarterly' THEN 3 WHEN 'six_months' THEN 6 WHEN 'annual' THEN 12 END,
             'new_interval', p_billing_interval,
+            'new_period_months', CASE p_billing_interval WHEN 'monthly' THEN 1 WHEN 'two_months' THEN 2 WHEN 'quarterly' THEN 3 WHEN 'six_months' THEN 6 WHEN 'annual' THEN 12 END,
             'effective_at', clock_timestamp(),
             'applies_to', 'next_automatically_issued_invoice'
         )
