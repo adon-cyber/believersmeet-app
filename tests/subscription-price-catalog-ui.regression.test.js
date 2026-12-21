@@ -99,3 +99,14 @@ test('Church registration assigns currencies only to explicitly supported countr
     assert.match(html, /\$\('other-country-code'\)\.addEventListener\('input',[\s\S]*?updateChurchBillingCurrency\(\)/);
     assert.match(html, /Other countries require country-by-country billing configuration/);
 });
+
+
+test('Vercel ignored-build command allows this feature branch Preview only', async () => {
+    const config = JSON.parse(await readRepoFile('../vercel.json'));
+    assert.equal(
+        config.ignoreCommand,
+        'if [ "$VERCEL_ENV" = "preview" ] && [ "$VERCEL_GIT_COMMIT_REF" = "work/pesapal-only-gateway-foundation-20261220" ]; then exit 1; fi; case "$VERCEL_GIT_COMMIT_REF" in work/*) exit 0 ;; *) exit 1 ;; esac'
+    );
+    assert.match(config.ignoreCommand, /VERCEL_ENV.*preview/);
+    assert.match(config.ignoreCommand, /work\/\*/);
+});
