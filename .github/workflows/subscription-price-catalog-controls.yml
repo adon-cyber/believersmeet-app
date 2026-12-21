@@ -6,22 +6,22 @@ on:
       - work/pesapal-only-gateway-foundation-20261220
     paths:
       - "supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql"
-      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
       - "tests/subscription-price-catalog-controls.runtime.sql"
       - "tests/subscription-checkout.runtime.sql"
       - "tests/subscription-billing-automation.runtime.sql"
-      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
       - ".github/workflows/subscription-price-catalog-controls.yml"
   pull_request:
     branches:
       - preview/subscription-sandbox-acceptance-20261220
     paths:
       - "supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql"
-      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
       - "tests/subscription-price-catalog-controls.runtime.sql"
       - "tests/subscription-checkout.runtime.sql"
       - "tests/subscription-billing-automation.runtime.sql"
-      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
       - ".github/workflows/subscription-price-catalog-controls.yml"
 
 permissions:
