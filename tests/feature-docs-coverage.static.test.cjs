@@ -41,7 +41,7 @@ test('Terms of Use cover attendance, Pastoral Care, welfare and Help Preview', (
   assert.match(terms, /not enabled in the current general Preview/);
   assert.match(terms, /does not call an external AI model/);
   assert.match(terms, /spending controls/);
-  assert.match(terms, /Proposed effective date: 19 December 2026/);
+  assert.match(terms, /Proposed effective date: 21 December 2026/);
 });
 
 test('Privacy Notice describes feature-specific data, access and retention boundaries', () => {
