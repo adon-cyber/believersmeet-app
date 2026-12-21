@@ -278,6 +278,8 @@ Extend the existing Counselling, Prayer Wall and Volunteer capabilities rather t
 
 **W2.1 retention engine candidate (18 December 2026):** A follow-on migration candidate now implements seven per-case class policies and snapshots, class-scoped holds, trusted scheduler state, aggregate purge audit and a bounded service-role worker. The exact-head PostgreSQL 17 runtime proves open cases are excluded, legal holds block their class, the worker processes dependent classes before the case index and audit aggregates retain no case ID. The 519-test repository suite, static checks and W1/W2/W2.1 runtime pass on the latest candidate head. The migration is not applied to shared Staging or Production. No durations are seeded, no cron is installed, no policy-adoption UI/RPC is present and intake remains disabled.
 
+**W2.2 policy-adoption and scheduler governance design (18 December 2026):** The next design separates the church's draft policy preparer, independent controller approver and local legal-review evidence from the platform's scheduler operator. Draft classes remain incomplete until the church enters its own seven whole-day periods; approval publishes an immutable policy version, while changes create a new version and never rewrite existing case snapshots. This design remains proposal-only: no policy UI/RPC, controller role appointment, scheduler or activation control is deployed. Four product/governance decisions remain open before implementation.
+
 #### Children and family ministry
 - Household/family relationships and guardian contacts.
 - Children's ministry and Sunday-school class rosters.
