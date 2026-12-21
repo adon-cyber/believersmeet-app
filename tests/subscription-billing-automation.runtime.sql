@@ -465,7 +465,7 @@ BEGIN
     END IF;
 
     v_result := public.issue_due_church_subscription_invoices();
-    IF (v_result->>'issued_count')::integer <> 48
+    IF (v_result->>'issued_count')::integer <> 120
        OR COALESCE((v_result->>'missing_price_snapshot_count')::integer,0) <> 0 THEN
         RAISE EXCEPTION 'The scheduler did not issue exactly one invoice for each matrix case: %',v_result;
     END IF;
