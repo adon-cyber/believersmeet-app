@@ -151,6 +151,9 @@ test('Church Admin subscription page offers 1, 2, 3, 6 and 12 month billing term
         assert.match(html, new RegExp('data-subscription-term="' + term + '"'));
         assert.ok(js.includes("interval: '" + term + "'"));
     }
+    assert.match(html, /data-subscription-term="two_months" class="hidden/);
+    assert.match(html, /data-subscription-term="quarterly" class="hidden/);
+    assert.match(html, /data-subscription-term="six_months" class="hidden/);
     assert.match(html, /20% discount applies to 12 months only/);
     assert.match(js, /const months = selectedTerm\.months/);
     assert.match(js, /selectedTerm\.interval === 'annual' \? 0\.20 : 0/);
