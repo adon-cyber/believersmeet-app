@@ -167,10 +167,10 @@ BEGIN
         'billing_interval', p_billing_interval,
         'billing_period_months', CASE p_billing_interval WHEN 'monthly' THEN 1 WHEN 'two_months' THEN 2 WHEN 'quarterly' THEN 3 WHEN 'six_months' THEN 6 WHEN 'annual' THEN 12 END,
         'changed', true,
-        'message', 'Billing frequency saved. BelieversMeet will use it for the next automatically issued invoice.'
+        'message', 'Billing term saved. BelieversMeet will use it for the next automatically issued invoice.'
     );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.issue_due_church_subscription_invoices()
@@ -411,7 +411,7 @@ BEGIN
         'checked_at', v_now
     );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.begin_church_subscription_checkout(p_request_id uuid, p_billing_interval text, p_invoice_id uuid DEFAULT NULL::uuid)
@@ -615,7 +615,7 @@ BEGIN
         'billing_period_end', v_invoice.billing_period_end
     );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.get_my_church_subscription_overview()
@@ -758,7 +758,7 @@ BEGIN
         'payments', v_payments
     );
 END;
-$function$
+$function$;
 
 
 REVOKE ALL ON FUNCTION public.set_my_church_subscription_billing_interval(text)
