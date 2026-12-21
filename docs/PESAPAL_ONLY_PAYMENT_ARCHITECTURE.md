@@ -46,7 +46,7 @@ RWF and ZMW are not subscription catalogue currencies. Do not add or enable them
 
 Church Admins may select 1, 2, 3, 6 or 12 months for the next automatically issued subscription invoice. Invoice totals are calculated from the immutable subscription monthly fee snapshot multiplied by the selected number of months and the active-member count. The existing 20% discount applies only to the 12-month annual term; the 2-, 3- and 6-month terms do not receive an additional term discount.
 
-Saving a term changes only the next-cycle preference. It must not create an invoice, initiate Pesapal checkout, or charge a church. An issued invoice stores the exact term and billing-period start/end dates; checkout and settlement continue to use that invoice as the authoritative amount, currency and entitlement period. Outstanding invoices must be resolved before the next-cycle term can be changed. The multi-month migration is feature-branch only and requires separate Staging approval before deployment.
+Saving a term changes only the next-cycle preference. It must not create an invoice, initiate Pesapal checkout, or charge a church. An issued invoice stores the exact term and billing-period start/end dates; checkout and settlement continue to use that invoice as the authoritative amount, currency and entitlement period. Outstanding invoices must be resolved before the next-cycle term can be changed. The multi-month migration has already been applied to BelieversMeet-Staging as version `20261221094117`; do not replay it.
 
 ## Shared Pesapal API foundation
 
