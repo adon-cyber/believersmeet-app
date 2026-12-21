@@ -1,0 +1,27 @@
+name: Feature documentation static validation
+
+on:
+  pull_request:
+    paths:
+      - 'system-flow.html'
+      - 'terms-of-use.html'
+      - 'privacy-notice.html'
+      - 'tests/feature-docs-coverage.static.test.cjs'
+      - '.github/workflows/feature-docs-coverage.yml'
+  push:
+    branches:
+      - 'docs/how-it-works-terms-feature-coverage-20261219'
+
+permissions:
+  contents: read
+
+jobs:
+  feature-documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate feature documentation and internal links
+        run: node --test tests/feature-docs-coverage.static.test.cjs
