@@ -8,6 +8,7 @@ import {
     isValidMinorUnitExponent,
     toMinorUnits
 } from '../lib/event-ticket-currency.js';
+import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
 
 const ALLOWED_COUNTRIES = new Set([
     'UG', 'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'NL', 'IE',
@@ -67,9 +68,7 @@ function requireHttpsUrl(value, variableName) {
 }
 
 function getPesapalBaseUrl(environment) {
-    if (environment === 'live') return 'https://pay.pesapal.com/v3';
-    if (environment === 'sandbox' || !environment) return 'https://cybqa.pesapal.com/pesapalv3';
-    throw new Error('This church has an unsupported Pesapal environment setting.');
+    return getPesapalApiBaseUrl(environment);
 }
 
 async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {

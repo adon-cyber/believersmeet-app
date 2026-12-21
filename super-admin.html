@@ -170,6 +170,66 @@
 
             <div class="p-6 space-y-8">
 
+                <!-- Platform subscription collection account -->
+                <section id="billing-collection-account" class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <h4 class="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                                <i class="fas fa-building-columns text-indigo-700" aria-hidden="true"></i>
+                                Platform Subscription Collection Account
+                            </h4>
+                            <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                                Church subscription payments are collected through BelieversMeet's platform Pesapal merchant account. The designated Super Admin account receives the platform billing receipts and oversees collections.
+                            </p>
+                        </div>
+                        <span class="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-indigo-800">Platform-owned</span>
+                    </div>
+                    <div class="mt-4 grid gap-3 md:grid-cols-3">
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Designated Super Admin</p>
+                            <p id="billing-collection-owner" class="mt-1 break-words text-sm font-extrabold text-slate-900">Loading…</p>
+                            <p id="billing-collection-email" class="mt-1 break-all text-xs text-slate-600">Verifying account…</p>
+                        </div>
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Collection provider</p>
+                            <p id="billing-collection-provider" class="mt-1 text-sm font-extrabold text-slate-900">Loading…</p>
+                            <p id="billing-collection-label" class="mt-1 text-xs text-slate-600">Loading platform merchant account…</p>
+                        </div>
+                        <div class="rounded-lg border border-indigo-100 bg-white p-3">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Settlement destination</p>
+                            <p id="billing-collection-settlement" class="mt-1 text-xs leading-5 text-slate-700">Loading settlement configuration…</p>
+                        </div>
+                    </div>
+                    <p class="mt-3 text-[11px] leading-5 text-slate-500">
+                        Bank or mobile-money payout details are managed in the Pesapal merchant profile. BelieversMeet never routes church subscription payments to an individual Church Admin account or exposes payment-provider secrets here.
+                    </p>
+                </section>
+
+                <!-- Audited subscription currency price catalogue -->
+                <section id="billing-price-catalog-section" class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h4 class="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                                <i class="fas fa-coins text-indigo-700" aria-hidden="true"></i>
+                                Subscription Currency Pricing
+                            </h4>
+                            <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                                Configure the monthly base fee and per-additional-member fee for new church approvals. Existing subscription and invoice price snapshots are never rewritten.
+                            </p>
+                        </div>
+                        <span class="inline-flex w-fit rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">Super Admin only</span>
+                    </div>
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                        Approved regional starting prices: KES 1,500 + KES 3 per additional member; TZS 40,000 + TZS 150 per additional member; USD 9.99 + USD 0.05 per additional member. These currencies remain disabled for new church approvals until the platform Pesapal merchant confirms API 3/live acceptance, supported payment methods and settlement arrangements. Record a written confirmation reference before enabling. RWF and ZMW are not in the subscription catalogue yet.
+                    </div>
+                    <p id="billing-price-catalog-status" class="mt-3 text-xs text-slate-500" role="status" aria-live="polite">
+                        Subscription currency pricing controls will load here.
+                    </p>
+                    <div id="billing-price-catalog-list" class="mt-4 grid gap-4 xl:grid-cols-2">
+                        <div class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">Loading approved subscription currencies…</div>
+                    </div>
+                </section>
+
                 <!-- Billing Statistics -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
 
@@ -249,7 +309,7 @@
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Trial Ends</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Period Ends</th>
-                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Environment</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Record Type</th>
                                     <th id="billing-subscription-actions-header" class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Actions</th>
                                 </tr>
                             </thead>
@@ -322,7 +382,7 @@
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Issued / Due</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Grace / Paid</th>
-                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Environment</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Record Type</th>
                                 </tr>
                             </thead>
                             <tbody id="billing-invoices-tbody" class="bg-white divide-y divide-gray-200">
@@ -358,7 +418,7 @@
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Amount</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Verification</th>
-                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Environment</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Record Type</th>
                                 </tr>
                             </thead>
                             <tbody id="billing-payments-tbody" class="bg-white divide-y divide-gray-200">

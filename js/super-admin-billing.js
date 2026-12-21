@@ -4,6 +4,8 @@
     let loading = false;
 
     let latestSubscriptionRows = [];
+    let latestSubscriptionPriceCatalog = [];
+    let priceCatalogSavingCurrency = null;
     let trialExtensionRpcAvailable = false;
     let activeTrialExtension = null;
     let trialExtensionSubmitting = false;
@@ -53,7 +55,25 @@
 
         return "Not recorded";
     };
-    const formatMoney = (value, currency) => {
+    const getCurrencyExponent = (currency) => {
+        const code = String(currency || "").trim().toUpperCase();
+        const catalogRow = latestSubscriptionPriceCatalog.find(
+            row => String(row.currency || "").toUpperCase() === code
+        );
+        const exponent = Number(catalogRow?.minor_unit_exponent);
+        if (Number.isInteger(exponent) && exponent >= 0 && exponent <= 4) {
+            return exponent;
+        }
+
+        // Fallback for billing reports loaded before the optional price-catalogue
+        // RPC migration is installed. TZS has two minor-unit decimal places.
+        const knownExponents = { UGX: 0, RWF: 0, KES: 2, TZS: 2, USD: 2, ZMW: 2 };
+        return Object.prototype.hasOwnProperty.call(knownExponents, code)
+            ? knownExponents[code]
+            : 2;
+    };
+
+    const formatMoney = (value, currency, minorUnitExponent) => {
         if (value === null || value === undefined || value === "") {
             return "—";
         }
@@ -61,7 +81,12 @@
         const amount = Number(value);
         if (!Number.isFinite(amount)) return "—";
 
-        const digits = currency === "UGX" || currency === "TZS" ? 0 : 2;
+        const suppliedExponent = Number(minorUnitExponent);
+        const digits = Number.isInteger(suppliedExponent) &&
+            minorUnitExponent !== null && minorUnitExponent !== undefined &&
+            suppliedExponent >= 0 && suppliedExponent <= 4
+            ? suppliedExponent
+            : getCurrencyExponent(currency);
 
         return `${escapeHTML(currency || "")} ${new Intl.NumberFormat(
             "en-UG",
@@ -98,9 +123,10 @@
         }">${escapeHTML(status.replaceAll("_", " ").toUpperCase())}</span>`;
     };
 
-    const environmentBadge = (isTest) => isTest
-        ? '<span class="inline-flex px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">TEST</span>'
-        : '<span class="inline-flex px-2 py-1 rounded-full bg-green-100 text-green-800 text-xs font-bold">LIVE</span>';
+    // This classifies internal test records; it does not describe the gateway mode.
+    const recordTypeBadge = (isInternalTest) => isInternalTest
+        ? '<span title="Internal test record; not a payment gateway environment." class="inline-flex px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">INTERNAL TEST</span>'
+        : '<span title="Standard subscription record; not a payment gateway environment." class="inline-flex px-2 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">STANDARD</span>';
 
     const showTableMessage = (id, columns, message) => {
         const body = getElement(id);
@@ -239,7 +265,7 @@
                     <td class="px-5 py-4">${statusBadge(row.subscription_status)}</td>
                     <td class="px-5 py-4 text-sm text-gray-600">${formatDate(row.trial_ends_at)}</td>
                     <td class="px-5 py-4 text-sm text-gray-600">${formatPeriodEnd(row)}</td>
-                    <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                    <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
                     <td class="px-5 py-4">${action}</td>
                 </tr>
             `;
@@ -276,7 +302,7 @@
                     <div>Grace: ${formatDate(row.grace_expires_at)}</div>
                     <div>Paid: ${formatDate(row.paid_at)}</div>
                 </td>
-                <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
         `).join("");
     };
@@ -304,9 +330,228 @@
                     <div>${escapeHTML(row.provider_status || "Provider status unavailable")}</div>
                     <div class="mt-1">Verified: ${formatDate(row.verified_at)}</div>
                 </td>
-                <td class="px-5 py-4">${environmentBadge(row.is_internal_test)}</td>
+                <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
         `).join("");
+    };
+
+    const renderCollectionAccount = (rows) => {
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        if (!row) {
+            setText("billing-collection-owner", "No Super Admin account configured");
+            setText("billing-collection-email", "Add the platform owner to the private Super Admin allowlist.");
+            setText("billing-collection-provider", "Not configured");
+            setText("billing-collection-label", "BelieversMeet platform merchant account");
+            setText("billing-collection-settlement", "Configure the merchant settlement destination in the Pesapal merchant profile.");
+            return;
+        }
+        const ownerName = String(row.platform_owner_name || "").trim();
+        setText(
+            "billing-collection-owner",
+            !ownerName || ownerName.toLowerCase() === "new user"
+                ? "BelieversMeet Super Admin"
+                : ownerName
+        );
+        setText("billing-collection-email", row.platform_owner_email || "No email on the allowlisted account");
+        setText("billing-collection-provider", row.collection_provider || "Pesapal");
+        setText("billing-collection-label", row.collection_account_label || "BelieversMeet Platform Merchant Account");
+        setText("billing-collection-settlement", row.settlement_destination_note ||
+            "Bank or mobile-money settlement is configured in the Pesapal merchant profile.");
+    };
+
+    const setPriceCatalogStatus = (message, type = "info") => {
+        const status = getElement("billing-price-catalog-status");
+        if (!status) return;
+        status.textContent = message;
+        status.className = "mt-3 text-xs " + (
+            type === "error" ? "text-red-700" :
+            type === "success" ? "text-green-700" :
+            "text-slate-500"
+        );
+    };
+
+    const renderSubscriptionPriceCatalog = (rows) => {
+        const container = getElement("billing-price-catalog-list");
+        if (!container) return;
+
+        latestSubscriptionPriceCatalog = Array.isArray(rows) ? rows : [];
+        if (!latestSubscriptionPriceCatalog.length) {
+            container.innerHTML = '<div class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">No subscription currency rows were returned by the secure pricing RPC.</div>';
+            return;
+        }
+
+        container.innerHTML = latestSubscriptionPriceCatalog.map(row => {
+            const currency = String(row.currency || "").toUpperCase();
+            const exponent = Number(row.minor_unit_exponent);
+            const validExponent = Number.isInteger(exponent) && exponent >= 0 && exponent <= 4;
+            const step = validExponent && exponent > 0 ? (1 / (10 ** exponent)).toFixed(exponent) : "1";
+            const isEnabled = row.is_enabled === true;
+            const providerReference = String(row.provider_confirmation_reference || "");
+            const isUgx = currency === "UGX";
+
+            return `
+                <form data-subscription-price-form data-currency="${escapeHTML(currency)}" class="rounded-xl border border-slate-200 p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <div class="text-sm font-extrabold text-slate-900">${escapeHTML(row.currency_name || currency)} <span class="text-xs font-bold text-slate-500">(${escapeHTML(currency)})</span></div>
+                            <div class="mt-1 text-xs text-slate-500">ISO precision: ${validExponent ? exponent : "Unavailable"} decimal places</div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                            <input type="checkbox" data-price-enabled class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" ${isEnabled ? "checked" : ""}>
+                            Enable for new approvals
+                        </label>
+                    </div>
+                    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="block text-xs font-semibold text-slate-700">
+                            Monthly base fee
+                            <input data-price-base type="number" min="0.01" step="${step}" required value="${row.monthly_base_fee === null || row.monthly_base_fee === undefined ? "" : escapeHTML(row.monthly_base_fee)}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                        </label>
+                        <label class="block text-xs font-semibold text-slate-700">
+                            Per additional active member
+                            <input data-price-additional type="number" min="0" step="${step}" required value="${row.monthly_additional_member_fee === null || row.monthly_additional_member_fee === undefined ? "" : escapeHTML(row.monthly_additional_member_fee)}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                        </label>
+                    </div>
+                    <label class="mt-3 block text-xs font-semibold text-slate-700">
+                        Pesapal API 3/live merchant confirmation reference ${isUgx ? "(not required for UGX)" : "(required before enabling)"}
+                        <input data-price-provider-reference type="text" maxlength="250" value="${escapeHTML(providerReference)}" placeholder="Pesapal support email, case number or written confirmation reference" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                    </label>
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs ${isEnabled ? "font-semibold text-green-700" : "text-slate-500"}">${isEnabled ? "Enabled for new church approvals" : "Disabled — no new approvals in this currency"}</div>
+                        <button type="submit" data-price-save class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+                            Save currency settings
+                        </button>
+                    </div>
+                    <p data-price-row-status class="mt-3 hidden text-xs" role="status" aria-live="polite"></p>
+                </form>
+            `;
+        }).join("");
+    };
+
+    const loadSubscriptionPriceCatalog = async (client) => {
+        const container = getElement("billing-price-catalog-list");
+        if (container) {
+            container.innerHTML = '<div class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">Loading approved subscription currencies…</div>';
+        }
+        setPriceCatalogStatus("Loading price catalogue through the Super Admin-only RPC.");
+
+        try {
+            const { data, error } = await client.rpc("super_admin_list_subscription_price_catalog");
+            if (error) throw error;
+            renderSubscriptionPriceCatalog(data || []);
+            setPriceCatalogStatus("Prices are used for new church approvals. Existing subscription and invoice snapshots remain unchanged.");
+        } catch (error) {
+            latestSubscriptionPriceCatalog = [];
+            if (container) {
+                container.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-5 text-amber-900">The secure subscription price-catalogue controls are not available in this environment yet. Apply the reviewed Staging migration before configuring prices. Existing billing reports remain available.</div>';
+            }
+            setPriceCatalogStatus("Pricing controls are unavailable: " + (error?.message || "migration not installed"), "error");
+        }
+    };
+
+    const initSubscriptionPriceCatalogUI = () => {
+        const container = getElement("billing-price-catalog-list");
+        if (!container || container.dataset.priceCatalogBound === "true") return;
+        container.dataset.priceCatalogBound = "true";
+
+        container.addEventListener("submit", async event => {
+            const form = event.target.closest("[data-subscription-price-form]");
+            if (!form) return;
+            event.preventDefault();
+
+            const currency = String(form.dataset.currency || "").toUpperCase();
+            const baseInput = form.querySelector("[data-price-base]");
+            const additionalInput = form.querySelector("[data-price-additional]");
+            const enabledInput = form.querySelector("[data-price-enabled]");
+            const referenceInput = form.querySelector("[data-price-provider-reference]");
+            const status = form.querySelector("[data-price-row-status]");
+            const button = form.querySelector("[data-price-save]");
+
+            if (!currency || priceCatalogSavingCurrency) return;
+
+            const baseText = String(baseInput?.value || "").trim();
+            const additionalText = String(additionalInput?.value || "").trim();
+            const baseFee = Number(baseText);
+            const additionalFee = Number(additionalText);
+            const enabled = enabledInput?.checked === true;
+            const reference = String(referenceInput?.value || "").trim();
+
+            const exponent = getCurrencyExponent(currency);
+            const factor = 10 ** exponent;
+            const hasValidPrecision = value => Number.isFinite(value) &&
+                Math.abs(Math.round(value * factor) - value * factor) < 0.000001;
+
+            if (!baseText || !additionalText || !Number.isFinite(baseFee) ||
+                baseFee <= 0 || !Number.isFinite(additionalFee) || additionalFee < 0 ||
+                !hasValidPrecision(baseFee) || !hasValidPrecision(additionalFee)) {
+                if (status) {
+                    status.textContent = "Enter valid prices using no more than " + exponent + " decimal places.";
+                    status.className = "mt-3 text-xs text-red-700";
+                    status.classList.remove("hidden");
+                }
+                return;
+            }
+
+            if (enabled && currency !== "UGX" && reference.length < 6) {
+                if (status) {
+                    status.textContent = "A Pesapal API 3/live merchant support confirmation reference is required before enabling this currency.";
+                    status.className = "mt-3 text-xs text-red-700";
+                    status.classList.remove("hidden");
+                }
+                return;
+            }
+
+            const client = window.sbClient;
+            if (!client) {
+                if (status) {
+                    status.textContent = "Supabase client is unavailable. No price changes were submitted.";
+                    status.className = "mt-3 text-xs text-red-700";
+                    status.classList.remove("hidden");
+                }
+                return;
+            }
+
+            priceCatalogSavingCurrency = currency;
+            if (button) {
+                button.disabled = true;
+                button.textContent = "Saving…";
+            }
+            if (status) {
+                status.textContent = "Submitting the price change to the protected Super Admin RPC…";
+                status.className = "mt-3 text-xs text-slate-500";
+                status.classList.remove("hidden");
+            }
+
+            try {
+                const { error } = await client.rpc("super_admin_set_subscription_price_catalog", {
+                    p_currency: currency,
+                    p_monthly_base_fee: baseFee,
+                    p_monthly_additional_member_fee: additionalFee,
+                    p_is_enabled: enabled,
+                    p_provider_confirmation_reference: reference || null
+                });
+                if (error) throw error;
+
+                if (status) {
+                    status.textContent = "Saved. New approvals use this catalogue; existing subscription fee snapshots remain unchanged.";
+                    status.className = "mt-3 text-xs text-green-700";
+                }
+                setPriceCatalogStatus(currency + " settings saved successfully.", "success");
+                await loadSubscriptionPriceCatalog(client);
+            } catch (error) {
+                if (status) {
+                    status.textContent = "Save failed: " + (error?.message || "The secure pricing RPC rejected the request.");
+                    status.className = "mt-3 text-xs text-red-700";
+                    status.classList.remove("hidden");
+                }
+                setPriceCatalogStatus("The " + currency + " settings were not confirmed as saved.", "error");
+            } finally {
+                priceCatalogSavingCurrency = null;
+                if (button) {
+                    button.disabled = false;
+                    button.textContent = "Save currency settings";
+                }
+            }
+        });
     };
 
     const showLoadError = (message) => {
@@ -958,17 +1203,23 @@
                 client.rpc("super_admin_get_billing_dashboard_summary"),
                 client.rpc("super_admin_list_subscription_dashboard", { p_limit: 100 }),
                 client.rpc("super_admin_list_billing_invoices", { p_limit: 50 }),
-                client.rpc("super_admin_list_billing_payments", { p_limit: 50 })
+                client.rpc("super_admin_list_billing_payments", { p_limit: 50 }),
+                client.rpc("super_admin_get_subscription_collection_account"),
+                client.rpc("super_admin_list_subscription_price_catalog")
             ]);
 
             const labels = [
                 "Billing summary",
                 "Subscription list",
                 "Invoice list",
-                "Payment list"
+                "Payment list",
+                "Platform collection account"
             ];
 
-            results.forEach((result, index) => {
+            // The four existing billing-report RPCs remain required. The new
+            // collection-owner card is additive and must not blank the dashboard
+            // on an older Preview before its companion migration is applied.
+            results.slice(0, 4).forEach((result, index) => {
                 if (result.error) {
                     throw new Error(`${labels[index]} failed: ${result.error.message}`);
                 }
@@ -983,6 +1234,29 @@
             renderSubscriptions(subscriptions);
             renderInvoices(invoices);
             renderPayments(payments);
+            if (results[4].error) {
+                setText("billing-collection-owner", "Collection owner setup pending");
+                setText("billing-collection-email", "The platform collection-owner migration has not been applied to this environment.");
+                setText("billing-collection-provider", "Pesapal");
+                setText("billing-collection-label", "BelieversMeet Platform Merchant Account");
+                setText("billing-collection-settlement", "Configure or verify the bank/mobile-money settlement destination in the platform Pesapal merchant profile.");
+            } else {
+                renderCollectionAccount(results[4].data || []);
+            }
+
+            // Additive and optional until the reviewed price-catalogue migration
+            // is applied. The main billing reports remain available on older DBs.
+            if (results[5].error) {
+                latestSubscriptionPriceCatalog = [];
+                const priceContainer = getElement("billing-price-catalog-list");
+                if (priceContainer) {
+                    priceContainer.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-5 text-amber-900">The secure subscription price-catalogue controls are not available in this environment yet. Apply the reviewed Staging migration before configuring prices. Existing billing reports remain available.</div>';
+                }
+                setPriceCatalogStatus("The subscription pricing migration is not installed in this environment.", "error");
+            } else {
+                renderSubscriptionPriceCatalog(results[5].data || []);
+                setPriceCatalogStatus("Prices are used for new church approvals. Existing subscription and invoice snapshots remain unchanged.");
+            }
 
             // Optional until the reviewed Staging migration is applied.
             await loadTrialExtensionHistory(client);
@@ -1035,6 +1309,7 @@
 
     document.addEventListener("DOMContentLoaded", () => {
         initTrialExtensionUI();
+        initSubscriptionPriceCatalogUI();
         window.loadSuperAdminBillingDashboard();
     });
 })();

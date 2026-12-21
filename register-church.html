@@ -305,7 +305,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
                     <div>
                         <label for="church-billing-currency" class="block text-sm font-medium text-gray-700 mb-1">Subscription Billing Currency</label>
                         <input type="text" id="church-billing-currency" readonly required class="block w-full px-3 py-2 border border-gray-300 bg-gray-100 rounded-lg sm:text-sm" placeholder="Select your country first">
-                        <p class="mt-1 text-xs text-gray-500">Uganda: UGX · Kenya: KES · Tanzania: TZS · Other countries: USD.</p>
+                        <p class="mt-1 text-xs text-gray-500">Uganda: UGX · Kenya: KES · Tanzania: TZS. Other countries require country-by-country billing configuration.</p>
                         <p id="currency-pricing-note" class="mt-1 text-xs text-amber-700" aria-live="polite">Checking currently available subscription currencies…</p>
                     </div>
 
@@ -540,7 +540,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
     const MAX_APPLICATION_DOCUMENT_BYTES = 5 * 1024 * 1024;
     const ALLOWED_APPLICATION_DOCUMENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
     const ALLOWED_LOGO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    const COUNTRY_CURRENCY = { UG: 'UGX', KE: 'KES', TZ: 'TZS', OTHER: 'USD' };
+    const COUNTRY_CURRENCY = { UG: 'UGX', KE: 'KES', TZ: 'TZS' };
 
     let currentUser = null;
     let currentProfile = null;
@@ -728,6 +728,14 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
         const currency = $('church-billing-currency').value;
         const note = $('currency-pricing-note');
+        if (country === 'OTHER') {
+            const countryCode = $('other-country-code').value.trim().toUpperCase();
+            note.textContent = countryCode && /^[A-Z]{2}$/.test(countryCode)
+                ? `Subscription billing for ${countryCode} is not configured yet. BelieversMeet must verify the country, payment methods and settlement currency before registration can proceed.`
+                : 'Subscription billing for other countries is not yet configured. Enter the two-letter country code to request a country-specific review.';
+            note.className = 'mt-1 text-xs text-amber-300';
+            return;
+        }
         if (!currency) {
             note.textContent = 'Select your country to check whether online registration is currently available.';
             return;
@@ -804,6 +812,9 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         if (countrySelection === 'OTHER' && ['UG', 'KE', 'TZ'].includes(countryCode)) {
             throw new Error('Please select the dedicated option for Uganda, Kenya or Tanzania.');
         }
+        if (countrySelection === 'OTHER') {
+            throw new Error(`Subscription billing has not been configured for ${countryCode} yet. Please contact BelieversMeet support before registering this church.`);
+        }
         if (COUNTRY_CURRENCY[countrySelection] !== currency) throw new Error('The selected country and billing currency do not match.');
         if (!currencyCatalogueReady) throw new Error('We could not verify subscription pricing yet. Please wait a moment and try again.');
         if (!enabledCurrencies.has(currency)) {
@@ -857,7 +868,7 @@ body > footer .text-gray-500 { color: #8494ad !important; }
 
     async function issueChurchRegistrationOtpChallenge(client, email) {
         const normalizedEmail = String(email || '').trim().toLowerCase();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             throw new Error('A valid email address is required before requesting verification.');
         }
 
@@ -1503,7 +1514,10 @@ body > footer .text-gray-500 { color: #8494ad !important; }
         updateChurchBillingCurrency();
         saveDraft(false);
     });
-    $('other-country-code').addEventListener('input', () => saveDraft(false));
+    $('other-country-code').addEventListener('input', () => {
+        updateChurchBillingCurrency();
+        saveDraft(false);
+    });
 
     // Save non-sensitive registration details as the applicant types. Passwords and file bytes are never stored.
     ['church-name', 'church-location', 'church-address', 'church-logo-url', 'pastor-email', 'pastor-phone'].forEach(id => {

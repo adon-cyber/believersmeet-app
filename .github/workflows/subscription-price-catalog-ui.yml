@@ -1,0 +1,48 @@
+name: Subscription price catalogue UI regression tests
+
+on:
+  push:
+    branches:
+      - work/pesapal-only-gateway-foundation-20261220
+    paths:
+      - "super-admin.html"
+      - "register-church.html"
+      - "js/super-admin-billing.js"
+      - "js/subscriptions.js"
+      - "subscriptions.html"
+      - "api/subscription-checkout.js"
+      - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - "vercel.json"
+      - ".github/workflows/subscription-price-catalog-ui.yml"
+  pull_request:
+    branches:
+      - preview/subscription-sandbox-acceptance-20261220
+    paths:
+      - "super-admin.html"
+      - "register-church.html"
+      - "js/super-admin-billing.js"
+      - "js/subscriptions.js"
+      - "subscriptions.html"
+      - "api/subscription-checkout.js"
+      - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - "vercel.json"
+      - ".github/workflows/subscription-price-catalog-ui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  subscription-price-catalog-ui:
+    name: subscription-price-catalog-ui-node-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run subscription price catalogue UI tests
+        run: node --test tests/subscription-price-catalog-ui.regression.test.js

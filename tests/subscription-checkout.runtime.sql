@@ -73,8 +73,28 @@ CREATE TABLE public.subscription_price_catalog (
     currency text PRIMARY KEY,
     monthly_base_fee numeric(18,2),
     monthly_additional_member_fee numeric(18,2),
-    is_enabled boolean NOT NULL DEFAULT false
+    is_enabled boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Mirror the canonical subscription currencies available in Staging. The
+-- regional prices are initially unconfigured until the price-catalogue migration.
+CREATE TABLE public.accounting_currency_catalog (
+    currency_code text PRIMARY KEY,
+    currency_name text NOT NULL,
+    minor_unit_exponent smallint NOT NULL,
+    is_current boolean NOT NULL,
+    is_platform_supported boolean NOT NULL
+);
+
+INSERT INTO public.accounting_currency_catalog
+    (currency_code,currency_name,minor_unit_exponent,is_current,is_platform_supported)
+VALUES
+    ('UGX','Uganda Shilling',0,true,true),
+    ('KES','Kenyan Shilling',2,true,true),
+    ('TZS','Tanzanian Shilling',2,true,true),
+    ('USD','US Dollar',2,true,true);
 
 
 CREATE TABLE public.church_invoices (
@@ -163,6 +183,7 @@ BEGIN
             SELECT 1 FROM public.church_payments p
              WHERE p.invoice_id = OLD.id AND p.church_id = OLD.church_id
                AND p.status = 'completed' AND p.verified_at IS NOT NULL
+               AND p.verified_at <= pg_catalog.statement_timestamp()
                AND p.provider_transaction_id IS NOT NULL
                AND p.amount = OLD.total_amount AND p.currency = OLD.currency
         ) THEN RAISE EXCEPTION 'Cannot mark invoice paid without matching completed verified payment'; END IF;
@@ -179,7 +200,11 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
 RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
 
 INSERT INTO public.subscription_price_catalog(currency,monthly_base_fee,monthly_additional_member_fee,is_enabled)
-VALUES ('UGX',30000,150,true);
+VALUES
+    ('UGX',30000,150,true),
+    ('KES',NULL,NULL,false),
+    ('TZS',NULL,NULL,false),
+    ('USD',NULL,NULL,false);
 
 INSERT INTO public.churches(id,name,status,billing_currency,country_code,subscription_status) VALUES
 ('10000000-0000-4000-8000-000000000001','Active Renewal Test Church','approved','UGX','UG','active'),
@@ -229,6 +254,7 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
   FROM subscription_test_members;
 
 \ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
+\ir ../supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;

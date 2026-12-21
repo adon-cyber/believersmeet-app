@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
+import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 const ALLOWED_CURRENCIES = new Set(['UGX', 'USD']);
@@ -89,9 +90,7 @@ async function readPesapalJson(response, label) {
 }
 
 function getPesapalBaseUrl(environment) {
-    if (environment === 'live') return 'https://pay.pesapal.com/v3';
-    if (environment === 'sandbox' || !environment) return 'https://cybqa.pesapal.com/pesapalv3';
-    throw new Error('This church has an unsupported Pesapal environment setting.');
+    return getPesapalApiBaseUrl(environment);
 }
 
 async function fetchPesapalResponseWithTimeout(url, options, label, timeoutMs) {

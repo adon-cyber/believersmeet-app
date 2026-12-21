@@ -209,17 +209,43 @@ if (!profile) {
 const role = String(profile.role || '').toLowerCase();
 const churchId = profile.church_id;
 
-// Church administrators and finance staff use the admin dashboard.
-if (role === 'church_admin' || role === 'admin' || role === 'finance') {
-    if (churchId) {
-        window.location.replace('admin.html');
-    } else if (role === 'church_admin' || role === 'admin') {
+// Church Admins must be able to reach billing even when their paid period has ended.
+if (role === 'church_admin' || role === 'admin') {
+    if (!churchId) {
         window.location.replace('register-church.html');
-    } else {
-        throw new Error(
-            'Your Finance account is not linked to a church. Please contact your church administrator.'
-        );
+        return;
     }
+
+    const { data: entitlementRows, error: entitlementError } =
+        await sb.rpc('get_my_subscription_entitlement');
+    if (entitlementError) {
+        throw new Error('Your church subscription status could not be verified. Please try again.');
+    }
+
+    const entitlement = Array.isArray(entitlementRows)
+        ? entitlementRows[0]
+        : entitlementRows;
+    // Show an issued/past-due invoice on sign-in. The admin workspace still
+    // honours the database grace entitlement when accessed directly.
+    const subscriptionStatus = String(entitlement?.subscription_status || '').toLowerCase();
+    const billingRequired =
+        entitlement?.has_subscription_entitlement !== true ||
+        subscriptionStatus === 'past_due';
+
+    window.location.replace(
+        billingRequired
+            ? 'subscriptions.html?access=expired'
+            : 'admin.html'
+    );
+    return;
+}
+
+// Finance is a separate, permission-gated Accounting workspace.
+if (role === 'finance') {
+    if (!churchId) {
+        throw new Error('Your Finance account is not linked to a church. Please contact your church administrator.');
+    }
+    window.location.replace('accounting.html');
     return;
 }
 

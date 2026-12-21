@@ -1,0 +1,76 @@
+name: Subscription price catalogue PostgreSQL 17 contract
+
+on:
+  push:
+    branches:
+      - work/pesapal-only-gateway-foundation-20261220
+    paths:
+      - "supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - "tests/subscription-price-catalog-controls.runtime.sql"
+      - "tests/subscription-checkout.runtime.sql"
+      - "tests/subscription-billing-automation.runtime.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - ".github/workflows/subscription-price-catalog-controls.yml"
+  pull_request:
+    branches:
+      - preview/subscription-sandbox-acceptance-20261220
+    paths:
+      - "supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - "tests/subscription-price-catalog-controls.runtime.sql"
+      - "tests/subscription-checkout.runtime.sql"
+      - "tests/subscription-billing-automation.runtime.sql"
+      - "supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql"
+      - ".github/workflows/subscription-price-catalog-controls.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  subscription-price-catalog-controls:
+    name: subscription-price-catalog-controls-postgres-contract
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Execute subscription price catalogue contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "host=localhost port=5432 dbname=believersmeet_test user=postgres" -v ON_ERROR_STOP=1 -f tests/subscription-price-catalog-controls.runtime.sql
+
+      - name: Create isolated integrated subscription billing database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "host=localhost port=5432 dbname=postgres user=postgres" \
+            --set ON_ERROR_STOP=1 \
+            --command "CREATE DATABASE subscription_snapshot_test;"
+
+      - name: Run integrated subscription invoice snapshot contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "host=localhost port=5432 dbname=subscription_snapshot_test user=postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/subscription-checkout.runtime.sql
+          psql "host=localhost port=5432 dbname=subscription_snapshot_test user=postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file tests/subscription-billing-automation.runtime.sql

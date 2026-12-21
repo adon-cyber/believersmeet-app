@@ -221,13 +221,43 @@
         }
     }
 
-    document.getElementById('checkout-check-again').addEventListener('click', async () => {
-        if (!lastAttemptPayload) return verifySubscriptionCallback();
-        const payload = lastAttemptPayload;
+    const retryButton = document.getElementById('checkout-check-again');
+    let retryInProgress = false;
+
+    retryButton.addEventListener('click', async () => {
+        if (retryInProgress) return;
+
+        const payload = lastAttemptPayload || {
+            attemptId,
+            merchantReference: callbackReference,
+            trackingId: callbackTrackingId
+        };
+
+        if (!payload.attemptId || !payload.merchantReference || !payload.trackingId) {
+            showResult(
+                'Payment reference unavailable',
+                'BelieversMeet cannot retry verification because this page is missing the saved payment reference. Return to Subscriptions & Billing and contact support. Do not pay again.',
+                false
+            );
+            return;
+        }
+
+        retryInProgress = true;
+        retryButton.disabled = true;
+        retryButton.setAttribute('aria-busy', 'true');
+        retryButton.textContent = 'Checking...';
+        showPending('Your request was received. BelieversMeet is contacting Pesapal now. Do not refresh repeatedly or make another payment.');
+
+        let token = payload.token || null;
+        let timeoutId = null;
         try {
-            const token = payload.token || await getSessionToken();
+            token = token || await getSessionToken();
+            const controller = new AbortController();
+            timeoutId = setTimeout(() => controller.abort(), 25000);
             const response = await fetch('/api/subscription-verify', {
                 method: 'POST',
+                cache: 'no-store',
+                signal: controller.signal,
                 headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
                 body: JSON.stringify({
                     attempt_id: payload.attemptId,
@@ -235,19 +265,48 @@
                     order_tracking_id: payload.trackingId
                 })
             });
-            const data = await response.json();
-            if (!response.ok || data?.success !== true) throw new Error(data?.error || 'Payment verification is still unavailable.');
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data?.success !== true) {
+                throw new Error(data?.error || 'BelieversMeet could not complete the verification request (HTTP ' + response.status + ').');
+            }
+
+            lastAttemptPayload = {
+                token,
+                attemptId: payload.attemptId,
+                merchantReference: payload.merchantReference,
+                trackingId: payload.trackingId
+            };
+
             if (data.status === 'completed' || data.payment_status === 'completed') {
                 showResult('Subscription payment confirmed', 'Your invoice is paid and the subscription period has been updated.', true);
                 document.getElementById('checkout-result-link').href = 'subscriptions.html?payment=completed';
                 document.getElementById('checkout-result-link').textContent = 'View subscription';
             } else if (data.status === 'failed' || data.payment_status === 'failed') {
                 showResult('Payment was not completed', data.message || 'The invoice remains unpaid and the subscription period was not changed.', false);
+            } else if (data.status === 'review' || data.payment_status === 'review') {
+                showResult('Payment needs review', data.message || 'BelieversMeet needs to reconcile this payment. Do not submit another payment.', false);
+                document.getElementById('checkout-result-link').textContent = 'Return to subscriptions';
             } else {
-                showPending(data.message || 'Pesapal is still processing this payment. Do not pay again.');
+                showPending(data.message || 'Pesapal has not returned a final status yet. Your existing payment remains under verification. Do not pay again.');
             }
         } catch (error) {
-            showPending(error?.message || 'Payment verification is still pending. Do not pay again.');
+            const message = error?.name === 'AbortError'
+                ? 'The verification request timed out. Your existing payment has not been changed. Try checking again later; do not pay again.'
+                : (error?.message || 'Payment verification is still pending. Do not pay again.');
+            console.error('[subscription-checkout] status check failed:', message);
+            showPending(message);
+            lastAttemptPayload = {
+                token,
+                attemptId: payload.attemptId,
+                merchantReference: payload.merchantReference,
+                trackingId: payload.trackingId
+            };
+        } finally {
+            if (timeoutId) clearTimeout(timeoutId);
+            retryInProgress = false;
+            retryButton.disabled = false;
+            retryButton.setAttribute('aria-busy', 'false');
+            retryButton.textContent = 'Check status again';
         }
     });
 

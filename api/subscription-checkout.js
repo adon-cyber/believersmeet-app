@@ -61,8 +61,8 @@ export default async function handler(req, res) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
             return res.status(400).json({ success: false, error: 'A valid checkout request ID is required.' });
         }
-        if (!['monthly', 'annual'].includes(billingInterval)) {
-            return res.status(400).json({ success: false, error: 'Choose monthly or annual billing.' });
+        if (!['monthly', 'two_months', 'quarterly', 'six_months', 'annual'].includes(billingInterval)) {
+            return res.status(400).json({ success: false, error: 'Choose a billing term of 1, 2, 3, 6 or 12 months.' });
         }
         if (invoiceId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invoiceId)) {
             return res.status(400).json({ success: false, error: 'The selected invoice ID is invalid.' });
@@ -147,12 +147,13 @@ export default async function handler(req, res) {
         if (profileError || !profile?.church_id || profile.church_id !== claim.church_id) {
             throw new Error('The signed-in Church Admin profile could not be matched to this checkout.');
         }
-        const { data: church, error: churchError } = await admin
-            .from('churches')
-            .select('name, country_code')
-            .eq('id', profile.church_id)
-            .maybeSingle();
-        if (churchError || !church) throw new Error('The church billing identity could not be loaded.');
+        const church = {
+            name: String(claim.church_name || '').trim(),
+            country_code: claim.country_code || 'UG'
+        };
+        if (!church.name) {
+            throw new Error('The secure checkout reservation did not include the church billing identity.');
+        }
 
         const email = String(profile.email || authData.user.email || '').trim().toLowerCase();
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
