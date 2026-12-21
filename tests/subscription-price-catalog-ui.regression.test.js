@@ -88,3 +88,14 @@ test('Approved regional prices are seeded disabled and renewals use saved subscr
     const snapshotFunction = migration.slice(snapshotStart, snapshotEnd);
     assert.doesNotMatch(snapshotFunction, /subscription_price_catalog/);
 });
+
+
+test('Church registration assigns currencies only to explicitly supported countries', async () => {
+    const html = await readRepoFile('../register-church.html');
+    assert.match(html, /const COUNTRY_CURRENCY = \{ UG: 'UGX', KE: 'KES', TZ: 'TZS' \};/);
+    assert.doesNotMatch(html, /OTHER:\s*['"]USD['"]/);
+    assert.match(html, /if \(country === 'OTHER'\)[\s\S]*?must verify the country, payment methods and settlement currency/);
+    assert.match(html, /if \(countrySelection === 'OTHER'\)[\s\S]*?Subscription billing has not been configured/);
+    assert.match(html, /\$\('other-country-code'\)\.addEventListener\('input',[\s\S]*?updateChurchBillingCurrency\(\)/);
+    assert.match(html, /Other countries require country-by-country billing configuration/);
+});
