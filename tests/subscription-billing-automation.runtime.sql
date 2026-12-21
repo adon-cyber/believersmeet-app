@@ -133,6 +133,7 @@ $legacy_invoice$;
 \ir ../supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql
 
 \ir ../supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql
+\ir ../supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql
 
 DO $legacy_correction$
 DECLARE
@@ -173,25 +174,39 @@ BEGIN;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 DO $preference$
-DECLARE v_result jsonb;
+DECLARE
+    v_result jsonb;
+    v_interval text;
+    v_months integer;
 BEGIN
-    v_result := public.set_my_church_subscription_billing_interval('annual');
-    IF v_result->>'success' <> 'true'
-       OR v_result->>'billing_interval' <> 'annual' THEN
-        RAISE EXCEPTION 'Annual billing preference was not saved: %',v_result;
-    END IF;
-    IF (SELECT billing_interval FROM public.church_subscriptions
-         WHERE church_id='10000000-0000-4000-8000-000000000002') <> 'annual' THEN
-        RAISE EXCEPTION 'Subscription billing frequency was not updated.';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.church_invoices
-                WHERE church_id='10000000-0000-4000-8000-000000000002') THEN
-        RAISE EXCEPTION 'Saving a billing preference must not create an invoice.';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.church_payments
-                WHERE church_id='10000000-0000-4000-8000-000000000002') THEN
-        RAISE EXCEPTION 'Saving a billing preference must not create a payment.';
-    END IF;
+    FOR v_interval, v_months IN
+        SELECT * FROM (VALUES
+            ('monthly'::text,1),
+            ('two_months'::text,2),
+            ('quarterly'::text,3),
+            ('six_months'::text,6),
+            ('annual'::text,12)
+        ) AS terms(interval_name,months)
+    LOOP
+        v_result := public.set_my_church_subscription_billing_interval(v_interval);
+        IF v_result->>'success' <> 'true'
+           OR v_result->>'billing_interval' <> v_interval
+           OR (v_result->>'billing_period_months')::integer <> v_months THEN
+            RAISE EXCEPTION 'Billing term % (% months) was not saved: %',v_interval,v_months,v_result;
+        END IF;
+        IF (SELECT billing_interval FROM public.church_subscriptions
+             WHERE church_id='10000000-0000-4000-8000-000000000002') <> v_interval THEN
+            RAISE EXCEPTION 'Subscription billing term % was not updated.',v_interval;
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.church_invoices
+                    WHERE church_id='10000000-0000-4000-8000-000000000002') THEN
+            RAISE EXCEPTION 'Saving billing term % must not create an invoice.',v_interval;
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.church_payments
+                    WHERE church_id='10000000-0000-4000-8000-000000000002') THEN
+            RAISE EXCEPTION 'Saving billing term % must not create a payment.',v_interval;
+        END IF;
+    END LOOP;
 END;
 $preference$;
 COMMIT;
@@ -342,8 +357,13 @@ BEGIN
     CREATE TEMP TABLE subscription_currency_matrix_cases
     ON COMMIT PRESERVE ROWS AS
     WITH interval_options AS (
-        SELECT * FROM (VALUES ('monthly'::text,1),('annual'::text,12))
-            AS intervals(billing_interval,months)
+        SELECT * FROM (VALUES
+            ('monthly'::text,1),
+            ('two_months'::text,2),
+            ('quarterly'::text,3),
+            ('six_months'::text,6),
+            ('annual'::text,12)
+        ) AS intervals(billing_interval,months)
     ),
     member_options AS (
         SELECT * FROM (VALUES (0),(1),(99),(100),(101),(150))
@@ -385,8 +405,8 @@ BEGIN
 
     SELECT count(*) INTO v_invoice_count
       FROM subscription_currency_matrix_cases;
-    IF v_invoice_count <> 48 THEN
-        RAISE EXCEPTION 'Expected 48 currency/interval/member-count cases, got %.',v_invoice_count;
+    IF v_invoice_count <> 120 THEN
+        RAISE EXCEPTION 'Expected 120 currency/term/member-count cases, got %.',v_invoice_count;
     END IF;
 
     INSERT INTO public.churches(id,name,status,billing_currency,country_code,subscription_status)
@@ -455,8 +475,8 @@ BEGIN
       JOIN subscription_currency_matrix_cases c
         ON c.subscription_id=i.subscription_id
      WHERE i.status='issued';
-    IF v_invoice_count <> 48 THEN
-        RAISE EXCEPTION 'Expected 48 issued matrix invoices, got %.',v_invoice_count;
+    IF v_invoice_count <> 120 THEN
+        RAISE EXCEPTION 'Expected 120 issued matrix invoices, got %.',v_invoice_count;
     END IF;
 
     SELECT count(*) INTO v_mismatch_count
@@ -472,8 +492,7 @@ BEGIN
         OR i.billing_interval IS DISTINCT FROM c.billing_interval
         OR i.billing_period_start IS DISTINCT FROM v_due
         OR i.billing_period_end IS DISTINCT FROM (
-               v_due + CASE WHEN c.billing_interval='annual'
-                            THEN interval '1 year' ELSE interval '1 month' END
+               v_due + make_interval(months => c.months)
            )
         OR i.member_count IS DISTINCT FROM c.member_count
         OR i.included_members IS DISTINCT FROM 100
@@ -523,6 +542,91 @@ BEGIN
     END IF;
 END;
 $currency_invoice_matrix$;
+
+-- A quarterly invoice must be payable and verified settlement must extend
+-- access for exactly the selected three-month term.
+DO $multi_month_checkout_settlement$
+DECLARE
+    v_case record;
+    v_invoice public.church_invoices%ROWTYPE;
+    v_begin jsonb;
+    v_claim jsonb;
+    v_finalized jsonb;
+    v_settled jsonb;
+    v_attempt_id uuid;
+    v_lease uuid := gen_random_uuid();
+    v_admin uuid := '80000000-0000-4000-8000-000000000001';
+    v_amount numeric;
+BEGIN
+    SELECT c.*
+      INTO v_case
+      FROM subscription_currency_matrix_cases c
+     WHERE c.currency='UGX'
+       AND c.billing_interval='quarterly'
+       AND c.member_count=101;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Quarterly UGX checkout matrix case was not created.';
+    END IF;
+
+    SELECT * INTO v_invoice
+      FROM public.church_invoices
+     WHERE subscription_id=v_case.subscription_id
+       AND status='issued';
+
+    INSERT INTO auth.users(id,email,phone,email_confirmed_at)
+    VALUES (v_admin,'multi-month-admin@example.test',NULL,clock_timestamp());
+
+    INSERT INTO public.profiles(id,church_id,role,status,is_blocked,full_name,email)
+    VALUES (v_admin,v_case.church_id,'church_admin','active',false,'Multi Month Admin','multi-month-admin@example.test');
+
+    PERFORM set_config('request.jwt.claim.sub',v_admin::text,true);
+    PERFORM set_config('request.jwt.claim.role','authenticated',true);
+
+    v_begin := public.begin_church_subscription_checkout(
+        gen_random_uuid(),'quarterly',v_invoice.id
+    );
+    IF v_begin->>'state' <> 'reserved'
+       OR v_begin->>'billing_interval' <> 'quarterly'
+       OR (v_begin->>'amount')::numeric <> 90450 THEN
+        RAISE EXCEPTION 'Quarterly invoice was not accepted by checkout with the correct amount: %',v_begin;
+    END IF;
+
+    v_attempt_id := (v_begin->>'attempt_id')::uuid;
+    v_amount := (v_begin->>'amount')::numeric;
+
+    PERFORM set_config('request.jwt.claim.role','service_role',true);
+    v_claim := public.claim_church_subscription_checkout(v_attempt_id,v_lease);
+    IF v_claim->>'state' <> 'submitting' THEN
+        RAISE EXCEPTION 'Quarterly checkout could not be claimed: %',v_claim;
+    END IF;
+
+    v_finalized := public.finalize_church_subscription_checkout(
+        v_attempt_id,v_lease,'TRACK-QUARTERLY-000001',
+        'https://cybqa.pesapal.com/pesapaliframe/PesapalIframe3/Index/?OrderTrackingId=TRACK-QUARTERLY-000001'
+    );
+    IF v_finalized->>'state' <> 'ready' THEN
+        RAISE EXCEPTION 'Quarterly checkout could not be finalized: %',v_finalized;
+    END IF;
+
+    v_settled := public.settle_church_subscription_payment(
+        v_begin->>'merchant_reference',
+        'TRACK-QUARTERLY-000001',
+        'COMPLETED',
+        'CONFIRM-QUARTERLY-000001',
+        v_amount,
+        'UGX'
+    );
+
+    IF v_settled->>'state' <> 'completed'
+       OR (SELECT billing_interval FROM public.church_subscriptions WHERE id=v_case.subscription_id) <> 'quarterly'
+       OR (SELECT current_period_end FROM public.church_subscriptions WHERE id=v_case.subscription_id)
+            IS DISTINCT FROM v_invoice.billing_period_end
+       OR (SELECT status FROM public.church_subscriptions WHERE id=v_case.subscription_id) <> 'active' THEN
+        RAISE EXCEPTION 'Verified quarterly settlement did not extend access for the exact invoice period: %',v_settled;
+    END IF;
+END;
+$multi_month_checkout_settlement$;
 
 -- A Church Admin cannot create an invoice by omitting the invoice ID.
 BEGIN;
