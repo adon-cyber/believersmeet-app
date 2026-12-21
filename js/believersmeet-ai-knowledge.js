@@ -190,14 +190,18 @@
                 'How do I renew or pay my church subscription?',
                 'Can I choose two, three or six months?',
                 'Does the 12-month subscription receive a discount?',
+                'Can a church in Kenya or Tanzania subscribe in local currency now?',
+                'Why is my country or subscription currency unavailable?',
                 'How do I check a pending subscription payment?'
             ],
             keywords: [
                 'subscription', 'subscribe', 'renew subscription', 'church billing',
                 'pesapal subscription', 'invoice', 'trial', 'two months',
-                'quarterly', 'six months', 'annual', 'billing term'
+                'quarterly', 'six months', 'annual', 'billing term',
+                'currency', 'kenya', 'tanzania', 'uganda', 'kes', 'tzs', 'usd',
+                'country not supported', 'subscription currency unavailable'
             ],
-            answer: 'Church Admins can use Subscriptions & Billing in the church workspace. Approved churches receive a 60-day free trial. BelieversMeet issues invoices automatically when the scheduled billing date arrives. A Church Admin can save 1, 2, 3, 6 or 12 months for the next invoice; only the 12-month annual term receives the 20% discount. Saving a billing preference does not create an invoice or start a charge. Pay an issued invoice from Invoice History. Pesapal handles the secure payment form, and BelieversMeet checks the result directly with Pesapal before marking the invoice paid or extending access. If a payment is pending or under review, check its status and do not pay again.',
+            answer: 'Church Admins can use Subscriptions & Billing in the church workspace. Approved churches receive a 60-day free trial. BelieversMeet issues invoices automatically when the scheduled billing date arrives. A Church Admin can save 1, 2, 3, 6 or 12 months for the next invoice; only the 12-month annual term receives the 20% discount. Saving a billing preference does not create an invoice or start a charge. Pay an issued invoice from Invoice History. Pesapal handles the secure payment form, and BelieversMeet checks the result directly with Pesapal before marking the invoice paid or extending access. If a payment is pending or under review, check its status and do not pay again. At present, only UGX is enabled for new church approvals. KES, TZS and USD have draft catalogue prices but are disabled until the BelieversMeet platform Pesapal merchant has confirmed the relevant live market, payment methods and settlement arrangements. Other countries are not automatically assigned USD; contact BelieversMeet support to ask about a market that is not yet configured.',
             links: [
                 { label: 'Open Subscriptions & Billing', href: 'subscriptions.html' }
             ],
