@@ -6,6 +6,7 @@ on:
       - work/pesapal-only-gateway-foundation-20261220
     paths:
       - "super-admin.html"
+      - "register-church.html"
       - "js/super-admin-billing.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
       - ".github/workflows/subscription-price-catalog-ui.yml"
@@ -14,6 +15,7 @@ on:
       - preview/subscription-sandbox-acceptance-20261220
     paths:
       - "super-admin.html"
+      - "register-church.html"
       - "js/super-admin-billing.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
       - ".github/workflows/subscription-price-catalog-ui.yml"
