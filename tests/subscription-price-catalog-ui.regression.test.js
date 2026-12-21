@@ -110,3 +110,26 @@ test('Vercel ignored-build command allows this feature branch Preview only', asy
     assert.match(config.ignoreCommand, /VERCEL_ENV.*preview/);
     assert.match(config.ignoreCommand, /work\/\*/);
 });
+
+
+test('Church registration OTP validator accepts valid addresses containing s', async () => {
+    const html = await readRepoFile('../register-church.html');
+    const start = html.indexOf('async function issueChurchRegistrationOtpChallenge');
+    const end = html.indexOf('async function requestChurchApplicationOtp', start);
+    assert.ok(start >= 0 && end > start, 'OTP challenge validator must exist');
+    const otpValidator = html.slice(start, end);
+    const regexLine = otpValidator.match(/if \(!(.+)\.test\(normalizedEmail\)\)/)?.[1];
+    assert.ok(regexLine?.startsWith('/') && regexLine.endsWith('/'), 'OTP challenge must use a regex literal');
+    const emailPattern = new RegExp(regexLine.slice(1, -1));
+    assert.equal(emailPattern.test('pastors@example.com'), true);
+    assert.equal(emailPattern.test('admin@example.com'), true);
+    assert.equal(emailPattern.test('not-an-email'), false);
+    assert.ok(
+        otpValidator.includes(String.raw`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`),
+        'OTP challenge validator must use whitespace escapes, not literal backslash/s exclusions'
+    );
+    assert.ok(
+        !otpValidator.includes(String.raw`/^[^\\s@]`),
+        'OTP challenge validator must not contain the double-escaped character class'
+    );
+});
