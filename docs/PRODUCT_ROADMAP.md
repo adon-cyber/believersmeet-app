@@ -1,6 +1,6 @@
 # BelieversMeet Product Roadmap
 
-**Updated:** 20 December 2026 (Africa/Kampala) — subscription invoice automation, platform collection ownership and billing recovery review branch added
+**Updated:** 21 December 2026 (Africa/Kampala) — multi-month church subscription term work added to the Pesapal-only billing review branch
 **Repository:** `adon-cyber/believersmeet-app`  
 **Development path:** review branch / Staging → controlled Production release  
 **Product direction:** the complete church and believer ecosystem  
