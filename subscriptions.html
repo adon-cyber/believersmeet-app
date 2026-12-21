@@ -83,11 +83,14 @@
                             <div>
                                 <h2 class="text-xl font-extrabold text-slate-950">Church Subscription</h2>
                                 <p class="mt-1 text-sm text-slate-500">Pricing is based on your active church member count.</p>
-                                <p class="mt-2 max-w-xl text-xs leading-5 text-blue-800">Your choice is used when the next invoice is automatically issued. Saving a billing frequency never creates an invoice or charges your church.</p>
+                                <p class="mt-2 max-w-xl text-xs leading-5 text-blue-800">Choose 1, 2, 3, 6 or 12 months for your next automatically issued invoice. The 20% discount applies to 12 months only. Saving a term never creates an invoice or charges your church.</p>
                             </div>
-                            <div class="bm-billing-toggle inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Billing interval">
-                                <button type="button" id="subscription-monthly" class="rounded-lg px-4 py-2 text-xs font-extrabold transition" aria-pressed="true">Monthly</button>
-                                <button type="button" id="subscription-annual" class="rounded-lg px-4 py-2 text-xs font-extrabold transition" aria-pressed="false">Annual · Save 20%</button>
+                            <div class="bm-billing-toggle grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-2 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Subscription billing term">
+                                <button type="button" data-subscription-term="monthly" class="rounded-lg bg-blue-900 px-3 py-3 text-xs font-extrabold text-white shadow-sm transition" aria-pressed="true">1 Month</button>
+                                <button type="button" data-subscription-term="two_months" class="rounded-lg bg-white px-3 py-3 text-xs font-extrabold text-slate-700 transition" aria-pressed="false">2 Months</button>
+                                <button type="button" data-subscription-term="quarterly" class="rounded-lg bg-white px-3 py-3 text-xs font-extrabold text-slate-700 transition" aria-pressed="false">3 Months</button>
+                                <button type="button" data-subscription-term="six_months" class="rounded-lg bg-white px-3 py-3 text-xs font-extrabold text-slate-700 transition" aria-pressed="false">6 Months</button>
+                                <button type="button" data-subscription-term="annual" class="rounded-lg bg-white px-3 py-3 text-xs font-extrabold text-slate-700 transition" aria-pressed="false">12 Months · Save 20%</button>
                             </div>
                         </div>
                     </div>
