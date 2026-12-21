@@ -1,0 +1,35 @@
+name: BelieversMeet AI Help static validation
+
+on:
+  pull_request:
+    branches:
+      - preview/full-feature-acceptance-20261218
+    paths:
+      - 'believersmeet-ai.html'
+      - 'js/believersmeet-ai-*.js'
+      - 'js/workspace-nav.js'
+      - 'tests/believersmeet-ai-help.static.test.cjs'
+      - '.github/workflows/believersmeet-ai-help-static.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ai-help-static:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check AI Help JavaScript syntax
+        run: |
+          node --check js/believersmeet-ai-knowledge.js
+          node --check js/believersmeet-ai.js
+
+      - name: Run BelieversMeet AI Help regression tests
+        run: node --test tests/believersmeet-ai-help.static.test.cjs
