@@ -133,3 +133,30 @@ test('Church registration OTP validator accepts valid addresses containing s', a
         'OTP challenge validator must not contain the double-escaped character class'
     );
 });
+
+
+test('Church Admin subscription page offers 1, 2, 3, 6 and 12 month billing terms', async () => {
+    const html = await readRepoFile('../subscriptions.html');
+    const js = await readRepoFile('../js/subscriptions.js');
+    const api = await readRepoFile('../api/subscription-checkout.js');
+    const migration = await readRepoFile('../supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql');
+
+    for (const [term,label] of [
+        ['monthly','1 Month'],
+        ['two_months','2 Months'],
+        ['quarterly','3 Months'],
+        ['six_months','6 Months'],
+        ['annual','12 Months · Save 20%']
+    ]) {
+        assert.match(html, new RegExp('data-subscription-term="' + term + '"'));
+        assert.ok(js.includes("interval: '" + term + "'"));
+    }
+    assert.match(html, /20% discount applies to 12 months only/);
+    assert.match(js, /const months = selectedTerm\.months/);
+    assert.match(js, /selectedTerm\.interval === 'annual' \? 0\.20 : 0/);
+    assert.match(api, /'monthly', 'two_months', 'quarterly', 'six_months', 'annual'/);
+    assert.match(migration, /make_interval\(months => v_months\)/);
+    assert.match(migration, /billing_interval IN \('monthly','two_months','quarterly','six_months','annual'\)/);
+    assert.match(migration, /billing_interval = 'annual' AND discount_percentage = 20/);
+    assert.match(migration, /billing_period_months/);
+});
