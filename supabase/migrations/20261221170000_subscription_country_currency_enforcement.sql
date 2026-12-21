@@ -99,11 +99,11 @@ BEGIN
 
     v_currency := pg_catalog.upper(pg_catalog.btrim(COALESCE(NEW.billing_currency, '')));
 
-    v_expected_currency := CASE v_country_code
-        WHEN NULL THEN 'UGX'
-        WHEN 'UG' THEN 'UGX'
-        WHEN 'KE' THEN 'KES'
-        WHEN 'TZ' THEN 'TZS'
+    v_expected_currency := CASE
+        WHEN v_country_code IS NULL THEN 'UGX'
+        WHEN v_country_code = 'UG' THEN 'UGX'
+        WHEN v_country_code = 'KE' THEN 'KES'
+        WHEN v_country_code = 'TZ' THEN 'TZS'
         ELSE NULL
     END;
 
