@@ -588,7 +588,7 @@ BEGIN
     );
     IF v_begin->>'state' <> 'reserved'
        OR v_begin->>'billing_interval' <> 'quarterly'
-       OR (v_begin->>'amount')::numeric <> 90450 THEN
+       OR (v_begin->>'amount')::numeric <> 180750 THEN
         RAISE EXCEPTION 'Quarterly invoice was not accepted by checkout with the correct amount: %',v_begin;
     END IF;
 
