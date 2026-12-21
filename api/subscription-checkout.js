@@ -61,8 +61,8 @@ export default async function handler(req, res) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
             return res.status(400).json({ success: false, error: 'A valid checkout request ID is required.' });
         }
-        if (!['monthly', 'annual'].includes(billingInterval)) {
-            return res.status(400).json({ success: false, error: 'Choose monthly or annual billing.' });
+        if (!['monthly', 'two_months', 'quarterly', 'six_months', 'annual'].includes(billingInterval)) {
+            return res.status(400).json({ success: false, error: 'Choose a billing term of 1, 2, 3, 6 or 12 months.' });
         }
         if (invoiceId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invoiceId)) {
             return res.status(400).json({ success: false, error: 'The selected invoice ID is invalid.' });
