@@ -34,6 +34,12 @@ Before enabling a subscription currency:
 
 RWF and ZMW are not launch currencies yet. Do not add or enable them until Pesapal has confirmed support for the platform merchant account and the corresponding local settlement and payment-method arrangements.
 
+## Subscription billing terms
+
+Church Admins may select 1, 2, 3, 6 or 12 months for the next automatically issued subscription invoice. Invoice totals are calculated from the immutable subscription monthly fee snapshot multiplied by the selected number of months and the active-member count. The existing 20% discount applies only to the 12-month annual term; the 2-, 3- and 6-month terms do not receive an additional term discount.
+
+Saving a term changes only the next-cycle preference. It must not create an invoice, initiate Pesapal checkout, or charge a church. An issued invoice stores the exact term and billing-period start/end dates; checkout and settlement continue to use that invoice as the authoritative amount, currency and entitlement period. Outstanding invoices must be resolved before the next-cycle term can be changed. The multi-month migration is feature-branch only and requires separate Staging approval before deployment.
+
 ## Shared Pesapal API foundation
 
 The first implementation slice extracts provider-neutral API transport primitives into `lib/pesapal-api-client.js`: official Sandbox/Live base URL selection, timeout-bounded JSON requests that include response-body reading, and API success-envelope validation. The subscription library consumes the shared transport. Donation checkout, donation verification/IPN, event-ticket checkout/verification, and the subscription library now use the same canonical Sandbox/Live API base URL resolver.
