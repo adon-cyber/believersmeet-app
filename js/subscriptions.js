@@ -183,13 +183,13 @@
         } else {
             $('subscription-prepay-title').textContent = 'BelieversMeet issues invoices automatically';
             $('subscription-prepay-copy').textContent =
-                'Your saved billing frequency applies to the next billing cycle. BelieversMeet issues the invoice when the scheduled billing date arrives. You only pay an invoice after it appears in Invoice History.';
+                'Your saved billing term applies to the next billing cycle. BelieversMeet issues an invoice for the selected 1, 2, 3, 6 or 12 months when the scheduled billing date arrives. You only pay an invoice after it appears in Invoice History.';
         }
     }
     async function saveBillingPreference() {
         if (state.savingPreference || !state.overview) return;
         if (hasOpenInvoice()) {
-            showMessage('Pay or resolve the outstanding invoice before changing the next billing frequency.', 'error');
+            showMessage('Pay or resolve the outstanding invoice before changing the next billing term.', 'error');
             return;
         }
 
@@ -206,7 +206,7 @@
             if (result?.success !== true) {
                 throw new Error(result?.message || 'The billing preference was not saved.');
             }
-            showMessage(result.message || 'Billing preference saved for the next automatically issued invoice.', 'success');
+            showMessage(result.message || 'Billing term saved for the next automatically issued invoice.', 'success');
             await loadOverview();
         } catch (error) {
             showMessage(error?.message || 'Could not save the billing preference.', 'error');
