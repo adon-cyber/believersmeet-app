@@ -313,6 +313,217 @@ BEGIN
 END;
 $automatic_issue$;
 
+-- Exercise monthly and annual invoice calculations for every priced currency
+-- across the member-count boundaries around the 100-member allowance. The
+-- non-UGX provider confirmations below exist only in this isolated CI database:
+-- production/staging currencies remain disabled until the real platform merchant
+-- has passed API 3/live verification and the confirmation is recorded.
+DO $currency_invoice_matrix$
+DECLARE
+    v_due timestamptz := clock_timestamp() - interval '10 minutes';
+    v_result jsonb;
+    v_again jsonb;
+    v_invoice_count integer;
+    v_mismatch_count integer;
+BEGIN
+    PERFORM set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000005',true);
+    PERFORM set_config('request.jwt.claim.role','authenticated',true);
+
+    PERFORM 1 FROM public.super_admin_set_subscription_price_catalog(
+        'KES',1500.00,3.00,true,'CI-only Pesapal platform merchant confirmation for KES'
+    );
+    PERFORM 1 FROM public.super_admin_set_subscription_price_catalog(
+        'TZS',40000.00,150.00,true,'CI-only Pesapal platform merchant confirmation for TZS'
+    );
+    PERFORM 1 FROM public.super_admin_set_subscription_price_catalog(
+        'USD',9.99,0.05,true,'CI-only Pesapal platform merchant confirmation for USD'
+    );
+
+    CREATE TEMP TABLE subscription_currency_matrix_cases
+    ON COMMIT PRESERVE ROWS AS
+    WITH interval_options AS (
+        SELECT * FROM (VALUES ('monthly'::text,1),('annual'::text,12))
+            AS intervals(billing_interval,months)
+    ),
+    member_options AS (
+        SELECT * FROM (VALUES (0),(1),(99),(100),(101),(150))
+            AS members(member_count)
+    ),
+    raw_cases AS (
+        SELECT pc.currency,
+               pc.monthly_base_fee,
+               pc.monthly_additional_member_fee,
+               pc.pricing_version,
+               intervals.billing_interval,
+               intervals.months,
+               members.member_count,
+               CASE pc.currency
+                   WHEN 'UGX' THEN 'UG'
+                   WHEN 'KES' THEN 'KE'
+                   WHEN 'TZS' THEN 'TZ'
+                   ELSE 'US'
+               END AS country_code
+          FROM public.subscription_price_catalog pc
+          CROSS JOIN interval_options intervals
+          CROSS JOIN member_options members
+         WHERE pc.currency IN ('UGX','KES','TZS','USD')
+           AND pc.is_enabled IS TRUE
+    ),
+    numbered AS (
+        SELECT row_number() OVER (
+                   ORDER BY currency,billing_interval,member_count
+               )::integer AS case_no,
+               *
+          FROM raw_cases
+    )
+    SELECT case_no,
+           ('50000000-0000-4000-8000-' || lpad(case_no::text,12,'0'))::uuid AS church_id,
+           ('60000000-0000-4000-8000-' || lpad(case_no::text,12,'0'))::uuid AS subscription_id,
+           currency,monthly_base_fee,monthly_additional_member_fee,
+           pricing_version,billing_interval,months,member_count,country_code
+      FROM numbered;
+
+    SELECT count(*) INTO v_invoice_count
+      FROM subscription_currency_matrix_cases;
+    IF v_invoice_count <> 48 THEN
+        RAISE EXCEPTION 'Expected 48 currency/interval/member-count cases, got %.',v_invoice_count;
+    END IF;
+
+    INSERT INTO public.churches(id,name,status,billing_currency,country_code,subscription_status)
+    SELECT church_id,
+           'Currency Matrix Church ' || case_no,
+           'approved',
+           currency,
+           country_code,
+           'trial'
+      FROM subscription_currency_matrix_cases;
+
+    INSERT INTO public.church_subscriptions(
+        id,church_id,currency,base_fee,included_members,additional_member_fee,
+        billing_interval,status,trial_starts_at,trial_ends_at,
+        current_period_start,current_period_end,next_invoice_at,grace_period_days
+    )
+    SELECT subscription_id,church_id,currency,monthly_base_fee,100,
+           monthly_additional_member_fee,billing_interval,'trial',
+           v_due - interval '60 days',v_due,NULL,NULL,v_due,7
+      FROM subscription_currency_matrix_cases;
+
+    -- Each fixture has exactly the requested number of active, unblocked members.
+    INSERT INTO auth.users(id,email)
+    SELECT (
+               '70000000-0000-4000-8000-' ||
+               lpad((c.case_no * 1000 + member.member_number)::text,12,'0')
+           )::uuid,
+           'currency-matrix-' || c.case_no || '-' || member.member_number || '@example.test'
+      FROM subscription_currency_matrix_cases c
+      CROSS JOIN LATERAL generate_series(1,c.member_count) AS member(member_number);
+
+    INSERT INTO public.profiles(id,church_id,role,status,is_blocked,full_name,email)
+    SELECT (
+               '70000000-0000-4000-8000-' ||
+               lpad((c.case_no * 1000 + member.member_number)::text,12,'0')
+           )::uuid,
+           c.church_id,
+           'member',
+           'active',
+           false,
+           'Currency Matrix Member ' || c.case_no || '-' || member.member_number,
+           'currency-matrix-' || c.case_no || '-' || member.member_number || '@example.test'
+      FROM subscription_currency_matrix_cases c
+      CROSS JOIN LATERAL generate_series(1,c.member_count) AS member(member_number);
+
+    -- The subscription insert trigger must snapshot the exact enabled price version,
+    -- and the trial fixture must retain the full 60-day term.
+    IF EXISTS (
+        SELECT 1
+          FROM subscription_currency_matrix_cases c
+          JOIN public.church_subscriptions s ON s.id=c.subscription_id
+         WHERE s.pricing_version <> c.pricing_version
+            OR s.trial_ends_at - s.trial_starts_at <> interval '60 days'
+    ) THEN
+        RAISE EXCEPTION 'A currency matrix subscription lost its price version or 60-day trial snapshot.';
+    END IF;
+
+    v_result := public.issue_due_church_subscription_invoices();
+    IF (v_result->>'issued_count')::integer <> 48
+       OR COALESCE((v_result->>'missing_price_snapshot_count')::integer,0) <> 0 THEN
+        RAISE EXCEPTION 'The scheduler did not issue exactly one invoice for each matrix case: %',v_result;
+    END IF;
+
+    SELECT count(*) INTO v_invoice_count
+      FROM public.church_invoices i
+      JOIN subscription_currency_matrix_cases c
+        ON c.subscription_id=i.subscription_id
+     WHERE i.status='issued';
+    IF v_invoice_count <> 48 THEN
+        RAISE EXCEPTION 'Expected 48 issued matrix invoices, got %.',v_invoice_count;
+    END IF;
+
+    SELECT count(*) INTO v_mismatch_count
+      FROM subscription_currency_matrix_cases c
+      JOIN public.church_invoices i
+        ON i.subscription_id=c.subscription_id
+      JOIN public.accounting_currency_catalog cc
+        ON cc.currency_code=c.currency
+       AND cc.is_current IS TRUE
+       AND cc.is_platform_supported IS TRUE
+     WHERE i.currency IS DISTINCT FROM c.currency
+        OR i.pricing_version IS DISTINCT FROM c.pricing_version
+        OR i.billing_interval IS DISTINCT FROM c.billing_interval
+        OR i.billing_period_start IS DISTINCT FROM v_due
+        OR i.billing_period_end IS DISTINCT FROM (
+               v_due + CASE WHEN c.billing_interval='annual'
+                            THEN interval '1 year' ELSE interval '1 month' END
+           )
+        OR i.member_count IS DISTINCT FROM c.member_count
+        OR i.included_members IS DISTINCT FROM 100
+        OR i.additional_members IS DISTINCT FROM greatest(c.member_count-100,0)
+        OR i.base_fee IS DISTINCT FROM c.monthly_base_fee*c.months
+        OR i.additional_member_fee IS DISTINCT FROM c.monthly_additional_member_fee*c.months
+        OR i.additional_members_amount IS DISTINCT FROM
+               (greatest(c.member_count-100,0)*c.monthly_additional_member_fee*c.months)
+        OR i.subtotal_amount IS DISTINCT FROM (
+               (c.monthly_base_fee*c.months) +
+               (greatest(c.member_count-100,0)*c.monthly_additional_member_fee*c.months)
+           )
+        OR i.discount_percentage IS DISTINCT FROM
+               CASE WHEN c.billing_interval='annual' THEN 20.00 ELSE 0.00 END
+        OR i.discount_amount IS DISTINCT FROM CASE
+               WHEN c.billing_interval='annual' THEN round(
+                   (
+                       (c.monthly_base_fee*c.months) +
+                       (greatest(c.member_count-100,0)*c.monthly_additional_member_fee*c.months)
+                   ) * 0.20,
+                   cc.minor_unit_exponent
+               )
+               ELSE 0::numeric
+           END
+        OR i.total_amount IS DISTINCT FROM round(
+               (
+                   (c.monthly_base_fee*c.months) +
+                   (greatest(c.member_count-100,0)*c.monthly_additional_member_fee*c.months)
+               ) -
+               CASE WHEN c.billing_interval='annual' THEN round(
+                   (
+                       (c.monthly_base_fee*c.months) +
+                       (greatest(c.member_count-100,0)*c.monthly_additional_member_fee*c.months)
+                   ) * 0.20,
+                   cc.minor_unit_exponent
+               ) ELSE 0::numeric END,
+               cc.minor_unit_exponent
+           )
+        OR i.grace_period_days_snapshot IS DISTINCT FROM 7;
+    IF v_mismatch_count <> 0 THEN
+        RAISE EXCEPTION 'Currency/interval/member-count invoice matrix found % incorrect invoices.',v_mismatch_count;
+    END IF;
+
+    v_again := public.issue_due_church_subscription_invoices();
+    IF (v_again->>'issued_count')::integer <> 0 THEN
+        RAISE EXCEPTION 'A repeated scheduler run duplicated an outstanding currency-matrix invoice: %',v_again;
+    END IF;
+END;
+$currency_invoice_matrix$;
+
 -- A Church Admin cannot create an invoice by omitting the invoice ID.
 BEGIN;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
