@@ -8,7 +8,11 @@ on:
       - "super-admin.html"
       - "register-church.html"
       - "js/super-admin-billing.js"
+      - "js/subscriptions.js"
+      - "subscriptions.html"
+      - "api/subscription-checkout.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
       - "vercel.json"
       - ".github/workflows/subscription-price-catalog-ui.yml"
   pull_request:
@@ -18,7 +22,11 @@ on:
       - "super-admin.html"
       - "register-church.html"
       - "js/super-admin-billing.js"
+      - "js/subscriptions.js"
+      - "subscriptions.html"
+      - "api/subscription-checkout.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql"
       - "vercel.json"
       - ".github/workflows/subscription-price-catalog-ui.yml"
 
