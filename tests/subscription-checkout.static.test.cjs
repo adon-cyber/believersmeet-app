@@ -114,7 +114,7 @@ test('Church Admin subscription page saves billing frequency and only pays syste
     const expired = read('subscription-expired.html');
     assert.match(page, /Subscriptions & Billing/);
     assert.match(page, /Save billing preference/);
-    assert.match(page, /Annual · Save 20%/);
+    assert.match(page, /12 Months · Save 20%/);
     assert.match(page, /Invoice history/);
     assert.match(page, /Payment history/);
     assert.match(page, /BelieversMeet issues the invoice automatically/);
