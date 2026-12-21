@@ -5,6 +5,7 @@
     const state = {
         overview: null,
         billingInterval: 'monthly',
+        supportedBillingIntervals: ['monthly', 'annual'],
         busy: false,
         pendingInvoiceId: null,
         savingPreference: false
@@ -22,6 +23,10 @@
     }
     function syncBillingTermButtons() {
         document.querySelectorAll('[data-subscription-term]').forEach(button => {
+            const available = state.supportedBillingIntervals.includes(button.dataset.subscriptionTerm);
+            button.hidden = !available;
+            button.classList.toggle('hidden', !available);
+            button.disabled = !available;
             const selected = button.dataset.subscriptionTerm === state.billingInterval;
             button.setAttribute('aria-pressed', String(selected));
             button.classList.toggle('bg-blue-900', selected);
@@ -219,7 +224,13 @@
         state.overview = overview;
         const church = overview.church || {};
         const sub = overview.subscription || {};
-        state.billingInterval = billingTerm(String(sub.billing_interval || 'monthly').toLowerCase()).interval;
+        state.supportedBillingIntervals = Array.isArray(sub.supported_billing_terms)
+            ? sub.supported_billing_terms.filter(term => BILLING_TERMS.some(option => option.interval === term))
+            : ['monthly', 'annual'];
+        if (!state.supportedBillingIntervals.includes('monthly')) state.supportedBillingIntervals.unshift('monthly');
+        if (!state.supportedBillingIntervals.includes('annual')) state.supportedBillingIntervals.push('annual');
+        const savedInterval = String(sub.billing_interval || 'monthly').toLowerCase();
+        state.billingInterval = state.supportedBillingIntervals.includes(savedInterval) ? savedInterval : 'monthly';
         syncBillingTermButtons();
         const currency = String(sub.currency || church.billing_currency || 'UGX').toUpperCase();
         $('subscription-church-name').textContent = church.name || 'Your church';
