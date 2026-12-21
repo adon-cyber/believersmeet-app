@@ -7,7 +7,7 @@ import {
     getPesapalApiBaseUrl,
     requirePesapalSuccess
 } from '../lib/pesapal-api-client.js';
-import { getSubscriptionIpnUrl } from '../lib/pesapal-platform.js';
+import { getSubscriptionCallbackUrl, getSubscriptionIpnUrl } from '../lib/pesapal-platform.js';
 
 test('Pesapal API base URL selects the official Sandbox endpoint', () => {
     assert.equal(
@@ -194,6 +194,60 @@ test('subscription IPN URL adds only an opt-in Vercel protection bypass on Previ
         assert.throws(
             () => getSubscriptionIpnUrl(),
             /protection bypass secret is not valid/
+        );
+    } finally {
+        for (const key of keys) {
+            if (previous[key] === undefined) delete process.env[key];
+            else process.env[key] = previous[key];
+        }
+    }
+});
+
+
+test('subscription browser callback URL adds the same opt-in bypass on protected Preview deployments', () => {
+    const keys = [
+        'VERCEL_ENV',
+        'VERCEL_URL',
+        'PESAPAL_SUBSCRIPTION_PUBLIC_ORIGIN',
+        'PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS'
+    ];
+    const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    const attemptId = '11111111-1111-4111-8111-111111111111';
+    try {
+        process.env.VERCEL_ENV = 'preview';
+        process.env.VERCEL_URL = 'believersmeet-feature-test.vercel.app';
+        delete process.env.PESAPAL_SUBSCRIPTION_PUBLIC_ORIGIN;
+        delete process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS;
+
+        const ordinaryCallback = new URL(getSubscriptionCallbackUrl(attemptId));
+        assert.equal(ordinaryCallback.origin, 'https://believersmeet-feature-test.vercel.app');
+        assert.equal(ordinaryCallback.pathname, '/payment-checkout.html');
+        assert.equal(ordinaryCallback.searchParams.get('flow'), 'subscription');
+        assert.equal(ordinaryCallback.searchParams.get('attempt_id'), attemptId);
+        assert.equal(ordinaryCallback.searchParams.has('x-vercel-protection-bypass'), false);
+
+        process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS = 'B'.repeat(32);
+        const protectedCallback = new URL(getSubscriptionCallbackUrl(attemptId));
+        assert.equal(protectedCallback.searchParams.get('x-vercel-protection-bypass'), 'B'.repeat(32));
+
+        process.env.VERCEL_ENV = 'production';
+        assert.throws(
+            () => getSubscriptionCallbackUrl(attemptId),
+            /may only be used on Vercel Preview deployments/
+        );
+
+        process.env.VERCEL_ENV = 'preview';
+        process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS = 'invalid-secret';
+        assert.throws(
+            () => getSubscriptionCallbackUrl(attemptId),
+            /protection bypass secret is not valid/
+        );
+
+        process.env.PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS = 'B'.repeat(32);
+        process.env.PESAPAL_SUBSCRIPTION_PUBLIC_ORIGIN = 'https://checkout.example.org';
+        assert.throws(
+            () => getSubscriptionCallbackUrl(attemptId),
+            /only valid for a Vercel deployment hostname/
         );
     } finally {
         for (const key of keys) {
