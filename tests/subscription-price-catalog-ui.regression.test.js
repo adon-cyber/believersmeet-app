@@ -159,4 +159,8 @@ test('Church Admin subscription page offers 1, 2, 3, 6 and 12 month billing term
     assert.match(migration, /billing_interval IN \('monthly','two_months','quarterly','six_months','annual'\)/);
     assert.match(migration, /billing_interval = 'annual' AND discount_percentage = 20/);
     assert.match(migration, /billing_period_months/);
+    assert.match(migration, /supported_billing_terms/);
+    assert.match(js, /supportedBillingIntervals: \['monthly', 'annual'\]/);
+    assert.match(js, /Array\.isArray\(sub\.supported_billing_terms\)/);
+    assert.match(js, /button\.classList\.toggle\('hidden', !available\)/);
 });
