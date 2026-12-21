@@ -12,27 +12,35 @@ A single provider does not mean a single merchant or a single settlement destina
 
 ## Currency gates
 
-The current subscription schema accepts UGX, KES, TZS, and USD. The Staging price catalogue has only UGX enabled and priced (UGX 30,000 monthly base fee plus UGX 150 per additional active member). KES, TZS, and USD remain unpriced and disabled in the shared Staging database. The reviewed feature branch seeds the product-approved starting prices below but keeps those currencies disabled; their presence in a database constraint or a disabled price row is not approval to charge in those currencies.
+The subscription catalogue is versioned and stores the commercial price used by each approved church. The current BelieversMeet-Staging catalogue, read-only verified on 21 December 2026, is:
 
-Approved starting subscription prices (monthly; first 100 active members included):
-- Uganda: UGX 30,000 base + UGX 150 per additional active member.
-- Kenya: KES 1,500 base + KES 3 per additional active member.
-- Tanzania: TZS 40,000 base + TZS 150 per additional active member.
-- International: USD 9.99 base + USD 0.05 per additional active member.
+| Currency | Monthly base | Each additional active member | New approvals |
+| --- | ---: | ---: | --- |
+| UGX | 30,000 | 150 | Enabled |
+| KES | 1,500 | 3 | Disabled |
+| TZS | 40,000 | 150 | Disabled |
+| USD | 9.99 | 0.05 | Disabled |
 
-All markets retain a 60-day free trial and 20% annual discount. KES, TZS and USD remain gated until the platform Pesapal merchant's API 3/live acceptance, payment methods and settlement arrangements are confirmed in writing and recorded through the Super Admin control.
+The first 100 active members are included in the base fee. All markets retain the 60-day introductory trial and the 20% discount for the 12-month term only. Two-, three- and six-month terms use the saved monthly price multiplied by the selected term length, without an additional discount.
 
-The Super Admin pricing controls are delivered through `20261220210000_super_admin_subscription_price_catalog_controls.sql`. They use Super Admin-only RPCs, a private before/after audit ledger, ISO-catalogue minor-unit validation, and a database constraint that prevents non-UGX activation without complete Pesapal confirmation metadata. New church approvals snapshot the enabled currency, base fee, 100-member allowance, additional-member fee and pricing version. Subscription price snapshots are immutable on later updates/re-approval; renewal invoices and the Church Admin estimate use that same saved snapshot rather than the live catalogue. Future catalogue prices affect future approvals only. This migration is feature-branch only and must be separately approved before Staging application.
+Migration `20261220210000_super_admin_subscription_price_catalog_controls.sql` has been applied to BelieversMeet-Staging as version `20261220210000`. It provides Super Admin-only pricing RPCs, a private before/after audit ledger, ISO minor-unit validation, provider-confirmation metadata and immutable subscription price snapshots. The multi-month billing migration `20261221094117_subscription_multi_month_billing_terms.sql` is also applied to Staging. These migrations must not be replayed.
 
-Church registration now maps only the explicitly supported country codes UG → UGX, KE → KES and TZ → TZS. The “Other country” option no longer silently assigns USD: it leaves the currency unset and blocks submission until a verified country-to-currency mapping has been configured. The approved USD price is a price point, not a blanket authorisation to charge every other country. Add a country only after the platform Pesapal merchant's API 3/live country availability, payment methods and settlement currency have been verified and the mapping has been tested end to end.
+Only UGX is currently enabled for new church approvals. KES, TZS and USD are priced in the Staging catalogue but remain disabled. The non-UGX enablement control records the platform merchant confirmation reference, actor and timestamp; the reference is an audit record of a human verification and is not itself proof that Pesapal has enabled a currency. Do not enable a regional currency until the actual platform-owned merchant's API 3/live account, payment methods, supported payer countries and settlement path have been confirmed in writing.
+
+Church registration maps the currently configured markets explicitly: Uganda (UG) → UGX, Kenya (KE) → KES and Tanzania (TZ) → TZS. The “Other country” route remains blocked. USD is a price point only; it is not a catch-all currency for every other country. A new country requires an explicit product decision, provider confirmation, country/currency mapping, local settlement review and end-to-end acceptance before it can be offered.
+
+**Database enforcement gap being closed:** the existing Staging `churches_country_currency_match_check` still permits an otherwise-valid two-letter country code to be paired with USD. The registration page blocks this route, but direct database/RPC writes could bypass that client-side restriction. The feature branch `work/subscription-country-currency-guard-20261221` adds forward migration `20261221170000_subscription_country_currency_enforcement.sql`, which replaces the catch-all with only UG/UGX, KE/KES and TZ/TZS, allows a country-less legacy row only with UGX, and adds a private SECURITY INVOKER trigger for clear validation errors. A Staging read-only audit found four existing church rows: one legacy null-country/UGX row and three UG/UGX rows, with no country/currency mismatches. The migration is source-only and has not been applied.
+
+Pesapal API 3.0's SubmitOrderRequest accepts an ISO currency code and its transaction-status response reports the currency actually paid. That API contract does not prove that a particular merchant account is enabled for every currency, payment method or settlement route. KES, TZS and USD therefore remain gated until the platform merchant's own API 3/live configuration and settlement arrangements have been confirmed. No exchange-rate-based subscription prices are generated.
 
 Before enabling a subscription currency:
-1. Obtain an explicit local monthly base price and additional-member price approved by the product owner.
-2. Verify API 3.0 acceptance for the actual platform merchant account, including available payment methods, settlement currency, and country-specific restrictions.
-3. Confirm ISO 4217 minor-unit precision and carry it consistently into price display, invoice snapshots, Pesapal order submission, verification, and finance reporting.
-4. Verify country/currency validation, registration and approval RPCs, invoice generation, annual billing, 20% annual discount, retries, IPNs, and settlement reconciliation in Staging.
+1. Obtain explicit product approval for the local monthly base and additional-member prices.
+2. Verify API 3.0 acceptance for the actual BelieversMeet platform merchant, including payer country, available payment methods, settlement currency and country-specific restrictions.
+3. Record the confirmation reference through the protected Super Admin control only after verification.
+4. Validate the currency's ISO minor-unit precision through price display, subscription snapshots, invoice generation, Pesapal submission and verification, and finance reconciliation.
+5. Run Staging acceptance for registration, approval, the 60-day trial, monthly and annual billing, all supported multi-month terms, retries, IPNs, callback return, verified settlement and reconciliation.
 
-RWF and ZMW are not launch currencies yet. Do not add or enable them until Pesapal has confirmed support for the platform merchant account and the corresponding local settlement and payment-method arrangements.
+RWF and ZMW are not subscription catalogue currencies. Do not add or enable them until the platform merchant's API 3/live support, local payment methods and settlement arrangements are confirmed and separately approved.
 
 ## Subscription billing terms
 
