@@ -139,7 +139,7 @@ test('Church Admin subscription page offers 1, 2, 3, 6 and 12 month billing term
     const html = await readRepoFile('../subscriptions.html');
     const js = await readRepoFile('../js/subscriptions.js');
     const api = await readRepoFile('../api/subscription-checkout.js');
-    const migration = await readRepoFile('../supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql');
+    const migration = await readRepoFile('../supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql');
 
     for (const [term,label] of [
         ['monthly','1 Month'],
