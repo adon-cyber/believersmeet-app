@@ -7,10 +7,10 @@ const path = require('node:path');
 
 const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
-test('Privacy Notice is published without draft warnings or unfinished placeholders', () => {
+test('Privacy Notice retains required sections and clearly marks the proposed revision for review', () => {
   const notice = read('privacy-notice.html');
   assert.match(notice, /<title>Privacy Notice \| BelieversMeet<\/title>/);
-  assert.match(notice, /Effective 11 December 2026/);
+  assert.match(notice, /Proposed update: 21 December 2026 · Version 1\.1 \(publish after review\)/);
   assert.match(notice, /BelieversMeet is built for churches and users worldwide/);
   assert.match(notice, /Jinja, Uganda/);
   assert.match(notice, /Kasango Adonia/);
