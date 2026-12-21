@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin">
+    <title>BelieversMeet AI | Product Guide</title>
+    <link rel="icon" href="images/BELIEVERS.LOGO.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        body { font-family: Inter, sans-serif; }
+        .bm-ai-focus:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+        .bm-ai-example { min-height: 40px; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261218-believersmeet-ai-help-v1"></script>
+
+    <main class="mx-auto w-full max-w-7xl flex-grow px-4 pb-16 pt-7 sm:px-6 lg:px-8">
+        <div class="mb-5">
+            <a href="feed.html" class="bm-ai-focus inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Launchpad
+            </a>
+        </div>
+
+        <section class="overflow-hidden rounded-3xl bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-900 p-6 text-white shadow-xl sm:p-9">
+            <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                <div class="max-w-3xl">
+                    <p class="text-xs font-extrabold uppercase tracking-[0.2em] text-blue-200">Your BelieversMeet guide</p>
+                    <h1 class="mt-3 flex items-center gap-3 text-3xl font-black tracking-tight sm:text-4xl">
+                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl"><i class="fas fa-sparkles" aria-hidden="true"></i></span>
+                        BelieversMeet AI
+                    </h1>
+                    <p class="mt-4 max-w-2xl text-sm leading-7 text-blue-100 sm:text-base">
+                        Ask how to find a feature, complete a workflow or understand a status. Get a source-linked guide to the right place in BelieversMeet.
+                    </p>
+                </div>
+                <div class="inline-flex w-fit items-center gap-2 rounded-full border border-blue-300/30 bg-white/10 px-4 py-2 text-xs font-bold text-blue-100">
+                    <span class="h-2 w-2 rounded-full bg-emerald-300"></span>
+                    Help Preview
+                </div>
+            </div>
+        </section>
+
+        <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(260px,.75fr)]">
+            <section class="min-w-0 space-y-5">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                    <div class="mb-4">
+                        <h2 class="text-lg font-extrabold text-slate-950">What can I help you find?</h2>
+                        <p class="mt-1 text-sm leading-6 text-slate-500">Write your question naturally. For example: “How do I join my church?”</p>
+                    </div>
+                    <form id="bm-ai-question-form" class="flex flex-col gap-3 sm:flex-row" autocomplete="off">
+                        <label class="sr-only" for="bm-ai-question">Ask a BelieversMeet question</label>
+                        <input id="bm-ai-question" name="question" type="search" maxlength="300" required
+                            placeholder="Ask about giving, church registration, attendance, events..."
+                            class="bm-ai-focus min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100">
+                        <button type="submit" class="bm-ai-focus inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-700">
+                            <i class="fas fa-magnifying-glass" aria-hidden="true"></i> Ask
+                        </button>
+                    </form>
+                    <div class="mt-4">
+                        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Try asking</p>
+                        <div id="bm-ai-suggestions" class="mt-2 flex flex-wrap gap-2">
+                            <button type="button" data-bm-ai-example="How do I find a church?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Find a church</button>
+                            <button type="button" data-bm-ai-example="How do I join my church?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Join my church</button>
+                            <button type="button" data-bm-ai-example="My donation payment is pending. What should I do?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Pending donation</button>
+                            <button type="button" data-bm-ai-example="Where do I find my giving history?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Giving history</button>
+                            <button type="button" data-bm-ai-example="How do I check in to a service?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Attendance check-in</button>
+                            <button type="button" data-bm-ai-example="How do I open Accounting and Budgets?" class="bm-ai-example bm-ai-focus rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-800">Accounting</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="bm-ai-status" class="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900" role="status" aria-live="polite">
+                    Your question is searched locally against reviewed help content.
+                </div>
+                <div id="bm-ai-answer" aria-live="polite" aria-atomic="true" class="min-w-0">
+                    <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+                        <p class="font-semibold text-slate-900">What would you like help with?</p>
+                        <p class="mt-2 text-sm text-slate-500">Choose a suggested topic or ask your own question.</p>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="space-y-5">
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fas fa-book-open" aria-hidden="true"></i></span>
+                        <h2 class="font-extrabold text-slate-950">About this preview</h2>
+                    </div>
+                    <p class="mt-4 text-sm leading-6 text-slate-600">
+                        This first slice searches a reviewed set of BelieversMeet help instructions and links you to the relevant page. Generative AI is not connected yet; answers are selected from published guidance.
+                    </p>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">
+                        It does not read your private church records, messages, donations, pastoral-care details or welfare cases.
+                    </p>
+                </section>
+                <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                    <div class="flex items-center gap-2 text-amber-900">
+                        <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                        <h2 class="font-extrabold">Keep sensitive details private</h2>
+                    </div>
+                    <p class="mt-3 text-sm leading-6 text-amber-900">
+                        Do not enter passwords, one-time codes, payment credentials, bank details or confidential welfare, pastoral or personal information.
+                    </p>
+                </section>
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 class="font-extrabold text-slate-950">Need the full guide?</h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-500">Explore the public product journey and how the main features connect.</p>
+                    <a href="system-flow.html" class="bm-ai-focus mt-4 inline-flex items-center gap-2 text-sm font-bold text-blue-700 hover:text-indigo-800">
+                        Read How It Works <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                    </a>
+                    <a href="privacy-notice.html" class="bm-ai-focus mt-3 block text-sm font-semibold text-slate-600 hover:text-blue-800">Privacy Notice</a>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <script src="js/believersmeet-ai-knowledge.js?v=20261218-ai-help-content-v1"></script>
+    <script src="js/believersmeet-ai.js?v=20261218-ai-help-search-v1"></script>
+</body>
+</html>
