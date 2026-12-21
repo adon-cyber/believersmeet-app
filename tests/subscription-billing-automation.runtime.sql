@@ -133,7 +133,7 @@ $legacy_invoice$;
 \ir ../supabase/migrations/20261220172743_subscription_invoice_automation_and_super_admin_receipts.sql
 
 \ir ../supabase/migrations/20261220210000_super_admin_subscription_price_catalog_controls.sql
-\ir ../supabase/migrations/20261221120000_subscription_multi_month_billing_terms.sql
+\ir ../supabase/migrations/20261221094117_subscription_multi_month_billing_terms.sql
 
 DO $legacy_correction$
 DECLARE
