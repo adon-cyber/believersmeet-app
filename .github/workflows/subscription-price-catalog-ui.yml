@@ -9,6 +9,7 @@ on:
       - "register-church.html"
       - "js/super-admin-billing.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "vercel.json"
       - ".github/workflows/subscription-price-catalog-ui.yml"
   pull_request:
     branches:
@@ -18,6 +19,7 @@ on:
       - "register-church.html"
       - "js/super-admin-billing.js"
       - "tests/subscription-price-catalog-ui.regression.test.js"
+      - "vercel.json"
       - ".github/workflows/subscription-price-catalog-ui.yml"
 
 permissions:
