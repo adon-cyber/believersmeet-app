@@ -194,6 +194,6 @@ test('Subscriptions page loads church-owned branding before the shared workspace
 
 test('Subscription page uses a fresh cache key for its billing controller', () => {
     const html = read('subscriptions.html');
-    assert.match(html, /js\/subscriptions\.js\?v=20261220-invoice-only-auto-billing-v1/);
+    assert.match(html, /js\/subscriptions\.js\?v=20261221-multimonth-billing-terms-v2/);
     assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
 });
