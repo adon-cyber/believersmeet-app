@@ -730,6 +730,7 @@ BEGIN
             'pricing_version', v_subscription.pricing_version,
             'billing_interval', v_subscription.billing_interval,
             'billing_period_months', CASE v_subscription.billing_interval WHEN 'monthly' THEN 1 WHEN 'two_months' THEN 2 WHEN 'quarterly' THEN 3 WHEN 'six_months' THEN 6 WHEN 'annual' THEN 12 END,
+            'supported_billing_terms', pg_catalog.jsonb_build_array('monthly','two_months','quarterly','six_months','annual'),
             'status', CASE
                 WHEN v_subscription.status = 'trial'
                      AND v_subscription.trial_ends_at <= clock_timestamp()
