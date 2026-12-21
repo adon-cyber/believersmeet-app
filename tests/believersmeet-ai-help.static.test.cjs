@@ -1,0 +1,185 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+
+class HelpTestElement {
+    constructor() {
+        this.children = [];
+        this.listeners = {};
+        this.dataset = {};
+        this.value = '';
+        this._textContent = '';
+    }
+
+    appendChild(child) {
+        this.children.push(child);
+        return child;
+    }
+
+    replaceChildren(...children) {
+        this.children = children;
+        this._textContent = '';
+    }
+
+    addEventListener(type, callback) {
+        this.listeners[type] = callback;
+    }
+
+    focus() {}
+
+    set textContent(value) {
+        this._textContent = String(value ?? '');
+        this.children = [];
+    }
+
+    get textContent() {
+        return this._textContent + this.children.map(child => child.textContent).join('');
+    }
+}
+
+function runHelpQuestion(question) {
+    const elements = new Map([
+        ['bm-ai-question-form', new HelpTestElement()],
+        ['bm-ai-question', new HelpTestElement()],
+        ['bm-ai-answer', new HelpTestElement()],
+        ['bm-ai-status', new HelpTestElement()],
+        ['bm-ai-suggestions', new HelpTestElement()]
+    ]);
+    const context = {
+        window: {},
+        document: {
+            getElementById: id => elements.get(id) || null,
+            createElement: () => new HelpTestElement()
+        }
+    };
+
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    vm.runInNewContext(read('js/believersmeet-ai.js'), context);
+
+    const input = elements.get('bm-ai-question');
+    input.value = question;
+    elements.get('bm-ai-question-form').listeners.submit({ preventDefault() {} });
+
+    return {
+        answer: elements.get('bm-ai-answer').textContent,
+        status: elements.get('bm-ai-status').textContent
+    };
+}
+
+test('BelieversMeet AI Help Preview provides a curated local knowledge catalogue', () => {
+    const context = { window: {} };
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    const entries = context.window.BELIEVERSMEET_HELP_CONTENT;
+
+    assert.ok(Array.isArray(entries));
+    assert.ok(entries.length >= 15);
+    assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
+
+    for (const entry of entries) {
+        assert.ok(entry.title && entry.title.trim(), `missing title for ${entry.id}`);
+        assert.ok(entry.answer && entry.answer.trim(), `missing answer for ${entry.id}`);
+        assert.ok(Array.isArray(entry.questions) && entry.questions.length > 0, `missing questions for ${entry.id}`);
+        assert.ok(Array.isArray(entry.sources) && entry.sources.length > 0, `missing source for ${entry.id}`);
+    }
+});
+
+test('all help destinations are known local product routes', () => {
+    const context = { window: {} };
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    const entries = context.window.BELIEVERSMEET_HELP_CONTENT;
+    const allowed = new Set([
+        'public-church.html', 'system-flow.html', 'join-church.html', 'login.html',
+        'register-church.html', 'church-status.html', 'giving.html', 'giving-history.html',
+        'events.html', 'attendance.html', 'groups.html', 'chat.html', 'profile.html',
+        'sermons.html', 'volunteer.html', 'accounting.html', 'admin.html',
+        'privacy-notice.html'
+    ]);
+
+    for (const entry of entries) {
+        for (const link of entry.links || []) {
+            assert.ok(allowed.has(link.href), `unapproved destination ${link.href} in ${entry.id}`);
+            assert.ok(!/^https?:/i.test(link.href), `external destination in ${entry.id}`);
+        }
+    }
+});
+
+test('current subscription billing is explained accurately while unreleased care and welfare remain gated', () => {
+    const context = { window: {} };
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    const entries = context.window.BELIEVERSMEET_HELP_CONTENT;
+
+    const subscriptions = entries.find(item => item.id === 'subscriptions-available');
+    assert.ok(subscriptions, 'current subscription help entry is present');
+    assert.equal(subscriptions.availability, 'available');
+    assert.match(subscriptions.answer, /60-day free trial/);
+    assert.match(subscriptions.answer, /1, 2, 3, 6 or 12 months/);
+    assert.match(subscriptions.answer, /only the 12-month annual term receives the 20% discount/);
+    assert.match(subscriptions.answer, /does not create an invoice or start a charge/);
+    assert.match(subscriptions.answer, /do not pay again/);
+    assert.ok(Array.from(subscriptions.links || []).some(link => link.href === 'subscriptions.html'));
+
+    for (const id of ['benevolence-not-yet-available', 'pastoral-care-not-yet-available']) {
+        const entry = entries.find(item => item.id === id);
+        assert.ok(entry, `missing ${id}`);
+        assert.equal(entry.availability, 'planned');
+        assert.deepEqual(Array.from(entry.links || []), []);
+    }
+});
+
+test('pending donation guidance warns users not to submit duplicate payment', () => {
+    const context = { window: {} };
+    vm.runInNewContext(read('js/believersmeet-ai-knowledge.js'), context);
+    const entry = context.window.BELIEVERSMEET_HELP_CONTENT.find(item => item.id === 'pending-giving-payment');
+    assert.match(entry.answer, /Do not submit another payment/i);
+    assert.match(entry.answer, /not yet been confirmed/i);
+});
+
+test('Help Preview is not connected to a model provider or private application records', () => {
+    const html = read('believersmeet-ai.html');
+    const search = read('js/believersmeet-ai.js');
+
+    assert.match(html, /Generative AI is not connected yet/i);
+    assert.match(html, /does not read your private church records/i);
+    assert.match(html, /Do not enter passwords/i);
+    assert.doesNotMatch(search, /\bfetch\s*\(|XMLHttpRequest|WebSocket|OPENAI_API_KEY|ANTHROPIC_API_KEY|SUPABASE_SERVICE_ROLE/i);
+});
+
+test('Help Preview is reachable from the shared authenticated workspace navigation', () => {
+    const html = read('believersmeet-ai.html');
+    const nav = read('js/workspace-nav.js');
+    assert.match(html, /id="navbar"/);
+    assert.match(html, /js\/auth-guard\.js/);
+    assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+});
+
+test('weak generic wording does not trigger an unrelated help answer', () => {
+    const result = runHelpQuestion('help');
+    assert.match(result.answer, /I do not have a verified answer/i);
+    assert.match(result.status, /No sufficiently strong verified help match/i);
+});
+
+test('broad church wording asks the user to choose a topic instead of guessing', () => {
+    const result = runHelpQuestion('church');
+    assert.match(result.answer, /Which part of BelieversMeet do you need help with/i);
+    assert.match(result.status, /Several topics are a close match/i);
+});
+
+test('a clear exact question returns its matching reviewed answer', () => {
+    const result = runHelpQuestion('How do I find a church?');
+    assert.match(result.answer, /Find a church and plan a visit/);
+    assert.match(result.answer, /Open the Public Church directory/i);
+    assert.doesNotMatch(result.answer, /Which part of BelieversMeet do you need help with/i);
+});
+
+test('a distinctive feature keyword returns the corresponding guidance', () => {
+    const result = runHelpQuestion('accounting');
+    assert.match(result.answer, /Open Accounting and Budgets/);
+    assert.match(result.answer, /financial permissions/i);
+});
