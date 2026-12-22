@@ -310,7 +310,7 @@ BEGIN
        AND existing.currency_code = v_currency_code
      FOR UPDATE;
 
-    INSERT INTO private.church_pesapal_currency_capabilities (
+    INSERT INTO private.church_pesapal_currency_capabilities AS existing_capability (
         church_id,
         currency_code,
         is_enabled,
@@ -332,11 +332,11 @@ BEGIN
     ON CONFLICT (church_id, currency_code) DO UPDATE
        SET is_enabled = EXCLUDED.is_enabled,
            evidence_reference = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.evidence_reference
-                                     ELSE private.church_pesapal_currency_capabilities.evidence_reference END,
+                                     ELSE existing_capability.evidence_reference END,
            verified_by = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.verified_by
-                              ELSE private.church_pesapal_currency_capabilities.verified_by END,
+                              ELSE existing_capability.verified_by END,
            verified_at = CASE WHEN EXCLUDED.is_enabled THEN EXCLUDED.verified_at
-                              ELSE private.church_pesapal_currency_capabilities.verified_at END,
+                              ELSE existing_capability.verified_at END,
            updated_by = EXCLUDED.updated_by,
            change_reason = EXCLUDED.change_reason,
            updated_at = pg_catalog.clock_timestamp();
