@@ -218,6 +218,35 @@ BEGIN
         RAISE EXCEPTION 'FAIL: evidence acceptance response did not keep online checkout disabled.';
     END IF;
 
+    BEGIN
+        PERFORM public.super_admin_set_church_pesapal_currency_capability(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'USD',
+            true,
+            'UNRELATED-REFERENCE',
+            'Attempt to enable without the accepted conversation reference.'
+        );
+        RAISE EXCEPTION 'FAIL: unrelated merchant evidence reference was accepted for checkout enablement.';
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        NULL;
+    END;
+
+    PERFORM public.super_admin_set_church_pesapal_currency_capability(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'USD',
+        true,
+        'PESAPAL-SUPPORT-CASE-UG-2026-1042',
+        'Accepted conversation reference used for audited currency enablement.'
+    );
+
+    PERFORM public.super_admin_set_church_pesapal_currency_capability(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'USD',
+        false,
+        NULL,
+        'Disable test capability after verifying accepted conversation linkage.'
+    );
+
 END;
 $review$;
 
