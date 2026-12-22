@@ -330,6 +330,18 @@ export default async function handler(req, res) {
                 error: 'This ticket order is no longer payable. Contact the receiving church Finance Officer to review its payment status before taking any further action.'
             });
         }
+        if (order.pesapal_submission_started_at && !order.pesapal_redirect_url) {
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                merchant_reference: order.merchant_reference,
+                payment_status: order.payment_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'A Pesapal submission was already started for this order, but its checkout URL was not saved. BelieversMeet will not submit a duplicate charge. Check the existing payment status or contact the church Finance Officer.'
+            });
+        }
+
         const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
         const rawOrderExponent = order.currency_minor_unit_exponent;
         if (!isValidEventTicketCurrencyCode(orderCurrency) || !isValidMinorUnitExponent(rawOrderExponent)) {
@@ -360,23 +372,12 @@ export default async function handler(req, res) {
                 currency: orderCurrency,
                 contact_finance: true,
                 retryable: false,
-                error: 'The receiving church Pesapal merchant has not been verified for this ticket currency. No payment transaction or Pesapal order was submitted. Contact the church Finance Officer.'
+                error: 'The receiving church Pesapal merchant has not been verified for this ticket currency. No new Pesapal submission was made by this request; any existing attempt remains unchanged. Contact the church Finance Officer.'
             });
         }
 
         if (order.pesapal_redirect_url) {
             return res.status(200).json({ success: true, existing_checkout: true, order_id: order.id, merchant_reference: order.merchant_reference, redirect_url: validateRedirectUrl(order.pesapal_redirect_url) });
-        }
-        if (order.pesapal_submission_started_at) {
-            return res.status(409).json({
-                success: false,
-                order_id: order.id,
-                merchant_reference: order.merchant_reference,
-                payment_status: order.payment_status,
-                contact_finance: true,
-                retryable: false,
-                error: 'A Pesapal submission was already started for this order. BelieversMeet will not submit a duplicate charge. Check the existing payment status or contact the church Finance Officer.'
-            });
         }
 
         if (toMinorUnits(order.amount, orderExponent) === null) {
