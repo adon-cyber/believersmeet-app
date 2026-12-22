@@ -347,30 +347,10 @@ export default async function handler(req, res) {
 
         const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
         const rawOrderExponent = order.currency_minor_unit_exponent;
-        if (!/^[A-Z]{3}$/.test(orderCurrency) || !isValidMinorUnitExponent(rawOrderExponent)) {
-            throw new Error('The ticket order is missing a valid currency precision snapshot. Contact the event organiser before attempting payment.');
+        if (!isValidEventTicketCurrencyCode(orderCurrency) || !isValidMinorUnitExponent(rawOrderExponent)) {
+            throw new Error('The ticket order is missing a valid ISO currency or immutable precision snapshot. Contact the event organiser before attempting payment.');
         }
         const orderExponent = Number(rawOrderExponent);
-
-        if (!isEventTicketAccountingCurrencySupported(orderCurrency)) {
-            return res.status(422).json({
-                success: false,
-                order_id: order.id,
-                currency: orderCurrency,
-                error: `Deferred-revenue ticket accounting is not yet enabled for ${orderCurrency}. Current accounting support is UGX and USD only; no Pesapal charge was submitted.`
-            });
-        }
-
-        const providerCurrencies = getPesapalEventSupportedCurrencies(process.env.PESAPAL_EVENT_SUPPORTED_CURRENCIES);
-        if (!providerCurrencies.has(orderCurrency)) {
-            const allowed = [...providerCurrencies].sort().join(', ');
-            return res.status(422).json({
-                success: false,
-                order_id: order.id,
-                currency: orderCurrency,
-                error: `Pesapal checkout is not enabled for ${orderCurrency}. This Preview merchant is configured for ${allowed}. The event price is retained; do not make a separate payment.`
-            });
-        }
         if (toMinorUnits(order.amount, orderExponent) === null) {
             throw new Error('The ticket order amount does not match its saved currency precision. Contact the event organiser before attempting payment.');
         }
@@ -399,6 +379,33 @@ export default async function handler(req, res) {
                 contact_finance: true,
                 retryable: false,
                 error: 'The receiving church deferred-revenue accounting is not ready for this currency and business date. No new Pesapal payment was submitted. Contact the church Finance Officer to confirm the approved exchange rate and ticket-accounting mapping.'
+            });
+        }
+
+        // Each church has its own Pesapal merchant and settlement destination.
+        // A global environment allowlist cannot prove this specific merchant's
+        // currency capability. Check Super Admin's verified record before
+        // authenticating to Pesapal or attaching a payment transaction.
+        const { data: merchantCurrencyEnabled, error: merchantCurrencyError } = await admin.rpc(
+            'is_event_pesapal_currency_enabled',
+            {
+                p_church_id: order.church_id,
+                p_currency_code: orderCurrency
+            }
+        );
+        if (merchantCurrencyError || merchantCurrencyEnabled !== true) {
+            console.warn('[event-ticket-checkout] receiving-church Pesapal currency capability blocked checkout:', {
+                orderSuffix: String(order.id).slice(-8),
+                currency: orderCurrency,
+                lookupFailed: Boolean(merchantCurrencyError)
+            });
+            return res.status(422).json({
+                success: false,
+                order_id: order.id,
+                currency: orderCurrency,
+                contact_finance: true,
+                retryable: false,
+                error: 'The receiving church Pesapal merchant has not been verified for this ticket currency. No payment transaction or Pesapal order was submitted. Contact the church Finance Officer.'
             });
         }
 
