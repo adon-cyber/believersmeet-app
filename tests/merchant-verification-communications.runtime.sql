@@ -25,15 +25,6 @@ BEGIN
         RAISE EXCEPTION 'FAIL: Super Admin request was not saved in awaiting_church state or could not be read through the participant RPC.';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM public.notifications
-        WHERE user_id='20000000-0000-4000-8000-000000000001'
-          AND type='merchant_verification'
-          AND link LIKE '%' || v_thread_id::text || '%'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: Church Admin in-app notification was not created.';
-    END IF;
-
     v_result := public.get_my_merchant_verification_thread(v_thread_id);
     IF v_result->'thread'->>'currency_code' <> 'USD'
        OR pg_catalog.jsonb_array_length(v_result->'messages') <> 1 THEN
@@ -65,7 +56,24 @@ BEGIN
 END;
 $super_admin$;
 
+-- Inspect server-generated notifications outside the browser role; clients receive
+-- these through the existing owner-scoped notification policy / Realtime flow.
 RESET ROLE;
+DO $request_notification$
+DECLARE
+    v_thread_id uuid := pg_catalog.current_setting('test.merchant_verification_thread_id')::uuid;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.notifications
+        WHERE user_id='20000000-0000-4000-8000-000000000001'
+          AND type='merchant_verification'
+          AND link LIKE '%' || v_thread_id::text || '%'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: Church Admin in-app notification was not created.';
+    END IF;
+END;
+$request_notification$;
+
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 
@@ -92,15 +100,6 @@ BEGIN
     v_detail := public.get_my_merchant_verification_thread(v_thread_id);
     IF v_detail->'thread'->>'status' <> 'awaiting_super_admin' THEN
         RAISE EXCEPTION 'FAIL: Church Admin reply did not return the thread to awaiting_super_admin.';
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM public.notifications
-        WHERE user_id='10000000-0000-4000-8000-000000000001'
-          AND type='merchant_verification'
-          AND link LIKE '%' || v_thread_id::text || '%'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: Super Admin in-app notification was not created for the Church Admin reply.';
     END IF;
 
     v_detail := public.get_my_merchant_verification_thread(v_thread_id);
@@ -137,6 +136,21 @@ END;
 $church_admin$;
 
 RESET ROLE;
+DO $reply_notification$
+DECLARE
+    v_thread_id uuid := pg_catalog.current_setting('test.merchant_verification_thread_id')::uuid;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.notifications
+        WHERE user_id='10000000-0000-4000-8000-000000000001'
+          AND type='merchant_verification'
+          AND link LIKE '%' || v_thread_id::text || '%'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: Super Admin in-app notification was not created for the Church Admin reply.';
+    END IF;
+END;
+$reply_notification$;
+
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',true);
 
