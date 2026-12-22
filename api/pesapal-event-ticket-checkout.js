@@ -305,6 +305,34 @@ export default async function handler(req, res) {
         if (orderError || !order) throw new Error('The ticket order could not be reloaded securely.');
         if (order.buyer_user_id !== authData.user.id || order.event_id !== eventId) throw new Error('The ticket order does not belong to this signed-in member and event.');
 
+        // Each church has its own Pesapal merchant and settlement destination.
+        // A global environment allowlist cannot prove this specific merchant's
+        // currency capability. Check Super Admin's verified record before
+        // authenticating to Pesapal or attaching a payment transaction.
+        const { data: merchantCurrencyEnabled, error: merchantCurrencyError } = await admin.rpc(
+            'is_event_pesapal_currency_enabled',
+            {
+                p_church_id: order.church_id,
+                p_currency_code: orderCurrency
+            }
+        );
+        if (merchantCurrencyError || merchantCurrencyEnabled !== true) {
+            console.warn('[event-ticket-checkout] receiving-church Pesapal currency capability blocked checkout:', {
+                orderSuffix: String(order.id).slice(-8),
+                currency: orderCurrency,
+                lookupFailed: Boolean(merchantCurrencyError)
+            });
+            return res.status(422).json({
+                success: false,
+                order_id: order.id,
+                currency: orderCurrency,
+                contact_finance: true,
+                retryable: false,
+                error: 'The receiving church Pesapal merchant has not been verified for this ticket currency. No payment transaction or Pesapal order was submitted. Contact the church Finance Officer.'
+            });
+        }
+
+
         if (order.payment_status === 'COMPLETED' && order.ticket_status === 'ISSUED') {
             return res.status(200).json({ success: true, already_issued: true, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status });
         }
@@ -379,33 +407,6 @@ export default async function handler(req, res) {
                 contact_finance: true,
                 retryable: false,
                 error: 'The receiving church deferred-revenue accounting is not ready for this currency and business date. No new Pesapal payment was submitted. Contact the church Finance Officer to confirm the approved exchange rate and ticket-accounting mapping.'
-            });
-        }
-
-        // Each church has its own Pesapal merchant and settlement destination.
-        // A global environment allowlist cannot prove this specific merchant's
-        // currency capability. Check Super Admin's verified record before
-        // authenticating to Pesapal or attaching a payment transaction.
-        const { data: merchantCurrencyEnabled, error: merchantCurrencyError } = await admin.rpc(
-            'is_event_pesapal_currency_enabled',
-            {
-                p_church_id: order.church_id,
-                p_currency_code: orderCurrency
-            }
-        );
-        if (merchantCurrencyError || merchantCurrencyEnabled !== true) {
-            console.warn('[event-ticket-checkout] receiving-church Pesapal currency capability blocked checkout:', {
-                orderSuffix: String(order.id).slice(-8),
-                currency: orderCurrency,
-                lookupFailed: Boolean(merchantCurrencyError)
-            });
-            return res.status(422).json({
-                success: false,
-                order_id: order.id,
-                currency: orderCurrency,
-                contact_finance: true,
-                retryable: false,
-                error: 'The receiving church Pesapal merchant has not been verified for this ticket currency. No payment transaction or Pesapal order was submitted. Contact the church Finance Officer.'
             });
         }
 
