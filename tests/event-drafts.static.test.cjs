@@ -66,9 +66,9 @@ test('PostgreSQL 17 draft contract covers tenant isolation, incomplete draft sav
 
 test('inline Events page scripts remain syntactically valid', () => {
     const html = read('events.html');
-    const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
     const executable = scripts.filter(match =>
-        !/\\bsrc\\s*=/.test(match[1]) && !/\\btype\\s*=\\s*["']application\\//i.test(match[1])
+        !/\bsrc\s*=/.test(match[1]) && !/\btype\s*=\s*["']application\//i.test(match[1])
     );
     assert.ok(executable.length > 0, 'expected inline Events scripts to validate');
     for (const [index, script] of executable.entries()) {
