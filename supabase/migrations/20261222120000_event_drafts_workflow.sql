@@ -417,11 +417,16 @@ BEGIN
     END IF;
 
     IF NOT (
-        public.is_super_admin()
-        OR (
+        (
             v_existing_church_id IS NOT NULL
             AND v_existing_church_id = v_church_id
             AND public.can_create_event(v_existing_church_id, NULL, v_actor_id, v_profile_id)
+        )
+        OR (
+            v_existing_church_id IS NULL
+            AND v_church_id IS NULL
+            AND v_existing_created_by = v_actor_id
+            AND public.is_super_admin()
         )
     ) THEN
         RAISE EXCEPTION 'You are not authorised to publish this event draft.'
