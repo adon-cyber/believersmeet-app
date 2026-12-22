@@ -557,6 +557,7 @@
     async function selectUser(userId, departmentOverride = null, eventFinanceContext = null) {
         if (!userId || !currentUser || !window.sbClient) return;
         directVoiceRecorder?.cancel();
+        directEditingMessageId = null;
         directAttachmentContext = null;
         const selectionVersion = ++conversationSelectionVersion;
 
