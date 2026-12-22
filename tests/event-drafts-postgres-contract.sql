@@ -120,17 +120,6 @@ BEGIN
         RAISE EXCEPTION 'Publishing a completed draft did not return an event ID';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM public.events
-        WHERE id = v_published_event
-          AND title = 'USD / KES Multicurrency Draft'
-          AND currency_code = 'KES'
-          AND ticket_price = 25.50
-          AND pricing_type = 'paid'
-    ) THEN
-        RAISE EXCEPTION 'Published event did not preserve its saved currency and ticket amount';
-    END IF;
-
     SELECT count(*)::integer INTO v_count
     FROM public.list_my_event_drafts_secure();
     IF v_count <> 0 THEN
@@ -151,6 +140,25 @@ END;
 $test$;
 
 RESET ROLE;
+
+-- Verify the newly published public event as the privileged test owner. The
+-- authenticated API role intentionally has no direct SELECT grant on events.
+DO $published_audit$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT count(*)::integer INTO v_count
+    FROM public.events
+    WHERE title = 'USD / KES Multicurrency Draft'
+      AND currency_code = 'KES'
+      AND ticket_price = 25.50
+      AND pricing_type = 'paid';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Published event did not preserve its saved currency and ticket amount; matching rows: %', v_count;
+    END IF;
+END;
+$published_audit$;
 
 DO $test$
 BEGIN
