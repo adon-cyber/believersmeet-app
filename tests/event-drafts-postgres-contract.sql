@@ -58,6 +58,11 @@ BEGIN
     -- Even platform Super Admin status must not move a church-owned draft
     -- into the current administrator's different church context.
     PERFORM pg_catalog.set_config('app.test_super_admin','true',false);
+    SELECT count(*)::integer INTO v_count
+    FROM public.list_my_event_drafts_secure();
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Super Admin listing must remain scoped to the active church context; got %', v_count;
+    END IF;
     BEGIN
         PERFORM public.save_event_draft_secure(
             v_user_two_draft,
@@ -101,6 +106,14 @@ BEGIN
             'unexpected_server_flag',true
         )
     );
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.list_my_event_drafts_secure()
+        WHERE payload ? 'unexpected_server_flag'
+    ) THEN
+        RAISE EXCEPTION 'Unapproved client JSON key was persisted in a draft';
+    END IF;
 
     v_published_event := public.publish_event_draft_secure(v_user_one_draft);
     IF v_published_event IS NULL THEN
