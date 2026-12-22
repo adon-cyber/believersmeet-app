@@ -7,6 +7,7 @@ on:
     paths:
       - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
       - "tests/role-access-ministry-operations.*"
+      - "vercel.json"
       - ".github/workflows/role-access-ministry-operations-postgres.yml"
   pull_request:
     branches:
