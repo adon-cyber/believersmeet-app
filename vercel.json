@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": ".",
-  "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in preview:work/pesapal-only-gateway-foundation-20261220|preview:work/events-native-multicurrency-final-20261222|preview:work/merchant-verification-comms-20261222|preview:work/platform-ux-workflow-upgrade-20261222|preview:work/role-access-ministry-operations-20261222|preview:work/platform-improvements-integration-20261222) exit 1 ;; *:work/*) exit 0 ;; *) exit 1 ;; esac"
+  "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in preview:work/*20261222|preview:work/pesapal-only-*) exit 1;; *:work/*) exit 0;; *) exit 1;; esac"
 }
