@@ -6,6 +6,7 @@ DECLARE
     v_qual text;
     v_check text;
     v_sql text;
+    v_targeted integer := 0;
     v_changed integer := 0;
 BEGIN
     FOR r IN
@@ -35,6 +36,8 @@ BEGIN
             ('volunteer_signups', 'volunteer_signups_own_insert')
           )
     LOOP
+        v_targeted := v_targeted + 1;
+
         v_qual := CASE
             WHEN r.qual IS NULL THEN NULL
             ELSE regexp_replace(r.qual, 'auth\.(uid|jwt)\(\)', '(select auth.\1())', 'gi')
@@ -57,9 +60,13 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF v_changed <> 20 THEN
-        RAISE EXCEPTION 'Expected to optimize 20 targeted RLS policies; changed %.', v_changed;
+    IF v_targeted <> 20 THEN
+        RAISE EXCEPTION 'Expected to find all 20 targeted RLS policies; found %.', v_targeted;
     END IF;
+
+    -- Some policies are already initplan-optimised in the canonical baseline.
+    -- Only policies that still contain direct auth.uid()/auth.jwt() calls are
+    -- altered; requiring 20 changes made this migration non-idempotent.
 END;
 $release_readiness_policy_tuning$;
 
