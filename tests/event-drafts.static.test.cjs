@@ -95,3 +95,10 @@ test('replacing an event draft banner cleans up the previous private draft objec
     assert.match(html, /previousDraftImagePath && previousDraftImagePath !== currentEventDraftImagePath/);
     assert.match(html, /replaced draft banner could not be removed/);
 });
+
+test('Vercel Preview allowlist includes only the dedicated event draft feature branch', () => {
+    const config = read('vercel.json');
+    assert.match(config, /preview:work\/events-save-draft-workflow-20261222/);
+    assert.match(config, /preview:work\/events-native-multicurrency-final-20261222/);
+    assert.match(config, /\*:\s*work\/\*\) exit 0/);
+});
