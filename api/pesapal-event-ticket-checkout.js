@@ -305,6 +305,38 @@ export default async function handler(req, res) {
         if (orderError || !order) throw new Error('The ticket order could not be reloaded securely.');
         if (order.buyer_user_id !== authData.user.id || order.event_id !== eventId) throw new Error('The ticket order does not belong to this signed-in member and event.');
 
+        if (order.payment_status === 'COMPLETED' && order.ticket_status === 'ISSUED') {
+            return res.status(200).json({ success: true, already_issued: true, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status });
+        }
+        if (order.payment_status === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'Your payment is already confirmed, but ticket issuance is awaiting church finance/accounting review. Do not pay again. Contact the receiving church Finance Officer.'
+            });
+        }
+        if (order.payment_status !== 'PENDING') {
+            return res.status(409).json({
+                success: false,
+                order_id: order.id,
+                payment_status: order.payment_status,
+                ticket_status: order.ticket_status,
+                contact_finance: true,
+                retryable: false,
+                error: 'This ticket order is no longer payable. Contact the receiving church Finance Officer to review its payment status before taking any further action.'
+            });
+        }
+        const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
+        const rawOrderExponent = order.currency_minor_unit_exponent;
+        if (!isValidEventTicketCurrencyCode(orderCurrency) || !isValidMinorUnitExponent(rawOrderExponent)) {
+            throw new Error('The ticket order is missing a valid ISO currency or immutable precision snapshot. Contact the event organiser before attempting payment.');
+        }
+        const orderExponent = Number(rawOrderExponent);
+
         // Each church has its own Pesapal merchant and settlement destination.
         // A global environment allowlist cannot prove this specific merchant's
         // currency capability. Check Super Admin's verified record before
@@ -332,32 +364,6 @@ export default async function handler(req, res) {
             });
         }
 
-
-        if (order.payment_status === 'COMPLETED' && order.ticket_status === 'ISSUED') {
-            return res.status(200).json({ success: true, already_issued: true, order_id: order.id, payment_status: order.payment_status, ticket_status: order.ticket_status });
-        }
-        if (order.payment_status === 'COMPLETED') {
-            return res.status(409).json({
-                success: false,
-                order_id: order.id,
-                payment_status: order.payment_status,
-                ticket_status: order.ticket_status,
-                contact_finance: true,
-                retryable: false,
-                error: 'Your payment is already confirmed, but ticket issuance is awaiting church finance/accounting review. Do not pay again. Contact the receiving church Finance Officer.'
-            });
-        }
-        if (order.payment_status !== 'PENDING') {
-            return res.status(409).json({
-                success: false,
-                order_id: order.id,
-                payment_status: order.payment_status,
-                ticket_status: order.ticket_status,
-                contact_finance: true,
-                retryable: false,
-                error: 'This ticket order is no longer payable. Contact the receiving church Finance Officer to review its payment status before taking any further action.'
-            });
-        }
         if (order.pesapal_redirect_url) {
             return res.status(200).json({ success: true, existing_checkout: true, order_id: order.id, merchant_reference: order.merchant_reference, redirect_url: validateRedirectUrl(order.pesapal_redirect_url) });
         }
@@ -373,12 +379,6 @@ export default async function handler(req, res) {
             });
         }
 
-        const orderCurrency = String(order.currency_code || '').trim().toUpperCase();
-        const rawOrderExponent = order.currency_minor_unit_exponent;
-        if (!isValidEventTicketCurrencyCode(orderCurrency) || !isValidMinorUnitExponent(rawOrderExponent)) {
-            throw new Error('The ticket order is missing a valid ISO currency or immutable precision snapshot. Contact the event organiser before attempting payment.');
-        }
-        const orderExponent = Number(rawOrderExponent);
         if (toMinorUnits(order.amount, orderExponent) === null) {
             throw new Error('The ticket order amount does not match its saved currency precision. Contact the event organiser before attempting payment.');
         }
