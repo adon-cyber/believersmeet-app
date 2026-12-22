@@ -210,7 +210,6 @@ WITH CHECK (
     AND sender_id = (SELECT auth.uid())
     AND receiver_id IS NULL
     AND recipient_id IS NULL
-    AND reply_to_message_id IS NULL
     AND NULLIF(pg_catalog.btrim(content), '') IS NOT NULL
     AND private.can_access_group_chat(group_id)
 );
