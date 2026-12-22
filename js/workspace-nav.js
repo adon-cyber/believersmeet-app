@@ -301,6 +301,39 @@
         document.body.appendChild(script);
     }
 
+    function ensureWorkspaceAppearance() {
+        const assets = [
+            {
+                marker: 'data-bm-theme-script',
+                src: 'js/theme.js?v=20261222-theme-v1',
+                globalName: 'BelieversMeetTheme'
+            },
+            {
+                marker: 'data-bm-seasonal-script',
+                src: 'js/seasonal-ambiance.js?v=20261222-seasons-v1',
+                globalName: 'BelieversMeetSeasonalAmbiance'
+            }
+        ];
+
+        assets.forEach(asset => {
+            if (window[asset.globalName]) {
+                window[asset.globalName].mount(root);
+                return;
+            }
+            let script = document.querySelector('script[' + asset.marker + ']');
+            if (!script) {
+                script = document.createElement('script');
+                script.src = asset.src;
+                script.async = true;
+                script.setAttribute(asset.marker, 'true');
+                script.addEventListener('load', () => window[asset.globalName]?.mount(root), { once: true });
+                document.head.appendChild(script);
+            } else {
+                script.addEventListener('load', () => window[asset.globalName]?.mount(root), { once: true });
+            }
+        });
+    }
+
     function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const file = currentFile();
         const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
@@ -327,6 +360,10 @@
                 <div class="bm-workspace-topbar-actions flex items-center">
                     <!-- Existing notifications.js inserts its bell before this hidden anchor. -->
                     <button type="button" class="bm-workspace-notification-anchor" title="Log out" aria-label="Log out" tabindex="-1" hidden></button>
+                    <button type="button" id="bm-theme-toggle" data-bm-theme-toggle class="bm-workspace-icon-button" aria-label="Switch theme" title="Switch theme" aria-pressed="false">
+                        <i class="fas fa-moon" data-bm-theme-icon aria-hidden="true"></i>
+                        <span class="sr-only" data-bm-theme-label>Switch theme</span>
+                    </button>
                     <a href="profile.html" id="bm-workspace-profile-link" class="bm-workspace-avatar-link" aria-label="Open profile" title="${escapeHtml(displayName)}">
                         ${avatar ? `<img id="bm-workspace-user-avatar" src="${escapeHtml(avatar)}" alt="" referrerpolicy="no-referrer">` : `<span id="bm-workspace-user-initial">${escapeHtml(initial)}</span>`}
                     </a>
@@ -363,6 +400,7 @@
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        ensureWorkspaceAppearance();
         ensureWorkspaceNotifications();
 
         // The branding loader may have run before the asynchronous shell rendered.
