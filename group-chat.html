@@ -104,6 +104,7 @@
                 </div>
                 <div id="group-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div id="group-voice-preview" class="hidden" aria-label="Group voice message preview"></div>
                 <div id="group-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
                     <button id="group-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
@@ -233,7 +234,7 @@
             if (rosterAccessError || !Array.isArray(groupRoster)) {
                 document.getElementById('group-name').textContent = groupData.name || 'Group Chat';
                 document.getElementById('messages-list').innerHTML =
-                    '<div class="text-center text-amber-600 py-8">You need approved membership or group-management permission to access this chat.</div>';
+                    '<div class="text-center text-amber-600 py-8">You need approved membership, appointed group-leader access or group-management permission to access this chat.</div>';
                 return;
             }
 
@@ -299,7 +300,7 @@
             try {
                 let query = window.sbClient
                     .from('messages')
-                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id')
+                    .select('id, group_id, sender_id, content, created_at, edited_at, reply_to_message_id')
                     .eq('group_id', groupId)
                     .order('created_at', { ascending: false })
                     .order('id', { ascending: false })
@@ -511,9 +512,13 @@
                                 ${contentHtml}
                             </div>
                             <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
+                                ${msg.edited_at ? '<span class="bm-chat-message-edited" title="This message was edited">Edited</span>' : ''}
                                 <button type="button" onclick="setGroupReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to ${escapeHTML(senderName)}'s message">
                                     <i class="fas fa-reply" aria-hidden="true"></i> Reply
                                 </button>
+                                ${isMe && !window.BelieversMeetChatMedia?.parseVoiceContent?.(msg.content) && !window.BelieversMeetChatMedia?.parseAttachmentContent?.(msg.content)
+                                    ? `<button type="button" onclick="editGroupMessage('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Edit your message"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>`
+                                    : ''}
                             </div>
                         </div>
                         ${isMe ? avatar : ''}
@@ -552,6 +557,37 @@
             await fetchGroupMessages({ initial: false });
             loadingOlderGroupMessages = false;
             if (button) button.disabled = false;
+        }
+
+        async function editGroupMessage(messageId) {
+            const message = loadedGroupMessages.get(messageId);
+            const helper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+            if (!message || message.sender_id !== currentUser?.id ||
+                helper?.parseVoiceContent?.(message.content) ||
+                helper?.parseAttachmentContent?.(message.content)) {
+                if (typeof window.showToast === 'function') window.showToast('Only your own plain-text group messages can be edited.', 'error');
+                return;
+            }
+            const edited = window.prompt('Edit your group message. You can edit it after delivery; voice messages and attachments cannot be changed.', message.content || '');
+            if (edited === null) return;
+            const clean = edited.trim();
+            if (!clean || clean.length > 5000) {
+                if (typeof window.showToast === 'function') window.showToast('Enter a message between 1 and 5,000 characters.', 'error');
+                return;
+            }
+            if (clean === message.content) return;
+            try {
+                const { error } = await window.sbClient.rpc('edit_my_message', {
+                    p_message_id: messageId,
+                    p_new_content: clean
+                });
+                if (error) throw error;
+                await fetchGroupMessages();
+                if (typeof window.showToast === 'function') window.showToast('Group message updated.', 'success');
+            } catch (error) {
+                console.error('Could not edit group message:', error);
+                if (typeof window.showToast === 'function') window.showToast(error?.message || 'Your group message could not be edited.', 'error');
+            }
         }
 
         async function sendGroupMessage(e) {
@@ -651,6 +687,7 @@
                 button,
                 status: document.getElementById('group-voice-status'),
                 cancelButton: document.getElementById('group-voice-cancel'),
+                previewElement: document.getElementById('group-voice-preview'),
                 maxDuration: 120,
                 canRecord: () => Boolean(currentUser && groupData && groupChatReady && groupIdentityReady && window.sbClient),
                 getContext: () => currentUser && groupData ? ({
@@ -819,8 +856,11 @@
             groupMessagesChannel = window.sbClient
                 .channel(`group-${groupId}`)
                 .on('postgres_changes', {
-                    event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
-                }, payload => { void appendMessageToUI(payload.new); })
+                    event: '*', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
+                }, payload => {
+                    if (payload.eventType === 'UPDATE') void fetchGroupMessages();
+                    else if (payload.eventType === 'INSERT') void appendMessageToUI(payload.new);
+                })
                 .on('postgres_changes', {
                     event: '*', schema: 'public', table: 'group_video_call_sessions', filter: `group_id=eq.${groupId}`
                 }, () => { void loadActiveGroupCall(); })

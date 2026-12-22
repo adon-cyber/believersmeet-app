@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   platform-ux-workflow:
-    if: github.event.pull_request.head.ref == 'work/platform-ux-workflow-upgrade-20261222'
+    if: github.event.pull_request.head.ref == 'work/platform-ux-workflow-upgrade-20261222' || github.event.pull_request.head.ref == 'work/platform-improvements-integration-20261222'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:

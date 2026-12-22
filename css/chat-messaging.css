@@ -690,3 +690,33 @@ body.bm-chat-page .bm-workspace-page-heading {
         margin-left: 2rem;
     }
 }
+
+/* Long-lived own-message editing and edited metadata. */
+.bm-chat-message-edited {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    margin-left: .35rem;
+    color: #42678f;
+    font-size: .62rem;
+    font-weight: 800;
+    letter-spacing: .035em;
+}
+.bm-chat-message-edited::before {
+    content: "";
+    display: inline-block;
+    width: .28rem;
+    height: .28rem;
+    border-radius: 999px;
+    background: #3b82f6;
+}
+.bm-chat-reply-button {
+    border-radius: .55rem;
+    padding: .25rem .4rem;
+    color: #24558a;
+    transition: background-color .15s ease, color .15s ease;
+}
+.bm-chat-reply-button:hover {
+    background: #eaf3ff;
+    color: #1d4ed8;
+}

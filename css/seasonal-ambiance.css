@@ -1,0 +1,85 @@
+/* Subtle, calendar-aware seasonal atmosphere; no large images or forced animation. */
+.bm-seasonal-banner {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .7rem 1rem;
+    border-bottom: 1px solid #d5e2f3;
+    color: #173b68;
+    background: linear-gradient(90deg, #eff6ff, #ffffff 52%, #eef5ff);
+}
+.bm-seasonal-banner-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    border-radius: .75rem;
+    color: #1d4ed8;
+    background: #dbeafe;
+}
+.bm-seasonal-banner-copy { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.bm-seasonal-banner-copy strong { font-size: .72rem; font-weight: 850; letter-spacing: .05em; }
+.bm-seasonal-banner-copy span { font-size: .72rem; line-height: 1.4; }
+.bm-seasonal-banner[data-season="christmas"] {
+    color: #173c36;
+    border-color: #d4e8d6;
+    background: linear-gradient(90deg, #f0faf2, #fffdf6 52%, #f2f8ff);
+}
+.bm-seasonal-banner[data-season="christmas"] .bm-seasonal-banner-icon {
+    color: #9a6b13;
+    background: #fff1c8;
+}
+.bm-seasonal-banner[data-season="new-year"] {
+    color: #29245e;
+    border-color: #ddd8ff;
+    background: linear-gradient(90deg, #f3f2ff, #fffdf6 50%, #eef7ff);
+}
+.bm-seasonal-banner[data-season="new-year"] .bm-seasonal-banner-icon {
+    color: #8a5b0a;
+    background: #fff1c8;
+}
+.bm-seasonal-banner[data-season="easter"] {
+    color: #563b79;
+    border-color: #e5d8f3;
+    background: linear-gradient(90deg, #f7f0ff, #fff 52%, #fff7f0);
+}
+.bm-seasonal-banner[data-season="easter"] .bm-seasonal-banner-icon,
+.bm-seasonal-banner[data-season="pentecost"] .bm-seasonal-banner-icon {
+    color: #6d28d9;
+    background: #ede9fe;
+}
+.bm-seasonal-banner[data-season="lent"] {
+    color: #45396b;
+    border-color: #dfd8ef;
+    background: linear-gradient(90deg, #f6f3ff, #fff 60%, #f4f7ff);
+}
+html[data-bm-theme="dark"] .bm-seasonal-banner {
+    color: #d9eaff;
+    background: linear-gradient(90deg, #17365b, #122b4b 58%, #1d3154);
+    border-color: #365a86;
+}
+html[data-bm-theme="dark"] .bm-seasonal-banner-icon {
+    color: #c7dcff;
+    background: #294b73;
+}
+html[data-bm-theme="dark"] .bm-seasonal-banner[data-season="christmas"] {
+    color: #e0f5e7;
+    background: linear-gradient(90deg, #143b37, #18374b 58%, #25405a);
+    border-color: #366b5a;
+}
+html[data-bm-theme="dark"] .bm-seasonal-banner[data-season="new-year"] {
+    color: #ece8ff;
+    background: linear-gradient(90deg, #29265c, #1c3252 58%, #163e5b);
+    border-color: #504a8d;
+}
+html[data-bm-theme="dark"] .bm-seasonal-banner[data-season="easter"],
+html[data-bm-theme="dark"] .bm-seasonal-banner[data-season="lent"],
+html[data-bm-theme="dark"] .bm-seasonal-banner[data-season="pentecost"] {
+    color: #f0e7ff;
+    background: linear-gradient(90deg, #34244f, #1e3152 58%, #163b56);
+    border-color: #584b79;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bm-seasonal-banner { animation: none !important; transition: none !important; }
+}

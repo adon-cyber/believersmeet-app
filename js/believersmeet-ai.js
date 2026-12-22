@@ -191,17 +191,136 @@
         status.textContent = 'Showing the closest reviewed help entry. Check its source page for the latest on-screen instructions.';
     }
 
+
+    const conversationHistory = [];
+    let requestBusy = false;
+
+    function setQuestionBusy(busy) {
+        requestBusy = busy;
+        const submit = form.querySelector('button[type="submit"]');
+        if (submit) {
+            submit.disabled = busy;
+            submit.innerHTML = busy
+                ? '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Thinking…'
+                : '<i class="fas fa-paper-plane" aria-hidden="true"></i> Ask';
+        }
+    }
+
+    function addChatBubble(role, text) {
+        const wrapper = document.createElement('article');
+        wrapper.className = role === 'user'
+            ? 'ml-auto max-w-[92%] rounded-2xl rounded-br-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950'
+            : 'mr-auto max-w-[96%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-4 text-sm text-slate-800 shadow-sm';
+
+        const label = document.createElement('p');
+        label.className = 'mb-2 text-[10px] font-extrabold uppercase tracking-wider ' +
+            (role === 'user' ? 'text-blue-700' : 'text-indigo-700');
+        label.textContent = role === 'user' ? 'You' : 'BelieversMeet AI';
+        wrapper.appendChild(label);
+
+        String(text || '').split(/\n{2,}/).filter(Boolean).forEach(paragraph => {
+            const node = document.createElement('p');
+            node.className = 'mt-2 first:mt-0 whitespace-pre-wrap break-words leading-7';
+            node.textContent = paragraph;
+            wrapper.appendChild(node);
+        });
+        output.appendChild(wrapper);
+        return wrapper;
+    }
+
+    function renderConversation() {
+        output.replaceChildren();
+        conversationHistory.forEach(item => addChatBubble(item.role, item.content));
+        output.scrollTop = output.scrollHeight;
+    }
+
+    async function getAccessToken() {
+        const client = window.sbClient || window.supabaseClient;
+        if (!client?.auth) throw new Error('Your sign-in session could not be found.');
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        const token = data?.session?.access_token;
+        if (!token) throw new Error('Please sign in again to use BelieversMeet AI.');
+        return token;
+    }
+
+    async function askWithAI(question) {
+        const cleanQuestion = String(question || '').trim();
+        if (!cleanQuestion || requestBusy) return;
+        if (cleanQuestion.length > 1600) {
+            status.textContent = 'Please keep your question under 1,600 characters.';
+            return;
+        }
+
+        setQuestionBusy(true);
+        conversationHistory.push({ role: 'user', content: cleanQuestion });
+        addChatBubble('user', cleanQuestion);
+        const loading = document.createElement('div');
+        loading.className = 'mr-auto max-w-[90%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500';
+        loading.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>BelieversMeet AI is preparing an answer…';
+        output.appendChild(loading);
+        status.textContent = 'Checking the reviewed product guidance and preparing an answer. Your private church records are not accessed.';
+        try {
+            const token = await getAccessToken();
+            const history = conversationHistory.slice(0, -1).slice(-8).map(item => ({
+                role: item.role,
+                content: item.content
+            }));
+            const response = await fetch('/api/believersmeet-ai', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: 'Bearer ' + token
+                },
+                body: JSON.stringify({
+                    question: cleanQuestion,
+                    history
+                })
+            });
+            const payload = await response.json().catch(() => ({}));
+            loading.remove();
+
+            if (!response.ok) {
+                throw new Error(payload?.error || 'BelieversMeet AI is temporarily unavailable.');
+            }
+            const answer = String(payload.answer || '').trim();
+            if (!answer) throw new Error('BelieversMeet AI returned an empty answer.');
+            conversationHistory.push({ role: 'assistant', content: answer });
+            renderConversation();
+            const remaining = Number.isFinite(Number(payload.remaining)) ? Number(payload.remaining) : null;
+            status.textContent = remaining === null
+                ? 'Answer generated from BelieversMeet product guidance. Your conversation remains in this browser session only.'
+                : 'Answer generated. ' + remaining + ' AI question' + (remaining === 1 ? '' : 's') + ' remaining in today’s allowance. Your conversation is not saved by the app.';
+        } catch (error) {
+            loading.remove();
+            conversationHistory.pop();
+            const reason = error?.message || 'The AI endpoint could not be reached.';
+            status.textContent = reason + ' Showing the closest reviewed Help entry as a fallback.';
+            ask(cleanQuestion);
+        } finally {
+            setQuestionBusy(false);
+        }
+    }
+
+    const clearConversation = document.getElementById('bm-ai-clear');
+    clearConversation?.addEventListener('click', () => {
+        if (requestBusy) return;
+        conversationHistory.length = 0;
+        showEmpty('Conversation cleared.', 'Ask a new BelieversMeet question whenever you are ready.');
+        status.textContent = 'This conversation was held in this browser session only and has been cleared.';
+    });
+
     form.addEventListener('submit', event => {
         event.preventDefault();
-        ask(input.value);
+        askWithAI(input.value);
     });
     suggestions.addEventListener('click', event => {
         const button = event.target.closest('[data-bm-ai-example]');
         if (!button) return;
         const question = button.dataset.bmAiExample || '';
         input.value = question;
-        ask(question);
+        askWithAI(question);
     });
     showEmpty('What would you like help with?', 'Ask about finding a church, joining, giving, payments, events, attendance, groups, chat, sermons or Accounting.');
-    status.textContent = 'Your question is searched locally against reviewed help content. It is not sent to an AI provider.';
+    status.textContent = 'Ask about BelieversMeet navigation and workflows. The AI does not access your private church records.';
 })();

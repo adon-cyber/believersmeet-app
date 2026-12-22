@@ -206,6 +206,7 @@
             <div class="bm-chat-composer">
                 <div id="direct-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="direct-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div id="direct-voice-preview" class="hidden" aria-label="Voice message preview"></div>
                 <div id="direct-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
                     <button id="direct-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
@@ -963,6 +964,16 @@
                 const replyName = msg.reply_to_message.sender_id === currentUser.id ? 'You' : (targetUser?.full_name || 'Member');
                 replyHtml = `<div class="bm-chat-inline-reply"><strong>${escapeHTML(replyName)}</strong><span>${escapeHTML(getDirectReplySummary(msg.reply_to_message.content))}</span></div>`;
             }
+            const mediaHelper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+            const isSpecialPayload = Boolean(
+                mediaHelper?.parseVoiceContent?.(msg.content) ||
+                mediaHelper?.parseAttachmentContent?.(msg.content)
+            );
+            const canEdit = isMe && activeDepartment === 'general' &&
+                (msg.department || 'general') === 'general' && !isSpecialPayload;
+            const editedLabel = msg.edited_at
+                ? '<span class="bm-chat-message-edited" title="This message was edited">Edited</span>'
+                : '';
             return `
                 <div class="bm-chat-message flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}" data-own-message="${isMe ? 'true' : 'false'}">
                     <div class="bm-chat-message-bubble ${isMe ? 'bm-chat-message-bubble--own' : 'bm-chat-message-bubble--other'} max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words">
@@ -971,9 +982,11 @@
                     </div>
                     <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
                         <span class="bm-chat-message-time">${escapeHTML(timeStr)}</span>
+                        ${editedLabel}
                         <button type="button" onclick="setDirectReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to this message">
                             <i class="fas fa-reply" aria-hidden="true"></i> Reply
                         </button>
+                        ${canEdit ? `<button type="button" onclick="editDirectMessage('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Edit your message"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>` : ''}
                     </div>
                 </div>
             `;
@@ -982,6 +995,37 @@
         container.innerHTML = rendered.join('');
         container.scrollTop = container.scrollHeight;
     }
+    async function editDirectMessage(messageId) {
+        const message = directMessagesById.get(messageId);
+        const mediaHelper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+        if (!message || message.sender_id !== currentUser?.id || activeDepartment !== 'general' ||
+            (message.department || 'general') !== 'general' ||
+            mediaHelper?.parseVoiceContent?.(message.content) ||
+            mediaHelper?.parseAttachmentContent?.(message.content)) {
+            alert('Only your own plain-text general messages can be edited.');
+            return;
+        }
+        const edited = window.prompt('Edit your message. You can edit it after delivery; voice messages and attachments cannot be changed.', message.content || '');
+        if (edited === null) return;
+        const clean = edited.trim();
+        if (!clean || clean.length > 5000) {
+            alert('Enter a message between 1 and 5,000 characters.');
+            return;
+        }
+        if (clean === message.content) return;
+        try {
+            const { error } = await window.sbClient.rpc('edit_my_message', {
+                p_message_id: messageId,
+                p_new_content: clean
+            });
+            if (error) throw error;
+            await fetchMessages();
+        } catch (error) {
+            console.error('Could not edit direct message:', error);
+            alert(error?.message || 'Your message could not be edited.');
+        }
+    }
+
     async function sendMessage(e) {
         e.preventDefault();
 
@@ -1068,6 +1112,7 @@
             button,
             status: document.getElementById('direct-voice-status'),
             cancelButton: document.getElementById('direct-voice-cancel'),
+            previewElement: document.getElementById('direct-voice-preview'),
             maxDuration: 120,
             canRecord: () => Boolean(currentUser && targetUser && window.sbClient),
             getContext: () => targetUser ? ({
@@ -1201,7 +1246,7 @@
         activeChannel = window.sbClient
             .channel(`chat-direct-${subscribedCurrentUserId}-${subscribedUserId}`)
             .on('postgres_changes', {
-                event: 'INSERT',
+                event: '*',
                 schema: 'public',
                 table: 'messages'
             }, payload => {
