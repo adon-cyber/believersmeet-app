@@ -87,10 +87,10 @@ test('Church Dashboard navigation and direct access are restricted to Church Adm
     const dashboard = read('church-dashboard.html');
     assert.match(nav, /const canSeeChurchDashboard = active && \['church_admin', 'admin'\]\.includes\(role\)/);
     assert.match(nav, /canSeeChurchDashboard \? \[\{ href: 'church-dashboard\.html'/);
-    assert.match(dashboard, /rpc\('is_super_admin'\)/);
     assert.match(dashboard, /const isChurchAdmin = \['admin', 'church_admin'\]\.includes\(normalizedRole\)/);
-    assert.match(dashboard, /if \(!isChurchAdmin && !isSuperAdmin\)/);
-    assert.match(dashboard, /if \(isSuperAdmin && !overrideChurchId\)/);
+    assert.match(dashboard, /if \(!isChurchAdmin\)/);
+    assert.match(dashboard, /userChurchId = profile\.church_id/);
+    assert.doesNotMatch(dashboard, /overrideChurchId|isPlatformSuperAdmin|rpc\('is_super_admin'\)/);
 });
 
 test('visitor assignment verification is local to the assignment and does not change global profile verification', () => {
