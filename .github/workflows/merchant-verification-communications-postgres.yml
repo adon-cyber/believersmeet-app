@@ -1,0 +1,44 @@
+name: Merchant verification communications PostgreSQL 17 contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*merchant_verification_communications.sql"
+      - "tests/merchant-verification-communications.*.sql"
+      - ".github/workflows/merchant-verification-communications-postgres.yml"
+  push:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+    paths:
+      - "supabase/migrations/*merchant_verification_communications.sql"
+      - "tests/merchant-verification-communications.*.sql"
+      - ".github/workflows/merchant-verification-communications-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  merchant-verification-communications-postgres-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Apply disposable fixture, migration and runtime contract
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.setup.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222130000_merchant_verification_communications.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.runtime.sql
