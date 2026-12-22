@@ -161,6 +161,12 @@ test('Accounting uses the blue/white visibility stylesheet and preserves white b
     assert.match(css, /html\[data-bm-theme="dark"\]/);
 });
 
+test('the UX branch is allowed to receive a Vercel Preview deployment when the build service is available', () => {
+    const vercel = read('vercel.json');
+    assert.match(vercel, /preview:work\/platform-ux-workflow-upgrade-20261222/);
+    assert.match(vercel, /\*:work\/\*\) exit 0/);
+});
+
 test('BelieversMeet AI uses an authenticated server endpoint, private key and daily quota', () => {
     const api = read('api/believersmeet-ai.js');
     const page = read('believersmeet-ai.html');
