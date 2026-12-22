@@ -28,6 +28,7 @@ on:
       - "css/accounting-visibility-vibrant.css"
       - "css/chat-messaging.css"
       - "css/voice-messages.css"
+      - "vercel.json"
       - ".github/workflows/platform-ux-workflow-postgres.yml"
 
 permissions:
