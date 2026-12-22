@@ -65,9 +65,9 @@ BEGIN
     END IF;
 
     INSERT INTO public.events (
-        church_id,title,event_date,pricing_type,ticket_price,currency_code
+        id,church_id,title,event_date,pricing_type,ticket_price,currency_code
     ) VALUES (
-        v_church_id,p_title,p_event_date,p_pricing_type,p_ticket_price,p_currency_code
+        gen_random_uuid(),v_church_id,p_title,p_event_date,p_pricing_type,p_ticket_price,p_currency_code
     )
     RETURNING id INTO v_event_id;
 
