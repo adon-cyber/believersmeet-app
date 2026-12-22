@@ -50,8 +50,18 @@
         return null;
     }
 
+    function ensureStylesheet() {
+        if (document.getElementById('bm-seasonal-ambiance-css')) return;
+        const link = document.createElement('link');
+        link.id = 'bm-seasonal-ambiance-css';
+        link.rel = 'stylesheet';
+        link.href = 'css/seasonal-ambiance.css?v=20261222-seasons-v1';
+        document.head.appendChild(link);
+    }
+
     function mount(root = document) {
         if (!root?.querySelector) return;
+        ensureStylesheet();
         const header = root.querySelector('.bm-workspace-topbar');
         if (!header || root.querySelector('.bm-seasonal-banner')) return;
         const season = resolveSeason();
