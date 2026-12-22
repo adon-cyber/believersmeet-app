@@ -200,7 +200,7 @@
 <script src="js/workspace-nav.js?v=20261218-subscription-link-v1"></script>
 
     <!-- Main Content -->
-    <main class="bm-church-dashboard max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+    <main id="church-dashboard-main" hidden class="bm-church-dashboard max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
         <section class="bm-page-hero bm-page-hero--admin mb-8" aria-labelledby="church-dashboard-title">
             <div class="bm-page-hero__icon" aria-hidden="true"><i class="fas fa-church"></i></div>
             <div class="bm-page-hero__content">
@@ -466,48 +466,25 @@
             }
 
             const normalizedRole = String(profile.role || '').trim().toLowerCase();
-            const isSuperAdminRole = ['super_admin', 'super-admin'].includes(normalizedRole);
+            const isChurchAdmin = ['admin', 'church_admin'].includes(normalizedRole);
 
-            if (!['admin', 'church_admin', 'super_admin', 'super-admin'].includes(normalizedRole)) {
-                alert("Access Denied: Church Admin role required.");
+            if (!isChurchAdmin || profile.status !== 'active' || profile.is_blocked === true) {
+                alert("Access Denied: this workspace is reserved for an active Church Admin.");
                 window.location.replace('feed.html');
                 return;
             }
 
             currentUserProfile = profile;
-
-            // --- DUAL ACCESS LOGIC ---
-            const urlParams = new URLSearchParams(window.location.search);
-            const overrideChurchId = urlParams.get('church_id');
-
-            if (overrideChurchId && isSuperAdminRole) {
-                userChurchId = overrideChurchId;
-                
-                // Inject Super Admin Banner
-                const mainContainer = document.querySelector('main');
-                if (mainContainer) {
-                    const bannerHTML = `
-                        <div class="bg-blue-900 border-l-4 border-blue-500 p-4 mb-6 rounded shadow-md flex justify-between items-center">
-                            <p class="text-blue-100 text-sm font-medium">
-                                <span class="mr-2">🛡️</span> Viewing Church Dashboard as Super Admin
-                            </p>
-                            <a href="admin.html" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded transition font-medium">
-                                &larr; Back to Super Admin Panel
-                            </a>
-                        </div>
-                    `;
-                    mainContainer.insertAdjacentHTML('afterbegin', bannerHTML);
-                }
-            } else {
-                // Fallback for regular Church Admins
-                userChurchId = profile.church_id;
-            }
-            // -------------------------
+            userChurchId = profile.church_id;
 
             if (!userChurchId) {
-                alert("No church assigned to this account/view.");
+                alert("No church is assigned to this Church Admin account.");
+                window.location.replace('feed.html');
                 return;
             }
+
+            // Reveal the dashboard only after the signed-in profile and role have been checked.
+            document.getElementById('church-dashboard-main')?.removeAttribute('hidden');
 
             // Load Church info/location if exists
             loadChurchDetails().catch(error => {
