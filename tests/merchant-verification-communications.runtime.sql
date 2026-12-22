@@ -18,11 +18,11 @@ BEGIN
         'Please share Pesapal written confirmation that this church-owned merchant can collect USD, including accepted payment methods and settlement arrangements.'
     );
 
-    IF NOT EXISTS (
-        SELECT 1 FROM private.merchant_verification_threads
-        WHERE id=v_thread_id AND status='awaiting_church'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: Super Admin request was not saved in awaiting_church state.';
+    v_result := public.get_my_merchant_verification_thread(v_thread_id);
+    IF v_result->'thread'->>'status' <> 'awaiting_church'
+       OR v_result->'thread'->>'currency_code' <> 'USD'
+       OR pg_catalog.jsonb_array_length(v_result->'messages') <> 1 THEN
+        RAISE EXCEPTION 'FAIL: Super Admin request was not saved in awaiting_church state or could not be read through the participant RPC.';
     END IF;
 
     IF NOT EXISTS (
@@ -89,10 +89,8 @@ BEGIN
         '[]'::jsonb
     );
 
-    IF NOT EXISTS (
-        SELECT 1 FROM private.merchant_verification_threads
-        WHERE id=v_thread_id AND status='awaiting_super_admin'
-    ) THEN
+    v_detail := public.get_my_merchant_verification_thread(v_thread_id);
+    IF v_detail->'thread'->>'status' <> 'awaiting_super_admin' THEN
         RAISE EXCEPTION 'FAIL: Church Admin reply did not return the thread to awaiting_super_admin.';
     END IF;
 
@@ -206,6 +204,21 @@ BEGIN
         RAISE EXCEPTION 'FAIL: evidence acceptance response did not keep online checkout disabled.';
     END IF;
 
+END;
+$review$;
+
+-- The superuser test connection verifies the private state after the API-role tests.
+RESET ROLE;
+
+DO $private_acl$
+BEGIN
+    IF pg_catalog.has_table_privilege('authenticated','private.merchant_verification_threads','SELECT')
+       OR pg_catalog.has_table_privilege('authenticated','private.merchant_verification_messages','SELECT')
+       OR pg_catalog.has_table_privilege('anon','private.merchant_verification_threads','SELECT')
+       OR pg_catalog.has_table_privilege('service_role','private.merchant_verification_threads','SELECT') THEN
+        RAISE EXCEPTION 'FAIL: private merchant verification tables expose direct API-role SELECT.';
+    END IF;
+
     IF EXISTS (
         SELECT 1 FROM private.church_pesapal_currency_capabilities
         WHERE church_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -217,21 +230,10 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1 FROM private.merchant_verification_thread_audit
-        WHERE thread_id=v_thread_id AND action='evidence_accepted'
+        WHERE thread_id=pg_catalog.current_setting('test.merchant_verification_thread_id')::uuid
+          AND action='evidence_accepted'
     ) THEN
         RAISE EXCEPTION 'FAIL: evidence acceptance was not audited.';
-    END IF;
-END;
-$review$;
-
--- Direct table access is not available to API roles.
-DO $private_acl$
-BEGIN
-    IF pg_catalog.has_table_privilege('authenticated','private.merchant_verification_threads','SELECT')
-       OR pg_catalog.has_table_privilege('authenticated','private.merchant_verification_messages','SELECT')
-       OR pg_catalog.has_table_privilege('anon','private.merchant_verification_threads','SELECT')
-       OR pg_catalog.has_table_privilege('service_role','private.merchant_verification_threads','SELECT') THEN
-        RAISE EXCEPTION 'FAIL: private merchant verification tables expose direct API-role SELECT.';
     END IF;
 END;
 $private_acl$;
