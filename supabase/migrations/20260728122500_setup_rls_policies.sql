@@ -1,5 +1,22 @@
 SET check_function_bodies = false;
 
+-- This helper must exist before policies below are created.
+-- The later historical migration keeps the same definition for upgraded databases.
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $
+BEGIN
+  RETURN EXISTS (
+    SELECT 1
+      FROM public.users
+     WHERE id = auth.uid()
+       AND is_admin = TRUE
+  );
+END;
+$;
+
 -- RLS for public.users
 CREATE POLICY "Users can view their own profile." ON public.users FOR SELECT USING (auth.uid() = id);
 CREATE POLICY "Admins can view all user profiles." ON public.users FOR SELECT USING (public.is_admin());
