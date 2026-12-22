@@ -13,18 +13,19 @@ test('platform workflow migration preflights required objects and uses restricte
     assert.match(sql, /to_regclass\('private\.church_visitor_assignments'\)/);
     assert.match(sql, /to_regclass\('private\.church_visitor_followup_log'\)/);
     assert.match(sql, /to_regclass\('private\.church_visitor_audit_log'\)/);
-    for (const fn of [
-        'can_access_group_chat',
-        'can_reply_to_group_message',
-        'edit_my_message',
-        'can_access_assigned_church_visitor',
-        'can_view_my_visitor_followup_report',
-        'get_church_visitor_followup_workers',
-        'assign_church_visitor',
-        'consume_believersmeet_ai_quota'
-    ]) {
-        const idx = sql.indexOf('FUNCTION ' + (fn.startsWith('can_') && ['can_access_group_chat','can_reply_to_group_message'].includes(fn) ? 'private.' : '') + fn + '(');
-        assert.ok(idx >= 0, 'required helper exists: ' + fn);
+    const functions = [
+        'private.can_access_group_chat',
+        'private.can_reply_to_group_message',
+        'public.edit_my_message',
+        'private.can_access_assigned_church_visitor',
+        'private.can_view_my_visitor_followup_report',
+        'public.get_church_visitor_followup_workers',
+        'public.assign_church_visitor',
+        'public.consume_believersmeet_ai_quota'
+    ];
+    for (const name of functions) {
+        const idx = sql.indexOf('FUNCTION ' + name + '(');
+        assert.ok(idx >= 0, 'required helper exists: ' + name);
         const section = sql.slice(idx, Math.min(sql.length, idx + 500));
         assert.match(section, /SECURITY DEFINER/);
         assert.match(section, /SET search_path TO ''/);
