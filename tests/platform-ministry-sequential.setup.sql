@@ -110,4 +110,25 @@ CREATE TABLE storage.buckets (
 );
 GRANT SELECT ON storage.buckets TO authenticated;
 
+-- This helper belongs to the pre-existing application permission foundation.
+-- The role/ministry fixture does not need it for its own migration, but the
+-- subsequent platform UX migration requires it to already exist.
+CREATE OR REPLACE FUNCTION private.can_manage_group_membership(p_group_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.groups AS group_row
+        WHERE group_row.id = p_group_id
+          AND (
+              group_row.group_admin_user_id = auth.uid()
+              OR public.can_manage_church_content(group_row.church_id)
+          )
+    );
+$function$;
+
 SELECT 'FIVE-MIGRATION INTEGRATION FIXTURE READY' AS result;
