@@ -94,8 +94,8 @@ A read-only privilege query checked 20 workflow RPCs across journals, budgets, e
 
 ## Remaining acceptance gates
 
-1. Run the broader Accounting behavior suite against a **fresh disposable Supabase database** as `postgres`, so the real Auth `handle_new_user()` trigger and canonical membership/link workflow are exercised. The existing `supabase/tests/accounting_trial_balance_behavior.sql` is intended for that environment; it was not run as part of this Neon replay.
-2. Add the synthetic-user role/RPC and RLS scenarios to a dedicated automated Supabase/PostgreSQL CI workflow once the fresh-environment replay has been validated.
+1. The dedicated workflow `.github/workflows/accounting-trial-balance-integration.yml` has been added to PR #87. It starts a **local disposable Supabase stack on a GitHub-hosted runner**, applies the repository migration tree from scratch with `supabase db reset --local --no-seed`, and runs `supabase/tests/accounting_trial_balance_behavior.sql` as `postgres`. It does not link to or authenticate against any cloud Supabase project. The first Actions execution is still pending; no run was returned for the connector-authored workflow commit, so this gate is **not yet passed**.
+2. After the Trial Balance/Auth integration workflow passes, expand automated CI coverage to include the broader runtime scenarios already exercised on Neon: exchange-rate approval, period reopen, fiscal-year close, budget approval, Reconciliation V2, journal approval/posting and FX valuation maker-checker cycles. Those broader workflows are not yet part of the new CI job.
 3. Complete browser/UI acceptance for Finance Administrator, Accountant, Treasurer, Financial Approver, Budget Manager and Financial Viewer when a fresh Vercel Preview is available.
 4. Review PR #87 and keep it Draft until the remaining gates are complete. The migration repair has not been applied to Staging.
 
