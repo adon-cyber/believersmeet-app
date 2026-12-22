@@ -39,8 +39,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Run event draft UI and database static tests
-        run: node --test tests/event-drafts.static.test.cjs
+      - name: Run event UI syntax and multi-currency regression tests
+        run: |
+          node --check api/pesapal-event-ticket-checkout.js
+          node --check api/pesapal-event-ticket-verify.js
+          node --check js/super-admin.js
+          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs
 
       - name: Apply disposable PostgreSQL fixture, migrations and runtime contracts
         env:
