@@ -154,3 +154,10 @@ A read-only catalogue query also confirmed 20 relevant Finance workflow RPCs hav
 **Remaining test boundary:** this Neon replay did not exercise Supabase Auth's `handle_new_user()` signup trigger or the full canonical membership/profile-link workflow. The existing `supabase/tests/accounting_trial_balance_behavior.sql` remains intended for a fresh disposable Supabase database executed as `postgres`; it was not run in this pass. Full browser/UI acceptance remains pending a fresh Vercel Preview.
 
 No Staging or Production changes were made. PR #87 remains Draft and unmerged; the recovery migration has not been applied to Staging.
+
+
+## Addendum — 22 December 2026: disposable Supabase integration workflow prepared
+
+PR #87 now includes `.github/workflows/accounting-trial-balance-integration.yml`. The job is designed to boot a local disposable Supabase stack on a GitHub-hosted runner, rebuild the database using the repository migration tree, and execute `supabase/tests/accounting_trial_balance_behavior.sql` as `postgres`. The workflow contains no Staging or Production connection, credentials, or remote database command.
+
+The workflow file has been committed to the PR branch, but its first GitHub Actions run has not yet been observed. It is therefore an automation harness **prepared, not a passing test result**. The existing Neon runtime acceptance remains separate from this fresh Supabase Auth/trigger integration gate.
