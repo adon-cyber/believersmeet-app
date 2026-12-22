@@ -27,8 +27,13 @@
     }
 
     function resolveSeason(date = new Date()) {
-        const month = date.getMonth();
-        const day = date.getDate();
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(date);
+        const year = Number(parts.find(part => part.type === 'year')?.value);
+        const month = Number(parts.find(part => part.type === 'month')?.value) - 1;
+        const day = Number(parts.find(part => part.type === 'day')?.value);
+        const seasonDate = new Date(year, month, day);
         if ((month === 11 && day >= 27) || (month === 0 && day <= 7)) {
             return { id: 'new-year', label: 'A new year of hope', message: 'May this season bring renewed purpose, fellowship and fresh beginnings.', icon: 'fa-sun' };
         }
@@ -36,8 +41,8 @@
             return { id: 'christmas', label: 'Christmas season', message: 'Celebrating the joy of Christmas, generosity and togetherness.', icon: 'fa-star' };
         }
 
-        const easter = easterSunday(date.getFullYear());
-        const fromEaster = dayDifference(date, easter);
+        const easter = easterSunday(year);
+        const fromEaster = dayDifference(seasonDate, easter);
         if (fromEaster === -2 || fromEaster === -1 || fromEaster === 0 || fromEaster === 1) {
             return { id: 'easter', label: 'Easter season', message: 'A season of hope, renewal and new life.', icon: 'fa-dove' };
         }
