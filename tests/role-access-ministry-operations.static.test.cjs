@@ -119,3 +119,10 @@ test('Group chat messages notify appointed leaders as well as approved group mem
     assert.match(runtime, /approved group member did not receive a message notification from the appointed leader/);
     assert.match(runtime, /appointed group leader did not receive a message notification/);
 });
+
+test('Vercel Preview allowlist is valid JSON and includes the role/ministry branch', () => {
+    const config = JSON.parse(read('vercel.json'));
+    assert.equal(typeof config.ignoreCommand, 'string');
+    assert.match(config.ignoreCommand, /preview:work\/role-access-ministry-operations-20261222/);
+    assert.match(config.ignoreCommand, /preview:work\/merchant-verification-comms-20261222/);
+});
