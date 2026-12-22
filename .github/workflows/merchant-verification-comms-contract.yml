@@ -1,0 +1,64 @@
+name: Merchant verification communications PostgreSQL 17 contract
+
+on:
+  pull_request:
+    branches:
+      - "work/events-native-multicurrency-final-20261222"
+    paths:
+      - "supabase/migrations/20261222130000_merchant_verification_communications.sql"
+      - "tests/merchant-verification-communications.*"
+      - "js/merchant-verification-communications.js"
+      - "super-admin.html"
+      - "church-dashboard.html"
+      - "terms-of-use.html"
+      - "system-flow.html"
+      - "js/believersmeet-ai-knowledge.js"
+      - ".github/workflows/merchant-verification-comms-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  merchant-verification-communications:
+    if: github.event.pull_request.head.ref == 'work/merchant-verification-comms-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax and static security contracts
+        run: |
+          node --check js/merchant-verification-communications.js
+          node --test tests/merchant-verification-communications.static.test.cjs
+
+      - name: Apply isolated PostgreSQL 17 fixture, migration and runtime contract
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              createdb --host=127.0.0.1 --username=postgres merchant_verification_test
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.setup.sql
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222130000_merchant_verification_communications.sql
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.runtime.sql
+            '
