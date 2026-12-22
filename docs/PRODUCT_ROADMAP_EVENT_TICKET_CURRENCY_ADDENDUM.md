@@ -2,7 +2,7 @@
 
 **Date:** 22 December 2026  
 **Status:** Draft feature work; no Staging rollout approval  
-**Branch:** `work/events-native-multicurrency-20261222`
+**Branch:** `work/events-save-draft-workflow-20261222`
 
 ## Direction
 
@@ -11,6 +11,7 @@ Allow each church to publish an event and set its own ticket currency, independe
 ## Delivery
 
 - Keep event currency selection scoped to currencies enabled in that church's Accounting settings.
+- Add a private Save Draft workflow so authorised church administrators can create partially completed event drafts, reopen/edit them, delete them, and publish only after the existing event validation passes. Drafts live outside public.events and cannot be discovered by attendees or used for registrations, ticket orders or checkout.
 - Remove the event checkout's fixed UGX/USD-only source-currency restriction; keep functional ledger currency policy and accounting readiness unchanged.
 - Add a private per-church Pesapal currency capability, verified by Super Admin against the receiving church's own merchant and recorded with written evidence reference and audit reason.
 - Check the capability server-side before transaction attachment, Pesapal authentication or submission. Fail closed if missing, disabled, stale or inaccessible.
@@ -21,9 +22,10 @@ Allow each church to publish an event and set its own ticket currency, independe
 ## Acceptance gates
 
 1. PostgreSQL 17 migration/runtime contract: two-church isolation, audited enable/disable, RLS/ACLs, Admin-only mutations and service-role-only checkout check.
-2. Static and JavaScript syntax/regression checks on the exact branch head.
-3. Fresh Preview browser checks for event creation, native price display, precision by ISO currency, blocked and verified checkout, manual/offline approval, paid ticket issuance and check-in.
-4. Staging schema/trigger/grant/migration preflight and completed encrypted backup restore drill.
-5. Explicit approval before applying `20261222100000_event_ticket_pesapal_currency_capabilities.sql` to Staging.
+2. Static, JavaScript syntax and PostgreSQL 17 draft-lifecycle tests on the exact branch head, including private storage, two-church isolation, incomplete draft preservation after failed publication, successful publish and cleanup.
+3. Fresh Preview browser checks for Save Draft, My Drafts, edit, delete, and publish; verify drafts are not visible in the attendee feed and cannot be checked out.
+4. Fresh Preview browser checks for event creation, native price display, precision by ISO currency, blocked and verified checkout, manual/offline approval, paid ticket issuance and check-in.
+5. Staging schema/trigger/grant/migration preflight and completed encrypted backup restore drill.
+6. Explicit approval before applying either candidate migration to Staging.
 
-No event merchant currency is enabled by this addendum. No Staging or Production database change, live Pesapal transaction, or Production deployment is authorised by this draft.
+No event merchant currency is enabled by this addendum. Drafts remain private until the church administrator explicitly publishes them. No Staging or Production database change, live Pesapal transaction, or Production deployment is authorised by this draft.
