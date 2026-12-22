@@ -66,9 +66,8 @@
             canManageChurchContent === true;
         // Preserve the roles already recognized by the shared legacy navigation.
         // These links are navigation only; destination pages/RPCs remain the access authority.
-        const canSeeAdmin = isPlatformAdmin || (active && [
-            'church_admin', 'admin', 'finance', 'super_admin', 'super-admin'
-        ].includes(role));
+        const canSeeChurchDashboard = active && ['church_admin', 'admin'].includes(role);
+        const canSeeAdmin = isPlatformAdmin || canSeeChurchDashboard;
         const canSeeAccounting = isPlatformAdmin || (active && (
             ['finance', 'church_admin', 'admin'].includes(role) || canAccessAccounting === true
         ));
@@ -78,7 +77,7 @@
                 label: 'Workspace', icon: 'fa-compass', open: true,
                 items: [
                     { href: 'feed.html', label: 'Launchpad', icon: 'fa-house' },
-                    ...(canSeeAdmin ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
+                    ...(canSeeChurchDashboard ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
                 ]
             },
             {
