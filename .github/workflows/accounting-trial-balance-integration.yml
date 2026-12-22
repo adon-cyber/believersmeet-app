@@ -1,0 +1,62 @@
+name: Accounting Trial Balance — Disposable Supabase Integration
+
+on:
+  push:
+    branches:
+      - work/accounting-permission-matrix-recovery-20261222
+  pull_request:
+    branches:
+      - work/platform-improvements-integration-20261222
+    paths:
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - "supabase/tests/accounting_trial_balance_behavior.sql"
+      - ".github/workflows/accounting-trial-balance-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: accounting-trial-balance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial-balance:
+    name: Fresh Supabase migrations + Trial Balance behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+
+      - name: Start isolated local Supabase services
+        run: |
+          supabase start --exclude studio,edge-runtime,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,postgres-meta
+
+      - name: Rebuild local database from every repository migration
+        run: |
+          supabase db reset --local --no-seed
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Run Trial Balance behavior integration test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: |
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_trial_balance_behavior.sql
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: |
+          supabase stop --no-backup || true
