@@ -107,8 +107,6 @@ BEGIN
 
     IF p_message_id IS NULL
        OR pg_catalog.length(v_new_content) NOT BETWEEN 1 AND 5000
-       OR v_new_content ~ '[[:cntrl:]]{1,}'
-          AND pg_catalog.length(v_new_content) > 5000
        OR pg_catalog.upper(v_new_content) LIKE 'BMVOICE1:%'
        OR pg_catalog.upper(v_new_content) LIKE 'BMATTACH1:%' THEN
         RAISE EXCEPTION 'Enter a text message between 1 and 5,000 characters. Voice messages and file attachments cannot be edited.'
