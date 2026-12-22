@@ -279,6 +279,7 @@
     let directAttachmentBusy = false;
     let directReplyTarget = null;
     let directMessagesById = new Map();
+    let directEditingMessageId = null;
 
     async function loadChurchLogo() {
         let img = document.getElementById('church-logo-img');
@@ -929,41 +930,67 @@
         preview.classList.toggle('hidden', !message);
     }
 
+    function isPlainTextChatMessage(content) {
+        const value = String(content ?? '').trim();
+        return value.length > 0
+            && !value.startsWith('BMVOICE1:')
+            && !value.startsWith('BMATTACH1:');
+    }
+
     async function renderMessages(messages) {
         const container = document.getElementById('messages-container');
         if (!container) return;
-        directMessagesById = new Map((messages || []).filter(message => message?.id).map(message => [message.id, message]));
-        if (messages.length === 0) {
+        const messageRows = Array.isArray(messages) ? messages : [];
+        directMessagesById = new Map(messageRows.filter(message => message?.id).map(message => [message.id, message]));
+        if (messageRows.length === 0) {
             container.innerHTML = `<div class="text-center text-gray-400 py-8">No messages yet. Start the conversation!</div>`;
             return;
         }
 
-        const rendered = await Promise.all(messages.map(async msg => {
-            const isMe = msg.sender_id === currentUser.id;
+        const rendered = await Promise.all(messageRows.map(async msg => {
+            const isMe = msg.sender_id === currentUser?.id;
+            const editableText = isMe && isPlainTextChatMessage(msg.content);
+            const editing = editableText && directEditingMessageId === msg.id;
             const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            let contentHtml;
-            try {
-                const renderer = window.BelieversMeetChatMedia?.renderMessageContent;
-                contentHtml = typeof renderer === 'function'
-                    ? await renderer(window.sbClient, msg.content)
-                    : `<p>${escapeHTML(msg.content || '')}</p>`;
-            } catch (contentError) {
-                console.warn('Could not render a direct-message payload:', contentError);
-                const mediaHelper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
-                const isVoice = mediaHelper?.parseVoiceContent?.(msg.content);
-                const attachment = mediaHelper?.parseAttachmentContent?.(msg.content);
-                const fallbackLabel = isVoice
-                    ? 'Voice message preview unavailable. Refresh to try again.'
-                    : attachment
-                        ? `Attachment preview unavailable: ${escapeHTML(attachment.filename)}`
-                        : escapeHTML(msg.content || '');
-                contentHtml = `<p class="text-sm">${fallbackLabel}</p>`;
+            let contentHtml = '';
+            if (editing) {
+                contentHtml = `
+                    <div class="bm-message-edit-form">
+                        <textarea id="direct-edit-input" rows="3" maxlength="5000" aria-label="Edit your message">${escapeHTML(msg.content)}</textarea>
+                        <div class="bm-message-edit-actions">
+                            <button type="button" class="bm-message-edit-save" onclick="saveDirectMessageEdit('${escapeHTML(msg.id)}')">Save changes</button>
+                            <button type="button" class="bm-message-edit-cancel" onclick="cancelDirectMessageEdit()">Cancel</button>
+                        </div>
+                    </div>`;
+            } else {
+                try {
+                    const renderer = window.BelieversMeetChatMedia?.renderMessageContent;
+                    contentHtml = typeof renderer === 'function'
+                        ? await renderer(window.sbClient, msg.content)
+                        : `<p>${escapeHTML(msg.content || '')}</p>`;
+                } catch (contentError) {
+                    console.warn('Could not render a direct-message payload:', contentError);
+                    const mediaHelper = window.BelieversMeetChatMedia || window.BelieversMeetVoiceMessages;
+                    const isVoice = mediaHelper?.parseVoiceContent?.(msg.content);
+                    const attachment = mediaHelper?.parseAttachmentContent?.(msg.content);
+                    const fallbackLabel = isVoice
+                        ? 'Voice message preview unavailable. Refresh to try again.'
+                        : attachment
+                            ? `Attachment preview unavailable: ${escapeHTML(attachment.filename)}`
+                            : escapeHTML(msg.content || '');
+                    contentHtml = `<p class="text-sm">${fallbackLabel}</p>`;
+                }
             }
             let replyHtml = '';
             if (msg.reply_to_message) {
-                const replyName = msg.reply_to_message.sender_id === currentUser.id ? 'You' : (targetUser?.full_name || 'Member');
+                const replyName = msg.reply_to_message.sender_id === currentUser?.id ? 'You' : (targetUser?.full_name || 'Member');
                 replyHtml = `<div class="bm-chat-inline-reply"><strong>${escapeHTML(replyName)}</strong><span>${escapeHTML(getDirectReplySummary(msg.reply_to_message.content))}</span></div>`;
             }
+            const editedLabel = msg.edited_at ? '<span class="bm-message-edited-label" title="This message was edited">Edited</span>' : '';
+            const editButton = editableText && !editing
+                ? `<button type="button" onclick="startDirectMessageEdit('${escapeHTML(msg.id)}')" class="bm-chat-reply-button bm-chat-edit-button" aria-label="Edit your message"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>`
+                : '';
+            const replyButton = editing ? '' : `<button type="button" onclick="setDirectReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to this message"><i class="fas fa-reply" aria-hidden="true"></i> Reply</button>`;
             return `
                 <div class="bm-chat-message flex flex-col ${isMe ? 'items-end' : 'items-start'}" data-message-id="${escapeHTML(msg.id)}" data-own-message="${isMe ? 'true' : 'false'}">
                     <div class="bm-chat-message-bubble ${isMe ? 'bm-chat-message-bubble--own' : 'bm-chat-message-bubble--other'} max-w-[85%] sm:max-w-md px-4 py-2.5 rounded-2xl text-sm break-words">
@@ -972,9 +999,9 @@
                     </div>
                     <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
                         <span class="bm-chat-message-time">${escapeHTML(timeStr)}</span>
-                        <button type="button" onclick="setDirectReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to this message">
-                            <i class="fas fa-reply" aria-hidden="true"></i> Reply
-                        </button>
+                        ${editedLabel}
+                        ${editButton}
+                        ${replyButton}
                     </div>
                 </div>
             `;
@@ -982,6 +1009,46 @@
         if (!targetUser || !currentUser) return;
         container.innerHTML = rendered.join('');
         container.scrollTop = container.scrollHeight;
+    }
+
+    function startDirectMessageEdit(messageId) {
+        const message = directMessagesById.get(messageId);
+        if (!message || message.sender_id !== currentUser?.id || !isPlainTextChatMessage(message.content)) return;
+        directEditingMessageId = messageId;
+        void renderMessages([...directMessagesById.values()]);
+        window.setTimeout(() => document.getElementById('direct-edit-input')?.focus(), 0);
+    }
+
+    function cancelDirectMessageEdit() {
+        directEditingMessageId = null;
+        void renderMessages([...directMessagesById.values()]);
+    }
+
+    async function saveDirectMessageEdit(messageId) {
+        if (!currentUser || !targetUser || directEditingMessageId !== messageId) return;
+        const input = document.getElementById('direct-edit-input');
+        const newContent = String(input?.value || '').trim();
+        if (!newContent || newContent.length > 5000) {
+            alert('Enter a text message between 1 and 5,000 characters.');
+            return;
+        }
+        const button = document.querySelector('.bm-message-edit-save');
+        if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+        try {
+            const { data, error } = await window.sbClient.rpc('edit_chat_message', {
+                p_message_id: messageId,
+                p_new_content: newContent
+            });
+            if (error) throw error;
+            directEditingMessageId = null;
+            const existing = directMessagesById.get(messageId);
+            if (existing && data) directMessagesById.set(messageId, { ...existing, ...data, edited_at: data.edited_at });
+            await fetchMessages();
+        } catch (error) {
+            console.error('Direct message edit failed:', error);
+            alert(error?.message || 'The message could not be edited. Please try again.');
+            if (button) { button.disabled = false; button.textContent = 'Save changes'; }
+        }
     }
     async function sendMessage(e) {
         e.preventDefault();
