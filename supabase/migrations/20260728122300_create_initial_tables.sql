@@ -1,6 +1,6 @@
 SET check_function_bodies = false;
 
-CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
 
 -- Create tables schema
 CREATE OR REPLACE FUNCTION handle_updated_at() RETURNS TRIGGER AS $$
