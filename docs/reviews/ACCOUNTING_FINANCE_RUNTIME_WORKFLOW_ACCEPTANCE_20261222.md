@@ -102,3 +102,7 @@ A read-only privilege query checked 20 workflow RPCs across journals, budgets, e
 ## Safety boundary
 
 No Staging migration was applied. No Production database or configuration was changed. The temporary Neon role membership change was confined to the disposable runtime test branch and was fully revoked; the original membership options were verified restored. All synthetic runtime test data remains only in the disposable Neon branch identified above.
+
+## Additional clean-replay finding — 22 December 2026
+
+The disposable local Supabase replay progressed through the initial schema, initial RLS policies, admin helper, and profiles table, then detected an invalid INSERT policy in `202607281231_rls_policies_for_profiles.sql`: PostgreSQL permits only `WITH CHECK` for an INSERT policy, not `USING`. The admin profile INSERT policy was corrected to `WITH CHECK (public.is_admin())`. The fresh migration replay and Trial Balance behavior test are pending another CI execution; this correction is not yet marked passed.
