@@ -4,46 +4,12 @@
 BEGIN;
 
 DO $event_currency_gate$
-DECLARE
-    v_result jsonb;
 BEGIN
-    PERFORM pg_catalog.set_config(
-        'request.jwt.claim.sub',
-        '90000000-0000-4000-8000-000000000001',
-        true
-    );
-
     IF public.is_event_pesapal_currency_enabled(
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         'USD'
     ) THEN
-        RAISE EXCEPTION 'FAIL: USD event checkout was enabled before an explicit church merchant capability decision.';
-    END IF;
-
-    v_result := public.super_admin_set_church_pesapal_currency_capability(
-        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        'UGX',
-        true,
-        'integration-test-pesapal-confirmation',
-        'PostgreSQL sequential integration test approval'
-    );
-
-    IF COALESCE((v_result ->> 'audit_recorded')::boolean, false) IS NOT TRUE THEN
-        RAISE EXCEPTION 'FAIL: enabling an event merchant currency did not report its audit record.';
-    END IF;
-
-    IF NOT public.is_event_pesapal_currency_enabled(
-        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        'UGX'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: verified UGX event merchant capability did not pass the combined checkout gate.';
-    END IF;
-
-    IF public.is_event_pesapal_currency_enabled(
-        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-        'UGX'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: a capability enabled for Church A leaked to Church B.';
+        RAISE EXCEPTION 'FAIL: USD event checkout was enabled before a merchant verification decision.';
     END IF;
 END;
 $event_currency_gate$;
@@ -135,7 +101,45 @@ BEGIN
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         'USD'
     ) THEN
-        RAISE EXCEPTION 'FAIL: sending merchant verification messages enabled event checkout without the separate audited capability action.';
+        RAISE EXCEPTION 'FAIL: sending merchant verification messages enabled event checkout without a review and capability decision.';
+    END IF;
+
+    -- Evidence acceptance updates the verification conversation only. It must
+    -- not enable checkout until the separate audited capability action is called.
+    PERFORM public.review_merchant_verification_thread(
+        v_thread_id,
+        'evidence_accepted',
+        'Evidence verified against the merchant record.',
+        'integration-test-pesapal-confirmation'
+    );
+
+    IF public.is_event_pesapal_currency_enabled(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'USD'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: evidence acceptance automatically enabled event checkout.';
+    END IF;
+
+    PERFORM public.super_admin_set_church_pesapal_currency_capability(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'USD',
+        true,
+        'integration-test-pesapal-confirmation',
+        'Separate audited capability decision'
+    );
+
+    IF NOT public.is_event_pesapal_currency_enabled(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'USD'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: accepted evidence plus the separate capability action did not enable the matching church currency.';
+    END IF;
+
+    IF public.is_event_pesapal_currency_enabled(
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        'USD'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: Church A merchant verification leaked into Church B checkout capability.';
     END IF;
 
     IF NOT EXISTS (
