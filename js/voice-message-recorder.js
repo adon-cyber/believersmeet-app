@@ -395,6 +395,7 @@
             try {
                 if (typeof onComplete !== 'function') throw new Error('Voice message sending is not configured.');
                 await onComplete(recording.blob, recording.mime, recording.duration, recording.context);
+                busy = false;
                 clearPreview();
                 setStatus('Voice message sent.', 'success');
                 window.setTimeout(() => setStatus('', 'info', false), 2200);
