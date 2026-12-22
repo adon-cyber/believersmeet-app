@@ -140,3 +140,13 @@ Disposable PostgreSQL 17 validation completed:
 - The exact migration was run a second time; it completed without duplicates, and the contract passed again. The final target-pair count remained 38.
 
 A read-only Staging migration-ledger check still shows `20261222092730 event_ticket_pesapal_currency_capabilities` as the latest applied migration. This recovery candidate has **not** been applied to Staging or Production. Broader Accounting workflow acceptance and explicit Staging rollout approval remain separate release gates.
+
+## Addendum — 22 December 2026: disposable Accounting workflow runtime acceptance
+
+A dedicated runtime acceptance pass was completed in the disposable Neon PostgreSQL 17.12 child branch `bm-accounting-role-runtime-test-20261222`. The complete test matrix and per-workflow results are recorded in `docs/reviews/ACCOUNTING_FINANCE_RUNTIME_WORKFLOW_ACCEPTANCE_20261222.md`.
+
+The exercised RPC workflows passed for independent exchange-rate approval, period reopening, fiscal-year preparation/finalization, budget approval, Reconciliation V2 approval, double-entry journal creation/approval/posting, and two full FX valuation cycles. Negative maker-checker paths rejected the creator/submitter/preparer even when the same synthetic user held multiple finance roles. Six-role permission boundaries, blocked-user denial and helper-level cross-church isolation also passed. Twenty relevant RPC functions have authenticated EXECUTE and no anon EXECUTE grants in the inspected PostgreSQL catalogue.
+
+**Important test-runtime limitation:** the Neon connection was `neondb_owner` (`rolsuper=false`, `rolbypassrls=true`). RPCs were invoked with synthetic JWT subject/claims and the real `auth.uid()`/finance authorization functions, but the Neon server rejected `SET ROLE authenticated`. Therefore this is a real RPC/business-rule acceptance pass, not a complete RLS test under the actual Supabase authenticated SQL role. The Supabase Auth signup trigger was also not exercised in Neon. A fresh disposable Supabase database run as `postgres` is still required for the repository's full behavior suite and normal authenticated-role/RLS validation.
+
+No Staging or Production changes were made. PR #87 remains Draft and unmerged; the broader browser/UI role acceptance remains pending a fresh Vercel Preview.
