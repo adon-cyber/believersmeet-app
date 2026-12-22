@@ -349,6 +349,56 @@
                 </div>
             </div>
         </div>
+
+        <!-- Private merchant verification communication centre for the receiving Church Admin -->
+        <section id="merchant-verification-centre" data-mode="church-admin" class="mb-8 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm sm:p-6">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-indigo-700">Private Church Admin support</p>
+                    <h2 class="mt-1 flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                        <i class="fas fa-comments text-indigo-700" aria-hidden="true"></i>
+                        Pesapal Merchant Verification
+                    </h2>
+                    <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                        Reply to BelieversMeet Super Admin requests about your church's own Pesapal merchant. Share Pesapal's written confirmation and supporting evidence securely, and follow the review status here.
+                    </p>
+                </div>
+                <span class="inline-flex w-fit rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800">Private to your church</span>
+            </div>
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                Never send your Pesapal consumer key, secret, passwords, one-time codes or other login credentials. Attach only Pesapal support correspondence or written confirmation that does not expose private credentials. Sending evidence does not activate a currency; BelieversMeet completes a separate Super Admin review and capability check.
+            </div>
+            <div id="merchant-verification-notice" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+            <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-900">Your verification conversations</h3>
+                    <p class="mt-1 text-xs text-slate-500">Requests, secure replies, supporting evidence and review notes from BelieversMeet.</p>
+                </div>
+                <select id="merchant-verification-status-filter" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold sm:w-auto">
+                    <option value="all">All conversations</option>
+                    <option value="awaiting_church">Awaiting your response</option>
+                    <option value="awaiting_super_admin">Awaiting BelieversMeet</option>
+                    <option value="under_review">Under review</option>
+                    <option value="evidence_accepted">Evidence accepted</option>
+                    <option value="changes_requested">More information requested</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+            <div class="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.65fr)]">
+                <div id="merchant-verification-thread-list" class="min-w-0 space-y-2" aria-label="Your merchant verification conversations">
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading conversations…</div>
+                </div>
+                <div id="merchant-verification-thread-detail" class="min-w-0">
+                    <div class="flex min-h-[22rem] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+                        <i class="fas fa-message text-xl text-slate-400"></i>
+                        <p class="mt-3 text-sm font-bold text-slate-800">Select a conversation</p>
+                        <p class="mt-1 text-xs text-slate-500">Your private conversation will appear here.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Footer -->
@@ -890,5 +940,6 @@
         initDashboard();
     </script>
   <script src="js/notifications.js"></script>
+  <script src="js/merchant-verification-communications.js?v=20261222-merchant-verification-v1"></script>
 </body>
 </html>
