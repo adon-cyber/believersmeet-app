@@ -112,6 +112,8 @@ test('expired volunteer slots are archived and new signups are blocked by the Ka
     assert.match(sql, /roster\.is_active IS TRUE/);
     assert.match(sql, /roster\.event_date >= \([\s\S]*AT TIME ZONE 'Africa\/Kampala'/);
     assert.match(page, /isPastSlot/);
+    assert.match(page, /timeZone: 'Africa\/Kampala'/);
+    assert.match(page, /slotDateValue < todayKampalaDate/);
     assert.match(page, /Past slot — signups closed/);
     assert.match(page, /targetSlot\.is_active !== true/);
     assert.match(page, /Archived/);
@@ -147,6 +149,7 @@ test('persistent Light/Dark/System theme and calendar-aware seasonal accents are
         assert.ok(seasonal.includes("id: '" + season + "'"), 'season exists: ' + season);
         assert.ok(seasonalCss.includes('data-season="' + season + '"'), 'season styling exists: ' + season);
     }
+    assert.match(seasonal, /timeZone: 'Africa\/Kampala'/);
     assert.match(seasonalCss, /prefers-reduced-motion/);
 });
 
