@@ -36,7 +36,7 @@ test('publishing a saved draft persists the latest form values before secure pub
 });
 
 test('event draft migration isolates drafts in the private schema and forces row security', () => {
-    const sql = read('supabase/migrations/20261222120000_event_drafts_workflow.sql');
+    const sql = read('supabase/migrations/20261222091102_event_drafts_workflow.sql');
     assert.match(sql, /CREATE TABLE private\.event_drafts/);
     assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
     assert.match(sql, /FORCE ROW LEVEL SECURITY/);
@@ -46,7 +46,7 @@ test('event draft migration isolates drafts in the private schema and forces row
 });
 
 test('draft RPCs enforce church authorization, payload allowlisting and publish validation', () => {
-    const sql = read('supabase/migrations/20261222120000_event_drafts_workflow.sql');
+    const sql = read('supabase/migrations/20261222091102_event_drafts_workflow.sql');
     assert.match(sql, /public\.can_create_event\(v_church_id, NULL, v_actor_id, v_profile_id\)/);
     assert.match(sql, /Rebuild the JSON from an explicit allowlist/);
     assert.match(sql, /public\.create_event_secure\(/);
