@@ -107,7 +107,7 @@ export default async function handler(req, res) {
             });
         }
 
-        const model = String(process.env.BELIEVERSMEET_AI_MODEL || 'gpt-6.3-astra').trim();
+        const model = String(process.env.BELIEVERSMEET_AI_MODEL || 'gpt-6.2-sol').trim();
         const input = history.concat([{ role: 'user', content: question }]);
         const providerResponse = await fetch('https://api.openai.com/v1/responses', {
             method: 'POST',
