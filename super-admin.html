@@ -261,6 +261,86 @@
                     </div>
                 </section>
 
+                
+                <!-- Private Church Admin / Super Admin merchant verification communication centre -->
+                <section id="merchant-verification-centre" data-mode="super-admin" class="mt-6 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-indigo-700">Private merchant support</p>
+                            <h4 class="mt-1 flex items-center gap-2 text-base font-extrabold text-slate-900">
+                                <i class="fas fa-comments text-indigo-700" aria-hidden="true"></i>
+                                Merchant Verification Communication Centre
+                            </h4>
+                            <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                                Communicate directly with each Church Admin, request written Pesapal merchant confirmation, receive secure evidence and record the review. Messages and files are private to the two authorised sides.
+                            </p>
+                        </div>
+                        <span class="inline-flex w-fit rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800">Super Admin ↔ Church Admin</span>
+                    </div>
+
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                        Evidence acceptance is a review decision only. It never enables ticket checkout. After the evidence is accepted, use the separate audited currency-capability action above only after confirming that exact church merchant's Pesapal API 3 account, payment methods and settlement arrangements.
+                    </div>
+
+                    <div id="merchant-verification-notice" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+                    <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <h5 class="text-sm font-extrabold text-slate-900">Start a merchant verification request</h5>
+                        <p class="mt-1 text-xs leading-5 text-slate-500">The receiving church is selected in the Church Event Pesapal Currency Capabilities panel above. Only currencies enabled in that church's Accounting settings can be requested.</p>
+                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                            <div>
+                                <label for="merchant-verification-currency-select" class="mb-1 block text-xs font-bold text-slate-700">Accounting-enabled currency</label>
+                                <select id="merchant-verification-currency-select" disabled class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                                    <option value="">Choose a receiving church first</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="merchant-verification-subject" class="mb-1 block text-xs font-bold text-slate-700">Request subject</label>
+                                <input id="merchant-verification-subject" maxlength="160" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm" placeholder="Confirm Pesapal USD collections for event tickets">
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <label for="merchant-verification-initial-message" class="mb-1 block text-xs font-bold text-slate-700">Request details</label>
+                            <textarea id="merchant-verification-initial-message" rows="3" maxlength="5000" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm" placeholder="Explain what Pesapal support / the merchant must confirm, including API 3 currency acceptance, payment methods and settlement destination. Ask the Church Admin to attach written confirmation."></textarea>
+                        </div>
+                        <div class="mt-3 flex justify-end">
+                            <button type="button" id="merchant-verification-create-request" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800">
+                                <i class="fas fa-paper-plane mr-1"></i> Create request &amp; notify Church Admin
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h5 class="text-sm font-extrabold text-slate-900">Verification conversations</h5>
+                            <p class="mt-1 text-xs text-slate-500">Private messages, evidence attachments, unread counts and review decisions.</p>
+                        </div>
+                        <select id="merchant-verification-status-filter" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold sm:w-auto">
+                            <option value="all">All conversations</option>
+                            <option value="awaiting_church">Awaiting Church Admin</option>
+                            <option value="awaiting_super_admin">Awaiting Super Admin</option>
+                            <option value="under_review">Under review</option>
+                            <option value="evidence_accepted">Evidence accepted</option>
+                            <option value="changes_requested">More information requested</option>
+                            <option value="rejected">Rejected</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+
+                    <div class="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.65fr)]">
+                        <div id="merchant-verification-thread-list" class="min-w-0 space-y-2" aria-label="Merchant verification conversations">
+                            <div class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading conversations…</div>
+                        </div>
+                        <div id="merchant-verification-thread-detail" class="min-w-0">
+                            <div class="flex min-h-[22rem] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+                                <i class="fas fa-message text-xl text-slate-400"></i>
+                                <p class="mt-3 text-sm font-bold text-slate-800">Select a conversation</p>
+                                <p class="mt-1 text-xs text-slate-500">Conversation messages and review controls will appear here.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- Billing Statistics -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
 
@@ -981,5 +1061,6 @@
     <script src="js/super-admin.js?v=20261218-profile-verification-v2"></script>
     <script src="js/super-admin-billing.js"></script>
   <script src="js/notifications.js?v=20261216-super-admin-dedicated-nav-v1"></script>
+    <script src="js/merchant-verification-communications.js?v=20261222-merchant-verification-v1"></script>
 </body>
 </html>
