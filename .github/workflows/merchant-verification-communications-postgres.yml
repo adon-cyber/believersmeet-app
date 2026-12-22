@@ -37,6 +37,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: node --check js/merchant-verification-communications.js
       - name: Apply disposable fixture, migration and runtime contract
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.setup.sql
