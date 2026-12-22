@@ -1,0 +1,134 @@
+/* Accounting visibility pass: crisp blue/white surfaces, clearer field labels and control states. */
+body.bm-accounting-page {
+    --bm-accounting-page-bg: #edf4ff;
+    --bm-accounting-surface: #ffffff;
+    --bm-accounting-surface-alt: #f3f8ff;
+    --bm-accounting-field: #ffffff;
+    --bm-accounting-field-border: #8eb5e8;
+    --bm-accounting-ink: #102a4c;
+    --bm-accounting-muted: #31577f;
+    background: var(--bm-accounting-page-bg) !important;
+    color: var(--bm-accounting-ink) !important;
+}
+.bm-accounting-page main .bm-card,
+.bm-accounting-page main [class*="rounded-"][class*="border"] {
+    border-color: #b6d0ef !important;
+}
+.bm-accounting-page main .bm-card {
+    background: var(--bm-accounting-surface) !important;
+    color: var(--bm-accounting-ink) !important;
+    box-shadow: 0 5px 20px rgba(29, 78, 216, .07) !important;
+}
+.bm-accounting-page main .bm-card :is(h1,h2,h3,h4,h5,h6) {
+    color: #123c70 !important;
+}
+.bm-accounting-page main .bm-card :is(.text-gray-900,.text-gray-800,.text-gray-700,.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700,.text-slate-600,.text-slate-500,.text-slate-400) {
+    color: #31577f !important;
+}
+.bm-accounting-page main .bm-card :is(.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-slate-800,.bg-slate-900,.bg-slate-950) {
+    background: var(--bm-accounting-surface-alt) !important;
+}
+.bm-accounting-page main .bm-card :is(.border-gray-100,.border-gray-200,.border-gray-300,.border-slate-100,.border-slate-200,.border-slate-300,.border-slate-400,.border-slate-500,.border-slate-600,.border-slate-700,.border-slate-800) {
+    border-color: #b6d0ef !important;
+}
+.bm-accounting-page main .bm-card :is(label, legend, .form-label, .bm-field-label) {
+    display: block;
+    color: #143e70 !important;
+    font-size: .875rem !important;
+    font-weight: 750 !important;
+    line-height: 1.45;
+}
+.bm-accounting-page main .bm-card :is(input,select,textarea,.form-control,.bm-form-control) {
+    min-height: 2.75rem;
+    color: #102a4c !important;
+    background: var(--bm-accounting-field) !important;
+    border: 1.5px solid var(--bm-accounting-field-border) !important;
+    border-radius: .75rem !important;
+    box-shadow: inset 0 1px 2px rgba(29,78,216,.045);
+}
+.bm-accounting-page main .bm-card textarea { min-height: 6rem; }
+.bm-accounting-page main .bm-card :is(input,select,textarea)::placeholder {
+    color: #6683a5 !important;
+    opacity: 1;
+}
+.bm-accounting-page main .bm-card :is(input,select,textarea):focus {
+    outline: 0 !important;
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(59,130,246,.19) !important;
+}
+.bm-accounting-page main .bm-card :is(input,select,textarea):disabled,
+.bm-accounting-page main .bm-card :is(input,select,textarea)[readonly] {
+    color: #31577f !important;
+    background: #e7f0fc !important;
+    border-color: #b6d0ef !important;
+    opacity: 1 !important;
+}
+.bm-accounting-page main .bm-card table :is(th,td) {
+    padding: .7rem .75rem;
+    border-color: #c5d9f1 !important;
+}
+.bm-accounting-page main .bm-card table th {
+    color: #123c70 !important;
+    background: #eaf3ff !important;
+    font-weight: 800 !important;
+}
+.bm-accounting-page main .bm-card table td {
+    color: #24496f !important;
+    background: #ffffff !important;
+}
+.bm-accounting-page main .bm-card :is(.text-slate-300,.text-slate-200,.text-slate-100,.text-white) {
+    color: #23496f !important;
+}
+.bm-accounting-page main .bm-card :is(.bg-slate-800,.bg-slate-900,.bg-slate-950,.bg-slate-800\/50,.bg-slate-800\/60,.bg-slate-800\/70,.bg-slate-900\/40,.bg-slate-900\/50,.bg-slate-900\/60,.bg-slate-900\/70) {
+    color: #24496f !important;
+    background: #f0f6ff !important;
+}
+.bm-accounting-page main .bm-card button:disabled {
+    color: #6683a5 !important;
+    background: #e7f0fc !important;
+    border-color: #b6d0ef !important;
+    opacity: 1 !important;
+}
+.bm-accounting-page main .bm-card :is(button,a):focus-visible {
+    outline: 3px solid #60a5fa !important;
+    outline-offset: 3px !important;
+}
+
+/* Dark mode keeps Accounting legible with deep navy rather than gray panels. */
+html[data-bm-theme="dark"] body.bm-accounting-page {
+    --bm-accounting-page-bg: #071a35;
+    --bm-accounting-surface: #102b4c;
+    --bm-accounting-surface-alt: #16385e;
+    --bm-accounting-field: #0a2341;
+    --bm-accounting-field-border: #4778ad;
+    --bm-accounting-ink: #eff6ff;
+    --bm-accounting-muted: #c5d9f1;
+    background: var(--bm-accounting-page-bg) !important;
+    color: var(--bm-accounting-ink) !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card {
+    background: var(--bm-accounting-surface) !important;
+    color: var(--bm-accounting-ink) !important;
+    border-color: #315c8d !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card :is(h1,h2,h3,h4,h5,h6,label,legend,th,td,p,span,small,li) {
+    color: #e6f1ff !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card :is(input,select,textarea,.form-control,.bm-form-control) {
+    color: #eff6ff !important;
+    background: var(--bm-accounting-field) !important;
+    border-color: var(--bm-accounting-field-border) !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card :is(input,select,textarea)::placeholder {
+    color: #a9c4e2 !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card table th,
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card table td {
+    color: #e6f1ff !important;
+    background: #16385e !important;
+    border-color: #315c8d !important;
+}
+html[data-bm-theme="dark"] .bm-accounting-page main .bm-card :is(.bg-slate-800,.bg-slate-900,.bg-slate-950,.bg-slate-800\/50,.bg-slate-800\/60,.bg-slate-800\/70,.bg-slate-900\/40,.bg-slate-900\/50,.bg-slate-900\/60,.bg-slate-900\/70) {
+    color: #e6f1ff !important;
+    background: #16385e !important;
+}
