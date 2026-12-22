@@ -322,7 +322,7 @@
             ],
             availability: 'preview',
             sources: ['church-dashboard.html', 'js/workspace-nav.js', 'system-flow.html', 'terms-of-use.html']
-        }
+        },
         {
             id: 'ai-guide-status',
             title: 'What is BelieversMeet AI?',

@@ -1,0 +1,58 @@
+name: Merchant verification communications PostgreSQL 17 contract
+
+on:
+  push:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+      - "work/platform-improvements-integration-20261222"
+  pull_request:
+    branches:
+      - "work/events-native-multicurrency-final-20261222"
+      - "work/merchant-verification-comms-20261222"
+      - "work/platform-improvements-integration-20261222"
+    paths:
+      - "supabase/migrations/20261222130000_merchant_verification_communications.sql"
+      - "tests/merchant-verification-communications.*"
+      - ".github/workflows/merchant-verification-comms-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  merchant-verification-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run merchant verification static contracts
+        run: node --test tests/merchant-verification-communications.static.test.cjs
+      - name: Create disposable PostgreSQL database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres merchant_verification_test
+      - name: Apply disposable fixture, migration and runtime contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d merchant_verification_test -v ON_ERROR_STOP=1 -f tests/merchant-verification-communications.setup.sql
+          psql -h 127.0.0.1 -U postgres -d merchant_verification_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222130000_merchant_verification_communications.sql
+          psql -h 127.0.0.1 -U postgres -d merchant_verification_test -v ON_ERROR_STOP=1 -f tests/merchant-verification-communications.runtime.sql

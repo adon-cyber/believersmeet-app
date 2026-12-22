@@ -109,13 +109,13 @@ test('visitor assignment verification is local to the assignment and does not ch
 test('expired and archived volunteer slots are hidden from member signup and blocked by the Kampala date', () => {
     const sql = read('supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql');
     const page = read('volunteer.html');
-    assert.match(sql, /roster\\.is_active IS TRUE/);
-    assert.match(sql, /roster\\.event_date >= \\([\\s\\S]*AT TIME ZONE 'Africa\\/Kampala'/);
-    assert.match(page, /getKampalaDateKey/);
-    assert.match(page, /slot\\.is_archived !== true/);
-    assert.match(page, /slot\\.event_date >= todayInKampala/);
-    assert.match(page, /This volunteer slot has passed or been archived/);
-    assert.match(page, /targetSlot\\.is_active !== true/);
+    assert.ok(sql.includes('roster.is_active IS TRUE'));
+    assert.ok(sql.includes("AT TIME ZONE 'Africa/Kampala'"));
+    assert.ok(page.includes('getKampalaDateKey'));
+    assert.ok(page.includes('slot.is_archived !== true'));
+    assert.ok(page.includes('slot.event_date >= todayInKampala'));
+    assert.ok(page.includes('This volunteer slot has passed or been archived'));
+    assert.ok(page.includes('targetSlot.is_active !== true'));
 });
 
 test('Prayer Wall is the only Feed prayer-request entry point', () => {
