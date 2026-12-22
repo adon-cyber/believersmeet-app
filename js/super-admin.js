@@ -257,7 +257,7 @@ async function setEventPesapalCurrencyCapability(currencyCode, enabled) {
     let evidenceReference = null;
     if (enabled === true) {
         evidenceReference = prompt(
-            'Enter the written Pesapal support/merchant confirmation reference for this specific church merchant (3–300 characters). Do not enter credentials.',
+            'Enter the exact written Pesapal confirmation reference recorded in an Evidence accepted conversation for this same church and currency (3–300 characters). Do not enter credentials.',
             ''
         );
         if (evidenceReference === null) return;
