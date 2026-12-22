@@ -17,7 +17,10 @@ BEGIN
        OR to_regclass('public.group_members') IS NULL
        OR to_regclass('public.volunteer_roster') IS NULL
        OR to_regclass('public.volunteer_signups') IS NULL
+       OR to_regclass('private.church_visitors') IS NULL
        OR to_regclass('private.church_visitor_assignments') IS NULL
+       OR to_regclass('private.church_visitor_followup_log') IS NULL
+       OR to_regclass('private.church_visitor_audit_log') IS NULL
        OR to_regprocedure('auth.uid()') IS NULL
        OR to_regprocedure('public.is_approved_group_member(uuid)') IS NULL
        OR to_regprocedure('private.can_manage_group_membership(uuid)') IS NULL
@@ -690,7 +693,7 @@ BEGIN
         v_church_id,
         p_visitor_id,
         v_actor,
-        'assignment_created',
+        CASE WHEN v_previous_profile IS NULL THEN 'assignment_created' ELSE 'assignment_reassigned' END,
         pg_catalog.jsonb_build_object(
             'assigned_profile_id', p_assigned_profile_id,
             'replaced_profile_id', v_previous_profile,
