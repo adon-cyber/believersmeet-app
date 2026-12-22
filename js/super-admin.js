@@ -105,6 +105,7 @@ async function initSuperAdmin() {
     await loadPendingChurches();
     await loadViolationReports();
     populateChurchDropdowns();
+    await populateEventPesapalChurchDropdown();
     initializeBroadcastScheduleFields();
     await loadPlatformAnnouncements();
     await loadPlatformAnnouncementAudit();
@@ -139,6 +140,171 @@ function populateChurchDropdowns() {
     select.innerHTML = '<option value="">Select Church...</option>';
     for (const [id, data] of Object.entries(allChurchesMap)) {
         select.innerHTML += `<option value="${escapeHTML(id)}">${escapeHTML(data.name)}</option>`;
+    }
+}
+
+async function populateEventPesapalChurchDropdown() {
+    const select = document.getElementById('event-pesapal-church-select');
+    if (!select) return;
+
+    const previous = select.value;
+    const churches = Object.entries(allChurchesMap)
+        .sort((left, right) => String(left[1]?.name || '').localeCompare(String(right[1]?.name || '')));
+
+    select.innerHTML = '<option value="">Select a church…</option>' + churches.map(([id, church]) =>
+        `<option value="${escapeHTML(id)}">${escapeHTML(church?.name || 'Church')}</option>`
+    ).join('');
+
+    select.disabled = churches.length === 0;
+    if (previous && allChurchesMap[previous]) select.value = previous;
+    else if (churches.length) select.value = churches[0][0];
+
+    if (select.dataset.currencyBound !== 'true') {
+        select.addEventListener('change', loadEventPesapalCurrencyCapabilities);
+        select.dataset.currencyBound = 'true';
+    }
+
+    await loadEventPesapalCurrencyCapabilities();
+}
+
+async function loadEventPesapalCurrencyCapabilities() {
+    const select = document.getElementById('event-pesapal-church-select');
+    const status = document.getElementById('event-pesapal-currency-status');
+    const container = document.getElementById('event-pesapal-currency-list');
+    if (!select || !container) return;
+
+    const churchId = select.value;
+    if (!churchId) {
+        if (status) status.textContent = 'Select a church to review its currency capabilities.';
+        container.innerHTML = '<p class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">No church selected.</p>';
+        return;
+    }
+
+    if (status) status.textContent = 'Loading Accounting-enabled currencies and verified merchant capabilities…';
+    container.innerHTML = '<p class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">Loading currency capabilities…</p>';
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_list_church_pesapal_currency_capabilities',
+            { p_church_id: churchId }
+        );
+        if (error) throw error;
+
+        const rows = Array.isArray(data) ? data : [];
+        if (status) status.textContent = rows.length
+            ? 'Only currencies enabled in this church’s Accounting settings are listed. Online checkout also requires a verified merchant capability and a current approved Accounting/FX setup.'
+            : 'This church has no currently supported currencies enabled in Accounting. Enable the required currency there before configuring its Pesapal merchant capability.';
+
+        if (!rows.length) {
+            container.innerHTML = '<p class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">No Accounting-enabled event currencies are available for this church.</p>';
+            return;
+        }
+
+        container.innerHTML = '<table class="min-w-full divide-y divide-slate-200 text-sm">' +
+            '<thead class="bg-slate-50"><tr>' +
+            '<th class="px-3 py-3 text-left text-xs font-bold uppercase text-slate-500">Currency</th>' +
+            '<th class="px-3 py-3 text-left text-xs font-bold uppercase text-slate-500">Accounting</th>' +
+            '<th class="px-3 py-3 text-left text-xs font-bold uppercase text-slate-500">Church Pesapal</th>' +
+            '<th class="px-3 py-3 text-left text-xs font-bold uppercase text-slate-500">Verification record</th>' +
+            '<th class="px-3 py-3 text-right text-xs font-bold uppercase text-slate-500">Action</th>' +
+            '</tr></thead><tbody class="divide-y divide-slate-100">' +
+            rows.map(row => {
+                const code = String(row.currency_code || '').toUpperCase();
+                const validCode = /^[A-Z]{3}$/.test(code);
+                const enabled = row.pesapal_enabled === true;
+                const stateClass = enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800';
+                const stateLabel = enabled ? 'Verified for online checkout' : 'Not verified';
+                const reason = row.change_reason ? String(row.change_reason) : '';
+                const evidence = row.evidence_reference ? String(row.evidence_reference) : '';
+                return '<tr class="align-top">' +
+                    '<td class="px-3 py-3"><span class="font-bold text-slate-900">' + escapeHTML(code) + '</span>' +
+                    '<span class="block text-xs text-slate-500">' + escapeHTML(row.currency_name || '') + '</span>' +
+                    '<span class="block text-[11px] text-slate-400">ISO precision: ' + Number(row.minor_unit_exponent) + ' decimal place(s)</span></td>' +
+                    '<td class="px-3 py-3 text-xs font-semibold text-emerald-700">Enabled</td>' +
+                    '<td class="px-3 py-3"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ' + stateClass + '">' + stateLabel + '</span>' +
+                    (row.verified_at ? '<span class="mt-1 block text-[10px] text-slate-500">Verified: ' + escapeHTML(formatSuperAdminDateTime(row.verified_at)) + '</span>' : '') +
+                    '</td>' +
+                    '<td class="px-3 py-3 text-xs text-slate-600">' +
+                    (evidence ? '<span class="block break-all font-semibold">' + escapeHTML(evidence) + '</span>' : '<span class="block text-slate-400">No confirmation reference</span>') +
+                    (reason ? '<span class="mt-1 block max-w-xs">' + escapeHTML(reason) + '</span>' : '') +
+                    '</td>' +
+                    '<td class="px-3 py-3 text-right">' +
+                    (validCode
+                        ? '<button type="button" onclick="setEventPesapalCurrencyCapability(\'' + escapeHTML(code) + '\',' + (enabled ? 'false' : 'true') + ')" class="rounded-lg border px-3 py-2 text-xs font-bold ' +
+                          (enabled ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100' : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100') + '">' +
+                          (enabled ? 'Disable online' : 'Verify & enable') + '</button>'
+                        : '<span class="text-xs text-rose-600">Invalid code</span>') +
+                    '</td></tr>';
+            }).join('') +
+            '</tbody></table>';
+    } catch (error) {
+        console.error('Church event Pesapal currency capabilities could not load:', error);
+        if (status) status.textContent = 'The currency capability register could not be loaded.';
+        container.innerHTML = '<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">' +
+            escapeHTML(error?.message || 'Could not load the currency capability register.') + '</p>';
+    }
+}
+
+async function setEventPesapalCurrencyCapability(currencyCode, enabled) {
+    const select = document.getElementById('event-pesapal-church-select');
+    const churchId = select?.value || '';
+    const code = String(currencyCode || '').trim().toUpperCase();
+    if (!churchId || !/^[A-Z]{3}$/.test(code)) {
+        showNotification('Select a church and a valid ISO currency.', 'error');
+        return;
+    }
+
+    let evidenceReference = null;
+    if (enabled === true) {
+        evidenceReference = prompt(
+            'Enter the written Pesapal support/merchant confirmation reference for this specific church merchant (3–300 characters). Do not enter credentials.',
+            ''
+        );
+        if (evidenceReference === null) return;
+        evidenceReference = evidenceReference.trim();
+        if (evidenceReference.length < 3 || evidenceReference.length > 300) {
+            showNotification('A confirmation reference between 3 and 300 characters is required.', 'error');
+            return;
+        }
+    } else if (!confirm('Disable online Pesapal checkout in ' + code + ' for this church? Existing ticket prices and payment records will not be changed.')) {
+        return;
+    }
+
+    const reason = prompt(
+        enabled === true
+            ? 'Explain what provider confirmation was received (10–500 characters).'
+            : 'Why is this currency capability being disabled? (10–500 characters)',
+        ''
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 500) {
+        showNotification('A reason between 10 and 500 characters is required.', 'error');
+        return;
+    }
+
+    try {
+        const { data, error } = await window.sbClient.rpc(
+            'super_admin_set_church_pesapal_currency_capability',
+            {
+                p_church_id: churchId,
+                p_currency_code: code,
+                p_is_enabled: enabled === true,
+                p_evidence_reference: evidenceReference,
+                p_reason: reason.trim()
+            }
+        );
+        if (error) throw error;
+        if (data?.audit_recorded !== true) throw new Error('The currency decision was not confirmed as audited.');
+        showNotification(
+            enabled === true
+                ? code + ' online event-ticket checkout enabled for this church merchant.'
+                : code + ' online event-ticket checkout disabled for this church merchant.',
+            'success'
+        );
+        await loadEventPesapalCurrencyCapabilities();
+    } catch (error) {
+        showNotification('Could not update the church Pesapal currency capability: ' + (error?.message || 'Please try again.'), 'error');
+        await loadEventPesapalCurrencyCapabilities();
     }
 }
 
