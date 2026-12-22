@@ -164,9 +164,10 @@ test('Accounting uses the blue/white visibility stylesheet and preserves white b
 
 test('the integration branch is enabled for Vercel Preview with valid configuration', () => {
     const config = JSON.parse(read('vercel.json'));
-    assert.match(config.ignoreCommand, /preview:work\\/platform-ux-workflow-upgrade-20261222/);
-    assert.match(config.ignoreCommand, /preview:work\\/platform-improvements-integration-20261222/);
-    assert.match(config.ignoreCommand, /\\*:work\\/\\*\\) exit 0/);
+    assert.equal(typeof config.ignoreCommand, 'string');
+    assert.ok(config.ignoreCommand.includes('preview:work/platform-ux-workflow-upgrade-20261222'));
+    assert.ok(config.ignoreCommand.includes('preview:work/platform-improvements-integration-20261222'));
+    assert.ok(config.ignoreCommand.includes('*:work/*) exit 0'));
 });
 
 test('BelieversMeet AI uses an authenticated server endpoint, private key and daily quota', () => {
