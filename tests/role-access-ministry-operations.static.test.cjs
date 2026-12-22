@@ -88,3 +88,34 @@ test('Static and runtime PostgreSQL contracts are wired into the feature', () =>
     assert.match(runtime, /expired volunteer slot was not archived/);
     assert.match(runtime, /a member signed up for an expired volunteer slot/);
 });
+
+test('Terms, How It Works and BelieversMeet AI Help explain the ministry access boundaries', () => {
+    const terms = read('terms-of-use.html');
+    const flow = read('system-flow.html');
+    const ai = read('js/believersmeet-ai-knowledge.js');
+    const roadmap = read('docs/PRODUCT_ROADMAP.md');
+    assert.ok(terms.indexOf('<h2 id="attendance">9A.') < terms.indexOf('<h2 id="church-roles-and-ministry-operations">9E.'));
+    assert.ok(terms.indexOf('<h2 id="church-roles-and-ministry-operations">9E.') < terms.indexOf('<h2 id="privacy">10.'));
+    assert.match(terms, /Church Leadership Dashboard is reserved for an active, unblocked Church Admin/i);
+    assert.match(terms, /does not change the person's general account-verification status/i);
+    assert.match(terms, /archives it and blocks new signups/i);
+    assert.match(flow, /Church Admin and ministry roles/);
+    assert.match(flow, /Visitor follow-up and volunteer slots/);
+    assert.match(ai, /church-dashboard-access/);
+    assert.match(ai, /group-leader-chat-access/);
+    assert.match(ai, /visitor-followup-ministry-assignment/);
+    assert.match(ai, /volunteer-slot-archiving/);
+    assert.match(roadmap, /Role access and ministry operations hardening/);
+});
+
+test('Group chat messages notify appointed leaders as well as approved group members', () => {
+    const sql = read('supabase/migrations/20261222140000_role_access_ministry_operations.sql');
+    const runtime = read('tests/role-access-ministry-operations.runtime.sql');
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_group_message_notification/);
+    assert.match(sql, /group_record\.leader_user_id/);
+    assert.match(sql, /recipient\.status = 'active'/);
+    assert.match(sql, /CREATE TRIGGER notify_group_message_members/);
+    assert.match(sql, /security_barrier = true, security_invoker = true/);
+    assert.match(runtime, /approved group member did not receive a message notification from the appointed leader/);
+    assert.match(runtime, /appointed group leader did not receive a message notification/);
+});
