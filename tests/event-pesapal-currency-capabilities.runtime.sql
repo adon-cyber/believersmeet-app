@@ -2,9 +2,9 @@
 INSERT INTO auth.users VALUES
  ('00000000-0000-4000-8000-000000000001'),
  ('00000000-0000-4000-8000-000000000002');
-INSERT INTO public.churches VALUES
- ('20000000-0000-4000-8000-000000000001','Church One','approved','key-one','secret-one'),
- ('20000000-0000-4000-8000-000000000002','Church Two','approved',NULL,NULL);
+INSERT INTO public.churches (id, status, pesapal_consumer_key, pesapal_consumer_secret) VALUES
+ ('20000000-0000-4000-8000-000000000001','approved','key-one','secret-one'),
+ ('20000000-0000-4000-8000-000000000002','approved',NULL,NULL);
 INSERT INTO public.accounting_currency_catalog
  (currency_code,currency_name,minor_unit_exponent,iso_item_type,is_fund,is_current,is_platform_supported)
 VALUES
