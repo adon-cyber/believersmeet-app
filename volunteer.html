@@ -255,9 +255,12 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateObj = slot.event_date ? new Date(slot.event_date) : null;
+                const eventDateValue = slot.event_date ? String(slot.event_date).slice(0, 10) : '';
+                const dateObj = eventDateValue ? new Date(eventDateValue + 'T00:00:00') : null;
                 const validEventDate = dateObj && Number.isFinite(dateObj.getTime());
-                const isPastSlot = Boolean(validEventDate && dateObj.getTime() < Date.now());
+                const todayStart = new Date();
+                todayStart.setHours(0, 0, 0, 0);
+                const isPastSlot = Boolean(validEventDate && dateObj.getTime() < todayStart.getTime());
                 const dateStr = validEventDate
                     ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
                     : 'Date to be announced';
@@ -275,16 +278,17 @@
                 let badgeHtml = '';
                 let buttonHtml = '';
 
-                if (isSignedUpByMe) {
+                if (isPastSlot) {
+                    badgeHtml = '<span class="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full"><i class="fas fa-box-archive mr-1"></i> Archived</span>';
+                    buttonHtml = '<button type="button" disabled class="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 cursor-not-allowed">' +
+                        (isSignedUpByMe ? '<i class="fas fa-check-circle mr-1"></i> You signed up · Archived' : '<i class="fas fa-calendar-xmark mr-1"></i> Past slot — signups closed') + '</button>';
+                } else if (isSignedUpByMe) {
                     badgeHtml = `<span class="text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full"><i class="fas fa-check-circle mr-1"></i> You Signed Up</span>`;
                     buttonHtml = `
                         <button onclick="cancelOrChangeShift('${slot.id}', '${escapeHTML(slot.title).replace(/'/g, "\\'")}')" class="w-full py-3 px-4 rounded-xl font-semibold text-red-300 bg-red-950/40 hover:bg-red-900/50 active:scale-[0.99] transition-all shadow-lg border border-red-800/40 flex items-center justify-center space-x-2 text-sm">
                             <span><i class="fas fa-times-circle mr-1"></i> Cancel / Change Shift</span>
                         </button>
                     `;
-                } else if (isPastSlot) {
-                    badgeHtml = '<span class="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full"><i class="fas fa-box-archive mr-1"></i> Archived</span>';
-                    buttonHtml = '<button type="button" disabled class="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 cursor-not-allowed"><i class="fas fa-calendar-xmark mr-1"></i> Past slot — signups closed</button>';
                 } else if (isFull) {
                     badgeHtml = `<span class="text-xs font-bold uppercase tracking-wider text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-1 rounded-full"><i class="fas fa-ban mr-1"></i> Full (${filledSpots} / ${totalNeeded})</span>`;
                     buttonHtml = `
@@ -422,10 +426,15 @@ async function renderVolunteerSlotsWithState(slots, container) {
                     await loadVolunteerSlots();
                     return;
                 }
-                if (targetSlot.event_date && new Date(targetSlot.event_date).getTime() < Date.now()) {
-                    alert('This volunteer slot has already passed and is now archived. New signups are closed.');
-                    await loadVolunteerSlots();
-                    return;
+                if (targetSlot.event_date) {
+                    const slotDay = new Date(String(targetSlot.event_date).slice(0, 10) + 'T00:00:00');
+                    const todayStart = new Date();
+                    todayStart.setHours(0, 0, 0, 0);
+                    if (Number.isFinite(slotDay.getTime()) && slotDay.getTime() < todayStart.getTime()) {
+                        alert('This volunteer slot has already passed and is now archived. New signups are closed.');
+                        await loadVolunteerSlots();
+                        return;
+                    }
                 }
 
                 const { data: summaries, error: summaryErr } = await db
