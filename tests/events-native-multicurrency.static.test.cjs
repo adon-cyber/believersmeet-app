@@ -52,8 +52,8 @@ test('terms, How It Works and BelieversMeet AI Help explain event currency bound
     const terms = read('terms-of-use.html');
     const how = read('system-flow.html');
     const ai = read('js/believersmeet-ai-knowledge.js');
-    assert.match(terms, /event currency is independent of subscription/i);
+    assert.match(terms, /Event-ticket currency is independent of the church's BelieversMeet subscription currency/i);
     assert.match(how, /Event ticket currency/i);
-    assert.match(ai, /event currency is independent of subscription/i);
+    assert.match(ai, /event currency is independent of the church subscription currency/i);
     assert.match(ai, /merchant.*verified/i);
 });
