@@ -123,3 +123,20 @@ These are not automatic grounds to revoke permissions. Confirm the intended prod
 Keep the Accounting permission package in **review-only** status until a forward-only migration is prepared to reproduce the verified Staging grants, the role descriptions and active UI workflows are reconciled, and the Accounting SQL acceptance contract is executed successfully against a disposable database. Then test Finance Administrator, Accountant, Financial Approver, Treasurer, Budget Manager and Financial Viewer separately, including same-church, cross-church, inactive-user and blocked-user cases.
 
 No Staging or Production changes are authorized by this audit.
+
+## Addendum — 22 December 2026: permission recovery candidate generated and tested
+
+The intended baseline was confirmed as the exact live Staging permission matrix, including Treasurer's `accounting.fx_valuation.manage` and Finance Administrator's `accounting.periods.reopen`.
+
+A forward-only migration was generated with Supabase CLI v3.6.0:
+`20261222143300_accounting_advanced_role_permissions_recovery.sql`.
+
+The migration restores the 38 advanced role-permission pairs using role codes and insert-only conflict handling. It verifies all six active Finance roles and the expected key/description pairs. It also aligns the Accountant, Treasurer and Finance Administrator role descriptions with their existing grants; these are metadata-only updates and do not add or remove authority.
+
+Disposable PostgreSQL 17 validation completed:
+- A new Neon child replay branch was used; the 38 target pairs were removed only in that isolated branch to simulate the source-provenance gap.
+- The exact generated migration restored all 38 expected pairs.
+- `supabase/tests/accounting_advanced_role_permissions_contract.sql` passed after the first run.
+- The exact migration was run a second time; it completed without duplicates, and the contract passed again. The final target-pair count remained 38.
+
+A read-only Staging migration-ledger check still shows `20261222092730 event_ticket_pesapal_currency_capabilities` as the latest applied migration. This recovery candidate has **not** been applied to Staging or Production. Broader Accounting workflow acceptance and explicit Staging rollout approval remain separate release gates.
