@@ -46,6 +46,51 @@ END;
 $group_leader$;
 
 RESET ROLE;
+DO $group_leader_notification$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.notifications
+        WHERE user_id = '50000000-0000-4000-8000-000000000001'
+          AND type = 'group_message'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: approved group member did not receive a message notification from the appointed leader.';
+    END IF;
+END;
+$group_leader_notification$;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',true);
+
+DO $member_message$
+DECLARE
+    v_group_id uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+BEGIN
+    INSERT INTO public.messages (
+        group_id, sender_id, receiver_id, recipient_id, content
+    )
+    VALUES (
+        v_group_id,
+        auth.uid(),
+        NULL,
+        NULL,
+        'Approved member message test.'
+    );
+END;
+$member_message$;
+
+RESET ROLE;
+DO $appointed_leader_notification$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.notifications
+        WHERE user_id = '20000000-0000-4000-8000-000000000001'
+          AND type = 'group_message'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: appointed group leader did not receive a message notification without an ordinary membership row.';
+    END IF;
+END;
+$appointed_leader_notification$;
+
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
 
