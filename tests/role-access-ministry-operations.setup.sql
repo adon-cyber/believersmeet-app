@@ -269,6 +269,8 @@ CREATE TABLE public.volunteer_signups (
 );
 ALTER TABLE public.volunteer_roster ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.volunteer_signups ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.profiles TO authenticated;
+GRANT SELECT ON public.churches, public.groups, public.group_members TO authenticated;
 GRANT SELECT ON public.volunteer_roster TO anon, authenticated;
 GRANT INSERT, SELECT ON public.volunteer_signups TO authenticated;
 
