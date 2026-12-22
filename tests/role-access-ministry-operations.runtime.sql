@@ -98,8 +98,8 @@ BEGIN
       INTO v_worker_count
       FROM public.get_church_visitor_followup_workers();
 
-    IF v_worker_count <> 4 THEN
-        RAISE EXCEPTION 'FAIL: expected three assigned ministry roles plus one ordinarily verified worker, received %.', v_worker_count;
+    IF v_worker_count <> 5 THEN
+        RAISE EXCEPTION 'FAIL: expected three assigned ministry roles plus the Church Admin and one ordinarily verified worker, received %.', v_worker_count;
     END IF;
 
     IF EXISTS (
