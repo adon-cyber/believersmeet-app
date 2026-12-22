@@ -127,6 +127,57 @@ CREATE TABLE private.church_pesapal_currency_capabilities (
     PRIMARY KEY (church_id,currency_code)
 );
 
+CREATE TABLE private.church_pesapal_currency_capability_test_audit (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    church_id uuid NOT NULL,
+    currency_code text NOT NULL,
+    is_enabled boolean NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.now()
+);
+
+CREATE FUNCTION public.super_admin_set_church_pesapal_currency_capability(
+    p_church_id uuid,
+    p_currency_code text,
+    p_is_enabled boolean,
+    p_evidence_reference text,
+    p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.uid() IS NULL OR NOT COALESCE(public.is_super_admin(), false) THEN
+        RAISE EXCEPTION 'Only an allowlisted Super Admin may change church Pesapal currency capabilities.'
+            USING ERRCODE = '42501';
+    END IF;
+    INSERT INTO private.church_pesapal_currency_capabilities (
+        church_id, currency_code, is_enabled
+    ) VALUES (
+        p_church_id, pg_catalog.upper(pg_catalog.btrim(p_currency_code)), p_is_enabled
+    )
+    ON CONFLICT (church_id, currency_code)
+    DO UPDATE SET is_enabled = EXCLUDED.is_enabled;
+    INSERT INTO private.church_pesapal_currency_capability_test_audit (
+        church_id, currency_code, is_enabled
+    ) VALUES (
+        p_church_id, pg_catalog.upper(pg_catalog.btrim(p_currency_code)), p_is_enabled
+    );
+    RETURN pg_catalog.jsonb_build_object(
+        'church_id', p_church_id,
+        'currency_code', pg_catalog.upper(pg_catalog.btrim(p_currency_code)),
+        'is_enabled', p_is_enabled,
+        'audit_recorded', true
+    );
+END;
+$function$;
+ALTER FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+TO authenticated;
+
 INSERT INTO auth.users (id) VALUES
 ('10000000-0000-4000-8000-000000000001'),
 ('20000000-0000-4000-8000-000000000001'),
