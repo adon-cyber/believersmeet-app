@@ -546,3 +546,15 @@ A feature is **released to Production** only after the controlled release proces
 - The checkout API now receives the church name and country from the server-side privileged claim RPC instead of performing a direct service-role read against the restricted church table. This addresses the observed pre-provider error `The church billing identity could not be loaded`. The related failed, non-submitted payment/attempt records are preserved; the migration candidate voids only the specific premature invoice when no Pesapal order or completed payment exists.
 - New migration candidate: `20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql`. Added static contract tests and a PostgreSQL 17 runtime fixture to the subscription workflow CI.
 - **Release gates:** current-head CI must pass the complete static and PostgreSQL 17 contracts; review the SQL against the live Staging trigger/grant baseline; obtain explicit approval before applying the forward-only migration to Staging; then perform Church Admin expired-login, invoice issuance, branded Pesapal Sandbox checkout and Super Admin notification acceptance on a fresh exact-SHA Preview. No Staging migration was applied, no Pesapal charge was submitted and Production remains untouched.
+
+
+### Private Pesapal merchant verification communication centre — 22 December 2026
+
+**Branch:** `work/merchant-verification-comms-20261222` (Draft implementation; not applied to shared Staging)
+
+- Add one private conversation per church and ticket currency between the allowlisted BelieversMeet Super Admin and active Church Admins of that approved church.
+- Super Admin creates the request from Event Pesapal Currency Capabilities. The Church Admin receives an in-app notification, opens the private thread in Church Dashboard, replies and may attach up to five PDF/JPEG/PNG/WebP evidence files (10 MB each).
+- Keep messages, evidence metadata, per-user read markers and before/after review audit records in private database tables. Store evidence bytes in a private Storage bucket; only thread participants can read and only an uploader can remove an unattached upload.
+- Review states: awaiting Church Admin, awaiting Super Admin, under review, evidence accepted, changes requested, rejected and closed. Active duplicate requests for the same church/currency are prevented.
+- Evidence acceptance records the written Pesapal confirmation reference and review decision only. It never changes `private.church_pesapal_currency_capabilities`; checkout remains blocked until the separate audited Super Admin currency-capability action is completed.
+- **Release gates:** disposable PostgreSQL 17 runtime tests, JS syntax/static contracts, exact-commit Preview deployment and browser acceptance under both a Super Admin and the correct Church Admin, including cross-church isolation, file upload/read authorization, notifications, read status and evidence acceptance without checkout enablement. Keep as Draft until exact Staging migration approval. Production is excluded.
