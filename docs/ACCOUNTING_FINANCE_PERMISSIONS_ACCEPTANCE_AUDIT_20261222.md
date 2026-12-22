@@ -53,30 +53,73 @@ The source files reviewed include:
 | Budget Manager | Prepare, revise and submit budgets; no budget approval grant in the base role seed. |
 | Financial Viewer | Read-only financial information and reports. |
 
-## Source-provenance gaps to resolve before release
+## Read-only Staging verification — live grants versus migration provenance
 
-The current Accounting UI asks the permission helper for the following permission keys, but the checked-in Accounting migration sources reviewed do not define corresponding role-permission seed entries for them:
+The live BelieversMeet-Staging database was queried read-only on 22 December 2026. The active role-permission rows **do exist** for the permissions listed below. The earlier source-only finding must therefore be stated precisely: this is a **migration-source/provenance gap**, not proof that Staging lacks the permissions.
 
-- Period reopening: `accounting.periods.reopen`.
-- Fiscal-year actions: `accounting.fiscal_year.read`, `accounting.fiscal_year.configure`, `accounting.fiscal_year.prepare`, `accounting.fiscal_year.close`.
-- Currency administration: `accounting.currencies.read`, `accounting.currencies.manage`, `accounting.accounts.currency.manage`.
-- Exchange rates: `accounting.exchange_rates.read`, `accounting.exchange_rates.manage`, `accounting.exchange_rates.approve`.
-- FX valuation: `accounting.fx_valuation.read`, `accounting.fx_valuation.manage`, `accounting.fx_valuation.approve`.
-- Reconciliation approval: `accounting.reconciliation.approve`.
+The current advanced-role grants are:
 
-There is a specific conflict for period reopening. The candidate Financial Approver role-description migration claims the role has a period-reopen grant, but the 19 December Staging readiness record says **no built-in finance role has the default `accounting.periods.reopen` grant** and that reopening remains hidden unless separately assigned. The UI checks the permission, but the checked-in migration sources reviewed here do not show a role grant being inserted. Treat period reopening as **not granted by default** until the original Staging migration history and current permission rows are reconciled. The same source-of-truth question applies to the newer currency, exchange-rate, FX-valuation, fiscal-year and reconciliation-approval permissions. The 14 December role-description candidate must not be treated as evidence that those capabilities are actually granted.
+| Role | Live Staging grants in the advanced Accounting areas |
+|---|---|
+| Finance Administrator | Currency read/manage; native-currency account configuration and FX account configuration; exchange-rate read/manage; FX valuation read/manage; fiscal-year read/prepare/configure/finalize; period reopen; reconciliation read/manage. |
+| Accountant | Currency and exchange-rate read; FX valuation read/manage; fiscal-year read/prepare. |
+| Treasurer | Currency and exchange-rate read; FX valuation read/manage; reconciliation read/manage; fiscal-year read. |
+| Financial Approver | Currency and exchange-rate read/approve; FX valuation read/approve; journal read/approve; budget read/approve; reconciliation read/approve; fiscal-year read; period reopen. |
+| Budget Manager | Fiscal-year read; budget read/manage/submit; no budget-approval grant. |
+| Financial Viewer | Read-only currency, rate, FX valuation, fiscal-year, reconciliation and core financial views; no management or approval grants in these areas. |
 
-These keys must not be assumed to exist merely because the UI requests them or a role description mentions them. Reconcile them against the recorded Staging migration history and recover the original SQL migration sources where available. If a new forward-only permission migration is needed, first document the exact intended role-to-permission matrix and test it on a disposable database. Do not apply a guessed grant to Staging or Production.
+The Staging matrix also confirms the core separation already established by the source seed: Accountant and Finance Administrator have journal create/post permissions; Financial Approver has journal approval but not journal creation/posting. Budget Manager can prepare and submit budgets but does not have the budget-approval permission.
 
+### Why these grants cannot yet be reproduced from the migration history
+
+- The Staging migration ledger currently ends at `20261222092730 event_ticket_pesapal_currency_capabilities`.
+- The applied migration statements were checked for the advanced permission keys above. Those exact keys do not occur in the recorded migration SQL.
+- The permission rows have these recorded `created_at` batches: reconciliation approval on **23 November 2026**; currency and exchange-rate grants on **25 November 2026**; FX valuation/account-currency grants later on **25 November 2026**; fiscal-year and period-reopen grants on **26 November 2026**.
+- The recovery, Preview and integration branches were checked for matching Accounting permission-seed migration files. No separate migration containing these grants was found.
+- `20261214201500_accounting_financial_role_descriptions.sql` changes role descriptions only; it does not insert or update role-permission rows. `20261214113000_accounting_native_multicurrency_audit_actions.sql` changes the audit-action constraint, not role permissions.
+- The permission table records the permission key, description and row creation timestamp, but not a migration version or actor identity for each grant. The timestamps do not prove whether the rows were added through the SQL Editor, another direct database operation or an unrecorded script. The exact original SQL and actor cannot be reconstructed from the migration ledger alone.
+
+Do not delete, revoke or recreate these live Staging grants merely to make the migration history look tidy. The right repair is a reviewed, forward-only source migration that reproduces the verified role-to-permission matrix for future environments, with preflight checks and PostgreSQL 17 tests. It must be created and tested separately; it has not been generated or applied in this audit.
+
+### RPC-level security inspection on Staging
+
+The following live RPC definitions were inspected read-only. Each is `SECURITY DEFINER`, pins `search_path` to empty, is not executable by `anon`, and is executable by `authenticated`:
+
+- `accounting_reopen_period(uuid,text)`
+- `accounting_approve_exchange_rate(uuid)`
+- `accounting_approve_fx_valuation(uuid)`
+- `accounting_approve_reconciliation_v2(uuid)`
+- `accounting_prepare_fiscal_year_close(uuid,date,text)`
+- `accounting_finalize_fiscal_year_close(uuid,text)`
+
+The inspected approval/reopen controls include:
+
+- Exchange-rate approver must differ from the rate creator.
+- FX-valuation approver must differ from both preparer and submitter.
+- Reconciliation approver must differ from both preparer and submitter.
+- Period reopening requires a 10–500 character reason, applies only to a closed (not locked) period, blocks reopening by the user who closed it, requires reverse-chronological reopening, blocks periods covered by prepared or completed fiscal-year close runs, and appends an audit record containing the reason.
+- Fiscal-year preparation and finalization use separate permissions. Finalization requires a different user from the preparer and rechecks the approved/posted closing journal, period calendar, unresolved journals and source events, reconciliation coverage, FX valuation and ledger readiness.
+
+These are source-definition inspections, not end-to-end execution tests. The SQL RPC paths still need disposable-database behavior tests using synthetic users for each role.
+
+### Role-description differences requiring a decision
+
+- Staging gives Treasurer `accounting.fx_valuation.manage`, but the current Treasurer description does not mention preparing or submitting FX valuations.
+- Staging gives Accountant `accounting.fx_valuation.manage` and `accounting.fiscal_year.prepare`, while the latest Accountant description focuses on journals and authorized posting.
+- Staging gives Finance Administrator `accounting.periods.reopen` as well as Financial Approver. The current Finance Administrator description refers generally to period management but does not explicitly explain that reopen grant. The Financial Approver description does explicitly describe reopening.
+- The checked-in role seed grants some bill/expense permissions to roles whose latest descriptions say those workspaces are not part of the current release. Keep the dormant permissions from being mistaken for available UI workflows.
+
+These are not automatic grounds to revoke permissions. Confirm the intended product role matrix first, then align descriptions, UI visibility and RPC availability with that approved matrix.
+ 
 ## Existing runtime-test coverage and remaining work
 
 - `supabase/tests/accounting_trial_balance_behavior.sql` already contains disposable-fixture checks for role permissions, journal approval by a separate Financial Approver, posting by the original authorized preparer, reversals, report permissions and cross-church denial.
 - Its header says it has not yet been executed by the reviewer, and no current GitHub Actions workflow runs it.
 - The repository therefore has source-level checks and an executable SQL acceptance script, but the full Accounting permission/workflow contract is not yet a green CI gate.
-- Reconciliation V2, exchange-rate approval, FX-valuation approval, fiscal-year close/reopen and period-reopen permissions still need role-by-role runtime coverage after the permission-source discrepancies are resolved.
+- Staging RPC definitions and grants have now been inspected read-only, but full synthetic-user execution coverage is still required for Reconciliation V2, exchange-rate approval, FX-valuation approval, fiscal-year close/reopen and period reopening.
 
 ## Release recommendation
 
-Keep the Accounting permission package in **review-only** status until the missing permission provenance is reconciled and the Accounting SQL acceptance contract is executed successfully against a disposable database using the intended migration set. Then test Finance Administrator, Accountant, Financial Approver, Treasurer, Budget Manager and Financial Viewer separately, including same-church, cross-church, inactive-user and blocked-user cases.
+Keep the Accounting permission package in **review-only** status until a forward-only migration is prepared to reproduce the verified Staging grants, the role descriptions and active UI workflows are reconciled, and the Accounting SQL acceptance contract is executed successfully against a disposable database. Then test Finance Administrator, Accountant, Financial Approver, Treasurer, Budget Manager and Financial Viewer separately, including same-church, cross-church, inactive-user and blocked-user cases.
 
 No Staging or Production changes are authorized by this audit.
