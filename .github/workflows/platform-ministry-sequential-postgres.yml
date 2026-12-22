@@ -62,21 +62,21 @@ jobs:
           PGPASSWORD: postgres
         shell: bash
         run: |
-          docker run --rm --network host \\
-            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \\
-            --workdir /workspace \\
-            --env PGPASSWORD \\
-            postgres:17 \\
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
             bash -ceu '
               database="postgresql://postgres@127.0.0.1:5432/believersmeet_test"
 
               psql "$database" --set ON_ERROR_STOP=1 --file tests/platform-ministry-sequential.setup.sql
 
-              for migration in \\
-                20261222092730_event_ticket_pesapal_currency_capabilities.sql \\
-                20261222130000_merchant_verification_communications.sql \\
-                20261222140000_role_access_ministry_operations.sql \\
-                20261222150000_platform_ux_workflow_upgrade.sql \\
+              for migration in \
+                20261222092730_event_ticket_pesapal_currency_capabilities.sql \
+                20261222130000_merchant_verification_communications.sql \
+                20261222140000_role_access_ministry_operations.sql \
+                20261222150000_platform_ux_workflow_upgrade.sql \
                 20261222160000_platform_ministry_integration_hardening.sql
               do
                 echo "Applying supabase/migrations/$migration"
