@@ -78,3 +78,13 @@ test('inline Events page scripts remain syntactically valid', () => {
         );
     }
 });
+
+test('user guidance explains private draft visibility and the explicit publish step', () => {
+    const terms = read('terms-of-use.html');
+    const how = read('system-flow.html');
+    const ai = read('js/believersmeet-ai-knowledge.js');
+    assert.match(terms, /A draft is not a published event, is not shown to attendees/i);
+    assert.match(how, /Save Draft.*My Drafts/s);
+    assert.match(ai, /event draft/i);
+    assert.match(ai, /Drafts are private and are not visible to attendees/i);
+});
