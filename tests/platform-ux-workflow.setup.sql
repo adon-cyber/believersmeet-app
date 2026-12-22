@@ -410,11 +410,23 @@ INSERT INTO public.volunteer_roster(id,title,event_date,church_id,max_capacity,i
 ('aaaaaaaa-1111-4000-8000-000000000003','Inactive Serving Slot',((pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala')::date + 1),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',4,false);
 
 INSERT INTO public.messages(
-    id,group_id,sender_id,content,created_at,department
+    id,group_id,sender_id,receiver_id,content,created_at,department
 ) VALUES
-('aaaaaaaa-2222-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Parent message in same group',pg_catalog.clock_timestamp()-INTERVAL '20 minutes','general'),
-('aaaaaaaa-2222-4000-8000-000000000002','bbbbbbbb-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000001','Parent message in other group',pg_catalog.clock_timestamp()-INTERVAL '20 minutes','general'),
-('aaaaaaaa-2222-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Original old message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
-('aaaaaaaa-2222-4000-8000-000000000004',NULL,'20000000-0000-4000-8000-000000000001','Original direct message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
-('aaaaaaaa-2222-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa','20000000-0000-4000-8000-000000000001','BMVOICE1:audio-payload',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
-('aaaaaaaa-2222-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Finance message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','finance');
+('aaaaaaaa-2222-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',NULL,'Parent message in same group',pg_catalog.clock_timestamp()-INTERVAL '20 minutes','general'),
+('aaaaaaaa-2222-4000-8000-000000000002','bbbbbbbb-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000001',NULL,'Parent message in other group',pg_catalog.clock_timestamp()-INTERVAL '20 minutes','general'),
+('aaaaaaaa-2222-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',NULL,'Original old message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
+('aaaaaaaa-2222-4000-8000-000000000004',NULL,'20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Original direct message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
+('aaaaaaaa-2222-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',NULL,'BMVOICE1:audio-payload',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','general'),
+('aaaaaaaa-2222-4000-8000-000000000006','aaaaaaaa-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',NULL,'Finance message',pg_catalog.clock_timestamp()-INTERVAL '35 minutes','finance');
+
+-- API-role schema access required for policy helpers; private table access is not granted.
+GRANT USAGE ON SCHEMA auth, private TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_approved_public_church(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_approved_group_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_group_member_roster_v2(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_access_direct_message(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_manage_group_membership(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_manage_church_visitors(uuid) TO authenticated;
+GRANT SELECT ON public.profiles, public.churches, public.groups, public.group_members, public.volunteer_roster TO authenticated;
