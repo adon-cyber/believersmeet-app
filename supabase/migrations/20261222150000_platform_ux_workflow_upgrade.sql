@@ -719,15 +719,15 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    INSERT INTO private.believersmeet_ai_usage (
+    INSERT INTO private.believersmeet_ai_usage AS existing_usage (
         user_id, usage_date, request_count
     )
     VALUES (v_user_id, v_usage_date, 1)
     ON CONFLICT (user_id, usage_date)
     DO UPDATE SET
-        request_count = private.believersmeet_ai_usage.request_count + 1,
+        request_count = existing_usage.request_count + 1,
         updated_at = pg_catalog.clock_timestamp()
-    WHERE private.believersmeet_ai_usage.request_count < 25
+    WHERE existing_usage.request_count < 25
     RETURNING request_count INTO v_request_count;
 
     IF v_request_count IS NOT NULL THEN
