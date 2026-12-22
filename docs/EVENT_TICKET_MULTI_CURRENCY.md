@@ -1,0 +1,47 @@
+# BelieversMeet Event Ticket Multi-Currency
+
+**Status:** Review candidate on `work/events-native-multicurrency-20261222`  
+**Database target:** BelieversMeet-Staging only, after a separately approved rollout  
+**Production:** No changes
+
+## Product rule
+
+Event ticket currency is selected per event and is independent of the church's subscription billing currency. A church may price a ticket in any current ISO currency supported by BelieversMeet and enabled in that church's own Accounting currency settings. Changing a subscription currency must not change an event's ticket currency.
+
+Each event retains its published price and currency. Each ticket order snapshots the exact amount, ISO currency code and minor-unit exponent when the order is created. Future currency-catalogue or church-setting changes must not silently reprice a published event or existing order.
+
+## Accounting rule
+
+The event ticket's source currency may differ from the church's functional Accounting currency. Paid ticket checkout requires the current currency to remain enabled for that church, a complete event-ticket deferred-revenue mapping, an open accounting period, and an approved exchange rate for the church-local business date when conversion is necessary.
+
+Accounting source-event and payment-time snapshots preserve the original ticket currency and amount. The resulting journal is expressed in the church's configured functional currency; ticket pricing does not change the church's functional currency.
+
+## Payment rule
+
+Church event-ticket revenue continues to use the receiving church's own Pesapal merchant and its own settlement destination. It must not be routed through BelieversMeet's platform subscription merchant.
+
+A separate per-church Pesapal currency capability is required for online ticket checkout. An ISO catalogue entry or Accounting currency enablement is not evidence that a particular church merchant can collect online in that currency.
+
+A Super Admin must record the written Pesapal confirmation reference for the specific church merchant using the audited capability controls. The server then verifies:
+- the receiving church is approved and has its own configured Pesapal merchant credentials;
+- the event-ticket currency is current and platform-supported in the ISO catalogue;
+- the church has enabled the currency in Accounting;
+- the Super Admin-verified Pesapal merchant capability remains enabled;
+- the ticket price precision and Accounting/FX readiness checks pass.
+
+The capability is checked before Pesapal authentication, transaction attachment or order submission. A missing, disabled or unreadable capability blocks online checkout and fails closed. Existing event prices and ticket records remain intact. A church may use its separately supported, audited manual/offline ticket-payment workflow where enabled.
+
+## Super Admin governance
+
+The private capability ledger records church ID, ISO currency, enablement state, confirmation reference, verifying Super Admin, timestamp and change reason. A private before/after audit table records enable and disable decisions. API roles have no direct table access. Only the Super Admin RPC can change capabilities; only the trusted server service role can check eligibility for checkout.
+
+Disabling a merchant capability blocks new online ticket checkout for that church/currency but does not alter a saved event price, an existing ticket order, another church's capability, church donation settings or platform subscription pricing.
+
+## Current limitations and release gates
+
+- The shared Staging database currently has a functional-currency/accounting implementation that supports UGX/USD as functional currencies. Native ticket currencies may be broader, subject to the approved FX and functional-currency controls.
+- KES, TZS, USD or another currency must not be enabled for a church merchant merely because it exists in the ISO catalogue or because the church has enabled it in Accounting.
+- Do not enable a merchant currency without written confirmation for that actual church Pesapal merchant, including API 3 acceptance, supported payment methods and settlement arrangements.
+- The candidate migration is `supabase/migrations/20261222100000_event_ticket_pesapal_currency_capabilities.sql`. It has not been applied to shared Staging or Production.
+- Required acceptance includes PostgreSQL 17 migration/runtime tests, API and JavaScript syntax/regression checks, Preview event creation and price display, verified and blocked merchant currency checkouts, manual/offline approval, paid-ticket verification, accounting capture, attendee registration and check-in, and two-church isolation.
+- Apply the migration only after the encrypted Staging backup restore drill is complete, exact-commit Preview acceptance is READY, schema/grant/migration preflight passes, and explicit Staging approval is recorded.
