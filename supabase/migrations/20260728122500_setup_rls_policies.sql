@@ -4,18 +4,9 @@ SET check_function_bodies = false;
 -- The later historical migration keeps the same definition for upgraded databases.
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean
-LANGUAGE plpgsql
+LANGUAGE sql
 SECURITY DEFINER
-AS $
-BEGIN
-  RETURN EXISTS (
-    SELECT 1
-      FROM public.users
-     WHERE id = auth.uid()
-       AND is_admin = TRUE
-  );
-END;
-$;
+AS 'SELECT EXISTS (SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE)';
 
 -- RLS for public.users
 CREATE POLICY "Users can view their own profile." ON public.users FOR SELECT USING (auth.uid() = id);
