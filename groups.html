@@ -610,8 +610,9 @@ async function leaveGroup(groupId) {
                 const isMember = joinedGroupIds.has(group.id);
                 const isPending = pendingGroupIds.has(group.id);
                 const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
-                const canEnterGroup = isMember || isAdmin;
-                const canViewRoster = canEnterGroup || isGroupAdmin;
+                const isGroupLeader = group.leader_user_id === currentUser?.id;
+                const canEnterGroup = isMember || isAdmin || isGroupAdmin || isGroupLeader;
+                const canViewRoster = canEnterGroup;
 
                 let dynamicActionRow = '';
 
