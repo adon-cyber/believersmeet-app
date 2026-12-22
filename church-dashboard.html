@@ -471,52 +471,14 @@
                 && profile.is_blocked !== true
                 && Boolean(profile.church_id);
 
-            // Never rely on a client-editable profile role for platform support access.
-            const { data: isPlatformSuperAdmin, error: superAdminCheckError } =
-                await window.sbClient.rpc('is_super_admin');
-            const isSuperAdmin = !superAdminCheckError && isPlatformSuperAdmin === true;
-
-            if (!isChurchAdmin && !isSuperAdmin) {
-                alert("Access Denied: Church Admin access is required.");
+            if (!isChurchAdmin) {
+                alert("Access Denied: An active Church Admin account is required.");
                 window.location.replace('feed.html');
                 return;
             }
 
             currentUserProfile = profile;
-
-            // A platform Super Admin may view a church dashboard only through
-            // an explicit church-scoped support link. Ordinary members never see it.
-            const urlParams = new URLSearchParams(window.location.search);
-            const overrideChurchId = urlParams.get('church_id');
-
-            if (isSuperAdmin && !overrideChurchId) {
-                window.location.replace('super-admin.html');
-                return;
-            }
-
-            if (overrideChurchId && isSuperAdmin) {
-                userChurchId = overrideChurchId;
-                
-                // Inject Super Admin Banner
-                const mainContainer = document.querySelector('main');
-                if (mainContainer) {
-                    const bannerHTML = `
-                        <div class="bg-blue-900 border-l-4 border-blue-500 p-4 mb-6 rounded shadow-md flex justify-between items-center">
-                            <p class="text-blue-100 text-sm font-medium">
-                                <span class="mr-2">🛡️</span> Viewing Church Dashboard as Super Admin
-                            </p>
-                            <a href="admin.html" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded transition font-medium">
-                                &larr; Back to Super Admin Panel
-                            </a>
-                        </div>
-                    `;
-                    mainContainer.insertAdjacentHTML('afterbegin', bannerHTML);
-                }
-            } else {
-                // Fallback for regular Church Admins
-                userChurchId = profile.church_id;
-            }
-            // -------------------------
+            userChurchId = profile.church_id;
 
             if (!userChurchId) {
                 alert("No church assigned to this account/view.");
