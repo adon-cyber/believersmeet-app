@@ -70,6 +70,7 @@ AS $function$
                     OR group_row.leader_user_id = auth.uid()
                     OR group_row.group_admin_user_id = auth.uid()
                     OR group_row.created_by = auth.uid()
+                    OR private.can_manage_group_membership(p_group_id)
                     OR public.can_manage_church_content(group_row.church_id)
               )
        );
@@ -640,7 +641,8 @@ BEGIN
         church_id, visitor_id, assignment_id, actor_profile_id, action_type, operational_note
     )
     VALUES (
-        v_church_id, p_visitor_id, v_assignment_id, v_actor, 'assigned',
+        v_church_id, p_visitor_id, v_assignment_id, v_actor,
+        CASE WHEN v_previous_profile IS NULL THEN 'assigned' ELSE 'reassigned' END,
         CASE WHEN v_local_verification
             THEN 'Church Admin assigned this Pastor/Deacon/Usher for this visitor follow-up.'
             ELSE NULL
@@ -671,6 +673,87 @@ ALTER FUNCTION public.assign_church_visitor(uuid, uuid, timestamptz) OWNER TO po
 REVOKE ALL ON FUNCTION public.assign_church_visitor(uuid, uuid, timestamptz)
 FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.assign_church_visitor(uuid, uuid, timestamptz)
+TO authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- 5. BELIEVERSMEET AI: server-side daily quota; no private chat/account records.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS private.believersmeet_ai_usage (
+    user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    usage_date date NOT NULL,
+    request_count integer NOT NULL DEFAULT 0 CHECK (request_count BETWEEN 0 AND 25),
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    PRIMARY KEY (user_id, usage_date)
+);
+
+ALTER TABLE private.believersmeet_ai_usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.believersmeet_ai_usage FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.believersmeet_ai_usage
+FROM PUBLIC, anon, authenticated, service_role;
+
+COMMENT ON TABLE private.believersmeet_ai_usage IS
+'Daily per-user BelieversMeet AI request budget. No prompt text or generated answer is stored here.';
+
+CREATE OR REPLACE FUNCTION public.consume_believersmeet_ai_quota()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_usage_date date := (pg_catalog.statement_timestamp() AT TIME ZONE 'UTC')::date;
+    v_request_count integer;
+    v_allowed boolean := false;
+BEGIN
+    IF v_user_id IS NULL OR NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS profile
+        WHERE profile.id = v_user_id
+          AND profile.status = 'active'
+          AND COALESCE(profile.is_blocked, false) IS FALSE
+    ) THEN
+        RAISE EXCEPTION 'An active BelieversMeet account is required to use the AI assistant.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    INSERT INTO private.believersmeet_ai_usage (
+        user_id, usage_date, request_count
+    )
+    VALUES (v_user_id, v_usage_date, 1)
+    ON CONFLICT (user_id, usage_date)
+    DO UPDATE SET
+        request_count = private.believersmeet_ai_usage.request_count + 1,
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE private.believersmeet_ai_usage.request_count < 25
+    RETURNING request_count INTO v_request_count;
+
+    IF v_request_count IS NOT NULL THEN
+        v_allowed := true;
+    ELSE
+        SELECT usage.request_count
+          INTO v_request_count
+          FROM private.believersmeet_ai_usage AS usage
+         WHERE usage.user_id = v_user_id
+           AND usage.usage_date = v_usage_date;
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'allowed', v_allowed,
+        'remaining', GREATEST(0, 25 - COALESCE(v_request_count, 0)),
+        'daily_limit', 25,
+        'reset_at', ((v_usage_date + 1)::timestamp AT TIME ZONE 'UTC')
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.consume_believersmeet_ai_quota() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.consume_believersmeet_ai_quota()
+FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.consume_believersmeet_ai_quota()
 TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
