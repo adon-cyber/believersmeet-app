@@ -9,7 +9,6 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 DO $author_direct_edit$
 DECLARE
     v_result jsonb;
-    v_updated public.messages%ROWTYPE;
 BEGIN
     v_result := public.edit_chat_message(
         'd1111111-1111-4111-8111-111111111111',
@@ -22,15 +21,6 @@ BEGIN
         RAISE EXCEPTION 'FAIL: author could not edit their old direct text message.';
     END IF;
 
-    SELECT * INTO v_updated FROM public.messages
-     WHERE id='d1111111-1111-4111-8111-111111111111';
-
-    IF v_updated.created_at > pg_catalog.clock_timestamp() - INTERVAL '10 minutes'
-       OR v_updated.edit_count <> 1
-       OR v_updated.edited_at IS NULL THEN
-        RAISE EXCEPTION 'FAIL: edit did not work for a message older than ten minutes or metadata was not stored.';
-    END IF;
-
     v_result := public.edit_chat_message(
         'd1111111-1111-4111-8111-111111111111',
         'Second correction to the same old message.'
@@ -38,21 +28,6 @@ BEGIN
 
     IF (v_result->>'edit_count')::integer <> 2 THEN
         RAISE EXCEPTION 'FAIL: subsequent edit did not increment edit_count.';
-    END IF;
-
-    IF (SELECT pg_catalog.count(*) FROM private.chat_message_edit_audit
-        WHERE message_id='d1111111-1111-4111-8111-111111111111') <> 2 THEN
-        RAISE EXCEPTION 'FAIL: each text edit was not preserved in private audit history.';
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM private.chat_message_edit_audit
-        WHERE message_id='d1111111-1111-4111-8111-111111111111'
-          AND edit_number=1
-          AND previous_content='An old direct message created more than ten minutes ago.'
-          AND new_content='This message was corrected long after the original delivery.'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: audit history did not preserve the original and replacement text.';
     END IF;
 END;
 $author_direct_edit$;
@@ -136,7 +111,7 @@ BEGIN
             'd1111111-1111-4111-8111-111111111111',
             'Another member must not edit this message.'
         );
-        RAISE EXCEPTION 'FAIL: an unrelated member edited another user's direct message.';
+        RAISE EXCEPTION 'FAIL: an unrelated member edited another user''s direct message.';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
@@ -145,7 +120,7 @@ $unrelated_member_denied$;
 
 RESET ROLE;
 
-DO $private_acl$
+DO $private_acl_and_audit$
 BEGIN
     IF pg_catalog.has_table_privilege('authenticated','private.chat_message_edit_audit','SELECT')
        OR pg_catalog.has_table_privilege('authenticated','private.chat_message_edit_audit','INSERT')
@@ -158,16 +133,44 @@ BEGIN
         RAISE EXCEPTION 'FAIL: message edit implementation widened direct client UPDATE privileges.';
     END IF;
 
+    IF (
+        SELECT pg_catalog.count(*)
+        FROM private.chat_message_edit_audit
+        WHERE message_id='d1111111-1111-4111-8111-111111111111'
+    ) <> 2 THEN
+        RAISE EXCEPTION 'FAIL: each direct text edit was not preserved in private audit history.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.chat_message_edit_audit
+        WHERE message_id='d1111111-1111-4111-8111-111111111111'
+          AND edit_number=1
+          AND previous_content='An old direct message created more than ten minutes ago.'
+          AND new_content='This message was corrected long after the original delivery.'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: audit history did not preserve the original and replacement text.';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM private.chat_message_edit_audit
         WHERE message_id='e1111111-1111-4111-8111-111111111111'
           AND previous_content='A group message from several weeks ago.'
           AND new_content='The appointed group leader corrected this group message.'
     ) THEN
-        RAISE EXCEPTION 'FAIL: group message edit was not preserved in the private audit history.';
+        RAISE EXCEPTION 'FAIL: group message edit was not preserved in private audit history.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.messages
+        WHERE id='d1111111-1111-4111-8111-111111111111'
+          AND edit_count=2
+          AND edited_at IS NOT NULL
+          AND created_at < pg_catalog.clock_timestamp() - INTERVAL '10 minutes'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: old message edit metadata was not saved correctly.';
     END IF;
 END;
-$private_acl$;
+$private_acl_and_audit$;
 
 SELECT 'CHAT VOICE PREVIEW AND UNLIMITED-AGE MESSAGE EDIT RUNTIME TESTS PASSED' AS result;
 ROLLBACK;
