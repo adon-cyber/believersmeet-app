@@ -188,8 +188,36 @@ FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.get_group_member_roster_v2(uuid)
 TO authenticated;
 
-DROP POLICY IF EXISTS group_messages_select_chat_participants
-    ON public.messages;
+CREATE OR REPLACE FUNCTION private.can_reply_to_group_message(
+    p_parent_message_id uuid,
+    p_group_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT p_parent_message_id IS NOT NULL
+       AND p_group_id IS NOT NULL
+       AND auth.uid() IS NOT NULL
+       AND private.can_access_group_chat(p_group_id)
+       AND EXISTS (
+            SELECT 1
+            FROM public.messages AS parent_message
+            WHERE parent_message.id = p_parent_message_id
+              AND parent_message.group_id = p_group_id
+       );
+$function$;
+
+ALTER FUNCTION private.can_reply_to_group_message(uuid, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.can_reply_to_group_message(uuid, uuid)
+FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.can_reply_to_group_message(uuid, uuid)
+TO authenticated;
+
+DROP POLICY IF EXISTS group_messages_select_members ON public.messages;
+DROP POLICY IF EXISTS group_messages_select_chat_participants ON public.messages;
 CREATE POLICY group_messages_select_chat_participants
 ON public.messages
 FOR SELECT
@@ -199,8 +227,9 @@ USING (
     AND private.can_access_group_chat(group_id)
 );
 
-DROP POLICY IF EXISTS group_messages_insert_chat_participants
-    ON public.messages;
+DROP POLICY IF EXISTS group_messages_insert_church_admins ON public.messages;
+DROP POLICY IF EXISTS group_messages_insert_members ON public.messages;
+DROP POLICY IF EXISTS group_messages_insert_chat_participants ON public.messages;
 CREATE POLICY group_messages_insert_chat_participants
 ON public.messages
 FOR INSERT
@@ -212,6 +241,10 @@ WITH CHECK (
     AND recipient_id IS NULL
     AND NULLIF(pg_catalog.btrim(content), '') IS NOT NULL
     AND private.can_access_group_chat(group_id)
+    AND (
+        reply_to_message_id IS NULL
+        OR private.can_reply_to_group_message(reply_to_message_id, group_id)
+    )
 );
 
 -- ---------------------------------------------------------------------------
@@ -341,7 +374,9 @@ WITH CHECK (
           AND public.is_approved_public_church(roster.church_id)
           AND (
               roster.event_date IS NULL
-              OR roster.event_date >= CURRENT_DATE
+              OR roster.event_date >= (
+                    pg_catalog.statement_timestamp() AT TIME ZONE 'Africa/Kampala'
+                 )::date
           )
     )
 );
@@ -561,7 +596,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    SELECT profile.role, (profile.is_verified IS TRUE)
+    SELECT profile.role, COALESCE(profile.is_verified, false)
       INTO v_worker_role, v_worker_is_globally_verified
       FROM public.profiles AS profile
      WHERE profile.id = p_assigned_profile_id
