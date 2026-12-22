@@ -255,9 +255,15 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateObj = new Date(slot.event_date);
-                const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dateObj = slot.event_date ? new Date(slot.event_date) : null;
+                const validEventDate = dateObj && Number.isFinite(dateObj.getTime());
+                const isPastSlot = Boolean(validEventDate && dateObj.getTime() < Date.now());
+                const dateStr = validEventDate
+                    ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+                    : 'Date to be announced';
+                const timeStr = validEventDate
+                    ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : '';
 
                 const roleName = slot.role || 'Usher';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
@@ -276,6 +282,9 @@
                             <span><i class="fas fa-times-circle mr-1"></i> Cancel / Change Shift</span>
                         </button>
                     `;
+                } else if (isPastSlot) {
+                    badgeHtml = '<span class="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full"><i class="fas fa-box-archive mr-1"></i> Archived</span>';
+                    buttonHtml = '<button type="button" disabled class="w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 cursor-not-allowed"><i class="fas fa-calendar-xmark mr-1"></i> Past slot — signups closed</button>';
                 } else if (isFull) {
                     badgeHtml = `<span class="text-xs font-bold uppercase tracking-wider text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-1 rounded-full"><i class="fas fa-ban mr-1"></i> Full (${filledSpots} / ${totalNeeded})</span>`;
                     buttonHtml = `
@@ -401,11 +410,21 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 // 1. Check capacity & prevent overbooking before inserting
                 const { data: targetSlot, error: slotErr } = await db
                 .from('church_volunteer_roster')
-.select('id, title, max_capacity, is_active')
+.select('id, title, max_capacity, is_active, event_date')
 .eq('id', slotId)
 .single();
                 if (slotErr || !targetSlot) {
                     alert('Could not find the selected volunteer slot.');
+                    return;
+                }
+                if (targetSlot.is_active !== true) {
+                    alert('This volunteer slot is no longer open for signup.');
+                    await loadVolunteerSlots();
+                    return;
+                }
+                if (targetSlot.event_date && new Date(targetSlot.event_date).getTime() < Date.now()) {
+                    alert('This volunteer slot has already passed and is now archived. New signups are closed.');
+                    await loadVolunteerSlots();
                     return;
                 }
 
