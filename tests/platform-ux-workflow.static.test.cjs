@@ -181,6 +181,7 @@ test('BelieversMeet AI uses an authenticated server endpoint, private key and da
     assert.match(api, /consume_believersmeet_ai_quota/);
     assert.match(api, /https:\/\/api\.openai\.com\/v1\/responses/);
     assert.match(api, /store:\s*false/);
+    assert.match(api, /BELIEVERSMEET_AI_MODEL\s*\|\|\s*'gpt-6\.2-sol'/);
     assert.match(api, /max_output_tokens:\s*750/);
     assert.doesNotMatch(api, /SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY\s*=/);
     assert.match(client, /fetch\('\/api\/believersmeet-ai'/);
