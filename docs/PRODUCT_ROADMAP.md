@@ -558,3 +558,15 @@ A feature is **released to Production** only after the controlled release proces
 - Review states: awaiting Church Admin, awaiting Super Admin, under review, evidence accepted, changes requested, rejected and closed. Active duplicate requests for the same church/currency are prevented.
 - Evidence acceptance records the written Pesapal confirmation reference and review decision only. It never changes `private.church_pesapal_currency_capabilities`; checkout remains blocked until the separate audited Super Admin currency-capability action is completed.
 - **Release gates:** disposable PostgreSQL 17 runtime tests, JS syntax/static contracts, exact-commit Preview deployment and browser acceptance under both a Super Admin and the correct Church Admin, including cross-church isolation, file upload/read authorization, notifications, read status and evidence acceptance without checkout enablement. Keep as Draft until exact Staging migration approval. Production is excluded.
+
+
+### Role access and ministry operations hardening — 22 December 2026
+
+**Branch:** `work/role-access-ministry-operations-20261222` (Draft implementation; migration not applied to shared Staging)
+
+- Restrict the Church Leadership Dashboard to active, unblocked Church Admin accounts (including the legacy `admin` alias). Finance roles continue through Accounting permissions; platform Super Admin remains in the separate platform administration workspace.
+- Allow an appointed group creator, group leader or group administrator to enter and participate in their own church's group chat, including message read/write, voice-message storage and attachment access. Cross-church access remains denied; ordinary membership rules are unchanged.
+- Allow a Church Admin to assign consented visitor follow-up to active, unblocked Pastors, Deacons and Ushers in the same church without changing their account-wide `profiles.is_verified` flag. Access remains restricted to visitor records currently assigned to that worker.
+- Automatically archive dated volunteer slots after their event date passes in Africa/Kampala local time. A trigger, daily cron job (where pg_cron is available), public roster policies, signup policy and summary RPC all enforce the expiry; managers may retain the archived roster for history.
+- **Release gates:** disposable PostgreSQL 17 runtime tests for role isolation, group chat/voice access, visitor assignment boundaries and expired signup rejection; static navigation/UI/AI Help checks; exact-head Preview and browser acceptance under Church Admin, group leader, Finance, Pastor, Deacon, Usher and ordinary member accounts. Apply to Staging only after explicit migration approval; Production remains excluded.
+
