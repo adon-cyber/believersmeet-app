@@ -602,6 +602,8 @@
                 }
             }
 
+            // Keep the panel hidden until this caller has passed its server-backed role check.
+            root.classList.remove('hidden');
             bindEvents();
             await loadThreads();
             const threadId = new URLSearchParams(window.location.search).get('merchant_verification_thread');
