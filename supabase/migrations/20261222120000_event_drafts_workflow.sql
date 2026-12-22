@@ -67,6 +67,7 @@ DECLARE
     v_profile_id uuid;
     v_church_id uuid;
     v_existing_church_id uuid;
+    v_existing_created_by uuid;
     v_draft_id uuid;
     v_payload jsonb;
     v_title text;
@@ -201,8 +202,8 @@ BEGIN
         VALUES (v_church_id, v_actor_id, v_payload)
         RETURNING id INTO v_draft_id;
     ELSE
-        SELECT draft.church_id
-          INTO v_existing_church_id
+        SELECT draft.church_id, draft.created_by
+          INTO v_existing_church_id, v_existing_created_by
           FROM private.event_drafts AS draft
          WHERE draft.id = p_draft_id
          FOR UPDATE;
@@ -213,11 +214,16 @@ BEGIN
         END IF;
 
         IF NOT (
-            public.is_super_admin()
-            OR (
+            (
                 v_existing_church_id IS NOT NULL
                 AND v_existing_church_id = v_church_id
                 AND public.can_create_event(v_existing_church_id, NULL, v_actor_id, v_profile_id)
+            )
+            OR (
+                v_existing_church_id IS NULL
+                AND v_church_id IS NULL
+                AND v_existing_created_by = v_actor_id
+                AND public.is_super_admin()
             )
         ) THEN
             RAISE EXCEPTION 'You are not authorised to edit this event draft.'
@@ -282,8 +288,12 @@ BEGIN
     SELECT draft.id, draft.payload, draft.created_at, draft.updated_at
       FROM private.event_drafts AS draft
      WHERE (
-         (v_is_super_admin IS TRUE)
-         OR (draft.church_id = v_church_id AND v_church_id IS NOT NULL)
+         (draft.church_id = v_church_id AND v_church_id IS NOT NULL)
+         OR (
+             draft.church_id IS NULL
+             AND draft.created_by = v_actor_id
+             AND v_is_super_admin IS TRUE
+         )
      )
      ORDER BY draft.updated_at DESC;
 END;
@@ -300,6 +310,7 @@ DECLARE
     v_profile_id uuid;
     v_church_id uuid;
     v_existing_church_id uuid;
+    v_existing_created_by uuid;
     v_image_path text;
 BEGIN
     IF v_actor_id IS NULL OR p_draft_id IS NULL THEN
@@ -319,8 +330,8 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    SELECT draft.church_id, draft.payload->>'image_path'
-      INTO v_existing_church_id, v_image_path
+    SELECT draft.church_id, draft.created_by, draft.payload->>'image_path'
+      INTO v_existing_church_id, v_existing_created_by, v_image_path
       FROM private.event_drafts AS draft
      WHERE draft.id = p_draft_id
      FOR UPDATE;
@@ -331,11 +342,16 @@ BEGIN
     END IF;
 
     IF NOT (
-        public.is_super_admin()
-        OR (
+        (
             v_existing_church_id IS NOT NULL
             AND v_existing_church_id = v_church_id
             AND public.can_create_event(v_existing_church_id, NULL, v_actor_id, v_profile_id)
+        )
+        OR (
+            v_existing_church_id IS NULL
+            AND v_church_id IS NULL
+            AND v_existing_created_by = v_actor_id
+            AND public.is_super_admin()
         )
     ) THEN
         RAISE EXCEPTION 'You are not authorised to delete this event draft.'
@@ -358,6 +374,7 @@ DECLARE
     v_profile_id uuid;
     v_church_id uuid;
     v_existing_church_id uuid;
+    v_existing_created_by uuid;
     v_payload jsonb;
     v_title text;
     v_category text;
@@ -388,8 +405,8 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    SELECT draft.church_id, draft.payload
-      INTO v_existing_church_id, v_payload
+    SELECT draft.church_id, draft.created_by, draft.payload
+      INTO v_existing_church_id, v_existing_created_by, v_payload
       FROM private.event_drafts AS draft
      WHERE draft.id = p_draft_id
      FOR UPDATE;
