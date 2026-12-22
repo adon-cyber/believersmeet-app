@@ -178,7 +178,7 @@
                         <tr><td>Event registration, attendance and check-in</td><td>For event administration, attendance verification, refund or payment queries, safety and dispute handling, then deleted or de-identified when no longer required.</td></tr>
                         <tr><td>Pastoral Care request metadata (only where enabled)</td><td>The request retains the consent and retention period shown at submission. Closure, withdrawal, loss of eligibility or account changes are handled under that request's captured retention period and the configured, verified purge process, subject to lawful holds.</td></tr>
                         <tr><td>Benevolence and welfare case information (planned; only if enabled)</td><td>Private explanations and supporting evidence require retention classes separate from minimum financial, approval and audit references. The church's approved schedule and legal obligations must be explained before intake; the workflow must not be enabled until a tested retention process is in place.</td></tr>
-                        <tr><td>Help Preview questions</td><td>The initial local Help Preview matches the question in the browser against reviewed help content and does not send it to an external AI provider. Any future model-backed processing and retention will be disclosed before that service is enabled.</td></tr>
+                        <tr><td>BelieversMeet AI questions</td><td>The question text and limited recent turns are sent to the configured AI provider through a server-side request. The application does not store the conversation; provider-side processing or retention may still apply under provider API terms, security monitoring and current data controls. Do not submit credentials or sensitive personal information.</td></tr>
                         <tr><td>Security, diagnostic and access logs</td><td>For the period needed to protect the service, investigate suspicious activity, troubleshoot issues and demonstrate security or access decisions.</td></tr>
                         <tr><td>Backups and recovery copies</td><td>Until the relevant backup cycle expires or the data is securely overwritten, subject to restoration, security and legal requirements.</td></tr>
                     </tbody>
@@ -189,7 +189,7 @@
             </p>
 
             
-            <p>The initial Help Preview is a local help-content matcher, not a connected generative model. It does not use private church, member, payment, Pastoral Care or welfare records as answer context. Any future change to provider use, data categories, processing location or retention will be described in an updated Notice before that processing is enabled.</p>
+            <p>BelieversMeet AI is a connected product-navigation and feature-help assistant. It receives only the submitted question and limited recent turns; it does not query private church, member, payment, Pastoral Care, visitor, attendance or Accounting records. The application does not store AI conversations in its own database. Provider response storage is disabled for this feature, but provider-side processing, abuse monitoring and retention may still apply under the provider's current API terms and data controls. A material change in provider or processing scope will be reflected in an updated Notice.</p>
 
             <h2>10. Your privacy rights and choices</h2>
             <p>Subject to the conditions and limits in applicable law, you may:</p>
