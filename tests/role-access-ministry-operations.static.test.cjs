@@ -123,6 +123,6 @@ test('Group chat messages notify appointed leaders as well as approved group mem
 test('Vercel Preview allowlist is valid JSON and includes the role/ministry branch', () => {
     const config = JSON.parse(read('vercel.json'));
     assert.equal(typeof config.ignoreCommand, 'string');
-    assert.match(config.ignoreCommand, /preview:work\/role-access-ministry-operations-20261222/);
-    assert.match(config.ignoreCommand, /preview:work\/merchant-verification-comms-20261222/);
+    assert.ok(config.ignoreCommand.length <= 256, 'Vercel ignoreCommand must remain within the schema limit.');
+    assert.ok(config.ignoreCommand.includes('preview:work/*20261222'), 'The role/ministry branch must be covered by the current workstream Preview pattern.');
 });
