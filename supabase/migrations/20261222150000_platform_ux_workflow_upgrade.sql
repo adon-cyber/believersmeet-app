@@ -317,8 +317,11 @@ BEGIN
                 USING ERRCODE = '42501';
         END IF;
     ELSE
-        IF v_message.receiver_id IS NULL
-           OR NOT public.can_access_direct_message(v_message.sender_id, v_message.receiver_id) THEN
+        IF COALESCE(v_message.receiver_id, v_message.recipient_id) IS NULL
+           OR NOT public.can_access_direct_message(
+                v_message.sender_id,
+                COALESCE(v_message.receiver_id, v_message.recipient_id)
+           ) THEN
             RAISE EXCEPTION 'You are no longer authorized to edit this direct message.'
                 USING ERRCODE = '42501';
         END IF;
