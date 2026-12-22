@@ -327,17 +327,17 @@ ON storage.objects
 FOR SELECT
 TO authenticated
 USING (
-    bucket_id = 'chat-identity-photos'
-    AND (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    storage.objects.bucket_id = 'chat-identity-photos'
+    AND (storage.foldername(storage.objects.name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     AND (
-        (storage.foldername(name))[1] = (SELECT auth.uid())::text
+        (storage.foldername(storage.objects.name))[1] = (SELECT auth.uid())::text
         OR EXISTS (
             SELECT 1
             FROM public.groups AS group_record
             INNER JOIN public.churches AS church
                 ON church.id = group_record.church_id
             INNER JOIN public.profiles AS owner_profile
-                ON owner_profile.id = ((storage.foldername(name))[1])::uuid
+                ON owner_profile.id = ((storage.foldername(storage.objects.name))[1])::uuid
             WHERE church.status = 'approved'
               AND owner_profile.church_id = group_record.church_id
               AND owner_profile.status = 'active'
