@@ -110,6 +110,69 @@ CREATE TABLE storage.buckets (
 );
 GRANT SELECT ON storage.buckets TO authenticated;
 
+-- Helpers inherited from the application permission foundation and required
+-- by the subsequent platform UX migration.
+CREATE OR REPLACE FUNCTION public.is_approved_group_member(p_group_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.group_members AS member
+        JOIN public.profiles AS profile
+          ON profile.id = member.user_id
+        JOIN public.groups AS group_row
+          ON group_row.id = member.group_id
+        JOIN public.churches AS church
+          ON church.id = group_row.church_id
+        WHERE member.group_id = p_group_id
+          AND member.user_id = auth.uid()
+          AND member.status = 'approved'
+          AND profile.status = 'active'
+          AND COALESCE(profile.is_blocked, false) IS FALSE
+          AND profile.church_id = group_row.church_id
+          AND church.status = 'approved'
+          AND private.church_has_subscription_entitlement(
+              group_row.church_id,
+              pg_catalog.statement_timestamp()
+          )
+    );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.can_access_direct_message(
+    p_sender_id uuid,
+    p_receiver_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT auth.uid() IN (p_sender_id, p_receiver_id)
+       AND p_sender_id IS NOT NULL
+       AND p_receiver_id IS NOT NULL
+       AND p_sender_id <> p_receiver_id
+       AND EXISTS (
+            SELECT 1
+            FROM public.profiles AS sender
+            JOIN public.churches AS church
+              ON church.id = sender.church_id
+            JOIN public.profiles AS receiver
+              ON receiver.id = p_receiver_id
+            WHERE sender.id = p_sender_id
+              AND sender.status = 'active'
+              AND COALESCE(sender.is_blocked, false) IS FALSE
+              AND receiver.status = 'active'
+              AND COALESCE(receiver.is_blocked, false) IS FALSE
+              AND sender.church_id = receiver.church_id
+              AND church.status = 'approved'
+       );
+$function$;
+
 -- This helper belongs to the pre-existing application permission foundation.
 -- The role/ministry fixture does not need it for its own migration, but the
 -- subsequent platform UX migration requires it to already exist.
