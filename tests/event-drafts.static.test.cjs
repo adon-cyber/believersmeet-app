@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (relative) => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
@@ -61,4 +62,19 @@ test('PostgreSQL 17 draft contract covers tenant isolation, incomplete draft sav
     assert.match(sql, /KES/);
     assert.match(sql, /25\.50/);
     assert.match(sql, /EVENT DRAFT WORKFLOW POSTGRESQL CONTRACT PASSED/);
+});
+
+test('inline Events page scripts remain syntactically valid', () => {
+    const html = read('events.html');
+    const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+    const executable = scripts.filter(match =>
+        !/\\bsrc\\s*=/.test(match[1]) && !/\\btype\\s*=\\s*["']application\\//i.test(match[1])
+    );
+    assert.ok(executable.length > 0, 'expected inline Events scripts to validate');
+    for (const [index, script] of executable.entries()) {
+        assert.doesNotThrow(
+            () => new vm.Script(script[2], { filename: 'events-inline-' + index + '.js' }),
+            'inline Events script ' + index + ' must parse'
+        );
+    }
 });
