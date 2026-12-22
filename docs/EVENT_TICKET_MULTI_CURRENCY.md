@@ -1,7 +1,7 @@
 # BelieversMeet Event Ticket Multi-Currency
 
-**Status:** Review candidate on `work/events-native-multicurrency-20261222`  
-**Database target:** BelieversMeet-Staging only, after a separately approved rollout  
+**Status:** Staging migration applied; Preview and browser acceptance remain in progress  
+**Database target:** BelieversMeet-Staging only (applied 22 December 2026)  
 **Production:** No changes
 
 ## Product rule
@@ -42,6 +42,6 @@ Disabling a merchant capability blocks new online ticket checkout for that churc
 - The shared Staging database currently has a functional-currency/accounting implementation that supports UGX/USD as functional currencies. Native ticket currencies may be broader, subject to the approved FX and functional-currency controls.
 - KES, TZS, USD or another currency must not be enabled for a church merchant merely because it exists in the ISO catalogue or because the church has enabled it in Accounting.
 - Do not enable a merchant currency without written confirmation for that actual church Pesapal merchant, including API 3 acceptance, supported payment methods and settlement arrangements.
-- The candidate migration is `supabase/migrations/20261222100000_event_ticket_pesapal_currency_capabilities.sql`. It has not been applied to shared Staging or Production.
+- Migration `supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql` was applied to BelieversMeet-Staging only on 22 December 2026. Supabase recorded ledger version `20261222092730`; the repository filename is aligned to that exact version. No church currency capability rows were seeded or enabled. Production was not changed.
 - Required acceptance includes PostgreSQL 17 migration/runtime tests, API and JavaScript syntax/regression checks, Preview event creation and price display, verified and blocked merchant currency checkouts, manual/offline approval, paid-ticket verification, accounting capture, attendee registration and check-in, and two-church isolation.
-- Apply the migration only after the encrypted Staging backup restore drill is complete, exact-commit Preview acceptance is READY, schema/grant/migration preflight passes, and explicit Staging approval is recorded.
+- Do not merge this draft or deploy to Production until the remaining exact-head CI and authenticated browser acceptance gates pass and a separate release approval is recorded. Do not enable an individual church currency without that church merchant's written Pesapal confirmation.

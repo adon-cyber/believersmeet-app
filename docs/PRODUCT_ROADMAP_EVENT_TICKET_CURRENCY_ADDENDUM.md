@@ -1,7 +1,7 @@
 # Product Roadmap Addendum — Event Ticket Native Multi-Currency
 
 **Date:** 22 December 2026  
-**Status:** Draft feature work; no Staging rollout approval  
+**Status:** Staging migration applied; feature release remains Draft pending Preview/browser acceptance  
 **Branch:** `work/events-native-multicurrency-20261222`
 
 ## Direction
@@ -24,6 +24,6 @@ Allow each church to publish an event and set its own ticket currency, independe
 2. Static and JavaScript syntax/regression checks on the exact branch head.
 3. Fresh Preview browser checks for event creation, native price display, precision by ISO currency, blocked and verified checkout, manual/offline approval, paid ticket issuance and check-in.
 4. Staging schema/trigger/grant/migration preflight and completed encrypted backup restore drill.
-5. Explicit approval before applying `20261222100000_event_ticket_pesapal_currency_capabilities.sql` to Staging.
+5. Staging migration `20261222092730_event_ticket_pesapal_currency_capabilities.sql` was applied on 22 December 2026 after explicit approval. The repository migration filename matches the Staging ledger; no church merchant currency was enabled.
 
-No event merchant currency is enabled by this addendum. No Staging or Production database change, live Pesapal transaction, or Production deployment is authorised by this draft.
+No event merchant currency was enabled by the Staging migration. No live Pesapal transaction or Production deployment has been performed. Keep the PR Draft until remaining CI and authenticated Preview browser acceptance are complete.

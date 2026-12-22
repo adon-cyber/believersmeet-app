@@ -25,7 +25,7 @@ test('ticket currency validation delegates Accounting and precision to server-si
 });
 
 test('private capability migration separates Super Admin controls from service checkout verification', () => {
-    const sql = read('supabase/migrations/20261222100000_event_ticket_pesapal_currency_capabilities.sql');
+    const sql = read('supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql');
     assert.match(sql, /private\.church_pesapal_currency_capabilities/);
     assert.match(sql, /private\.church_pesapal_currency_capability_audit/);
     assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
