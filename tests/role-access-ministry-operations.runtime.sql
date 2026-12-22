@@ -92,6 +92,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 DO $visitor_admin$
 DECLARE
     v_worker_count integer;
+    v_ministry_count integer;
     v_assignment_id uuid;
 BEGIN
     SELECT pg_catalog.count(*)::integer
@@ -109,16 +110,16 @@ BEGIN
         RAISE EXCEPTION 'FAIL: an unverified ordinary member was included in visitor follow-up workers.';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM public.get_church_visitor_followup_workers()
-        WHERE profile_id IN (
-            '20000000-0000-4000-8000-000000000001',
-            '30000000-0000-4000-8000-000000000001',
-            '40000000-0000-4000-8000-000000000001'
-        )
-        GROUP BY true
-        HAVING pg_catalog.count(*) = 3
-    ) THEN
+    SELECT pg_catalog.count(*)::integer
+      INTO v_ministry_count
+      FROM public.get_church_visitor_followup_workers()
+     WHERE profile_id IN (
+        '20000000-0000-4000-8000-000000000001',
+        '30000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001'
+     );
+
+    IF v_ministry_count <> 3 THEN
         RAISE EXCEPTION 'FAIL: active Pastor, Deacon and Usher roles were not auto-eligible for Church Admin assignment.';
     END IF;
 
