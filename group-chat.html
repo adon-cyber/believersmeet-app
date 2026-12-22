@@ -301,7 +301,7 @@
             try {
                 let query = window.sbClient
                     .from('messages')
-                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id')
+                    .select('id, group_id, sender_id, content, created_at, reply_to_message_id, edited_at, edit_count')
                     .eq('group_id', groupId)
                     .order('created_at', { ascending: false })
                     .order('id', { ascending: false })
@@ -545,6 +545,71 @@
                     </div>
                 </article>`;
         }
+        async function replaceGroupMessageInUI(patch) {
+            if (!patch?.id || patch.group_id !== groupId) return;
+            const existing = loadedGroupMessages.get(patch.id);
+            if (!existing) return;
+            const message = await hydrateGroupReply({ ...existing, ...patch });
+            loadedGroupMessages.set(message.id, message);
+            const list = document.getElementById('messages-list');
+            if (!list) return;
+            const oldNode = Array.from(list.querySelectorAll('[data-message-id]'))
+                .find(node => node.dataset.messageId === message.id);
+            if (!oldNode) return;
+            const template = document.createElement('template');
+            template.innerHTML = await buildGroupMessageMarkup(message);
+            const newNode = template.content.firstElementChild;
+            if (newNode) oldNode.replaceWith(newNode);
+        }
+
+        async function startGroupMessageEdit(messageId) {
+            const message = loadedGroupMessages.get(messageId);
+            if (!message || message.sender_id !== currentUser?.id ||
+                !groupChatReady || !groupIdentityReady || !isPlainGroupChatMessage(message.content)) return;
+            groupEditingMessageId = messageId;
+            await replaceGroupMessageInUI(message);
+            window.setTimeout(() => document.getElementById('group-edit-input')?.focus(), 0);
+        }
+
+        async function cancelGroupMessageEdit() {
+            const editingId = groupEditingMessageId;
+            groupEditingMessageId = null;
+            if (editingId) await replaceGroupMessageInUI(loadedGroupMessages.get(editingId));
+        }
+
+        async function saveGroupMessageEdit(messageId) {
+            if (!currentUser || !groupChatReady || !groupIdentityReady || groupEditingMessageId !== messageId) return;
+            const input = document.getElementById('group-edit-input');
+            const newContent = String(input?.value || '').trim();
+            if (!newContent || newContent.length > 5000) {
+                if (typeof window.showToast === 'function') window.showToast('Enter a text message between 1 and 5,000 characters.', 'error');
+                return;
+            }
+            const button = document.querySelector('.bm-message-edit-save');
+            if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+            try {
+                const { data, error } = await window.sbClient.rpc('edit_chat_message', {
+                    p_message_id: messageId,
+                    p_new_content: newContent
+                });
+                if (error) throw error;
+                groupEditingMessageId = null;
+                await replaceGroupMessageInUI({
+                    id: messageId,
+                    group_id: groupId,
+                    content: data.content,
+                    edited_at: data.edited_at,
+                    edit_count: data.edit_count
+                });
+                if (typeof window.showToast === 'function') window.showToast('Message updated.', 'success');
+            } catch (error) {
+                console.error('Group message edit failed:', error);
+                if (typeof window.showToast === 'function') window.showToast(error?.message || 'The message could not be edited.', 'error');
+                else alert(error?.message || 'The message could not be edited.');
+                if (button) { button.disabled = false; button.textContent = 'Save changes'; }
+            }
+        }
+
         async function appendMessageToUI(message, { forceScroll = false } = {}) {
             if (!message || message.group_id !== groupId || !message.id || loadedMessageIds.has(message.id)) return;
             message = await hydrateGroupReply(message);
@@ -847,6 +912,9 @@
                 .on('postgres_changes', {
                     event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
                 }, payload => { void appendMessageToUI(payload.new); })
+                .on('postgres_changes', {
+                    event: 'UPDATE', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}`
+                }, payload => { void replaceGroupMessageInUI(payload.new); })
                 .on('postgres_changes', {
                     event: '*', schema: 'public', table: 'group_video_call_sessions', filter: `group_id=eq.${groupId}`
                 }, () => { void loadActiveGroupCall(); })
