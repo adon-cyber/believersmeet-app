@@ -135,3 +135,45 @@
     .bm-voice-player { width: min(100%, 290px); padding: .65rem; }
     .bm-voice-player audio { min-height: 36px; }
 }
+
+/* Voice recording preview is a local draft until Send is explicitly confirmed. */
+.bm-voice-preview-card {
+    width: min(100%, 420px);
+    display: grid;
+    gap: .75rem;
+    color: #102a4c;
+    border-radius: 1rem;
+    border-color: #9fc4f0;
+    background: #eff6ff;
+    box-shadow: 0 4px 18px rgba(37,99,235,.08);
+}
+.bm-voice-preview-card audio {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+}
+.bm-voice-preview-card button:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+html[data-bm-theme="dark"] .bm-voice-preview-card {
+    color: #e5efff;
+    border-color: #426b9b;
+    background: #14345a;
+}
+html[data-bm-theme="dark"] .bm-voice-preview-card .text-blue-950 {
+    color: #eff6ff !important;
+}
+html[data-bm-theme="dark"] .bm-voice-preview-card .text-blue-800 {
+    color: #c6defc !important;
+}
+html[data-bm-theme="dark"] .bm-chat-message-edited {
+    color: #bfdbfe;
+}
+html[data-bm-theme="dark"] .bm-chat-reply-button {
+    color: #bfdbfe;
+}
+html[data-bm-theme="dark"] .bm-chat-reply-button:hover {
+    color: #eff6ff;
+    background: #21456f;
+}
