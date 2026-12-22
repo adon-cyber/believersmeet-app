@@ -690,3 +690,61 @@ body.bm-chat-page .bm-workspace-page-heading {
         margin-left: 2rem;
     }
 }
+
+
+.bm-message-edit-form {
+    display: grid;
+    width: min(100%, 28rem);
+    min-width: 0;
+    gap: .6rem;
+}
+.bm-message-edit-form textarea {
+    display: block;
+    width: 100%;
+    min-height: 5rem;
+    max-height: 14rem;
+    resize: vertical;
+    padding: .7rem .8rem;
+    color: #0f172a;
+    background: #fff;
+    border: 1px solid #93c5fd;
+    border-radius: .75rem;
+    font: inherit;
+    line-height: 1.5;
+    outline: none;
+}
+.bm-message-edit-form textarea:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .13);
+}
+.bm-message-edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+.bm-message-edit-actions button {
+    min-height: 34px;
+    padding: .42rem .75rem;
+    border-radius: .65rem;
+    font-size: .72rem;
+    font-weight: 750;
+}
+.bm-message-edit-save {
+    color: #fff;
+    background: #1d4ed8;
+    border: 1px solid #1d4ed8;
+}
+.bm-message-edit-cancel {
+    color: #334155;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+}
+.bm-message-edit-actions button:disabled { cursor: wait; opacity: .55; }
+.bm-message-edited-label {
+    color: #64748b;
+    font-size: .62rem;
+    font-style: italic;
+    font-weight: 600;
+}
+.bm-chat-edit-button { color: #1d4ed8; }
