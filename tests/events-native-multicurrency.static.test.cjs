@@ -8,7 +8,7 @@ const read = (relative) => fs.readFileSync(path.join(__dirname, '..', relative),
 test('event checkout checks the receiving church merchant capability before provider work', () => {
     const api = read('api/pesapal-event-ticket-checkout.js');
     const capability = api.indexOf("is_event_pesapal_currency_enabled");
-    const providerAuth = api.indexOf('getPesapalToken(');
+    const providerAuth = api.indexOf('await getPesapalToken(');
     const attachTransaction = api.indexOf("'event_ticket_attach_transaction'");
     assert.ok(capability >= 0, 'checkout must call the church-scoped merchant capability RPC');
     assert.ok(providerAuth > capability, 'merchant eligibility must be checked before Pesapal authentication');
