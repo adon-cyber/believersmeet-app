@@ -40,7 +40,8 @@ test('all public RPCs are security-definer functions with an empty search path a
         const header = sql.slice(start, Math.min(sql.length, start + 500));
         assert.match(header, /SECURITY DEFINER/);
         assert.match(header, /SET search_path TO ''/);
-        assert.match(sql.slice(Math.max(0, start - 100), Math.min(sql.length, start + 1600)), /REVOKE ALL ON FUNCTION/);
+        const revokeStart = sql.indexOf('REVOKE ALL ON FUNCTION public.' + name, start);
+        assert.ok(revokeStart > start, 'function execute privileges are revoked: ' + name);
     }
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.create_merchant_verification_request[\s\S]*TO authenticated/);
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.review_merchant_verification_thread[\s\S]*TO authenticated/);
