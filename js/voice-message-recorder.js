@@ -283,6 +283,7 @@
         const button = options?.button;
         const status = options?.status;
         const cancelButton = options?.cancelButton;
+        const previewContainer = options?.previewContainer;
         const onComplete = options?.onComplete;
         const getContext = options?.getContext;
         const canRecord = typeof options?.canRecord === 'function' ? options.canRecord : () => true;
@@ -295,8 +296,9 @@
         let cancelled = false;
         let busy = false;
         let captureContext = null;
-        const originalButtonHtml = button?.innerHTML || '<i class=\"fas fa-microphone\" aria-hidden=\"true\"></i>';
-
+        let pendingPreview = null;
+        let previewObjectUrl = null;
+        const originalButtonHtml = button?.innerHTML || '<i class="fas fa-microphone" aria-hidden="true"></i>';
 
         function setStatus(message, kind = 'info', visible = true) {
             if (!status) return;
@@ -312,11 +314,11 @@
 
         function setRecordingUi(recording) {
             if (button) {
-                button.disabled = busy || !canRecord();
+                button.disabled = busy || Boolean(pendingPreview) || !canRecord();
                 button.setAttribute('aria-pressed', String(recording));
                 button.title = recording ? 'Stop recording' : 'Record a voice message';
                 button.innerHTML = recording
-                    ? '<i class=\"fas fa-stop\" aria-hidden=\"true\"></i><span class=\"sr-only\">Stop recording</span>'
+                    ? '<i class="fas fa-stop" aria-hidden="true"></i><span class="sr-only">Stop recording</span>'
                     : originalButtonHtml;
                 button.classList.toggle('is-recording', recording);
             }
@@ -324,6 +326,20 @@
                 cancelButton.disabled = busy;
                 cancelButton.classList.toggle('hidden', !recording || busy);
             }
+        }
+
+        function clearPreview() {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            pendingPreview = null;
+            if (previewContainer) {
+                previewContainer.replaceChildren();
+                previewContainer.classList.add('hidden');
+            }
+            busy = false;
+            setRecordingUi(false);
         }
 
         function resetRecorder() {
@@ -341,7 +357,116 @@
         function formatDuration(seconds) {
             const minutes = Math.floor(seconds / 60);
             const remainder = seconds % 60;
-            return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+            return String(minutes).padStart(2, '0') + ':' + String(remainder).padStart(2, '0');
+        }
+
+        function sameContext(left, right) {
+            if (left === null || left === undefined) return left === right;
+            if (right === null || right === undefined) return false;
+            const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+            return [...keys].every(key => String(left[key] ?? '') === String(right[key] ?? ''));
+        }
+
+        function discardPending(message = 'Recording discarded.') {
+            if (!pendingPreview) return;
+            clearPreview();
+            setStatus(message, 'info');
+            window.setTimeout(() => setStatus('', 'info', false), 1800);
+        }
+
+        async function sendPending() {
+            if (!pendingPreview || busy) return;
+            const currentContext = typeof getContext === 'function' ? getContext() : null;
+            if (!canRecord() || !sameContext(pendingPreview.context, currentContext)) {
+                discardPending('The selected conversation changed. The recording was discarded.');
+                return;
+            }
+
+            if (typeof onComplete !== 'function') {
+                setStatus('Voice message sending is not configured.', 'error');
+                return;
+            }
+
+            busy = true;
+            const sendButton = previewContainer?.querySelector('[data-voice-preview-send]');
+            const discardButton = previewContainer?.querySelector('[data-voice-preview-discard]');
+            if (sendButton) {
+                sendButton.disabled = true;
+                sendButton.textContent = 'Sending…';
+            }
+            if (discardButton) discardButton.disabled = true;
+            setRecordingUi(false);
+            setStatus('Sending voice message…', 'info');
+
+            try {
+                await onComplete(
+                    pendingPreview.blob,
+                    pendingPreview.mime,
+                    pendingPreview.duration,
+                    pendingPreview.context
+                );
+                clearPreview();
+                setStatus('Voice message sent.', 'success');
+                window.setTimeout(() => setStatus('', 'info', false), 2200);
+            } catch (error) {
+                busy = false;
+                if (sendButton) {
+                    sendButton.disabled = false;
+                    sendButton.textContent = 'Send voice message';
+                }
+                if (discardButton) discardButton.disabled = false;
+                setStatus(error?.message || 'Voice message could not be sent. You can retry or discard it.', 'error');
+            }
+        }
+
+        function showPreview(blob, mime, duration, context) {
+            if (!previewContainer) {
+                setStatus('Voice preview is unavailable on this page. The recording was discarded.', 'error');
+                return;
+            }
+            clearPreview();
+            pendingPreview = { blob, mime, duration, context };
+            previewObjectUrl = URL.createObjectURL(blob);
+            const wrapper = document.createElement('div');
+            wrapper.className = 'bm-voice-preview-card';
+
+            const heading = document.createElement('div');
+            heading.className = 'bm-voice-preview-heading';
+            const title = document.createElement('strong');
+            title.textContent = 'Listen before sending';
+            const length = document.createElement('span');
+            length.className = 'bm-voice-duration';
+            length.textContent = formatDuration(duration);
+            heading.append(title, length);
+
+            const player = document.createElement('audio');
+            player.controls = true;
+            player.preload = 'metadata';
+            player.src = previewObjectUrl;
+            player.setAttribute('aria-label', 'Preview your recorded voice message');
+
+            const actions = document.createElement('div');
+            actions.className = 'bm-voice-preview-actions';
+            const sendButton = document.createElement('button');
+            sendButton.type = 'button';
+            sendButton.className = 'bm-voice-preview-send';
+            sendButton.dataset.voicePreviewSend = 'true';
+            sendButton.textContent = 'Send voice message';
+            sendButton.addEventListener('click', () => void sendPending());
+
+            const discardButton = document.createElement('button');
+            discardButton.type = 'button';
+            discardButton.className = 'bm-voice-preview-discard';
+            discardButton.dataset.voicePreviewDiscard = 'true';
+            discardButton.textContent = 'Discard';
+            discardButton.addEventListener('click', () => discardPending());
+
+            actions.append(sendButton, discardButton);
+            wrapper.append(heading, player, actions);
+            previewContainer.replaceChildren(wrapper);
+            previewContainer.classList.remove('hidden');
+            setRecordingUi(false);
+            setStatus('Listen to the recording. Nothing is uploaded until you press Send.', 'info');
         }
 
         function stopRecording() {
@@ -349,7 +474,7 @@
         }
 
         async function startRecording() {
-            if (busy || recorder?.state === 'recording') return;
+            if (busy || pendingPreview || recorder?.state === 'recording') return;
             if (!canRecord()) {
                 setStatus('Select an available conversation before recording a voice message.', 'info');
                 return;
@@ -363,19 +488,17 @@
             setStatus('Requesting microphone access…', 'info');
             try {
                 captureContext = typeof getContext === 'function' ? getContext() : null;
-                stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+                stream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                });
                 const latestContext = typeof getContext === 'function' ? getContext() : null;
-                const contextChanged = captureContext && (
-                    !latestContext ||
-                    Object.keys(captureContext).some(key =>
-                        String(latestContext[key] ?? '') !== String(captureContext[key] ?? '')
-                    )
-                );
+                const contextChanged = !sameContext(captureContext, latestContext);
                 if (!canRecord() || contextChanged) {
                     resetRecorder();
                     setStatus('The selected conversation changed before recording started. Please try again.', 'info');
                     return;
                 }
+
                 const mime = chooseRecorderMime();
                 recorder = mime
                     ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 })
@@ -390,47 +513,43 @@
                     setStatus('Recording failed. Please try again.', 'error');
                     resetRecorder();
                 }, { once: true });
-                recorder.addEventListener('stop', async () => {
+                recorder.addEventListener('stop', () => {
                     if (timer) window.clearInterval(timer);
                     timer = null;
                     stopTracks();
+
                     if (cancelled) {
                         resetRecorder();
-                        setStatus('Recording discarded.', 'info', true);
+                        setStatus('Recording discarded.', 'info');
                         window.setTimeout(() => setStatus('', 'info', false), 1800);
                         return;
                     }
+
                     const duration = Math.max(1, Math.min(maxDuration, Math.round((Date.now() - startedAt) / 1000)));
                     const blob = new Blob(chunks, { type: recorder?.mimeType || mime || 'audio/webm' });
                     const audioMime = baseMimeType(blob.type);
-                    if (!blob.size || blob.size > MAX_FILE_BYTES) {
+                    const previewContext = captureContext;
+
+                    recorder = null;
+                    chunks = [];
+                    captureContext = null;
+                    cancelled = false;
+
+                    if (!blob.size || blob.size > MAX_FILE_BYTES || !audioMime) {
                         resetRecorder();
-                        setStatus('Voice message is empty or exceeds the 8 MB limit.', 'error');
+                        setStatus('Voice message is empty, unsupported or exceeds the 8 MB limit.', 'error');
                         return;
                     }
-                    busy = true;
-                    setRecordingUi(false);
-                    if (button) button.disabled = true;
-                    setStatus('Sending voice message…', 'info');
-                    try {
-                        if (typeof onComplete !== 'function') throw new Error('Voice message sending is not configured.');
-                        await onComplete(blob, audioMime, duration, captureContext);
-                        setStatus('Voice message sent.', 'success');
-                        resetRecorder();
-                        setStatus('Voice message sent.', 'success');
-                        window.setTimeout(() => setStatus('', 'info', false), 2200);
-                    } catch (error) {
-                        resetRecorder();
-                        setStatus(error?.message || 'Voice message could not be sent.', 'error');
-                    }
+                    showPreview(blob, audioMime, duration, previewContext);
                 }, { once: true });
+
                 startedAt = Date.now();
                 recorder.start(1000);
                 setRecordingUi(true);
-                setStatus(`Recording · 00:00 / ${formatDuration(maxDuration)} · Tap stop when ready.`, 'recording');
+                setStatus('Recording · 00:00 / ' + formatDuration(maxDuration) + ' · Tap stop when ready.', 'recording');
                 timer = window.setInterval(() => {
                     const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-                    setStatus(`Recording · ${formatDuration(elapsed)} / ${formatDuration(maxDuration)} · Tap stop when ready.`, 'recording');
+                    setStatus('Recording · ' + formatDuration(elapsed) + ' / ' + formatDuration(maxDuration) + ' · Tap stop when ready.', 'recording');
                     if (elapsed >= maxDuration) stopRecording();
                 }, 1000);
             } catch (error) {
@@ -458,9 +577,17 @@
             start: startRecording,
             stop: stopRecording,
             cancel: () => {
-                if (recorder?.state === 'recording') { cancelled = true; stopRecording(); }
+                if (pendingPreview) {
+                    clearPreview();
+                    setStatus('', 'info', false);
+                } else if (recorder?.state === 'recording') {
+                    cancelled = true;
+                    stopRecording();
+                }
             },
+            discardPending: () => discardPending(),
             isRecording: () => recorder?.state === 'recording',
+            hasPendingPreview: () => Boolean(pendingPreview),
             refresh: () => setRecordingUi(recorder?.state === 'recording')
         };
     }
