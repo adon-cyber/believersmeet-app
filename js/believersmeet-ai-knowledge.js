@@ -88,8 +88,8 @@
             id: 'events-and-tickets',
             title: 'Find events, tickets and coupons',
             questions: ['Where do I find church events?', 'How do I buy an event ticket?', 'Where is my event coupon or ticket?'],
-            keywords: ['events', 'event ticket', 'tickets', 'coupon', 'admission pass', 'free event', 'paid event', 'event registration'],
-            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Your event page includes the My Tickets & Coupons area. Paid admission must use the verified checkout flow; a manually entered amount or an unverified payment message is not proof of payment. For a free event, an authorized church administrator can issue a coupon to an active approved account.',
+            keywords: ['events', 'event ticket', 'tickets', 'coupon', 'admission pass', 'free event', 'paid event', 'event registration', 'event currency', 'ticket currency', 'multi currency', 'pesapal merchant', 'manual ticket payment'],
+            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Your event page includes the My Tickets & Coupons area. Each event may use its own ticket currency; event currency is independent of the church subscription currency. The chosen currency must be enabled in the church Accounting settings. Online Pesapal checkout is available only when that receiving church’s own merchant has been verified for the currency. If it has not, the organiser may offer the recorded manual/offline payment workflow. Paid admission must use verified checkout or the approved manual-payment process; a manually entered amount or pending/unverified message is not proof of payment. Do not pay again while an attempt is pending or under review. For a free event, an authorised church administrator can issue a coupon to an active approved account.',
             links: [
                 { label: 'Open Events', href: 'events.html' }
             ],
