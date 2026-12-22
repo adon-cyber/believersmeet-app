@@ -28,6 +28,9 @@ AS $function$
     SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
 $function$;
 
+GRANT USAGE ON SCHEMA auth TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+
 CREATE OR REPLACE FUNCTION auth.jwt()
 RETURNS jsonb
 LANGUAGE sql
