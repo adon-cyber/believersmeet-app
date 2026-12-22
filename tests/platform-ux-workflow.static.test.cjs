@@ -166,8 +166,8 @@ test('the integration branch is enabled for Vercel Preview with valid configurat
     const config = JSON.parse(read('vercel.json'));
     assert.equal(typeof config.ignoreCommand, 'string');
     assert.ok(config.ignoreCommand.length <= 256, 'Vercel ignoreCommand must remain within the schema limit.');
-    assert.ok(config.ignoreCommand.includes('preview:work/*20261222'), 'All current 20261222 workstream branches must be deployable to Preview.');
-    assert.ok(config.ignoreCommand.includes('preview:work/pesapal-only-*'), 'The Pesapal-only foundation branch must remain deployable to Preview.');
+    assert.ok(config.ignoreCommand.includes('*:work/*) exit 0'), 'Draft work branches must not consume Preview build slots before promotion.');
+    assert.ok(config.ignoreCommand.length <= 256, 'Vercel ignoreCommand must remain within the schema limit.');
     assert.ok(config.ignoreCommand.includes('*:work/*) exit 0'));
 });
 
