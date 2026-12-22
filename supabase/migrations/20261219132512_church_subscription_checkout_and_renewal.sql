@@ -510,6 +510,118 @@ ALTER FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz) OWN
 REVOKE ALL ON FUNCTION private.church_has_subscription_entitlement(uuid,timestamptz)
     FROM PUBLIC, anon, authenticated, service_role;
 
+-- Keep the feed policy helper aligned with the current subscription entitlement
+-- rules after the dedicated entitlement helper has been introduced.
+CREATE OR REPLACE FUNCTION public.can_access_feed_church(
+    p_church_id text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles AS p
+        JOIN public.churches AS c
+          ON c.id = p.church_id
+        WHERE p.id = auth.uid()
+          AND p.status = 'active'
+          AND COALESCE(p.is_blocked, false) = false
+          AND p.church_id IS NOT NULL
+          AND p.church_id::text = p_church_id
+          AND c.status = 'approved'
+          AND private.church_has_subscription_entitlement(
+              p.church_id,
+              pg_catalog.statement_timestamp()
+          )
+    );
+$function$;
+
+ALTER FUNCTION public.can_access_feed_church(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.can_access_feed_church(text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.can_access_feed_church(text)
+    TO authenticated;
+
+-- Keep document-management access on the same current subscription entitlement
+-- contract after the private entitlement helper is introduced above.
+CREATE OR REPLACE FUNCTION public.can_manage_important_documents(
+    p_church_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        p_church_id IS NOT NULL
+        AND auth.uid() IS NOT NULL
+        AND EXISTS (
+            SELECT 1
+            FROM public.profiles AS p
+            JOIN public.churches AS c
+              ON c.id = p.church_id
+            WHERE p.id = auth.uid()
+              AND p.church_id = p_church_id
+              AND p.role = 'church_admin'
+              AND p.status = 'active'
+              AND p.is_blocked IS FALSE
+              AND c.status = 'approved'
+              AND private.church_has_subscription_entitlement(c.id)
+        );
+$function$;
+
+ALTER FUNCTION public.can_manage_important_documents(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.can_manage_important_documents(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.can_manage_important_documents(uuid)
+    TO authenticated;
+
+-- Bring the shared Church Admin content-management predicate onto the current
+-- subscription entitlement contract. Existing callers continue to use this RPC
+-- boundary; an approved church subscription is now required for Church Admins.
+CREATE OR REPLACE FUNCTION public.can_manage_church_content(
+    p_church_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        p_church_id IS NOT NULL
+        AND auth.uid() IS NOT NULL
+        AND (
+            public.is_super_admin()
+            OR EXISTS (
+                SELECT 1
+                FROM public.profiles AS p
+                JOIN public.churches AS c
+                  ON c.id = p.church_id
+                WHERE p.id = auth.uid()
+                  AND p.church_id = p_church_id
+                  AND p.role = 'church_admin'
+                  AND p.status = 'active'
+                  AND p.is_blocked IS FALSE
+                  AND c.status = 'approved'
+                  AND private.church_has_subscription_entitlement(
+                      p_church_id,
+                      pg_catalog.statement_timestamp()
+                  )
+            )
+        );
+$function$;
+
+ALTER FUNCTION public.can_manage_church_content(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.can_manage_church_content(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.can_manage_church_content(uuid)
+    TO authenticated;
+
 ALTER FUNCTION public.get_my_church_subscription_overview() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.get_my_church_subscription_overview()
     FROM PUBLIC, anon, authenticated, service_role;

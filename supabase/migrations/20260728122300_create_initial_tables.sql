@@ -1,6 +1,6 @@
 SET check_function_bodies = false;
 
-CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
 
 -- Create tables schema
 CREATE OR REPLACE FUNCTION handle_updated_at() RETURNS TRIGGER AS $$
@@ -28,7 +28,7 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
 -- Churches Table
 CREATE TABLE public.churches (
-    id uuid DEFAULT public.gen_random_uuid() NOT NULL PRIMARY KEY,
+    id uuid DEFAULT pg_catalog.gen_random_uuid() NOT NULL PRIMARY KEY,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     name text UNIQUE NOT NULL,
     location text,
@@ -44,7 +44,7 @@ ALTER TABLE public.churches ENABLE ROW LEVEL SECURITY;
 
 -- Events Table
 CREATE TABLE public.events (
-    id uuid DEFAULT public.gen_random_uuid() NOT NULL PRIMARY KEY,
+    id uuid DEFAULT pg_catalog.gen_random_uuid() NOT NULL PRIMARY KEY,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     title text NOT NULL,
@@ -64,7 +64,7 @@ ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 
 -- Prayer Requests Table
 CREATE TABLE public.prayer_requests (
-    id uuid DEFAULT public.gen_random_uuid() NOT NULL PRIMARY KEY,
+    id uuid DEFAULT pg_catalog.gen_random_uuid() NOT NULL PRIMARY KEY,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     request_text text NOT NULL,

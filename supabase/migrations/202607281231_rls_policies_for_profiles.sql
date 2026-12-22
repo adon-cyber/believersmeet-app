@@ -19,7 +19,7 @@ CREATE POLICY "Users can insert their own profile."
 -- Admins can insert any profile
 CREATE POLICY "Admins can insert any profile."
     ON public.profiles FOR INSERT
-    USING (public.is_admin());
+    WITH CHECK (public.is_admin());
 
 -- Users can update their own profile
 CREATE POLICY "Users can update their own profile."

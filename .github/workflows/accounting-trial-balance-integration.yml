@@ -1,0 +1,123 @@
+name: Accounting Trial Balance — Disposable Supabase Integration
+
+on:
+  pull_request:
+    branches:
+      - work/platform-improvements-integration-20261222
+    paths:
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - "supabase/tests/accounting_trial_balance_behavior.sql"
+      - ".github/workflows/accounting-trial-balance-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: accounting-trial-balance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial-balance:
+    name: V4 baseline replay + Trial Balance behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+
+      - name: Prepare canonical V4 migration replay
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          baseline_version="20261105180000"
+          baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
+          replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
+          replay_migrations="$replay_root/supabase/migrations"
+
+          if [[ ! -f "$baseline_file" ]]; then
+            echo "::error::Canonical V4 baseline migration is missing: $baseline_file"
+            exit 1
+          fi
+
+          mkdir -p "$replay_migrations"
+          cp supabase/config.toml "$replay_root/supabase/config.toml"
+
+          total_count=0
+          replay_count=0
+          while IFS= read -r migration; do
+            total_count=$((total_count + 1))
+            filename="${migration##*/}"
+            version="${filename%%_*}"
+
+            if [[ "$version" =~ ^[0-9]{14}$ ]] && [[ "$version" -ge "$baseline_version" ]]; then
+              cp "$migration" "$replay_migrations/"
+              replay_count=$((replay_count + 1))
+            fi
+          done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
+
+          if [[ "$replay_count" -eq 0 ]]; then
+            echo "::error::No migrations selected for the V4 replay."
+            exit 1
+          fi
+
+          echo "Repository migration files found: $total_count"
+          echo "Canonical V4-and-later migrations selected: $replay_count"
+          echo "Legacy pre-V4 migration files excluded: $((total_count - replay_count))"
+          echo "Replay root: $replay_root"
+          echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
+
+      - name: Start isolated local Supabase services
+        working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
+        run: |
+          supabase start --exclude studio,edge-runtime,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,postgres-meta
+
+      - name: Rebuild database from the canonical V4 baseline and later migrations
+        working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
+        run: |
+          supabase db reset --local --no-seed
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify the core groups baseline is present
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: |
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --command "
+            DO \$check\$
+            BEGIN
+              IF to_regclass('public.groups') IS NULL
+                 OR to_regclass('public.group_members') IS NULL THEN
+                RAISE EXCEPTION 'Canonical V4 replay is missing the groups baseline.';
+              END IF;
+            END;
+            \$check\$;
+          "
+
+      - name: Run Trial Balance behavior integration test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: |
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_trial_balance_behavior.sql
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: |
+          replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
+          if [[ -d "$replay_root" ]]; then
+            cd "$replay_root"
+            supabase stop --no-backup || true
+          fi

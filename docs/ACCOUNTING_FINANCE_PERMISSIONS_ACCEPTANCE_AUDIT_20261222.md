@@ -123,3 +123,45 @@ These are not automatic grounds to revoke permissions. Confirm the intended prod
 Keep the Accounting permission package in **review-only** status until a forward-only migration is prepared to reproduce the verified Staging grants, the role descriptions and active UI workflows are reconciled, and the Accounting SQL acceptance contract is executed successfully against a disposable database. Then test Finance Administrator, Accountant, Financial Approver, Treasurer, Budget Manager and Financial Viewer separately, including same-church, cross-church, inactive-user and blocked-user cases.
 
 No Staging or Production changes are authorized by this audit.
+
+## Addendum — 22 December 2026: permission recovery candidate generated and tested
+
+The intended baseline was confirmed as the exact live Staging permission matrix, including Treasurer's `accounting.fx_valuation.manage` and Finance Administrator's `accounting.periods.reopen`.
+
+A forward-only migration was generated with Supabase CLI v3.6.0:
+`20261222143300_accounting_advanced_role_permissions_recovery.sql`.
+
+The migration restores the 38 advanced role-permission pairs using role codes and insert-only conflict handling. It verifies all six active Finance roles and the expected key/description pairs. It also aligns the Accountant, Treasurer and Finance Administrator role descriptions with their existing grants; these are metadata-only updates and do not add or remove authority.
+
+Disposable PostgreSQL 17 validation completed:
+- A new Neon child replay branch was used; the 38 target pairs were removed only in that isolated branch to simulate the source-provenance gap.
+- The exact generated migration restored all 38 expected pairs.
+- `supabase/tests/accounting_advanced_role_permissions_contract.sql` passed after the first run.
+- The exact migration was run a second time; it completed without duplicates, and the contract passed again. The final target-pair count remained 38.
+
+A read-only Staging migration-ledger check still shows `20261222092730 event_ticket_pesapal_currency_capabilities` as the latest applied migration. This recovery candidate has **not** been applied to Staging or Production. Broader Accounting workflow acceptance and explicit Staging rollout approval remain separate release gates.
+
+## Addendum — 22 December 2026: disposable Accounting workflow runtime acceptance
+
+A dedicated runtime acceptance pass was completed in the disposable Neon PostgreSQL 17.12 child branch `bm-accounting-role-runtime-test-20261222`. The complete test matrix, detailed results and test identities are recorded in `docs/reviews/ACCOUNTING_FINANCE_RUNTIME_WORKFLOW_ACCEPTANCE_20261222.md`.
+
+The exercised RPC workflows passed for independent exchange-rate approval, period reopening, fiscal-year preparation/finalization, budget approval, Reconciliation V2 approval, double-entry journal creation/approval/posting, and two full FX valuation cycles. Negative maker-checker paths rejected the creator/submitter/preparer even when the same synthetic user held multiple Finance roles. Six-role permission boundaries, blocked-user denial and cross-church isolation passed.
+
+The main workflow sequence used synthetic JWT claims through the actual `SECURITY DEFINER` RPCs. In addition, an authenticated-role pass was completed: on the disposable Neon branch only, the `neondb_owner` connection temporarily received the SET option for `authenticated`, executed role checks, real RPC calls and direct RLS queries with `current_user = authenticated`, and then had that temporary membership fully revoked. The original role membership from `cloud_admin` was verified restored. The authenticated-role checks confirmed Church A/Church B isolation, blocked-user zero-row visibility, authorized Finance Admin/Financial Viewer reads, and RLS/FORCE RLS plus no direct authenticated INSERT/UPDATE/DELETE privileges on nine finance tables.
+
+A read-only catalogue query also confirmed 20 relevant Finance workflow RPCs have `EXECUTE` for `authenticated` and no `EXECUTE` for `anon`.
+
+**Remaining test boundary:** this Neon replay did not exercise Supabase Auth's `handle_new_user()` signup trigger or the full canonical membership/profile-link workflow. The existing `supabase/tests/accounting_trial_balance_behavior.sql` remains intended for a fresh disposable Supabase database executed as `postgres`; it was not run in this pass. Full browser/UI acceptance remains pending a fresh Vercel Preview.
+
+No Staging or Production changes were made. PR #87 remains Draft and unmerged; the recovery migration has not been applied to Staging.
+
+
+## Addendum — 22 December 2026: disposable Supabase integration workflow prepared
+
+PR #87 now includes `.github/workflows/accounting-trial-balance-integration.yml`. The job is designed to boot a local disposable Supabase stack on a GitHub-hosted runner, rebuild the database using the repository migration tree, and execute `supabase/tests/accounting_trial_balance_behavior.sql` as `postgres`. The workflow contains no Staging or Production connection, credentials, or remote database command.
+
+The workflow file has been committed to the PR branch, but its first GitHub Actions run has not yet been observed. It is therefore an automation harness **prepared, not a passing test result**. The existing Neon runtime acceptance remains separate from this fresh Supabase Auth/trigger integration gate.
+
+## Addendum — 22 December 2026: further fresh-replay policy correction
+
+The new isolated Supabase CI run exposed an invalid policy clause in the original profiles RLS migration: an `INSERT` policy used `USING`, whereas PostgreSQL requires `WITH CHECK`. The policy now uses `WITH CHECK (public.is_admin())`. This is a syntax/command-clause correction preserving the intended admin authorization predicate. The subsequent fresh replay and integration test remain pending and must pass before this acceptance gate is marked complete.
