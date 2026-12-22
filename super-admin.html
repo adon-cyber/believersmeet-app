@@ -230,6 +230,37 @@
                     </div>
                 </section>
 
+                <!-- Audited church-owned Pesapal event currency capabilities -->
+                <section id="event-pesapal-currency-capabilities" class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h4 class="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                                <i class="fas fa-ticket-alt text-indigo-700" aria-hidden="true"></i>
+                                Church Event Pesapal Currency Capabilities
+                            </h4>
+                            <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                                Verify online ticket currencies separately for each receiving church's own Pesapal merchant. This does not change the BelieversMeet platform subscription merchant or its billing currencies.
+                            </p>
+                        </div>
+                        <span class="inline-flex w-fit rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">Super Admin only</span>
+                    </div>
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                        Enable a currency only after written confirmation for that specific church merchant's API 3 account, payment methods and settlement arrangements. The currency must also be enabled in that church's Accounting settings with its required approved exchange rate. Do not enter merchant credentials or private account details as evidence.
+                    </div>
+                    <div class="mt-4 max-w-xl">
+                        <label for="event-pesapal-church-select" class="mb-1 block text-xs font-bold text-slate-700">Receiving church</label>
+                        <select id="event-pesapal-church-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm" disabled>
+                            <option value="">Loading churches…</option>
+                        </select>
+                    </div>
+                    <p id="event-pesapal-currency-status" class="mt-3 text-xs text-slate-500" role="status" aria-live="polite">
+                        Select a church to review its Accounting-enabled currencies and verified Pesapal capabilities.
+                    </p>
+                    <div id="event-pesapal-currency-list" class="mt-4 overflow-x-auto">
+                        <p class="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">Currency capability records will appear here.</p>
+                    </div>
+                </section>
+
                 <!-- Billing Statistics -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
 
