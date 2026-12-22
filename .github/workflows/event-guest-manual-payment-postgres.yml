@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - 'preview/**'
+      - 'work/events-native-multicurrency-final-20261222'
       - staging
 
 permissions:
@@ -39,6 +40,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate merchant verification communications JavaScript and static contracts
+        run: |
+          node --check js/merchant-verification-communications.js
+          node --test tests/merchant-verification-communications.static.test.cjs
+
       - name: Apply disposable fixture, migration and database contract
         env:
           PGPASSWORD: postgres
@@ -56,4 +62,21 @@ jobs:
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.supplement.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.runtime.sql
+            '
+
+      - name: Run merchant verification communication contract in a separate PostgreSQL database
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              createdb --host=127.0.0.1 --username=postgres merchant_verification_test
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.setup.sql
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222130000_merchant_verification_communications.sql
+              psql "postgresql://postgres@127.0.0.1:5432/merchant_verification_test" --set ON_ERROR_STOP=1 --file tests/merchant-verification-communications.runtime.sql
             '
