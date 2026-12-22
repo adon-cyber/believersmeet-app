@@ -291,7 +291,7 @@
             ).join('')
             : '<option value="">No eligible follow-up workers available</option>';
         const noWorkerHint = workers.length ? '' :
-            '<p class="text-[10px] leading-4 text-amber-800">No eligible follow-up workers are available. A Super Admin must verify an active, email-confirmed member of this approved church. Refresh this page after verification.</p>';
+            '<p class="text-[10px] leading-4 text-amber-800">No eligible follow-up workers are available. Active, unblocked Pastors, Deacons and Ushers can be assigned directly by the Church Admin for visitor follow-up. Other roles must complete normal profile verification first.</p>';
 
         root.innerHTML = '<div class="bm-visitor-table-wrap"><table class="bm-visitor-table">' +
             '<thead><tr><th>Visitor</th><th>Contact</th><th>Visits</th><th>Follow-up assignment</th><th>Member link</th><th>Actions</th></tr></thead><tbody>' +
