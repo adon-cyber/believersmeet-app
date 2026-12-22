@@ -1,0 +1,65 @@
+name: Role access and ministry operations PostgreSQL 17 contract
+
+on:
+  push:
+    branches:
+      - "work/role-access-ministry-operations-20261222"
+    paths:
+      - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
+      - "tests/role-access-ministry-operations.*"
+      - ".github/workflows/role-access-ministry-operations-postgres.yml"
+  pull_request:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+    paths:
+      - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
+      - "tests/role-access-ministry-operations.*"
+      - ".github/workflows/role-access-ministry-operations-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  role-access-ministry-operations:
+    if: github.event_name == 'push' || github.event.pull_request.head.ref == 'work/role-access-ministry-operations-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check static access and UI contracts
+        run: |
+          node --check js/workspace-nav.js
+          node --check js/visitors.js
+          node --test tests/role-access-ministry-operations.static.test.cjs
+
+      - name: Apply isolated PostgreSQL 17 fixture, migration and runtime contract
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/role-access-ministry-operations.setup.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222140000_role_access_ministry_operations.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/role-access-ministry-operations.runtime.sql
+            '
