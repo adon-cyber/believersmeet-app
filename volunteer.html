@@ -256,13 +256,22 @@
 
             container.innerHTML = filtered.map(slot => {
                 const eventDateValue = slot.event_date ? String(slot.event_date).slice(0, 10) : '';
-                const dateObj = eventDateValue ? new Date(eventDateValue + 'T00:00:00') : null;
+                const dateObj = eventDateValue ? new Date(eventDateValue + 'T12:00:00Z') : null;
                 const validEventDate = dateObj && Number.isFinite(dateObj.getTime());
-                const todayStart = new Date();
-                todayStart.setHours(0, 0, 0, 0);
-                const isPastSlot = Boolean(validEventDate && dateObj.getTime() < todayStart.getTime());
+                const todayParts = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit'
+                }).formatToParts(new Date());
+                const todayKampalaDate = [
+                    todayParts.find(part => part.type === 'year')?.value,
+                    todayParts.find(part => part.type === 'month')?.value,
+                    todayParts.find(part => part.type === 'day')?.value
+                ].join('-');
+                const isPastSlot = Boolean(validEventDate && eventDateValue < todayKampalaDate);
                 const dateStr = validEventDate
-                    ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+                    ? dateObj.toLocaleDateString(undefined, {
+                        timeZone: 'Africa/Kampala',
+                        weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+                    })
                     : 'Date to be announced';
                 // volunteer_roster.event_date is date-only; do not imply a midnight time.
                 const timeStr = '';
@@ -424,10 +433,16 @@ async function renderVolunteerSlotsWithState(slots, container) {
                     return;
                 }
                 if (targetSlot.event_date) {
-                    const slotDay = new Date(String(targetSlot.event_date).slice(0, 10) + 'T00:00:00');
-                    const todayStart = new Date();
-                    todayStart.setHours(0, 0, 0, 0);
-                    if (Number.isFinite(slotDay.getTime()) && slotDay.getTime() < todayStart.getTime()) {
+                    const slotDateValue = String(targetSlot.event_date).slice(0, 10);
+                    const todayParts = new Intl.DateTimeFormat('en-GB', {
+                        timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit'
+                    }).formatToParts(new Date());
+                    const todayKampalaDate = [
+                        todayParts.find(part => part.type === 'year')?.value,
+                        todayParts.find(part => part.type === 'month')?.value,
+                        todayParts.find(part => part.type === 'day')?.value
+                    ].join('-');
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(slotDateValue) && slotDateValue < todayKampalaDate) {
                         alert('This volunteer slot has already passed and is now archived. New signups are closed.');
                         await loadVolunteerSlots();
                         return;
