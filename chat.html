@@ -206,6 +206,7 @@
             <div class="bm-chat-composer">
                 <div id="direct-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="direct-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div id="direct-voice-preview" class="bm-voice-preview hidden" aria-label="Voice message preview"></div>
                 <div id="direct-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
                     <button id="direct-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
@@ -1068,6 +1069,7 @@
             button,
             status: document.getElementById('direct-voice-status'),
             cancelButton: document.getElementById('direct-voice-cancel'),
+            previewContainer: document.getElementById('direct-voice-preview'),
             maxDuration: 120,
             canRecord: () => Boolean(currentUser && targetUser && window.sbClient),
             getContext: () => targetUser ? ({
