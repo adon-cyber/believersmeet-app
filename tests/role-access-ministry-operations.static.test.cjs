@@ -34,6 +34,9 @@ test('Group leaders use a dedicated church-scoped access helper for group chat',
     assert.match(sql, /chat_attachments_read_authorized[\s\S]*public\.can_access_group_chat/);
     assert.match(sql, /chat_attachments_upload_authorized[\s\S]*public\.can_access_group_chat/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_group_member_roster_v2/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_group_message_notification/);
+    assert.match(sql, /group_recipient[\s\S]*group_record\.leader_user_id/);
+    assert.match(sql, /CREATE TRIGGER notify_group_message_members/);
     assert.match(chat, /get_group_member_roster_v2/);
 });
 
@@ -77,6 +80,7 @@ test('Static and runtime PostgreSQL contracts are wired into the feature', () =>
     assert.match(workflow, /tests\/role-access-ministry-operations\.setup\.sql/);
     assert.match(workflow, /tests\/role-access-ministry-operations\.runtime\.sql/);
     assert.match(runtime, /appointed group leader was not granted access/);
+    assert.match(runtime, /appointed group leader did not receive a message notification/);
     assert.match(runtime, /a worker from another church/);
     assert.match(runtime, /assigned Pastor could not access their own visitor follow-up/);
     assert.match(runtime, /expired volunteer slot was not archived/);
