@@ -31,7 +31,7 @@ $preflight$;
 
 CREATE TABLE public.accounting_exchange_rates (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    church_id uuid NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
+    church_id uuid NOT NULL,
     base_currency text NOT NULL,
     quote_currency text NOT NULL,
     effective_date date NOT NULL,
@@ -44,12 +44,14 @@ CREATE TABLE public.accounting_exchange_rates (
     supersedes_rate_id uuid,
     change_reason text,
     status text NOT NULL DEFAULT 'draft',
-    created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    created_by uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
-    approved_by uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
+    approved_by uuid,
     approved_at timestamptz,
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
 
+    CONSTRAINT accounting_exchange_rates_church_fk
+        FOREIGN KEY (church_id) REFERENCES public.churches(id) ON DELETE RESTRICT,
     CONSTRAINT accounting_exchange_rates_church_id_uq
         UNIQUE (church_id, id),
     CONSTRAINT accounting_exchange_rates_approved_by_fk
