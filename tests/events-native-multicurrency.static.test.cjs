@@ -45,7 +45,7 @@ test('Super Admin controls and event pricing guidance distinguish merchant eligi
     assert.match(adminJs, /super_admin_set_church_pesapal_currency_capability/);
     assert.match(adminJs, /super_admin_list_church_pesapal_currency_capabilities/);
     assert.match(events, /Ticket currency is independent of subscription billing/);
-    assert.match(events, /verified currency capability for this church's own merchant/);
+    assert.match(events, /this church's own merchant has been verified for the selected currency/i);
 });
 
 test('terms, How It Works and BelieversMeet AI Help explain event currency boundaries', () => {
