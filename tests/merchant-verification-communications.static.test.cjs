@@ -99,6 +99,9 @@ test('Super Admin and Church Admin workspaces share the secure conversation clie
     const js = read('js/merchant-verification-communications.js');
     assert.match(admin, /id="merchant-verification-centre" data-mode="super-admin"/);
     assert.match(church, /id="merchant-verification-centre" data-mode="church-admin"/);
+    assert.match(admin, /<section hidden id="merchant-verification-centre" data-mode="super-admin"/);
+    assert.match(church, /<section hidden id="merchant-verification-centre" data-mode="church-admin"/);
+    assert.match(js, /root\.classList\.remove\('hidden'\)/);
     assert.match(admin, /js\/merchant-verification-communications\.js/);
     assert.match(church, /js\/merchant-verification-communications\.js/);
     for (const rpc of [
