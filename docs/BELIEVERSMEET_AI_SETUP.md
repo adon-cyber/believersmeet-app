@@ -12,7 +12,7 @@ Do not create a \`VITE_\`, \`NEXT_PUBLIC_\`, \`PUBLIC_\` or other browser-expose
 
 Optional:
 
-- \`BELIEVERSMEET_AI_MODEL\` — model name for the Responses API. If absent, the server uses the model value configured in \`api/believersmeet-ai.js\`.
+- \`BELIEVERSMEET_AI_MODEL\` — model name for the Responses API. The default is `gpt-6.2-sol`, a balanced everyday model for product-navigation assistance. You can override it with `BELIEVERSMEET_AI_MODEL` in Vercel to select another supported Responses API model after reviewing capability and cost. The server uses the model value configured in \`api/believersmeet-ai.js\`.
 
 Set the secret for Preview first, test it on an exact-head Preview deployment, then configure Production only when a separate release has been authorised. This implementation does not add or change Vercel environment variables automatically.
 
