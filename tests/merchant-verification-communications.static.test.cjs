@@ -89,6 +89,8 @@ test('evidence acceptance never enables the separate event Pesapal currency capa
     assert.match(review, /'currency_enabled', false/);
     assert.doesNotMatch(review, /UPDATE\s+private\.church_pesapal_currency_capabilities/i);
     assert.match(review, /never enables Pesapal event-ticket checkout/i);
+    assert.match(sql, /accepted merchant verification conversation for this church and currency/i);
+    assert.match(sql, /private\.super_admin_set_church_pesapal_currency_capability_unlinked_v1/);
 });
 
 test('Super Admin and Church Admin workspaces share the secure conversation client', () => {
