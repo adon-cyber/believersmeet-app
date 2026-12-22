@@ -13,6 +13,7 @@ BEGIN
        OR to_regclass('public.groups') IS NULL
        OR to_regclass('public.group_members') IS NULL
        OR to_regclass('public.messages') IS NULL
+       OR to_regclass('public.notifications') IS NULL
        OR to_regclass('public.volunteer_roster') IS NULL
        OR to_regclass('public.volunteer_signups') IS NULL
        OR to_regclass('public.church_volunteer_roster') IS NULL
@@ -370,6 +371,85 @@ COMMENT ON POLICY chat_attachments_read_authorized ON storage.objects IS
 COMMENT ON POLICY chat_attachments_upload_authorized ON storage.objects IS
 'Allows direct-conversation participants and authorized group-chat members/leaders to upload private chat attachments to their own path.';
 
+-- Notify both approved group members and the appointed group leadership.
+-- Leaders do not need a duplicate group_members row to receive group updates.
+CREATE OR REPLACE FUNCTION public.create_group_message_notification()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_church_id uuid;
+BEGIN
+    IF NEW.group_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT group_record.church_id
+      INTO v_church_id
+      FROM public.groups AS group_record
+      JOIN public.churches AS church
+        ON church.id = group_record.church_id
+       AND church.status = 'approved'
+     WHERE group_record.id = NEW.group_id;
+
+    IF v_church_id IS NULL
+       OR NOT private.church_has_subscription_entitlement(
+            v_church_id,
+            pg_catalog.statement_timestamp()
+       ) THEN
+        RETURN NEW;
+    END IF;
+
+    INSERT INTO public.notifications (
+        user_id, title, message, type, is_read
+    )
+    SELECT DISTINCT
+        recipient.id,
+        'New group message',
+        'There is a new message in your group.',
+        'group_message',
+        false
+    FROM (
+        SELECT membership.user_id
+          FROM public.group_members AS membership
+         WHERE membership.group_id = NEW.group_id
+           AND membership.status = 'approved'
+        UNION
+        SELECT designated.user_id
+          FROM public.groups AS group_record
+          CROSS JOIN LATERAL (
+              VALUES
+                  (group_record.created_by),
+                  (group_record.leader_user_id),
+                  (group_record.group_admin_user_id)
+          ) AS designated(user_id)
+         WHERE group_record.id = NEW.group_id
+           AND designated.user_id IS NOT NULL
+    ) AS group_recipient
+    INNER JOIN public.profiles AS recipient
+        ON recipient.id = group_recipient.user_id
+       AND recipient.church_id = v_church_id
+       AND recipient.status = 'active'
+       AND COALESCE(recipient.is_blocked, false) IS FALSE
+    WHERE recipient.id <> NEW.sender_id;
+
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION public.create_group_message_notification() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.create_group_message_notification()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS notify_group_message_members ON public.messages;
+CREATE TRIGGER notify_group_message_members
+AFTER INSERT ON public.messages
+FOR EACH ROW
+WHEN (NEW.group_id IS NOT NULL)
+EXECUTE FUNCTION public.create_group_message_notification();
+
 -- ---------------------------------------------------------------------------
 -- 2. Visitor follow-up: an assigned Pastor, Deacon or Usher is trusted for this
 --    church follow-up duty without changing the account-wide profiles.is_verified
@@ -701,7 +781,7 @@ REVOKE ALL ON FUNCTION public.archive_past_church_volunteer_slots()
     FROM PUBLIC, anon, authenticated, service_role;
 
 -- Reuse the existing public view and append archive metadata at the end.
-CREATE OR REPLACE VIEW public.church_volunteer_roster AS
+CREATE OR REPLACE VIEW public.church_volunteer_roster\nWITH (security_barrier = true, security_invoker = true) AS
 SELECT
     id,
     title,
