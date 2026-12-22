@@ -153,6 +153,7 @@
         let loadedMessageIds = new Set();
         let loadedGroupMessages = new Map();
         let groupReplyTarget = null;
+        let groupEditingMessageId = null;
         let oldestLoadedMessageCursor = null;
         let hasMoreGroupMessages = true;
         let loadingOlderGroupMessages = false;
@@ -471,8 +472,17 @@
             preview.classList.toggle('hidden', !message);
         }
 
+        function isPlainGroupChatMessage(content) {
+            const value = String(content ?? '').trim();
+            return value.length > 0
+                && !value.startsWith('BMVOICE1:')
+                && !value.startsWith('BMATTACH1:');
+        }
+
         async function buildGroupMessageMarkup(msg) {
             const isMe = msg.sender_id === currentUser?.id;
+            const editableText = isMe && isPlainGroupChatMessage(msg.content);
+            const editing = editableText && groupEditingMessageId === msg.id;
             const sender = groupRosterMap.get(msg.sender_id) || {};
             const senderName = sender.full_name || 'Group Member';
             const avatarUrl = safeGroupImageUrl(sender.avatar_url);
@@ -486,7 +496,16 @@
             const avatar = avatarUrl
                 ? `<img src="${escapeHTML(avatarUrl)}" class="w-9 h-9 rounded-full flex-shrink-0 object-cover shadow-sm border border-gray-100" alt="${escapeHTML(senderName)}" loading="lazy">`
                 : `<span class="bm-chat-person-avatar" aria-label="${escapeHTML(senderName)}">${escapeHTML(initials)}</span>`;
-            const contentHtml = await window.BelieversMeetChatMedia.renderMessageContent(window.sbClient, msg.content || '');
+            const contentHtml = editing
+                ? `
+                    <div class="bm-message-edit-form">
+                        <textarea id="group-edit-input" rows="3" maxlength="5000" aria-label="Edit your group message">${escapeHTML(msg.content)}</textarea>
+                        <div class="bm-message-edit-actions">
+                            <button type="button" class="bm-message-edit-save" onclick="saveGroupMessageEdit('${escapeHTML(msg.id)}')">Save changes</button>
+                            <button type="button" class="bm-message-edit-cancel" onclick="cancelGroupMessageEdit()">Cancel</button>
+                        </div>
+                    </div>`
+                : await window.BelieversMeetChatMedia.renderMessageContent(window.sbClient, msg.content || '');
             const reply = msg.reply_to_message;
             let replyHtml = '';
             if (reply) {
@@ -497,6 +516,11 @@
             const roleBadge = sender.role === 'church_admin'
                 ? '<span class="bm-chat-member-role">Church Admin</span>'
                 : '';
+            const editedLabel = msg.edited_at ? '<span class="bm-message-edited-label" title="This message was edited">Edited</span>' : '';
+            const editButton = editableText && !editing
+                ? `<button type="button" onclick="startGroupMessageEdit('${escapeHTML(msg.id)}')" class="bm-chat-reply-button bm-chat-edit-button" aria-label="Edit your message"><i class="fas fa-pen" aria-hidden="true"></i> Edit</button>`
+                : '';
+            const replyButton = editing ? '' : `<button type="button" onclick="setGroupReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to ${escapeHTML(senderName)}'s message"><i class="fas fa-reply" aria-hidden="true"></i> Reply</button>`;
             return `
                 <article class="group-message flex flex-col ${alignment} w-full" data-message-id="${escapeHTML(msg.id)}">
                     <div class="flex items-end ${rowAlignment} gap-2 max-w-[94%] sm:max-w-[82%]">
@@ -506,15 +530,15 @@
                                 <span class="text-xs font-bold text-gray-900">${escapeHTML(senderName)}</span>
                                 ${roleBadge}
                                 <time class="text-[10px] text-gray-400" datetime="${escapeHTML(msg.created_at || '')}">${escapeHTML(timeStr)}</time>
+                                ${editedLabel}
                             </div>
                             <div class="group-message-bubble px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm ${bubbleClass}">
                                 ${replyHtml}
                                 ${contentHtml}
                             </div>
                             <div class="bm-chat-message-actions ${isMe ? 'justify-end' : 'justify-start'}">
-                                <button type="button" onclick="setGroupReplyTarget('${escapeHTML(msg.id)}')" class="bm-chat-reply-button" aria-label="Reply to ${escapeHTML(senderName)}'s message">
-                                    <i class="fas fa-reply" aria-hidden="true"></i> Reply
-                                </button>
+                                ${editButton}
+                                ${replyButton}
                             </div>
                         </div>
                         ${isMe ? avatar : ''}
