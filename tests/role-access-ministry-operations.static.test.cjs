@@ -124,5 +124,5 @@ test('Vercel Preview allowlist is valid JSON and includes the role/ministry bran
     const config = JSON.parse(read('vercel.json'));
     assert.equal(typeof config.ignoreCommand, 'string');
     assert.ok(config.ignoreCommand.length <= 256, 'Vercel ignoreCommand must remain within the schema limit.');
-    assert.ok(config.ignoreCommand.includes('preview:work/*20261222'), 'The role/ministry branch must be covered by the current workstream Preview pattern.');
+    assert.ok(config.ignoreCommand.includes('*:work/*) exit 0'), 'Draft role/ministry branches stay out of Vercel until the General Preview promotion.');
 });
