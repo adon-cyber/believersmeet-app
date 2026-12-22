@@ -1292,6 +1292,21 @@
                     void fetchMessages();
                 }
             })
+            .on('postgres_changes', {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'messages'
+            }, payload => {
+                const updated = payload.new;
+                if (!targetUser || targetUser.id !== subscribedUserId ||
+                    !currentUser || currentUser.id !== subscribedCurrentUserId) return;
+                const incomingOrOutgoing =
+                    (updated.sender_id === subscribedCurrentUserId &&
+                        (updated.receiver_id === subscribedUserId || updated.recipient_id === subscribedUserId)) ||
+                    (updated.sender_id === subscribedUserId &&
+                        (updated.receiver_id === subscribedCurrentUserId || updated.recipient_id === subscribedCurrentUserId));
+                if (incomingOrOutgoing && !updated.group_id) void fetchMessages();
+            })
             .subscribe();
     }
 
