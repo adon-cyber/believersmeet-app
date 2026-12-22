@@ -466,21 +466,35 @@
             }
 
             const normalizedRole = String(profile.role || '').trim().toLowerCase();
-            const isSuperAdminRole = ['super_admin', 'super-admin'].includes(normalizedRole);
+            const isChurchAdmin = ['admin', 'church_admin'].includes(normalizedRole)
+                && profile.status === 'active'
+                && profile.is_blocked !== true
+                && Boolean(profile.church_id);
 
-            if (!['admin', 'church_admin', 'super_admin', 'super-admin'].includes(normalizedRole)) {
-                alert("Access Denied: Church Admin role required.");
+            // Never rely on a client-editable profile role for platform support access.
+            const { data: isPlatformSuperAdmin, error: superAdminCheckError } =
+                await window.sbClient.rpc('is_super_admin');
+            const isSuperAdmin = !superAdminCheckError && isPlatformSuperAdmin === true;
+
+            if (!isChurchAdmin && !isSuperAdmin) {
+                alert("Access Denied: Church Admin access is required.");
                 window.location.replace('feed.html');
                 return;
             }
 
             currentUserProfile = profile;
 
-            // --- DUAL ACCESS LOGIC ---
+            // A platform Super Admin may view a church dashboard only through
+            // an explicit church-scoped support link. Ordinary members never see it.
             const urlParams = new URLSearchParams(window.location.search);
             const overrideChurchId = urlParams.get('church_id');
 
-            if (overrideChurchId && isSuperAdminRole) {
+            if (isSuperAdmin && !overrideChurchId) {
+                window.location.replace('super-admin.html');
+                return;
+            }
+
+            if (overrideChurchId && isSuperAdmin) {
                 userChurchId = overrideChurchId;
                 
                 // Inject Super Admin Banner
