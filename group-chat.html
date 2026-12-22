@@ -104,6 +104,7 @@
                 </div>
                 <div id="group-reply-preview" class="bm-chat-reply-preview hidden" role="status" aria-live="polite"></div>
                 <div id="group-voice-status" class="bm-voice-record-status hidden" role="status" aria-live="polite"></div>
+                <div id="group-voice-preview" class="bm-voice-preview hidden" aria-label="Group voice message preview"></div>
                 <div id="group-attachment-status" class="bm-chat-attachment-status hidden" role="status" aria-live="polite"></div>
                 <div class="bm-chat-recording-actions">
                     <button id="group-voice-cancel" type="button" class="bm-voice-cancel-button hidden">Discard recording</button>
@@ -651,6 +652,7 @@
                 button,
                 status: document.getElementById('group-voice-status'),
                 cancelButton: document.getElementById('group-voice-cancel'),
+                previewContainer: document.getElementById('group-voice-preview'),
                 maxDuration: 120,
                 canRecord: () => Boolean(currentUser && groupData && groupChatReady && groupIdentityReady && window.sbClient),
                 getContext: () => currentUser && groupData ? ({
