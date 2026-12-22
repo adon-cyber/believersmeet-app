@@ -234,7 +234,7 @@
             if (rosterAccessError || !Array.isArray(groupRoster)) {
                 document.getElementById('group-name').textContent = groupData.name || 'Group Chat';
                 document.getElementById('messages-list').innerHTML =
-                    '<div class="text-center text-amber-600 py-8">You need approved membership or group-management permission to access this chat.</div>';
+                    '<div class="text-center text-amber-600 py-8">You need approved membership, appointed group-leader access or group-management permission to access this chat.</div>';
                 return;
             }
 
