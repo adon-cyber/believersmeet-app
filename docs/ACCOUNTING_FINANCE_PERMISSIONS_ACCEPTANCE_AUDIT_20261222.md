@@ -161,3 +161,7 @@ No Staging or Production changes were made. PR #87 remains Draft and unmerged; t
 PR #87 now includes `.github/workflows/accounting-trial-balance-integration.yml`. The job is designed to boot a local disposable Supabase stack on a GitHub-hosted runner, rebuild the database using the repository migration tree, and execute `supabase/tests/accounting_trial_balance_behavior.sql` as `postgres`. The workflow contains no Staging or Production connection, credentials, or remote database command.
 
 The workflow file has been committed to the PR branch, but its first GitHub Actions run has not yet been observed. It is therefore an automation harness **prepared, not a passing test result**. The existing Neon runtime acceptance remains separate from this fresh Supabase Auth/trigger integration gate.
+
+## Addendum — 22 December 2026: further fresh-replay policy correction
+
+The new isolated Supabase CI run exposed an invalid policy clause in the original profiles RLS migration: an `INSERT` policy used `USING`, whereas PostgreSQL requires `WITH CHECK`. The policy now uses `WITH CHECK (public.is_admin())`. This is a syntax/command-clause correction preserving the intended admin authorization predicate. The subsequent fresh replay and integration test remain pending and must pass before this acceptance gate is marked complete.
