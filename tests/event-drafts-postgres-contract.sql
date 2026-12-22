@@ -55,6 +55,20 @@ BEGIN
         WHEN SQLSTATE '42501' THEN NULL;
     END;
 
+    -- Even platform Super Admin status must not move a church-owned draft
+    -- into the current administrator's different church context.
+    PERFORM pg_catalog.set_config('app.test_super_admin','true',false);
+    BEGIN
+        PERFORM public.save_event_draft_secure(
+            v_user_two_draft,
+            pg_catalog.jsonb_build_object('title','Super Admin cross-church overwrite')
+        );
+        RAISE EXCEPTION 'Super Admin cross-church draft update was unexpectedly allowed';
+    EXCEPTION
+        WHEN SQLSTATE '42501' THEN NULL;
+    END;
+    PERFORM pg_catalog.set_config('app.test_super_admin','false',false);
+
     -- Publishing an incomplete draft must fail and leave the draft intact.
     BEGIN
         PERFORM public.publish_event_draft_secure(v_user_one_draft);
