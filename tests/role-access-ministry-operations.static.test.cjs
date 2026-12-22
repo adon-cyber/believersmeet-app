@@ -35,7 +35,8 @@ test('Group leaders use a dedicated church-scoped access helper for group chat',
     assert.match(sql, /chat_attachments_upload_authorized[\s\S]*public\.can_access_group_chat/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_group_member_roster_v2/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_group_message_notification/);
-    assert.match(sql, /group_recipient[\s\S]*group_record\.leader_user_id/);
+    assert.match(sql, /group_record\.leader_user_id/);
+    assert.match(sql, /AS group_recipient/);
     assert.match(sql, /CREATE TRIGGER notify_group_message_members/);
     assert.match(chat, /get_group_member_roster_v2/);
 });
@@ -61,6 +62,7 @@ test('Volunteer slots are archived in Kampala time and past signups are blocked 
     const ui = read('volunteer.html');
     assert.match(sql, /ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false/);
     assert.match(sql, /ADD COLUMN IF NOT EXISTS archived_at timestamptz/);
+    assert.match(sql, /security_barrier = true, security_invoker = true/);
     assert.match(sql, /Africa\/Kampala/);
     assert.match(sql, /CREATE TRIGGER trg_archive_past_volunteer_slot_before_write/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.archive_past_church_volunteer_slots/);
