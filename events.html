@@ -751,6 +751,9 @@
                 <button type="button" onclick="openEventModal()" id="createEventBtn" style="display: none;" class="bm-events-hero-button bm-events-hero-button--white">
                     <span aria-hidden="true">+</span> Host an Event
                 </button>
+                <button type="button" onclick="openEventDraftsModal()" id="createEventDraftsBtn" style="display: none;" class="bm-events-hero-button bm-events-hero-button--glass">
+                    <i class="fas fa-folder-open" aria-hidden="true"></i> My Drafts
+                </button>
             </div>
         </div>
     </section>
@@ -1096,9 +1099,34 @@
             </div>
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" onclick="closeEventModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">Cancel</button>
-                <button type="submit" class="px-5 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition shadow text-sm">Publish Event</button>
+                <button type="submit" name="event_action" value="draft" formnovalidate class="px-5 py-2 border border-blue-200 bg-blue-50 text-blue-800 font-bold rounded-lg hover:bg-blue-100 transition text-sm">
+                    <i class="fas fa-save mr-1" aria-hidden="true"></i> Save Draft
+                </button>
+                <button type="submit" name="event_action" value="publish" class="px-5 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition shadow text-sm">
+                    <i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> Publish Event
+                </button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Private event drafts manager -->
+<div id="event-drafts-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden" aria-hidden="true">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-widest text-blue-700">Church workspace</p>
+                <h3 class="text-xl font-bold text-gray-900">My Event Drafts</h3>
+            </div>
+            <button type="button" onclick="closeEventDraftsModal()" aria-label="Close drafts" class="text-gray-400 hover:text-gray-700 text-2xl font-bold">&times;</button>
+        </div>
+        <p class="text-sm text-gray-600 mb-4">Drafts are private to authorised event administrators. They are not listed publicly and cannot accept registrations or payments until published.</p>
+        <div id="event-drafts-container" class="space-y-3">
+            <div class="text-center py-8 text-gray-400 text-sm">Loading drafts...</div>
+        </div>
+        <div class="flex justify-end mt-5">
+            <button type="button" onclick="closeEventDraftsModal()" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-semibold text-sm">Close</button>
+        </div>
     </div>
 </div>
 
@@ -1257,6 +1285,10 @@
     let currentCategory = 'All';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
+    let currentEventDraftId = null;
+    let currentEventDraftImageUrl = null;
+    let currentEventDraftImagePath = null;
+    let eventDraftRecords = [];
     let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
 
     async function loadEventTicketCheckoutCapability() {
@@ -1324,8 +1356,12 @@
                 if (adminViewOption) adminViewOption.hidden = false;
 
                 if (createEventBtn) createEventBtn.style.display = 'flex';
+                const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
+                if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'inline-flex';
             } else {
                 if (createEventBtn) createEventBtn.style.display = 'none';
+                const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
+                if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'none';
                 const adminSection = document.getElementById('section-admin');
                 const adminViewOption = document.querySelector('#events-view-switcher option[value="admin"]');
                 if (adminSection) {
@@ -2637,8 +2673,238 @@ async function handleAdminRegister(event) {
         }
     };
 
+function readEventDraftFormPayload() {
+    const title = document.getElementById('event-title')?.value?.trim() || '';
+    const eventDateInput = document.getElementById('event-date')?.value || '';
+    let eventDate = '';
+    if (eventDateInput) {
+        const parsedDate = new Date(eventDateInput);
+        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
+    }
+
+    return {
+        title,
+        category: document.getElementById('event-category')?.value || '',
+        event_date: eventDate,
+        location: document.getElementById('event-location')?.value?.trim() || '',
+        description: document.getElementById('event-description')?.value?.trim() || '',
+        coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
+        image_url: currentEventDraftImageUrl || '',
+        image_path: currentEventDraftImagePath || '',
+        pricing_type: document.getElementById('event-pricing-type')?.value || '',
+        ticket_price: document.getElementById('event-ticket-price')?.value || '',
+        currency_code: document.getElementById('event-currency-code')?.value || ''
+    };
+}
+
+async function uploadEventDraftBanner(payload) {
+    const imageInput = document.getElementById('eventImageFile');
+    const imageFile = imageInput?.files?.[0];
+    if (!imageFile) return null;
+
+    const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const uploadedPath = 'events/' + Date.now() + '_' + safeFileName;
+    const { error } = await window.sbClient.storage.from('events').upload(uploadedPath, imageFile);
+    if (error) throw error;
+
+    const { data: urlData } = window.sbClient.storage.from('events').getPublicUrl(uploadedPath);
+    payload.image_url = urlData?.publicUrl || '';
+    payload.image_path = uploadedPath;
+    return uploadedPath;
+}
+
+function resetEventFormForNew() {
+    const form = document.getElementById('create-event-form');
+    if (form) form.reset();
+    currentEventDraftId = null;
+    currentEventDraftImageUrl = null;
+    currentEventDraftImagePath = null;
+    const title = document.querySelector('#event-modal h3');
+    if (title) title.textContent = 'Host a Community Event';
+    const pricingTypeSelect = document.getElementById('event-pricing-type');
+    if (pricingTypeSelect) pricingTypeSelect.dataset.previousValue = '';
+    const currencySelect = document.getElementById('event-currency-code');
+    const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
+    if (currencySelect) currencySelect.value = functionalCurrency?.currency_code || '';
+    updateEventPricingControls();
+}
+
+function toDateTimeLocalInput(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = number => String(number).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+        + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+async function loadEventDrafts() {
+    const container = document.getElementById('event-drafts-container');
+    if (!container || !window.sbClient) return;
+
+    container.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm">Loading drafts...</div>';
+    try {
+        const { data, error } = await window.sbClient.rpc('list_my_event_drafts_secure');
+        if (error) throw error;
+        eventDraftRecords = Array.isArray(data) ? data : [];
+
+        if (eventDraftRecords.length === 0) {
+            container.innerHTML = '<div class="text-center py-8 rounded-xl border border-dashed border-gray-300 text-gray-500 text-sm">No saved event drafts yet. Use Save Draft while preparing an event.</div>';
+            return;
+        }
+
+        container.innerHTML = eventDraftRecords.map(draft => {
+            const payload = draft.payload || {};
+            const title = payload.title || 'Untitled event draft';
+            const date = payload.event_date ? new Date(payload.event_date) : null;
+            const dateLabel = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date not set';
+            const pricing = payload.pricing_type === 'paid' && payload.ticket_price && payload.currency_code
+                ? (String(payload.currency_code).toUpperCase() + ' ' + payload.ticket_price)
+                : (payload.pricing_type === 'free' ? 'Free admission' : 'Pricing not completed');
+            const id = escapeHtml(draft.id);
+            return '<article class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">'
+                + '<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">'
+                + '<div class="min-w-0"><h4 class="font-bold text-gray-900 break-words">' + escapeHtml(title) + '</h4>'
+                + '<p class="mt-1 text-xs text-gray-500">' + escapeHtml(payload.category || 'Category not set') + ' · ' + escapeHtml(dateLabel) + '</p>'
+                + '<p class="mt-1 text-sm text-blue-800 font-semibold">' + escapeHtml(pricing) + '</p></div>'
+                + '<div class="flex flex-wrap gap-2 shrink-0">'
+                + '<button type="button" onclick="editEventDraft(\'' + id + '\')" class="px-3 py-2 rounded-lg bg-blue-50 text-blue-800 text-xs font-bold hover:bg-blue-100">Edit / Publish</button>'
+                + '<button type="button" onclick="deleteEventDraft(\'' + id + '\')" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100">Delete</button>'
+                + '</div></div></article>';
+        }).join('');
+    } catch (error) {
+        console.error('[events] could not load private event drafts:', error);
+        container.innerHTML = '<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Could not load event drafts. ' + escapeHtml(error?.message || '') + '</div>';
+    }
+}
+
+function openEventDraftsModal() {
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        alert('You are not authorised to manage event drafts.');
+        return;
+    }
+    const modal = document.getElementById('event-drafts-modal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+    loadEventDrafts();
+}
+
+function closeEventDraftsModal() {
+    const modal = document.getElementById('event-drafts-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+}
+
+async function editEventDraft(draftId) {
+    const draft = eventDraftRecords.find(item => item.id === draftId);
+    if (!draft) {
+        await loadEventDrafts();
+        alert('That draft could not be found. Refresh the draft list and try again.');
+        return;
+    }
+
+    const payload = draft.payload || {};
+    currentEventDraftId = draft.id;
+    currentEventDraftImageUrl = payload.image_url || null;
+    currentEventDraftImagePath = payload.image_path || null;
+
+    document.getElementById('event-title').value = payload.title || '';
+    document.getElementById('event-category').value = payload.category || 'Fellowship';
+    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-location').value = payload.location || '';
+    document.getElementById('event-description').value = payload.description || '';
+    document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
+    document.getElementById('event-pricing-type').value = payload.pricing_type || '';
+    document.getElementById('event-ticket-price').value = payload.ticket_price || '';
+    document.getElementById('event-currency-code').value = payload.currency_code || '';
+    document.getElementById('eventImageFile').value = '';
+    document.getElementById('event-pricing-type').dataset.previousValue = payload.pricing_type || '';
+    updateEventPricingControls();
+
+    const title = document.querySelector('#event-modal h3');
+    if (title) title.textContent = 'Edit Event Draft';
+    closeEventDraftsModal();
+    document.getElementById('event-modal').classList.remove('hidden');
+}
+
+async function deleteEventDraft(draftId) {
+    if (!window.confirm('Delete this event draft permanently?')) return;
+    try {
+        const { data: imagePath, error } = await window.sbClient.rpc('delete_event_draft_secure', {
+            p_draft_id: draftId
+        });
+        if (error) throw error;
+        if (typeof imagePath === 'string' && imagePath.startsWith('events/')) {
+            const { error: storageError } = await window.sbClient.storage.from('events').remove([imagePath]);
+            if (storageError) console.warn('[events] deleted draft banner could not be removed:', storageError);
+        }
+        if (currentEventDraftId === draftId) resetEventFormForNew();
+        showSuccessToast('Event draft deleted.');
+        await loadEventDrafts();
+    } catch (error) {
+        console.error('[events] draft deletion failed:', error);
+        alert('Could not delete the event draft: ' + (error?.message || 'Unknown error'));
+    }
+}
+
+async function saveEventDraft() {
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        alert('You are not authorised to save event drafts.');
+        return;
+    }
+
+    const form = document.getElementById('create-event-form');
+    const buttons = Array.from(form.querySelectorAll('button[type="submit"]'));
+    buttons.forEach(button => { button.disabled = true; });
+    let uploadedFilePath = null;
+    const previousImagePath = currentEventDraftImagePath;
+
+    try {
+        const payload = readEventDraftFormPayload();
+        uploadedFilePath = await uploadEventDraftBanner(payload);
+        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_secure', {
+            p_draft_id: currentEventDraftId,
+            p_payload: payload
+        });
+        if (error) throw error;
+        if (!savedDraftId) throw new Error('The server did not confirm that the draft was saved.');
+
+        currentEventDraftId = savedDraftId;
+        currentEventDraftImageUrl = payload.image_url || null;
+        currentEventDraftImagePath = payload.image_path || null;
+
+        if (previousImagePath && previousImagePath !== currentEventDraftImagePath) {
+            const { error: removeError } = await window.sbClient.storage.from('events').remove([previousImagePath]);
+            if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
+        }
+
+        closeEventModal();
+        resetEventFormForNew();
+        showSuccessToast('Event draft saved privately. You can continue editing it from My Drafts.');
+        if (!document.getElementById('event-drafts-modal')?.classList.contains('hidden')) await loadEventDrafts();
+    } catch (error) {
+        console.error('[events] saving event draft failed:', error);
+        if (uploadedFilePath) {
+            try { await window.sbClient.storage.from('events').remove([uploadedFilePath]); }
+            catch (cleanupError) { console.warn('[events] draft upload cleanup failed:', cleanupError); }
+        }
+        alert('Could not save the event draft: ' + (error?.message || 'Unknown error'));
+    } finally {
+        buttons.forEach(button => { button.disabled = false; });
+    }
+}
+
 async function handleCreateEvent(e) {
     e.preventDefault();
+    const action = e.submitter?.value || 'publish';
+    if (action === 'draft') {
+        await saveEventDraft();
+        return;
+    }
 
     if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
         alert('You are not authorised to host events.');
@@ -2646,9 +2912,10 @@ async function handleCreateEvent(e) {
     }
 
     const form = document.getElementById('create-event-form');
-    const submitButton = form?.querySelector('button[type="submit"]');
+    const submitButton = form?.querySelector('button[value="publish"]');
     const originalButtonText = submitButton?.textContent || 'Publish Event';
     let uploadedFilePath = null;
+    let draftUpdateSaved = false;
 
     if (submitButton) {
         submitButton.disabled = true;
@@ -2656,81 +2923,76 @@ async function handleCreateEvent(e) {
     }
 
     try {
-        const title = document.getElementById('event-title').value.trim();
-        const category = document.getElementById('event-category').value;
+        const payload = readEventDraftFormPayload();
+        const title = payload.title;
+        const category = payload.category;
         const eventDateInput = document.getElementById('event-date').value;
-        const location = document.getElementById('event-location').value.trim();
-        const couponColor = document.getElementById('couponColor').value || '#2563eb';
-        const description = document.getElementById('event-description').value.trim();
-        const pricingType = document.getElementById('event-pricing-type').value;
-        const currencyCode = document.getElementById('event-currency-code').value;
-        const rawTicketPrice = document.getElementById('event-ticket-price').value;
-        const ticketPrice = validateEventPricing(pricingType, rawTicketPrice, currencyCode);
+        const location = payload.location;
+        const description = payload.description;
+        const pricingType = payload.pricing_type;
+        const currencyCode = payload.currency_code;
+        const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
         if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete all required event fields before publishing.');
+            throw new Error('Complete the event title, date/time, location and description before publishing.');
         }
 
         const eventDate = new Date(eventDateInput);
         if (Number.isNaN(eventDate.getTime())) {
             throw new Error('Enter a valid event date and time.');
         }
+        payload.event_date = eventDate.toISOString();
 
-        let imageUrl = null;
-        if (imageFile) {
-            const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-            uploadedFilePath = `events/${Date.now()}_${safeFileName}`;
-            const { error: uploadError } = await window.sbClient.storage
-                .from('events')
-                .upload(uploadedFilePath, imageFile);
-            if (uploadError) throw uploadError;
+        uploadedFilePath = await uploadEventDraftBanner(payload);
 
-            const { data: urlData } = window.sbClient.storage
-                .from('events')
-                .getPublicUrl(uploadedFilePath);
-            imageUrl = urlData?.publicUrl || null;
-        }
+        let publishedEventId = null;
+        if (currentEventDraftId) {
+            const { error: saveError } = await window.sbClient.rpc('save_event_draft_secure', {
+                p_draft_id: currentEventDraftId,
+                p_payload: payload
+            });
+            if (saveError) throw saveError;
+            draftUpdateSaved = true;
 
-        const { data: createdEventId, error } = await window.sbClient.rpc(
-            'create_event_secure',
-            {
+            const { data, error } = await window.sbClient.rpc('publish_event_draft_secure', {
+                p_draft_id: currentEventDraftId
+            });
+            if (error) throw error;
+            publishedEventId = data;
+        } else {
+            const { data, error } = await window.sbClient.rpc('create_event_secure', {
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
                 p_location: location,
                 p_description: description,
-                p_coupon_color: couponColor,
-                p_image_url: imageUrl,
+                p_coupon_color: payload.coupon_color,
+                p_image_url: payload.image_url || null,
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode
-            }
-        );
+            });
+            if (error) throw error;
+            publishedEventId = data;
+        }
 
-        if (error) throw error;
-        if (!createdEventId) throw new Error('The server did not confirm event creation.');
+        if (!publishedEventId) throw new Error('The server did not confirm event publication.');
 
-        alert('Event published successfully!');
         closeEventModal();
-        form.reset();
-        const pricingTypeSelect = document.getElementById('event-pricing-type');
-        if (pricingTypeSelect) pricingTypeSelect.dataset.previousValue = '';
-        const currencySelect = document.getElementById('event-currency-code');
-        const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
-        if (currencySelect) currencySelect.value = functionalCurrency?.currency_code || '';
-        updateEventPricingControls();
-        await Promise.all([loadEvents(), loadAdminEventsDropdown()]);
+        resetEventFormForNew();
+        showSuccessToast('Event published successfully.');
+        await Promise.all([loadEvents(), loadAdminEventsDropdown(), loadEventDrafts()]);
     } catch (error) {
-        console.error('Event creation failed:', error);
-        if (uploadedFilePath) {
+        console.error('Event publication failed:', error);
+        if (uploadedFilePath && !draftUpdateSaved) {
             try {
                 await window.sbClient.storage.from('events').remove([uploadedFilePath]);
             } catch (cleanupError) {
                 console.warn('Uploaded event image could not be cleaned up:', cleanupError);
             }
         }
-        alert('Error creating event: ' + (error?.message || 'Unknown error'));
+        alert('Error publishing event: ' + (error?.message || 'Unknown error'));
     } finally {
         if (submitButton) {
             submitButton.disabled = false;
@@ -2740,6 +3002,7 @@ async function handleCreateEvent(e) {
 }
 
     function openEventModal() {
+        resetEventFormForNew();
         document.getElementById('event-modal').classList.remove('hidden');
     }
 
