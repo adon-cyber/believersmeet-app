@@ -3,8 +3,7 @@ import {
     getSupabaseUserContext
 } from '../lib/supabase-admin.js';
 import {
-    getPesapalEventSupportedCurrencies,
-    isEventTicketAccountingCurrencySupported,
+    isValidEventTicketCurrencyCode,
     isValidMinorUnitExponent,
     toMinorUnits
 } from '../lib/event-ticket-currency.js';
