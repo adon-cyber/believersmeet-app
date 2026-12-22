@@ -625,9 +625,9 @@ async function leaveGroup(groupId) {
                     `;
                 }
 
-                if (!membershipStateLoaded && !isAdmin && !isGroupAdmin) {
+                if (!membershipStateLoaded && !isAdmin && !isGroupAdmin && !isGroupLeader) {
                     dynamicActionRow += '<p class="mt-4 border-t border-slate-100 pt-3 text-center text-xs text-slate-500">Checking your membership status…</p>';
-                } else if (membershipStateError && !isAdmin && !isGroupAdmin) {
+                } else if (membershipStateError && !isAdmin && !isGroupAdmin && !isGroupLeader) {
                     dynamicActionRow += '<div class="mt-4 border-t border-slate-100 pt-3 text-xs text-amber-800">Membership status could not be checked. <button type="button" onclick="refreshGroupMemberships()" class="font-bold underline">Retry</button></div>';
                 } else if (canEnterGroup) {
                     dynamicActionRow += `
