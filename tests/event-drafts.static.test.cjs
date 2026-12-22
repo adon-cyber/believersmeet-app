@@ -88,3 +88,10 @@ test('user guidance explains private draft visibility and the explicit publish s
     assert.match(ai, /event draft/i);
     assert.match(ai, /Drafts are private and are not visible to attendees/i);
 });
+
+test('replacing an event draft banner cleans up the previous private draft object after save', () => {
+    const html = read('events.html');
+    assert.match(html, /const previousDraftImagePath = currentEventDraftImagePath/);
+    assert.match(html, /previousDraftImagePath && previousDraftImagePath !== currentEventDraftImagePath/);
+    assert.match(html, /replaced draft banner could not be removed/);
+});
