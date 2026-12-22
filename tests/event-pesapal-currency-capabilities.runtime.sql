@@ -55,6 +55,8 @@ SET ROLE authenticated;
 SELECT public.super_admin_set_church_pesapal_currency_capability(
  '10000000-0000-4000-8000-000000000001','KES',false,NULL,
  'Merchant capability was withdrawn pending a new provider review.');
+RESET ROLE;
+SET ROLE service_role;
 DO $test$
 BEGIN
  IF public.is_event_pesapal_currency_enabled('10000000-0000-4000-8000-000000000001','KES') IS NOT FALSE
