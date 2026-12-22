@@ -49,7 +49,7 @@ test('message edit RPC permits own old plain-text messages but protects voice, a
     const sql = read('supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql');
     const direct = read('chat.html');
     const group = read('group-chat.html');
-    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.edit_my_message\(p_message_id uuid, p_new_content text\)/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.edit_my_message\(\s*p_message_id uuid,\s*p_new_content text\s*\)/);
     assert.match(sql, /message\.sender_id = v_actor/);
     assert.match(sql, /BMVOICE1:%/);
     assert.match(sql, /BMATTACH1:%/);
