@@ -22,10 +22,12 @@ The migration also aligns the Accountant, Treasurer and Finance Administrator ro
 
 ## Validation
 
-- PostgreSQL 17 disposable replay: the 38 target rows were removed only from a newly created child test branch, then the migration logic restored all 38 expected role/key/description pairs.
-- The disposable branch is isolated from BelieversMeet-Staging and Production.
-- The contract verifies the 38 pairs, Treasurer FX valuation management, Finance Administrator period reopening, Budget Manager non-approval, Financial Viewer read-only boundaries, and the three role-description corrections.
-- The migration must be executed a second time on the same disposable test branch and the contract rerun to establish repeat-run idempotence before this change is considered complete.
+- Supabase CLI v3.6.0 generated the timestamped migration file in GitHub Actions: `20261222143300_accounting_advanced_role_permissions_recovery.sql`.
+- PostgreSQL 17 disposable replay: the 38 target rows were removed only from a newly created child test branch, then the exact generated migration restored all 38 expected role/key/description pairs.
+- The exact migration was run a second time against the same disposable test branch. The run completed successfully without duplicate rows or description churn.
+- The repository contract passed after the first run and after the repeat run. It verifies all 38 pairs and descriptions, Treasurer FX valuation management, Finance Administrator period reopening, Budget Manager non-approval, Financial Viewer read-only boundaries, and the three role-description corrections.
+- The test branch is `bm-advanced-role-permission-recovery-test-20261222` in a Neon PostgreSQL 17 disposable replay project. No Staging or Production database was used or modified.
+- These tests validate this forward migration against the existing Accounting schema. They do not replace the broader Accounting workflow/runtime acceptance still listed in the release-readiness audit.
 
 ## Rollout boundary
 
