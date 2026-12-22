@@ -558,3 +558,21 @@ A feature is **released to Production** only after the controlled release proces
 - Review states: awaiting Church Admin, awaiting Super Admin, under review, evidence accepted, changes requested, rejected and closed. Active duplicate requests for the same church/currency are prevented.
 - Evidence acceptance records the written Pesapal confirmation reference and review decision only. It never changes `private.church_pesapal_currency_capabilities`; checkout remains blocked until the separate audited Super Admin currency-capability action is completed.
 - **Release gates:** disposable PostgreSQL 17 runtime tests, JS syntax/static contracts, exact-commit Preview deployment and browser acceptance under both a Super Admin and the correct Church Admin, including cross-church isolation, file upload/read authorization, notifications, read status and evidence acceptance without checkout enablement. Keep as Draft until exact Staging migration approval. Production is excluded.
+
+
+### Platform UX and workflow upgrade — 22 December 2026
+
+**Branch:** \`work/platform-ux-workflow-upgrade-20261222\` (Draft; Staging rollout not yet approved)
+
+- Activate BelieversMeet AI as an authenticated, server-side Responses API assistant for product navigation and feature guidance. The app sends the question and limited recent conversation turns only; no private church/member records are attached. Use a server-side API key, response storage disabled, and a daily per-user quota. Configure the provider key in Vercel only after the Preview deployment is available and reviewed.
+- Restore shared Light / Dark / System theme selection in the workspace shell, persisted as a user preference.
+- Restrict Church Dashboard navigation and direct page access to active Church Admin accounts; retain only explicit, allowlisted Super Admin church-scoped support access.
+- Add listen-before-send voice previews for Direct and Group Chat; edit own plain-text general messages after delivery with a server-authorized RPC. Voice/file payloads and Finance inquiries remain immutable.
+- Allow appointed Group Leaders to participate in their group's chat without granting group editing or membership administration.
+- Archive expired volunteer slots and reject new signup at the UI and database layer.
+- Allow Church Admin assignment of an active same-church Pastor, Deacon or Usher to create assignment-scoped visitor-worker verification; do not change global \`profiles.is_verified\`.
+- Remove Prayer Request from the Feed post composer and retain the dedicated Prayer Wall as the submission point.
+- Hide programme date badges when no valid date exists; show “Date to be announced” in the programme details.
+- Add subtle calendar-aware seasonal workspace ambience for Christmas, New Year, Easter, Lent and Pentecost, respecting reduced-motion settings.
+- Improve Accounting field, label, table and form visibility using an explicit blue/white palette and high-contrast dark-mode surfaces rather than gray panels.
+- **Release gates:** run JavaScript syntax/static checks, disposable PostgreSQL 17 migration/runtime tests, AI endpoint contract tests, exact-head Preview deployment and role-specific browser acceptance. Keep the PR Draft until explicit Staging approval; Production is excluded.
