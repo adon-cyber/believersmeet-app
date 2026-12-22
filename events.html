@@ -2916,6 +2916,7 @@ async function handleCreateEvent(e) {
     const originalButtonText = submitButton?.textContent || 'Publish Event';
     let uploadedFilePath = null;
     let draftUpdateSaved = false;
+    const previousDraftImagePath = currentEventDraftImagePath;
 
     if (submitButton) {
         submitButton.disabled = true;
@@ -2954,6 +2955,13 @@ async function handleCreateEvent(e) {
             });
             if (saveError) throw saveError;
             draftUpdateSaved = true;
+            currentEventDraftImageUrl = payload.image_url || null;
+            currentEventDraftImagePath = payload.image_path || null;
+
+            if (previousDraftImagePath && previousDraftImagePath !== currentEventDraftImagePath) {
+                const { error: removeError } = await window.sbClient.storage.from('events').remove([previousDraftImagePath]);
+                if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
+            }
 
             const { data, error } = await window.sbClient.rpc('publish_event_draft_secure', {
                 p_draft_id: currentEventDraftId
