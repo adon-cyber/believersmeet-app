@@ -133,14 +133,6 @@ BEGIN
         RAISE EXCEPTION 'FAIL: Church Admin could not assign a visitor to an active unverified Pastor.';
     END IF;
 
-    IF EXISTS (
-        SELECT 1 FROM public.profiles
-        WHERE id = '20000000-0000-4000-8000-000000000001'
-          AND is_verified IS TRUE
-    ) THEN
-        RAISE EXCEPTION 'FAIL: visitor assignment changed the account-wide profile verification flag.';
-    END IF;
-
     BEGIN
         PERFORM public.assign_church_visitor(
             'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -166,6 +158,18 @@ END;
 $visitor_admin$;
 
 RESET ROLE;
+
+DO $profile_verification_unchanged$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = '20000000-0000-4000-8000-000000000001'
+          AND is_verified IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'FAIL: visitor assignment changed the account-wide profile verification flag.';
+    END IF;
+END;
+$profile_verification_unchanged$;
 
 -- Visitor assignment access remains scoped to the assigned record and church.
 DO $visitor_access$
