@@ -238,11 +238,84 @@
             sources: ['Pastoral Care release status review']
         },
         {
+            id: 'theme-and-seasonal-ambiance',
+            title: 'Change Light or Dark mode and seasonal appearance',
+            questions: ['How do I switch to dark mode?', 'Where is the light mode button?', 'Why is there a Christmas banner?', 'Can I change the app appearance?'],
+            keywords: ['dark mode','light mode','theme','appearance','seasonal banner','christmas theme','easter','workspace theme'],
+            answer: 'Use the sun/moon button in the shared workspace header to switch between Light and Dark mode. Your choice is remembered on this browser. When you have not chosen a mode, BelieversMeet follows your device appearance setting. Seasonal banners appear during selected calendar seasons; they are decorative only and do not change your church settings, permissions, event dates or records.',
+            links: [{ label: 'Open Home / Launchpad', href: 'feed.html' }],
+            availability: 'preview',
+            sources: ['js/theme.js', 'js/seasonal-ambiance.js', 'system-flow.html']
+        },
+        {
+            id: 'chat-voice-preview-message-edit',
+            title: 'Preview voice messages and edit sent text',
+            questions: ['Can I listen before sending a voice message?', 'How do I edit a sent chat message?', 'Can I edit a voice message?', 'Can I edit a message after ten minutes?'],
+            keywords: ['voice preview','listen before send','edit message','edit sent message','ten minutes','10 minutes','group chat edit','direct chat edit'],
+            answer: 'In Direct Chat or Group Chat, record and stop your voice message. Use the audio player to listen to it, then choose Send voice message or Discard. A voice note is not uploaded until you press Send. You can edit your own plain-text general message after delivery; there is no ten-minute edit cutoff. Voice messages, file attachments and protected Finance inquiries cannot be edited.',
+            links: [
+                { label: 'Open Direct Chat', href: 'chat.html' },
+                { label: 'Open Groups', href: 'groups.html' }
+            ],
+            availability: 'preview',
+            sources: ['chat.html', 'group-chat.html', 'js/voice-message-recorder.js']
+        },
+        {
+            id: 'group-leader-chat-access',
+            title: 'Enter Group Chat as an appointed Group Leader',
+            questions: ['How does a Group Leader enter the group chat?', 'Why can I not manage group members?', 'Does a Group Leader become Group Admin?'],
+            keywords: ['group leader','group chat','appointed leader','enter group chat','group admin'],
+            answer: 'An appointed Group Leader can open Groups and use Enter Group Chat for the group they lead, even when they are not an approved group member. This grants chat participation only; it does not automatically grant permission to edit group details or approve/reject membership requests. Group management remains with the Group Admin and authorised Church Admin.',
+            links: [{ label: 'Open Groups', href: 'groups.html' }],
+            availability: 'preview',
+            sources: ['groups.html', 'group-chat.html']
+        },
+        {
+            id: 'volunteer-past-slots',
+            title: 'Past volunteer slots are archived',
+            questions: ['Why is volunteer signup closed?', 'Can I sign up for a past slot?', 'Where are archived volunteer slots?'],
+            keywords: ['volunteer','archived slot','past slot','signup closed','volunteer roster'],
+            answer: 'Volunteer signups are available only for active slots on the current or a future calendar date. When the scheduled date has passed, the slot is marked Archived and new signups are blocked both in the page and by the database. Contact your Church Admin if a new serving opportunity is needed.',
+            links: [{ label: 'Open Volunteers', href: 'volunteer.html' }],
+            availability: 'preview',
+            sources: ['volunteer.html', 'supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql']
+        },
+        {
+            id: 'visitor-assignment-worker-verification',
+            title: 'Pastors, Deacons and Ushers assigned to visitor follow-up',
+            questions: ['Does a Pastor need Super Admin verification to follow up visitors?', 'How can an Usher be assigned to visitor follow-up?', 'Does assignment change global account verification?'],
+            keywords: ['visitor followup','visitor follow-up','pastor assignment','deacon assignment','usher assignment','local verification'],
+            answer: 'An active, unblocked Pastor, Deacon or Usher from the same approved church can be selected by the Church Admin for a specific visitor follow-up assignment without waiting for global profile verification. The assignment records verification for that visitor task only; it does not change the worker’s global profiles.is_verified status. The worker can see only their current assigned visitors. Other unverified roles still require normal account verification.',
+            links: [{ label: 'Open Visitors & Follow-Up', href: 'visitors.html' }],
+            availability: 'preview',
+            sources: ['visitors.html', 'js/visitors.js', 'supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql']
+        },
+        {
+            id: 'prayer-wall-and-feed',
+            title: 'Submit prayer requests in the Prayer Wall',
+            questions: ['Where do I submit a prayer request?', 'Why is Prayer Request missing from the Feed?', 'Where can I follow prayer requests?'],
+            keywords: ['prayer request','prayer wall','feed post','submit prayer','prayer followup'],
+            answer: 'Prayer requests are submitted and followed in the dedicated Prayer Wall. The Community Feed is for its available post categories such as Encouragement and Testimony; it no longer offers a second Prayer Request submission path.',
+            links: [{ label: 'Open Prayer Wall', href: 'prayer-wall.html' }],
+            availability: 'preview',
+            sources: ['feed.html', 'prayer-wall.html']
+        },
+        {
+            id: 'programmes-date-to-be-announced',
+            title: 'Programme dates shown as to be announced',
+            questions: ['Why does a programme not have a date?', 'What does Date to be announced mean?', 'Why was TBD removed from the image?'],
+            keywords: ['programme','program','date to be announced','TBD','programme date'],
+            answer: 'A programme card shows a date badge only when a valid date has been published. When the church has not set a date, the card displays Date to be announced in its details rather than showing a misleading TBD overlay.',
+            links: [{ label: 'Open Programmes', href: 'programmes.html' }],
+            availability: 'preview',
+            sources: ['programmes.html']
+        },
+        {
             id: 'ai-guide-status',
             title: 'What is BelieversMeet AI?',
             questions: ['Can BelieversMeet AI answer questions about using the app?', 'Does this assistant see my private church records?', 'Is generative AI enabled?'],
             keywords: ['believersmeet ai', 'ai assistant', 'help assistant', 'privacy', 'generative ai', 'ask questions'],
-            answer: 'This Help Preview answers by searching a reviewed set of BelieversMeet product instructions. It does not connect to your private church records, giving history, messages, Pastoral Care or welfare cases. A generative model provider is not connected in this first slice; answers are selected from the published help content rather than generated from account data.',
+            answer: 'BelieversMeet AI is the conversational product-navigation assistant. It uses reviewed BelieversMeet product guidance and a configured server-side AI provider. It sends only the current question and limited recent turns; it does not access your private profile, church records, messages, giving history, visitor records, attendance, Pastoral Care or Accounting data. The app does not store the AI conversation. Provider-side processing or retention may still apply under the provider API terms. A daily fair-use limit applies. When the provider is unavailable, the reviewed local Help search remains available.',
             links: [
                 { label: 'How It Works', href: 'system-flow.html' },
                 { label: 'Privacy Notice', href: 'privacy-notice.html' }
