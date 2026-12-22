@@ -238,6 +238,57 @@
             sources: ['Pastoral Care release status review']
         },
         {
+            id: 'church-dashboard-access',
+            title: 'Who can open the Church Leadership Dashboard?',
+            questions: ['Why can I not see Church Dashboard?', 'Can Finance open the Church Dashboard?', 'Can a Pastor or Deacon open the Church Dashboard?', 'Where does a Super Admin manage the platform?'],
+            keywords: ['church dashboard', 'dashboard access', 'church admin only', 'finance dashboard', 'pastor dashboard', 'deacon dashboard', 'admin permission'],
+            answer: 'The Church Leadership Dashboard is reserved for an active, unblocked Church Admin account linked to that church (the legacy admin role is treated as a Church Admin alias). Finance and accounting users should use the Accounting workspace according to their assigned financial permissions. Pastors, Deacons, Ushers, group leaders and ordinary members do not receive Church Dashboard access because of their ministry role. BelieversMeet Super Admin uses the separate platform administration workspace. Ask your Church Admin if your role or access assignment needs correction.',
+            links: [
+                { label: 'Open Accounting', href: 'accounting.html' },
+                { label: 'Open How It Works', href: 'system-flow.html' }
+            ],
+            availability: 'preview',
+            sources: ['church-dashboard.html', 'js/workspace-nav.js', 'system-flow.html', 'terms-of-use.html']
+        },
+        {
+            id: 'group-leader-chat-access',
+            title: 'Open your group chat as an appointed group leader',
+            questions: ['Can a group leader enter group chat?', 'Why can I see my group but not the chat?', 'Can I access a group chat from another church?'],
+            keywords: ['group leader chat', 'group chat access', 'group creator', 'group administrator', 'group messages', 'group leader'],
+            answer: 'An appointed group creator, leader or group administrator can open the chat for the specific group when their profile is active, unblocked and linked to the same approved church. The database checks this appointment before allowing group messages, voice recordings or attachments. It does not give access to other churches or unrelated private conversations. Ordinary participants still need approved group membership.',
+            links: [
+                { label: 'Open Groups', href: 'groups.html' },
+                { label: 'Open Inbox', href: 'chat.html' }
+            ],
+            availability: 'preview',
+            sources: ['groups.html', 'group-chat.html', 'js/workspace-nav.js']
+        },
+        {
+            id: 'visitor-followup-ministry-assignment',
+            title: 'Assign visitor follow-up to a Pastor, Deacon or Usher',
+            questions: ['Can I assign a visitor to a Pastor who is not verified?', 'Why is an assigned Usher able to view a visitor?', 'Does visitor assignment verify the account?'],
+            keywords: ['visitor follow up', 'visitor assignment', 'pastor', 'deacon', 'usher', 'assigned visitor', 'follow-up worker'],
+            answer: 'A Church Admin can assign a consented visitor to an active, unblocked Pastor, Deacon or Usher who belongs to the same church. These three ministry roles are eligible for this specific follow-up assignment without changing the profile’s general is_verified status. The assigned worker can access only the visitor records currently assigned to them. An unassigned worker, a person from another church or an ordinary unverified member cannot use the assignment to view a visitor record.',
+            links: [
+                { label: 'Open Visitor Management', href: 'visitors.html' },
+                { label: 'Open How It Works', href: 'system-flow.html' }
+            ],
+            availability: 'preview',
+            sources: ['visitors.html', 'js/visitors.js', 'terms-of-use.html']
+        },
+        {
+            id: 'volunteer-slot-archiving',
+            title: 'Why a past volunteer slot is no longer available',
+            questions: ['Why can nobody sign up for an old volunteer slot?', 'Are past serving slots archived?', 'What timezone decides when a slot expires?'],
+            keywords: ['past volunteer slot', 'archive volunteer', 'expired signup', 'serving opportunity', 'volunteer roster', 'Kampala time'],
+            answer: 'Volunteer slots are for future or currently open dates. BelieversMeet archives a dated slot after its date passes in Africa/Kampala local time and blocks new signups at the database level. Churches can retain archived slots for roster history, but members can sign up only for active, non-archived and upcoming opportunities. Ask your Church Admin to publish a new slot when another serving opportunity is available.',
+            links: [
+                { label: 'Open Volunteer Board', href: 'volunteer.html' }
+            ],
+            availability: 'preview',
+            sources: ['volunteer.html', 'terms-of-use.html']
+        },
+        {
             id: 'ai-guide-status',
             title: 'What is BelieversMeet AI?',
             questions: ['Can BelieversMeet AI answer questions about using the app?', 'Does this assistant see my private church records?', 'Is generative AI enabled?'],
