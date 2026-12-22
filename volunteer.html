@@ -264,9 +264,8 @@
                 const dateStr = validEventDate
                     ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
                     : 'Date to be announced';
-                const timeStr = validEventDate
-                    ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    : '';
+                // volunteer_roster.event_date is date-only; do not imply a midnight time.
+                const timeStr = '';
 
                 const roleName = slot.role || 'Usher';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
