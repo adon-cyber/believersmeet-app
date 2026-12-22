@@ -1,12 +1,16 @@
 # BelieversMeet Event Ticket Multi-Currency
 
-**Status:** Review candidate on `work/events-native-multicurrency-20261222`  
+**Status:** Draft implementation on `work/events-save-draft-workflow-20261222`  
 **Database target:** BelieversMeet-Staging only, after a separately approved rollout  
 **Production:** No changes
 
 ## Product rule
 
 Event ticket currency is selected per event and is independent of the church's subscription billing currency. A church may price a ticket in any current ISO currency supported by BelieversMeet and enabled in that church's own Accounting currency settings. Changing a subscription currency must not change an event's ticket currency.
+
+## Event draft workflow
+
+Church administrators can save an event privately before all publication details are ready. Drafts are held in the private `private.event_drafts` store, separate from `public.events`; they are not returned by attendee-facing event listings, cannot accept registrations, and cannot create ticket orders or payment attempts. Authorised administrators can list, edit, delete and later publish drafts. Publishing runs the existing secure event-creation validation, including the selected Accounting currency and ISO minor-unit precision. A successful publish creates the public event and removes its private draft. A failed publish leaves the draft available for correction.
 
 Each event retains its published price and currency. Each ticket order snapshots the exact amount, ISO currency code and minor-unit exponent when the order is created. Future currency-catalogue or church-setting changes must not silently reprice a published event or existing order.
 
@@ -42,6 +46,6 @@ Disabling a merchant capability blocks new online ticket checkout for that churc
 - The shared Staging database currently has a functional-currency/accounting implementation that supports UGX/USD as functional currencies. Native ticket currencies may be broader, subject to the approved FX and functional-currency controls.
 - KES, TZS, USD or another currency must not be enabled for a church merchant merely because it exists in the ISO catalogue or because the church has enabled it in Accounting.
 - Do not enable a merchant currency without written confirmation for that actual church Pesapal merchant, including API 3 acceptance, supported payment methods and settlement arrangements.
-- The candidate migration is `supabase/migrations/20261222100000_event_ticket_pesapal_currency_capabilities.sql`. It has not been applied to shared Staging or Production.
-- Required acceptance includes PostgreSQL 17 migration/runtime tests, API and JavaScript syntax/regression checks, Preview event creation and price display, verified and blocked merchant currency checkouts, manual/offline approval, paid-ticket verification, accounting capture, attendee registration and check-in, and two-church isolation.
+- The candidate migrations are `supabase/migrations/20261222100000_event_ticket_pesapal_currency_capabilities.sql` and `supabase/migrations/20261222120000_event_drafts_workflow.sql`. Neither has been applied to shared Staging or Production.
+- Required acceptance includes PostgreSQL 17 migration/runtime tests for draft privacy, two-church isolation, incomplete saves, publish validation and deletion; JavaScript syntax/regression checks; Preview save/edit/delete/publish browser acceptance; event price display; verified and blocked merchant currency checkout; manual/offline approval; paid-ticket verification; accounting capture; attendee registration and check-in.
 - Apply the migration only after the encrypted Staging backup restore drill is complete, exact-commit Preview acceptance is READY, schema/grant/migration preflight passes, and explicit Staging approval is recorded.
