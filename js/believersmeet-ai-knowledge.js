@@ -97,6 +97,19 @@
             sources: ['events.html']
         },
         {
+            id: 'merchant-verification-communications',
+            title: 'Respond to a Pesapal merchant verification request',
+            questions: ['How do I respond to a merchant verification request?', 'Where do I send Pesapal confirmation for my church?', 'How do I attach merchant evidence?', 'Does accepting evidence enable ticket checkout?'],
+            keywords: ['merchant verification', 'pesapal verification', 'pesapal confirmation', 'merchant evidence', 'merchant communication', 'church admin reply', 'verification conversation', 'event currency approval'],
+            answer: 'An active Church Admin can open Church Dashboard and use the Pesapal Merchant Verification section to read a private request from BelieversMeet Super Admin, reply and attach the permitted PDF or image evidence (up to five files, 10 MB each). Follow the request and provide written Pesapal confirmation for the church’s own merchant, including supported currency, payment methods and settlement arrangements. Never send Pesapal consumer keys, secrets, passwords, one-time codes or other login credentials. The Super Admin reviews the evidence and records a status and review note in the same conversation. Evidence accepted means the review is recorded; it does not activate online event-ticket checkout. Super Admin must still complete the separate audited merchant-currency capability action.',
+            links: [
+                { label: 'Open Church Dashboard', href: 'church-dashboard.html' },
+                { label: 'Open How It Works', href: 'system-flow.html' }
+            ],
+            availability: 'preview',
+            sources: ['church-dashboard.html', 'super-admin.html', 'system-flow.html', 'terms-of-use.html']
+        },
+        {
             id: 'event-admission-checkin',
             title: 'Check in an attendee to an event',
             questions: ['How does event admission check-in work?', 'Can I use a member attendance QR for event entry?', 'How do I verify a ticket or free coupon?'],
