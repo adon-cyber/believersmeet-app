@@ -1062,4 +1062,73 @@ TO authenticated;
 COMMENT ON FUNCTION public.review_merchant_verification_thread(uuid, text, text, text) IS
 'Allows an allowlisted Super Admin to record a merchant verification review decision. Evidence acceptance never enables Pesapal event-ticket checkout; that remains a separate audited capability action.';
 
+-- Link the existing audited capability action to an accepted communication record.
+-- The former function is retained as an internal private mutation so enablement
+-- cannot bypass the church/currency-specific accepted evidence conversation.
+ALTER FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+    RENAME TO super_admin_set_church_pesapal_currency_capability_unlinked_v1;
+
+ALTER FUNCTION public.super_admin_set_church_pesapal_currency_capability_unlinked_v1(uuid, text, boolean, text, text)
+    SET SCHEMA private;
+
+REVOKE ALL ON FUNCTION private.super_admin_set_church_pesapal_currency_capability_unlinked_v1(uuid, text, boolean, text, text)
+FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE FUNCTION public.super_admin_set_church_pesapal_currency_capability(
+    p_church_id uuid,
+    p_currency_code text,
+    p_is_enabled boolean,
+    p_evidence_reference text,
+    p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_currency_code text := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_currency_code, '')));
+    v_evidence text := NULLIF(pg_catalog.btrim(COALESCE(p_evidence_reference, '')), '');
+BEGIN
+    IF auth.uid() IS NULL OR NOT COALESCE(public.is_super_admin(), false) THEN
+        RAISE EXCEPTION 'Only an allowlisted Super Admin may change church Pesapal currency capabilities.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_is_enabled IS TRUE AND NOT EXISTS (
+        SELECT 1
+        FROM private.merchant_verification_threads AS thread
+        WHERE thread.church_id = p_church_id
+          AND thread.currency_code = v_currency_code
+          AND thread.status = 'evidence_accepted'
+          AND thread.evidence_reference = v_evidence
+    ) THEN
+        RAISE EXCEPTION 'Enablement requires an accepted merchant verification conversation for this church and currency, using the same written Pesapal confirmation reference.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    RETURN private.super_admin_set_church_pesapal_currency_capability_unlinked_v1(
+        p_church_id,
+        p_currency_code,
+        p_is_enabled,
+        p_evidence_reference,
+        p_reason
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+    OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+FROM PUBLIC, anon, service_role;
+
+GRANT EXECUTE ON FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text)
+TO authenticated;
+
+COMMENT ON FUNCTION public.super_admin_set_church_pesapal_currency_capability(uuid, text, boolean, text, text) IS
+    'Super Admin merchant capability mutation. Enabling requires the exact written Pesapal reference recorded in an evidence_accepted private merchant verification conversation for the same church and currency; disabling remains available.';
+
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
