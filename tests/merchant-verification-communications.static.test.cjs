@@ -129,3 +129,11 @@ test('Terms, How It Works, AI Help and roadmap explain the communication and sep
     assert.match(ai, /Evidence accepted means the review is recorded/);
     assert.match(roadmap, /Private Pesapal merchant verification communication centre/);
 });
+
+test('stacked pull request includes its dedicated PostgreSQL contract workflow', () => {
+    const workflow = read('.github/workflows/merchant-verification-comms-contract.yml');
+    assert.match(workflow, /work\/events-native-multicurrency-final-20261222/);
+    assert.match(workflow, /work\/merchant-verification-comms-20261222/);
+    assert.match(workflow, /createdb[\s\S]*merchant_verification_test/);
+    assert.match(workflow, /node --test tests\/merchant-verification-communications\.static\.test\.cjs/);
+});
