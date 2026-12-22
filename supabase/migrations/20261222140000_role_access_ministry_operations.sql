@@ -781,7 +781,8 @@ REVOKE ALL ON FUNCTION public.archive_past_church_volunteer_slots()
     FROM PUBLIC, anon, authenticated, service_role;
 
 -- Reuse the existing public view and append archive metadata at the end.
-CREATE OR REPLACE VIEW public.church_volunteer_roster\nWITH (security_barrier = true, security_invoker = true) AS
+CREATE OR REPLACE VIEW public.church_volunteer_roster
+WITH (security_barrier = true, security_invoker = true) AS
 SELECT
     id,
     title,
