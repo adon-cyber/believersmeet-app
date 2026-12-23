@@ -257,6 +257,14 @@ INSERT INTO public.accounting_periods (
     DATE '2025-01-01',DATE '2025-12-31','open'
 );
 
+-- Share generated fixture identifiers across role changes without exposing
+-- accounting rows through RLS. The temp table is disposable with this transaction.
+CREATE TEMP TABLE bm_reconciliation_v2_test_state (
+    reconciliation_id uuid NOT NULL,
+    statement_id uuid NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT, INSERT ON pg_temp.bm_reconciliation_v2_test_state TO authenticated;
+
 -- Confirm that viewer, approver-only, cross-church approver and blocked finance
 -- users cannot perform a management operation before the real workflow starts.
 SET LOCAL ROLE authenticated;
@@ -339,6 +347,9 @@ BEGIN
     );
     PERFORM public.accounting_submit_reconciliation_v2(v_reconciliation_id);
 
+    INSERT INTO pg_temp.bm_reconciliation_v2_test_state(reconciliation_id,statement_id)
+    VALUES(v_reconciliation_id,v_statement_id);
+
     SELECT status INTO v_status
     FROM public.accounting_reconciliations
     WHERE id=v_reconciliation_id;
@@ -369,21 +380,87 @@ BEGIN
         RAISE EXCEPTION 'Cross-church Financial Approver unexpectedly approved another church reconciliation';
     END IF;
 
-    SELECT status INTO v_status
-    FROM public.accounting_reconciliations
-    WHERE id=v_reconciliation_id;
-    IF v_status IS DISTINCT FROM 'submitted' THEN
-        RAISE EXCEPTION 'Denied approvals changed reconciliation state; status=%',v_status;
+END;
+$reconciliation_lifecycle$;
+
+RESET ROLE;
+
+-- Check the denied cross-church approval as the disposable database owner.
+DO $cross_church_denial_postcondition$
+DECLARE
+    v_reconciliation uuid;
+    v_status text;
+    v_prepared uuid;
+    v_submitted uuid;
+    v_approved uuid;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+    FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    SELECT status,prepared_by,submitted_by,approved_by
+      INTO v_status,v_prepared,v_submitted,v_approved
+      FROM public.accounting_reconciliations
+     WHERE id=v_reconciliation;
+
+    IF v_status IS DISTINCT FROM 'submitted'
+       OR v_prepared IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_submitted IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_approved IS NOT NULL THEN
+        RAISE EXCEPTION 'Denied self/cross-church approvals changed the submitted reconciliation state';
     END IF;
+END;
+$cross_church_denial_postcondition$;
 
-    -- The separate Financial Approver can approve and the approval is audited.
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
-    PERFORM public.accounting_approve_reconciliation_v2(v_reconciliation_id);
+-- The independent Financial Approver exercises the real approval RPC under
+-- the authenticated role; verification is deferred until RLS is reset.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
 
-    SELECT status,approved_by INTO v_status,v_approved_by
-    FROM public.accounting_reconciliations
-    WHERE id=v_reconciliation_id;
+DO $independent_approval$
+DECLARE
+    v_reconciliation uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+    FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    PERFORM public.accounting_approve_reconciliation_v2(v_reconciliation);
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_approve_reconciliation_v2(v_reconciliation);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'An already approved reconciliation was approved a second time';
+    END IF;
+END;
+$independent_approval$;
+
+RESET ROLE;
+
+
+
+RESET ROLE;
+
+DO $final_fixture_integrity$
+DECLARE
+    v_reconciliation uuid;
+    v_statement uuid;
+    v_approved_by uuid;
+    v_status text;
+    v_audit_count integer;
+BEGIN
+    SELECT reconciliation_id,statement_id
+      INTO v_reconciliation,v_statement
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    SELECT status,approved_by
+      INTO v_status,v_approved_by
+      FROM public.accounting_reconciliations
+     WHERE id=v_reconciliation;
+
     IF v_status IS DISTINCT FROM 'approved'
        OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
         RAISE EXCEPTION 'Independent Financial Approver did not approve the reconciliation correctly';
@@ -391,7 +468,7 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1 FROM public.accounting_reconciliation_statements
-        WHERE id=v_statement_id AND status='reconciled'
+        WHERE id=v_statement AND status='reconciled'
     ) THEN
         RAISE EXCEPTION 'Statement did not transition to reconciled after independent approval';
     END IF;
@@ -399,29 +476,13 @@ BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_audit_count
     FROM public.accounting_audit_log
     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
-      AND entity_id=v_reconciliation_id
+      AND entity_id=v_reconciliation
       AND action='reconciliation_approved'
       AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid;
     IF v_audit_count<>1 THEN
         RAISE EXCEPTION 'Expected exactly one independent reconciliation approval audit record, got %',v_audit_count;
     END IF;
 
-    -- The independent approver must not silently approve the same workflow twice.
-    v_denied:=false;
-    BEGIN
-        PERFORM public.accounting_approve_reconciliation_v2(v_reconciliation_id);
-    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
-    END;
-    IF NOT v_denied THEN
-        RAISE EXCEPTION 'An already approved reconciliation was approved a second time';
-    END IF;
-END;
-$reconciliation_lifecycle$;
-
-RESET ROLE;
-
-DO $final_fixture_integrity$
-BEGIN
     IF EXISTS (
         SELECT 1 FROM public.accounting_reconciliations
         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
