@@ -17,7 +17,7 @@ const migration = fs.readFileSync(migrationPath, 'utf8');
 test('church approval role assignment migration terminates its function before COMMIT', () => {
     assert.match(
         migration,
-        /END;\\s*\\$function\\$;\\s*COMMIT;\\s*$/i,
+        /END;\s*\$function\$;\s*COMMIT;\s*$/i,
         'The CREATE FUNCTION statement must end with a semicolon before COMMIT.'
     );
 });
