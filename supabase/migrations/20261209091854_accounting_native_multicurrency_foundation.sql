@@ -662,15 +662,33 @@ GRANT SELECT ON TABLE public.accounting_fx_valuation_items TO authenticated;
 -- accounting_fx_valuation_runs/items: authenticated SELECT only, filtered by
 -- accounting.fx_valuation.read. No anon or direct write grants were observed.
 
--- Additional current Staging constraints, indexes and the event-ticket/FX
--- journal source-type allow-list. Triggers are installed after the helpers.
--- Live Staging delta for four existing Accounting ledger tables.
--- Captured 2026-12-14. REFERENCE ONLY; not an executable migration.
--- Adds missing multicurrency constraints/indexes/triggers and replaces the
--- old journal source_type check with the Staging event-ticket/FX-aware check.
--- Columns are handled separately in the backfill/extension migration.
+-- Tranche 2C already replaces the original source_type check with the
+-- complete event-ticket/FX allow-list. Confirm that exact prerequisite here;
+-- do not drop and recreate a constraint owned by the earlier migration.
+DO $journal_source_type_preflight$
+DECLARE
+    v_definition text;
+BEGIN
+    SELECT pg_catalog.pg_get_constraintdef(c.oid, true)
+      INTO v_definition
+      FROM pg_catalog.pg_constraint c
+     WHERE c.conrelid = 'public.accounting_journals'::regclass
+       AND c.contype = 'c'
+       AND c.conname = 'accounting_journals_event_ticket_source_type_chk';
 
-ALTER TABLE public.accounting_journals DROP CONSTRAINT accounting_journals_source_type_chk;
+    IF NOT FOUND
+       OR v_definition NOT ILIKE '%manual%'
+       OR v_definition NOT ILIKE '%pesapal_payment%'
+       OR v_definition NOT ILIKE '%pesapal_reversal%'
+       OR v_definition NOT ILIKE '%manual_reversal%'
+       OR v_definition NOT ILIKE '%fx_valuation%'
+       OR v_definition NOT ILIKE '%event_ticket_payment%'
+       OR v_definition NOT ILIKE '%event_ticket_revenue%' THEN
+        RAISE EXCEPTION
+            'Native multicurrency preflight failed: Tranche 2C must provide the complete event-ticket/FX source_type check before journal workflows are extended.';
+    END IF;
+END;
+$journal_source_type_preflight$;
 
 ALTER TABLE public.accounting_accounts ADD CONSTRAINT "accounting_accounts_currency_enabled_fk" FOREIGN KEY (church_id, currency_code) REFERENCES accounting_church_currencies(church_id, currency_code) ON DELETE RESTRICT;
 
