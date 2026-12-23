@@ -16,7 +16,7 @@ test('group chat message query matches the deployed edited-message schema', () =
 });
 
 test('message editing migration adds metadata and a hardened author-only RPC', () => {
-    const migration = read('supabase/migrations/20261223170000_group_chat_message_editing.sql');
+    const migration = read('supabase/migrations/20261223072952_20261223170000_group_chat_message_editing.sql');
     assert.match(migration, /ADD COLUMN IF NOT EXISTS edited_at timestamptz/i);
     assert.match(migration, /CREATE OR REPLACE FUNCTION public\.edit_my_message\(\s*p_message_id uuid,\s*p_new_content text/s);
     assert.match(migration, /SECURITY DEFINER\s+SET search_path TO ''/);
@@ -36,7 +36,7 @@ test('message editing migration adds metadata and a hardened author-only RPC', (
 });
 
 test('stored media payloads cannot be changed through a forged edit RPC call', () => {
-    const migration = read('supabase/migrations/20261223173000_prevent_editing_chat_media.sql');
+    const migration = read('supabase/migrations/20261223073327_20261223173000_prevent_editing_chat_media.sql');
     assert.match(migration, /left\(v_new_content,pg_catalog\.char_length\('BMVOICE1:'\)\)/);
     assert.match(migration, /left\(v_new_content,pg_catalog\.char_length\('BMATTACH1:'\)\)/);
     assert.match(migration, /left\(v_message\.content,pg_catalog\.char_length\('BMVOICE1:'\)\)/);
