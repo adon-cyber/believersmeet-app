@@ -23,11 +23,11 @@ const recoveredWorkflows = readMigration(
 test('later Accounting recovery may replace the event-ticket recognition helper created by Tranche 2C', () => {
     assert.match(
         earlierTicketAccounting,
-        /CREATE FUNCTION public\\.accounting_event_ticket_try_recognize_order\\s*\\(p_transaction_id UUID\\)/i,
+        /CREATE FUNCTION public\.accounting_event_ticket_try_recognize_order\s*\(p_transaction_id UUID\)/i,
         'Tranche 2C must remain the earlier creator of the helper.'
     );
 
-    const preflight = recoveredWorkflows.match(/DO \\$preflight\\$([\\s\\S]*?)\\$preflight\\$;/i);
+    const preflight = recoveredWorkflows.match(/DO \$preflight\$([\s\S]*?)\$preflight\$;/i);
     assert.ok(preflight, 'The workflow recovery preflight must remain present.');
 
     assert.doesNotMatch(
@@ -38,7 +38,7 @@ test('later Accounting recovery may replace the event-ticket recognition helper 
 
     assert.match(
         recoveredWorkflows,
-        /CREATE OR REPLACE FUNCTION public\\.accounting_event_ticket_try_recognize_order\\s*\\(p_transaction_id uuid\\)/i,
+        /CREATE OR REPLACE FUNCTION public\.accounting_event_ticket_try_recognize_order\s*\(p_transaction_id uuid\)/i,
         'The later recovery must explicitly replace the earlier helper.'
     );
 });
@@ -65,7 +65,7 @@ test('Tranche 3A owns source-event precision and the later workflow recovery reu
         'Tranche 3A must own the immutable source-event precision trigger.'
     );
 
-    const preflight = recoveredWorkflows.match(/DO \\$preflight\\$([\\s\\S]*?)\\$preflight\\$;/i);
+    const preflight = recoveredWorkflows.match(/DO \$preflight\$([\s\S]*?)\$preflight\$;/i);
     assert.ok(preflight, 'The workflow recovery preflight must remain present.');
     assert.match(
         preflight[1],
@@ -100,13 +100,13 @@ test('Tranche 3A owns source-event precision and the later workflow recovery reu
     );
     assert.doesNotMatch(
         recoveredWorkflows,
-        /CREATE OR REPLACE FUNCTION public\\.accounting_source_event_currency_precision_guard/i,
+        /CREATE OR REPLACE FUNCTION public\.accounting_source_event_currency_precision_guard/i,
         'The later migration must reuse the Tranche 3A precision function.'
     );
 
     assert.match(
         recoveredWorkflows,
-        /DROP CONSTRAINT accounting_source_events_event_chk[\\s\\S]*ADD CONSTRAINT accounting_source_events_event_ticket_chk/i,
+        /DROP CONSTRAINT accounting_source_events_event_chk[\s\S]*ADD CONSTRAINT accounting_source_events_event_ticket_chk/i,
         'The later migration must still extend the event-type check for ticket recognition.'
     );
 });
