@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
 
           baseline_version="20261105180000"
-          baseline_file="supabase/migrations/\${baseline_version}_foundation_v4.sql"
+          baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
           replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
           replay_migrations="$replay_root/supabase/migrations"
 
@@ -85,8 +85,8 @@ jobs:
           replay_count=0
           while IFS= read -r migration; do
             total_count=$((total_count + 1))
-            filename="\${migration##*/}"
-            version="\${filename%%_*}"
+            filename="${migration##*/}"
+            version="${filename%%_*}"
 
             if [[ "$version" =~ ^[0-9]{14}$ ]] && [[ "$version" -ge "$baseline_version" ]]; then
               cp "$migration" "$replay_migrations/"
@@ -105,12 +105,12 @@ jobs:
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
 
       - name: Start isolated local Supabase services
-        working-directory: \${{ runner.temp }}/believersmeet-supabase-v4-replay
+        working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
         run: |
           supabase start --exclude studio,edge-runtime,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,postgres-meta
 
       - name: Rebuild database from canonical V4 baseline and later migrations
-        working-directory: \${{ runner.temp }}/believersmeet-supabase-v4-replay
+        working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
         run: supabase db reset --local --no-seed
 
       - name: Install PostgreSQL client
