@@ -105,8 +105,41 @@ test('Tranche 3A owns source-event precision and the later workflow recovery reu
     );
 
     assert.match(
+        earlierTicketAccounting,
+        /ADD CONSTRAINT accounting_source_events_event_ticket_chk/i,
+        'Tranche 2C must own the expanded event-type constraint.'
+    );
+    for (const eventType of [
+        'payment_completed',
+        'payment_reversed',
+        'ticket_payment_completed',
+        'ticket_payment_reversed',
+        'ticket_revenue_recognized'
+    ]) {
+        assert.ok(
+            earlierTicketAccounting.includes("'" + eventType + "'"),
+            'Tranche 2C must include the event type ' + eventType
+        );
+    }
+
+    assert.match(
+        preflight[1],
+        /accounting_source_events_event_ticket_chk/i,
+        'The later migration must require the existing Tranche 2C event-type constraint.'
+    );
+    assert.match(
+        preflight[1],
+        /pg_get_constraintdef/i,
+        'The later migration must verify the existing event-type constraint definition.'
+    );
+    assert.doesNotMatch(
         recoveredWorkflows,
-        /DROP CONSTRAINT accounting_source_events_event_chk[\s\S]*ADD CONSTRAINT accounting_source_events_event_ticket_chk/i,
-        'The later migration must still extend the event-type check for ticket recognition.'
+        /DROP CONSTRAINT accounting_source_events_event_chk/i,
+        'The later migration must not drop the obsolete pre-Tranche 2C constraint name.'
+    );
+    assert.doesNotMatch(
+        recoveredWorkflows,
+        /ADD CONSTRAINT accounting_source_events_event_ticket_chk/i,
+        'The later migration must not recreate the Tranche 2C event-type constraint.'
     );
 });
