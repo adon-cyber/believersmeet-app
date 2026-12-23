@@ -225,18 +225,6 @@
             '</section>';
         document.body.appendChild(root);
 
-        // Remove this user's transcript immediately on sign-out or account switch.
-        const authSubscription = client.auth.onAuthStateChange((event, session) => {
-            const nextUserId = session?.user?.id || '';
-            const accountChanged = Boolean(nextUserId && nextUserId !== user.id);
-            if (event === 'SIGNED_OUT' || accountChanged) {
-                clearSavedHistory(historyKey);
-                root.remove();
-                authSubscription?.data?.subscription?.unsubscribe();
-                if (accountChanged) window.setTimeout(() => { void mount(); }, 0);
-            }
-        });
-
         const launcher = root.querySelector('#bm-ai-global-launcher');
         const panel = root.querySelector('#bm-ai-global-panel');
         const close = root.querySelector('#bm-ai-global-close');
@@ -247,6 +235,8 @@
         const status = root.querySelector('#bm-ai-global-status');
         const pageLabel = root.querySelector('#bm-ai-global-page-context');
         const history = readSavedHistory(historyKey);
+        let assistantSessionActive = true;
+        let activeRequestController = null;
         history.forEach(item => appendMessage(thread, item.role, item.content));
         pageLabel.textContent = 'Current page: ' + page.title;
 
@@ -258,8 +248,28 @@
 
         launcher.addEventListener('click', () => setOpen(panel.hidden));
         close.addEventListener('click', () => setOpen(false));
-        document.addEventListener('keydown', event => {
+        const handleDocumentKeydown = event => {
             if (event.key === 'Escape' && !panel.hidden) setOpen(false);
+        };
+        document.addEventListener('keydown', handleDocumentKeydown);
+
+        // Keep the transcript and live request bound to this verified account.
+        const authSubscription = client.auth.onAuthStateChange((event, session) => {
+            const nextUserId = session?.user?.id || '';
+            const accountChanged = Boolean(nextUserId && nextUserId !== user.id);
+            if (event === 'SIGNED_OUT' || accountChanged) {
+                assistantSessionActive = false;
+                activeRequestController?.abort();
+                clearSavedHistory(historyKey);
+                history.length = 0;
+                input.value = '';
+                send.disabled = true;
+                thread.replaceChildren();
+                document.removeEventListener('keydown', handleDocumentKeydown);
+                root.remove();
+                authSubscription?.data?.subscription?.unsubscribe();
+                if (accountChanged) window.setTimeout(() => { void mount(); }, 0);
+            }
         });
 
         async function getAccessToken() {
@@ -279,14 +289,19 @@
             status.textContent = 'Searching information your account is allowed to access...';
             let answerText = '';
             let resultCount = 0;
+            const requestController = new AbortController();
+            activeRequestController = requestController;
             try {
                 const token = await getAccessToken();
+                if (!assistantSessionActive) return;
                 const response = await fetch('/api/believersmeet-ai', {
                     method: 'POST',
                     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: cleanQuestion, history: history.slice(-MAX_HISTORY), page })
+                    body: JSON.stringify({ question: cleanQuestion, history: history.slice(-MAX_HISTORY), page }),
+                    signal: requestController.signal
                 });
                 const payload = await response.json().catch(() => ({}));
+                if (!assistantSessionActive) return;
                 appendSearchResults(thread, payload.results);
                 resultCount = Array.isArray(payload.results) ? payload.results.length : 0;
                 if (payload.answer) {
@@ -319,7 +334,9 @@
                     status.textContent = resultCount + ' searchable result(s) found. Sensitive modules remain excluded.';
                 }
             } catch (error) {
+                if (!assistantSessionActive || error?.name === 'AbortError') return;
                 await ensureKnowledge();
+                if (!assistantSessionActive) return;
                 const localEntry = findLocalHelp(cleanQuestion);
                 answerText = localEntry?.answer || error?.message || 'BelieversMeet AI is temporarily unavailable.';
                 appendMessage(thread, 'assistant', answerText);
@@ -329,8 +346,11 @@
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
                 saveHistory(history, historyKey);
             } finally {
-                send.disabled = false;
-                input.focus();
+                if (assistantSessionActive) {
+                    activeRequestController = null;
+                    send.disabled = false;
+                    input.focus();
+                }
             }
         }
 
