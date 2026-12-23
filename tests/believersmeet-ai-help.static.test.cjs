@@ -208,6 +208,7 @@ test('global AI assistant is mounted only for active workspace users and not pub
     assert.ok(globalAssistant.includes("classList.contains('bm-public-donor-mode')"));
     assert.ok(globalAssistant.includes('aria-haspopup="dialog"'));
     assert.ok(globalAssistant.includes('currentPageContext'));
+    assert.ok(!globalAssistant.includes('const page = currentPageContext();\n        const history'));
     assert.ok(globalAssistant.includes('await client.auth.getUser()'));
     assert.ok(globalAssistant.includes("profile.status !== 'active'"));
     assert.ok(globalAssistant.includes("client.rpc('is_super_admin')"));

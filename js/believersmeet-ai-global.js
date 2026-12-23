@@ -1,6 +1,6 @@
 /* BelieversMeet AI Global Assistant.
  * Shared, page-aware assistant for authenticated workspace routes.
- * Conversation state stays in memory for this browser page only.
+ * Conversation history is retained only in this browser tab session.
  */
 (function () {
     'use strict';
@@ -206,7 +206,6 @@
         const thread = root.querySelector('#bm-ai-global-thread');
         const status = root.querySelector('#bm-ai-global-status');
         const pageLabel = root.querySelector('#bm-ai-global-page-context');
-        const page = currentPageContext();
         const history = readSavedHistory();
         history.forEach(item => appendMessage(thread, item.role, item.content));
         pageLabel.textContent = 'Current page: ' + page.title;
@@ -272,9 +271,11 @@
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
                 saveHistory(history);
-                if (payload.remaining !== undefined) {
-                    status.textContent = 'Answer ready. ' + payload.remaining + ' AI question(s) remain today. Search respects your existing permissions.';
-                } else if (response.status !== 503) {
+                if (response.status === 503 || payload.aiConfigured === false) {
+                    status.textContent = 'Search complete. ' + (payload.remaining ?? 'Your') + ' assistant request(s) remain today. Generated AI answers still need Preview setup.';
+                } else if (payload.remaining !== undefined) {
+                    status.textContent = 'Answer ready. ' + payload.remaining + ' assistant request(s) remain today. Search respects your existing permissions.';
+                } else {
                     status.textContent = resultCount + ' searchable result(s) found. Sensitive modules remain excluded.';
                 }
             } catch (error) {
@@ -297,8 +298,9 @@
             event.preventDefault();
             void submitQuestion(input.value);
         });
-
-            } finally {
+        } catch (error) {
+            console.warn('BelieversMeet AI launcher initialization failed:', error?.message || 'Unknown error');
+        } finally {
             mountInFlight = false;
         }
     }
