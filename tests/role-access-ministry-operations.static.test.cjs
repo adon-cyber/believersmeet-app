@@ -9,16 +9,16 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('Church Dashboard is hidden from non-Church-Admin navigation roles', () => {
     const nav = read('js/workspace-nav.js');
     const dashboard = read('church-dashboard.html');
-    assert.match(nav, /const canSeeChurchDashboard = active && \['church_admin', 'admin'\]\.includes\(role\)/);
-    assert.match(nav, /canSeeChurchDashboard \? \[\{ href: 'church-dashboard\.html'/);
+    assert.match(nav, /const canSeeChurchDashboard = active && profile\\?\\.is_blocked === false && role === 'church_admin'/);
+    assert.match(nav, /const canSeeAdmin = isPlatformAdmin \\|\\| \\(active && \\['church_admin', 'admin'\\]\\.includes\\(role\\)\\)/);
+    assert.match(nav, /canSeeChurchDashboard \\? \\[\\{ href: 'church-dashboard\\.html'/);
     assert.match(dashboard, /<main id="church-dashboard-main" hidden/);
-    assert.match(dashboard, /const isChurchAdmin = \['admin', 'church_admin'\]\.includes\(normalizedRole\)/);
-    assert.match(dashboard, /profile\.status !== 'active' \|\| profile\.is_blocked === true/);
-    assert.match(dashboard, /church-dashboard-main'\)\?\.removeAttribute\('hidden'\)/);
+    assert.match(dashboard, /const isChurchAdmin = normalizedRole === 'church_admin'/);
+    assert.match(dashboard, /profile\\.status !== 'active' \\|\\| profile\\.is_blocked !== false/);
+    assert.match(dashboard, /church-dashboard-main'\\)\\?\\.removeAttribute\\('hidden'\\)/);
     assert.doesNotMatch(dashboard, /Viewing Church Dashboard as Super Admin/);
     assert.doesNotMatch(dashboard, /overrideChurchId/);
 });
-
 test('Group leaders use a dedicated church-scoped access helper for group chat', () => {
     const sql = read('supabase/migrations/20261222140000_role_access_ministry_operations.sql');
     const chat = read('group-chat.html');
