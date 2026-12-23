@@ -437,10 +437,6 @@ $independent_approval$;
 
 RESET ROLE;
 
-
-
-RESET ROLE;
-
 DO $final_fixture_integrity$
 DECLARE
     v_reconciliation uuid;
