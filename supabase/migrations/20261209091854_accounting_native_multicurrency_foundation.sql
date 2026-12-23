@@ -738,7 +738,7 @@ CREATE INDEX accounting_journal_lines_reversal_line_idx ON public.accounting_jou
 
 CREATE INDEX accounting_journal_lines_transaction_currency_idx ON public.accounting_journal_lines USING btree (church_id, transaction_currency, journal_id) WHERE (transaction_currency IS NOT NULL);
 
-ALTER TABLE public.accounting_journals ADD CONSTRAINT "accounting_journals_event_ticket_source_type_chk" CHECK ((source_type = ANY (ARRAY['manual'::text, 'pesapal_payment'::text, 'pesapal_reversal'::text, 'manual_reversal'::text, 'fx_valuation'::text, 'event_ticket_payment'::text, 'event_ticket_revenue'::text])));
+-- Tranche 2C already owns the verified event-ticket/FX source_type constraint.
 
 ALTER TABLE public.accounting_journals ADD CONSTRAINT "accounting_journals_fx_valuation_run_fk" FOREIGN KEY (church_id, fx_valuation_run_id) REFERENCES accounting_fx_valuation_runs(church_id, id) ON DELETE RESTRICT;
 
