@@ -10,6 +10,7 @@ const exchangeRates = read('supabase/migrations/20261129185000_restore_accountin
 const rateSelector = read('supabase/migrations/20261129186000_restore_approved_exchange_rate_selector.sql');
 const ticketAccounting = read('supabase/migrations/20261129190000_event_ticket_deferred_revenue_accounting.sql');
 const support = read('supabase/migrations/20261209091853_accounting_recovered_support_foundation.sql');
+const ticketPrecision = read('supabase/migrations/20261130100000_event_ticket_multicurrency_foundation.sql');
 const native = read('supabase/migrations/20261209091854_accounting_native_multicurrency_foundation.sql');
 
 test('currency and exchange-rate dependencies are restored before ticket Accounting Tranche 2C', () => {
@@ -34,13 +35,16 @@ test('ticket Tranche 2C remains the sole creator of its three event-ticket Accou
     }
 });
 
-test('recovered support migration upgrades snapshots with saved ISO minor-unit precision', () => {
-    assert.match(support, /ADD COLUMN IF NOT EXISTS source_currency_minor_unit_exponent smallint/);
-    assert.match(support, /DROP CONSTRAINT IF EXISTS accounting_event_ticket_snapshots_source_amount_chk/);
-    assert.match(support, /DROP CONSTRAINT IF EXISTS accounting_event_ticket_snapshots_source_currency_chk/);
-    assert.match(support, /CREATE OR REPLACE FUNCTION public\.accounting_event_ticket_snapshot_currency_precision_guard/);
-    assert.match(support, /CREATE TRIGGER accounting_event_ticket_snapshot_currency_precision_guard_trg/);
-    assert.match(support, /source_amount=pg_catalog\.round\(source_amount,source_currency_minor_unit_exponent::integer\)/);
+test('Tranche 3A is the single owner of event-ticket ISO precision snapshots and trigger', () => {
+    assert.match(ticketPrecision, /ADD COLUMN IF NOT EXISTS currency_minor_unit_exponent smallint/);
+    assert.match(ticketPrecision, /ADD COLUMN IF NOT EXISTS source_currency_minor_unit_exponent smallint/);
+    assert.match(ticketPrecision, /CREATE OR REPLACE FUNCTION public\.accounting_event_ticket_snapshot_currency_precision_guard/);
+    assert.match(ticketPrecision, /CREATE TRIGGER accounting_event_ticket_snapshot_currency_precision_guard_trg/);
+    assert.match(ticketPrecision, /source_amount = pg_catalog\.round\(/);
+    assert.doesNotMatch(support, /source_currency_minor_unit_exponent smallint/);
+    assert.doesNotMatch(support, /accounting_event_ticket_snapshot_currency_precision_guard/);
+    assert.doesNotMatch(support, /accounting_event_ticket_snapshots_source_amount_chk/);
+    assert.doesNotMatch(support, /accounting_event_ticket_snapshots_source_currency_chk/);
 });
 
 test('support recovery does not recreate immutable ticket audit/snapshot triggers already created by Tranche 2C', () => {
@@ -52,8 +56,9 @@ test('support recovery does not recreate immutable ticket audit/snapshot trigger
 
 test('recovered support constraints are safe to run after Tranche 2C has already created some keys', () => {
     assert.match(support, /IF NOT EXISTS \(SELECT 1 FROM pg_catalog\.pg_constraint WHERE conrelid='public\./);
-    assert.match(support, /accounting_event_ticket_snapshots_source_amount_chk/);
-    assert.match(support, /accounting_event_ticket_snapshots_source_currency_chk/);
+    assert.match(support, /accounting_event_ticket_accounting_snapshots_pkey/);
+    assert.match(support, /accounting_event_ticket_mapping_audit_pkey/);
+    assert.match(support, /accounting_event_ticket_mappings_pkey/);
 });
 
 test('native FX migration extends rather than recreates earlier currency and exchange-rate foundations', () => {
