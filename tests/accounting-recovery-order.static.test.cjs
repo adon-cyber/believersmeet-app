@@ -43,6 +43,13 @@ test('recovered support migration upgrades snapshots with saved ISO minor-unit p
     assert.match(support, /source_amount=pg_catalog\.round\(source_amount,source_currency_minor_unit_exponent::integer\)/);
 });
 
+test('support recovery does not recreate immutable ticket audit/snapshot triggers already created by Tranche 2C', () => {
+    assert.doesNotMatch(support, /CREATE TRIGGER accounting_event_ticket_snapshots_immutable_trg/);
+    assert.doesNotMatch(support, /CREATE TRIGGER accounting_event_ticket_snapshots_no_truncate_trg/);
+    assert.doesNotMatch(support, /CREATE TRIGGER accounting_event_ticket_mapping_audit_immutable_trg/);
+    assert.doesNotMatch(support, /CREATE TRIGGER accounting_event_ticket_mapping_audit_no_truncate_trg/);
+});
+
 test('recovered support constraints are safe to run after Tranche 2C has already created some keys', () => {
     assert.match(support, /IF NOT EXISTS \(SELECT 1 FROM pg_catalog\.pg_constraint WHERE conrelid='public\./);
     assert.match(support, /accounting_event_ticket_snapshots_source_amount_chk/);
