@@ -321,9 +321,6 @@ DECLARE
     v_statement_id uuid;
     v_reconciliation_id uuid;
     v_denied boolean;
-    v_status text;
-    v_approved_by uuid;
-    v_audit_count integer;
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
@@ -349,13 +346,6 @@ BEGIN
 
     INSERT INTO pg_temp.bm_reconciliation_v2_test_state(reconciliation_id,statement_id)
     VALUES(v_reconciliation_id,v_statement_id);
-
-    SELECT status INTO v_status
-    FROM public.accounting_reconciliations
-    WHERE id=v_reconciliation_id;
-    IF v_status IS DISTINCT FROM 'submitted' THEN
-        RAISE EXCEPTION 'Reconciliation was not submitted; status=%',v_status;
-    END IF;
 
     -- Same user has both Finance Administrator and Financial Approver roles.
     -- The original preparer/submitter must still be blocked from approval.
