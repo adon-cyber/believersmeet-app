@@ -49,7 +49,7 @@ const workspacePages = [
 test('every workspace page loads the fresh shared navigation version after role-permission changes', () => {
     for (const page of workspacePages) {
         const html = fs.readFileSync(path.join(root, page), 'utf8');
-        const matches = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']*workspace-nav\\.js[^"']*)["'][^>]*>/gi)];
+        const matches = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']*workspace-nav\.js[^"']*)["'][^>]*>/gi)];
         assert.equal(matches.length, 1, page + ' must load shared workspace navigation exactly once');
         assert.ok(
             matches[0][1].includes('?v=' + cacheVersion),
