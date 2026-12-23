@@ -72,6 +72,18 @@ test('native FX migration extends rather than recreates earlier currency and exc
     assert.match(native, /CREATE TABLE public\.accounting_fx_valuation_items\s*\(/);
 });
 
+test('native FX migration reuses the event-ticket source_type constraint instead of dropping its old name', () => {
+    assert.doesNotMatch(native, /DROP CONSTRAINT accounting_journals_source_type_chk/);
+    assert.match(native, /accounting_journals_event_ticket_source_type_chk/);
+    assert.match(native, /journal_source_type_preflight/);
+    for (const sourceType of [
+        'manual', 'pesapal_payment', 'pesapal_reversal', 'manual_reversal',
+        'fx_valuation', 'event_ticket_payment', 'event_ticket_revenue'
+    ]) {
+        assert.ok(native.includes("%" + sourceType + "%"), 'Missing source_type assertion for ' + sourceType);
+    }
+});
+
 test('native FX migration does not recreate Tranche 2C ticket receipt trigger or snapshot exchange-rate FK', () => {
     assert.doesNotMatch(native, /CREATE TRIGGER accounting_event_ticket_receipt_posted_trg/);
     assert.doesNotMatch(native, /ADD CONSTRAINT accounting_event_ticket_snapshots_exchange_rate_fk/);
