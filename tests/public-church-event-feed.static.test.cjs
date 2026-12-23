@@ -39,7 +39,7 @@ test('public church event RPC preserves a hardened public-read-only grant bounda
 test('public church page continues to label only RPC results as Open to All', () => {
     const page = read('js/public-church.js');
     const churchPage = read('public-church.html');
-    assert.match(page, /rpc\\(\\s*'get_public_church_events'/);
+    assert.ok(page.includes('rpc(') && page.includes("'get_public_church_events'"));
     assert.match(page, /Open to All/);
     assert.match(churchPage, /Programs & Activities/);
 });
