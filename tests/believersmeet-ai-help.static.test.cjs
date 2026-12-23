@@ -201,13 +201,19 @@ test('a distinctive feature keyword returns the corresponding guidance', async (
 test('global AI assistant is mounted only for active workspace users and not public donor mode', () => {
     const nav = read('js/workspace-nav.js');
     const globalAssistant = read('js/believersmeet-ai-global.js');
-    const styles = read('css/workspace-nav.css');
+    const styles = read('css/believersmeet-ai-global.css');
 
     assert.ok(nav.includes('if (isActiveProfile(profile)) ensureGlobalAssistant();'));
     assert.ok(nav.includes('js/believersmeet-ai-global.js'));
     assert.ok(globalAssistant.includes("classList.contains('bm-public-donor-mode')"));
     assert.ok(globalAssistant.includes('aria-haspopup="dialog"'));
     assert.ok(globalAssistant.includes('currentPageContext'));
+    assert.ok(globalAssistant.includes('await client.auth.getUser()'));
+    assert.ok(globalAssistant.includes("profile.status !== 'active'"));
+    assert.ok(globalAssistant.includes("client.rpc('is_super_admin')"));
+    assert.ok(read('super-admin.html').includes('js/believersmeet-ai-global.js'));
+    assert.ok(read('group-video-call.html').includes('js/believersmeet-ai-global.js'));
+    assert.ok(read('video-call.html').includes('js/believersmeet-ai-global.js'));
     assert.ok(globalAssistant.includes('window.sessionStorage.setItem'));
     assert.ok(globalAssistant.includes('readSavedHistory'));
     assert.ok(globalAssistant.includes("fetch('/api/believersmeet-ai'"));
