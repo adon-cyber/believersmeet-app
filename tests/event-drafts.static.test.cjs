@@ -96,9 +96,9 @@ test('replacing an event draft banner cleans up the previous private draft objec
     assert.match(html, /replaced draft banner could not be removed/);
 });
 
-test('Vercel Preview allowlist includes only the dedicated event draft feature branch', () => {
-    const config = read('vercel.json');
-    assert.match(config, /preview:work\/events-save-draft-workflow-20261222/);
-    assert.match(config, /preview:work\/events-native-multicurrency-final-20261222/);
-    assert.match(config, /\*:\s*work\/\*\) exit 0/);
+test('Vercel keeps feature work branches ignored and reserves deployments for release branches', () => {
+    const config = JSON.parse(read('vercel.json'));
+    assert.match(config.ignoreCommand, /\*:\s*work\/\*\) exit 0/);
+    assert.doesNotMatch(config.ignoreCommand, /events-save-draft-workflow/);
+    assert.doesNotMatch(config.ignoreCommand, /events-native-multicurrency-final/);
 });
