@@ -51,8 +51,7 @@ test('both subscription entry points pass INVALID to the existing review settlem
 
     assert.match(sql, /IF v_status IN \('INVALID', 'REVERSED'\) THEN/);
     assert.match(sql, /state = 'review'/);
-    assert.ok(runtime.includes('DO $invalid_payment_review
-));
+    assert.ok(runtime.includes('INVALID provider response must enter the manual-review state without amount/currency'));
     assert.ok(runtime.includes("'TRACK-MONTHLY-INVALID-0002','INVALID',NULL,NULL,NULL"));
     assert.ok(runtime.includes('INVALID provider response must not change subscription access or dates'));
     assert.ok(runtime.includes('subscription_payment_review'));
