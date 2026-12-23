@@ -17,6 +17,7 @@ on:
       - ".github/workflows/subscription-price-catalog-ui.yml"
   pull_request:
     branches:
+      - preview/full-feature-acceptance-20261218
       - preview/subscription-sandbox-acceptance-20261220
     paths:
       - "super-admin.html"
