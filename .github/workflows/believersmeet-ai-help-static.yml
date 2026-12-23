@@ -6,7 +6,10 @@ on:
       - preview/full-feature-acceptance-20261218
     paths:
       - 'believersmeet-ai.html'
-      - 'js/believersmeet-ai-*.js'\n      - 'lib/believersmeet-ai-search.js'\n      - 'api/believersmeet-ai.js'\n      - 'css/workspace-nav.css'
+      - 'js/believersmeet-ai-*.js'
+      - 'lib/believersmeet-ai-search.js'
+      - 'api/believersmeet-ai.js'
+      - 'css/workspace-nav.css'
       - 'js/workspace-nav.js'
       - 'tests/believersmeet-ai-help.static.test.cjs'
       - '.github/workflows/believersmeet-ai-help-static.yml'
@@ -29,7 +32,10 @@ jobs:
       - name: Check AI Help JavaScript syntax
         run: |
           node --check js/believersmeet-ai-knowledge.js
-          node --check js/believersmeet-ai.js\n          node --check js/believersmeet-ai-global.js\n          node --check lib/believersmeet-ai-search.js\n          node --check api/believersmeet-ai.js
+          node --check js/believersmeet-ai.js
+          node --check js/believersmeet-ai-global.js
+          node --check lib/believersmeet-ai-search.js
+          node --check api/believersmeet-ai.js
 
       - name: Run BelieversMeet AI Help regression tests
         run: node --test tests/believersmeet-ai-help.static.test.cjs
