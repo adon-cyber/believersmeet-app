@@ -31,7 +31,7 @@ test('ordinary subscription payment states retain their existing meanings', asyn
     assert.equal(classify({ payment_status_description: 'UNKNOWN', status_code: 7 }), null);
 });
 
-test('both subscription verification entry points share the same status classifier', () => {
+test('both subscription entry points pass INVALID to the existing review settlement without requiring amount or currency', () => {
     const verify = read('api/subscription-verify.js');
     const ipn = read('api/pesapal-subscription-ipn.js');
     const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
@@ -40,6 +40,14 @@ test('both subscription verification entry points share the same status classifi
     assert.match(ipn, /mapPesapalSubscriptionStatus\(payment\)/);
     assert.doesNotMatch(verify, /function mapStatus\(/);
     assert.doesNotMatch(ipn, /function mapStatus\(/);
+
+    assert.match(verify, /const hasTerminalPaymentAmounts = status === 'COMPLETED' \|\| status === 'FAILED'/);
+    assert.match(ipn, /const hasTerminalPaymentAmounts = status === 'COMPLETED' \|\| status === 'FAILED'/);
+    assert.match(verify, /p_amount: hasTerminalPaymentAmounts \? Number\(payment\.amount\) : null/);
+    assert.match(ipn, /p_amount: hasTerminalPaymentAmounts \? Number\(payment\.amount\) : null/);
+    assert.match(verify, /p_currency: hasTerminalPaymentAmounts \? String\(payment\.currency \|\| ''\)\.toUpperCase\(\) : null/);
+    assert.match(ipn, /p_currency: hasTerminalPaymentAmounts \? String\(payment\.currency \|\| ''\)\.toUpperCase\(\) : null/);
+
     assert.match(sql, /IF v_status IN \('INVALID', 'REVERSED'\) THEN/);
     assert.match(sql, /state = 'review'/);
 });
