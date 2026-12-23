@@ -401,12 +401,28 @@
         applySidebarState();
         ensureWorkspaceAppearance();
         ensureWorkspaceNotifications();
+        if (isActiveProfile(profile)) ensureGlobalAssistant();
 
         // The branding loader may have run before the asynchronous shell rendered.
         // Refresh now so the authenticated church logo is applied after its image exists.
         if (window.BelieversMeetChurchBranding?.refresh) {
             void window.BelieversMeetChurchBranding.refresh(profile?.church_id || undefined);
         }
+    }
+
+    function ensureGlobalAssistant() {
+        if (document.documentElement.classList.contains('bm-public-donor-mode')) return;
+        if (window.BelieversMeetAIGlobal?.mount) {
+            window.BelieversMeetAIGlobal.mount();
+            return;
+        }
+        if (document.querySelector('script[data-bm-ai-global]')) return;
+        const script = document.createElement('script');
+        script.src = 'js/believersmeet-ai-global.js?v=20261223-global-ai-v1';
+        script.async = true;
+        script.dataset.bmAiGlobal = 'true';
+        script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });
+        document.head.appendChild(script);
     }
 
     function bindInteractions() {

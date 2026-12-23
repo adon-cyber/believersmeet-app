@@ -20,12 +20,14 @@ Set the secret for Preview first, test it on an exact-head Preview deployment, t
 
 - The endpoint requires a valid Supabase bearer session and an active, unblocked profile.
 - A private database quota allows 25 requests per user per UTC day. The daily counter does not store question text or generated answers.
-- The request contains the current question and up to eight previous user/assistant turns, with per-turn length limits.
+- The request contains the current question, current page name, and up to eight previous user/assistant turns, with per-turn length limits.
 - The Responses API call sets \`store: false\`.
-- BelieversMeet does not add profile data, church IDs, private messages, donations, visitor details, attendance records, pastoral-care information or accounting records to the provider request.
-- The app does not persist AI conversation history in its own database; the visible conversation stays in the current browser session.
+- Search connectors use a request-scoped client carrying the signed-in user's JWT. PostgreSQL RLS and existing permission-checking RPCs remain authoritative; the model never receives a database or service-role credential.
+- Search currently covers visible events, groups, sermons, programmes, active volunteer opportunities, and Accounting account/journal names or references. Only limited titles/categories/dates from non-sensitive modules may be passed to the provider. Accounting result titles are returned to the browser only and are not added to provider context.
+- Private messages, visitor contact records, giving/donation details, attendance identities and Pastoral Care records are deliberately excluded until their dedicated privacy and permission connectors have been reviewed and tested.
+- The app does not persist AI conversation history in its own database. The floating assistant keeps up to eight recent turns in browser session storage so the conversation can continue between workspace pages in the same tab session; the user should not enter passwords, payment credentials or sensitive pastoral/welfare details.
 - The service rejects common credential patterns and warns users not to enter API keys, passwords, OTPs, bank/card information or sensitive personal data.
-- The reviewed local help search remains the fallback if the provider key is absent or the API is unavailable.
+- The reviewed local Help search remains available if the provider key is absent or the API is unavailable. Approved record-search results can still be shown in the in-app assistant.
 
 Provider-side processing, abuse monitoring and retention remain subject to the current provider API terms/data controls. \`store: false\` disables Responses API response storage for this request; it is not a promise that no provider-side processing or retention occurs. See the Privacy Notice before enabling the service for users.
 
