@@ -225,7 +225,10 @@ test('AI search connector uses only a bounded module allowlist and request-scope
 
     for (const table of expectedModules) assert.ok(search.includes("table: '" + table + "'"));
     assert.ok(search.includes('userClient.from(module.table)'));
-    assert.ok(search.includes('.limit(5)'));
+    assert.ok(search.includes('.limit(12)'));
+    assert.ok(search.includes('normalizeSearchTerms'));
+    assert.ok(search.includes('STOP_WORDS'));
+    assert.ok(search.includes('module.hints.some'));
     assert.ok(search.includes("replace(/[^\\p{L}\\p{N}\\s-]/gu, ' ')"));
     assert.match(api, /consume_believersmeet_ai_quota[\\s\\S]*?searchBelieversMeetForUser/);
     assert.ok(search.includes('modelSafe: false'));
