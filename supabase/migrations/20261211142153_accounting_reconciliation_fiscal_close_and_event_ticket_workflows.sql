@@ -27,18 +27,21 @@ BEGIN
        OR pg_catalog.to_regprocedure('public.accounting_update_reporting_currency(uuid,text)') IS NOT NULL THEN
         RAISE EXCEPTION 'Accounting workflow recovery preflight failed: one or more recovered workflows are already installed; inspect migration history.';
     END IF;
-    IF EXISTS (
+    -- Tranche 3A is the canonical owner of source-event currency precision.
+    -- This recovery requires that foundation and must reuse it rather than
+    -- recreating its column, constraints, function or trigger.
+    IF NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_attribute a
         WHERE a.attrelid='public.accounting_source_events'::regclass
           AND a.attname='source_currency_minor_unit_exponent'
           AND a.attnum>0 AND NOT a.attisdropped
-    ) OR EXISTS (
+    ) OR NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_trigger t
         WHERE t.tgrelid='public.accounting_source_events'::regclass
           AND t.tgname='accounting_source_events_currency_precision_guard_trg'
           AND NOT t.tgisinternal
-    ) THEN
-        RAISE EXCEPTION 'Accounting workflow recovery preflight failed: source-event currency precision extension is already present.';
+    ) OR pg_catalog.to_regprocedure('public.accounting_source_event_currency_precision_guard()') IS NULL THEN
+        RAISE EXCEPTION 'Accounting workflow recovery requires the earlier Tranche 3A source-event precision foundation.';
     END IF;
     IF pg_catalog.to_regprocedure('public.accounting_currency_minor_unit(text)') IS NULL THEN
         RAISE EXCEPTION 'Accounting workflow recovery preflight failed: ISO 4217 minor-unit helper is missing.';
@@ -47,77 +50,16 @@ END;
 $preflight$;
 
 
--- Extend immutable source-event currency precision evidence. Payment events
--- use the ISO catalogue. Ticket events reuse the precision saved on the order.
-ALTER TABLE public.accounting_source_events
-    ADD COLUMN source_currency_minor_unit_exponent smallint;
-
-UPDATE public.accounting_source_events
-   SET source_currency_minor_unit_exponent =
-       public.accounting_currency_minor_unit(source_currency)
- WHERE event_type IN ('payment_completed','payment_reversed');
-
-UPDATE public.accounting_source_events e
-   SET source_currency_minor_unit_exponent = o.currency_minor_unit_exponent
-  FROM public.event_ticket_orders o
- WHERE e.event_type IN (
-       'ticket_payment_completed','ticket_payment_reversed','ticket_revenue_recognized'
- )
-   AND o.church_id=e.church_id
-   AND o.transaction_id=e.source_transaction_id
-   AND (
-       SELECT pg_catalog.count(*) FROM public.event_ticket_orders o2
-        WHERE o2.church_id=e.church_id AND o2.transaction_id=e.source_transaction_id
-   )=1;
-
-DO $source_event_precision_backfill_check$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM public.accounting_source_events e
-         WHERE e.source_currency_minor_unit_exponent IS NULL
-            OR e.source_currency_minor_unit_exponent NOT BETWEEN 0 AND 4
-            OR e.source_amount IS NULL OR e.source_amount<=0
-            OR e.source_amount::text IN ('NaN','Infinity','-Infinity')
-            OR e.source_amount<>pg_catalog.round(e.source_amount,e.source_currency_minor_unit_exponent)
-    ) THEN
-        RAISE EXCEPTION 'Source-event precision backfill aborted: missing or invalid ISO/ticket-order precision evidence.';
-    END IF;
-END;
-$source_event_precision_backfill_check$;
-
-ALTER TABLE public.accounting_source_events
-    ALTER COLUMN source_currency_minor_unit_exponent SET NOT NULL;
-
+-- Tranche 3A already owns source-event precision, currency constraints,
+-- catalogue FK, immutable precision guard and trigger. Extend only the event
+-- type catalogue here; do not recreate or rewrite those existing objects.
 ALTER TABLE public.accounting_source_events
     DROP CONSTRAINT accounting_source_events_event_chk,
-    DROP CONSTRAINT accounting_source_events_source_currency_chk,
-    DROP CONSTRAINT accounting_source_events_source_precision_chk,
     ADD CONSTRAINT accounting_source_events_event_ticket_chk
       CHECK (event_type = ANY (ARRAY[
         'payment_completed','payment_reversed',
         'ticket_payment_completed','ticket_payment_reversed','ticket_revenue_recognized'
-      ])),
-    ADD CONSTRAINT accounting_source_events_source_currency_chk
-      CHECK (
-        (
-          event_type = ANY (ARRAY[
-            'ticket_payment_completed','ticket_payment_reversed','ticket_revenue_recognized'
-          ]) AND source_currency ~ '^[A-Z]{3}$'
-        )
-        OR
-        (
-          event_type = ANY (ARRAY['payment_completed','payment_reversed'])
-          AND source_currency = ANY (ARRAY['UGX','USD'])
-        )
-      ),
-    ADD CONSTRAINT accounting_source_events_source_precision_chk
-      CHECK (
-        source_currency_minor_unit_exponent BETWEEN 0 AND 4
-        AND source_amount = pg_catalog.round(source_amount,source_currency_minor_unit_exponent::integer)
-      ),
-    ADD CONSTRAINT accounting_source_events_source_currency_catalog_fk
-      FOREIGN KEY (source_currency)
-      REFERENCES public.accounting_currency_catalog(currency_code) ON DELETE RESTRICT;
+      ]));
 
 ALTER TABLE public.accounting_audit_log
     DROP CONSTRAINT accounting_audit_log_entity_chk,
@@ -130,126 +72,6 @@ ALTER TABLE public.accounting_audit_log
         'reconciliation_statement_line','reconciliation','reconciliation_match',
         'fx_valuation_run','fx_valuation_item','fund_net_asset_mapping','fiscal_year_close'
       ]));
-
--- Source: supabase/recovery/native-multicurrency-staging-snapshot/14b-source-event-currency-precision-guard-reference.sql
--- Live Staging source-event precision guard.
--- Captured 2026-12-14. REFERENCE ONLY; not an executable migration.
--- owner=postgres; SECURITY DEFINER=true; settings=search_path=""
--- anon=false; authenticated=false; service_role=false
-
-CREATE OR REPLACE FUNCTION public.accounting_source_event_currency_precision_guard()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-DECLARE
-    v_minor_unit SMALLINT;
-    v_order_amount NUMERIC;
-    v_order_currency TEXT;
-    v_verified_event_at TIMESTAMPTZ;
-BEGIN
-    IF TG_OP = 'UPDATE' THEN
-        -- Source identity and payment-time amount/currency are evidence, not
-        -- mutable processing state. Only workflow fields may evolve. The one
-        -- deliberate exception is a first-time provider timestamp fill for a
-        -- donation/payment source event: the existing donation processor uses
-        -- COALESCE(source_event_at, verified_provider_timestamp) when an earlier
-        -- callback arrived before Pesapal supplied its completion/reversal time.
-        IF NEW.church_id IS DISTINCT FROM OLD.church_id
-           OR NEW.source_type IS DISTINCT FROM OLD.source_type
-           OR NEW.source_transaction_id IS DISTINCT FROM OLD.source_transaction_id
-           OR NEW.event_type IS DISTINCT FROM OLD.event_type
-           OR NEW.source_reference IS DISTINCT FROM OLD.source_reference
-           OR NEW.source_amount IS DISTINCT FROM OLD.source_amount
-           OR NEW.source_currency IS DISTINCT FROM OLD.source_currency
-           OR NEW.source_currency_minor_unit_exponent IS DISTINCT FROM OLD.source_currency_minor_unit_exponent THEN
-            RAISE EXCEPTION 'Accounting source-event identity, amount, currency and precision snapshots are immutable.'
-                USING ERRCODE = '55000';
-        END IF;
-
-        IF NEW.source_event_at IS DISTINCT FROM OLD.source_event_at THEN
-            IF OLD.source_event_at IS NOT NULL
-               OR NEW.source_event_at IS NULL
-               OR NEW.event_type NOT IN ('payment_completed', 'payment_reversed') THEN
-                RAISE EXCEPTION 'A source-event timestamp is immutable once set; only its first verified donation/payment timestamp may be filled.'
-                    USING ERRCODE = '55000';
-            END IF;
-
-            SELECT CASE NEW.event_type
-                       WHEN 'payment_completed' THEN t.pesapal_completed_at
-                       WHEN 'payment_reversed' THEN t.pesapal_reversed_at
-                   END
-              INTO v_verified_event_at
-              FROM public.transactions t
-             WHERE t.church_id = NEW.church_id
-               AND t.id = NEW.source_transaction_id
-               AND pg_catalog.lower(COALESCE(t.payment_method, '')) = 'pesapal'
-               AND t.payment_type IS DISTINCT FROM 'event_ticket';
-
-            IF NOT FOUND
-               OR v_verified_event_at IS NULL
-               OR NEW.source_event_at IS DISTINCT FROM v_verified_event_at THEN
-                RAISE EXCEPTION 'The first source-event timestamp must match the transaction''s verified Pesapal timestamp.'
-                    USING ERRCODE = '23514';
-            END IF;
-        END IF;
-        RETURN NEW;
-    END IF;
-
-    IF NEW.event_type IN (
-        'ticket_payment_completed',
-        'ticket_payment_reversed',
-        'ticket_revenue_recognized'
-    ) THEN
-        SELECT o.currency_minor_unit_exponent, o.amount, o.currency_code
-          INTO v_minor_unit, v_order_amount, v_order_currency
-          FROM public.event_ticket_orders o
-         WHERE o.church_id = NEW.church_id
-           AND o.transaction_id = NEW.source_transaction_id
-         FOR SHARE;
-
-        IF NOT FOUND OR v_minor_unit IS NULL THEN
-            RAISE EXCEPTION 'A ticket source event requires its immutable ticket-order currency precision snapshot.'
-                USING ERRCODE = '23514';
-        END IF;
-
-        IF NEW.source_currency IS DISTINCT FROM v_order_currency
-           OR NEW.source_amount IS DISTINCT FROM v_order_amount THEN
-            RAISE EXCEPTION 'Ticket source-event amount and currency must match the immutable ticket order.'
-                USING ERRCODE = '23514';
-        END IF;
-    ELSE
-        -- Existing giving/payment source-event types remain UGX/USD-only under
-        -- the source-event constraint; this helper only adds their precision snapshot.
-        v_minor_unit := public.accounting_currency_minor_unit(NEW.source_currency);
-    END IF;
-
-    IF NEW.source_currency_minor_unit_exponent IS NULL THEN
-        NEW.source_currency_minor_unit_exponent := v_minor_unit;
-    ELSIF NEW.source_currency_minor_unit_exponent IS DISTINCT FROM v_minor_unit THEN
-        RAISE EXCEPTION 'Source-event precision does not match the authoritative currency precision snapshot.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.source_amount IS NULL OR NEW.source_amount <= 0
-       OR NEW.source_amount::TEXT IN ('NaN','Infinity','-Infinity')
-       OR NEW.source_currency_minor_unit_exponent < 0
-       OR NEW.source_currency_minor_unit_exponent > 4
-       OR NEW.source_amount <> pg_catalog.round(
-            NEW.source_amount, NEW.source_currency_minor_unit_exponent
-       ) THEN
-        RAISE EXCEPTION 'Source-event amount does not match its ISO currency minor-unit precision.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    RETURN NEW;
-END;
-$function$
-;
-
-ALTER FUNCTION public.accounting_source_event_currency_precision_guard() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_source_event_currency_precision_guard() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Source: supabase/recovery/native-multicurrency-staging-snapshot/15a-reconciliation-account-and-statement-functions-reference.sql
 -- Live Staging Accounting workflow function snapshots captured 2026-12-14.
@@ -6065,9 +5887,6 @@ REVOKE ALL ON FUNCTION public.accounting_trial_balance(uuid, date, date, uuid) F
 GRANT EXECUTE ON FUNCTION public.accounting_trial_balance(uuid, date, date, uuid) TO authenticated;
 
 
--- Guard all source-event amount/currency/precision snapshots.
-CREATE TRIGGER accounting_source_events_currency_precision_guard_trg
-    BEFORE INSERT OR UPDATE ON public.accounting_source_events
-    FOR EACH ROW EXECUTE FUNCTION public.accounting_source_event_currency_precision_guard();
+-- Source-event precision enforcement remains owned by Tranche 3A.
 
 COMMIT;
