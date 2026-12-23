@@ -1,0 +1,69 @@
+name: Event drafts PostgreSQL 17 contract
+
+on:
+  push:
+    branches:
+      - 'work/events-save-draft-workflow-*'
+  pull_request:
+    branches:
+      - 'preview/**'
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-drafts-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event-drafts-contract:
+    name: event-drafts-postgres-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Run event UI syntax and multi-currency regression tests
+        run: |
+          node --check api/pesapal-event-ticket-checkout.js
+          node --check api/pesapal-event-ticket-verify.js
+          node --check js/super-admin.js
+          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs
+
+      - name: Apply disposable PostgreSQL fixture, migrations and runtime contracts
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_guest_manual_payment_postgres_fixture.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261217180000_add_event_guest_manual_payment_workflow.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/tests/event_guest_manual_payment_contract.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.supplement.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.runtime.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-drafts-postgres-supplement.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222091102_event_drafts_workflow.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-drafts-postgres-contract.sql
+            '
