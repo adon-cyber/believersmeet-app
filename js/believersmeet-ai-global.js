@@ -226,12 +226,13 @@
         document.body.appendChild(root);
 
         // Remove this user's transcript immediately on sign-out or account switch.
-        client.auth.onAuthStateChange((event, session) => {
+        const authSubscription = client.auth.onAuthStateChange((event, session) => {
             const nextUserId = session?.user?.id || '';
             const accountChanged = Boolean(nextUserId && nextUserId !== user.id);
             if (event === 'SIGNED_OUT' || accountChanged) {
                 clearSavedHistory(historyKey);
                 root.remove();
+                authSubscription?.data?.subscription?.unsubscribe();
                 if (accountChanged) void mount();
             }
         });
