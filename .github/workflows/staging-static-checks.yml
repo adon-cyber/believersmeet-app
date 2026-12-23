@@ -6,6 +6,7 @@ on:
       - staging
       - 'preview/**'
       - 'staging-preview/**'
+      - work/preview-bug-audit-20261223
   pull_request:
     branches:
       - staging
