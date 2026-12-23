@@ -85,14 +85,19 @@ test('voice messages are local previews until the user explicitly presses Send',
 test('Church Dashboard navigation and direct access are restricted to active Church Admin accounts', () => {
     const nav = read('js/workspace-nav.js');
     const dashboard = read('church-dashboard.html');
-    assert.match(nav, /const canSeeChurchDashboard = active && \['church_admin', 'admin'\]\.includes\(role\)/);
-    assert.match(nav, /canSeeChurchDashboard \? \[\{ href: 'church-dashboard\.html'/);
-    assert.match(dashboard, /const isChurchAdmin = \['admin', 'church_admin'\]\.includes\(normalizedRole\)/);
-    assert.match(dashboard, /if \(!isChurchAdmin \|\| profile\.status !== 'active' \|\| profile\.is_blocked === true\)/);
-    assert.match(dashboard, /userChurchId = profile\.church_id/);
-    assert.doesNotMatch(dashboard, /overrideChurchId|isPlatformSuperAdmin|rpc\('is_super_admin'\)/);
+    const settingsApi = read('api/pesapal-settings.js');
+    assert.match(nav, /const canSeeChurchDashboard = active && profile\\?\\.is_blocked === false && role === 'church_admin'/);
+    assert.match(nav, /canSeeChurchDashboard \\? \\[\\{ href: 'church-dashboard\\.html'/);
+    assert.match(nav, /const canSeeAdmin = isPlatformAdmin \\|\\| \\(active && \\['church_admin', 'admin'\\]\\.includes\\(role\\)\\)/);
+    assert.match(dashboard, /const isChurchAdmin = normalizedRole === 'church_admin'/);
+    assert.match(dashboard, /if \\(!isChurchAdmin \\|\\| profile\\.status !== 'active' \\|\\| profile\\.is_blocked !== false\\)/);
+    assert.match(dashboard, /id="church-dashboard-main" hidden/);
+    assert.match(dashboard, /userChurchId = profile\\.church_id/);
+    assert.doesNotMatch(dashboard, /const isChurchAdmin = \\[.*'admin'.*'church_admin'/);
+    assert.match(settingsApi, /return role === 'church_admin' && profile\\.church_id === churchId/);
+    assert.doesNotMatch(settingsApi, /return \\[.*'admin', 'church_admin'.*\\]\\.includes\\(role\\)/);
+    assert.doesNotMatch(dashboard, /overrideChurchId|isPlatformSuperAdmin|rpc\\('is_super_admin'\\)/);
 });
-
 test('visitor assignment verification is local to the assignment and does not change global profile verification', () => {
     const sql = read('supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql');
     const visitorsJs = read('js/visitors.js');
