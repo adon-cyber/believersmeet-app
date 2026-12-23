@@ -64,10 +64,10 @@
         const canManageLeadershipRouting = active &&
             role === 'church_admin' &&
             canManageChurchContent === true;
-        // Preserve the roles already recognized by the shared legacy navigation.
-        // These links are navigation only; destination pages/RPCs remain the access authority.
-        const canSeeChurchDashboard = active && ['church_admin', 'admin'].includes(role);
-        const canSeeAdmin = isPlatformAdmin || canSeeChurchDashboard;
+        // The Church Dashboard is reserved for active, unblocked Church Admins.
+        // Keep the legacy Admin Panel role alias separate; it does not grant Dashboard access.
+        const canSeeChurchDashboard = active && profile?.is_blocked === false && role === 'church_admin';
+        const canSeeAdmin = isPlatformAdmin || (active && ['church_admin', 'admin'].includes(role));
         const canSeeAccounting = isPlatformAdmin || (active && (
             ['finance', 'church_admin', 'admin'].includes(role) || canAccessAccounting === true
         ));
