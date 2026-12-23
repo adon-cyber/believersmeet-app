@@ -318,6 +318,7 @@
                     answerText = String(payload.answer);
                 } else {
                     await ensureKnowledge();
+                    if (!assistantSessionActive) return;
                     const localEntry = findLocalHelp(cleanQuestion);
                     if (localEntry) {
                         answerText = localEntry.answer;
