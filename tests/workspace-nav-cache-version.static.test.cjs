@@ -26,7 +26,6 @@ const workspacePages = [
   "giving-history.html",
   "giving.html",
   "group-chat.html",
-  "group-video-call.html",
   "groups.html",
   "leadership-inbox.html",
   "leadership-routing.html",
