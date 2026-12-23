@@ -39,5 +39,6 @@ test('legacy shared history is discarded and the current transcript is cleared o
     assert.match(source, /thread\.replaceChildren\(\)/);
     assert.match(source, /document\.removeEventListener\('keydown', handleDocumentKeydown\)/);
     assert.match(source, /signal: requestController\.signal/);
+    assert.match(source, /await ensureKnowledge\(\);\s*if \(!assistantSessionActive\) return/);
     assert.match(source, /if \(!assistantSessionActive \|\| error\?\.name === 'AbortError'\) return/);
 });
