@@ -31,4 +31,5 @@ test('legacy shared history is discarded and the current transcript is cleared o
     assert.match(source, /nextUserId && nextUserId !== user\.id/);
     assert.match(source, /clearSavedHistory\(historyKey\)/);
     assert.match(source, /root\.remove\(\)/);
+    assert.match(source, /authSubscription\?\.data\?\.subscription\?\.unsubscribe\(\)/);
 });
