@@ -8,9 +8,19 @@
     const KNOWLEDGE_SCRIPT_ID = 'bm-ai-global-knowledge';
     const MAX_HISTORY = 8;
     const STORAGE_KEY = 'bmAiGlobalConversationV1';
+    let mountInFlight = false;
     const SAFE_ROUTES = new Set(['events.html','groups.html','sermons.html','programmes.html','volunteer.html','accounting.html','feed.html']);
 
     function getClient() { return window.sbClient || window.supabaseClient || null; }
+
+    function ensureStylesheet() {
+        if (document.querySelector('link[data-bm-ai-global-styles]')) return;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'css/believersmeet-ai-global.css?v=20261223-global-ai-v2';
+        link.dataset.bmAiGlobalStyles = 'true';
+        document.head.appendChild(link);
+    }
 
     function ensureKnowledge() {
         if (Array.isArray(window.BELIEVERSMEET_HELP_CONTENT)) return Promise.resolve();
@@ -142,11 +152,36 @@
         }
     }
 
-    function mount() {
+    async function mount() {
         if (document.documentElement.classList.contains('bm-public-donor-mode')) return;
-        if (document.getElementById(ROOT_ID)) return;
-        const client = getClient();
-        if (!client?.auth) return;
+        if (document.getElementById(ROOT_ID) || mountInFlight) return;
+        mountInFlight = true;
+
+        try {
+            const client = getClient();
+            if (!client?.auth) return;
+
+            const { data: authData, error: authError } = await client.auth.getUser();
+            const user = authData?.user;
+            if (authError || !user) return;
+
+            const { data: profile, error: profileError } = await client
+                .from('profiles')
+                .select('status,is_blocked')
+                .eq('id', user.id)
+                .maybeSingle();
+            if (profileError || !profile || profile.status !== 'active' || profile.is_blocked === true) return;
+
+            const page = currentPageContext();
+            if (page.path === 'super-admin.html') {
+                const { data: platformAdmin, error: platformAdminError } = await client.rpc('is_super_admin');
+                if (platformAdminError || platformAdmin !== true) return;
+            }
+
+            ensureStylesheet();
+            if (page.path === 'group-video-call.html' || page.path === 'video-call.html') {
+                document.body.classList.add('bm-ai-global-call-page');
+            }
 
         const root = document.createElement('div');
         root.id = ROOT_ID;
@@ -263,10 +298,9 @@
             void submitQuestion(input.value);
         });
 
-        window.BelieversMeetAIGlobal = window.BelieversMeetAIGlobal || {};
-        window.BelieversMeetAIGlobal.open = () => setOpen(true);
-        window.BelieversMeetAIGlobal.mount = mount;
-        void ensureKnowledge();
+            } finally {
+            mountInFlight = false;
+        }
     }
 
     window.BelieversMeetAIGlobal = window.BelieversMeetAIGlobal || {};
