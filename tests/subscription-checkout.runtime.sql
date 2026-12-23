@@ -500,6 +500,82 @@ END;
 $failed_payment$;
 ROLLBACK;
 
+-- A provider INVALID result reaches manual review without amount/currency and
+-- must not mark the invoice paid or change the church's current access.
+BEGIN;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+DO $invalid_payment_review$
+DECLARE
+    v_result jsonb;
+    v_claim jsonb;
+    v_finalized jsonb;
+    v_review jsonb;
+    v_attempt uuid;
+    v_invoice_id uuid;
+    v_lease uuid := gen_random_uuid();
+    v_trial_end timestamptz;
+    v_period_end timestamptz;
+    v_subscription_status text;
+    v_review_event_count integer;
+BEGIN
+    SELECT status, trial_ends_at, current_period_end
+      INTO v_subscription_status, v_trial_end, v_period_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000002';
+
+    v_result := public.begin_church_subscription_checkout(
+        '40000000-0000-4000-8000-000000000040','monthly',NULL
+    );
+    v_attempt := (v_result->>'attempt_id')::uuid;
+    v_invoice_id := (v_result->>'invoice_id')::uuid;
+
+    PERFORM set_config('request.jwt.claim.role','service_role',true);
+    v_claim := public.claim_church_subscription_checkout(v_attempt,v_lease);
+    IF v_claim->>'state' <> 'submitting' THEN
+        RAISE EXCEPTION 'Expected INVALID-review checkout claim, got %.',v_claim;
+    END IF;
+
+    v_finalized := public.finalize_church_subscription_checkout(
+        v_attempt,v_lease,'TRACK-MONTHLY-INVALID-0002',
+        'https://cybqa.pesapal.com/pesapaliframe/PesapalIframe3/Index/?OrderTrackingId=TRACK-MONTHLY-INVALID-0002'
+    );
+    IF v_finalized->>'state' <> 'ready' THEN
+        RAISE EXCEPTION 'Expected ready checkout before INVALID review, got %.',v_finalized;
+    END IF;
+
+    v_review := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-INVALID-0002','INVALID',NULL,NULL,NULL
+    );
+    IF v_review->>'state' <> 'review' OR v_review->>'payment_status' <> 'invalid' THEN
+        RAISE EXCEPTION 'INVALID provider response must enter the manual-review state without amount/currency, got %.',v_review;
+    END IF;
+
+    IF (SELECT state FROM private.church_subscription_checkout_attempts WHERE id=v_attempt) <> 'review'
+       OR (SELECT status FROM public.church_payments WHERE invoice_id=v_invoice_id) <> 'pending'
+       OR (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'issued' THEN
+        RAISE EXCEPTION 'INVALID review must not complete/fail payment or mark the invoice paid.';
+    END IF;
+
+    IF (SELECT status FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') IS DISTINCT FROM v_subscription_status
+       OR (SELECT trial_ends_at FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') IS DISTINCT FROM v_trial_end
+       OR (SELECT current_period_end FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') IS DISTINCT FROM v_period_end THEN
+        RAISE EXCEPTION 'INVALID provider response must not change subscription access or dates.';
+    END IF;
+
+    SELECT count(*) INTO v_review_event_count
+      FROM public.subscription_events
+     WHERE event_type='subscription_payment_review'
+       AND metadata->>'merchant_reference' = v_result->>'merchant_reference'
+       AND metadata->>'provider_status' = 'INVALID';
+    IF v_review_event_count <> 1 THEN
+        RAISE EXCEPTION 'INVALID provider response must create exactly one subscription review event.';
+    END IF;
+END;
+$invalid_payment_review$;
+ROLLBACK;
+
 -- A paid period can be prepaid during a trial without ending the remaining trial.
 -- The future paid period becomes entitled automatically when its start date arrives.
 BEGIN;
