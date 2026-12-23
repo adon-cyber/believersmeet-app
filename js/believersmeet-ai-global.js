@@ -233,7 +233,7 @@
                 clearSavedHistory(historyKey);
                 root.remove();
                 authSubscription?.data?.subscription?.unsubscribe();
-                if (accountChanged) void mount();
+                if (accountChanged) window.setTimeout(() => { void mount(); }, 0);
             }
         });
 
