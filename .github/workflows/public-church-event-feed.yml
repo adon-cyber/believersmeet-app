@@ -1,0 +1,24 @@
+name: Public church event feed visibility contract
+
+on:
+  pull_request:
+    branches:
+      - preview/full-feature-acceptance-20261218
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-church-event-feed:
+    name: Public church event feed visibility regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run public church event feed tests
+        run: node --test tests/public-church-event-feed.static.test.cjs
