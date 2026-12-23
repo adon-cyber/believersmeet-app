@@ -267,8 +267,18 @@
                 thread.replaceChildren();
                 document.removeEventListener('keydown', handleDocumentKeydown);
                 root.remove();
+
+                if (accountChanged) {
+                    authSubscription?.data?.subscription?.unsubscribe();
+                    window.setTimeout(() => { void mount(); }, 0);
+                }
+                return;
+            }
+
+            // A user can sign back into the same account without a page reload.
+            if (event === 'SIGNED_IN' && !assistantSessionActive) {
                 authSubscription?.data?.subscription?.unsubscribe();
-                if (accountChanged) window.setTimeout(() => { void mount(); }, 0);
+                window.setTimeout(() => { void mount(); }, 0);
             }
         });
 
