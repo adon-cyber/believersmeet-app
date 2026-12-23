@@ -208,6 +208,8 @@ test('global AI assistant is mounted only for active workspace users and not pub
     assert.ok(globalAssistant.includes("classList.contains('bm-public-donor-mode')"));
     assert.ok(globalAssistant.includes('aria-haspopup="dialog"'));
     assert.ok(globalAssistant.includes('currentPageContext'));
+    assert.ok(globalAssistant.includes('window.sessionStorage.setItem'));
+    assert.ok(globalAssistant.includes('readSavedHistory'));
     assert.ok(globalAssistant.includes("fetch('/api/believersmeet-ai'"));
     assert.ok(styles.includes('.bm-ai-global-launcher'));
     assert.ok(styles.includes('.bm-ai-global-panel'));

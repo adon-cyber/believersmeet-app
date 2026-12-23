@@ -7,6 +7,7 @@
     const ROOT_ID = 'bm-ai-global-assistant';
     const KNOWLEDGE_SCRIPT_ID = 'bm-ai-global-knowledge';
     const MAX_HISTORY = 8;
+    const STORAGE_KEY = 'bmAiGlobalConversationV1';
     const SAFE_ROUTES = new Set(['events.html','groups.html','sermons.html','programmes.html','volunteer.html','accounting.html','feed.html']);
 
     function getClient() { return window.sbClient || window.supabaseClient || null; }
@@ -121,6 +122,26 @@
         return ranked[0].entry;
     }
 
+    function readSavedHistory() {
+        try {
+            const saved = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '[]');
+            if (!Array.isArray(saved)) return [];
+            return saved.slice(-MAX_HISTORY)
+                .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
+                .map(item => ({ role: item.role, content: item.content.slice(0, 1200) }));
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function saveHistory(history) {
+        try {
+            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-MAX_HISTORY)));
+        } catch (error) {
+            // Storage can be disabled by browser privacy settings; the assistant still works in memory.
+        }
+    }
+
     function mount() {
         if (document.documentElement.classList.contains('bm-public-donor-mode')) return;
         if (document.getElementById(ROOT_ID)) return;
@@ -137,7 +158,7 @@
                 '<div class="bm-ai-global-thread" id="bm-ai-global-thread" role="log" aria-live="polite" aria-relevant="additions"><div class="bm-ai-global-welcome"><strong>How can I help?</strong><p>Ask about a feature, find information your account can access, or get step-by-step guidance. I stay with you while you move around the workspace.</p></div></div>' +
                 '<div class="bm-ai-global-status" id="bm-ai-global-status" role="status" aria-live="polite">Search is limited by your existing app permissions.</div>' +
                 '<form class="bm-ai-global-form" id="bm-ai-global-form" autocomplete="off"><label class="sr-only" for="bm-ai-global-question">Ask BelieversMeet AI</label><input id="bm-ai-global-question" name="question" type="text" maxlength="1600" placeholder="Ask or search BelieversMeet..." required><button type="submit" id="bm-ai-global-send" aria-label="Send question"><i class="fas fa-arrow-up" aria-hidden="true"></i></button></form>' +
-                '<p class="bm-ai-global-privacy">Only approved search fields are used. Sensitive records remain protected by their existing permissions.</p>' +
+                '<p class="bm-ai-global-privacy">Only approved search fields are used. Short conversation turns stay in this browser tab session for continuity; they are not saved to your account.</p>' +
             '</section>';
         document.body.appendChild(root);
 
@@ -151,7 +172,8 @@
         const status = root.querySelector('#bm-ai-global-status');
         const pageLabel = root.querySelector('#bm-ai-global-page-context');
         const page = currentPageContext();
-        const history = [];
+        const history = readSavedHistory();
+        history.forEach(item => appendMessage(thread, item.role, item.content));
         pageLabel.textContent = 'Current page: ' + page.title;
 
         function setOpen(open) {
@@ -214,6 +236,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+                saveHistory(history);
                 if (payload.remaining !== undefined) {
                     status.textContent = 'Answer ready. ' + payload.remaining + ' AI question(s) remain today. Search respects your existing permissions.';
                 } else if (response.status !== 503) {
@@ -228,6 +251,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+                saveHistory(history);
             } finally {
                 send.disabled = false;
                 input.focus();

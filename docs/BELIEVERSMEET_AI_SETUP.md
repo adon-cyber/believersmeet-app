@@ -25,7 +25,7 @@ Set the secret for Preview first, test it on an exact-head Preview deployment, t
 - Search connectors use a request-scoped client carrying the signed-in user's JWT. PostgreSQL RLS and existing permission-checking RPCs remain authoritative; the model never receives a database or service-role credential.
 - Search currently covers visible events, groups, sermons, programmes, active volunteer opportunities, and Accounting account/journal names or references. Only limited titles/categories/dates from non-sensitive modules may be passed to the provider. Accounting result titles are returned to the browser only and are not added to provider context.
 - Private messages, visitor contact records, giving/donation details, attendance identities and Pastoral Care records are deliberately excluded until their dedicated privacy and permission connectors have been reviewed and tested.
-- The app does not persist AI conversation history in its own database; the visible conversation stays in the current browser session.
+- The app does not persist AI conversation history in its own database. The floating assistant keeps up to eight recent turns in browser session storage so the conversation can continue between workspace pages in the same tab session; the user should not enter passwords, payment credentials or sensitive pastoral/welfare details.
 - The service rejects common credential patterns and warns users not to enter API keys, passwords, OTPs, bank/card information or sensitive personal data.
 - The reviewed local Help search remains available if the provider key is absent or the API is unavailable. Approved record-search results can still be shown in the in-app assistant.
 
