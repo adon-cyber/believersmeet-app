@@ -24,7 +24,6 @@ BEGIN
         RAISE EXCEPTION 'Accounting workflow recovery preflight failed: support tables or native journal/FX workflow functions are missing.';
     END IF;
     IF pg_catalog.to_regprocedure('public.accounting_create_reconciliation_account(uuid,text,text,text,text)') IS NOT NULL
-       OR pg_catalog.to_regprocedure('public.accounting_event_ticket_try_recognize_order(uuid)') IS NOT NULL
        OR pg_catalog.to_regprocedure('public.accounting_update_reporting_currency(uuid,text)') IS NOT NULL THEN
         RAISE EXCEPTION 'Accounting workflow recovery preflight failed: one or more recovered workflows are already installed; inspect migration history.';
     END IF;
