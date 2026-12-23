@@ -307,7 +307,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                if (response.status === 503 || payload.aiConfigured === false) {
+                saveHistory(history, historyKey);
                 if (response.status === 503 || payload.aiConfigured === false) {
                     status.textContent = 'Search complete. ' + (payload.remaining ?? 'Your') + ' assistant request(s) remain today. Generated AI answers still need Preview setup.';
                 } else if (payload.remaining !== undefined) {
@@ -324,7 +324,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-            } finally {
+                saveHistory(history, historyKey);
             } finally {
                 send.disabled = false;
                 input.focus();
