@@ -74,6 +74,7 @@ test('native FX migration extends rather than recreates earlier currency and exc
 
 test('native FX migration reuses the event-ticket source_type constraint instead of dropping its old name', () => {
     assert.doesNotMatch(native, /DROP CONSTRAINT accounting_journals_source_type_chk/);
+    assert.doesNotMatch(native, /ADD CONSTRAINT "accounting_journals_event_ticket_source_type_chk"/);
     assert.match(native, /accounting_journals_event_ticket_source_type_chk/);
     assert.match(native, /journal_source_type_preflight/);
     for (const sourceType of [
