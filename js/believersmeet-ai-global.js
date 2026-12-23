@@ -228,9 +228,11 @@
         // Remove this user's transcript immediately on sign-out or account switch.
         client.auth.onAuthStateChange((event, session) => {
             const nextUserId = session?.user?.id || '';
-            if (event === 'SIGNED_OUT' || (nextUserId && nextUserId !== user.id)) {
+            const accountChanged = Boolean(nextUserId && nextUserId !== user.id);
+            if (event === 'SIGNED_OUT' || accountChanged) {
                 clearSavedHistory(historyKey);
                 root.remove();
+                if (accountChanged) void mount();
             }
         });
 
