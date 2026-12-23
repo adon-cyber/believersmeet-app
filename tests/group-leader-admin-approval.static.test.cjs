@@ -28,7 +28,7 @@ test('Group Admin sees only the pending-request controls for groups assigned to 
     assert.ok(page.includes("const rejectAction = 'reviewGroupRequest(&quot;'"));
     assert.ok(page.includes("onclick=\"' + approveAction + '\""));
     assert.match(page, /!canManageChurchGroups && !groupAdminGroupIds\.has\(groupId\)/);
-    assert.match(page, /canViewRoster = canEnterGroup \|\| isGroupAdmin/);
+    assert.match(page, /const canViewRoster = joinedGroupIds\.has\(group\.id\) \|\| canManageChurchGroups \|\| isGroupAdmin/);
 });
 
 test('Community group cards render before membership, roster and Group Admin detail requests finish', () => {

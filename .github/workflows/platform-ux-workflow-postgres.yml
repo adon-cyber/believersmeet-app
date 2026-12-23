@@ -1,0 +1,89 @@
+name: Platform UX workflow PostgreSQL 17 contract
+
+on:
+  pull_request:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+    paths:
+      - "supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql"
+      - "tests/platform-ux-workflow.*"
+      - "api/believersmeet-ai.js"
+      - "lib/believersmeet-ai-guidance.js"
+      - "js/believersmeet-ai.js"
+      - "js/theme.js"
+      - "js/seasonal-ambiance.js"
+      - "js/voice-message-recorder.js"
+      - "js/workspace-nav.js"
+      - "js/visitors.js"
+      - "chat.html"
+      - "group-chat.html"
+      - "groups.html"
+      - "church-dashboard.html"
+      - "volunteer.html"
+      - "feed.html"
+      - "programmes.html"
+      - "accounting.html"
+      - "css/theme-mode.css"
+      - "css/seasonal-ambiance.css"
+      - "css/accounting-visibility-vibrant.css"
+      - "css/chat-messaging.css"
+      - "css/voice-messages.css"
+      - "vercel.json"
+      - ".github/workflows/platform-ux-workflow-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  platform-ux-workflow:
+    if: github.event.pull_request.head.ref == 'work/platform-ux-workflow-upgrade-20261222' || github.event.pull_request.head.ref == 'work/platform-improvements-integration-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check api/believersmeet-ai.js
+          node --check lib/believersmeet-ai-guidance.js
+          node --check js/believersmeet-ai.js
+          node --check js/theme.js
+          node --check js/seasonal-ambiance.js
+          node --check js/voice-message-recorder.js
+          node --check js/workspace-nav.js
+          node --check js/visitors.js
+
+      - name: Run static UI, security and documentation contracts
+        run: node --test tests/platform-ux-workflow.static.test.cjs
+
+      - name: Apply isolated PostgreSQL 17 fixture, migration and runtime contracts
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/platform-ux-workflow.setup.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/platform-ux-workflow.runtime.sql
+            '

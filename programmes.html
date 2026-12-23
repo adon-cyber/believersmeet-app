@@ -144,17 +144,24 @@
 
         list.innerHTML = programmes.map(p => {
             const hasRsvp = ownRsvpIds.has(p.id);
-            const eventDate = p.programme_date
-                ? new Date(p.programme_date)
+            const parsedEventDate = p.programme_date ? new Date(p.programme_date) : null;
+            const eventDate = parsedEventDate && Number.isFinite(parsedEventDate.getTime())
+                ? parsedEventDate
                 : null;
 
             const monthStr = eventDate
                 ? eventDate.toLocaleString('default', { month: 'short' }).toUpperCase()
-                : 'TBD';
+                : '';
 
             const dayStr = eventDate
                 ? eventDate.getDate()
-                : '--';
+                : '';
+
+            const dateBadgeMarkup = eventDate
+                ? '<div class="absolute top-3 left-3 rounded-xl bg-white/95 px-3 py-1 text-center shadow backdrop-blur">' +
+                    '<span class="block text-xs font-bold text-blue-700 uppercase">' + monthStr + '</span>' +
+                    '<span class="block text-lg font-extrabold text-blue-950">' + dayStr + '</span></div>'
+                : '';
 
             const dateLabel = eventDate
                 ? eventDate.toLocaleString()
@@ -183,10 +190,7 @@
                     <div>
                         <div class="relative h-48 bg-gray-100 overflow-hidden">
                             <img src="${fallbackImage}" alt="${escapeHtml(p.title)}" class="w-full h-full object-cover">
-                            <div class="absolute top-3 left-3 bg-white bg-opacity-90 backdrop-blur rounded-xl px-3 py-1 text-center shadow">
-                                <span class="block text-xs font-bold text-blue-600 uppercase">${monthStr}</span>
-                                <span class="block text-lg font-extrabold text-gray-900">${dayStr}</span>
-                            </div>
+${dateBadgeMarkup}
                         </div>
                         <div class="p-5 space-y-3">
                             <h3 class="text-lg font-bold text-gray-900 line-clamp-1">${escapeHtml(p.title)}</h3>

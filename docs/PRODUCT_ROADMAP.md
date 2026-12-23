@@ -546,3 +546,55 @@ A feature is **released to Production** only after the controlled release proces
 - The checkout API now receives the church name and country from the server-side privileged claim RPC instead of performing a direct service-role read against the restricted church table. This addresses the observed pre-provider error `The church billing identity could not be loaded`. The related failed, non-submitted payment/attempt records are preserved; the migration candidate voids only the specific premature invoice when no Pesapal order or completed payment exists.
 - New migration candidate: `20261220160000_subscription_invoice_automation_and_super_admin_receipts.sql`. Added static contract tests and a PostgreSQL 17 runtime fixture to the subscription workflow CI.
 - **Release gates:** current-head CI must pass the complete static and PostgreSQL 17 contracts; review the SQL against the live Staging trigger/grant baseline; obtain explicit approval before applying the forward-only migration to Staging; then perform Church Admin expired-login, invoice issuance, branded Pesapal Sandbox checkout and Super Admin notification acceptance on a fresh exact-SHA Preview. No Staging migration was applied, no Pesapal charge was submitted and Production remains untouched.
+
+
+### Private Pesapal merchant verification communication centre — 22 December 2026
+
+**Branch:** `work/merchant-verification-comms-20261222` (Draft implementation; not applied to shared Staging)
+
+- Add one private conversation per church and ticket currency between the allowlisted BelieversMeet Super Admin and active Church Admins of that approved church.
+- Super Admin creates the request from Event Pesapal Currency Capabilities. The Church Admin receives an in-app notification, opens the private thread in Church Dashboard, replies and may attach up to five PDF/JPEG/PNG/WebP evidence files (10 MB each).
+- Keep messages, evidence metadata, per-user read markers and before/after review audit records in private database tables. Store evidence bytes in a private Storage bucket; only thread participants can read and only an uploader can remove an unattached upload.
+- Review states: awaiting Church Admin, awaiting Super Admin, under review, evidence accepted, changes requested, rejected and closed. Active duplicate requests for the same church/currency are prevented.
+- Evidence acceptance records the written Pesapal confirmation reference and review decision only. It never changes `private.church_pesapal_currency_capabilities`; checkout remains blocked until the separate audited Super Admin currency-capability action is completed.
+- **Release gates:** disposable PostgreSQL 17 runtime tests, JS syntax/static contracts, exact-commit Preview deployment and browser acceptance under both a Super Admin and the correct Church Admin, including cross-church isolation, file upload/read authorization, notifications, read status and evidence acceptance without checkout enablement. Keep as Draft until exact Staging migration approval. Production is excluded.
+
+
+### Platform UX and workflow upgrade — 22 December 2026
+
+**Branch:** \`work/platform-ux-workflow-upgrade-20261222\` (Draft; Staging rollout not yet approved)
+
+- Activate BelieversMeet AI as an authenticated, server-side Responses API assistant for product navigation and feature guidance. The app sends the question and limited recent conversation turns only; no private church/member records are attached. Use a server-side API key, response storage disabled, and a daily per-user quota. Configure the provider key in Vercel only after the Preview deployment is available and reviewed.
+- Restore shared Light / Dark / System theme selection in the workspace shell, persisted as a user preference.
+- Restrict Church Dashboard navigation and direct page access to active Church Admin accounts; keep BelieversMeet Super Admin in the separate platform workspace; Super Admin accounts do not enter the Church Leadership Dashboard.
+- Add listen-before-send voice previews for Direct and Group Chat; edit own plain-text general messages after delivery with a server-authorized RPC. Voice/file payloads and Finance inquiries remain immutable.
+- Allow appointed Group Leaders to participate in their group's chat without granting group editing or membership administration.
+- Archive expired volunteer slots and reject new signup at the UI and database layer.
+- Allow Church Admin assignment of an active same-church Pastor, Deacon or Usher to create assignment-scoped visitor-worker verification; do not change global \`profiles.is_verified\`.
+- Remove Prayer Request from the Feed post composer and retain the dedicated Prayer Wall as the submission point.
+- Hide programme date badges when no valid date exists; show “Date to be announced” in the programme details.
+- Add subtle calendar-aware seasonal workspace ambience for Christmas, New Year, Easter, Lent and Pentecost, respecting reduced-motion settings.
+- Improve Accounting field, label, table and form visibility using an explicit blue/white palette and high-contrast dark-mode surfaces rather than gray panels.
+- **Release gates:** run JavaScript syntax/static checks, disposable PostgreSQL 17 migration/runtime tests, AI endpoint contract tests, exact-head Preview deployment and role-specific browser acceptance. Keep the PR Draft until explicit Staging approval; Production is excluded.
+
+
+### Role access and ministry operations hardening — 22 December 2026
+
+**Branch:** `work/role-access-ministry-operations-20261222` (Draft implementation; migration not applied to shared Staging)
+
+- Restrict the Church Leadership Dashboard to active, unblocked Church Admin accounts (including the legacy `admin` alias). Finance roles continue through Accounting permissions; platform Super Admin remains in the separate platform administration workspace.
+- Allow an appointed group creator, group leader or group administrator to enter and participate in their own church's group chat, including message read/write, voice-message storage and attachment access. Cross-church access remains denied; ordinary membership rules are unchanged.
+- Allow a Church Admin to assign consented visitor follow-up to active, unblocked Pastors, Deacons and Ushers in the same church without changing their account-wide `profiles.is_verified` flag. Access remains restricted to visitor records currently assigned to that worker.
+- Automatically archive dated volunteer slots after their event date passes in Africa/Kampala local time. A trigger, daily cron job (where pg_cron is available), public roster policies, signup policy and summary RPC all enforce the expiry; managers may retain the archived roster for history.
+- **Release gates:** disposable PostgreSQL 17 runtime tests for role isolation, group chat/voice access, visitor assignment boundaries and expired signup rejection; static navigation/UI/AI Help checks; exact-head Preview and browser acceptance under Church Admin, group leader, Finance, Pastor, Deacon, Usher and ordinary member accounts. Apply to Staging only after explicit migration approval; Production remains excluded.
+
+
+### Consolidated platform and ministry integration — 22 December 2026
+
+**Integration branch:** `work/platform-improvements-integration-20261222` (candidate only; no shared database rollout)
+
+- Combines the AI, appearance, chat and UX work from PR #84 with the role/ministry security work from PR #85, retaining the merchant verification foundation from PR #83.
+- Keeps the forward-only migration order: role/ministry authorization (14:00), platform UX workflow (15:00), then integration consistency hardening (16:00).
+- Uses one canonical group-chat authorization decision for message, roster, voice and attachment access; keeps archived volunteer slots unavailable for new signups.
+- PRs #84 and #85 remain open and unchanged as source workstreams. Their candidate migrations have not been applied to Staging or Production.
+- Release gates: exact-head static and PostgreSQL 17 workflows, sequential-migration runtime acceptance, fresh Vercel Preview, role-by-role browser acceptance and separate explicit Staging approval. Production remains excluded.

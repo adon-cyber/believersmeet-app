@@ -1,0 +1,96 @@
+/* Shared BelieversMeet light/dark mode. Scoped to the page shell and common utility surfaces. */
+:root {
+    color-scheme: light;
+    --bm-theme-page: #f5f9ff;
+    --bm-theme-surface: #ffffff;
+    --bm-theme-surface-soft: #eff6ff;
+    --bm-theme-ink: #102a4c;
+    --bm-theme-muted: #46617f;
+    --bm-theme-border: #cbdcf0;
+    --bm-theme-link: #1d4ed8;
+}
+html[data-bm-theme="dark"] { color-scheme: dark; }
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) {
+    color: #e5efff !important;
+    background-color: #07182f !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(.bg-white, .bg-light, .bg-gray-50, .bg-gray-100, .bg-slate-50, .bg-slate-100, .bg-blue-50, .bg-indigo-50) {
+    color: #e4efff !important;
+    background-color: #102844 !important;
+    border-color: #294b73 !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(.text-gray-900, .text-gray-800, .text-gray-700, .text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-blue-950, .text-indigo-950) {
+    color: #e5efff !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(.text-gray-600, .text-gray-500, .text-gray-400, .text-slate-600, .text-slate-500, .text-slate-400) {
+    color: #b5c9e4 !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100, .border-slate-200, .border-slate-300) {
+    border-color: #294b73 !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(input, select, textarea, .bm-form-control) {
+    color: #e5efff !important;
+    background-color: #0b203c !important;
+    border-color: #365d8b !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(input, select, textarea)::placeholder {
+    color: #9fb6d4 !important;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) :is(.bm-card, .card, .modal-content) {
+    color: #e5efff;
+    background-color: #102844;
+    border-color: #294b73;
+}
+html[data-bm-theme="dark"] body:not(.bm-accounting-page) a:not(.bm-btn-primary):not(.bm-btn-secondary) {
+    color: #93c5fd;
+}
+#bm-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.55rem;
+    height: 2.55rem;
+    flex: 0 0 auto;
+    border: 1px solid #bfd2eb;
+    border-radius: .85rem;
+    color: #173b68;
+    background: #eff6ff;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+#bm-theme-toggle:hover { background: #dbeafe; border-color: #93c5fd; }
+html[data-bm-theme="dark"] #bm-theme-toggle {
+    color: #fef3c7;
+    background: #17365b;
+    border-color: #426a98;
+}
+html[data-bm-theme="dark"] #bm-theme-toggle:hover { background: #214a78; }
+#bm-theme-toggle:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+    #bm-theme-toggle { transition: none; }
+}
+
+/* Accounting retains its own deliberate white/blue visual system in both modes. */
+html[data-bm-theme="dark"] body.bm-accounting-page {
+    color-scheme: dark;
+    color: #e8f2ff !important;
+    background: #071a35 !important;
+}
+html[data-bm-theme="dark"] body.bm-accounting-page main .bm-card {
+    background: #102b4c !important;
+    color: #e8f2ff !important;
+    border-color: #315c8d !important;
+}
+html[data-bm-theme="dark"] body.bm-accounting-page main .bm-card :is(h1,h2,h3,h4,h5,h6,label,p,span,small,td,th,li) {
+    color: #e8f2ff;
+}
+html[data-bm-theme="dark"] body.bm-accounting-page main .bm-card :is(input,select,textarea) {
+    color: #f2f7ff !important;
+    background: #0a2341 !important;
+    border-color: #4778ad !important;
+}
+html[data-bm-theme="dark"] body.bm-accounting-page main .bm-card :is(input,select,textarea)::placeholder {
+    color: #a9c4e2 !important;
+}

@@ -34,6 +34,10 @@ class HelpTestElement {
 
     focus() {}
 
+    querySelector() { return null; }
+
+    remove() { this.removed = true; }
+
     set textContent(value) {
         this._textContent = String(value ?? '');
         this.children = [];
@@ -44,7 +48,7 @@ class HelpTestElement {
     }
 }
 
-function runHelpQuestion(question) {
+async function runHelpQuestion(question) {
     const elements = new Map([
         ['bm-ai-question-form', new HelpTestElement()],
         ['bm-ai-question', new HelpTestElement()],
@@ -53,7 +57,7 @@ function runHelpQuestion(question) {
         ['bm-ai-suggestions', new HelpTestElement()]
     ]);
     const context = {
-        window: {},
+        window: { sbClient: { auth: { getSession: async () => ({ data: { session: null }, error: null }) } } },
         document: {
             getElementById: id => elements.get(id) || null,
             createElement: () => new HelpTestElement()
@@ -66,6 +70,7 @@ function runHelpQuestion(question) {
     const input = elements.get('bm-ai-question');
     input.value = question;
     elements.get('bm-ai-question-form').listeners.submit({ preventDefault() {} });
+    await new Promise(resolve => setTimeout(resolve, 0));
 
     return {
         answer: elements.get('bm-ai-answer').textContent,
@@ -99,7 +104,8 @@ test('all help destinations are known local product routes', () => {
         'register-church.html', 'church-status.html', 'giving.html', 'giving-history.html',
         'events.html', 'attendance.html', 'groups.html', 'chat.html', 'profile.html',
         'sermons.html', 'volunteer.html', 'accounting.html', 'admin.html',
-        'privacy-notice.html', 'subscriptions.html'
+        'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html',
+        'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html'
     ]);
 
     for (const entry of entries) {
@@ -141,14 +147,19 @@ test('pending donation guidance warns users not to submit duplicate payment', ()
     assert.match(entry.answer, /not yet been confirmed/i);
 });
 
-test('Help Preview is not connected to a model provider or private application records', () => {
+test('BelieversMeet AI uses an authenticated same-origin API without exposing provider secrets', () => {
     const html = read('believersmeet-ai.html');
-    const search = read('js/believersmeet-ai.js');
+    const client = read('js/believersmeet-ai.js');
+    const api = read('api/believersmeet-ai.js');
 
-    assert.match(html, /Generative AI is not connected yet/i);
-    assert.match(html, /does not read your private church records/i);
+    assert.match(html, /configured AI provider/i);
+    assert.match(html, /cannot read or change your private records/i);
     assert.match(html, /Do not enter passwords/i);
-    assert.doesNotMatch(search, /\bfetch\s*\(|XMLHttpRequest|WebSocket|OPENAI_API_KEY|ANTHROPIC_API_KEY|SUPABASE_SERVICE_ROLE/i);
+    assert.ok(client.includes("fetch('/api/believersmeet-ai'"));
+    assert.match(api, /process\.env\.OPENAI_API_KEY/);
+    assert.match(api, /consume_believersmeet_ai_quota/);
+    assert.match(api, /store:\s*false/);
+    assert.doesNotMatch(client, /OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|api\.openai\.com/i);
 });
 
 test('Help Preview is reachable from the shared authenticated workspace navigation', () => {
@@ -159,27 +170,27 @@ test('Help Preview is reachable from the shared authenticated workspace navigati
     assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
 });
 
-test('weak generic wording does not trigger an unrelated help answer', () => {
-    const result = runHelpQuestion('help');
+test('weak generic wording does not trigger an unrelated help answer', async () => {
+    const result = await runHelpQuestion('help');
     assert.match(result.answer, /I do not have a verified answer/i);
     assert.match(result.status, /No sufficiently strong verified help match/i);
 });
 
-test('broad church wording asks the user to choose a topic instead of guessing', () => {
-    const result = runHelpQuestion('church');
+test('broad church wording asks the user to choose a topic instead of guessing', async () => {
+    const result = await runHelpQuestion('church');
     assert.match(result.answer, /Which part of BelieversMeet do you need help with/i);
     assert.match(result.status, /Several topics are a close match/i);
 });
 
-test('a clear exact question returns its matching reviewed answer', () => {
-    const result = runHelpQuestion('How do I find a church?');
+test('a clear exact question returns its matching reviewed answer', async () => {
+    const result = await runHelpQuestion('How do I find a church?');
     assert.match(result.answer, /Find a church and plan a visit/);
     assert.match(result.answer, /Open the Public Church directory/i);
     assert.doesNotMatch(result.answer, /Which part of BelieversMeet do you need help with/i);
 });
 
-test('a distinctive feature keyword returns the corresponding guidance', () => {
-    const result = runHelpQuestion('accounting');
+test('a distinctive feature keyword returns the corresponding guidance', async () => {
+    const result = await runHelpQuestion('accounting');
     assert.match(result.answer, /Open Accounting and Budgets/);
     assert.match(result.answer, /financial permissions/i);
 });

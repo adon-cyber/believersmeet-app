@@ -55,6 +55,7 @@ test('Visitor assignment screen explains why an empty eligible-worker list canno
     const js = read('js/visitors.js');
     assert.match(page, /20261218-worker-verification-v1/);
     assert.match(js, /No eligible follow-up workers are available/);
-    assert.match(js, /Super Admin must verify an active, email-confirmed member/);
+    assert.match(js, /Pastors, Deacons and Ushers can be assigned directly by the Church Admin/);
+    assert.match(js, /Other roles must complete normal profile verification/);
     assert.match(js, /Assign follow-up/);
 });

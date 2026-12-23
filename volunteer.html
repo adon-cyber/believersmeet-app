@@ -96,6 +96,17 @@
         let allSlots = [];
         let currentRoleFilter = 'all';
 
+        function getKampalaDateKey() {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Africa/Kampala',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+            const part = type => parts.find(item => item.type === type)?.value || '';
+            return part('year') + '-' + part('month') + '-' + part('day');
+        }
+
         async function initPage() {
             let attempts = 0;
             while (!window.sbClient && attempts < 15) {
@@ -128,9 +139,16 @@
                 
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
-                    .select('id, title, description, event_date, church_id, max_capacity, is_active');
+                    .select('id, title, description, event_date, church_id, max_capacity, is_active, is_archived, archived_at');
 
                 if (rosterError) throw rosterError;
+
+                const todayInKampala = getKampalaDateKey();
+                slots = (slots || []).filter(slot =>
+                    slot.is_active === true
+                    && slot.is_archived !== true
+                    && (!slot.event_date || slot.event_date >= todayInKampala)
+                );
 
                 const slotIds = (slots || []).map(slot => slot.id).filter(Boolean);
                 let summaryMap = {};
@@ -159,7 +177,7 @@
 
                 console.log('Volunteer slots and private signup summaries loaded:', slots);
                 if (!slots || slots.length === 0) {
-                    container.innerHTML = '<div class="col-span-full bg-slate-800 border border-red-500/50 p-6 rounded-2xl text-center text-red-300">The database query worked, but exactly 0 slots were returned. The table is empty or data is not saving.</div>';
+                    container.innerHTML = '<div class="col-span-full rounded-2xl border border-blue-200 bg-blue-50 p-6 text-center text-blue-900"><p class="font-bold">No upcoming volunteer slots</p><p class="mt-1 text-sm">Past slots are archived automatically and cannot accept new signups. Check back when your church publishes its next roster.</p></div>';
                     return;
                 }
 
@@ -255,9 +273,10 @@
             }
 
             container.innerHTML = filtered.map(slot => {
-                const dateObj = new Date(slot.event_date);
-                const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dateObj = slot.event_date ? new Date(slot.event_date + 'T12:00:00') : null;
+                const dateStr = dateObj
+                    ? dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+                    : 'Date to be announced';
 
                 const roleName = slot.role || 'Usher';
                 const totalNeeded = slot.max_capacity || slot.spots || slot.total_spots || 5;
@@ -323,8 +342,7 @@
 
                             <div class="text-xs font-medium text-blue-400 flex items-center gap-2 pt-1">
                                 <span><i class="far fa-calendar-alt"></i> ${escapeHTML(dateStr)}</span>
-                                <span>•</span>
-                                <span><i class="far fa-clock"></i> ${escapeHTML(timeStr)}</span>
+
                             </div>
                         </div>
                         ${buttonHtml}
@@ -401,11 +419,20 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 // 1. Check capacity & prevent overbooking before inserting
                 const { data: targetSlot, error: slotErr } = await db
                 .from('church_volunteer_roster')
-.select('id, title, max_capacity, is_active')
+.select('id, title, max_capacity, is_active, is_archived, event_date')
 .eq('id', slotId)
 .single();
                 if (slotErr || !targetSlot) {
                     alert('Could not find the selected volunteer slot.');
+                    return;
+                }
+                if (
+                    targetSlot.is_active !== true
+                    || targetSlot.is_archived === true
+                    || (targetSlot.event_date && targetSlot.event_date < getKampalaDateKey())
+                ) {
+                    alert('This volunteer slot has passed or been archived. Please choose an upcoming slot.');
+                    await loadVolunteerSlots();
                     return;
                 }
 

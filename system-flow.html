@@ -107,8 +107,16 @@
                     <article class="flow-card rounded-2xl p-6">
                         <div class="flow-number flex h-11 w-11 items-center justify-center rounded-xl text-lg font-black text-white">4</div>
                         <h3 class="mt-5 text-xl font-bold text-white">Connect and serve</h3>
-                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Message other members, share voice messages and attachments, join invited video calls, request pastoral support and take part in available ministry and volunteer opportunities.</p>
+                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Message other members, preview voice recordings before sending, edit your own plain-text messages after delivery, join invited video calls, request pastoral support and take part in available ministry and volunteer opportunities. Appointed Group Leaders can participate in their group's chat without receiving Group Admin controls.</p>
                     </article>
+<article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Church Admin and ministry roles</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">The Church Leadership Dashboard is reserved for active Church Admin accounts. Finance roles use the Accounting workspace. An appointed group leader can enter the chat for that specific group, but not another church's group.</p>
+                </article>
+<article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Visitor follow-up and volunteer slots</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">A Church Admin can assign a consented visitor to an active Pastor, Deacon or Usher in the same church. The assignment grants access only to that visitor's follow-up record and does not change account-wide verification. Past volunteer slots are archived using Kampala local time and cannot accept new signups.</p>
+                </article>
                 </div>
             </div>
         </section>
@@ -146,6 +154,36 @@
             </div>
         </section>
 
+        <section id="event-tickets-and-currency" class="border-y border-slate-800 bg-slate-950 py-14">
+            <div class="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-widest text-blue-400">Events and admission</p>
+                    <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">Price each event in the currency your attendees use</h2>
+                    <p class="mt-5 leading-relaxed text-slate-300">Event ticket currency is chosen per event from the currencies enabled in the church's Accounting settings. It is independent of the currency used for the church's BelieversMeet subscription. Each published event and ticket order keeps its saved price and currency.</p>
+                    <p class="mt-4 leading-relaxed text-slate-400">When the ticket currency differs from the church's functional Accounting currency, checkout requires the church's approved exchange rate, active ticket-accounting mapping and an open accounting period. The accounting entries use the church's functional currency while the attendee pays the event's saved ticket currency.</p>
+                    <a href="events.html" class="mt-6 inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">Open Events</a>
+                </div>
+                <div class="grid gap-4">
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Church-owned Pesapal merchant</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Online ticket checkout is available only after a Super Admin records written confirmation that the receiving church's own Pesapal merchant accepts the selected currency. A currency in the ISO catalogue or Accounting settings is not automatic proof of provider support.</p>
+                    </article>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Manual and offline payments</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Where online checkout is not verified, the church may use the available recorded manual/offline ticket-payment workflow. The order's amount and currency remain fixed, and admission is issued only after the required independent Finance approval or verified Pesapal payment.</p>
+                    </article>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">No duplicate charges</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Pending, failed or unverified payment attempts do not prove admission. Check the existing order's payment status and do not pay again while the same attempt is processing or under review.</p>
+                    </article>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Private merchant verification conversation</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">When written Pesapal confirmation is needed, BelieversMeet opens a private conversation with the Church Admin. The Church Admin can reply and attach the permitted PDF or image evidence; the Super Admin records review notes and a decision. Never send merchant credentials. Accepting evidence does not enable checkout; the separate audited merchant-currency control is still required.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
         <section id="church-journey" class="border-y border-slate-800 bg-slate-900/55 py-14">
             <div class="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
                 <div>
@@ -163,6 +201,18 @@
                     <div class="flow-card rounded-2xl p-5"><div class="text-2xl" aria-hidden="true">📣</div><h3 class="mt-3 font-bold text-white">Church content</h3><p class="mt-2 text-sm text-slate-400">Publish available programmes, events, sermons, gallery items and announcements.</p></div>
                     <div class="flow-card rounded-2xl p-5"><div class="text-2xl" aria-hidden="true">👥</div><h3 class="mt-3 font-bold text-white">People and ministry</h3><p class="mt-2 text-sm text-slate-400">Use authorised tools for member connections, service and small-group attendance, groups, counselling and ministry coordination. Member QR check-in is separate from event ticket admission.</p><a href="attendance.html" class="mt-3 inline-flex text-sm font-bold text-blue-300 hover:text-white">Open Attendance &amp; Check-In <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a><a href="visitors.html" class="mt-3 inline-flex text-sm font-bold text-blue-300 hover:text-white">Open Visitors &amp; Follow-Up <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a></div>
                     <div class="flow-card rounded-2xl p-5"><div class="text-2xl" aria-hidden="true">📊</div><h3 class="mt-3 font-bold text-white">Administration and finance</h3><p class="mt-2 text-sm text-slate-400">Church Admin, finance and accounting roles see the screens and actions assigned to their permissions.</p></div>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Chat and group permissions</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Listen to a voice recording before sending it. Edit your own plain-text general messages after delivery. Appointed Group Leaders can enter their group's chat, while group editing and membership approvals stay with their authorised managers.</p>
+                    </article>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Volunteer dates and archive</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Volunteer slots remain open through their scheduled calendar date. When that date passes, the slot is archived and new signups are closed.</p>
+                    </article>
+                    <article class="flow-card rounded-2xl p-5">
+                        <h3 class="font-bold text-white">Seasonal workspace and appearance</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">Choose Light or Dark mode from the shared workspace header. During Christmas, Easter and other calendar seasons, a subtle seasonal banner adds atmosphere without changing church data or permissions.</p>
+                    </article>
                 </div>
             </div>
         </section>
@@ -198,7 +248,7 @@
                         <div class="text-3xl" aria-hidden="true">🤝</div>
                         <h3 class="mt-4 text-xl font-bold text-white">Visitors &amp; Follow-Up</h3>
                         <p class="mt-2 text-sm leading-relaxed text-slate-400">The visitor register is different from an anonymous Attendance headcount. A person is added to the identifiable visitor follow-up process only after explicitly requesting contact and giving consent. Public welcome requests use the church's approved consent statement.</p>
-                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Authorised Church Admins can assign follow-up. Workers see only the visitors assigned to them and record contact attempts or return visits. Linking a visitor to an existing member requires a verified, eligible same-church member; it does not create a duplicate member account. Retention controls anonymise expired visitor details according to the church-approved period.</p>
+                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Authorised Church Admins can assign follow-up. Workers see only the visitors assigned to them and record contact attempts or return visits. An active same-church Pastor, Deacon or Usher assigned by the Church Admin receives verification for that visitor assignment only; their global profile-verification status is not changed. Linking a visitor to an existing member requires a verified, eligible same-church member; it does not create a duplicate member account. Retention controls anonymise expired visitor details according to the church-approved period.</p>
                         <a href="visitors.html" class="mt-4 inline-flex text-sm font-bold text-blue-300 hover:text-white">Open Visitors &amp; Follow-Up <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a>
                     </article>
 
@@ -275,9 +325,9 @@
                     </article>
                     <article class="flow-card rounded-2xl p-6">
                         <div class="text-3xl" aria-hidden="true">💡</div>
-                        <h3 class="mt-4 text-xl font-bold text-white">BelieversMeet AI Help</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-slate-400"><strong class="text-white">Controlled Help Preview; not a general-purpose AI adviser.</strong> The initial Help Preview matches questions locally against reviewed BelieversMeet help content for navigation and feature-use guidance. It does not send questions to an external AI provider, inspect private church or member records, or perform account actions.</p>
-                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Do not enter passwords, one-time codes, private messages, pastoral or welfare details, children's information or confidential financial records. A model-backed service will not be enabled until its provider, data-processing terms, privacy disclosures and spending controls have been selected and approved.</p>
+                        <h3 class="mt-4 text-xl font-bold text-white">BelieversMeet AI</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400"><strong class="text-white">In-app navigation and workflow assistant.</strong> BelieversMeet AI answers product questions using reviewed guidance and a configured AI provider. It can explain how to find and use features, but cannot read private church/member records or perform account actions.</p>
+                        <p class="mt-3 text-sm leading-relaxed text-slate-400">Only the question and limited recent AI conversation turns are sent to the configured provider. The application does not store AI conversations in its own database. A daily fair-use limit applies. Never enter credentials, payment secrets or confidential pastoral, welfare or financial details.</p>
                     </article>
                 </div>
             </div>

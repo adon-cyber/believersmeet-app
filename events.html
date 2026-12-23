@@ -1071,7 +1071,7 @@
                     <select id="event-currency-code" required class="bm-select" disabled>
                         <option value="">Loading enabled currencies...</option>
                     </select>
-                    <p class="mt-1 text-xs text-gray-600">Only currencies enabled for your church are available. The functional currency is preselected when available.</p>
+                    <p class="mt-1 text-xs text-gray-600">Choose any currency enabled in your church Accounting settings. Ticket currency is independent of subscription billing. Online Pesapal checkout is available only after this church's own merchant has been verified for the selected currency; otherwise use the recorded manual/offline payment workflow where enabled.</p>
                 </div>
                 <div>
                     <label for="event-ticket-price" class="bm-form-label">Ticket Price</label>
@@ -1453,7 +1453,7 @@
             priceInput.min = step;
             if (help) {
                 help.textContent = currency
-                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Payment-provider currency support is configured separately.`
+                    ? `Enter a positive ${currency.currency_code} amount with no more than ${exponent} decimal place(s). Online Pesapal checkout requires a verified capability for this church's own merchant; use the manual/offline payment workflow where enabled if it is not verified.`
                     : 'Select an enabled currency before entering the paid-event price.';
             }
         } else {

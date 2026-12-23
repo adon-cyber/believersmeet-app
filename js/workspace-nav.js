@@ -66,9 +66,8 @@
             canManageChurchContent === true;
         // Preserve the roles already recognized by the shared legacy navigation.
         // These links are navigation only; destination pages/RPCs remain the access authority.
-        const canSeeAdmin = isPlatformAdmin || (active && [
-            'church_admin', 'admin', 'finance', 'super_admin', 'super-admin'
-        ].includes(role));
+        const canSeeChurchDashboard = active && ['church_admin', 'admin'].includes(role);
+        const canSeeAdmin = isPlatformAdmin || canSeeChurchDashboard;
         const canSeeAccounting = isPlatformAdmin || (active && (
             ['finance', 'church_admin', 'admin'].includes(role) || canAccessAccounting === true
         ));
@@ -78,7 +77,7 @@
                 label: 'Workspace', icon: 'fa-compass', open: true,
                 items: [
                     { href: 'feed.html', label: 'Launchpad', icon: 'fa-house' },
-                    ...(canSeeAdmin ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
+                    ...(canSeeChurchDashboard ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
                 ]
             },
             {
@@ -301,6 +300,39 @@
         document.body.appendChild(script);
     }
 
+    function ensureWorkspaceAppearance() {
+        const assets = [
+            {
+                marker: 'data-bm-theme-script',
+                src: 'js/theme.js?v=20261222-theme-v1',
+                globalName: 'BelieversMeetTheme'
+            },
+            {
+                marker: 'data-bm-seasonal-script',
+                src: 'js/seasonal-ambiance.js?v=20261222-seasons-v1',
+                globalName: 'BelieversMeetSeasonalAmbiance'
+            }
+        ];
+
+        assets.forEach(asset => {
+            if (window[asset.globalName]) {
+                window[asset.globalName].mount(root);
+                return;
+            }
+            let script = document.querySelector('script[' + asset.marker + ']');
+            if (!script) {
+                script = document.createElement('script');
+                script.src = asset.src;
+                script.async = true;
+                script.setAttribute(asset.marker, 'true');
+                script.addEventListener('load', () => window[asset.globalName]?.mount(root), { once: true });
+                document.head.appendChild(script);
+            } else {
+                script.addEventListener('load', () => window[asset.globalName]?.mount(root), { once: true });
+            }
+        });
+    }
+
     function render(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting = false) {
         const file = currentFile();
         const sections = buildSections(profile, isPlatformAdmin, canManageChurchContent, canAccessAccounting);
@@ -327,6 +359,10 @@
                 <div class="bm-workspace-topbar-actions flex items-center">
                     <!-- Existing notifications.js inserts its bell before this hidden anchor. -->
                     <button type="button" class="bm-workspace-notification-anchor" title="Log out" aria-label="Log out" tabindex="-1" hidden></button>
+                    <button type="button" id="bm-theme-toggle" data-bm-theme-toggle class="bm-workspace-icon-button" aria-label="Switch theme" title="Switch theme" aria-pressed="false">
+                        <i class="fas fa-moon" data-bm-theme-icon aria-hidden="true"></i>
+                        <span class="sr-only" data-bm-theme-label>Switch theme</span>
+                    </button>
                     <a href="profile.html" id="bm-workspace-profile-link" class="bm-workspace-avatar-link" aria-label="Open profile" title="${escapeHtml(displayName)}">
                         ${avatar ? `<img id="bm-workspace-user-avatar" src="${escapeHtml(avatar)}" alt="" referrerpolicy="no-referrer">` : `<span id="bm-workspace-user-initial">${escapeHtml(initial)}</span>`}
                     </a>
@@ -363,6 +399,7 @@
         document.body.classList.add('bm-workspace-shell');
         bindInteractions();
         applySidebarState();
+        ensureWorkspaceAppearance();
         ensureWorkspaceNotifications();
 
         // The branding loader may have run before the asynchronous shell rendered.

@@ -88,13 +88,26 @@
             id: 'events-and-tickets',
             title: 'Find events, tickets and coupons',
             questions: ['Where do I find church events?', 'How do I buy an event ticket?', 'Where is my event coupon or ticket?'],
-            keywords: ['events', 'event ticket', 'tickets', 'coupon', 'admission pass', 'free event', 'paid event', 'event registration'],
-            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Your event page includes the My Tickets & Coupons area. Paid admission must use the verified checkout flow; a manually entered amount or an unverified payment message is not proof of payment. For a free event, an authorized church administrator can issue a coupon to an active approved account.',
+            keywords: ['events', 'event ticket', 'tickets', 'coupon', 'admission pass', 'free event', 'paid event', 'event registration', 'event currency', 'ticket currency', 'multi currency', 'pesapal merchant', 'manual ticket payment'],
+            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Your event page includes the My Tickets & Coupons area. Each event may use its own ticket currency; event currency is independent of the church subscription currency. The chosen currency must be enabled in the church Accounting settings. Online Pesapal checkout is available only when that receiving church’s own merchant has been verified for the currency. If it has not, the organiser may offer the recorded manual/offline payment workflow. Paid admission must use verified checkout or the approved manual-payment process; a manually entered amount or pending/unverified message is not proof of payment. Do not pay again while an attempt is pending or under review. For a free event, an authorised church administrator can issue a coupon to an active approved account.',
             links: [
                 { label: 'Open Events', href: 'events.html' }
             ],
             availability: 'available',
             sources: ['events.html']
+        },
+        {
+            id: 'merchant-verification-communications',
+            title: 'Respond to a Pesapal merchant verification request',
+            questions: ['How do I respond to a merchant verification request?', 'Where do I send Pesapal confirmation for my church?', 'How do I attach merchant evidence?', 'Does accepting evidence enable ticket checkout?'],
+            keywords: ['merchant verification', 'pesapal verification', 'pesapal confirmation', 'merchant evidence', 'merchant communication', 'church admin reply', 'verification conversation', 'event currency approval'],
+            answer: 'An active Church Admin can open Church Dashboard and use the Pesapal Merchant Verification section to read a private request from BelieversMeet Super Admin, reply and attach the permitted PDF or image evidence (up to five files, 10 MB each). Follow the request and provide written Pesapal confirmation for the church’s own merchant, including supported currency, payment methods and settlement arrangements. Never send Pesapal consumer keys, secrets, passwords, one-time codes or other login credentials. The Super Admin reviews the evidence and records a status and review note in the same conversation. Evidence accepted means the review is recorded; it does not activate online event-ticket checkout. Super Admin must still complete the separate audited merchant-currency capability action.',
+            links: [
+                { label: 'Open Church Dashboard', href: 'church-dashboard.html' },
+                { label: 'Open How It Works', href: 'system-flow.html' }
+            ],
+            availability: 'preview',
+            sources: ['church-dashboard.html', 'super-admin.html', 'system-flow.html', 'terms-of-use.html']
         },
         {
             id: 'event-admission-checkin',
@@ -225,11 +238,97 @@
             sources: ['Pastoral Care release status review']
         },
         {
+            id: 'theme-and-seasonal-ambiance',
+            title: 'Change Light or Dark mode and seasonal appearance',
+            questions: ['How do I switch to dark mode?', 'Where is the light mode button?', 'Why is there a Christmas banner?', 'Can I change the app appearance?'],
+            keywords: ['dark mode','light mode','theme','appearance','seasonal banner','christmas theme','easter','workspace theme'],
+            answer: 'Use the sun/moon button in the shared workspace header to switch between Light and Dark mode. Your choice is remembered on this browser. When you have not chosen a mode, BelieversMeet follows your device appearance setting. Seasonal banners appear during selected calendar seasons; they are decorative only and do not change your church settings, permissions, event dates or records.',
+            links: [{ label: 'Open Home / Launchpad', href: 'feed.html' }],
+            availability: 'preview',
+            sources: ['js/theme.js', 'js/seasonal-ambiance.js', 'system-flow.html']
+        },
+        {
+            id: 'chat-voice-preview-message-edit',
+            title: 'Preview voice messages and edit sent text',
+            questions: ['Can I listen before sending a voice message?', 'How do I edit a sent chat message?', 'Can I edit a voice message?', 'Can I edit a message after ten minutes?'],
+            keywords: ['voice preview','listen before send','edit message','edit sent message','ten minutes','10 minutes','group chat edit','direct chat edit'],
+            answer: 'In Direct Chat or Group Chat, record and stop your voice message. Use the audio player to listen to it, then choose Send voice message or Discard. A voice note is not uploaded until you press Send. You can edit your own plain-text general message after delivery; there is no ten-minute edit cutoff. Voice messages, file attachments and protected Finance inquiries cannot be edited.',
+            links: [
+                { label: 'Open Direct Chat', href: 'chat.html' },
+                { label: 'Open Groups', href: 'groups.html' }
+            ],
+            availability: 'preview',
+            sources: ['chat.html', 'group-chat.html', 'js/voice-message-recorder.js']
+        },
+        {
+            id: 'group-leader-chat-access',
+            title: 'Enter Group Chat as an appointed Group Leader',
+            questions: ['How does a Group Leader enter the group chat?', 'Why can I not manage group members?', 'Does a Group Leader become Group Admin?'],
+            keywords: ['group leader','group chat','appointed leader','enter group chat','group admin'],
+            answer: 'An appointed Group Leader can open Groups and use Enter Group Chat for the group they lead, even when they are not an approved group member. This grants chat participation only; it does not automatically grant permission to edit group details or approve/reject membership requests. Group management remains with the Group Admin and authorised Church Admin.',
+            links: [{ label: 'Open Groups', href: 'groups.html' }],
+            availability: 'preview',
+            sources: ['groups.html', 'group-chat.html']
+        },
+        {
+            id: 'volunteer-past-slots',
+            title: 'Past volunteer slots are archived',
+            questions: ['Why is volunteer signup closed?', 'Can I sign up for a past slot?', 'Where are archived volunteer slots?'],
+            keywords: ['volunteer','archived slot','past slot','signup closed','volunteer roster'],
+            answer: 'Volunteer signups are available only for active slots on the current or a future calendar date. When the scheduled date has passed, the slot is marked Archived and new signups are blocked both in the page and by the database. Contact your Church Admin if a new serving opportunity is needed.',
+            links: [{ label: 'Open Volunteers', href: 'volunteer.html' }],
+            availability: 'preview',
+            sources: ['volunteer.html', 'supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql']
+        },
+        {
+            id: 'visitor-assignment-worker-verification',
+            title: 'Pastors, Deacons and Ushers assigned to visitor follow-up',
+            questions: ['Does a Pastor need Super Admin verification to follow up visitors?', 'How can an Usher be assigned to visitor follow-up?', 'Does assignment change global account verification?'],
+            keywords: ['visitor followup','visitor follow-up','pastor assignment','deacon assignment','usher assignment','local verification'],
+            answer: 'An active, unblocked Pastor, Deacon or Usher from the same approved church can be selected by the Church Admin for a specific visitor follow-up assignment without waiting for global profile verification. The assignment records verification for that visitor task only; it does not change the worker’s global profiles.is_verified status. The worker can see only their current assigned visitors. Other unverified roles still require normal account verification.',
+            links: [{ label: 'Open Visitors & Follow-Up', href: 'visitors.html' }],
+            availability: 'preview',
+            sources: ['visitors.html', 'js/visitors.js', 'supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql']
+        },
+        {
+            id: 'prayer-wall-and-feed',
+            title: 'Submit prayer requests in the Prayer Wall',
+            questions: ['Where do I submit a prayer request?', 'Why is Prayer Request missing from the Feed?', 'Where can I follow prayer requests?'],
+            keywords: ['prayer request','prayer wall','feed post','submit prayer','prayer followup'],
+            answer: 'Prayer requests are submitted and followed in the dedicated Prayer Wall. The Community Feed is for its available post categories such as Encouragement and Testimony; it no longer offers a second Prayer Request submission path.',
+            links: [{ label: 'Open Prayer Wall', href: 'prayer-wall.html' }],
+            availability: 'preview',
+            sources: ['feed.html', 'prayer-wall.html']
+        },
+        {
+            id: 'programmes-date-to-be-announced',
+            title: 'Programme dates shown as to be announced',
+            questions: ['Why does a programme not have a date?', 'What does Date to be announced mean?', 'Why was TBD removed from the image?'],
+            keywords: ['programme','program','date to be announced','TBD','programme date'],
+            answer: 'A programme card shows a date badge only when a valid date has been published. When the church has not set a date, the card displays Date to be announced in its details rather than showing a misleading TBD overlay.',
+            links: [{ label: 'Open Programmes', href: 'programmes.html' }],
+            availability: 'preview',
+            sources: ['programmes.html']
+        },
+        {
+            id: 'church-dashboard-access',
+            title: 'Who can open the Church Leadership Dashboard?',
+            questions: ['Why can I not see Church Dashboard?', 'Can Finance open the Church Dashboard?', 'Can a Pastor or Deacon open the Church Dashboard?', 'Where does a Super Admin manage the platform?'],
+            keywords: ['church dashboard', 'dashboard access', 'church admin only', 'finance dashboard', 'pastor dashboard', 'deacon dashboard', 'admin permission'],
+            answer: 'The Church Leadership Dashboard is reserved for an active, unblocked Church Admin account linked to that church (the legacy admin role is treated as a Church Admin alias). Finance and accounting users should use the Accounting workspace according to their assigned financial permissions. Pastors, Deacons, Ushers, group leaders and ordinary members do not receive Church Dashboard access because of their ministry role. BelieversMeet Super Admin uses the separate platform administration workspace. Ask your Church Admin if your role or access assignment needs correction.',
+            links: [
+                { label: 'Open Accounting', href: 'accounting.html' },
+                { label: 'Open How It Works', href: 'system-flow.html' }
+            ],
+            availability: 'preview',
+            sources: ['church-dashboard.html', 'js/workspace-nav.js', 'system-flow.html', 'terms-of-use.html']
+        },
+        {
             id: 'ai-guide-status',
             title: 'What is BelieversMeet AI?',
             questions: ['Can BelieversMeet AI answer questions about using the app?', 'Does this assistant see my private church records?', 'Is generative AI enabled?'],
             keywords: ['believersmeet ai', 'ai assistant', 'help assistant', 'privacy', 'generative ai', 'ask questions'],
-            answer: 'This Help Preview answers by searching a reviewed set of BelieversMeet product instructions. It does not connect to your private church records, giving history, messages, Pastoral Care or welfare cases. A generative model provider is not connected in this first slice; answers are selected from the published help content rather than generated from account data.',
+            answer: 'BelieversMeet AI is the conversational product-navigation assistant. It uses reviewed BelieversMeet product guidance and a configured server-side AI provider. It sends only the current question and limited recent turns; it does not access your private profile, church records, messages, giving history, visitor records, attendance, Pastoral Care or Accounting data. The app does not store the AI conversation. Provider-side processing or retention may still apply under the provider API terms. A daily fair-use limit applies. When the provider is unavailable, the reviewed local Help search remains available.',
             links: [
                 { label: 'How It Works', href: 'system-flow.html' },
                 { label: 'Privacy Notice', href: 'privacy-notice.html' }

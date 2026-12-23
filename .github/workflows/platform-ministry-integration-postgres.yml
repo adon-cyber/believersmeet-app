@@ -1,0 +1,47 @@
+name: Platform and ministry integration regression suite
+
+on:
+  push:
+    branches:
+      - "work/platform-improvements-integration-20261222"
+  pull_request:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+    paths:
+      - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
+      - "supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql"
+      - "supabase/migrations/20261222160000_platform_ministry_integration_hardening.sql"
+      - "tests/*.test.cjs"
+      - "js/**"
+      - "api/**"
+      - "vercel.json"
+      - ".github/workflows/platform-ministry-integration-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  integration-regression:
+    if: github.event_name == 'push' || github.event.pull_request.head.ref == 'work/platform-improvements-integration-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate Vercel configuration
+        run: node -e "JSON.parse(require('node:fs').readFileSync('vercel.json', 'utf8'))"
+      - name: Run the tracked Node regression suite
+        run: node --test tests/*.test.cjs
+      - name: Check core JavaScript syntax
+        run: |
+          node --check api/believersmeet-ai.js
+          node --check js/believersmeet-ai.js
+          node --check js/theme.js
+          node --check js/seasonal-ambiance.js
+          node --check js/voice-message-recorder.js
+          node --check js/workspace-nav.js
+          node --check js/visitors.js

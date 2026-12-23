@@ -23,11 +23,9 @@ test('How It Works describes Benevolence and AI as gated capabilities with expli
   const page = read('system-flow.html');
   assert.match(page, /Benevolence and community welfare/);
   assert.match(page, /not enabled in the current general Preview/);
-  assert.match(page, /BelieversMeet AI Help/);
-  assert.match(page, /matches questions locally against reviewed BelieversMeet help content/);
-  assert.match(page, /does not send questions to an external AI provider/);
-  assert.match(page, /does not send questions to an external AI provider, inspect private church or member records/);
-  assert.match(page, /spending controls/);
+  assert.match(page, /BelieversMeet AI/);
+  assert.match(page, /configured AI provider/);
+  assert.match(page, /cannot read private church\/member records or perform account actions/);
 });
 
 test('Terms of Use cover attendance, Pastoral Care, welfare and Help Preview', () => {
@@ -39,8 +37,9 @@ test('Terms of Use cover attendance, Pastoral Care, welfare and Help Preview', (
   assert.match(terms, /not yet part of the church's authoritative attendance record/);
   assert.match(terms, /not an emergency service, medical service, professional counselling service/);
   assert.match(terms, /not enabled in the current general Preview/);
-  assert.match(terms, /does not call an external AI model/);
-  assert.match(terms, /spending controls/);
+  assert.match(terms, /server-side AI provider/);
+  assert.match(terms, /limited number of recent turns/);
+  assert.match(terms, /daily fair-use limit/);
   assert.match(terms, /Proposed effective date: 21 December 2026/);
 });
 
@@ -48,11 +47,14 @@ test('Privacy Notice describes feature-specific data, access and retention bound
   const notice = read('privacy-notice.html');
   assert.match(notice, /Pastoral Care workflow information/);
   assert.match(notice, /Benevolence and welfare information \(planned; not currently enabled in the general Preview\)/);
-  assert.match(notice, /Help questions \(where the Help Preview is offered\)/);
+  assert.match(notice, /BelieversMeet AI questions/);
+  assert.match(notice, /BelieversMeet AI provider processing/);
+  assert.match(notice, /limited number of recent turns/);
   assert.match(notice, /Pastoral Care request metadata \(only where enabled\)/);
   assert.match(notice, /Benevolence and welfare case information \(planned; only if enabled\)/);
-  assert.match(notice, /does not send questions to an external AI provider/);
-  assert.match(notice, /before that processing is enabled/);
+  assert.match(notice, /server-to-server API request/);
+  assert.match(notice, /does not store AI conversations/);
+  assert.match(notice, /provider-side processing or retention/);
 });
 
 test('Terms and privacy document internal section links resolve', () => {

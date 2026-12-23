@@ -1,0 +1,87 @@
+name: Five-migration platform and ministry PostgreSQL 17 integration
+
+on:
+  push:
+    branches:
+      - "work/platform-improvements-integration-20261222"
+    paths:
+      - "supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql"
+      - "supabase/migrations/20261222130000_merchant_verification_communications.sql"
+      - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
+      - "supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql"
+      - "supabase/migrations/20261222160000_platform_ministry_integration_hardening.sql"
+      - "tests/platform-ministry-sequential.*"
+      - "tests/role-access-ministry-operations.setup.sql"
+      - ".github/workflows/platform-ministry-sequential-postgres.yml"
+  pull_request:
+    branches:
+      - "work/merchant-verification-comms-20261222"
+    paths:
+      - "supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql"
+      - "supabase/migrations/20261222130000_merchant_verification_communications.sql"
+      - "supabase/migrations/20261222140000_role_access_ministry_operations.sql"
+      - "supabase/migrations/20261222150000_platform_ux_workflow_upgrade.sql"
+      - "supabase/migrations/20261222160000_platform_ministry_integration_hardening.sql"
+      - "tests/platform-ministry-sequential.*"
+      - "tests/role-access-ministry-operations.setup.sql"
+      - ".github/workflows/platform-ministry-sequential-postgres.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-ministry-sequential-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sequential-postgres-contract:
+    name: five-migrations-sequential-postgres-17-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply all five migrations sequentially and exercise combined behaviour
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              database="postgresql://postgres@127.0.0.1:5432/believersmeet_test"
+
+              psql "$database" --set ON_ERROR_STOP=1 --file tests/platform-ministry-sequential.setup.sql
+
+              for migration in \
+                20261222092730_event_ticket_pesapal_currency_capabilities.sql \
+                20261222130000_merchant_verification_communications.sql \
+                20261222140000_role_access_ministry_operations.sql \
+                20261222150000_platform_ux_workflow_upgrade.sql \
+                20261222160000_platform_ministry_integration_hardening.sql
+              do
+                echo "Applying supabase/migrations/$migration"
+                psql "$database" --set ON_ERROR_STOP=1 --file "supabase/migrations/$migration"
+              done
+
+              psql "$database" --set ON_ERROR_STOP=1 --file tests/platform-ministry-sequential.runtime.sql
+            '
