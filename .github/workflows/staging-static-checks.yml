@@ -107,7 +107,7 @@ jobs:
       - name: Start isolated local Supabase services
         working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
         run: |
-          supabase start --exclude studio,edge-runtime,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,postgres-meta
+          supabase start --exclude studio,edge-runtime,imgproxy,realtime,logflare,vector,supavisor,mailpit,postgres-meta
 
       - name: Rebuild database from canonical V4 baseline and later migrations
         working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
