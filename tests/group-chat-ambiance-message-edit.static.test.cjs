@@ -35,6 +35,14 @@ test('message editing migration adds metadata and a hardened author-only RPC', (
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.edit_my_message\(uuid,text\) TO authenticated/);
 });
 
+test('stored media payloads cannot be changed through a forged edit RPC call', () => {
+    const migration = read('supabase/migrations/20261223173000_prevent_editing_chat_media.sql');
+    assert.match(migration, /left\\(v_new_content,pg_catalog\\.char_length\\('BMVOICE1:'\\)\\)/);
+    assert.match(migration, /left\\(v_new_content,pg_catalog\\.char_length\\('BMATTACH1:'\\)\\)/);
+    assert.match(migration, /left\\(v_message\\.content,pg_catalog\\.char_length\\('BMVOICE1:'\\)\\)/);
+    assert.match(migration, /left\\(v_message\\.content,pg_catalog\\.char_length\\('BMATTACH1:'\\)\\)/);
+});
+
 test('group chat has a useful retry state, responsive member summary and conversational empty state', () => {
     const html = read('group-chat.html');
     const styles = read('css/chat-messaging.css');
