@@ -43,23 +43,28 @@ BEGIN
     ) OR pg_catalog.to_regprocedure('public.accounting_source_event_currency_precision_guard()') IS NULL THEN
         RAISE EXCEPTION 'Accounting workflow recovery requires the earlier Tranche 3A source-event precision foundation.';
     END IF;
+    -- Tranche 2C owns the expanded event-type vocabulary. Reuse its
+    -- validated constraint rather than dropping/recreating a stale name.
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_constraint c
+         WHERE c.conrelid = 'public.accounting_source_events'::regclass
+           AND c.conname = 'accounting_source_events_event_ticket_chk'
+           AND c.contype = 'c'
+           AND POSITION(pg_catalog.quote_literal('payment_completed') IN pg_catalog.pg_get_constraintdef(c.oid)) > 0
+           AND POSITION(pg_catalog.quote_literal('payment_reversed') IN pg_catalog.pg_get_constraintdef(c.oid)) > 0
+           AND POSITION(pg_catalog.quote_literal('ticket_payment_completed') IN pg_catalog.pg_get_constraintdef(c.oid)) > 0
+           AND POSITION(pg_catalog.quote_literal('ticket_payment_reversed') IN pg_catalog.pg_get_constraintdef(c.oid)) > 0
+           AND POSITION(pg_catalog.quote_literal('ticket_revenue_recognized') IN pg_catalog.pg_get_constraintdef(c.oid)) > 0
+    ) THEN
+        RAISE EXCEPTION 'Accounting workflow recovery requires the earlier Tranche 2C event-type constraint.';
+    END IF;
     IF pg_catalog.to_regprocedure('public.accounting_currency_minor_unit(text)') IS NULL THEN
         RAISE EXCEPTION 'Accounting workflow recovery preflight failed: ISO 4217 minor-unit helper is missing.';
     END IF;
 END;
 $preflight$;
 
-
--- Tranche 3A already owns source-event precision, currency constraints,
--- catalogue FK, immutable precision guard and trigger. Extend only the event
--- type catalogue here; do not recreate or rewrite those existing objects.
-ALTER TABLE public.accounting_source_events
-    DROP CONSTRAINT accounting_source_events_event_chk,
-    ADD CONSTRAINT accounting_source_events_event_ticket_chk
-      CHECK (event_type = ANY (ARRAY[
-        'payment_completed','payment_reversed',
-        'ticket_payment_completed','ticket_payment_reversed','ticket_revenue_recognized'
-      ]));
 
 ALTER TABLE public.accounting_audit_log
     DROP CONSTRAINT accounting_audit_log_entity_chk,
