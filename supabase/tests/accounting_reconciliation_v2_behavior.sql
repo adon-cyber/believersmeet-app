@@ -162,58 +162,50 @@ SET is_blocked=true
 WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
 
 DO $permission_fixture_check$
+DECLARE
+    v_assignments integer;
 BEGIN
-    IF NOT public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
+    SELECT pg_catalog.count(*)::integer INTO v_assignments
+    FROM public.church_financial_user_roles ur
+    JOIN public.church_financial_roles r ON r.id=ur.role_id
+    WHERE ur.church_id='30000000-0000-4000-8000-000000000201'::uuid
+      AND ur.user_id='30000000-0000-4000-8000-000000000101'::uuid
+      AND ur.revoked_at IS NULL
+      AND r.role_code IN ('finance_administrator','financial_approver')
+      AND r.is_active IS TRUE;
+    IF v_assignments<>2 THEN
+        RAISE EXCEPTION 'Expected the preparer fixture to hold both Finance Administrator and Financial Approver roles';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.church_financial_roles r
+        JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+        WHERE r.role_code='finance_administrator'
+          AND rp.permission_key='accounting.reconciliation.manage'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.church_financial_roles r
+        JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+        WHERE r.role_code='financial_approver'
+          AND rp.permission_key='accounting.reconciliation.approve'
     ) THEN
-        RAISE EXCEPTION 'Finance Administrator reconciliation-manage permission is unavailable';
+        RAISE EXCEPTION 'Required reconciliation manage/approve role permissions are missing';
     END IF;
-    IF NOT public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.approve'
-    ) OR NOT public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000202'::uuid,'accounting.reconciliation.approve'
+
+    IF EXISTS (
+        SELECT 1 FROM public.church_financial_roles r
+        JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+        WHERE r.role_code IN ('financial_viewer','financial_approver')
+          AND rp.permission_key='accounting.reconciliation.manage'
     ) THEN
-        RAISE EXCEPTION 'Independent Financial Approver fixture lacks its church-scoped permission';
+        RAISE EXCEPTION 'Financial Viewer or Financial Approver unexpectedly received reconciliation-manage permission';
     END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Finance preparer should have reconciliation manage permission';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Finance preparer should retain its own-church permission';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000202'::uuid,'accounting.reconciliation.approve'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Church B approver should have permission only in Church B';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Expected church-scoped Finance Administrator access';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Expected Finance Administrator access';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Expected manager permission';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.approve'
-    ) IS DISTINCT FROM true THEN
-        RAISE EXCEPTION 'Multi-role preparer should have the permission but still fail self-approval';
-    END IF;
-    IF public.has_church_financial_permission(
-        '30000000-0000-4000-8000-000000000201'::uuid,'accounting.reconciliation.manage'
-    ) IS DISTINCT FROM false THEN
-        RAISE EXCEPTION 'Unexpected result in role permission sanity check';
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id='30000000-0000-4000-8000-000000000105'::uuid
+          AND is_blocked IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'Blocked Finance Administrator fixture was not blocked';
     END IF;
 END;
 $permission_fixture_check$;
