@@ -1,9 +1,13 @@
 name: Church Dashboard role access contract
 
 on:
+  push:
+    branches:
+      - work/preview-bug-audit-20261223
   pull_request:
     branches:
       - preview/full-feature-acceptance-20261218
+      - work/church-dashboard-church-admin-only-20261223
   workflow_dispatch:
 
 permissions:
