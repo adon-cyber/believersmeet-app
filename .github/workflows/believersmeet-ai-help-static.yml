@@ -37,6 +37,7 @@ jobs:
         run: |
           node --check js/believersmeet-ai-knowledge.js
           node --check js/believersmeet-ai.js
+          node --check js/workspace-nav.js
           node --check js/believersmeet-ai-global.js
           node --check lib/believersmeet-ai-search.js
           node --check api/believersmeet-ai.js
