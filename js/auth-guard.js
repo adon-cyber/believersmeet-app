@@ -1,19 +1,21 @@
 // Global robust logout helper
 window.logoutUser = async function(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
-    try {
-        const client = window.sbClient || window.supabaseClient || window.supabase;
-        if (client && client.auth) {
-            await client.auth.signOut();
-        }
-    } catch (err) {
-        console.error("Signout error:", err);
+
+    const client = window.sbClient || window.supabaseClient || window.supabase;
+    if (!client?.auth || typeof client.auth.signOut !== 'function') {
+        window.alert('We could not connect to the sign-in service. Please retry before leaving this page.');
+        return;
     }
+
     try {
-        localStorage.clear();
-        sessionStorage.clear();
-    } catch (e) {}
-    window.location.replace('login.html');
+        const { error } = await client.auth.signOut();
+        if (error) throw error;
+        window.location.replace('login.html');
+    } catch (err) {
+        console.error('Signout error:', err);
+        window.alert('We could not sign you out. Please try again.');
+    }
 };
 
 // Robust hash watcher that handles asynchronously rendered elements from Supabase
