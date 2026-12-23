@@ -11,6 +11,7 @@ on:
       - staging
       - 'preview/**'
       - 'staging-preview/**'
+      - work/church-dashboard-church-admin-only-20261223
 
 permissions:
   contents: read
