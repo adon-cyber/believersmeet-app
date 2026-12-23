@@ -57,6 +57,8 @@ BEGIN
         i.indisunique,
         i.indisvalid,
         i.indisready,
+        i.indimmediate,
+        am.amname,
         i.indnkeyatts,
         i.indnatts,
         i.indpred IS NULL AS no_predicate,
@@ -67,6 +69,7 @@ BEGIN
       INTO v_index
       FROM pg_catalog.pg_index i
       JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+      JOIN pg_catalog.pg_am am ON am.oid = idx.relam
      WHERE i.indexrelid = pg_catalog.to_regclass('public.event_invitations_event_id_member_id_key')
        AND i.indrelid = v_table;
 
@@ -74,6 +77,8 @@ BEGIN
         IF v_index.indisunique IS NOT TRUE
            OR v_index.indisvalid IS NOT TRUE
            OR v_index.indisready IS NOT TRUE
+           OR v_index.indimmediate IS NOT TRUE
+           OR v_index.amname IS DISTINCT FROM 'btree'
            OR v_index.indnkeyatts <> 2
            OR v_index.indnatts <> 2
            OR v_index.no_predicate IS NOT TRUE
