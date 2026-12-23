@@ -1,0 +1,53 @@
+name: Subscription country and currency guard runtime
+
+on:
+  push:
+    branches:
+      - 'work/subscription-country-currency-*'
+  pull_request:
+    branches:
+      - 'preview/full-feature-acceptance-20261218'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subscription-country-currency-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  country-currency-postgres-17:
+    name: country-currency-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_country_currency_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_country_currency_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Run strict subscription country/currency PostgreSQL 17 contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace/tests \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_country_currency_test" \
+              --set ON_ERROR_STOP=1 \
+              --file subscription-country-currency-enforcement.runtime.sql
