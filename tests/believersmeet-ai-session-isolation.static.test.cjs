@@ -33,4 +33,10 @@ test('legacy shared history is discarded and the current transcript is cleared o
     assert.match(source, /root\.remove\(\)/);
     assert.match(source, /authSubscription\?\.data\?\.subscription\?\.unsubscribe\(\)/);
     assert.match(source, /window\.setTimeout\(\(\) => \{ void mount\(\); \}, 0\)/);
+    assert.match(source, /activeRequestController\?\.abort\(\)/);
+    assert.match(source, /history\.length = 0/);
+    assert.match(source, /thread\.replaceChildren\(\)/);
+    assert.match(source, /document\.removeEventListener\('keydown', handleDocumentKeydown\)/);
+    assert.match(source, /signal: requestController\.signal/);
+    assert.match(source, /if \(!assistantSessionActive \|\| error\?\.name === 'AbortError'\) return/);
 });
