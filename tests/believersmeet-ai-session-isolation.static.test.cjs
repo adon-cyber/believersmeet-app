@@ -28,6 +28,7 @@ test('legacy shared history is discarded and the current transcript is cleared o
     assert.match(source, /removeItem\(STORAGE_KEY\)/);
     assert.match(source, /client\.auth\.onAuthStateChange\(/);
     assert.match(source, /event === 'SIGNED_OUT'/);
+    assert.match(source, /event === 'SIGNED_IN' && !assistantSessionActive/);
     assert.match(source, /nextUserId && nextUserId !== user\.id/);
     assert.match(source, /clearSavedHistory\(historyKey\)/);
     assert.match(source, /root\.remove\(\)/);
