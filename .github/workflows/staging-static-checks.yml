@@ -149,6 +149,12 @@ jobs:
           PGPASSWORD: postgres
         run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_reconciliation_v2_behavior.sql
 
+      - name: Run advanced Finance role-permission matrix contract
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_advanced_role_permissions_contract.sql
+
       - name: Stop local Supabase stack
         if: always()
         run: |
