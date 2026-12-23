@@ -35,6 +35,7 @@ test('both subscription entry points pass INVALID to the existing review settlem
     const verify = read('api/subscription-verify.js');
     const ipn = read('api/pesapal-subscription-ipn.js');
     const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
+    const runtime = read('tests/subscription-checkout.runtime.sql');
 
     assert.match(verify, /mapPesapalSubscriptionStatus\(payment\)/);
     assert.match(ipn, /mapPesapalSubscriptionStatus\(payment\)/);
@@ -50,4 +51,9 @@ test('both subscription entry points pass INVALID to the existing review settlem
 
     assert.match(sql, /IF v_status IN \('INVALID', 'REVERSED'\) THEN/);
     assert.match(sql, /state = 'review'/);
+    assert.ok(runtime.includes('DO $invalid_payment_review
+));
+    assert.ok(runtime.includes("'TRACK-MONTHLY-INVALID-0002','INVALID',NULL,NULL,NULL"));
+    assert.ok(runtime.includes('INVALID provider response must not change subscription access or dates'));
+    assert.ok(runtime.includes('subscription_payment_review'));
 });
