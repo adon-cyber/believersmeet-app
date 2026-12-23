@@ -2414,8 +2414,6 @@ ALTER TABLE public.accounting_event_ticket_accounting_snapshots ENABLE ROW LEVEL
 ALTER TABLE public.accounting_event_ticket_accounting_snapshots FORCE ROW LEVEL SECURITY;
 CREATE POLICY "accounting_event_ticket_snapshots_financial_read" ON public.accounting_event_ticket_accounting_snapshots AS PERMISSIVE FOR SELECT TO authenticated USING (has_church_financial_permission(church_id, 'accounting.journals.read'::text));
 CREATE TRIGGER accounting_event_ticket_snapshot_currency_precision_guard_trg BEFORE INSERT ON accounting_event_ticket_accounting_snapshots FOR EACH ROW EXECUTE FUNCTION accounting_event_ticket_snapshot_currency_precision_guard();
-CREATE TRIGGER accounting_event_ticket_snapshots_immutable_trg BEFORE DELETE OR UPDATE ON accounting_event_ticket_accounting_snapshots FOR EACH ROW EXECUTE FUNCTION accounting_prevent_audit_mutation();
-CREATE TRIGGER accounting_event_ticket_snapshots_no_truncate_trg BEFORE TRUNCATE ON accounting_event_ticket_accounting_snapshots FOR EACH STATEMENT EXECUTE FUNCTION accounting_prevent_ledger_truncate();
 REVOKE ALL ON TABLE public.accounting_event_ticket_accounting_snapshots FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.accounting_event_ticket_accounting_snapshots TO authenticated;
 GRANT SELECT ON TABLE public.accounting_event_ticket_accounting_snapshots TO service_role;
@@ -2423,8 +2421,6 @@ GRANT SELECT ON TABLE public.accounting_event_ticket_accounting_snapshots TO ser
 ALTER TABLE public.accounting_event_ticket_mapping_audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounting_event_ticket_mapping_audit FORCE ROW LEVEL SECURITY;
 CREATE POLICY "accounting_event_ticket_mapping_audit_financial_read" ON public.accounting_event_ticket_mapping_audit AS PERMISSIVE FOR SELECT TO authenticated USING (has_church_financial_permission(church_id, 'accounting.journals.read'::text));
-CREATE TRIGGER accounting_event_ticket_mapping_audit_immutable_trg BEFORE DELETE OR UPDATE ON accounting_event_ticket_mapping_audit FOR EACH ROW EXECUTE FUNCTION accounting_prevent_audit_mutation();
-CREATE TRIGGER accounting_event_ticket_mapping_audit_no_truncate_trg BEFORE TRUNCATE ON accounting_event_ticket_mapping_audit FOR EACH STATEMENT EXECUTE FUNCTION accounting_prevent_ledger_truncate();
 REVOKE ALL ON TABLE public.accounting_event_ticket_mapping_audit FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.accounting_event_ticket_mapping_audit TO authenticated;
 GRANT SELECT ON TABLE public.accounting_event_ticket_mapping_audit TO service_role;
