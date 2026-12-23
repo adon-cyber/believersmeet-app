@@ -401,8 +401,6 @@ BEGIN
     END IF;
 END;
 $ensure_accounting_event_ticket_snapshots_rate_chk$;
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots ADD CONSTRAINT "accounting_event_ticket_snapshots_source_amount_chk" CHECK (((source_amount > (0)::numeric) AND ((source_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND (((source_currency_minor_unit_exponent IS NULL) AND (source_currency = ANY (ARRAY['UGX'::text, 'USD'::text])) AND (((source_currency = 'UGX'::text) AND (source_amount = trunc(source_amount))) OR ((source_currency = 'USD'::text) AND (source_amount = round(source_amount, 2))))) OR ((source_currency_minor_unit_exponent IS NOT NULL) AND ((source_currency_minor_unit_exponent >= 0) AND (source_currency_minor_unit_exponent <= 4)) AND (source_amount = round(source_amount, (source_currency_minor_unit_exponent)::integer))))));
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots ADD CONSTRAINT "accounting_event_ticket_snapshots_source_currency_chk" CHECK ((source_currency ~ '^[A-Z]{3}$'::text));
 DO $ensure_accounting_event_ticket_mapping_audit_action_check$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.accounting_event_ticket_mapping_audit'::regclass AND conname='accounting_event_ticket_mapping_audit_action_check') THEN
