@@ -11,6 +11,7 @@ const client = read('js/accounting-reconciliation-v2.js');
 const support = read('supabase/migrations/20261209091853_accounting_recovered_support_foundation.sql');
 const workflow = read('supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql');
 const runtime = read('supabase/tests/accounting_reconciliation_v2_behavior.sql');
+const rolePermissions = read('supabase/migrations/20261222143300_accounting_advanced_role_permissions_recovery.sql');
 
 const reconciliationTables = [
     'accounting_reconciliation_accounts',
@@ -94,4 +95,12 @@ test('PostgreSQL runtime contract exercises role boundaries and the approval lif
     assert.match(runtime, /Independent Financial Approver did not approve/i);
     assert.match(runtime, /reconciliation_approved/);
     assert.match(runtime, /ROLLBACK/);
+});
+
+
+test('advanced Finance role recovery includes independent Reconciliation V2 approval', () => {
+    assert.match(rolePermissions, /\('financial_approver', 'accounting\.reconciliation\.approve'/);
+    assert.match(rolePermissions, /\('financial_approver', 'accounting\.reconciliation\.read'/);
+    assert.match(rolePermissions, /ON CONFLICT \(role_id, permission_key\) DO NOTHING/);
+    assert.match(rolePermissions, /v_expected_count <> 38/);
 });
