@@ -1,5 +1,6 @@
 /* Global BelieversMeet AI assistant */
 .bm-ai-global-launcher{position:fixed;z-index:1600;right:22px;bottom:22px;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;color:#fff;background:linear-gradient(135deg,#2563eb 0%,#4338ca 100%);border:0;border-radius:50%;box-shadow:0 8px 26px rgba(30,64,175,.34);font-size:1.35rem;cursor:pointer;transition:transform 160ms ease,box-shadow 160ms ease}
+.bm-ai-global-launcher-glyph{font-size:.9rem;font-weight:900;letter-spacing:-.08em;line-height:1}
 .bm-ai-global-launcher:hover{transform:translateY(-2px);box-shadow:0 11px 30px rgba(30,64,175,.42)}
 .bm-ai-global-launcher:focus-visible,.bm-ai-global-close:focus-visible,.bm-ai-global-form button:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
 .bm-ai-global-launcher-pulse{position:absolute;right:1px;top:1px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#34d399}
@@ -7,7 +8,7 @@
 .bm-ai-global-panel[hidden]{display:none!important}
 .bm-ai-global-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;padding:13px 15px;color:#fff;background:linear-gradient(112deg,#0b2d70 0%,#123b8c 55%,#312e81 100%)}
 .bm-ai-global-brand{display:flex;align-items:center;gap:11px;min-width:0}
-.bm-ai-global-brand-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;color:#1d4ed8;background:#fff;border-radius:13px;font-size:1.1rem}
+.bm-ai-global-brand-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;color:#1d4ed8;background:#fff;border-radius:13px;font-size:.88rem;font-weight:900;letter-spacing:-.08em}
 .bm-ai-global-brand h2{margin:0;color:#fff;font-size:.98rem;font-weight:800}
 .bm-ai-global-brand p{margin:3px 0 0;color:#dbeafe;font-size:.72rem}
 .bm-ai-global-close{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:50%;cursor:pointer}

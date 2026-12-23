@@ -215,6 +215,9 @@ test('global AI assistant is mounted only for active workspace users and not pub
     assert.ok(read('super-admin.html').includes('js/believersmeet-ai-global.js'));
     assert.ok(read('group-video-call.html').includes('js/believersmeet-ai-global.js'));
     assert.ok(read('video-call.html').includes('js/believersmeet-ai-global.js'));
+    assert.ok(read('join-church.html').includes('js/believersmeet-ai-global.js'));
+    assert.ok(read('public-church.html').includes('js/believersmeet-ai-global.js'));
+    assert.ok(read('subscription-expired.html').includes('js/believersmeet-ai-global.js'));
     assert.ok(globalAssistant.includes('window.sessionStorage.setItem'));
     assert.ok(globalAssistant.includes('readSavedHistory'));
     assert.ok(globalAssistant.includes("fetch('/api/believersmeet-ai'"));
