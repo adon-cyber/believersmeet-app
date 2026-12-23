@@ -132,9 +132,31 @@
         return ranked[0].entry;
     }
 
-    function readSavedHistory() {
+    function historyStorageKey(userId) {
+        const id = String(userId || '').trim();
+        return id ? STORAGE_KEY + ':' + id : '';
+    }
+
+    function clearLegacyHistory() {
         try {
-            const saved = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '[]');
+            // Remove transcripts written by the pre-isolation shared key.
+            window.sessionStorage.removeItem(STORAGE_KEY);
+        } catch (error) {
+            // Storage may be unavailable in restricted browser contexts.
+        }
+    }
+
+    function clearSavedHistory(key) {
+        try {
+            if (key) window.sessionStorage.removeItem(key);
+        } catch (error) {
+            // Storage may be unavailable in restricted browser contexts.
+        }
+    }
+
+    function readSavedHistory(key) {
+        try {
+            const saved = JSON.parse(window.sessionStorage.getItem(key) || '[]');
             if (!Array.isArray(saved)) return [];
             return saved.slice(-MAX_HISTORY)
                 .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
@@ -144,9 +166,10 @@
         }
     }
 
-    function saveHistory(history) {
+    function saveHistory(history, key) {
         try {
-            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-MAX_HISTORY)));
+            if (!key) return;
+            window.sessionStorage.setItem(key, JSON.stringify(history.slice(-MAX_HISTORY)));
         } catch (error) {
             // Storage can be disabled by browser privacy settings; the assistant still works in memory.
         }
@@ -163,7 +186,12 @@
 
             const { data: authData, error: authError } = await client.auth.getUser();
             const user = authData?.user;
-            if (authError || !user) return;
+            if (authError || !user?.id) return;
+
+            // A browser tab may be reused by different accounts. Do not load
+            // transcripts from a previous user or the legacy shared storage key.
+            clearLegacyHistory();
+            const historyKey = historyStorageKey(user.id);
 
             const { data: profile, error: profileError } = await client
                 .from('profiles')
@@ -197,6 +225,15 @@
             '</section>';
         document.body.appendChild(root);
 
+        // Remove this user's transcript immediately on sign-out or account switch.
+        client.auth.onAuthStateChange((event, session) => {
+            const nextUserId = session?.user?.id || '';
+            if (event === 'SIGNED_OUT' || (nextUserId && nextUserId !== user.id)) {
+                clearSavedHistory(historyKey);
+                root.remove();
+            }
+        });
+
         const launcher = root.querySelector('#bm-ai-global-launcher');
         const panel = root.querySelector('#bm-ai-global-panel');
         const close = root.querySelector('#bm-ai-global-close');
@@ -206,7 +243,7 @@
         const thread = root.querySelector('#bm-ai-global-thread');
         const status = root.querySelector('#bm-ai-global-status');
         const pageLabel = root.querySelector('#bm-ai-global-page-context');
-        const history = readSavedHistory();
+        const history = readSavedHistory(historyKey);
         history.forEach(item => appendMessage(thread, item.role, item.content));
         pageLabel.textContent = 'Current page: ' + page.title;
 
@@ -270,7 +307,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                saveHistory(history);
+                if (response.status === 503 || payload.aiConfigured === false) {
                 if (response.status === 503 || payload.aiConfigured === false) {
                     status.textContent = 'Search complete. ' + (payload.remaining ?? 'Your') + ' assistant request(s) remain today. Generated AI answers still need Preview setup.';
                 } else if (payload.remaining !== undefined) {
@@ -287,7 +324,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                saveHistory(history);
+            } finally {
             } finally {
                 send.disabled = false;
                 input.focus();
