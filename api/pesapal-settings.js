@@ -331,7 +331,7 @@ async function authorizeChurchSettings(supabaseAdmin, userContext, userId, churc
     if (isPlatformAdmin) return true;
 
     const role = String(profile.role || '').trim().toLowerCase();
-    return ['admin', 'church_admin'].includes(role) && profile.church_id === churchId;
+    return role === 'church_admin' && profile.church_id === churchId;
 }
 
 function normalizeEnvironment(value) {
