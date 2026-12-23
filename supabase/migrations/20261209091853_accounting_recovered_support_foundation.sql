@@ -214,93 +214,6 @@ functional_ledger_opening_balance numeric(20,4),
 functional_ledger_closing_balance numeric(20,4)
 );
 
--- Tranche 2C creates the immutable snapshot. Extend it with the captured
--- order-time ISO precision before installing the stronger snapshot guard.
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots
-    ADD COLUMN IF NOT EXISTS source_currency_minor_unit_exponent smallint;
-
--- Replace the earlier UGX/USD-only source amount/currency checks with the
--- audited ISO currency precision contract.
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots
-    DROP CONSTRAINT IF EXISTS accounting_event_ticket_snapshots_source_amount_chk;
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots
-    DROP CONSTRAINT IF EXISTS accounting_event_ticket_snapshots_source_currency_chk;
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots
-    ADD CONSTRAINT accounting_event_ticket_snapshots_source_amount_chk
-    CHECK (
-      source_amount > 0
-      AND source_amount::text NOT IN ('NaN','Infinity','-Infinity')
-      AND (
-        (source_currency_minor_unit_exponent IS NULL
-          AND source_currency IN ('UGX','USD')
-          AND ((source_currency='UGX' AND source_amount=pg_catalog.trunc(source_amount))
-            OR (source_currency='USD' AND source_amount=pg_catalog.round(source_amount,2)))
-        )
-        OR
-        (source_currency_minor_unit_exponent IS NOT NULL
-          AND source_currency_minor_unit_exponent BETWEEN 0 AND 4
-          AND source_amount=pg_catalog.round(source_amount,source_currency_minor_unit_exponent::integer))
-      )
-    );
-ALTER TABLE public.accounting_event_ticket_accounting_snapshots
-    ADD CONSTRAINT accounting_event_ticket_snapshots_source_currency_chk
-    CHECK (source_currency ~ '^[A-Z]{3}$');
-
--- Trigger function required by the event-ticket snapshot guard.
-CREATE OR REPLACE FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-DECLARE
-    v_order RECORD;
-BEGIN
-    SELECT o.church_id, o.transaction_id, o.amount, o.currency_code,
-           o.currency_minor_unit_exponent
-      INTO v_order
-      FROM public.event_ticket_orders o
-     WHERE o.id = NEW.order_id
-       AND o.church_id = NEW.church_id
-     FOR SHARE;
-
-    IF NOT FOUND OR v_order.transaction_id IS DISTINCT FROM NEW.transaction_id THEN
-        RAISE EXCEPTION 'The ticket accounting snapshot must reference the matching immutable ticket order and transaction.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.source_amount IS DISTINCT FROM v_order.amount
-       OR NEW.source_currency IS DISTINCT FROM v_order.currency_code THEN
-        RAISE EXCEPTION 'The ticket accounting snapshot source amount and currency must match the immutable ticket order.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.source_currency_minor_unit_exponent IS NULL THEN
-        NEW.source_currency_minor_unit_exponent := v_order.currency_minor_unit_exponent;
-    ELSIF NEW.source_currency_minor_unit_exponent IS DISTINCT FROM v_order.currency_minor_unit_exponent THEN
-        RAISE EXCEPTION 'The ticket accounting snapshot precision must match the immutable ticket order.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.source_currency_minor_unit_exponent IS NULL
-       OR NEW.source_currency_minor_unit_exponent < 0
-       OR NEW.source_currency_minor_unit_exponent > 4
-       OR NEW.source_amount <> pg_catalog.round(
-            NEW.source_amount, NEW.source_currency_minor_unit_exponent
-       ) THEN
-        RAISE EXCEPTION 'The ticket accounting snapshot amount does not match its order-time ISO currency precision.'
-            USING ERRCODE = '23514';
-    END IF;
-
-    RETURN NEW;
-END;
-$function$
-
-;
-
-ALTER FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.accounting_event_ticket_snapshot_currency_precision_guard() FROM PUBLIC, anon, authenticated, service_role;
-
 -- The recovered reconciliation-match foreign key scopes journal lines by
 -- church. Add the corresponding composite candidate key explicitly; the
 -- original journal line primary key is globally unique on id but PostgreSQL
@@ -659,7 +572,6 @@ ALTER TABLE public.accounting_reconciliations ADD CONSTRAINT "accounting_reconci
 
 ALTER TABLE public.accounting_event_ticket_accounting_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounting_event_ticket_accounting_snapshots FORCE ROW LEVEL SECURITY;
-CREATE TRIGGER accounting_event_ticket_snapshot_currency_precision_guard_trg BEFORE INSERT ON accounting_event_ticket_accounting_snapshots FOR EACH ROW EXECUTE FUNCTION accounting_event_ticket_snapshot_currency_precision_guard();
 REVOKE ALL ON TABLE public.accounting_event_ticket_accounting_snapshots FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.accounting_event_ticket_accounting_snapshots TO authenticated;
 GRANT SELECT ON TABLE public.accounting_event_ticket_accounting_snapshots TO service_role;
