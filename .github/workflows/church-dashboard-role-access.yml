@@ -1,0 +1,24 @@
+name: Church Dashboard role access contract
+
+on:
+  pull_request:
+    branches:
+      - preview/full-feature-acceptance-20261218
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard-role-access:
+    name: Church Dashboard role access regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run Church Dashboard access tests
+        run: node --test tests/church-dashboard-role-access.static.test.cjs
