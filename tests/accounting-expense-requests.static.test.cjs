@@ -196,6 +196,8 @@ test('Expense Requests browser workspace is permission-gated and uses lifecycle 
     assert.ok(ui.includes(fn), `Missing Expense Requests RPC: ${fn}`);
   }
   assert.match(ui, /BelieversMeetAccountingCurrency/);
+  assert.match(ui, /style:\s*'currency'/);
+  assert.match(ui, /currency:\s*code/);
   assert.match(ui, /parseAmount/);
   assert.match(ui, /accounting_expense_request_decisions/);
   assert.match(ui, /created_by === state\.user\.id/);
