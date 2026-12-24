@@ -102,7 +102,21 @@ test('period close/reopen audit migration extends the action allowlist without r
     assert.match(periodAuditMigration, /payment_event_recorded/);
     assert.match(periodAuditMigration, /accounting_period/);
     assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
-    assert.doesNotMatch(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
+    assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
+});
+
+test('period audit migration restores the complete Accounting audit entity vocabulary', () => {
+    for (const entity of [
+        'church_setup', 'accounting_settings', 'department', 'fund', 'accounting_period',
+        'account', 'journal', 'giving_category_mapping', 'source_event', 'budget',
+        'budget_line', 'budget_allocation', 'church_currency', 'exchange_rate',
+        'fx_account_config', 'reconciliation_account', 'reconciliation_statement',
+        'reconciliation_statement_line', 'reconciliation', 'reconciliation_match',
+        'fx_valuation_run', 'fx_valuation_item', 'fund_net_asset_mapping', 'fiscal_year_close'
+    ]) {
+        assert.ok(periodAuditMigration.includes("'" + entity + "'"), 'Period audit migration dropped entity: ' + entity);
+    }
+    assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
 });
 
 test('period audit migration preserves every existing native-multicurrency and fiscal-year audit action', () => {

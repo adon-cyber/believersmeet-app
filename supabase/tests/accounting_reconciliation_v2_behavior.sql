@@ -32,7 +32,8 @@ BEGIN
             '30000000-0000-4000-8000-000000000402'::uuid,
             '30000000-0000-4000-8000-000000000403'::uuid,
             '30000000-0000-4000-8000-000000000404'::uuid,
-            '30000000-0000-4000-8000-000000000405'::uuid
+            '30000000-0000-4000-8000-000000000405'::uuid,
+            '30000000-0000-4000-8000-000000000406'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
@@ -40,6 +41,18 @@ BEGIN
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_periods
         WHERE id = '30000000-0000-4000-8000-000000000501'::uuid
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_periods
+        WHERE church_id = '30000000-0000-4000-8000-000000000201'::uuid
+          AND period_code LIKE 'RCNV2-FY2025-%'
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_runs
+        WHERE church_id = '30000000-0000-4000-8000-000000000201'::uuid
+          AND fiscal_year_start = DATE '2025-01-01'
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_fund_net_asset_mappings
+        WHERE church_id = '30000000-0000-4000-8000-000000000201'::uuid
+          AND fund_id = '30000000-0000-4000-8000-000000000601'::uuid
     ) THEN
         RAISE EXCEPTION 'Reconciliation V2 fixture identifiers already exist; refusing to overwrite data';
     END IF;
@@ -1257,5 +1270,443 @@ BEGIN
     END IF;
 END;
 $review_completion_period_audit_postconditions$;
+
+-- Fiscal-year close acceptance: all prior months closed, final month open,
+-- a completed year-end bank reconciliation, explicit fund net-asset mapping,
+-- standard journal maker-checker approval, independent posting/finalization.
+CREATE TEMP TABLE bm_reconciliation_v2_fiscal_year_state (
+    close_run_id uuid NOT NULL,
+    journal_id uuid NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT, INSERT ON pg_temp.bm_reconciliation_v2_fiscal_year_state TO authenticated;
+
+DO $fiscal_year_period_fixture$
+DECLARE
+    v_rows integer;
+BEGIN
+    UPDATE public.accounting_periods
+       SET status='closed', closed_at=pg_catalog.clock_timestamp(),
+           closed_by='30000000-0000-4000-8000-000000000101'::uuid
+     WHERE id='30000000-0000-4000-8000-000000000501'::uuid
+       AND status='open';
+    GET DIAGNOSTICS v_rows=ROW_COUNT;
+    IF v_rows<>1 THEN
+        RAISE EXCEPTION 'Fiscal-year fixture could not close its January period';
+    END IF;
+END;
+$fiscal_year_period_fixture$;
+
+INSERT INTO public.accounting_periods (
+    church_id,period_code,period_name,period_type,start_date,end_date,
+    status,closed_at,closed_by
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    'RCNV2-FY2025-'||pg_catalog.lpad((gs.month_offset+1)::text,2,'0'),
+    'Reconciliation V2 FY2025 month '||pg_catalog.lpad((gs.month_offset+1)::text,2,'0'),
+    'monthly',
+    (DATE '2025-01-01'+pg_catalog.make_interval(months=>gs.month_offset))::date,
+    (DATE '2025-01-01'+pg_catalog.make_interval(months=>gs.month_offset+1)-INTERVAL '1 day')::date,
+    CASE WHEN gs.month_offset=11 THEN 'open' ELSE 'closed' END,
+    CASE WHEN gs.month_offset=11 THEN NULL ELSE pg_catalog.clock_timestamp() END,
+    CASE WHEN gs.month_offset=11 THEN NULL ELSE '30000000-0000-4000-8000-000000000101'::uuid END
+FROM generate_series(1,11) AS gs(month_offset);
+
+DO $fiscal_year_statement_fixture$
+DECLARE
+    v_rows integer;
+    v_statement_id uuid;
+BEGIN
+    SELECT statement_id INTO v_statement_id
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+    UPDATE public.accounting_reconciliation_statements
+       SET statement_start_date=DATE '2025-01-01',
+           statement_end_date=DATE '2025-12-31'
+     WHERE id=v_statement_id AND status='reconciled';
+    GET DIAGNOSTICS v_rows=ROW_COUNT;
+    IF v_rows<>1 THEN
+        RAISE EXCEPTION 'Fiscal-year fixture could not extend the completed statement coverage to year end';
+    END IF;
+END;
+$fiscal_year_statement_fixture$;
+
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000406',
+    '30000000-0000-4000-8000-000000000201',
+    '399900','Reconciliation V2 Test Fund Net Assets','net_assets','credit',
+    'UGX',false,NULL,true,true
+);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+DO $fiscal_year_elapsed_guard$
+DECLARE
+    v_denied boolean:=false;
+    v_message text;
+BEGIN
+    BEGIN
+        PERFORM public.accounting_prepare_fiscal_year_close(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2026-01-01',
+            'Reject a fiscal year whose final date has not elapsed'
+        );
+    EXCEPTION WHEN check_violation THEN
+        v_denied:=true;
+        v_message:=SQLERRM;
+    END;
+    IF NOT v_denied OR v_message NOT LIKE '%after its end date has fully elapsed%' THEN
+        RAISE EXCEPTION 'Fiscal-year preparation did not enforce the church-local elapsed year-end guard';
+    END IF;
+END;
+$fiscal_year_elapsed_guard$;
+
+DO $fiscal_year_mapping_guard$
+DECLARE
+    v_denied boolean:=false;
+    v_message text;
+BEGIN
+    BEGIN
+        PERFORM public.accounting_prepare_fiscal_year_close(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-01',
+            'Attempt preparation before mapping the operating fund net assets'
+        );
+    EXCEPTION WHEN check_violation THEN
+        v_denied:=true;
+        v_message:=SQLERRM;
+    END;
+    IF NOT v_denied OR v_message NOT LIKE '%valid explicit net-asset mapping%' THEN
+        RAISE EXCEPTION 'Fiscal-year preparation did not block a fund without its explicit net-asset mapping';
+    END IF;
+END;
+$fiscal_year_mapping_guard$;
+
+SELECT public.accounting_set_fund_net_asset_mapping(
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000601'::uuid,
+    '30000000-0000-4000-8000-000000000406'::uuid,
+    'Configure the operating fund net-asset destination for annual close'
+);
+
+DO $fiscal_year_prepare$
+DECLARE
+    v_run_id uuid;
+    v_journal_id uuid;
+    v_item_count integer;
+    v_line_count integer;
+    v_debits numeric;
+    v_credits numeric;
+    v_approval_required boolean;
+BEGIN
+    v_run_id:=public.accounting_prepare_fiscal_year_close(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2025-01-01',
+        'Prepare FY2025 closing entries after reconciliation and monthly close checks'
+    );
+    SELECT journal_id INTO v_journal_id
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE id=v_run_id AND status='prepared';
+    IF v_journal_id IS NULL THEN
+        RAISE EXCEPTION 'Fiscal-year preparation did not generate its standard closing journal';
+    END IF;
+    SELECT pg_catalog.count(*)::integer INTO v_item_count
+      FROM public.accounting_fiscal_year_close_items
+     WHERE close_run_id=v_run_id;
+    IF v_item_count<>3 THEN
+        RAISE EXCEPTION 'Expected three deterministic close snapshot lines, received %',v_item_count;
+    END IF;
+    SELECT pg_catalog.count(*)::integer,
+           pg_catalog.sum(debit_amount),pg_catalog.sum(credit_amount)
+      INTO v_line_count,v_debits,v_credits
+      FROM public.accounting_journal_lines
+     WHERE journal_id=v_journal_id;
+    SELECT approval_required INTO v_approval_required
+      FROM public.accounting_journals WHERE id=v_journal_id;
+    IF v_line_count<>3 OR v_debits<>1600 OR v_credits<>1600
+       OR v_approval_required IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Fiscal-year close journal is not the expected balanced, independently approved three-line journal';
+    END IF;
+    INSERT INTO pg_temp.bm_reconciliation_v2_fiscal_year_state(close_run_id,journal_id)
+    VALUES(v_run_id,v_journal_id);
+END;
+$fiscal_year_prepare$;
+
+DO $fiscal_year_duplicate_prepare_guard$
+DECLARE
+    v_run_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT close_run_id INTO v_run_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    BEGIN
+        PERFORM public.accounting_prepare_fiscal_year_close(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-01',
+            'Duplicate fiscal-year preparation must not create a second close run'
+        );
+    EXCEPTION WHEN unique_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparation accepted a duplicate close run';
+    END IF;
+END;
+$fiscal_year_duplicate_prepare_guard$;
+
+DO $fiscal_year_preparer_cannot_finalize$
+DECLARE
+    v_run_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT close_run_id INTO v_run_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_run_id,'The fiscal-year preparer must not finalize their own close'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year close preparer unexpectedly finalized their own close';
+    END IF;
+END;
+$fiscal_year_preparer_cannot_finalize$;
+
+DO $fiscal_year_approver_cannot_finalize$
+DECLARE
+    v_run_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT close_run_id INTO v_run_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_run_id,'A journal approver cannot act as fiscal-year finalizer'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Financial Approver without fiscal-year-close permission unexpectedly finalized the year';
+    END IF;
+END;
+$fiscal_year_approver_cannot_finalize$;
+
+-- The preparer submits the generated journal through the ordinary journal RPC.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fiscal_year_submit_journal$
+DECLARE
+    v_journal_id uuid;
+BEGIN
+    SELECT journal_id INTO v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    PERFORM public.accounting_submit_journal(v_journal_id);
+    IF (SELECT status FROM public.accounting_journals WHERE id=v_journal_id) IS DISTINCT FROM 'submitted' THEN
+        RAISE EXCEPTION 'Fiscal-year closing journal did not enter the normal submitted state';
+    END IF;
+END;
+$fiscal_year_submit_journal$;
+
+DO $fiscal_year_preparer_cannot_approve_own_journal$
+DECLARE
+    v_journal_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT journal_id INTO v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    BEGIN
+        PERFORM public.accounting_approve_journal(v_journal_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparer with an additional Financial Approver role unexpectedly approved their own closing journal';
+    END IF;
+END;
+$fiscal_year_preparer_cannot_approve_own_journal$;
+
+-- A separate Financial Approver approves; approval does not grant year-close authority.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fiscal_year_approve_journal$
+DECLARE
+    v_run_id uuid;
+    v_journal_id uuid;
+BEGIN
+    SELECT close_run_id,journal_id INTO v_run_id,v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    PERFORM public.accounting_approve_journal(v_journal_id);
+    IF (SELECT approved_by FROM public.accounting_journals WHERE id=v_journal_id)
+       IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Closing journal was not approved by the independent Financial Approver';
+    END IF;
+END;
+$fiscal_year_approve_journal$;
+
+-- A viewer with no finalization role remains denied until explicitly granted
+-- the Finance Administrator role in this disposable fixture.
+DO $fiscal_year_viewer_cannot_finalize$
+DECLARE
+    v_run_id uuid;
+    v_journal_id uuid;
+    v_finalize_denied boolean:=false;
+    v_post_denied boolean:=false;
+BEGIN
+    SELECT close_run_id,journal_id INTO v_run_id,v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    BEGIN
+        PERFORM public.accounting_post_journal(v_journal_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_post_denied:=true;
+    END;
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_run_id,'Viewer cannot finalize a fiscal-year close'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_finalize_denied:=true;
+    END;
+    IF NOT v_post_denied THEN
+        RAISE EXCEPTION 'Financial Viewer unexpectedly posted the approved closing journal';
+    END IF;
+    IF NOT v_finalize_denied THEN
+        RAISE EXCEPTION 'Financial Viewer unexpectedly finalized a fiscal-year close';
+    END IF;
+END;
+$fiscal_year_viewer_cannot_finalize$;
+
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000102'::uuid,
+    r.id,
+    '30000000-0000-4000-8000-000000000101'::uuid,
+    'Disposable independent fiscal-year posting and finalization fixture'
+FROM public.church_financial_roles r
+WHERE r.role_code='finance_administrator' AND r.is_active IS TRUE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+DO $fiscal_year_post_and_finalize$
+DECLARE
+    v_run_id uuid;
+    v_journal_id uuid;
+BEGIN
+    SELECT close_run_id,journal_id INTO v_run_id,v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    PERFORM public.accounting_post_journal(v_journal_id);
+    PERFORM public.accounting_finalize_fiscal_year_close(
+        v_run_id,'Independent Finance Administrator finalized the approved FY2025 closing journal'
+    );
+END;
+$fiscal_year_post_and_finalize$;
+
+RESET ROLE;
+
+DO $fiscal_year_close_postconditions$
+DECLARE
+    v_church_id uuid:='30000000-0000-4000-8000-000000000201'::uuid;
+    v_run_id uuid;
+    v_journal_id uuid;
+    v_run_status text;
+    v_prepared_by uuid;
+    v_closed_by uuid;
+    v_journal_status text;
+    v_created_by uuid;
+    v_approved_by uuid;
+    v_posted_by uuid;
+    v_period_count integer;
+    v_item_count integer;
+BEGIN
+    SELECT close_run_id,journal_id INTO v_run_id,v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    SELECT status,prepared_by,closed_by
+      INTO v_run_status,v_prepared_by,v_closed_by
+      FROM public.accounting_fiscal_year_close_runs WHERE id=v_run_id;
+    SELECT status,created_by,approved_by,posted_by
+      INTO v_journal_status,v_created_by,v_approved_by,v_posted_by
+      FROM public.accounting_journals WHERE id=v_journal_id;
+    IF v_run_status<>'closed'
+       OR v_prepared_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_closed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000102'::uuid THEN
+        RAISE EXCEPTION 'Fiscal-year close run did not preserve independent preparer/finalizer identities';
+    END IF;
+    IF v_journal_status<>'posted'
+       OR v_created_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_posted_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000102'::uuid THEN
+        RAISE EXCEPTION 'Fiscal-year closing journal did not follow creator/approver/poster separation';
+    END IF;
+    SELECT pg_catalog.count(*)::integer INTO v_period_count
+      FROM public.accounting_periods
+     WHERE church_id=v_church_id AND period_type='monthly'
+       AND start_date>=DATE '2025-01-01' AND end_date<=DATE '2025-12-31'
+       AND status='closed';
+    IF v_period_count<>12 THEN
+        RAISE EXCEPTION 'Fiscal-year finalization did not leave all 12 monthly periods closed';
+    END IF;
+    SELECT pg_catalog.count(*)::integer INTO v_item_count
+      FROM public.accounting_fiscal_year_close_items
+     WHERE close_run_id=v_run_id AND journal_line_id IS NOT NULL;
+    IF v_item_count<>3 THEN
+        RAISE EXCEPTION 'Fiscal-year closing snapshot was not linked to all three posted journal lines';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+          FROM public.accounting_journals j
+          JOIN public.accounting_journal_lines l ON l.church_id=j.church_id AND l.journal_id=j.id
+          JOIN public.accounting_accounts a ON a.church_id=l.church_id AND a.id=l.account_id
+         WHERE j.church_id=v_church_id
+           AND j.journal_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+           AND j.status IN ('posted','reversed')
+           AND a.account_type IN ('income','expense')
+         GROUP BY l.account_id,l.fund_id
+        HAVING pg_catalog.sum(l.debit_amount-l.credit_amount)<>0
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year finalization left a nonzero income/expense balance';
+    END IF;
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id AND action='fund_net_asset_mapping_updated'
+           AND entity_type='fund_net_asset_mapping'
+           AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid)<>1 THEN
+        RAISE EXCEPTION 'Expected one audited fund net-asset mapping change';
+    END IF;
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id AND entity_id=v_run_id
+           AND action='fiscal_year_close_prepared'
+           AND entity_type='fiscal_year_close'
+           AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid)<>1 THEN
+        RAISE EXCEPTION 'Expected one fiscal-year preparation audit record';
+    END IF;
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id AND entity_id=v_run_id
+           AND action='fiscal_year_closed'
+           AND entity_type='fiscal_year_close'
+           AND actor_user_id='30000000-0000-4000-8000-000000000102'::uuid)<>1 THEN
+        RAISE EXCEPTION 'Expected one independently finalized fiscal-year audit record';
+    END IF;
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND entity_id=(SELECT final_period_id FROM public.accounting_fiscal_year_close_runs WHERE id=v_run_id)
+           AND action='accounting_period_closed'
+           AND entity_type='accounting_period'
+           AND actor_user_id='30000000-0000-4000-8000-000000000102'::uuid)<>1 THEN
+        RAISE EXCEPTION 'Expected the fiscal-year final month close to be audited by the independent finalizer';
+    END IF;
+END;
+$fiscal_year_close_postconditions$;
 
 ROLLBACK;

@@ -47,15 +47,22 @@ BEGIN
         RAISE EXCEPTION 'Accounting audit action allowlist differs from the expected native-multicurrency, Reconciliation V2 and period/fiscal-year definition; inspect before extending.';
     END IF;
 
-    IF pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('accounting_period')) = 0
-       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation')) = 0 THEN
-        RAISE EXCEPTION 'Accounting audit entity allowlist lacks the expected period/reconciliation entities; inspect before extending.';
+    IF pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('church_setup')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('accounting_settings')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('fund')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('accounting_period')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('journal')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('source_event')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_account')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_match')) = 0 THEN
+        RAISE EXCEPTION 'Accounting audit entity allowlist lacks the expected Accounting/Reconciliation foundation markers; inspect before extending.';
     END IF;
 END;
 $preflight$;
 
 ALTER TABLE public.accounting_audit_log
-    DROP CONSTRAINT accounting_audit_log_action_chk;
+    DROP CONSTRAINT accounting_audit_log_action_chk,
+    DROP CONSTRAINT accounting_audit_log_entity_chk;
 
 ALTER TABLE public.accounting_audit_log
     ADD CONSTRAINT accounting_audit_log_action_chk
@@ -132,6 +139,40 @@ ALTER TABLE public.accounting_audit_log
             'native_multicurrency_journals_enabled',
             'native_multicurrency_journals_disabled'
         ]::text[]));
+
+
+ALTER TABLE public.accounting_audit_log
+    ADD CONSTRAINT accounting_audit_log_entity_chk
+        CHECK (entity_type = ANY (ARRAY[
+            'church_setup',
+            'accounting_settings',
+            'department',
+            'fund',
+            'accounting_period',
+            'account',
+            'journal',
+            'giving_category_mapping',
+            'source_event',
+            'budget',
+            'budget_line',
+            'budget_allocation',
+            'church_currency',
+            'exchange_rate',
+            'fx_account_config',
+            'reconciliation_account',
+            'reconciliation_statement',
+            'reconciliation_statement_line',
+            'reconciliation',
+            'reconciliation_match',
+            'fx_valuation_run',
+            'fx_valuation_item',
+            'fund_net_asset_mapping',
+            'fiscal_year_close'
+        ]::text[]));
+
+COMMENT ON CONSTRAINT accounting_audit_log_entity_chk
+    ON public.accounting_audit_log IS
+    'Explicit allowlist preserving original Accounting, budgeting, native multicurrency, Reconciliation V2 and fiscal-year close audit entities.';
 
 COMMENT ON CONSTRAINT accounting_audit_log_action_chk
     ON public.accounting_audit_log IS
