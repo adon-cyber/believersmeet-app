@@ -392,7 +392,7 @@ BEGIN
            OR v_order.church_id IS DISTINCT FROM v_ticket.event_church_id
            OR (v_ticket.event_host_church_id IS NOT NULL
                AND v_ticket.event_host_church_id IS DISTINCT FROM v_order.church_id)
-           OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$' THEN
+       OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$' THEN
             RAISE EXCEPTION 'This paid ticket is not linked to a matching completed Pesapal payment and issued ticket.'
                 USING ERRCODE = '23514';
         END IF;
