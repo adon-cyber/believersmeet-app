@@ -816,7 +816,13 @@ BEGIN
        OR v_transaction.payment_method IS DISTINCT FROM 'pesapal'
        OR v_transaction.status IS DISTINCT FROM 'COMPLETED'
        OR v_order.payment_status IS DISTINCT FROM 'COMPLETED'
-       OR v_order.ticket_status IS DISTINCT FROM 'ISSUED' THEN
+       OR v_order.ticket_status IS DISTINCT FROM 'ISSUED'
+       OR NOT EXISTS (
+            SELECT 1
+              FROM public.events e
+             WHERE e.id = v_order.event_id
+               AND e.church_id = v_order.church_id
+       ) THEN
         RAISE EXCEPTION 'Only the purchaser of an issued ticket backed by its matching completed Pesapal payment may request a refund.' USING ERRCODE = '23514';
     END IF;
 
