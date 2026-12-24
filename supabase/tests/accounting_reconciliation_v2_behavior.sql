@@ -297,8 +297,8 @@ INSERT INTO public.accounting_periods (
 ) VALUES (
     '30000000-0000-4000-8000-000000000501',
     '30000000-0000-4000-8000-000000000201',
-    'RCNV2-2025','Reconciliation V2 Test Period','annual',
-    DATE '2025-01-01',DATE '2025-12-31','open'
+    'RCNV2-2025-01','Reconciliation V2 Test Period','monthly',
+    DATE '2025-01-01',DATE '2025-01-31','open'
 );
 
 -- Share generated fixture identifiers across role changes without exposing
@@ -566,6 +566,18 @@ BEGIN
     END;
     IF NOT v_denied THEN RAISE EXCEPTION 'Cash count accepted more than 100 denomination rows'; END IF;
 
+    -- The cash and mobile-money profiles are not the subject of this bank
+    -- reconciliation. Deactivate them so the period-end test can prove that
+    -- the only remaining active profile (the bank) must be fully completed.
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_cash_account_id,'Test Cash Float',NULL,NULL,false,
+        'No cash statement in period-end fixture'
+    );
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_mobile_account_id,'Test Mobile Money Wallet','Test Provider',NULL,false,
+        'No mobile statement in period-end fixture'
+    );
+
     -- Create four real posted journals through the standard journal RPC pipeline.
     -- The first three are bank inflows; the fourth is a bank outflow.
     v_journal_1:=public.accounting_create_journal(
@@ -820,6 +832,50 @@ BEGIN
         RAISE EXCEPTION 'Cross-church Financial Approver unexpectedly approved another church reconciliation';
     END IF;
 
+    -- A preparer who also holds the Financial Approver role still cannot
+    -- return their own submitted reconciliation.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_return_reconciliation_v2(
+            v_reconciliation_id,'Attempted return by the preparer'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'The preparer/submitter unexpectedly returned their own reconciliation';
+    END IF;
+
+    -- Independent approval can return the item, but a short reason is rejected.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_return_reconciliation_v2(v_reconciliation_id,'Too short');
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Reconciliation return accepted a reason shorter than ten characters';
+    END IF;
+    PERFORM public.accounting_return_reconciliation_v2(
+        v_reconciliation_id,'Please attach the missing bank confirmation evidence.'
+    );
+
+    -- A returned reconciliation is editable again. The preparer replaces one
+    -- split allocation, then resubmits the complete reconciliation for review.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+    IF (SELECT status FROM public.accounting_reconciliations WHERE id=v_reconciliation_id)
+       IS DISTINCT FROM 'returned' THEN
+        RAISE EXCEPTION 'Independent review did not return the reconciliation to the preparer';
+    END IF;
+    PERFORM public.accounting_unmatch_reconciliation_line_v2(v_match_id_2);
+    v_match_id_2:=public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_2,v_journal_line_1,500
+    );
+    PERFORM public.accounting_submit_reconciliation_v2(v_reconciliation_id);
+
 END;
 $reconciliation_lifecycle$;
 
@@ -880,26 +936,183 @@ $independent_approval$;
 
 RESET ROLE;
 
+-- Period-end control must remain blocked while the active bank reconciliation
+-- has only been approved. Approval is not completion.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+DO $period_close_waits_for_completion$
+DECLARE
+    v_denied boolean:=false;
+BEGIN
+    BEGIN
+        PERFORM public.accounting_close_period(
+            '30000000-0000-4000-8000-000000000501'::uuid,
+            'Attempt period close before reconciliation completion'
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Period close unexpectedly passed before active bank reconciliation completion';
+    END IF;
+    IF (SELECT status FROM public.accounting_periods
+         WHERE id='30000000-0000-4000-8000-000000000501'::uuid) IS DISTINCT FROM 'open' THEN
+        RAISE EXCEPTION 'Rejected period close changed the accounting period status';
+    END IF;
+END;
+$period_close_waits_for_completion$;
+
+-- The independent Financial Approver (who approved the reconciliation) may
+-- complete it, but neither the original preparer nor a repeated completion is
+-- permitted.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+
+DO $independent_completion$
+DECLARE
+    v_reconciliation uuid;
+    v_match_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+    FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
+
+    SELECT id INTO v_match_id
+      FROM public.accounting_reconciliation_matches
+     WHERE reconciliation_id=v_reconciliation
+       AND statement_line_id=(
+           SELECT id FROM public.accounting_reconciliation_statement_lines
+            WHERE statement_id=(SELECT statement_id FROM pg_temp.bm_reconciliation_v2_test_state)
+              AND line_number=2
+       )
+       AND matched_amount=500
+     LIMIT 1;
+    IF v_match_id IS NULL THEN
+        RAISE EXCEPTION 'Expected completed reconciliation match row was not found';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_unmatch_reconciliation_line_v2(v_match_id);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Completed reconciliation unexpectedly allowed a match to be removed';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'An already completed reconciliation was completed a second time';
+    END IF;
+END;
+$independent_completion$;
+
+RESET ROLE;
+
+-- Period closing is now allowed because every active reconciliation profile has
+-- a completed statement covering the monthly period end. Reopening must be
+-- performed by a different authorized user from the period closer.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+DO $period_close_and_self_reopen$
+DECLARE
+    v_denied boolean:=false;
+BEGIN
+    PERFORM public.accounting_close_period(
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        'Approved reconciliations completed for period close'
+    );
+    IF (SELECT status FROM public.accounting_periods
+         WHERE id='30000000-0000-4000-8000-000000000501'::uuid) IS DISTINCT FROM 'closed' THEN
+        RAISE EXCEPTION 'Accounting period did not close after reconciliation completion';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_reopen_period(
+            '30000000-0000-4000-8000-000000000501'::uuid,
+            'The closing user must not reopen their own period'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'The user who closed an accounting period unexpectedly reopened it';
+    END IF;
+END;
+$period_close_and_self_reopen$;
+
+-- A separate authorized reviewer can reopen the period with an audited reason.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+
+DO $independent_period_reopen$
+DECLARE
+    v_denied boolean:=false;
+BEGIN
+    PERFORM public.accounting_reopen_period(
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        'Independent period correction review approved'
+    );
+    IF (SELECT status FROM public.accounting_periods
+         WHERE id='30000000-0000-4000-8000-000000000501'::uuid) IS DISTINCT FROM 'open' THEN
+        RAISE EXCEPTION 'Independent period reopen did not restore the period to open';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_reopen_period(
+            '30000000-0000-4000-8000-000000000501'::uuid,
+            'Attempt repeated period reopen'
+        );
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'An already reopened accounting period was reopened a second time';
+    END IF;
+END;
+$independent_period_reopen$;
+
+RESET ROLE;
+
 DO $final_fixture_integrity$
 DECLARE
     v_reconciliation uuid;
     v_statement uuid;
     v_approved_by uuid;
+    v_completed_by uuid;
     v_status text;
+    v_period_status text;
     v_audit_count integer;
 BEGIN
     SELECT reconciliation_id,statement_id
       INTO v_reconciliation,v_statement
       FROM pg_temp.bm_reconciliation_v2_test_state;
 
-    SELECT status,approved_by
-      INTO v_status,v_approved_by
+    SELECT status,approved_by,completed_by
+      INTO v_status,v_approved_by,v_completed_by
       FROM public.accounting_reconciliations
      WHERE id=v_reconciliation;
 
-    IF v_status IS DISTINCT FROM 'approved'
-       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
-        RAISE EXCEPTION 'Independent Financial Approver did not approve the reconciliation correctly';
+    IF v_status IS DISTINCT FROM 'completed'
+       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_completed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Independent Financial Approver did not approve and complete the reconciliation correctly';
+    END IF;
+
+    SELECT status INTO v_period_status
+      FROM public.accounting_periods
+     WHERE id='30000000-0000-4000-8000-000000000501'::uuid;
+    IF v_period_status IS DISTINCT FROM 'open' THEN
+        RAISE EXCEPTION 'Independently reopened period did not remain open after final checks';
     END IF;
 
     IF NOT EXISTS (
@@ -922,7 +1135,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM public.accounting_reconciliations
         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
-          AND status NOT IN ('approved')
+          AND status NOT IN ('completed')
     ) THEN
         RAISE EXCEPTION 'Unexpected reconciliation fixture state after successful workflow';
     END IF;
@@ -950,21 +1163,21 @@ BEGIN
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_account_deactivated'
-           AND entity_type='reconciliation_account') <> 1 THEN
+           AND entity_type='reconciliation_account') <> 3 THEN
         RAISE EXCEPTION 'Expected one reconciliation account deactivation audit record';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_match_created'
-           AND entity_type='reconciliation_match') <> 7 THEN
+           AND entity_type='reconciliation_match') <> 8 THEN
         RAISE EXCEPTION 'Expected seven append-only match creation audit events (including one restored allocation)';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_match_removed'
-           AND entity_type='reconciliation_match') <> 1 THEN
+           AND entity_type='reconciliation_match') <> 2 THEN
         RAISE EXCEPTION 'Expected one append-only match removal audit event';
     END IF;
 
