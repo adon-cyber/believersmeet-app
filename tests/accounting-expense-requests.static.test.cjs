@@ -138,7 +138,7 @@ test('PostgreSQL runtime contract covers distinct actors, USD conversion, RLS an
     'accounting_return_expense_request',
     'accounting_reject_expense_request',
     'accounting_approve_expense_request',
-    'functional_amount<>4429',
+    'v_functional<>4429',
     'creator/submitter/reviewer identities were not preserved',
     'Cross-church Financial Approver read Expense Requests from another church.',
     'Expense request decision history unexpectedly allowed an UPDATE.'
