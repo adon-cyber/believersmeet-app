@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '../lib/supabase-admin.js';
 import { isValidMinorUnitExponent, toMinorUnits } from '../lib/event-ticket-currency.js';
 import { classifyEventTicketAccountingOutcome } from '../lib/event-ticket-accounting-outcomes.js';
 import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
+import { persistEventTicketProviderConfirmationCode } from '../lib/event-ticket-provider-confirmation.js';
 
 function getRequestBody(req) {
     if (req.body && typeof req.body === 'object') return req.body;
@@ -320,6 +321,20 @@ export default async function handler(req, res) {
             .update({ status: nextStatus, pesapal_tracking_id: trackingId, updated_at: new Date().toISOString() })
             .eq('id', transaction.id);
         if (updateError) throw new Error('Verified payment status could not be saved.');
+
+        // Pesapal's confirmation_code is required for a future RefundRequest.
+        // Save it through a service-role-only RPC before any ticket fulfillment.
+        if (nextStatus === 'COMPLETED') {
+            stage = 'provider_confirmation_persistence';
+            await persistEventTicketProviderConfirmationCode(
+                admin,
+                transaction.id,
+                merchantReference,
+                statusData.confirmation_code,
+                statusData.payment_method,
+                'member_verification'
+            );
+        }
 
         let fulfillment = null;
         if (['COMPLETED', 'FAILED', 'REVERSED'].includes(nextStatus)) {
