@@ -1380,7 +1380,7 @@ REVOKE ALL ON FUNCTION public.event_ticket_refund_record_provider_outcome(UUID,T
 GRANT EXECUTE ON FUNCTION public.event_ticket_refund_record_provider_outcome(UUID,TEXT,TEXT,TEXT,TEXT) TO service_role;
 
 COMMENT ON TABLE private.event_ticket_refund_requests IS
-'Private church-scoped event-ticket refund request projection. No direct API-role table privileges; request initiator policy is applied by a future trusted registration RPC.';
+'Private church-scoped event-ticket refund request projection. No direct API-role table privileges; requests are created only by the authenticated purchaser through the ownership-validating RPC.';
 COMMENT ON TABLE private.event_ticket_refund_decisions IS
 'Append-only independent Finance decisions. The requester cannot approve or reject their own request.';
 COMMENT ON TABLE private.event_ticket_refund_provider_attempts IS
@@ -1418,7 +1418,13 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF pg_catalog.has_function_privilege('anon','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
+    IF pg_catalog.has_function_privilege('anon','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
