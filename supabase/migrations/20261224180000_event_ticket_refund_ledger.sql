@@ -1479,13 +1479,15 @@ BEGIN
         RAISE EXCEPTION 'Original completed Pesapal payment and issued ticket linkage is no longer valid.' USING ERRCODE = '55000';
     END IF;
 
-    -- Payment lock order first (transaction, order), then church serialization,
-    -- followed by the refund request/evidence rows. This avoids an advisory-lock
-    -- holder waiting on a payment row held by a callback waiting on this lock.
+    -- Match the event-payment callback order: transaction, order, then the
+    -- church-scoped financial authorization lock before request/ledger rows.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
     );
 
+    -- Payment lock order first (transaction, order), then church serialization,
+    -- followed by the refund request/evidence rows. This avoids an advisory-lock
+    -- holder waiting on a payment row held by a callback waiting on this lock.
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
            r.requested_by_user_id, r.request_status, r.requested_amount,
            r.currency_code, r.currency_minor_unit_exponent,
@@ -1620,12 +1622,14 @@ BEGIN
         RAISE EXCEPTION 'Original payment and issued-ticket state changed before evidence verification.' USING ERRCODE = '55000';
     END IF;
 
-    -- Match the payment callback lock order before taking the church-scoped
-    -- authorization serialization lock, then lock the request and evidence.
+    -- Match the event-payment callback order before serializing church-level
+    -- authorization changes, then lock the request and evidence rows.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
     );
 
+    -- Match the payment callback lock order before taking the church-scoped
+    -- authorization serialization lock, then lock the request and evidence.
     SELECT r.id, r.church_id, r.requested_by_user_id, r.request_status,
            d.actor_user_id AS approver_user_id
       INTO v_request
