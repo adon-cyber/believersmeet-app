@@ -137,7 +137,10 @@ CREATE TABLE public.church_financial_role_permissions (
     permission_description text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     CONSTRAINT church_financial_role_permissions_key_chk
-        CHECK (permission_key ~ '^accounting[.][a-z0-9_.]+
+        CHECK (permission_key LIKE 'accounting.%' AND pg_catalog.translate(permission_key,'abcdefghijklmnopqrstuvwxyz0123456789_.','')=''),
+    UNIQUE(role_id,permission_key)
+);
+
 INSERT INTO public.church_financial_roles(role_code) VALUES
 ('accountant'),('finance_administrator'),('financial_approver'),('treasurer'),('budget_manager'),('financial_viewer');
 
