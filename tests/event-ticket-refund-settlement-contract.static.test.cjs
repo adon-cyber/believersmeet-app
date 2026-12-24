@@ -56,6 +56,8 @@ test('settlement evidence uses separate authenticated recorder and verifier RPCs
 
 test('PostgreSQL contract exercises evidence integrity and proves evidence insertion is not finalization', () => {
     assert.match(runtime, /authorized active same-church recorder is derived from authenticated identity/);
+    assert.match(runtime, /active same-church user without evidence permission cannot record evidence/);
+    assert.match(runtime, /active same-church user without verification permission cannot verify evidence/);
     assert.match(runtime, /settlement currency must exactly match approved request/);
     assert.match(runtime, /refund requester cannot record settlement evidence/);
     assert.match(runtime, /requester cannot verify settlement evidence even when verification key is mapped/);
