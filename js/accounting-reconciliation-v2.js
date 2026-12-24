@@ -72,6 +72,16 @@
         return state.currencyMeta.parseAmount(value, currency, fieldName, allowZero);
     }
 
+    function parseSignedAmount(value, fieldName, currency = state.currency, allowZero = true) {
+        const normalized = String(value ?? '').trim();
+        const negative = normalized.startsWith('-');
+        const positive = normalized.startsWith('+');
+        const unsigned = negative || positive ? normalized.slice(1) : normalized;
+        if (!unsigned) throw new Error(fieldName + ' is required.');
+        const amount = parseCurrencyAmount(unsigned, fieldName, currency, allowZero);
+        return negative ? -amount : amount;
+    }
+
     function formatMoney(value, currency = state.currency) {
         const amount = Number(value ?? 0);
         if (!Number.isFinite(amount)) return '—';
@@ -690,10 +700,10 @@
             const csvValidator = window.BelieversMeetReconciliationCsv;
             if (!csvValidator) throw new Error('Statement CSV validation is unavailable. Refresh the page and try again.');
             csvValidator.validateCsvFile(file);
-            openingBalance = parseAmount($('rc-opening-balance').value, 'Opening balance', currency);
-            closingBalance = parseAmount($('rc-closing-balance').value, 'Closing balance', currency);
+            openingBalance = parseSignedAmount($('rc-opening-balance').value, 'Opening balance', currency);
+            closingBalance = parseSignedAmount($('rc-closing-balance').value, 'Closing balance', currency);
             const csvText = await file.text();
-            lines = csvValidator.parseStatementCsv(csvText, currency, parseCurrencyAmount);
+            lines = csvValidator.parseStatementCsv(csvText, currency, parseCurrencyAmount, parseSignedAmount);
             const alreadyHasOpening = lines.some((line) => line.is_opening_balance);
             const hasPrior = await hasCompletedReconciliation(accountId);
             if (!hasPrior && openingBalance !== 0 && !alreadyHasOpening) {
