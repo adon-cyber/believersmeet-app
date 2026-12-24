@@ -42,6 +42,7 @@ The source-only schema in `supabase/migrations/20261224180000_event_ticket_refun
 The remaining design questions are deliberately outside this tranche:
 
 - whether private Storage evidence uploads are required in V1 and their retention/access controls;
+- how the exact Pesapal `payment_method` response value is persisted privately and mapped to a fail-closed card/mobile-money family for provider eligibility;
 - the approved full-versus-partial refund policy, including Pesapal card/mobile-money rules;
 - which Finance roles receive read, approve and audit permissions, and any amount limits;
 - the provider/merchant evidence and independent actor required to confirm final settlement;
@@ -104,7 +105,7 @@ Inspect the exact base source and the PR #118, #105, #116 and accounting feature
 **Purchaser and Finance-read boundaries implemented in PR #120; later controls remain outstanding.** The authenticated purchaser request RPC derives the payment/order snapshot from locked server-side rows and enforces buyer ownership, completed Pesapal payment, issued ticket, exact church/event/transaction/merchant-reference/amount/currency linkage, idempotency and one-active-request rules. The buyer-own / church-scoped Finance list RPC requires the dedicated read permission. The independent approve/reject RPC and service-role-only provider claim/outcome RPCs are also present. Event-manager initiation remains disabled. Settlement-evidence registration and final settlement/ticket effects remain unimplemented. Every future transition must validate current state and actor separation inside the database/trusted server boundary, not only in JavaScript.
 
 ### WP3 — idempotent provider adapter contract
-The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation-code retrieval only after that dependency is reviewed/integrated, use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
+The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation-code retrieval plus a privately persisted, verified card/mobile-money tender classification. PR #118 currently stores the confirmation code but not the provider's `payment_method` value, so that data-persistence gap must be closed before the adapter is enabled. Use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
 
 ### WP4 — settlement and accounting contract
 Define independent settlement evidence and the accounting source event required to recognize the refund in the church's functional currency without rewriting the original payment snapshot. Balance the accounting treatment and route uncertain mappings to review.
@@ -277,3 +278,32 @@ The expanded disposable PostgreSQL contract covers:
 - no event-manager request source and RPC grants limited to authenticated callers.
 
 The CI fixture models the central Finance helper's relevant eligibility checks (active/unblocked profile, approved church, exact church and exact permission key). It remains a minimal contract fixture, not a substitute for full-schema Staging integration tests.
+
+
+## 14. Current Pesapal API 3.0 refund contract — 24 December 2026
+
+Reviewed the current official Pesapal API 3.0 Refund and Get Transaction Status references on 24 December 2026:
+
+- Refund submission is `POST /api/Transactions/RefundRequest` with `confirmation_code`, `amount`, `username` and `remarks`.
+- Pesapal accepts only completed payments, permits one refund request per payment, caps the amount at the original payment, and refunds in the original currency to the original card or wallet.
+- Card payments may be refunded partially or fully; mobile-money payments may only be refunded in full.
+- A body `status: "200"` means the refund request was accepted for processing. The merchant must approve it before Pesapal pays the customer. It is not settlement evidence.
+- Get Transaction Status is an original-payment status endpoint. Its documented response includes `payment_method` (examples include card brands and mobile money), `confirmation_code`, original amount/currency and payment states `INVALID/COMPLETED/FAILED/REVERSED`. The public reference reviewed does not document a refund-completion status or refund-specific IPN/callback.
+
+Official references:
+- https://developer.pesapal.com/api/refund/ (last updated 18 December 2026)
+- https://developer.pesapal.com/api/transaction-status/ (last updated 21 December 2026)
+
+### 14.1 Newly confirmed source gap before provider execution
+
+PR #118 currently stores only the raw `confirmation_code` and capture source in `private.event_ticket_provider_confirmations`. Its member-verification and IPN helper calls do not persist the verified Pesapal `payment_method` value. The existing `public.transactions.payment_method` field is the gateway label `pesapal`, not the actual tender type.
+
+Therefore, before implementing the refund adapter:
+
+1. Extend the private confirmation evidence to retain the verified provider `payment_method` value alongside the confirmation code. Preserve it as immutable, bounded and service-role-only data; never return it to the browser or log sensitive payment-account data.
+2. Add a separately tested, service-role-only retrieval contract that returns only the private refund details required by the adapter.
+3. Define a versioned, fail-closed classifier for card versus mobile money. Unknown or unrecognized tender values must route to review, not be treated as card.
+4. Enforce full-amount-only mobile-money refunds and partial/full card refunds using the original order currency and saved minor-unit precision. The final product policy may still choose full refunds only for V1.
+5. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or the RefundRequest acceptance response as proof of refund completion.
+
+This is a source-only follow-up requirement. No provider call, Staging write/migration, Production action, deployment or merge was performed by this audit.
