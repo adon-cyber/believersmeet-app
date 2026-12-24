@@ -2437,6 +2437,8 @@ DECLARE
     v_roles text;
     v_read boolean;
     v_create boolean;
+    v_submit boolean;
+    v_approve boolean;
 BEGIN
     v_uid:=auth.uid();
     v_jwt:=auth.jwt();
@@ -2449,6 +2451,8 @@ BEGIN
        AND ur.revoked_at IS NULL;
     v_read:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read');
     v_create:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create');
+    v_submit:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit');
+    v_approve:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve');
     RAISE NOTICE 'Expense Viewer runtime identity: auth.uid=%, jwt.sub=%, roles=%, read=%, create=%, setting.sub=%, setting.claims=%',
         v_uid,v_jwt->>'sub',v_roles,v_read,v_create,
         pg_catalog.current_setting('request.jwt.claim.sub',true),
@@ -2456,11 +2460,69 @@ BEGIN
     IF NOT v_read THEN
         RAISE EXCEPTION 'Financial Viewer is missing effective accounting.expenses.read permission.';
     END IF;
-    IF v_create THEN
-        RAISE EXCEPTION 'Financial Viewer unexpectedly has accounting.expenses.create.';
+    IF v_create OR v_submit OR v_approve THEN
+        RAISE EXCEPTION 'Financial Viewer unexpectedly has a write or review permission (create %, submit %, approve %).',v_create,v_submit,v_approve;
     END IF;
 END;
 $expense_viewer_permissions$;
+
+-- The browser-facing authenticated role must be SELECT-only on both tables.
+-- Test INSERT/UPDATE/DELETE privileges directly; lifecycle writes must use RPCs.
+DO $expense_direct_table_write_denial$
+DECLARE
+    v_denied boolean;
+BEGIN
+    v_denied:=false;
+    BEGIN
+        INSERT INTO public.accounting_expense_requests(id)
+        SELECT pg_catalog.gen_random_uuid() WHERE false;
+        RAISE EXCEPTION 'Direct INSERT into accounting_expense_requests unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense request table unexpectedly granted direct INSERT.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        UPDATE public.accounting_expense_requests SET description='Unauthorized update' WHERE false;
+        RAISE EXCEPTION 'Direct UPDATE on accounting_expense_requests unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense request table unexpectedly granted direct UPDATE.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        DELETE FROM public.accounting_expense_requests WHERE false;
+        RAISE EXCEPTION 'Direct DELETE from accounting_expense_requests unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense request table unexpectedly granted direct DELETE.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        INSERT INTO public.accounting_expense_request_decisions(id)
+        SELECT pg_catalog.gen_random_uuid() WHERE false;
+        RAISE EXCEPTION 'Direct INSERT into accounting_expense_request_decisions unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense decision table unexpectedly granted direct INSERT.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        UPDATE public.accounting_expense_request_decisions SET reason='Unauthorized update' WHERE false;
+        RAISE EXCEPTION 'Direct UPDATE on accounting_expense_request_decisions unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense decision table unexpectedly granted direct UPDATE.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        DELETE FROM public.accounting_expense_request_decisions WHERE false;
+        RAISE EXCEPTION 'Direct DELETE from accounting_expense_request_decisions unexpectedly succeeded.';
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Expense decision table unexpectedly granted direct DELETE.'; END IF;
+END;
+$expense_direct_table_write_denial$;
 
 -- Finance Administrator creates a UGX request. Fractional UGX and invalid
 -- expense-account references are rejected by the server-side validator.
