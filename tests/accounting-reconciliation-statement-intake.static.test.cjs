@@ -24,6 +24,8 @@ test('statement intake validates the selected file and native currency before RP
     assert.match(client, /csvValidator\.validateCsvFile\(file\)/);
     assert.match(client, /csvValidator\.parseStatementCsv\(csvText,\s*currency,\s*parseCurrencyAmount\)/);
     assert.match(client, /accounting_import_reconciliation_statement_v2/);
+    assert.match(client, /openingBalance = parseSignedAmount/);
+    assert.match(client, /closingBalance = parseSignedAmount/);
     assert.doesNotMatch(client, /function parseStatementCsv\s*\(/);
 });
 
@@ -36,6 +38,8 @@ test('CSV helper enforces strict dates, shape, uniqueness and bounded input', ()
     assert.match(helper, /line_number .* is duplicated/);
     assert.match(helper, /source_line_key is duplicated/);
     assert.match(helper, /unterminated quoted field/);
+    assert.match(helper, /correctly grouped thousands separators/);
+    assert.match(helper, /parseSignedCurrencyAmount/);
 });
 
 test('server RPC repeats import bounds and duplicate identifier checks', () => {
