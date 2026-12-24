@@ -7,6 +7,7 @@ const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const migration = read('supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql');
+const periodAuditMigration = read('supabase/migrations/20261224124500_allow_period_close_audit_actions.sql');
 const journalMigration = read('supabase/migrations/20261121100000_accounting_double_entry_journals.sql');
 const nativeWorkflowMigration = read('supabase/migrations/20261209091856_accounting_native_journal_and_fx_workflows.sql');
 const runtime = read('supabase/tests/accounting_reconciliation_v2_behavior.sql');
@@ -71,6 +72,20 @@ test('fiscal-year finalization requires an independent finalizer and a posted in
     assert.match(finalize, /HAVING pg_catalog\.sum\(l\.debit_amount - l\.credit_amount\) <> 0/);
     assert.match(finalize, /SET status = 'closed'/);
     assert.match(finalize, /fiscal_year_closed/);
+});
+
+test('period-audit follow-up preserves all 24 supported Accounting audit entities', () => {
+    for (const entity of [
+        'church_setup', 'accounting_settings', 'department', 'fund', 'accounting_period',
+        'account', 'journal', 'giving_category_mapping', 'source_event', 'budget',
+        'budget_line', 'budget_allocation', 'church_currency', 'exchange_rate',
+        'fx_account_config', 'reconciliation_account', 'reconciliation_statement',
+        'reconciliation_statement_line', 'reconciliation', 'reconciliation_match',
+        'fx_valuation_run', 'fx_valuation_item', 'fund_net_asset_mapping', 'fiscal_year_close'
+    ]) {
+        assert.ok(periodAuditMigration.includes("'" + entity + "'"), 'Period audit migration dropped entity: ' + entity);
+    }
+    assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
 });
 
 test('fiscal-year close authority is separated from Financial Approver journal approval', () => {
