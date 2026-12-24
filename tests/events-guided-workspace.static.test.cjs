@@ -50,6 +50,21 @@ test('venue payment and Finance approval remain in their separate permission-sco
     ]) assert.ok(page.includes(rpc), 'missing event workflow RPC: ' + rpc);
 });
 
+test('event payment workspace failures are explained without disrupting normal event operations', () => {
+    const notice = page.indexOf('id="event-payment-unavailable-notice"');
+    const paymentSection = page.indexOf('id="section-event-payments"');
+    assert.ok(notice >= 0, 'payment workspace notice exists');
+    assert.ok(paymentSection > notice, 'failure notice remains outside the section hidden on error');
+    assert.match(page, /id="event-payment-unavailable-notice"[^>]*role="status"[^>]*aria-live="polite"/);
+    assert.match(page, /Event Payments & Reconciliation could not be loaded for this workspace/);
+    assert.match(page, /Event listings, registrations and ticket check-in remain available/);
+    assert.match(page, /No payment or ticket status was changed/);
+    assert.match(page, /notice\.classList\.remove\('hidden'\)/);
+    assert.match(page, /window\.eventPaymentWorkspaceEvents = \[\]/);
+    assert.match(page, /register_for_event/);
+    assert.match(page, /event_ticket_check_in/);
+});
+
 test('the explicit all-sections view remains available for users who prefer the legacy overview', () => {
     assert.match(page, /'all': \['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin'/);
     assert.match(page, /'payments': \['section-event-payments'\]/);
