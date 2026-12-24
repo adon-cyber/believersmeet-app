@@ -341,7 +341,14 @@ INSERT INTO public.accounting_church_currencies (
 ) VALUES (
     '30000000-0000-4000-8000-000000000202','UGX',true,
     '30000000-0000-4000-8000-000000000101'
-);
+)
+ON CONFLICT (church_id,currency_code) DO UPDATE
+SET is_enabled=TRUE,
+    enabled_by=EXCLUDED.enabled_by,
+    enabled_at=pg_catalog.clock_timestamp(),
+    disabled_by=NULL,
+    disabled_at=NULL,
+    disabled_reason=NULL;
 
 INSERT INTO public.accounting_accounts (
     id,church_id,account_code,account_name,account_type,normal_balance,
