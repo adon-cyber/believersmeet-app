@@ -34,6 +34,7 @@ jobs:
           node --check js/accounting-reconciliation-csv.js
           node --check js/accounting-reconciliation-v2.js
           node --test tests/accounting-reconciliation-statement-intake.test.cjs
+          node --test tests/accounting-reconciliation-signed-balances.test.cjs
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
           node --test tests/accounting-reconciliation-account-setup.static.test.cjs
           node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
