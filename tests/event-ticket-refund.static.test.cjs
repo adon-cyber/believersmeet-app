@@ -23,6 +23,9 @@ test('Refund V1 claims the only provider attempt before RefundRequest and locks 
     assert.match(api, /provider_outcome_unknown/);
     const sql = read('supabase/migrations/20261224180000_event_ticket_refund_workflow_v1.sql');
     assert.match(sql, /event_ticket_refund_provider_one_attempt_uidx/);
+    assert.match(sql, /resolve_event_ticket_refund_not_settled/);
+    assert.match(sql, /merchant_confirmed_not_refunded/);
+    assert.match(sql, /resubmission_allowed',false/);
     assert.match(sql, /A provider refund request has already been attempted/);
 });
 
