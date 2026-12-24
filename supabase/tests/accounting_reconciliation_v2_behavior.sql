@@ -625,4 +625,55 @@ BEGIN
 END;
 $final_fixture_integrity$;
 
+DO $reconciliation_audit_vocabulary_postconditions$
+DECLARE
+    v_church_id uuid := '30000000-0000-4000-8000-000000000201'::uuid;
+BEGIN
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_created'
+           AND entity_type='reconciliation_account') <> 3 THEN
+        RAISE EXCEPTION 'Expected three append-only reconciliation account creation audit records';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_updated'
+           AND entity_type='reconciliation_account') <> 2 THEN
+        RAISE EXCEPTION 'Expected account detail edit and reactivation audit records';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_deactivated'
+           AND entity_type='reconciliation_account') <> 1 THEN
+        RAISE EXCEPTION 'Expected one reconciliation account deactivation audit record';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_statement_imported'
+          AND entity_type='reconciliation_statement'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_created'
+          AND entity_type='reconciliation'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_submitted'
+          AND entity_type='reconciliation'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_approved'
+          AND entity_type='reconciliation'
+    ) THEN
+        RAISE EXCEPTION 'One or more statement/reconciliation lifecycle audit events were not recorded';
+    END IF;
+END;
+$reconciliation_audit_vocabulary_postconditions$;
+
 ROLLBACK;
