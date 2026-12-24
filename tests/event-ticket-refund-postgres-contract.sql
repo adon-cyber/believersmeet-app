@@ -359,8 +359,23 @@ DECLARE
     v_request_id uuid := (SELECT request_id FROM refund_test_state);
     v_result jsonb;
 BEGIN
+    BEGIN
+        PERFORM public.confirm_event_ticket_refund_settlement(
+            v_request_id,
+            24999,
+            'UGX',
+            'PESAPAL-SETTLEMENT-REFERENCE-WRONG',
+            pg_catalog.clock_timestamp(),
+            'This evidence does not match the original ticket payment amount.'
+        );
+        RAISE EXCEPTION 'A mismatched settlement amount was accepted.';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
     v_result := public.confirm_event_ticket_refund_settlement(
         v_request_id,
+        25000,
+        'UGX',
         'PESAPAL-SETTLEMENT-REFERENCE-1234',
         pg_catalog.clock_timestamp(),
         'Merchant portal confirms the full UGX refund has settled to the original payer.'
@@ -373,7 +388,7 @@ BEGIN
 
     BEGIN
         PERFORM public.confirm_event_ticket_refund_settlement(
-            v_request_id,'PESAPAL-SETTLEMENT-REFERENCE-5678',
+            v_request_id,25000,'UGX','PESAPAL-SETTLEMENT-REFERENCE-5678',
             pg_catalog.clock_timestamp(),'This must not settle the same refund twice.'
         );
         RAISE EXCEPTION 'A duplicate refund settlement confirmation was accepted.';
