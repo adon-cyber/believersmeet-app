@@ -16,8 +16,9 @@ BEGIN
         RAISE EXCEPTION 'Pesapal confirmation persistence prerequisites are missing.';
     END IF;
 
-    IF to_regprocedure('public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)') IS NOT NULL
+    IF to_regprocedure('public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_get_provider_confirmation_code(uuid)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_get_provider_refund_details(uuid)') IS NOT NULL
        OR to_regclass('private.event_ticket_provider_confirmations') IS NOT NULL THEN
         RAISE EXCEPTION 'Pesapal confirmation persistence objects already exist; refusing to replace them.';
     END IF;
@@ -49,6 +50,7 @@ CREATE TABLE private.event_ticket_provider_confirmations (
         REFERENCES public.event_ticket_orders(id) ON DELETE RESTRICT,
     merchant_reference text NOT NULL UNIQUE,
     confirmation_code text NOT NULL,
+    provider_payment_method text NOT NULL,
     capture_source text NOT NULL
         CHECK (capture_source IN ('ipn','member_verification')),
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
@@ -57,6 +59,12 @@ CREATE TABLE private.event_ticket_provider_confirmations (
             pg_catalog.length(confirmation_code) BETWEEN 1 AND 128
             AND confirmation_code !~ '[[:cntrl:]]'
             AND confirmation_code = pg_catalog.btrim(confirmation_code)
+        ),
+    CONSTRAINT event_ticket_provider_payment_method_chk
+        CHECK (
+            pg_catalog.length(provider_payment_method) BETWEEN 1 AND 80
+            AND provider_payment_method !~ '[[:cntrl:]]'
+            AND provider_payment_method = pg_catalog.btrim(provider_payment_method)
         )
 );
 
@@ -96,6 +104,7 @@ CREATE FUNCTION public.event_ticket_store_provider_confirmation_code(
     p_transaction_id uuid,
     p_merchant_reference text,
     p_confirmation_code text,
+    p_provider_payment_method text,
     p_capture_source text
 )
 RETURNS jsonb
@@ -107,6 +116,7 @@ DECLARE
     v_transaction record;
     v_existing record;
     v_code text := pg_catalog.btrim(COALESCE(p_confirmation_code,''));
+    v_provider_method text := pg_catalog.btrim(COALESCE(p_provider_payment_method,''));
     v_source text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_capture_source,'')));
     v_inserted_rows integer := 0;
 BEGIN
@@ -114,8 +124,10 @@ BEGIN
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_merchant_reference,''))) NOT BETWEEN 1 AND 120
        OR pg_catalog.length(v_code) NOT BETWEEN 1 AND 128
        OR v_code ~ '[[:cntrl:]]'
+       OR pg_catalog.length(v_provider_method) NOT BETWEEN 1 AND 80
+       OR v_provider_method ~ '[[:cntrl:]]'
        OR v_source NOT IN ('ipn','member_verification') THEN
-        RAISE EXCEPTION 'A valid event-ticket transaction, merchant reference, provider confirmation code and capture source are required.'
+        RAISE EXCEPTION 'A valid event-ticket transaction, merchant reference, confirmation code, provider payment method and capture source are required.'
             USING ERRCODE='22023';
     END IF;
 
@@ -161,17 +173,17 @@ BEGIN
             USING ERRCODE='23514';
     END IF;
     INSERT INTO private.event_ticket_provider_confirmations (
-        transaction_id,order_id,merchant_reference,confirmation_code,capture_source
+        transaction_id,order_id,merchant_reference,confirmation_code,provider_payment_method,capture_source
     )
     VALUES (
         v_transaction.transaction_id,v_transaction.order_id,
-        v_transaction.merchant_reference,v_code,v_source
+        v_transaction.merchant_reference,v_code,v_provider_method,v_source
     )
     ON CONFLICT (transaction_id) DO NOTHING;
 
     GET DIAGNOSTICS v_inserted_rows = ROW_COUNT;
 
-    SELECT stored.order_id,stored.merchant_reference,stored.confirmation_code
+    SELECT stored.order_id,stored.merchant_reference,stored.confirmation_code,stored.provider_payment_method
       INTO v_existing
       FROM private.event_ticket_provider_confirmations AS stored
      WHERE stored.transaction_id=p_transaction_id;
@@ -179,7 +191,8 @@ BEGIN
     IF NOT FOUND
        OR v_existing.order_id IS DISTINCT FROM v_transaction.order_id
        OR v_existing.merchant_reference IS DISTINCT FROM v_transaction.merchant_reference
-       OR v_existing.confirmation_code IS DISTINCT FROM v_code THEN
+       OR v_existing.confirmation_code IS DISTINCT FROM v_code
+       OR v_existing.provider_payment_method IS DISTINCT FROM v_provider_method THEN
         RAISE EXCEPTION 'A different provider confirmation code is already stored for this event-ticket payment. Manual review is required.'
             USING ERRCODE='23514';
     END IF;
@@ -191,11 +204,11 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+ALTER FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)
     OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+REVOKE ALL ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)
     FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+GRANT EXECUTE ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)
     TO service_role;
 
 CREATE FUNCTION public.event_ticket_get_provider_confirmation_code(p_transaction_id uuid)
@@ -227,8 +240,41 @@ REVOKE ALL ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid)
 GRANT EXECUTE ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid)
     TO service_role;
 
-COMMENT ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text) IS
-'Stores a verified Pesapal event-ticket confirmation code in a private immutable table. Service-role only; never returns the code.';
+CREATE FUNCTION public.event_ticket_get_provider_refund_details(p_transaction_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT pg_catalog.jsonb_build_object(
+        'confirmation_code',stored.confirmation_code,
+        'provider_payment_method',stored.provider_payment_method
+    )
+      FROM private.event_ticket_provider_confirmations AS stored
+      JOIN public.transactions AS transaction
+        ON transaction.id=stored.transaction_id
+      JOIN public.event_ticket_orders AS ticket_order
+        ON ticket_order.id=stored.order_id
+       AND ticket_order.transaction_id=transaction.id
+     WHERE transaction.id=p_transaction_id
+       AND transaction.payment_type='event_ticket'
+       AND transaction.payment_method='pesapal'
+       AND transaction.status='COMPLETED'
+       AND ticket_order.payment_status='COMPLETED'
+     LIMIT 1;
+$function$;
+
+ALTER FUNCTION public.event_ticket_get_provider_refund_details(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_get_provider_refund_details(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_get_provider_refund_details(uuid)
+    TO service_role;
+
+COMMENT ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text) IS
+'Stores a verified Pesapal event-ticket confirmation code and tender-type value in private immutable evidence. Service-role only; never returns either value.';
+COMMENT ON FUNCTION public.event_ticket_get_provider_refund_details(uuid) IS
+'Returns only the private confirmation code and exact provider payment_method value to the trusted service-role adapter for a completed ticket payment.';
 COMMENT ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid) IS
 'Returns a confirmation code only to the trusted server service role for a completed Pesapal event-ticket payment.';
 
@@ -245,12 +291,15 @@ BEGIN
         RAISE EXCEPTION 'Direct table SELECT privilege exists for an API role.';
     END IF;
 
-    IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+    IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE') THEN
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE') THEN
         RAISE EXCEPTION 'Confirmation persistence RPC grants do not match the service-role-only contract.';
     END IF;
 END;
