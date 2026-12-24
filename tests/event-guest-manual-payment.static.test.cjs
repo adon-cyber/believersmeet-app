@@ -7,6 +7,7 @@ const migration=fs.readFileSync(path.join(root,'supabase/migrations/202612171800
 const contract=fs.readFileSync(path.join(root,'supabase/tests/event_guest_manual_payment_contract.sql'),'utf8');
 const fixture=fs.readFileSync(path.join(root,'tests/event_guest_manual_payment_postgres_fixture.sql'),'utf8');
 const workflow=fs.readFileSync(path.join(root,'.github/workflows/event-guest-manual-payment-postgres.yml'),'utf8');
+const eventDraftWorkflow=fs.readFileSync(path.join(root,'.github/workflows/event-drafts-postgres.yml'),'utf8');
 
 test('member and guest attendee identities are exclusive and deferred-validated',()=>{
   assert.match(migration,/ALTER COLUMN buyer_user_id DROP NOT NULL/i);
@@ -93,7 +94,15 @@ test('venue order RPC rejects a valid member from another church even when calle
   assert.match(contract,/A same-church member venue order did not remain pending and unissued/);
 });
 
-test('the PostgreSQL contract prepares the ISO currency catalogue before exercising venue-order creation',()=>{
+test('both PostgreSQL workflows prepare currency catalogue before guest/manual-payment contract',()=>{
+  assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
+  assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
+  for (const source of [workflow,eventDraftWorkflow]) {
+    const supplement=source.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
+    const contractStep=source.indexOf('supabase/tests/event_guest_manual_payment_contract.sql');
+    assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
+  }
+});
   assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
   assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
   const supplement=workflow.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
