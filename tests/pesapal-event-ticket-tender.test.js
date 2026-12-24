@@ -61,7 +61,7 @@ test('missing, empty and non-string tender values fail closed', () => {
 });
 
 test('overlong and control-character tender values fail closed as invalid', () => {
-    for (const method of ['VISA'.padEnd(81, 'X'), 'Visa\\u0000']) {
+    for (const method of ['VISA'.padEnd(81, 'X'), 'Visa' + String.fromCharCode(0)]) {
         const result = classifyPesapalTender(method);
         assert.equal(result.tenderType, null);
         assert.equal(result.providerRefundAmountRule, null);
@@ -73,5 +73,5 @@ test('overlong and control-character tender values fail closed as invalid', () =
 test('unicode compatibility and whitespace normalization do not broaden the allowlist', () => {
     assert.equal(classifyPesapalTender('  Visa  ').tenderType, 'card');
     assert.equal(classifyPesapalTender('Ｍａｓｔｅｒｃａｒｄ').tenderType, 'card');
-    assert.equal(classifyPesapalTender('Unknown\\nTender').tenderType, null);
+    assert.equal(classifyPesapalTender('Unknown' + String.fromCharCode(10) + 'Tender').tenderType, null);
 });
