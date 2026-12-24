@@ -151,7 +151,15 @@ BEGIN
        OR v_transaction.payment_method IS DISTINCT FROM 'pesapal'
        OR v_transaction.status IS DISTINCT FROM 'COMPLETED'
        OR v_transaction.merchant_reference IS DISTINCT FROM p_merchant_reference
-       OR v_transaction.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}
+       OR v_transaction.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$'
+       OR v_transaction.order_church_id IS DISTINCT FROM v_transaction.church_id
+       OR v_transaction.buyer_user_id IS DISTINCT FROM v_transaction.user_id
+       OR v_transaction.order_reference IS DISTINCT FROM v_transaction.merchant_reference
+       OR v_transaction.order_amount IS DISTINCT FROM v_transaction.amount
+       OR v_transaction.order_currency IS DISTINCT FROM v_transaction.currency_code THEN
+        RAISE EXCEPTION 'The completed Pesapal event-ticket transaction does not match its ticket order.'
+            USING ERRCODE='23514';
+    END IF;
     INSERT INTO private.event_ticket_provider_confirmations (
         transaction_id,order_id,merchant_reference,confirmation_code,capture_source
     )
