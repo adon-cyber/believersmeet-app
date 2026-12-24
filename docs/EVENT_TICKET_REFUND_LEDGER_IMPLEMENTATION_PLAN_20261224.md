@@ -369,20 +369,27 @@ The principal release rules are:
 This work remains documentation-only. No settlement/finalization code, migration, provider call, Staging write, Production action, Preview deployment, alias change or merge was performed.
 
 
-## 17. Settlement finalization contract and evidence-boundary tests — 24 December 2026
+## 17. Two-person settlement evidence authorization and finalization contract — 24 December 2026
 
-Added the companion contract document `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. It separates what the current migration proves from the future end-to-end finalizer requirements.
+Added the companion contract document `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now has two authenticated evidence actions:
+- `event_ticket_refund_record_settlement_evidence` uses `auth.uid()` as the recorder, validates the original completed Pesapal payment/order and approved refund request under locks, and requires the dedicated `accounting.event_ticket_refunds.evidence.record` permission.
+- `event_ticket_refund_verify_settlement_evidence` uses `auth.uid()` as the second actor, requires the dedicated `accounting.event_ticket_refunds.evidence.verify` permission and appends a distinct immutable verification event.
+- The current existing central `assert_church_accounting_permission` helper rechecks active, unblocked same-church membership in an approved church and current assigned permission under a row lock.
+- Requester, original approver and evidence recorder are excluded from the verifier role. The recorder is also distinct from requester and approver.
+- No role-to-permission mappings are seeded. These two keys remain unavailable until the product/control owner approves the role matrix.
 
-The current PostgreSQL 17 runtime contract now covers:
-- accepted/review-state gate for evidence insertion;
-- exact request, transaction, amount and currency linkage;
-- requester, approver, recorder and verifier identity separation;
-- active same-church recorder/verifier happy-path fixture;
-- invalid digest, duplicate evidence and premature evidence while the request is only Finance-approved;
-- an assertion that evidence insertion alone does not change the request state, original completed transaction or issued ticket.
+The PostgreSQL 17 runtime contract now tests:
+- active same-church recorder and independent verifier on separate authenticated calls;
+- requester and original approver denial for recording and verification;
+- recorder self-verification denial;
+- inactive, blocked and cross-church actors denied despite fixture permission rows;
+- exact approved amount/currency, malformed digest and duplicate evidence/verification denial;
+- evidence denied before provider acceptance/unknown-review state;
+- append-only evidence and verification rows;
+- recording/verification alone does not change the refund state, original completed transaction or issued ticket.
 
-A new static contract test protects the current PR #120 migration from acquiring a premature finalization function or mutating the public payment/order/attendee/accounting records. The dedicated PostgreSQL 17 workflow runs both the tender unit tests and this static settlement-boundary suite before applying the disposable migration/runtime contract.
+The static contract test continues to prevent this tranche from adding a premature finalizer or mutating public payment/order/attendee/accounting records. The dedicated workflow executes the Node 24 static/tender suite and disposable PostgreSQL 17 runtime/concurrency contract.
 
-**Known limitation explicitly retained:** the current settlement-evidence trigger checks identity separation but does not validate that recorder/verifier accounts are active, same-church or assigned an evidence-verification permission. The happy-path fixture now uses active same-church users, but the future trusted evidence-recording RPC must validate those credentials and verify the evidence digest against the actual retained object. Do not describe the fixture as proving authorization enforcement.
+**Remaining evidence integrity limitation:** the RPC receives a digest string and checks its SHA-256 format, but does not independently fetch and hash the Storage object bytes. The storage key is optional. A trusted upload/evidence service must validate the immutable Storage object and recompute its digest before finalization. The current authenticated RPCs are not exposed to service_role, and no roles are mapped to their permission keys.
 
-This remains a pre-finalization contract. It does not implement the Pesapal finality source, settlement writer, accounting refund event/journal, ticket/attendee finalizer or capacity release. The full integrated test matrix remains required after PR #105, #116, #118 and the selected Accounting changes are deliberately consolidated.
+This remains a pre-finalization tranche. It does not implement Pesapal finality, a refund accounting event/journal, order/ticket finalization, attendee mutation or capacity release. Full integrated-schema acceptance after PR #105, #116, #118 and Accounting consolidation remains required.
