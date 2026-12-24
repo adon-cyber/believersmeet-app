@@ -292,8 +292,8 @@ BEGIN
     END IF;
 
     IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
