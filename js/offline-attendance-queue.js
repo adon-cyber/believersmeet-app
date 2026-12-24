@@ -644,7 +644,7 @@
         const queueSummary = [];
         if (queued > 0) queueSummary.push(queued + ' waiting to sync');
         if (syncingCount > 0) queueSummary.push(syncingCount + ' syncing');
-        if (attention > 0) queueSummary.push(attention + ' need review — not recorded');
+        if (attention > 0) queueSummary.push(attention + ' need review — not recorded in church attendance');
         if (synced > 0) queueSummary.push(synced + ' confirmed by the server');
         if (queueSummary.length) messageText += ' Queue: ' + queueSummary.join(' · ') + '.';
         message.textContent = messageText;
