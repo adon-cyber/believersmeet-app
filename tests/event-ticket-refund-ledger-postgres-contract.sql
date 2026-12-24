@@ -274,6 +274,18 @@ SELECT public.test_expect_sqlstate(
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_expect_sqlstate(
+    'general accounting report permission does not grant refund read',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000001',25,NULL,NULL
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT public.test_expect_sqlstate(
@@ -296,6 +308,11 @@ SELECT public.test_assert(
       WHERE refund_request_id = :'created_request_id'::UUID
         AND buyer_user_id = '10000000-0000-4000-8000-000000000001'),
     'active Finance reader with the dedicated key can read its church refund request'
+);
+SELECT public.test_expect_sqlstate(
+    'Finance reader cannot select private refund request table directly',
+    $sql$SELECT count(*) FROM private.event_ticket_refund_requests$sql$,
+    '42501'
 );
 SELECT public.test_expect_sqlstate(
     'Finance refund read permission cannot be used across churches',
