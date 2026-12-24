@@ -103,9 +103,12 @@ CREATE TABLE public.event_registrations(
 CREATE TABLE public.event_attendees(
     id uuid PRIMARY KEY,
     event_id uuid NOT NULL REFERENCES public.events(id),
+    user_id uuid REFERENCES auth.users(id),
+    user_email text NOT NULL,
     event_ticket_order_id uuid REFERENCES public.event_ticket_orders(id),
-    status text,
-    updated_at timestamptz
+    status varchar(50) DEFAULT 'registered',
+    created_at timestamptz DEFAULT pg_catalog.now(),
+    updated_at timestamptz DEFAULT pg_catalog.now()
 );
 
 CREATE TABLE private.event_checkins(
@@ -146,8 +149,13 @@ CREATE TABLE public.church_financial_user_roles(
     revoked_at timestamptz
 );
 
+CREATE TABLE public.accounting_currency_catalog(
+    currency_code text PRIMARY KEY
+);
+INSERT INTO public.accounting_currency_catalog(currency_code) VALUES ('UGX');
+
 CREATE TABLE public.accounting_source_events(
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     church_id uuid NOT NULL REFERENCES public.churches(id),
     source_type text NOT NULL DEFAULT 'pesapal_transaction',
     source_transaction_id uuid NOT NULL REFERENCES public.transactions(id),
@@ -156,7 +164,7 @@ CREATE TABLE public.accounting_source_events(
     status text NOT NULL,
     source_reference text NOT NULL,
     source_amount numeric(20,4) NOT NULL,
-    source_currency text NOT NULL,
+    source_currency text NOT NULL REFERENCES public.accounting_currency_catalog(currency_code) ON DELETE RESTRICT,
     functional_currency text,
     exchange_rate numeric(20,10),
     functional_amount numeric(20,4),
