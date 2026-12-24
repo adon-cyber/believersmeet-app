@@ -1633,12 +1633,208 @@ GRANT EXECUTE ON FUNCTION public.event_ticket_refund_record_provider_outcome(UUI
 
 -- Evidence recording is a church-scoped authenticated action. The current
 -- actor is taken from auth.uid(); caller-supplied actor IDs are never accepted.
+-- This RPC is callable only with the server's service-role credential after
+-- the API has downloaded the retained object and computed its SHA-256 digest.
+CREATE FUNCTION public.event_ticket_refund_attest_settlement_evidence_file(
+    p_refund_request_id UUID,
+    p_evidence_id UUID,
+    p_actor_user_id UUID,
+    p_storage_object_key TEXT,
+    p_evidence_sha256 TEXT,
+    p_storage_content_type TEXT,
+    p_storage_size_bytes BIGINT
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_role TEXT := COALESCE(NULLIF(pg_catalog.current_setting('request.jwt.claim.role', TRUE),''),'');
+    v_request RECORD;
+    v_evidence RECORD;
+    v_purpose TEXT;
+    v_attestation_id UUID;
+BEGIN
+    IF v_role IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'Only the trusted server may attest to retained evidence bytes.' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_refund_request_id IS NULL
+       OR p_actor_user_id IS NULL
+       OR p_storage_object_key IS NULL
+       OR p_storage_object_key !~ (
+            '^refunds/' || p_refund_request_id::TEXT || '/[0-9a-f-]{36}[.](pdf|jpg|png)$'
+       )
+       OR p_evidence_sha256 IS NULL
+       OR p_evidence_sha256 !~ '^[0-9a-f]{64}$'
+       OR p_storage_content_type NOT IN ('application/pdf','image/jpeg','image/png')
+       OR p_storage_size_bytes IS NULL
+       OR p_storage_size_bytes NOT BETWEEN 1 AND 4194304 THEN
+        RAISE EXCEPTION 'Trusted evidence file metadata is invalid.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT p.church_id
+      INTO v_request
+      FROM public.profiles p
+      JOIN public.churches c ON c.id = p.church_id
+     WHERE p.id = p_actor_user_id
+       AND p.status = 'active'
+       AND p.is_blocked IS FALSE
+       AND c.status = 'approved';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The evidence actor is not an active member of an approved church.' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_evidence_id IS NULL THEN
+        v_purpose := 'record';
+        SELECT r.church_id, r.requested_by_user_id,
+               d.actor_user_id AS approver_user_id, r.request_status,
+               a.attempt_status
+          INTO v_request
+          FROM private.event_ticket_refund_requests r
+          JOIN private.event_ticket_refund_decisions d
+            ON d.church_id = r.church_id
+           AND d.refund_request_id = r.id
+           AND d.decision = 'approved'
+          JOIN private.event_ticket_refund_provider_attempts a
+            ON a.church_id = r.church_id
+           AND a.refund_request_id = r.id
+           AND a.transaction_id = r.transaction_id
+         WHERE r.id = p_refund_request_id;
+
+        IF NOT FOUND
+           OR v_request.church_id IS DISTINCT FROM (
+                SELECT p.church_id FROM public.profiles p WHERE p.id = p_actor_user_id
+           )
+           OR v_request.request_status NOT IN ('provider_accepted','requires_review')
+           OR (v_request.request_status = 'provider_accepted' AND v_request.attempt_status IS DISTINCT FROM 'accepted')
+           OR (v_request.request_status = 'requires_review' AND v_request.attempt_status IS DISTINCT FROM 'unknown')
+           OR p_actor_user_id = v_request.requested_by_user_id
+           OR p_actor_user_id IS NOT DISTINCT FROM v_request.approver_user_id THEN
+            RAISE EXCEPTION 'The actor or refund request is not eligible for evidence recording.' USING ERRCODE = '42501';
+        END IF;
+    ELSE
+        v_purpose := 'verify';
+        SELECT e.church_id, e.refund_request_id, e.recorded_by_user_id,
+               e.storage_object_key, e.evidence_sha256, e.storage_content_type,
+               e.storage_size_bytes, r.requested_by_user_id,
+               r.request_status, d.actor_user_id AS approver_user_id
+          INTO v_evidence
+          FROM private.event_ticket_refund_settlement_evidence e
+          JOIN private.event_ticket_refund_requests r
+            ON r.church_id = e.church_id AND r.id = e.refund_request_id
+          JOIN private.event_ticket_refund_decisions d
+            ON d.church_id = r.church_id
+           AND d.refund_request_id = r.id
+           AND d.decision = 'approved'
+         WHERE e.id = p_evidence_id
+           AND e.refund_request_id = p_refund_request_id;
+
+        IF NOT FOUND
+           OR v_evidence.church_id IS DISTINCT FROM (
+                SELECT p.church_id FROM public.profiles p WHERE p.id = p_actor_user_id
+           )
+           OR v_evidence.request_status NOT IN ('provider_accepted','requires_review')
+           OR v_evidence.storage_object_key IS DISTINCT FROM p_storage_object_key
+           OR v_evidence.evidence_sha256 IS DISTINCT FROM p_evidence_sha256
+           OR v_evidence.storage_content_type IS DISTINCT FROM p_storage_content_type
+           OR v_evidence.storage_size_bytes IS DISTINCT FROM p_storage_size_bytes
+           OR p_actor_user_id = v_evidence.requested_by_user_id
+           OR p_actor_user_id IS NOT DISTINCT FROM v_evidence.approver_user_id
+           OR p_actor_user_id IS NOT DISTINCT FROM v_evidence.recorded_by_user_id THEN
+            RAISE EXCEPTION 'The retained evidence file or independent verifier does not match the evidence record.' USING ERRCODE = '42501';
+        END IF;
+    END IF;
+
+    INSERT INTO private.event_ticket_refund_settlement_evidence_attestations(
+        church_id, refund_request_id, evidence_id, purpose, actor_user_id,
+        storage_object_key, evidence_sha256, storage_content_type, storage_size_bytes
+    ) VALUES (
+        v_request.church_id, p_refund_request_id, p_evidence_id, v_purpose,
+        p_actor_user_id, p_storage_object_key, p_evidence_sha256,
+        p_storage_content_type, p_storage_size_bytes
+    )
+    RETURNING id INTO v_attestation_id;
+
+    RETURN v_attestation_id;
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_attest_settlement_evidence_file(UUID,UUID,UUID,TEXT,TEXT,TEXT,BIGINT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_attest_settlement_evidence_file(UUID,UUID,UUID,TEXT,TEXT,TEXT,BIGINT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_attest_settlement_evidence_file(UUID,UUID,UUID,TEXT,TEXT,TEXT,BIGINT) TO service_role;
+
+-- Authenticated verifier metadata is minimal and is revealed only after the
+-- dedicated evidence.verify permission and actor-separation checks succeed.
+CREATE FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(
+    p_evidence_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
+    v_evidence RECORD;
+BEGIN
+    IF v_actor IS NULL OR p_evidence_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and an evidence ID are required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT e.church_id, e.refund_request_id, e.id, e.recorded_by_user_id,
+           e.storage_object_key, e.evidence_sha256, e.storage_content_type,
+           e.storage_size_bytes, r.requested_by_user_id, r.request_status,
+           d.actor_user_id AS approver_user_id
+      INTO v_evidence
+      FROM private.event_ticket_refund_settlement_evidence e
+      JOIN private.event_ticket_refund_requests r
+        ON r.church_id = e.church_id AND r.id = e.refund_request_id
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
+     WHERE e.id = p_evidence_id;
+
+    IF NOT FOUND
+       OR v_evidence.request_status NOT IN ('provider_accepted','requires_review') THEN
+        RAISE EXCEPTION 'Settlement evidence is not available for verification.' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF v_actor = v_evidence.requested_by_user_id
+       OR v_actor IS NOT DISTINCT FROM v_evidence.approver_user_id
+       OR v_actor IS NOT DISTINCT FROM v_evidence.recorded_by_user_id THEN
+        RAISE EXCEPTION 'The requester, original approver and evidence recorder cannot retrieve verification metadata.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(
+        v_evidence.church_id,
+        'accounting.event_ticket_refunds.evidence.verify'
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'bucket_id','event-ticket-refund-evidence',
+        'refund_request_id',v_evidence.refund_request_id,
+        'evidence_id',v_evidence.id,
+        'storage_object_key',v_evidence.storage_object_key,
+        'evidence_sha256',v_evidence.evidence_sha256,
+        'storage_content_type',v_evidence.storage_content_type,
+        'storage_size_bytes',v_evidence.storage_size_bytes
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(UUID) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(UUID) TO authenticated;
+
 CREATE FUNCTION public.event_ticket_refund_record_settlement_evidence(
     p_refund_request_id UUID,
     p_evidence_type TEXT,
     p_evidence_reference TEXT,
-    p_storage_object_key TEXT,
-    p_evidence_sha256 TEXT,
+    p_upload_attestation_id UUID,
     p_settlement_amount NUMERIC,
     p_settlement_currency TEXT
 )
@@ -1654,6 +1850,7 @@ DECLARE
     v_order RECORD;
     v_request RECORD;
     v_attempt_status TEXT;
+    v_attestation RECORD;
     v_currency TEXT := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_settlement_currency,'')));
     v_evidence_id UUID;
 BEGIN
@@ -1662,12 +1859,10 @@ BEGIN
     END IF;
 
     IF p_refund_request_id IS NULL
+       OR p_upload_attestation_id IS NULL
        OR p_evidence_type IS NULL
        OR p_evidence_type NOT IN ('merchant_portal','provider_notification','settlement_statement')
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_evidence_reference,''))) NOT BETWEEN 1 AND 200
-       OR (p_storage_object_key IS NOT NULL AND pg_catalog.length(pg_catalog.btrim(p_storage_object_key)) NOT BETWEEN 1 AND 512)
-       OR p_evidence_sha256 IS NULL
-       OR p_evidence_sha256 !~ '^[0-9a-f]{64}$'
        OR p_settlement_amount IS NULL
        OR p_settlement_amount <= 0
        OR p_settlement_amount::TEXT IN ('NaN','Infinity','-Infinity')
@@ -1684,7 +1879,8 @@ BEGIN
         RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    -- Keep the shared payment lock order: transaction, order, request, evidence.
+    -- Shared callback lock order: transaction, order, church advisory lock,
+    -- refund request and then the single-use hash attestation.
     SELECT t.id, t.church_id, t.user_id, t.merchant_reference,
            t.amount, pg_catalog.upper(COALESCE(t.currency,'')) AS currency_code,
            t.payment_type, pg_catalog.lower(COALESCE(t.payment_method,'')) AS payment_method,
@@ -1721,15 +1917,10 @@ BEGIN
         RAISE EXCEPTION 'Original completed Pesapal payment and issued ticket linkage is no longer valid.' USING ERRCODE = '55000';
     END IF;
 
-    -- Match the event-payment callback order: transaction, order, then the
-    -- church-scoped financial authorization lock before request/ledger rows.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
     );
 
-    -- Payment lock order first (transaction, order), then church serialization,
-    -- followed by the refund request/evidence rows. This avoids an advisory-lock
-    -- holder waiting on a payment row held by a callback waiting on this lock.
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
            r.requested_by_user_id, r.request_status, r.requested_amount,
            r.currency_code, r.currency_minor_unit_exponent,
@@ -1777,30 +1968,60 @@ BEGIN
         RAISE EXCEPTION 'A matching accepted or explicitly uncertain provider attempt is required before evidence recording.' USING ERRCODE = '55000';
     END IF;
 
+    SELECT a.id, a.church_id, a.refund_request_id, a.purpose,
+           a.actor_user_id, a.storage_object_key, a.evidence_sha256,
+           a.storage_content_type, a.storage_size_bytes
+      INTO v_attestation
+      FROM private.event_ticket_refund_settlement_evidence_attestations a
+     WHERE a.id = p_upload_attestation_id
+       AND a.church_id = v_request.church_id
+       AND a.refund_request_id = v_request.id
+       AND a.purpose = 'record'
+       AND a.actor_user_id = v_actor
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+             WHERE c.church_id = v_request.church_id
+               AND c.attestation_id = p_upload_attestation_id
+       ) THEN
+        RAISE EXCEPTION 'A fresh server-verified evidence upload attestation is required.' USING ERRCODE = '42501';
+    END IF;
+
     INSERT INTO private.event_ticket_refund_settlement_evidence(
         church_id, refund_request_id, transaction_id, evidence_type,
         evidence_reference, storage_object_key, evidence_sha256,
+        storage_content_type, storage_size_bytes, storage_attestation_id,
         settlement_amount, settlement_currency, recorded_by_user_id
     ) VALUES (
         v_request.church_id, v_request.id, v_request.transaction_id, p_evidence_type,
-        pg_catalog.btrim(p_evidence_reference), NULLIF(pg_catalog.btrim(p_storage_object_key),''),
-        p_evidence_sha256, p_settlement_amount, v_currency, v_actor
+        pg_catalog.btrim(p_evidence_reference), v_attestation.storage_object_key,
+        v_attestation.evidence_sha256, v_attestation.storage_content_type,
+        v_attestation.storage_size_bytes, v_attestation.id,
+        p_settlement_amount, v_currency, v_actor
     )
     RETURNING id INTO v_evidence_id;
+
+    INSERT INTO private.event_ticket_refund_settlement_evidence_attestation_consumptions(
+        church_id, attestation_id, evidence_id, consumed_by_user_id
+    ) VALUES (
+        v_request.church_id, v_attestation.id, v_evidence_id, v_actor
+    );
 
     RETURN v_evidence_id;
 END;
 $function$;
 
-ALTER FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,TEXT,TEXT,NUMERIC,TEXT) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,TEXT,TEXT,NUMERIC,TEXT) FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,TEXT,TEXT,NUMERIC,TEXT) TO authenticated;
+ALTER FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,UUID,NUMERIC,TEXT) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,UUID,NUMERIC,TEXT) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_record_settlement_evidence(UUID,TEXT,TEXT,UUID,NUMERIC,TEXT) TO authenticated;
 
--- The second actor records an explicit independent verification event. This
--- RPC does not finalize the refund, post accounting, revoke a ticket or free capacity.
 CREATE FUNCTION public.event_ticket_refund_verify_settlement_evidence(
     p_evidence_id UUID,
-    p_verification_reason TEXT
+    p_verification_reason TEXT,
+    p_hash_attestation_id UUID
 )
 RETURNS UUID
 LANGUAGE plpgsql
@@ -1814,6 +2035,7 @@ DECLARE
     v_order RECORD;
     v_request RECORD;
     v_evidence RECORD;
+    v_attestation RECORD;
     v_verification_id UUID;
 BEGIN
     IF v_actor IS NULL THEN
@@ -1821,8 +2043,9 @@ BEGIN
     END IF;
 
     IF p_evidence_id IS NULL
+       OR p_hash_attestation_id IS NULL
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_verification_reason,''))) NOT BETWEEN 10 AND 1000 THEN
-        RAISE EXCEPTION 'A settlement evidence ID and verification reason of 10 to 1000 characters are required.' USING ERRCODE = '22023';
+        RAISE EXCEPTION 'An evidence ID, server hash attestation and verification reason are required.' USING ERRCODE = '22023';
     END IF;
 
     SELECT e.church_id, r.order_id, e.transaction_id, e.refund_request_id
@@ -1864,14 +2087,10 @@ BEGIN
         RAISE EXCEPTION 'Original payment and issued-ticket state changed before evidence verification.' USING ERRCODE = '55000';
     END IF;
 
-    -- Match the event-payment callback order before serializing church-level
-    -- authorization changes, then lock the request and evidence rows.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
     );
 
-    -- Match the payment callback lock order before taking the church-scoped
-    -- authorization serialization lock, then lock the request and evidence.
     SELECT r.id, r.church_id, r.requested_by_user_id, r.request_status,
            d.actor_user_id AS approver_user_id
       INTO v_request
@@ -1888,7 +2107,8 @@ BEGIN
         RAISE EXCEPTION 'The refund request is no longer eligible for settlement evidence verification.' USING ERRCODE = '55000';
     END IF;
 
-    SELECT e.id, e.recorded_by_user_id
+    SELECT e.id, e.recorded_by_user_id, e.storage_object_key,
+           e.evidence_sha256, e.storage_content_type, e.storage_size_bytes
       INTO v_evidence
       FROM private.event_ticket_refund_settlement_evidence e
      WHERE e.church_id = v_scope.church_id
@@ -1912,20 +2132,55 @@ BEGIN
         'accounting.event_ticket_refunds.evidence.verify'
     );
 
+    SELECT a.id, a.church_id, a.refund_request_id, a.evidence_id, a.purpose,
+           a.actor_user_id, a.storage_object_key, a.evidence_sha256,
+           a.storage_content_type, a.storage_size_bytes
+      INTO v_attestation
+      FROM private.event_ticket_refund_settlement_evidence_attestations a
+     WHERE a.id = p_hash_attestation_id
+       AND a.church_id = v_request.church_id
+       AND a.refund_request_id = v_request.id
+       AND a.evidence_id = p_evidence_id
+       AND a.purpose = 'verify'
+       AND a.actor_user_id = v_actor
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR v_attestation.storage_object_key IS DISTINCT FROM v_evidence.storage_object_key
+       OR v_attestation.evidence_sha256 IS DISTINCT FROM v_evidence.evidence_sha256
+       OR v_attestation.storage_content_type IS DISTINCT FROM v_evidence.storage_content_type
+       OR v_attestation.storage_size_bytes IS DISTINCT FROM v_evidence.storage_size_bytes
+       OR EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+             WHERE c.church_id = v_request.church_id
+               AND c.attestation_id = p_hash_attestation_id
+       ) THEN
+        RAISE EXCEPTION 'A fresh server-verified hash of the retained evidence file is required.' USING ERRCODE = '42501';
+    END IF;
+
     INSERT INTO private.event_ticket_refund_settlement_verifications(
-        church_id, settlement_evidence_id, verified_by_user_id, verification_reason
+        church_id, settlement_evidence_id, verified_by_user_id,
+        storage_attestation_id, verification_reason
     ) VALUES (
-        v_request.church_id, v_evidence.id, v_actor, pg_catalog.btrim(p_verification_reason)
+        v_request.church_id, v_evidence.id, v_actor,
+        v_attestation.id, pg_catalog.btrim(p_verification_reason)
     )
     RETURNING id INTO v_verification_id;
+
+    INSERT INTO private.event_ticket_refund_settlement_evidence_attestation_consumptions(
+        church_id, attestation_id, verification_id, consumed_by_user_id
+    ) VALUES (
+        v_request.church_id, v_attestation.id, v_verification_id, v_actor
+    );
 
     RETURN v_verification_id;
 END;
 $function$;
 
-ALTER FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT) FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT) TO authenticated;
+ALTER FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT,UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT,UUID) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_verify_settlement_evidence(UUID,TEXT,UUID) TO authenticated;
 
 COMMENT ON TABLE private.event_ticket_refund_requests IS
 'Private church-scoped event-ticket refund request projection. No direct API-role table privileges; requests are created only by the authenticated purchaser through the ownership-validating RPC.';
