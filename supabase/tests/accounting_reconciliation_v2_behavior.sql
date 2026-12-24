@@ -1377,7 +1377,7 @@ BEGIN
         v_denied:=true;
         v_message:=SQLERRM;
     END;
-    IF NOT v_denied OR v_message NOT LIKE '%explicit valid net-asset mapping%' THEN
+    IF NOT v_denied OR v_message NOT LIKE '%valid explicit net-asset mapping%' THEN
         RAISE EXCEPTION 'Fiscal-year preparation did not block a fund without its explicit net-asset mapping';
     END IF;
 END;
