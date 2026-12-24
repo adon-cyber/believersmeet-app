@@ -855,7 +855,7 @@ SELECT public.test_assert(
            AND p.status = 'active' AND p.is_blocked IS FALSE
     )
     AND EXISTS (
-        SELECT 1 FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+        SELECT 1 FROM private.event_ticket_refund_attestation_uses c
          WHERE c.attestation_id = :'upload_attestation_id'::UUID
            AND c.evidence_id = :'settlement_evidence_id'::UUID
            AND c.consumed_by_user_id = '10000000-0000-4000-8000-000000000005'
@@ -1022,7 +1022,7 @@ SELECT public.test_assert(
         AND verified_by_user_id = '10000000-0000-4000-8000-000000000006'
         AND storage_attestation_id = :'verify_attestation_id'::UUID)
     AND EXISTS (
-        SELECT 1 FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+        SELECT 1 FROM private.event_ticket_refund_attestation_uses c
          WHERE c.attestation_id = :'verify_attestation_id'::UUID
            AND c.verification_id = :'settlement_verification_id'::UUID
            AND c.consumed_by_user_id = '10000000-0000-4000-8000-000000000006'
@@ -1155,7 +1155,7 @@ SELECT public.test_expect_sqlstate(
 SELECT public.test_expect_sqlstate(
     'attestation consumption is append-only',
     pg_catalog.format(
-        'DELETE FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions WHERE attestation_id = %L::UUID',
+        'DELETE FROM private.event_ticket_refund_attestation_uses WHERE attestation_id = %L::UUID',
         :'upload_attestation_id'
     ),
     '55000'
@@ -1363,7 +1363,7 @@ BEGIN
         'event_ticket_refund_settlement_evidence',
         'event_ticket_refund_settlement_verifications',
         'event_ticket_refund_settlement_evidence_attestations',
-        'event_ticket_refund_settlement_evidence_attestation_consumptions'
+        'event_ticket_refund_attestation_uses'
     ] LOOP
         IF pg_catalog.has_table_privilege('anon','private.' || v_name,'SELECT')
            OR pg_catalog.has_table_privilege('authenticated','private.' || v_name,'SELECT')
