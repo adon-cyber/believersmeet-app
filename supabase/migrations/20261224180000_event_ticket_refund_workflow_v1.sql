@@ -1458,13 +1458,13 @@ BEGIN
         RAISE EXCEPTION 'Refund V1 private request table postflight failed.';
     END IF;
 
-    IF pg_catalog.position(
+    IF pg_catalog.strpos(
+        pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure),
         'event_ticket_refund_requests'
-        IN pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure)
     )=0
-       OR pg_catalog.position(
+       OR pg_catalog.strpos(
+        pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure),
         'FOR UPDATE OF o, t'
-        IN pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure)
     )=0 THEN
         RAISE EXCEPTION 'Refund V1 check-in RPC does not serialize admission against active refund requests.';
     END IF;
