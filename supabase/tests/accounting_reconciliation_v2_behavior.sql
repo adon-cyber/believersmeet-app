@@ -1752,6 +1752,8 @@ CREATE TEMP TABLE bm_accounting_budget_test_state (
 ) ON COMMIT DROP;
 GRANT SELECT,INSERT,UPDATE ON pg_temp.bm_accounting_budget_test_state TO authenticated;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 DO $budget_fixture_permissions$
 BEGIN
     IF NOT public.has_church_financial_permission(
