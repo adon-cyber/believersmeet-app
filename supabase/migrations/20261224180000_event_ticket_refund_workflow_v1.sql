@@ -821,9 +821,12 @@ BEGIN
 
     PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.submit');
 
-    IF v_request.status IS DISTINCT FROM 'approved'
-       OR v_actor IN (v_request.requested_by,v_request.reviewed_by) THEN
-        RAISE EXCEPTION 'Only a different authorized Finance operator can submit an approved refund.' USING ERRCODE='42501';
+    IF v_actor IN (v_request.requested_by,v_request.reviewed_by) THEN
+        RAISE EXCEPTION 'The refund requester and reviewer cannot submit the provider refund.' USING ERRCODE='42501';
+    END IF;
+
+    IF v_request.status IS DISTINCT FROM 'approved' THEN
+        RAISE EXCEPTION 'Only an internally approved refund can be submitted to Pesapal.' USING ERRCODE='55000';
     END IF;
 
     IF NOT EXISTS (
