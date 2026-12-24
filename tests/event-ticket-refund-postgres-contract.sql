@@ -301,6 +301,7 @@ RESET ROLE;
 SET ROLE service_role;
 SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
 SELECT public.record_event_ticket_refund_provider_result((SELECT request_id FROM refund_test_state),'accepted','Refund request successfully');
+RESET ROLE;
 
 DO $provider_state$
 DECLARE
@@ -324,13 +325,19 @@ BEGIN
     EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
     END;
 
+END;
+$provider_state$;
+
+SET ROLE service_role;
+DO $service_role_direct_read$
+BEGIN
     BEGIN
         PERFORM 1 FROM private.event_ticket_refund_requests;
         RAISE EXCEPTION 'Service role unexpectedly had direct table SELECT on private refund records.';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 END;
-$provider_state$;
+$service_role_direct_read$;
 RESET ROLE;
 
 -- A third Finance user confirms independent settlement evidence.
