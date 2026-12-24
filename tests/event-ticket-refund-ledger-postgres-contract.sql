@@ -157,7 +157,220 @@ INSERT INTO public.event_ticket_orders(
 -- block them from deciding their own request. A different user is the reviewer.
 INSERT INTO public.test_church_financial_permissions(user_id,church_id,permission_key) VALUES
 ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','accounting.event_ticket_refunds.approve'),
-('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','accounting.event_ticket_refunds.approve');
+('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','accounting.event_ticket_refunds.approve'),
+('10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','accounting.event_ticket_refunds.read'),
+('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002','accounting.event_ticket_refunds.read'),
+('10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','accounting.reports.read');
+
+-- Purchaser request creation is the only initiation path in this tranche.
+-- The buyer supplies an order, amount, reason and idempotency key; church,
+-- event, transaction, buyer, currency and precision are derived server-side.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+
+SELECT (public.event_ticket_refund_request(
+    '50000000-0000-4000-8000-000000000005',
+    30000,
+    'Purchaser requests a refund for this ticket.',
+    '70000000-0000-4000-8000-000000000011'
+)->>'refund_request_id') AS created_request_id \gset
+
+SELECT public.test_assert(
+    (public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000005',
+        30000,
+        'Purchaser requests a refund for this ticket.',
+        '70000000-0000-4000-8000-000000000011'
+    )->>'idempotent_replay')::BOOLEAN IS TRUE,
+    'same purchaser request idempotency key returns the existing request'
+);
+
+SELECT public.test_assert(
+    (SELECT count(*) = 1
+       FROM public.event_ticket_refund_list(NULL,25,NULL,NULL)
+      WHERE refund_request_id = :'created_request_id'::UUID),
+    'buyer can list their own refund request'
+);
+
+SELECT public.test_expect_sqlstate(
+    'idempotency key cannot be reused with a different amount',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000005',
+        25000,
+        'Different amount for the same idempotency key.',
+        '70000000-0000-4000-8000-000000000011'
+    )$sql$,
+    '23505'
+);
+
+SELECT public.test_expect_sqlstate(
+    'one active refund request is permitted per original payment',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000005',
+        30000,
+        'Another request with a new idempotency key.',
+        '70000000-0000-4000-8000-000000000012'
+    )$sql$,
+    '23505'
+);
+
+SELECT public.test_expect_sqlstate(
+    'pending and unissued ticket cannot enter refund request workflow',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000003',
+        10000,
+        'Pending order is not eligible for a refund request.',
+        '70000000-0000-4000-8000-000000000013'
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'refund request amount must match immutable order currency precision',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000001',
+        125.001,
+        'USD amount exceeds the saved currency precision.',
+        '70000000-0000-4000-8000-000000000014'
+    )$sql$,
+    '22023'
+);
+
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_expect_sqlstate(
+    'ticket purchaser cannot request a refund for another buyer order',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000005',
+        30000,
+        'Attempt to request a different buyers refund.',
+        '70000000-0000-4000-8000-000000000015'
+    )$sql$,
+    'P0002'
+);
+SELECT public.test_assert(
+    (SELECT count(*) = 0
+       FROM public.event_ticket_refund_list(NULL,25,NULL,NULL)),
+    'buyer refund list never exposes another purchaser request'
+);
+RESET ROLE;
+
+-- Finance-wide read is a distinct, explicit, church-scoped permission. A
+-- generic reports permission or approval permission is not sufficient.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_expect_sqlstate(
+    'approval permission alone does not grant Finance refund read',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000001',25,NULL,NULL
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_expect_sqlstate(
+    'inactive profile cannot use an otherwise mapped Finance refund read permission',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000002',25,NULL,NULL
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_assert(
+    (SELECT count(*) = 1
+       FROM public.event_ticket_refund_list(
+           '20000000-0000-4000-8000-000000000002',25,NULL,NULL
+       )
+      WHERE refund_request_id = :'created_request_id'::UUID
+        AND buyer_user_id = '10000000-0000-4000-8000-000000000001'),
+    'active Finance reader with the dedicated key can read its church refund request'
+);
+SELECT public.test_expect_sqlstate(
+    'Finance refund read permission cannot be used across churches',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000001',25,NULL,NULL
+    )$sql$,
+    '42501'
+);
+SELECT public.test_expect_sqlstate(
+    'Finance refund list validates page size',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000002',0,NULL,NULL
+    )$sql$,
+    '22023'
+);
+SELECT public.test_expect_sqlstate(
+    'Finance refund list requires a complete keyset cursor',
+    $sql$SELECT count(*) FROM public.event_ticket_refund_list(
+        '20000000-0000-4000-8000-000000000002',25,pg_catalog.clock_timestamp(),NULL
+    )$sql$,
+    '22023'
+);
+RESET ROLE;
+
+DO $request_source_check$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_constraint
+         WHERE conrelid = 'private.event_ticket_refund_requests'::regclass
+           AND conname = 'event_ticket_refund_requests_source_chk'
+           AND pg_catalog.pg_get_constraintdef(oid) NOT LIKE '%buyer%'
+    ) THEN
+        RAISE EXCEPTION 'Refund request source constraint unexpectedly permits non-buyer initiation.';
+    END IF;
+END;
+$request_source_check$;
+
+SELECT public.test_expect_sqlstate(
+    'event-manager request source is not accepted by the private ledger',
+    $sql$INSERT INTO private.event_ticket_refund_requests(
+        church_id,event_id,order_id,transaction_id,buyer_user_id,requested_by_user_id,
+        request_source,request_idempotency_key,original_amount,requested_amount,
+        currency_code,currency_minor_unit_exponent,reason
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000002',
+        '30000000-0000-4000-8000-000000000003',
+        '50000000-0000-4000-8000-000000000005',
+        '40000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000004',
+        'event_manager','70000000-0000-4000-8000-000000000016',
+        30000,30000,'UGX',0,'Event manager must not initiate in tranche one.'
+    )$sql$,
+    '23514'
+);
+
+-- No browser/API role has direct access to request data in the private schema.
+DO $request_read_grants$
+BEGIN
+    IF pg_catalog.has_table_privilege('anon','private.event_ticket_refund_requests','SELECT')
+       OR pg_catalog.has_table_privilege('authenticated','private.event_ticket_refund_requests','SELECT')
+       OR pg_catalog.has_table_privilege('service_role','private.event_ticket_refund_requests','SELECT') THEN
+        RAISE EXCEPTION 'Direct SELECT privilege unexpectedly exists on private refund requests.';
+    END IF;
+    IF pg_catalog.has_function_privilege('anon','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_request(uuid,numeric,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)','EXECUTE') THEN
+        RAISE EXCEPTION 'Refund request/read RPC grants do not match the authenticated-only contract.';
+    END IF;
+END;
+$request_read_grants$;
 
 -- Main request: full refund amount is used in this contract. Partial-refund
 -- policy and card/mobile-money capability remain product/provider decisions.
