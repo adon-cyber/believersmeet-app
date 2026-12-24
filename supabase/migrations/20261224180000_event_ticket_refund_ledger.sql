@@ -1421,9 +1421,10 @@ BEGIN
     END IF;
 
     IF p_refund_request_id IS NULL
+       OR p_evidence_type IS NULL
        OR p_evidence_type NOT IN ('merchant_portal','provider_notification','settlement_statement')
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_evidence_reference,''))) NOT BETWEEN 1 AND 200
-       OR (p_storage_object_key IS NOT NULL AND pg_catalog.length(p_storage_object_key) NOT BETWEEN 1 AND 512)
+       OR (p_storage_object_key IS NOT NULL AND pg_catalog.length(pg_catalog.btrim(p_storage_object_key)) NOT BETWEEN 1 AND 512)
        OR p_evidence_sha256 IS NULL
        OR p_evidence_sha256 !~ '^[0-9a-f]{64}$'
        OR p_settlement_amount IS NULL
@@ -1536,7 +1537,7 @@ BEGIN
         settlement_amount, settlement_currency, recorded_by_user_id
     ) VALUES (
         v_request.church_id, v_request.id, v_request.transaction_id, p_evidence_type,
-        pg_catalog.btrim(p_evidence_reference), NULLIF(p_storage_object_key,''),
+        pg_catalog.btrim(p_evidence_reference), NULLIF(pg_catalog.btrim(p_storage_object_key),''),
         p_evidence_sha256, p_settlement_amount, v_currency, v_actor
     )
     RETURNING id INTO v_evidence_id;
