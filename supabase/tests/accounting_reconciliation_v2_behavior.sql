@@ -328,6 +328,13 @@ DECLARE
     v_statement_id uuid;
     v_reconciliation_id uuid;
     v_denied boolean;
+    v_saved_ledger uuid;
+    v_saved_kind text;
+    v_saved_name text;
+    v_saved_institution text;
+    v_saved_last4 text;
+    v_saved_currency text;
+    v_saved_active boolean;
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
@@ -338,12 +345,82 @@ BEGIN
         'bank','Test Operating Bank','Disposable Test Bank','1234','UGX'
     );
 
+    -- Account details may be edited, but their ledger mapping, account kind and
+    -- native currency are immutable after registration.
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',true,NULL
+    );
+    SELECT ledger_account_id,account_kind,display_name,institution_name,
+           account_identifier_last4,currency,is_active
+      INTO v_saved_ledger,v_saved_kind,v_saved_name,v_saved_institution,
+           v_saved_last4,v_saved_currency,v_saved_active
+      FROM public.accounting_reconciliation_accounts
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND id=v_account_id;
+    IF v_saved_ledger IS DISTINCT FROM '30000000-0000-4000-8000-000000000401'::uuid
+       OR v_saved_kind IS DISTINCT FROM 'bank'
+       OR v_saved_name IS DISTINCT FROM 'Test Operating Bank Updated'
+       OR v_saved_institution IS DISTINCT FROM 'Updated Disposable Test Bank'
+       OR v_saved_last4 IS DISTINCT FROM '9876'
+       OR v_saved_currency IS DISTINCT FROM 'UGX'
+       OR v_saved_active IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'Reconciliation account edit changed protected mapping/currency or failed to save allowed details';
+    END IF;
+
+    -- Bank identifiers remain final-four only, and invalid edits are atomic.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Invalid Bank Edit','Updated Disposable Test Bank','12345',true,NULL
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Reconciliation account accepted an invalid bank identifier'; END IF;
+
+    -- A permitted manager can deactivate and reactivate an unused account.
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',false,
+        'Disposable test account maintenance'
+    );
+    IF (SELECT is_active FROM public.accounting_reconciliation_accounts WHERE id=v_account_id) IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'Reconciliation account deactivation did not persist';
+    END IF;
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',true,NULL
+    );
+
+    -- Read-only viewers cannot edit a registered account.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Viewer Must Not Edit','Updated Disposable Test Bank','9876',true,NULL
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Financial Viewer unexpectedly edited a reconciliation account'; END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
     v_statement_id:=public.accounting_import_reconciliation_statement_v2(
         '30000000-0000-4000-8000-000000000201'::uuid,
         v_account_id,'bank_statement','RCNV2-STATEMENT-001',
         DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
         'reconciliation-v2-empty-statement.csv',NULL,NULL,'[]'::jsonb
     );
+
+    -- An account with an imported statement cannot be deactivated until the
+    -- statement workflow has been completed, cancelled or voided.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',false,
+            'Attempted while statement remains imported'
+        );
+    EXCEPTION WHEN SQLSTATE '55000' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Account with an imported statement was unexpectedly deactivated'; END IF;
 
     v_reconciliation_id:=public.accounting_create_reconciliation_v2(
         v_statement_id,'30000000-0000-4000-8000-000000000501'::uuid,
