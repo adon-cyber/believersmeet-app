@@ -18,7 +18,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM auth.users
         WHERE id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                     AND '30000000-0000-4000-8000-000000000105'::uuid
+                     AND '30000000-0000-4000-8000-000000000106'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.churches
         WHERE id IN (
@@ -33,7 +33,8 @@ BEGIN
             '30000000-0000-4000-8000-000000000403'::uuid,
             '30000000-0000-4000-8000-000000000404'::uuid,
             '30000000-0000-4000-8000-000000000405'::uuid,
-            '30000000-0000-4000-8000-000000000406'::uuid
+            '30000000-0000-4000-8000-000000000406'::uuid,
+            '30000000-0000-4000-8000-000000000407'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
@@ -78,7 +79,10 @@ INSERT INTO auth.users (
      '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Independent Approver"}'::jsonb),
     (NULL,'30000000-0000-4000-8000-000000000105','authenticated','authenticated',
      'recon-v2-blocked-admin@example.invalid','',pg_catalog.now(),
-     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb);
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb),
+    (NULL,'30000000-0000-4000-8000-000000000106','authenticated','authenticated',
+     'recon-v2-budget-manager@example.invalid','',pg_catalog.now(),
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Budget Manager"}'::jsonb);
 
 DO $auth_profile_check$
 BEGIN
@@ -124,6 +128,10 @@ SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000105',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000105","role":"authenticated"}',true);
+SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 RESET ROLE;
 
