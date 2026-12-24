@@ -39,6 +39,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test fail-closed Pesapal tender classification
+        run: node --test tests/pesapal-event-ticket-tender.test.js
+
       - name: Apply disposable PostgreSQL 17 fixture, migration and contract
         env:
           PGPASSWORD: postgres
