@@ -2334,10 +2334,12 @@ INSERT INTO pg_temp.bm_accounting_expense_test_state(journal_count_before)
 SELECT pg_catalog.count(*) FROM public.accounting_journals
 WHERE church_id='30000000-0000-4000-8000-000000000201';
 
--- Role matrix: Accountant prepares/submits, reviewer approves; viewer and
--- Budget Manager retain read-only visibility.
+-- Role matrix: keep each identity in its own SQL statement. The shared
+-- permission helper is STABLE and auth.uid() is constant within one statement;
+-- changing JWT GUCs several times inside one DO block can reuse the first identity.
 SET LOCAL ROLE authenticated;
-DO $expense_role_matrix$
+
+DO $expense_accountant_permissions$
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
@@ -2346,14 +2348,22 @@ BEGIN
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
         RAISE EXCEPTION 'Accountant Expense Requests permissions must allow prepare/submit but not approve.';
     END IF;
+END;
+$expense_accountant_permissions$;
 
+DO $expense_approver_permissions$
+BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create') THEN
         RAISE EXCEPTION 'Financial Approver must approve but not prepare Expense Requests.';
     END IF;
+END;
+$expense_approver_permissions$;
 
+DO $expense_budget_manager_permissions$
+BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read')
@@ -2362,7 +2372,11 @@ BEGIN
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
         RAISE EXCEPTION 'Budget Manager must remain read-only for Expense Requests.';
     END IF;
+END;
+$expense_budget_manager_permissions$;
 
+DO $expense_viewer_permissions$
+BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read') THEN
@@ -2372,7 +2386,7 @@ BEGIN
         RAISE EXCEPTION 'Financial Viewer unexpectedly has accounting.expenses.create.';
     END IF;
 END;
-$expense_role_matrix$;
+$expense_viewer_permissions$;
 
 -- Finance Administrator creates a UGX request. Fractional UGX and invalid
 -- expense-account references are rejected by the server-side validator.
