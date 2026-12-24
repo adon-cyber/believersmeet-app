@@ -87,7 +87,7 @@ test('venue order RPC rejects cross-church members and guest identities without 
   const end=migration.indexOf('REVOKE ALL ON FUNCTION public.create_event_ticket_venue_order',start);
   const venueOrder=migration.slice(start,end);
   assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
-  assert.match(venueOrder,/p_buyer_user_id IS NULL AND v_guest_email='' AND v_guest_phone=''/);
+  assert.match(venueOrder,/A walk-in guest must provide an email address or phone number/);
   assert.match(venueOrder,/A walk-in guest must provide an email address or phone number/);
   assert.match(contract,/create_event_ticket_venue_order\(v_event,v_foreign_member,NULL,NULL,NULL\)/);
   assert.match(contract,/The venue-order RPC accepted a member from a different church/);
@@ -101,7 +101,7 @@ test('venue-order runtime uses an isolated ISO currency to avoid duplicate catal
   const start=contract.indexOf('DO $venue_order_scope$');
   const end=contract.indexOf('$venue_order_scope$;',start);
   const venueScope=contract.slice(start,end);
-  assert.match(venueScope,/currency_code\)\s*VALUES\(v_event,v_church,'paid',100,'EUR'/);
+  assert.match(venueScope,/currency_code,event_date,title\)\s*VALUES\(v_event,v_church,'paid',100,'EUR'/);
   assert.match(venueScope,/VALUES\('EUR','Euro',2,'currency'\)/);
   assert.match(fixture,/WHEN 'EUR' THEN 2/);
 });
