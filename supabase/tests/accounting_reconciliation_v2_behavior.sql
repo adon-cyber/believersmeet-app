@@ -49,6 +49,10 @@ BEGIN
         SELECT 1 FROM public.accounting_fiscal_year_close_runs
         WHERE church_id = '30000000-0000-4000-8000-000000000201'::uuid
           AND fiscal_year_start = DATE '2025-01-01'
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_fund_net_asset_mappings
+        WHERE church_id = '30000000-0000-4000-8000-000000000201'::uuid
+          AND fund_id = '30000000-0000-4000-8000-000000000601'::uuid
     ) THEN
         RAISE EXCEPTION 'Reconciliation V2 fixture identifiers already exist; refusing to overwrite data';
     END IF;
@@ -1552,6 +1556,8 @@ END;
 $fiscal_year_viewer_cannot_finalize$;
 
 RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 
 INSERT INTO public.church_financial_user_roles (
     church_id,user_id,role_id,granted_by,grant_reason
