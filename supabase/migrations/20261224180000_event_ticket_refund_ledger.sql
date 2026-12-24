@@ -873,7 +873,9 @@ BEGIN
         RAISE EXCEPTION 'Original ticket order was not found or no longer matches the payment.' USING ERRCODE = '23514';
     END IF;
 
-    SELECT r.id, r.church_id, r.order_id, r.transaction_id, r.request_status
+    SELECT r.id, r.church_id, r.order_id, r.transaction_id,
+           r.request_status, r.requested_by_user_id,
+           r.requested_amount, r.currency_code
       INTO v_request
       FROM private.event_ticket_refund_requests r
      WHERE r.id = p_refund_request_id
