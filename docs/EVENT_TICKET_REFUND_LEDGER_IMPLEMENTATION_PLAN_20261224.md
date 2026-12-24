@@ -371,25 +371,26 @@ This work remains documentation-only. No settlement/finalization code, migration
 
 ## 17. Two-person settlement evidence authorization and finalization contract — 24 December 2026
 
-Added the companion contract document `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now has two authenticated evidence actions:
-- `event_ticket_refund_record_settlement_evidence` uses `auth.uid()` as the recorder, validates the original completed Pesapal payment/order and approved refund request under locks, and requires the dedicated `accounting.event_ticket_refunds.evidence.record` permission.
-- `event_ticket_refund_verify_settlement_evidence` uses `auth.uid()` as the second actor, requires the dedicated `accounting.event_ticket_refunds.evidence.verify` permission and appends a distinct immutable verification event.
-- The current existing central `assert_church_accounting_permission` helper rechecks active, unblocked same-church membership in an approved church and current assigned permission under a row lock.
-- Requester, original approver and evidence recorder are excluded from the verifier role. The recorder is also distinct from requester and approver.
-- No role-to-permission mappings are seeded. These two keys remain unavailable until the product/control owner approves the role matrix.
+Added the companion contract document `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. The database layer has separate authenticated evidence recording and verification actions:
+- `event_ticket_refund_record_settlement_evidence` derives the recorder from `auth.uid()`, validates the original payment/order/request and consumes a server-issued one-use upload attestation.
+- `event_ticket_refund_verify_settlement_evidence` derives the verifier from `auth.uid()`, consumes a separate server hash attestation, and appends an independent immutable verification event.
+- The existing `assert_church_accounting_permission` helper rechecks active, unblocked same-church membership in an approved church and the assigned permission.
+- Requester, original approver and evidence recorder are excluded from the verifier action.
+- No role-to-permission mappings are seeded. The new evidence record/verify permission keys remain unavailable until the product/control owner approves the actor matrix.
 
-The PostgreSQL 17 runtime contract now tests:
-- active same-church recorder and independent verifier on separate authenticated calls;
-- requester and original approver denial for recording and verification;
-- recorder self-verification denial;
-- inactive, blocked and cross-church actors denied despite fixture permission rows;
-- exact approved amount/currency, malformed digest and duplicate evidence/verification denial;
-- evidence denied before provider acceptance/unknown-review state;
-- append-only evidence and verification rows;
-- recording/verification alone does not change the refund state, original completed transaction or issued ticket.
+The disposable PostgreSQL 17 contract covers the service-role-only attestation boundary, invalid path/MIME/hash, authorized record preflight, unauthorized preflight denial, exact server-attested object metadata, one-use attestation consumption, independent verification attestation, requester/approver/recorder conflicts, inactive/blocked/cross-church/unassigned users, immutable evidence/attestation/consumption records, and no refund/ticket mutation from evidence actions.
 
-The static contract test continues to prevent this tranche from adding a premature finalizer or mutating public payment/order/attendee/accounting records. The dedicated workflow executes the Node 24 static/tender suite and disposable PostgreSQL 17 runtime/concurrency contract.
+## 18. Trusted private refund-evidence storage — 24 December 2026
 
-**Remaining evidence integrity limitation:** the RPC receives a digest string and checks its SHA-256 format, but does not independently fetch and hash the Storage object bytes. The storage key is optional. A trusted upload/evidence service must validate the immutable Storage object and recompute its digest before finalization. The current authenticated RPCs are not exposed to service_role, and no roles are mapped to their permission keys.
+Added:
+- `lib/event-ticket-refund-evidence.js`: 4 MiB bounded reader, PDF/JPEG/PNG signature checks, SHA-256 calculation, server-generated refund-scoped object keys, bearer parsing and JSON parsing.
+- `api/event-ticket-refund-evidence.js`: POST-only, Preview-only route gated by `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true`. It authenticates the user, checks the evidence.record permission before reading/uploading bytes, ensures a private bucket configuration, uploads with `upsert=false`, downloads the retained object again and hashes the returned bytes.
+- A service-role-only database attestation function ties each verified file to a refund request, actor, object key, digest, MIME type and byte length. The authenticated record and verifier RPCs consume their separate attestations exactly once. No browser-supplied storage path or digest is accepted.
+- A scoped metadata RPC for the independent verifier. The API downloads and re-hashes the private file before requesting the second actor's attestation. No signed or public object URL is created or returned.
+- Runtime/static contracts for the file-signature parser, size limits, server-only attestation, preflight permission gate, one-use consumption, object metadata matching and private RLS table coverage.
 
-This remains a pre-finalization tranche. It does not implement Pesapal finality, a refund accounting event/journal, order/ticket finalization, attendee mutation or capacity release. Full integrated-schema acceptance after PR #105, #116, #118 and Accounting consolidation remains required.
+**What CI proves:** Node 24 tests exercise the file utility and static API boundary; disposable PostgreSQL 17 tests exercise the database attestation and consumption contracts. They do not call a real Supabase Storage bucket, Vercel Preview route or browser upload/download.
+
+**Still required before the feature can be enabled:** deploy to the exact Preview candidate only after the deployment gate is approved, set the feature flag only in that Preview environment, and perform real bucket-configuration, raw upload, stored-object re-download/hash, independent verification, unauthorized access, duplicate/replay and cleanup acceptance. The feature flag remains off by default. No Staging/Production database, Storage or deployment actions were performed.
+
+This remains a pre-finalization tranche. It does not implement Pesapal settlement finality, a refund accounting event/journal, ticket revocation, attendee mutation or capacity release. Full integrated-schema acceptance after PR #105, #116, #118 and Accounting consolidation remains mandatory.
