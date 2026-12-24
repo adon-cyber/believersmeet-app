@@ -32,7 +32,7 @@ test('authorized managers can enable the experimental queue without editing the 
 
 test('the attendance page loads the queue adapter before the attendance controller', () => {
     const adapter = page.indexOf('js/offline-attendance-queue.js');
-    const controller = page.indexOf('js/attendance.js?v=20261218-session-dropdown-v1');
+    const controller = page.indexOf('js/attendance.js?v=20261224-offline-opt-in-v1');
     assert.ok(adapter >= 0, 'queue adapter is included');
     assert.ok(controller > adapter, 'queue adapter is loaded first');
     assert.ok(page.includes('attendance-offline-queue-message'));
