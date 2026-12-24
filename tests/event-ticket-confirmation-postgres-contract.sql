@@ -126,6 +126,23 @@ BEGIN
         RAISE EXCEPTION 'Service-role refund-detail reader returned unexpected private tender evidence.';
     END IF;
 
+    v_result := public.event_ticket_store_provider_confirmation_code(
+        '61000000-0000-4000-8000-000000000006',
+        'BM-TICKET-61000000-0000-4000-8000-000000000006',
+        'MOBILE-CONFIRMATION-006',
+        'M-Pesa',
+        'ipn'
+    );
+    IF v_result->>'stored' IS DISTINCT FROM 'true' THEN
+        RAISE EXCEPTION 'Mobile-money confirmation/tender storage did not succeed.';
+    END IF;
+
+    v_details := public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000006');
+    IF v_details->>'confirmation_code' IS DISTINCT FROM 'MOBILE-CONFIRMATION-006'
+       OR v_details->>'provider_payment_method' IS DISTINCT FROM 'M-Pesa' THEN
+        RAISE EXCEPTION 'Mobile-money tender snapshot was not preserved exactly.';
+    END IF;
+
     BEGIN
         PERFORM public.event_ticket_store_provider_confirmation_code(
             '61000000-0000-4000-8000-000000000001',
@@ -269,7 +286,7 @@ $immutable_evidence$;
 
 DO $row_assertions$
 BEGIN
-    IF (SELECT count(*) FROM private.event_ticket_provider_confirmations)<>1 THEN
+    IF (SELECT count(*) FROM private.event_ticket_provider_confirmations)<>2 THEN
         RAISE EXCEPTION 'Confirmation table should contain exactly one immutable row.';
     END IF;
 
