@@ -7,7 +7,9 @@ const csv = global.window.BelieversMeetReconciliationCsv;
 
 function parseAmount(value, label, currency, allowZero) {
     const normalized = String(value).trim();
-    if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    const precision = currency === 'UGX' ? 0 : 2;
+    const fractionLength = (normalized.split('.')[1] || '').length;
+    if (!/^\d+(?:\.\d+)?$/.test(normalized) || fractionLength > precision) {
         throw new Error(label + ' must use valid ' + currency + ' precision.');
     }
     const amount = Number(normalized);
