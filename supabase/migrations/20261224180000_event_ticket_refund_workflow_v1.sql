@@ -1458,13 +1458,15 @@ BEGIN
         RAISE EXCEPTION 'Refund V1 private request table postflight failed.';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_catalog.pg_trigger
-         WHERE tgrelid='private.event_checkins'::regclass
-           AND tgname='event_ticket_checkins_refund_guard_trg'
-           AND NOT tgisinternal
-    ) THEN
-        RAISE EXCEPTION 'Refund V1 check-in guard is missing.';
+    IF pg_catalog.position(
+        'event_ticket_refund_requests'
+        IN pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure)
+    )=0
+       OR pg_catalog.position(
+        'FOR UPDATE OF o, t'
+        IN pg_catalog.pg_get_functiondef('public.event_ticket_check_in(uuid,text)'::regprocedure)
+    )=0 THEN
+        RAISE EXCEPTION 'Refund V1 check-in RPC does not serialize admission against active refund requests.';
     END IF;
 
     IF pg_catalog.has_table_privilege('anon','private.event_ticket_refund_requests','SELECT')
