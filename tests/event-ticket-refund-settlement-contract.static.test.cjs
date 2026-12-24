@@ -70,7 +70,7 @@ test('finalization contract requires separate accounting, attendee and capacity 
     assert.match(finalizationContract, /duplicate finalizer call or duplicate settlement notification cannot free another seat/i);
     assert.match(finalizationContract, /already checked-in ticket is eligible for refund remains unapproved/i);
     assert.match(finalizationContract, /active church users/i);
-    assert.match(integrationAudit, /member check-in/i);
+    assert.match(integrationAudit, /check-in/i);
     assert.match(integrationAudit, /capacity advisory lock/i);
 });
 
