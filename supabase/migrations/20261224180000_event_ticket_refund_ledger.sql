@@ -371,20 +371,7 @@ BEGIN
             RAISE EXCEPTION 'A new refund request must begin in REQUESTED state.' USING ERRCODE = '23514';
         END IF;
 
-        SELECT o.id, o.church_id, o.event_id, o.buyer_user_id,
-               o.merchant_reference, o.transaction_id, o.amount,
-               o.currency_code, o.currency_minor_unit_exponent,
-               o.payment_status, o.ticket_status
-          INTO v_order
-          FROM public.event_ticket_orders o
-         WHERE o.church_id = NEW.church_id
-           AND o.id = NEW.order_id
-         FOR KEY SHARE;
-
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'The refund request does not reference a ticket order in the same church.' USING ERRCODE = '23503';
-        END IF;
-
+        -- Follow the payment-processing lock order: transaction, then order.
         SELECT t.id, t.church_id, t.user_id, t.merchant_reference,
                t.amount, pg_catalog.upper(COALESCE(t.currency,'')) AS currency_code,
                t.payment_type, pg_catalog.lower(COALESCE(t.payment_method,'')) AS payment_method,
@@ -393,6 +380,20 @@ BEGIN
           FROM public.transactions t
          WHERE t.church_id = NEW.church_id
            AND t.id = NEW.transaction_id
+         FOR KEY SHARE;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'The refund request does not reference a payment transaction in the same church.' USING ERRCODE = '23503';
+        END IF;
+
+        SELECT o.id, o.church_id, o.event_id, o.buyer_user_id,
+               o.merchant_reference, o.transaction_id, o.amount,
+               o.currency_code, o.currency_minor_unit_exponent,
+               o.payment_status, o.ticket_status
+          INTO v_order
+          FROM public.event_ticket_orders o
+         WHERE o.church_id = NEW.church_id
+           AND o.id = NEW.order_id
          FOR KEY SHARE;
 
         IF NOT FOUND
@@ -551,6 +552,54 @@ REVOKE ALL ON FUNCTION private.event_ticket_refund_guard_attempt_update() FROM P
 CREATE TRIGGER event_ticket_refund_provider_attempts_guard_trg
 BEFORE UPDATE OR DELETE ON private.event_ticket_refund_provider_attempts
 FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_guard_attempt_update();
+
+CREATE FUNCTION private.event_ticket_refund_guard_settlement_evidence()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_request RECORD;
+BEGIN
+    SELECT r.requested_by_user_id, r.requested_amount, r.currency_code,
+           r.transaction_id, r.request_status,
+           d.actor_user_id AS approver_user_id
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+      LEFT JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
+     WHERE r.church_id = NEW.church_id
+       AND r.id = NEW.refund_request_id
+     FOR UPDATE OF r;
+
+    IF NOT FOUND
+       OR v_request.transaction_id IS DISTINCT FROM NEW.transaction_id
+       OR v_request.request_status NOT IN ('provider_accepted','requires_review')
+       OR v_request.requested_amount IS DISTINCT FROM NEW.settlement_amount
+       OR v_request.currency_code IS DISTINCT FROM NEW.settlement_currency THEN
+        RAISE EXCEPTION 'Settlement evidence does not match an accepted or reviewed refund request.' USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.recorded_by_user_id = v_request.requested_by_user_id
+       OR NEW.verified_by_user_id = v_request.requested_by_user_id
+       OR NEW.verified_by_user_id IS NOT DISTINCT FROM v_request.approver_user_id
+       OR NEW.recorded_by_user_id = NEW.verified_by_user_id THEN
+        RAISE EXCEPTION 'Settlement evidence must be recorded and independently verified by users separate from the requester and approver.' USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_guard_settlement_evidence() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_guard_settlement_evidence() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER event_ticket_refund_settlement_evidence_guard_trg
+BEFORE INSERT ON private.event_ticket_refund_settlement_evidence
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_guard_settlement_evidence();
 
 CREATE FUNCTION private.event_ticket_refund_prevent_evidence_mutation()
 RETURNS TRIGGER
