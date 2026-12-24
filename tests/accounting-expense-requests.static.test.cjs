@@ -38,7 +38,7 @@ function extractAllowlist(source, constraintName) {
 test('expense request tables are church-scoped, private-write and read through financial RLS', () => {
   assert.match(migration, /CREATE TABLE public\.accounting_expense_requests/);
   assert.match(migration, /CREATE TABLE public\.accounting_expense_request_decisions/);
-  assert.match(migration, /FOREIGN KEY \(church_id,expense_account_id,currency_code\)/);
+  assert.match(migration, /FOREIGN KEY \(church_id,expense_account_id,functional_currency\)/);
   assert.match(migration, /FOREIGN KEY \(church_id,fund_id\)/);
   assert.match(migration, /FOREIGN KEY \(church_id,department_id\)/);
   assert.match(migration, /ALTER TABLE public\.accounting_expense_requests ENABLE ROW LEVEL SECURITY/);
