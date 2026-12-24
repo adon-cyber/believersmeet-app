@@ -161,3 +161,36 @@ test('Accounting PostgreSQL 17 workflow replays the migration and runs the stati
   assert.match(workflow, /tests\/accounting-expense-requests\.static\.test\.cjs/);
   assert.match(workflow, /supabase\/tests\/accounting_reconciliation_v2_behavior\.sql/);
 });
+
+
+test('Expense Requests browser workspace is permission-gated and uses lifecycle RPCs only', () => {
+  const uiPath = path.join(root, 'js/accounting-expense-requests.js');
+  const pagePath = path.join(root, 'accounting.html');
+  const ui = fs.readFileSync(uiPath, 'utf8');
+  const page = fs.readFileSync(pagePath, 'utf8');
+
+  assert.match(page, /id="expense-requests-workspace"/);
+  assert.match(page, /id="expense-request-rows"/);
+  assert.match(page, /js\/accounting-expense-requests\.js/);
+  assert.match(ui, /accounting\.expenses\.read/);
+  assert.match(ui, /accounting\.expenses\.create/);
+  assert.match(ui, /accounting\.expenses\.submit/);
+  assert.match(ui, /accounting\.expenses\.approve/);
+  for (const fn of [
+    'accounting_create_expense_request',
+    'accounting_update_expense_request',
+    'accounting_submit_expense_request',
+    'accounting_return_expense_request',
+    'accounting_reject_expense_request',
+    'accounting_approve_expense_request'
+  ]) {
+    assert.ok(ui.includes(fn), `Missing Expense Requests RPC: ${fn}`);
+  }
+  assert.match(ui, /BelieversMeetAccountingCurrency/);
+  assert.match(ui, /parseAmount/);
+  assert.match(ui, /accounting_expense_request_decisions/);
+  assert.match(ui, /created_by === state\.user\.id/);
+  assert.match(ui, /submitted_by === state\.user\.id/);
+  assert.doesNotMatch(ui, /\.(?:insert|update|delete|upsert)\s*\(/);
+  assert.match(ui, /Approval records an independent review only/);
+});
