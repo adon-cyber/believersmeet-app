@@ -57,6 +57,7 @@ jobs:
           statement_intake_migration="supabase/migrations/20261224123000_harden_reconciliation_statement_intake.sql"
           period_audit_migration="supabase/migrations/20261224124500_allow_period_close_audit_actions.sql"
           fiscal_year_audit_migration="supabase/migrations/20261224130000_allow_fiscal_year_close_audit_actions.sql"
+          snapshot_guard_migration="supabase/migrations/20261224131500_guard_fiscal_year_close_snapshot.sql"
           baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
           replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
           replay_migrations="$replay_root/supabase/migrations"
@@ -100,20 +101,26 @@ jobs:
             echo "::error::Fiscal-year close audit migration is missing: $fiscal_year_audit_migration"
             exit 1
           fi
+          if [[ ! -f "$snapshot_guard_migration" ]]; then
+            echo "::error::Fiscal-year snapshot guard migration is missing: $snapshot_guard_migration"
+            exit 1
+          fi
 
           # Preserve the known-good canonical V4-to-Reconciliation foundation replay,
-          # then append isolated Statement Intake, period-audit and fiscal-year-audit
-          # follow-ups. Later unrelated migrations remain excluded.
+          # then append isolated Statement Intake, period-audit, fiscal-year-audit
+          # and snapshot-guard follow-ups. Later unrelated migrations remain excluded.
           cp "$statement_intake_migration" "$replay_migrations/"
           cp "$period_audit_migration" "$replay_migrations/"
           cp "$fiscal_year_audit_migration" "$replay_migrations/"
+          cp "$snapshot_guard_migration" "$replay_migrations/"
 
           echo "Repository migration files found: $total_count"
           echo "Canonical V4 through Reconciliation V2 cutoff migrations selected: $replay_count"
           echo "Statement Intake hardening migration appended: $statement_intake_migration"
           echo "Period close/reopen audit migration appended: $period_audit_migration"
           echo "Fiscal-year close audit migration appended: $fiscal_year_audit_migration"
-          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 3))"
+          echo "Fiscal-year snapshot guard migration appended: $snapshot_guard_migration"
+          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 4))"
           echo "Accounting/Reconciliation V2 cutoff: $accounting_cutoff_version"
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
 
