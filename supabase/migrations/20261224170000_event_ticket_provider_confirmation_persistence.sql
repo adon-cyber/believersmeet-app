@@ -108,7 +108,7 @@ DECLARE
     v_existing record;
     v_code text := pg_catalog.btrim(COALESCE(p_confirmation_code,''));
     v_source text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_capture_source,'')));
-    v_inserted boolean := false;
+    v_inserted_rows integer := 0;
 BEGIN
     IF p_transaction_id IS NULL
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_merchant_reference,''))) NOT BETWEEN 1 AND 120
@@ -166,7 +166,7 @@ BEGIN
     )
     ON CONFLICT (transaction_id) DO NOTHING;
 
-    GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    GET DIAGNOSTICS v_inserted_rows = ROW_COUNT;
 
     SELECT stored.order_id,stored.merchant_reference,stored.confirmation_code
       INTO v_existing
@@ -183,7 +183,7 @@ BEGIN
 
     RETURN pg_catalog.jsonb_build_object(
         'stored',true,
-        'already_stored',NOT v_inserted
+        'already_stored',v_inserted_rows=0
     );
 END;
 $function$;
