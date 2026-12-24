@@ -1698,7 +1698,8 @@ BEGIN
         'event_ticket_refund_decisions',
         'event_ticket_refund_provider_attempts',
         'event_ticket_refund_provider_events',
-        'event_ticket_refund_settlement_evidence'
+        'event_ticket_refund_settlement_evidence',
+        'event_ticket_refund_settlement_verifications'
     ] LOOP
         IF (SELECT c.relrowsecurity FROM pg_catalog.pg_class c
              WHERE c.oid = pg_catalog.to_regclass('private.' || v_table)) IS NOT TRUE
