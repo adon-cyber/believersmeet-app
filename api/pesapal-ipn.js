@@ -438,6 +438,7 @@ export default async function handler(req, res) {
                     transaction.id,
                     merchantReference,
                     payment.confirmation_code,
+                    payment.payment_method,
                     'ipn'
                 );
             }
