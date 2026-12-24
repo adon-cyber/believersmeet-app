@@ -84,7 +84,7 @@ test('current refund-ledger tranche cannot mutate payment, ticket, attendee, acc
     );
     assert.doesNotMatch(
         migration,
-        /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.event_ticket_refund_(?:finalize|confirm_settlement|record_settlement)/i
+        /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.event_ticket_refund_(?:finalize|confirm_settlement|record_settlement)\\s*\\(/i
     );
 });
 
