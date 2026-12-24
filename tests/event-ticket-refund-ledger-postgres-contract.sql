@@ -379,6 +379,14 @@ $claim$;
 -- not a completed refund, and must not alter the original transaction or ticket.
 SET LOCAL ROLE service_role;
 SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_expect_sqlstate(
+    'provider status 500 cannot be classified as accepted',
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_record_provider_outcome(%L::UUID,%L,%L,%L,%L)',
+        :'main_attempt_id','accepted','500','provider-ref-1','must not accept provider rejection'
+    ),
+    '22023'
+);
 SELECT public.event_ticket_refund_record_provider_outcome(
     :'main_attempt_id'::UUID,'accepted','200','provider-ref-1',
     'Pesapal accepted the refund request; merchant processing remains pending.'
