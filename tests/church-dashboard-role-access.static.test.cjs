@@ -110,3 +110,25 @@ test('church settings API requires church_admin or the database allowlisted plat
     assert.match(api, /profile\.is_blocked !== false/);
     assert.doesNotMatch(api, /return \['admin', 'church_admin'\]\.includes\(role\)/);
 });
+
+test('Church Dashboard member roster uses a narrowly scoped server RPC instead of direct profile reads', () => {
+    const dashboard = read('church-dashboard.html');
+    const migration = read('supabase/migrations/20261224090000_church_dashboard_member_roster_rpc.sql');
+    const start = dashboard.indexOf('        async function loadMembers() {');
+    const end = dashboard.indexOf('        async function saveChurchLocation', start);
+    assert.ok(start >= 0 && end > start, 'member roster loader is present');
+
+    const loader = dashboard.slice(start, end);
+    assert.match(loader, /window\.sbClient\.rpc\(\s*'get_church_members_for_admin'/);
+    assert.doesNotMatch(loader, /\.from\(['"]profiles['"]\)/);
+    assert.match(loader, /member\.full_name/);
+    assert.match(migration, /RETURNS TABLE \(\s*profile_id uuid,\s*full_name text,\s*role text\s*\)/);
+    assert.match(migration, /v_actor_role IS DISTINCT FROM 'church_admin'/);
+    assert.match(migration, /v_actor_status IS DISTINCT FROM 'active'/);
+    assert.match(migration, /v_actor_is_blocked IS DISTINCT FROM false/);
+    assert.match(migration, /v_actor_church_status IS DISTINCT FROM 'approved'/);
+    assert.match(migration, /p\.church_id = v_actor_church_id/);
+    assert.match(migration, /p\.is_blocked IS FALSE/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_church_members_for_admin\(\)\s+TO authenticated/);
+    assert.match(migration, /FROM PUBLIC, anon, authenticated, service_role/);
+});
