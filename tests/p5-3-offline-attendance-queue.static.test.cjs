@@ -19,6 +19,17 @@ test('P5.3 queue is opt-in and off by default', () => {
     assert.match(page, /id="attendance-offline-queue-panel" class="hidden/);
 });
 
+test('authorized managers can enable the experimental queue without editing the page URL manually', () => {
+    assert.match(page, /id="attendance-offline-opt-in"/);
+    assert.match(page, /id="attendance-offline-enable-button"/);
+    assert.match(page, /Enable offline mode/);
+    assert.match(attendance, /attendance-offline-enable-button/);
+    assert.match(attendance, /function enableOfflineAttendanceMode\(\)/);
+    assert.match(attendance, /url\.searchParams\.set\('bm-offline-attendance-queue', '1'\)/);
+    assert.match(attendance, /classList\.toggle\('hidden', offlineQueueEnabled\)/);
+    assert.match(queue, /get\('bm-offline-attendance-queue'\) === '1'/);
+});
+
 test('the attendance page loads the queue adapter before the attendance controller', () => {
     const adapter = page.indexOf('js/offline-attendance-queue.js');
     const controller = page.indexOf('js/attendance.js?v=20261218-session-dropdown-v1');
