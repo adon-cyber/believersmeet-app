@@ -27,7 +27,11 @@ BEGIN
         ) OR join_code IN ('RCNV2CHURCHA','RCNV2CHURCHB')
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_accounts
-        WHERE id = '30000000-0000-4000-8000-000000000401'::uuid
+        WHERE id IN (
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            '30000000-0000-4000-8000-000000000402'::uuid,
+            '30000000-0000-4000-8000-000000000403'::uuid
+        )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_periods
         WHERE id = '30000000-0000-4000-8000-000000000501'::uuid
@@ -253,6 +257,16 @@ INSERT INTO public.accounting_accounts (
     '30000000-0000-4000-8000-000000000201',
     '112100','Reconciliation V2 Test Bank','asset','debit',
     'UGX',true,'bank',true,true
+), (
+    '30000000-0000-4000-8000-000000000402',
+    '30000000-0000-4000-8000-000000000201',
+    '111100','Reconciliation V2 Test Cash','asset','debit',
+    'UGX',true,'cash',true,true
+), (
+    '30000000-0000-4000-8000-000000000403',
+    '30000000-0000-4000-8000-000000000201',
+    '113100','Reconciliation V2 Test Mobile Money','asset','debit',
+    'UGX',true,'mobile_money',true,true
 );
 
 INSERT INTO public.accounting_periods (
@@ -325,6 +339,8 @@ $denied_management_tests$;
 DO $reconciliation_lifecycle$
 DECLARE
     v_account_id uuid;
+    v_cash_account_id uuid;
+    v_mobile_account_id uuid;
     v_statement_id uuid;
     v_reconciliation_id uuid;
     v_denied boolean;
@@ -344,6 +360,41 @@ BEGIN
         '30000000-0000-4000-8000-000000000401'::uuid,
         'bank','Test Operating Bank','Disposable Test Bank','1234','UGX'
     );
+    v_cash_account_id:=public.accounting_create_reconciliation_account_v2(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000402'::uuid,
+        'cash','Test Cash Float',NULL,NULL,'UGX'
+    );
+    v_mobile_account_id:=public.accounting_create_reconciliation_account_v2(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000403'::uuid,
+        'mobile_money','Test Mobile Money Wallet','Test Provider',NULL,'UGX'
+    );
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_reconciliation_accounts
+        WHERE id=v_cash_account_id AND ledger_account_id='30000000-0000-4000-8000-000000000402'::uuid
+          AND account_kind='cash' AND currency='UGX'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_reconciliation_accounts
+        WHERE id=v_mobile_account_id AND ledger_account_id='30000000-0000-4000-8000-000000000403'::uuid
+          AND account_kind='mobile_money' AND currency='UGX'
+    ) THEN
+        RAISE EXCEPTION 'Cash or mobile-money reconciliation account failed to register with its native ledger mapping';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_reconciliation_account_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            '30000000-0000-4000-8000-000000000402'::uuid,
+            'bank','Mismatched Ledger Kind',NULL,'1234','UGX'
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Reconciliation account creation accepted a cash ledger under the bank kind';
+    END IF;
 
     -- Account details may be edited, but their ledger mapping, account kind and
     -- native currency are immutable after registration.
