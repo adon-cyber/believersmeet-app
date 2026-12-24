@@ -320,24 +320,7 @@ SELECT (public.event_ticket_refund_claim_provider_submission(
     '80000000-0000-4000-8000-000000000001'
 )->>'attempt_id') AS main_attempt_id \gset
 
-SELECT public.test_expect_sqlstate(
-    'authenticated browser cannot claim provider refund submission',
-    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
-        '60000000-0000-4000-8000-000000000001',
-        '80000000-0000-4000-8000-000000000009'
-    )$sql$,
-    '42501'
-);
-
-SELECT public.test_expect_sqlstate(
-    'authenticated browser cannot record provider outcome',
-    $sql$SELECT public.event_ticket_refund_record_provider_outcome(
-        :'main_attempt_id'::UUID,'accepted','200','provider-ref-1','accepted'
-    )$sql$,
-    '42501'
-);
-
--- Same claim returns the recorded attempt; it never authorizes a second submit.
+-- Switch to a genuine authenticated role for browser privilege checks.
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
@@ -502,6 +485,32 @@ SELECT public.test_expect_sqlstate(
         pg_catalog.clock_timestamp()
     )$sql$,
     '42501'
+);
+
+SELECT public.test_expect_sqlstate(
+    'refund request cannot be deleted',
+    $sql$DELETE FROM private.event_ticket_refund_requests
+      WHERE id = '60000000-0000-4000-8000-000000000001'$sql$,
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'provider attempt cannot be deleted',
+    $sql$DELETE FROM private.event_ticket_refund_provider_attempts
+      WHERE transaction_id = '40000000-0000-4000-8000-000000000001'$sql$,
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'refund requests cannot be truncated',
+    $sql$TRUNCATE TABLE private.event_ticket_refund_requests$sql$,
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'provider attempts cannot be truncated',
+    $sql$TRUNCATE TABLE private.event_ticket_refund_provider_attempts$sql$,
+    '55000'
 );
 
 SELECT public.test_expect_sqlstate(
