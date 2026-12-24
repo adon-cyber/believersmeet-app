@@ -574,7 +574,7 @@ BEGIN
         RAISE EXCEPTION 'Event capacity status grants do not match the authenticated-only contract.';
     END IF;
 
-ND;
+END;
 $postflight$;
 
 COMMIT;
