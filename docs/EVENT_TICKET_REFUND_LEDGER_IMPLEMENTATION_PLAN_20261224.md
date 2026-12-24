@@ -294,16 +294,22 @@ Official references:
 - https://developer.pesapal.com/api/refund/ (last updated 18 December 2026)
 - https://developer.pesapal.com/api/transaction-status/ (last updated 21 December 2026)
 
-### 14.1 Newly confirmed source gap before provider execution
+### 14.1 Private tender snapshot — source added, exact-head validation pending
 
-PR #118 currently stores only the raw `confirmation_code` and capture source in `private.event_ticket_provider_confirmations`. Its member-verification and IPN helper calls do not persist the verified Pesapal `payment_method` value. The existing `public.transactions.payment_method` field is the gateway label `pesapal`, not the actual tender type.
+The original PR #118 confirmation-persistence tranche stored only the raw `confirmation_code`. Its current Draft branch head `c055656c78b1a18a5c4ec55b9523830ebb782382` has now been extended in source to persist the verified Pesapal `payment_method` value alongside the code in `private.event_ticket_provider_confirmations`. The existing `public.transactions.payment_method` remains the gateway label `pesapal`, not the tender.
 
-Therefore, before implementing the refund adapter:
+The extension now includes:
+- a bounded, immutable `provider_payment_method` snapshot in the private evidence table;
+- member-verification and IPN calls passing the provider tender only from the verified Pesapal status response and only for completed event-ticket payments;
+- a service-role-only `public.event_ticket_get_provider_refund_details(uuid)` RPC returning only the confirmation code and provider tender, and only while the original transaction and ticket order remain completed;
+- disposable PostgreSQL 17 contract coverage for Visa and M-Pesa snapshots, same-value replay, conflicting tender rejection, browser-role denial, and completed-payment/order gating.
 
-1. Extend the private confirmation evidence to retain the verified provider `payment_method` value alongside the confirmation code. Preserve it as immutable, bounded and service-role-only data; never return it to the browser or log sensitive payment-account data.
-2. Add a separately tested, service-role-only retrieval contract that returns only the private refund details required by the adapter.
-3. Define a versioned, fail-closed classifier for card versus mobile money. Unknown or unrecognized tender values must route to review, not be treated as card.
-4. Enforce full-amount-only mobile-money refunds and partial/full card refunds using the original order currency and saved minor-unit precision. The final product policy may still choose full refunds only for V1.
-5. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or the RefundRequest acceptance response as proof of refund completion.
+**Validation boundary:** at the last check, 8 of 10 current-head PR workflows had passed; the dedicated confirmation PostgreSQL 17 workflow and the Super Admin profile-verification security workflow were still pending. The earlier PR #118 head passed its checks, but that does not validate this tender extension. Treat the new source as unvalidated until the exact current head passes.
 
-This is a source-only follow-up requirement. No provider call, Staging write/migration, Production action, deployment or merge was performed by this audit.
+Before implementing the refund adapter:
+
+1. Define a versioned, fail-closed classifier for card versus mobile money using confirmed provider tender values. Unknown or unrecognized values must route to review, not be treated as card.
+2. Enforce full-amount-only mobile-money refunds and partial/full card refunds using the original order currency and saved minor-unit precision. The final product policy may still choose full refunds only for V1.
+3. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or the RefundRequest acceptance response as proof of refund completion.
+
+This is source-only work on two separate Draft branches. No provider call, Staging write/migration, Production action, deployment or merge was performed.
