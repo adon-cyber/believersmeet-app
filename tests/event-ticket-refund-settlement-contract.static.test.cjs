@@ -35,6 +35,18 @@ test('settlement evidence uses separate authenticated recorder and verifier RPCs
     assert.match(verifier, /v_actor UUID := auth\.uid\(\)/);
     assert.match(verifier, /accounting\.event_ticket_refunds\.evidence\.verify/);
     assert.match(verifier, /v_actor IS NOT DISTINCT FROM v_evidence\.recorded_by_user_id/);
+
+    const recorderTransactionLock = recorder.indexOf('FROM public.transactions t');
+    const recorderOrderLock = recorder.indexOf('FROM public.event_ticket_orders o');
+    const recorderChurchLock = recorder.indexOf('pg_advisory_xact_lock');
+    const verifierTransactionLock = verifier.indexOf('FROM public.transactions t');
+    const verifierOrderLock = verifier.indexOf('FROM public.event_ticket_orders o');
+    const verifierChurchLock = verifier.indexOf('pg_advisory_xact_lock');
+
+    assert.ok(recorderTransactionLock >= 0 && recorderTransactionLock < recorderOrderLock);
+    assert.ok(recorderOrderLock < recorderChurchLock, 'recorder must lock payment/order before church advisory lock');
+    assert.ok(verifierTransactionLock >= 0 && verifierTransactionLock < verifierOrderLock);
+    assert.ok(verifierOrderLock < verifierChurchLock, 'verifier must lock payment/order before church advisory lock');
     assert.match(migration, /CREATE TABLE private\.event_ticket_refund_settlement_verifications/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_verifications/);
@@ -43,7 +55,6 @@ test('settlement evidence uses separate authenticated recorder and verifier RPCs
 });
 
 test('PostgreSQL contract exercises evidence integrity and proves evidence insertion is not finalization', () => {
-    assert.match(runtime, /authorized active same-church recorder is derived from authenticated identity/);
     assert.match(runtime, /authorized active same-church recorder is derived from authenticated identity/);
     assert.match(runtime, /settlement currency must exactly match approved request/);
     assert.match(runtime, /refund requester cannot record settlement evidence/);
