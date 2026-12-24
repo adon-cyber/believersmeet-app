@@ -1081,6 +1081,11 @@
                     <input type="number" id="event-ticket-price" min="0" step="1" inputmode="decimal" placeholder="Enter ticket price" class="bm-form-control" disabled>
                     <p id="event-pricing-help" class="mt-1 text-xs text-gray-600">Choose Free or Paid first. Free events are saved with a zero ticket price.</p>
                 </div>
+                <div>
+                    <label for="event-capacity" class="bm-form-label">Attendance Capacity <span class="font-normal text-gray-500">(optional)</span></label>
+                    <input type="number" id="event-capacity" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Leave blank for unlimited" class="bm-form-control">
+                    <p class="mt-1 text-xs text-gray-600">Set the total number of places for free registrations and paid member or guest tickets. Leave blank for unlimited. Active checkout reservations count towards the limit; abandoned, unsubmitted orders release their place after expiry.</p>
+                </div>
                 <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
                     Paid events require a valid positive ticket price. Ticket purchases are processed through BelieversMeet, and tickets are issued only after payment verification.
                 </p>
@@ -1726,12 +1731,21 @@ async function loadEvents() {
 
         if (statsError) throw statsError;
 
+        const { data: capacityRows, error: capacityError } = await window.sbClient.rpc('get_event_capacity_status', {
+            p_event_ids: events.map(eventRecord => eventRecord.id)
+        });
+        if (capacityError) throw capacityError;
+
         const statsMap = new Map(
             (stats || []).map(s => [s.event_id, s])
+        );
+        const capacityMap = new Map(
+            (capacityRows || []).map(row => [row.event_id, row])
         );
 
         const enriched = events.map(evt => {
             const stat = statsMap.get(evt.id);
+            const capacity = capacityMap.get(evt.id);
             const count = Math.max(
                 0,
                 Math.floor(Number(stat?.registration_count || 0))
@@ -1739,6 +1753,10 @@ async function loadEvents() {
 
             return {
                 ...evt,
+                capacity: capacity?.capacity ?? null,
+                capacity_occupied_count: Number(capacity?.occupied_count || 0),
+                capacity_remaining_count: capacity?.remaining_count == null ? null : Number(capacity.remaining_count),
+                is_capacity_full: capacity?.is_full === true,
                 registration_count: count,
                 is_user_registered: Boolean(stat?.is_registered),
                 event_registrations: Array.from(
@@ -2287,6 +2305,11 @@ async function handleAdminRegister(event) {
             // needs a receiving church before its Finance contact route is valid.
             const canContactChurchFinance = pricingType === 'paid' && Boolean(evt.id && evt.church_id);
             const pricingLabel = getEventPricingLabel(evt);
+            const capacityLabel = evt.capacity == null
+                ? ''
+                : (evt.is_capacity_full
+                    ? 'Sold out · ' + Number(evt.capacity).toLocaleString() + ' places'
+                    : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' places remaining · limit ' + Number(evt.capacity).toLocaleString());
             const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
             const eventIdForHandler = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             let registrationButton;
@@ -2294,6 +2317,8 @@ async function handleAdminRegister(event) {
                 registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="optout-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-red-600 text-white hover:bg-red-700">Opt Out</button>`;
             } else if (registered) {
                 registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
+            } else if (evt.is_capacity_full) {
+                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed">Sold Out</button>';
             } else if (pricingType === 'free') {
                 registrationButton = `<button id="rsvp-btn-${safeId}" type="button" onclick="openFreeEventRegistration('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
             } else if (pricingType === 'paid') {
@@ -2315,6 +2340,7 @@ async function handleAdminRegister(event) {
                         <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
                         <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
                         <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
+                        ${capacityLabel ? `<p class="text-xs font-semibold ${evt.is_capacity_full ? 'text-rose-700' : 'text-slate-500'}">${escapeHtml(capacityLabel)}</p>` : ''}
                         ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
                         ${evt.description ? `<p class="text-sm text-gray-600 whitespace-pre-line">${escapeHtml(evt.description)}</p>` : ''}
                         <div class="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
@@ -2693,7 +2719,8 @@ function readEventDraftFormPayload() {
         image_path: currentEventDraftImagePath || '',
         pricing_type: document.getElementById('event-pricing-type')?.value || '',
         ticket_price: document.getElementById('event-ticket-price')?.value || '',
-        currency_code: document.getElementById('event-currency-code')?.value || ''
+        currency_code: document.getElementById('event-currency-code')?.value || '',
+        capacity: document.getElementById('event-capacity')?.value?.trim() || ''
     };
 }
 
@@ -2761,12 +2788,16 @@ async function loadEventDrafts() {
             const pricing = payload.pricing_type === 'paid' && payload.ticket_price && payload.currency_code
                 ? (String(payload.currency_code).toUpperCase() + ' ' + payload.ticket_price)
                 : (payload.pricing_type === 'free' ? 'Free admission' : 'Pricing not completed');
+            const capacityLabel = payload.capacity == null || payload.capacity === ''
+                ? 'Unlimited capacity'
+                : Number(payload.capacity).toLocaleString() + ' places';
             const id = escapeHtml(draft.id);
             return '<article class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">'
                 + '<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">'
                 + '<div class="min-w-0"><h4 class="font-bold text-gray-900 break-words">' + escapeHtml(title) + '</h4>'
                 + '<p class="mt-1 text-xs text-gray-500">' + escapeHtml(payload.category || 'Category not set') + ' · ' + escapeHtml(dateLabel) + '</p>'
-                + '<p class="mt-1 text-sm text-blue-800 font-semibold">' + escapeHtml(pricing) + '</p></div>'
+                + '<p class="mt-1 text-sm text-blue-800 font-semibold">' + escapeHtml(pricing) + '</p>'
+                + '<p class="mt-1 text-xs text-slate-500">Capacity: ' + escapeHtml(capacityLabel) + '</p></div>'
                 + '<div class="flex flex-wrap gap-2 shrink-0">'
                 + '<button type="button" onclick="editEventDraft(\'' + id + '\')" class="px-3 py-2 rounded-lg bg-blue-50 text-blue-800 text-xs font-bold hover:bg-blue-100">Edit / Publish</button>'
                 + '<button type="button" onclick="deleteEventDraft(\'' + id + '\')" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100">Delete</button>'
@@ -2821,6 +2852,7 @@ async function editEventDraft(draftId) {
     document.getElementById('event-pricing-type').value = payload.pricing_type || '';
     document.getElementById('event-ticket-price').value = payload.ticket_price || '';
     document.getElementById('event-currency-code').value = payload.currency_code || '';
+    document.getElementById('event-capacity').value = payload.capacity ?? '';
     document.getElementById('eventImageFile').value = '';
     document.getElementById('event-pricing-type').dataset.previousValue = payload.pricing_type || '';
     updateEventPricingControls();
@@ -2866,7 +2898,7 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
-        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_secure', {
+        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
             p_draft_id: currentEventDraftId,
             p_payload: payload
         });
@@ -2949,7 +2981,7 @@ async function handleCreateEvent(e) {
 
         let publishedEventId = null;
         if (currentEventDraftId) {
-            const { error: saveError } = await window.sbClient.rpc('save_event_draft_secure', {
+            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
             });
@@ -2963,13 +2995,18 @@ async function handleCreateEvent(e) {
                 if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
             }
 
-            const { data, error } = await window.sbClient.rpc('publish_event_draft_secure', {
+            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
                 p_draft_id: currentEventDraftId
             });
             if (error) throw error;
             publishedEventId = data;
         } else {
-            const { data, error } = await window.sbClient.rpc('create_event_secure', {
+            const capacity = payload.capacity === '' ? null : Number(payload.capacity);
+            if (capacity !== null && (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000000)) {
+                throw new Error('Attendance capacity must be a whole number between 1 and 1,000,000, or left blank for unlimited.');
+            }
+
+            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
@@ -2979,7 +3016,8 @@ async function handleCreateEvent(e) {
                 p_image_url: payload.image_url || null,
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
-                p_currency_code: currencyCode
+                p_currency_code: currencyCode,
+                p_capacity: capacity
             });
             if (error) throw error;
             publishedEventId = data;
