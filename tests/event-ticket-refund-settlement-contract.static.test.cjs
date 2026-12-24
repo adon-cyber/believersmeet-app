@@ -131,13 +131,17 @@ test('all evidence security tables are private and direct API-role table grants 
         assert.ok(postflight.includes("'" + table + "'"), 'postflight checks ' + table);
         assert.ok(runtime.includes("'" + table + "'"), 'runtime contract checks ' + table);
     }
-    assert.match(rlsBlock, /ALTER TABLE private\\.%I ENABLE ROW LEVEL SECURITY/);
-    assert.match(rlsBlock, /ALTER TABLE private\\.%I FORCE ROW LEVEL SECURITY/);
-    assert.match(runtime, /public\\.event_ticket_refund_attest_settlement_evidence_file/);
-    assert.match(runtime, /public\\.event_ticket_refund_get_settlement_evidence_storage_metadata/);
-    assert.match(runtime, /public\\.event_ticket_refund_assert_settlement_evidence_record_permission/);
-    assert.match(runtime, /public\\.event_ticket_refund_record_settlement_evidence\\(uuid,text,text,uuid,numeric,text\\)/);
-    assert.match(runtime, /public\\.event_ticket_refund_verify_settlement_evidence\\(uuid,text,uuid\\)/);
+    assert.ok(rlsBlock.includes("'ALTER TABLE private.%I ENABLE ROW LEVEL SECURITY'"));
+    assert.ok(rlsBlock.includes("'ALTER TABLE private.%I FORCE ROW LEVEL SECURITY'"));
+    for (const signature of [
+        'public.event_ticket_refund_attest_settlement_evidence_file',
+        'public.event_ticket_refund_get_settlement_evidence_storage_metadata',
+        'public.event_ticket_refund_assert_settlement_evidence_record_permission',
+        'public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)',
+        'public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)'
+    ]) {
+        assert.ok(runtime.includes(signature), 'runtime contract includes ' + signature);
+    }
 });
 
 test('current refund-ledger tranche does not finalize refunds or mutate ticket/accounting/capacity records', () => {
