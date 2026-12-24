@@ -439,6 +439,145 @@ END;
 $post_refund_checkin$;
 RESET ROLE;
 
+-- A second request simulates a provider timeout. Finance later confirms from the
+-- merchant portal that no refund was paid, which releases the hold without
+-- allowing a second Pesapal submission.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000001',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+INSERT INTO refund_unknown_test_state(request_id)
+SELECT (public.request_event_ticket_refund(
+    '77000000-0000-4000-8000-000000000008',
+    'The provider request timed out and Finance must reconcile the payment.'
+)->>'refund_request_id')::uuid;
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000002',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+SELECT public.review_event_ticket_refund(
+    (SELECT request_id FROM refund_unknown_test_state),
+    'approve',
+    'Verified the second original payment and upcoming event.'
+);
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000003',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+SELECT public.claim_event_ticket_refund_provider_submission(
+    (SELECT request_id FROM refund_unknown_test_state)
+);
+RESET ROLE;
+
+SET ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
+SELECT public.record_event_ticket_refund_provider_result(
+    (SELECT request_id FROM refund_unknown_test_state),
+    'unknown',
+    'Timeout: no reliable provider response.'
+);
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000004',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+DO $not_refunded_resolution$
+DECLARE
+    v_request_id uuid := (SELECT request_id FROM refund_unknown_test_state);
+    v_result jsonb;
+BEGIN
+    v_result := public.resolve_event_ticket_refund_not_settled(
+        v_request_id,
+        'MERCHANT-RECON-REFERENCE-9988',
+        'Merchant portal confirms no refund was processed for this payment.'
+    );
+
+    IF v_result->>'status' IS DISTINCT FROM 'provider_rejected'
+       OR v_result->>'ticket_status' IS DISTINCT FROM 'ISSUED'
+       OR v_result->>'resubmission_allowed' IS DISTINCT FROM 'false' THEN
+        RAISE EXCEPTION 'Not-refunded resolution returned an unexpected result: %.',v_result;
+    END IF;
+END;
+$not_refunded_resolution$;
+RESET ROLE;
+
+-- The still-issued ticket can be admitted again after independent no-refund evidence.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000006',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+DO $ticket_released$
+DECLARE
+    v_result jsonb;
+BEGIN
+    v_result := public.event_ticket_check_in(
+        '75000000-0000-4000-8000-000000000001',
+        'BM-TKT-78000000-0000-4000-8000-000000000006'
+    );
+
+    IF v_result->>'status' IS DISTINCT FROM 'checked_in' THEN
+        RAISE EXCEPTION 'Ticket was not returned to admission after independent no-refund reconciliation: %.',v_result;
+    END IF;
+END;
+$ticket_released$;
+RESET ROLE;
+
+-- Reconciliation does not permit retrying the one provider attempt.
+SET ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','73000000-0000-4000-8000-000000000003',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+DO $no_retry$
+BEGIN
+    BEGIN
+        PERFORM public.claim_event_ticket_refund_provider_submission(
+            (SELECT request_id FROM refund_unknown_test_state)
+        );
+        RAISE EXCEPTION 'A provider refund was resubmitted after reconciliation.';
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+    END;
+END;
+$no_retry$;
+RESET ROLE;
+
+DO $no_refund_final_state$
+DECLARE
+    v_status text;
+    v_payment_status text;
+    v_ticket_status text;
+    v_transaction_status text;
+    v_attempts integer;
+    v_checkins integer;
+BEGIN
+    SELECT status INTO v_status
+      FROM private.event_ticket_refund_requests
+     WHERE id=(SELECT request_id FROM refund_unknown_test_state);
+    SELECT payment_status,ticket_status
+      INTO v_payment_status,v_ticket_status
+      FROM public.event_ticket_orders
+     WHERE id='77000000-0000-4000-8000-000000000008';
+    SELECT status INTO v_transaction_status
+      FROM public.transactions
+     WHERE id='76000000-0000-4000-8000-000000000008';
+    SELECT count(*) INTO v_attempts
+      FROM private.event_ticket_refund_provider_events
+     WHERE transaction_id='76000000-0000-4000-8000-000000000008'
+       AND event_type='submission_started';
+    SELECT count(*) INTO v_checkins
+      FROM private.event_checkins
+     WHERE event_ticket_order_id='77000000-0000-4000-8000-000000000008';
+
+    IF v_status IS DISTINCT FROM 'provider_rejected'
+       OR v_payment_status IS DISTINCT FROM 'COMPLETED'
+       OR v_ticket_status IS DISTINCT FROM 'ISSUED'
+       OR v_transaction_status IS DISTINCT FROM 'COMPLETED'
+       OR v_attempts<>1
+       OR v_checkins<>1 THEN
+        RAISE EXCEPTION 'No-refund reconciliation state is inconsistent: request %, payment %, ticket %, transaction %, attempts %, check-ins %.',
+            v_status,v_payment_status,v_ticket_status,v_transaction_status,v_attempts,v_checkins;
+    END IF;
+END;
+$no_refund_final_state$;
+
 DO $immutable$
 BEGIN
     BEGIN
