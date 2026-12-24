@@ -94,6 +94,24 @@ test('venue order RPC rejects a valid member from another church even when calle
   assert.match(contract,/A same-church member venue order did not remain pending and unissued/);
 });
 
+test('venue-order runtime uses an isolated ISO currency to avoid duplicate catalogue fixtures',()=>{
+  const start=contract.indexOf('DO $venue_order_scope
+  assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
+  assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
+  for (const source of [workflow,eventDraftWorkflow]) {
+    const supplement=source.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
+    const contractStep=source.indexOf('supabase/tests/event_guest_manual_payment_contract.sql');
+    assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
+  }
+});
+);
+  const end=contract.indexOf('$venue_order_scope$;',start);
+  const venueScope=contract.slice(start,end);
+  assert.match(venueScope,/currency_code\)\s*VALUES\(v_event,v_church,'paid',100,'EUR'/);
+  assert.match(venueScope,/VALUES\('EUR','Euro',2,'currency'\)/);
+  assert.match(fixture,/WHEN 'EUR' THEN 2/);
+});
+
 test('both PostgreSQL workflows prepare currency catalogue before guest/manual-payment contract',()=>{
   assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
   assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
