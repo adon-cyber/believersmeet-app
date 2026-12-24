@@ -1,23 +1,23 @@
-name: Reconciliation Transaction Matching Acceptance
+name: Reconciliation Review and Completion Acceptance
 
 on:
   push:
     branches:
-      - work/reconciliation-transaction-matching-20261224
+      - work/reconciliation-review-completion-20261224
   pull_request:
     branches:
-      - work/reconciliation-statement-intake-20261224
+      - work/reconciliation-transaction-matching-20261224
 
 permissions:
   contents: read
 
 concurrency:
-  group: reconciliation-transaction-matching-acceptance-${{ github.ref }}
+  group: reconciliation-review-completion-acceptance-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  reconciliation-transaction-matching:
-    name: PostgreSQL 17 replay + transaction matching acceptance
+  reconciliation-review-completion:
+    name: PostgreSQL 17 replay + independent review/completion acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -37,6 +37,7 @@ jobs:
           node --test tests/accounting-reconciliation-signed-balances.test.cjs
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
           node --test tests/accounting-reconciliation-matching.static.test.cjs
+          node --test tests/accounting-reconciliation-review-completion.static.test.cjs
           node --test tests/accounting-reconciliation-account-setup.static.test.cjs
           node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
 
@@ -52,7 +53,9 @@ jobs:
 
           baseline_version="20261105180000"
           accounting_cutoff_version="20261211142154"
+          native_audit_migration="supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql"
           statement_intake_migration="supabase/migrations/20261224123000_harden_reconciliation_statement_intake.sql"
+          period_audit_migration="supabase/migrations/20261224124500_allow_period_close_audit_actions.sql"
           baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
           replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
           replay_migrations="$replay_root/supabase/migrations"
@@ -84,19 +87,33 @@ jobs:
             echo "::error::No migrations selected for the V4 replay."
             exit 1
           fi
+          if [[ ! -f "$native_audit_migration" ]]; then
+            echo "::error::Native-multicurrency audit vocabulary migration is missing: $native_audit_migration"
+            exit 1
+          fi
           if [[ ! -f "$statement_intake_migration" ]]; then
             echo "::error::Statement Intake hardening migration is missing: $statement_intake_migration"
             exit 1
           fi
+          if [[ ! -f "$period_audit_migration" ]]; then
+            echo "::error::Period close/reopen audit migration is missing: $period_audit_migration"
+            exit 1
+          fi
 
           # Preserve the known-good canonical V4-to-Reconciliation foundation replay,
-          # then append the isolated Statement Intake prerequisite. Later unrelated
-          # migrations (including the known chat SQL defect) remain excluded.
+          # then append isolated Statement Intake and period-audit follow-ups. Later
+          # unrelated migrations (including the known chat SQL defect) remain excluded.
+          # Reproduce the relevant later audit migration before the period
+          # migration so CI catches accidental removal of established actions.
+          cp "$native_audit_migration" "$replay_migrations/"
           cp "$statement_intake_migration" "$replay_migrations/"
+          cp "$period_audit_migration" "$replay_migrations/"
 
           echo "Repository migration files found: $total_count"
           echo "Canonical V4 through Reconciliation V2 cutoff migrations selected: $replay_count"
+          echo "Existing native-multicurrency audit vocabulary replayed: $native_audit_migration"
           echo "Statement Intake hardening migration appended: $statement_intake_migration"
+          echo "Period close/reopen audit migration appended: $period_audit_migration"
           echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 1))"
           echo "Accounting/Reconciliation V2 cutoff: $accounting_cutoff_version"
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
@@ -131,7 +148,51 @@ jobs:
             \$check\$;
           "
 
-      - name: Run Reconciliation V2 and Transaction Matching PostgreSQL 17 runtime contract
+      - name: Verify full Accounting audit vocabulary after migration replay
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: |
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --command "
+            DO \$audit_vocabulary\$
+            DECLARE
+              v_definition text;
+              v_action text;
+              v_required text[] := ARRAY[
+                'currency_enabled',
+                'exchange_rate_created',
+                'monetary_account_configured',
+                'fx_account_mapping_updated',
+                'fx_valuation_prepared',
+                'reconciliation_completed',
+                'accounting_period_closed',
+                'accounting_period_reopened',
+                'fund_net_asset_mapping_updated',
+                'fiscal_year_close_prepared',
+                'fiscal_year_closed',
+                'native_multicurrency_journals_enabled',
+                'native_multicurrency_journals_disabled'
+              ];
+            BEGIN
+              SELECT pg_catalog.pg_get_constraintdef(c.oid)
+                INTO v_definition
+                FROM pg_catalog.pg_constraint c
+               WHERE c.conrelid='public.accounting_audit_log'::regclass
+                 AND c.conname='accounting_audit_log_action_chk'
+                 AND c.contype='c';
+              IF v_definition IS NULL THEN
+                RAISE EXCEPTION 'Accounting audit action allowlist is missing after migration replay.';
+              END IF;
+              FOREACH v_action IN ARRAY v_required LOOP
+                IF pg_catalog.strpos(v_definition,pg_catalog.quote_literal(v_action))=0 THEN
+                  RAISE EXCEPTION 'Accounting audit action % was removed from the allowlist.',v_action;
+                END IF;
+              END LOOP;
+            END;
+            \$audit_vocabulary\$;
+          "
+
+      - name: Run Reconciliation V2 review/completion and period-end PostgreSQL 17 runtime contract
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres
