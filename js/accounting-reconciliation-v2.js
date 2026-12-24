@@ -20,6 +20,7 @@
         permissions: {},
         currency: null,
         currencyMeta: null,
+        editingAccountId: null,
         accounts: [],
         ledgerAccounts: [],
         periods: [],
@@ -124,7 +125,7 @@
         if (!state.root) return;
         state.root.querySelectorAll('button, input, select, textarea').forEach((control) => {
             if (control.dataset.allowDuringBusy === 'true') return;
-            control.disabled = state.busy;
+            control.disabled = state.busy || control.dataset.locked === 'true';
         });
         const refresh = $('rc-refresh');
         if (refresh) refresh.textContent = state.busy ? 'Working…' : 'Refresh';
@@ -147,7 +148,13 @@
         const prefixByKind = { bank: '112', cash: '111', mobile_money: '113' };
         const prefix = prefixByKind[kind];
         const eligible = state.ledgerAccounts.filter((account) =>
-            prefix && String(account.account_code || '').startsWith(prefix)
+            account.is_monetary_account === true
+            && account.monetary_account_kind === kind
+            && account.is_active === true
+            && account.allow_direct_posting === true
+            && account.account_type === 'asset'
+            && account.normal_balance === 'debit'
+            && prefix && String(account.account_code || '').startsWith(prefix)
         );
         return `<option value="">${eligible.length ? 'Select matching ledger asset account' : 'No eligible ledger accounts in this category'}</option>` + eligible
             .map((account) => `<option value="${escapeHtml(account.id)}" data-currency="${escapeHtml(account.currency_code || '')}">${escapeHtml(`${account.account_code} · ${account.account_name} · ${account.currency_code || 'currency unavailable'}`)}</option>`)
@@ -195,7 +202,7 @@
 
                 <div id="rc-account-panel" class="mb-5 rounded-xl border border-slate-700 bg-slate-950/40 p-4" hidden>
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <div><p class="bm-kicker">Account setup</p><h3 class="mt-1 text-base font-bold text-white">Register reconciliation account</h3></div>
+                        <div><p class="bm-kicker">Account setup</p><h3 id="rc-account-form-title" class="mt-1 text-base font-bold text-white">Register reconciliation account</h3></div>
                         <button type="button" data-action="close-panels" class="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Close</button>
                     </div>
                     <form id="rc-account-form" class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -221,10 +228,11 @@
                         </label>
                         <div class="flex justify-end gap-2 md:col-span-2">
                             <button type="button" data-action="close-panels" class="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button>
-                            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save account</button>
+                            <button id="rc-account-save" type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save account</button>
                         </div>
                     </form>
                     <p id="rc-account-warning" class="mt-3 text-xs text-amber-300">Only a masked final-four identifier is stored. Do not enter full account numbers, PINs or banking passwords.</p>
+                    <p class="mt-2 text-xs leading-5 text-slate-400">This profile does not create or change a ledger opening balance. Opening book balances come from posted journal entries. Record the bank or mobile-money statement opening balance in the first statement import; cash is verified by physical count.</p>
                 </div>
 
                 <div id="rc-import-panel" class="mb-5 rounded-xl border border-slate-700 bg-slate-950/40 p-4" hidden>
@@ -312,8 +320,68 @@
         return section;
     }
 
+    function syncAccountKindFields() {
+        const isBank = $('rc-account-kind')?.value === 'bank';
+        if ($('rc-institution-wrap')) $('rc-institution-wrap').hidden = !isBank;
+        if ($('rc-last4-wrap')) $('rc-last4-wrap').hidden = !isBank;
+        if ($('rc-institution')) $('rc-institution').required = isBank;
+        if ($('rc-last4')) $('rc-last4').required = isBank;
+    }
+
+    function resetAccountForm() {
+        $('rc-account-form')?.reset();
+        state.editingAccountId = null;
+        const title = $('rc-account-form-title');
+        if (title) title.textContent = 'Register reconciliation account';
+        const save = $('rc-account-save');
+        if (save) save.textContent = 'Save account';
+        ['rc-account-kind', 'rc-ledger-account'].forEach((id) => {
+            const control = $(id);
+            if (!control) return;
+            control.disabled = false;
+            delete control.dataset.locked;
+        });
+        if ($('rc-account-kind')) $('rc-account-kind').value = 'bank';
+        if ($('rc-ledger-account')) $('rc-ledger-account').innerHTML = ledgerAccountOptions();
+        syncAccountKindFields();
+        updateRegisterCurrencyLabel();
+    }
+
+    function openEditAccountPanel(accountId) {
+        if (!canManage()) throw new Error('You do not have permission to edit reconciliation accounts.');
+        const account = state.accounts.find((item) => item.id === accountId);
+        if (!account) throw new Error('The selected reconciliation account is no longer available.');
+
+        closePanels();
+        state.editingAccountId = account.id;
+        $('rc-account-kind').value = account.account_kind;
+        $('rc-account-kind').disabled = true;
+        $('rc-account-kind').dataset.locked = 'true';
+
+        const ledger = state.ledgerAccounts.find((item) => item.id === account.ledger_account_id);
+        const ledgerLabel = ledger
+            ? `${ledger.account_code} · ${ledger.account_name}`
+            : `${account.ledger_account_code || ''} ${account.ledger_account_name || ''}`.trim() || account.ledger_account_id;
+        $('rc-ledger-account').innerHTML = `<option value="${escapeHtml(account.ledger_account_id)}">${escapeHtml(ledgerLabel)} · ${escapeHtml(account.currency || 'currency unavailable')}</option>`;
+        $('rc-ledger-account').value = account.ledger_account_id;
+        $('rc-ledger-account').disabled = true;
+        $('rc-ledger-account').dataset.locked = 'true';
+
+        $('rc-account-name').value = account.display_name || '';
+        $('rc-register-currency').value = account.currency || '';
+        $('rc-institution').value = account.institution_name || '';
+        $('rc-last4').value = account.account_identifier_last4 || '';
+        syncAccountKindFields();
+
+        $('rc-account-form-title').textContent = 'Edit reconciliation account';
+        $('rc-account-save').textContent = 'Save changes';
+        $('rc-account-panel').hidden = false;
+        $('rc-account-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     function closePanels() {
         ['rc-account-panel', 'rc-import-panel', 'rc-create-panel'].forEach((id) => { if ($(id)) $(id).hidden = true; });
+        resetAccountForm();
     }
 
     function renderCashRows() {
@@ -435,7 +503,7 @@
                     .select('id,account_code,account_name,account_type,normal_balance,allow_direct_posting,is_active,currency_code,is_monetary_account,monetary_account_kind')
                     .eq('church_id', state.churchId).eq('account_type', 'asset')
                     .eq('normal_balance', 'debit').eq('allow_direct_posting', true)
-                    .eq('is_active', true).order('account_code', { ascending: true }),
+                    .eq('is_active', true).eq('is_monetary_account', true).order('account_code', { ascending: true }),
                 state.client.from('accounting_periods')
                     .select('id,period_code,period_name,start_date,end_date,status')
                     .eq('church_id', state.churchId).order('start_date', { ascending: false })
@@ -461,7 +529,7 @@
         $('rc-account-rows').innerHTML = state.accounts.length ? state.accounts.map((account) => {
             const ledger = ledgerMap.get(account.ledger_account_id);
             const ledgerLabel = ledger ? `${ledger.account_code} · ${ledger.account_name}` : `${account.ledger_account_code || ''} ${account.ledger_account_name || ''}`.trim() || account.ledger_account_id;
-            return `<tr class="border-t border-slate-800"><td class="p-3 font-semibold text-white">${escapeHtml(account.display_name)}${account.account_identifier_last4 ? `<span class="ml-2 text-xs text-slate-500">•••• ${escapeHtml(account.account_identifier_last4)}</span>` : ''}</td><td class="text-slate-300">${escapeHtml(account.account_kind.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(account.institution_name || '—')}</td><td class="text-slate-400">${escapeHtml(ledgerLabel)}</td><td class="text-slate-300">${escapeHtml(account.currency)}</td><td>${statusMarkup(account.is_active ? 'active' : 'inactive')}</td><td>${canManage() ? `<button type="button" data-action="toggle-account" data-account-id="${escapeHtml(account.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">${account.is_active ? 'Deactivate' : 'Reactivate'}</button>` : '—'}</td></tr>`;
+            return `<tr class="border-t border-slate-800"><td class="p-3 font-semibold text-white">${escapeHtml(account.display_name)}${account.account_identifier_last4 ? `<span class="ml-2 text-xs text-slate-500">•••• ${escapeHtml(account.account_identifier_last4)}</span>` : ''}</td><td class="text-slate-300">${escapeHtml(account.account_kind.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(account.institution_name || '—')}</td><td class="text-slate-400">${escapeHtml(ledgerLabel)}</td><td class="text-slate-300">${escapeHtml(account.currency)}</td><td>${statusMarkup(account.is_active ? 'active' : 'inactive')}</td><td>${canManage() ? `<button type="button" data-action="edit-account" data-account-id="${escapeHtml(account.id)}" class="rounded border border-blue-800 px-2 py-1 text-xs text-blue-300">Edit</button><button type="button" data-action="toggle-account" data-account-id="${escapeHtml(account.id)}" class="ml-1 rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">${account.is_active ? 'Deactivate' : 'Reactivate'}</button>` : '—'}</td></tr>`;
         }).join('') : '<tr><td colspan="7" class="p-5 text-center text-slate-400">No reconciliation accounts registered yet.</td></tr>';
 
         $('rc-statement-count').textContent = `${state.statements.length} statement(s)`;
@@ -585,27 +653,68 @@
 
     async function saveAccount(event) {
         event.preventDefault();
-        if (!canManage()) throw new Error('You do not have permission to register reconciliation accounts.');
-        const kind = $('rc-account-kind').value;
-        const ledgerAccount = state.ledgerAccounts.find((item) => item.id === $('rc-ledger-account').value);
-        if (!ledgerAccount) throw new Error('Select an eligible ledger asset account.');
-        const currency = ledgerAccount.currency_code;
-        if (!currency || !state.currencyMeta?.isEnabled(currency)) {
-            throw new Error(`The ledger account currency ${currency || '(unknown)'} is not enabled for this church.`);
+        if (!canManage()) throw new Error('You do not have permission to manage reconciliation accounts.');
+
+        const editingAccount = state.editingAccountId
+            ? state.accounts.find((item) => item.id === state.editingAccountId)
+            : null;
+        if (state.editingAccountId && !editingAccount) {
+            throw new Error('The reconciliation account being edited is no longer available. Refresh and try again.');
         }
-        const payload = {
-            p_church_id: state.churchId,
-            p_ledger_account_id: ledgerAccount.id,
-            p_account_kind: kind,
-            p_display_name: $('rc-account-name').value.trim(),
-            p_institution_name: kind === 'bank' ? $('rc-institution').value.trim() : null,
-            p_account_identifier_last4: kind === 'bank' ? $('rc-last4').value.trim() : null,
-            p_currency: currency
-        };
-        const { data, error } = await state.client.rpc('accounting_create_reconciliation_account_v2', payload);
-        if (error) throw error;
-        closePanels();
-        showMessage(`Reconciliation account registered (${String(data).slice(0, 8)}…) in ${currency}.`, 'success');
+
+        const kind = editingAccount?.account_kind || $('rc-account-kind').value;
+        const displayName = $('rc-account-name').value.trim();
+        const institutionName = kind === 'bank' ? $('rc-institution').value.trim() : editingAccount?.institution_name || null;
+        const last4 = kind === 'bank' ? $('rc-last4').value.trim() : editingAccount?.account_identifier_last4 || null;
+
+        if (!displayName || displayName.length > 120) throw new Error('Enter an account name between 1 and 120 characters.');
+        if (kind === 'bank' && (!institutionName || !/^[0-9]{4}$/.test(last4 || ''))) {
+            throw new Error('Bank accounts require an institution name and exactly four final digits.');
+        }
+
+        if (editingAccount) {
+            const { error } = await state.client.rpc('accounting_update_reconciliation_account_v2', {
+                p_account_id: editingAccount.id,
+                p_display_name: displayName,
+                p_institution_name: institutionName,
+                p_account_identifier_last4: last4,
+                p_is_active: editingAccount.is_active,
+                p_reason: null
+            });
+            if (error) throw error;
+            closePanels();
+            showMessage('Account details updated. Its ledger mapping, account type and native currency were preserved.', 'success');
+        } else {
+            const ledgerAccount = state.ledgerAccounts.find((item) => item.id === $('rc-ledger-account').value);
+            if (!ledgerAccount) throw new Error('Select an eligible ledger asset account.');
+            const prefixByKind = { cash: '111', bank: '112', mobile_money: '113' };
+            if (ledgerAccount.is_monetary_account !== true
+                || ledgerAccount.monetary_account_kind !== kind
+                || ledgerAccount.is_active !== true
+                || ledgerAccount.allow_direct_posting !== true
+                || ledgerAccount.account_type !== 'asset'
+                || ledgerAccount.normal_balance !== 'debit'
+                || !String(ledgerAccount.account_code || '').startsWith(prefixByKind[kind] || '__')) {
+                throw new Error('Select an active monetary asset ledger account mapped to the same bank, cash or mobile-money type.');
+            }
+            const currency = ledgerAccount.currency_code;
+            if (!currency || !state.currencyMeta?.isEnabled(currency)) {
+                throw new Error(`The ledger account currency ${currency || '(unknown)'} is not enabled for this church.`);
+            }
+            const payload = {
+                p_church_id: state.churchId,
+                p_ledger_account_id: ledgerAccount.id,
+                p_account_kind: kind,
+                p_display_name: displayName,
+                p_institution_name: institutionName,
+                p_account_identifier_last4: last4,
+                p_currency: currency
+            };
+            const { data, error } = await state.client.rpc('accounting_create_reconciliation_account_v2', payload);
+            if (error) throw error;
+            closePanels();
+            showMessage(`Reconciliation account registered (${String(data).slice(0, 8)}…) in ${currency}.`, 'success');
+        }
         await loadData();
     }
 
@@ -961,6 +1070,10 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 showCreatePanel(button.dataset.statementId);
                 return;
             }
+            if (action === 'edit-account') {
+                openEditAccountPanel(button.dataset.accountId);
+                return;
+            }
             if (action === 'toggle-account') {
                 if (!canManage()) throw new Error('You do not have permission to maintain reconciliation accounts.');
                 const account = state.accounts.find((item) => item.id === button.dataset.accountId);
@@ -1079,7 +1192,10 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                     setBusy(true); await refreshOpenReconciliation(); setBusy(false); return;
                 }
                 if (button.id === 'rc-new-account') {
-                    closePanels(); $('rc-account-panel').hidden = false; $('rc-account-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
+                    closePanels();
+                    $('rc-account-panel').hidden = false;
+                    $('rc-account-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    return;
                 }
                 if (button.id === 'rc-new-import') {
                     closePanels(); $('rc-import-panel').hidden = false; toggleImportType(); $('rc-import-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
@@ -1132,10 +1248,9 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
             if (event.target.id === 'rc-create-statement') $('rc-create-period').innerHTML = periodOptions(event.target.value);
             if (event.target.id === 'rc-ledger-account') updateRegisterCurrencyLabel();
             if (event.target.id === 'rc-account-kind') {
-                const isBank = event.target.value === 'bank';
-                $('rc-institution-wrap').hidden = !isBank;
-                $('rc-last4-wrap').hidden = !isBank;
                 $('rc-ledger-account').innerHTML = ledgerAccountOptions();
+                syncAccountKindFields();
+                updateRegisterCurrencyLabel();
             }
         });
 
