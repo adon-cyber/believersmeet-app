@@ -18,7 +18,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM auth.users
         WHERE id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                     AND '30000000-0000-4000-8000-000000000106'::uuid
+                     AND '30000000-0000-4000-8000-000000000107'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.churches
         WHERE id IN (
@@ -82,7 +82,10 @@ INSERT INTO auth.users (
      '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb),
     (NULL,'30000000-0000-4000-8000-000000000106','authenticated','authenticated',
      'recon-v2-budget-manager@example.invalid','',pg_catalog.now(),
-     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Budget Manager"}'::jsonb);
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Budget Manager"}'::jsonb),
+    (NULL,'30000000-0000-4000-8000-000000000107','authenticated','authenticated',
+     'recon-v2-accountant@example.invalid','',pg_catalog.now(),
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Accountant"}'::jsonb);
 
 DO $auth_profile_check$
 BEGIN
@@ -91,7 +94,7 @@ BEGIN
         FROM auth.users u
         LEFT JOIN public.profiles p ON p.id=u.id
         WHERE u.id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                        AND '30000000-0000-4000-8000-000000000105'::uuid
+                        AND '30000000-0000-4000-8000-000000000107'::uuid
           AND (p.id IS NULL OR p.role IS DISTINCT FROM 'member'
                OR p.status IS DISTINCT FROM 'active' OR p.is_blocked IS DISTINCT FROM false)
     ) THEN
@@ -132,6 +135,10 @@ SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
 SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 RESET ROLE;
 
@@ -264,6 +271,20 @@ INSERT INTO public.accounting_church_currencies (
     church_id,currency_code,is_enabled,enabled_by
 ) VALUES (
     '30000000-0000-4000-8000-000000000201','UGX',true,
+    '30000000-0000-4000-8000-000000000101'
+)
+ON CONFLICT (church_id,currency_code) DO UPDATE
+SET is_enabled=TRUE,
+    enabled_by=EXCLUDED.enabled_by,
+    enabled_at=pg_catalog.clock_timestamp(),
+    disabled_by=NULL,
+    disabled_at=NULL,
+    disabled_reason=NULL;
+
+INSERT INTO public.accounting_church_currencies (
+    church_id,currency_code,is_enabled,enabled_by
+) VALUES (
+    '30000000-0000-4000-8000-000000000201','USD',true,
     '30000000-0000-4000-8000-000000000101'
 )
 ON CONFLICT (church_id,currency_code) DO UPDATE
@@ -1732,6 +1753,18 @@ SELECT
 FROM public.church_financial_roles r
 WHERE r.role_code='budget_manager' AND r.is_active IS TRUE;
 
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000107'::uuid,
+    r.id,
+    '30000000-0000-4000-8000-000000000101'::uuid,
+    'Disposable Accountant submitter for Expense Requests V1 acceptance'
+FROM public.church_financial_roles r
+WHERE r.role_code='accountant' AND r.is_active IS TRUE;
+
 INSERT INTO public.accounting_accounts (
     id,church_id,account_code,account_name,account_type,normal_balance,
     currency_code,is_monetary_account,monetary_account_kind,
@@ -2223,5 +2256,396 @@ BEGIN
 END;
 $budget_workflow_postconditions$;
 
+
+
+-- ============================================================================
+-- Expense Requests V1 runtime acceptance (same disposable transaction).
+-- Approval is not payment or posting. UGX and USD exercise ISO precision and
+-- approved native-to-functional currency snapshots.
+-- ============================================================================
+DO $expense_usd_catalog_preflight$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_currency_catalog
+        WHERE currency_code='USD' AND is_current IS TRUE AND is_platform_supported IS TRUE
+    ) THEN
+        RAISE EXCEPTION 'USD must be current and platform-supported for Expense Requests V1 currency acceptance.';
+    END IF;
+END;
+$expense_usd_catalog_preflight$;
+
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000408',
+    '30000000-0000-4000-8000-000000000201',
+    '520200','Expense Request USD Test Expense','expense','debit',
+    'USD',false,NULL,true,true
+);
+
+-- Approved rate fixture: the approver differs from the rate creator.
+INSERT INTO public.accounting_exchange_rates (
+    id,church_id,base_currency,quote_currency,effective_date,rate_type,rate_value,
+    rate_source,source_reference,revision_no,status,created_by
+) VALUES (
+    '30000000-0000-4000-8000-000000000701',
+    '30000000-0000-4000-8000-000000000201',
+    'USD','UGX',DATE '2025-01-01','spot',3600.5,
+    'Disposable Expense Request acceptance','EXPENSE-RATE-2025-01',1,'draft',
+    '30000000-0000-4000-8000-000000000101'
+);
+
+UPDATE public.accounting_exchange_rates
+   SET status='approved',
+       approved_by='30000000-0000-4000-8000-000000000104',
+       approved_at=pg_catalog.clock_timestamp()
+ WHERE church_id='30000000-0000-4000-8000-000000000201'
+   AND id='30000000-0000-4000-8000-000000000701';
+
+CREATE TEMP TABLE bm_accounting_expense_test_state (
+    ugx_request_id uuid,
+    usd_request_id uuid,
+    rejected_request_id uuid,
+    journal_count_before bigint NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT,INSERT,UPDATE ON pg_temp.bm_accounting_expense_test_state TO authenticated;
+
+INSERT INTO pg_temp.bm_accounting_expense_test_state(journal_count_before)
+SELECT pg_catalog.count(*) FROM public.accounting_journals
+WHERE church_id='30000000-0000-4000-8000-000000000201';
+
+-- Role matrix: Accountant prepares/submits, reviewer approves; viewer and
+-- Budget Manager retain read-only visibility.
+SET LOCAL ROLE authenticated;
+DO $expense_role_matrix$
+BEGIN
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
+    IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create')
+       OR NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
+        RAISE EXCEPTION 'Accountant Expense Requests permissions must allow prepare/submit but not approve.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+    IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create') THEN
+        RAISE EXCEPTION 'Financial Approver must approve but not prepare Expense Requests.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+    IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000106'::uuid,'accounting.expenses.create')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
+        RAISE EXCEPTION 'Budget Manager must remain read-only for Expense Requests.';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create') THEN
+        RAISE EXCEPTION 'Financial Viewer must remain read-only for Expense Requests.';
+    END IF;
+END;
+$expense_role_matrix$;
+
+-- Finance Administrator creates a UGX request. Fractional UGX and invalid
+-- expense-account references are rejected by the server-side validator.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $expense_create_validation$
+DECLARE
+    v_request_id uuid;
+    v_denied boolean;
+BEGIN
+    v_request_id:=public.accounting_create_expense_request(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2025-01-15','Local supplier','Repair of church sound equipment',
+        100000,'UGX',
+        '30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+    UPDATE pg_temp.bm_accounting_expense_test_state SET ugx_request_id=v_request_id;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Bad amount','Fractional UGX should be blocked',
+            1000.5,'UGX',
+            '30000000-0000-4000-8000-000000000407'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,NULL
+        );
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Fractional UGX expense amount was accepted.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Bad account','Asset account cannot be an expense account',
+            1000,'UGX',
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,NULL
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Asset account was accepted as an expense account.'; END IF;
+END;
+$expense_create_validation$;
+
+-- Accountant submits the Finance Administrator's request, creating a distinct
+-- submitter identity, and also prepares/submits a USD request.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
+DO $expense_submit_native_currency$
+DECLARE
+    v_ugx_request uuid;
+    v_usd_request uuid;
+    v_amount numeric;
+    v_functional numeric;
+    v_rate numeric;
+    v_currency text;
+    v_rate_id uuid;
+    v_denied boolean;
+BEGIN
+    SELECT ugx_request_id INTO v_ugx_request FROM pg_temp.bm_accounting_expense_test_state;
+    PERFORM public.accounting_submit_expense_request(v_ugx_request);
+
+    v_usd_request:=public.accounting_create_expense_request(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2025-01-15','USD supplier','Replacement audio mixer cable',
+        1.23,'USD',
+        '30000000-0000-4000-8000-000000000408'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+    UPDATE pg_temp.bm_accounting_expense_test_state SET usd_request_id=v_usd_request;
+    PERFORM public.accounting_submit_expense_request(v_usd_request);
+
+    SELECT amount,functional_amount,exchange_rate,functional_currency,exchange_rate_id
+      INTO v_amount,v_functional,v_rate,v_currency,v_rate_id
+      FROM public.accounting_expense_requests WHERE id=v_usd_request;
+    IF v_amount<>1.23 OR v_functional<>4429 OR v_rate<>3600.5
+       OR v_currency<>'UGX'
+       OR v_rate_id IS DISTINCT FROM '30000000-0000-4000-8000-000000000701'::uuid THEN
+        RAISE EXCEPTION 'USD expense native amount/approved FX snapshot/functional amount mismatch: native %, functional %, rate %, currency %, rate id %',
+            v_amount,v_functional,v_rate,v_currency,v_rate_id;
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Bad precision','USD amount beyond ISO precision',
+            1.234,'USD',
+            '30000000-0000-4000-8000-000000000408'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,NULL
+        );
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'USD precision beyond two decimal places was accepted.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_approve_expense_request(v_ugx_request);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Accountant unexpectedly approved an expense request.'; END IF;
+END;
+$expense_submit_native_currency$;
+
+-- The creator holds both Finance Administrator and Financial Approver, but
+-- the database must still reject creator self-review.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $expense_creator_checker_guard$
+DECLARE v_request_id uuid; v_denied boolean:=false;
+BEGIN
+    SELECT ugx_request_id INTO v_request_id FROM pg_temp.bm_accounting_expense_test_state;
+    BEGIN
+        PERFORM public.accounting_approve_expense_request(v_request_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Original Finance Administrator creator approved their own expense request.'; END IF;
+END;
+$expense_creator_checker_guard$;
+
+-- Independent Financial Approver rejects short reasons, returns the request,
+-- and the creator can correct it before Accountant resubmits it.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $expense_return_reason$
+DECLARE v_request_id uuid; v_denied boolean:=false;
+BEGIN
+    SELECT ugx_request_id INTO v_request_id FROM pg_temp.bm_accounting_expense_test_state;
+    BEGIN
+        PERFORM public.accounting_return_expense_request(v_request_id,'short');
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Short expense review reason was accepted.'; END IF;
+    PERFORM public.accounting_return_expense_request(v_request_id,'Please correct the supplier description and attach the receipt reference');
+END;
+$expense_return_reason$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $expense_returned_edit$
+DECLARE v_request_id uuid;
+BEGIN
+    SELECT ugx_request_id INTO v_request_id FROM pg_temp.bm_accounting_expense_test_state;
+    PERFORM public.accounting_update_expense_request(
+        v_request_id,DATE '2025-01-15','Local supplier','Repair and testing of church sound equipment',
+        110000,'UGX','30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+END;
+$expense_returned_edit$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
+DO $expense_resubmit$
+DECLARE v_request_id uuid;
+BEGIN
+    SELECT ugx_request_id INTO v_request_id FROM pg_temp.bm_accounting_expense_test_state;
+    PERFORM public.accounting_submit_expense_request(v_request_id);
+END;
+$expense_resubmit$;
+
+-- Reviewer independently approves the resubmitted UGX request and rejects a
+-- second request with an audited reason. USD request is also independently approved.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $expense_approve_and_reject$
+DECLARE
+    v_request_id uuid;
+    v_usd_id uuid;
+    v_rejected_id uuid;
+BEGIN
+    SELECT ugx_request_id,usd_request_id INTO v_request_id,v_usd_id
+      FROM pg_temp.bm_accounting_expense_test_state;
+    PERFORM public.accounting_approve_expense_request(v_request_id);
+    PERFORM public.accounting_approve_expense_request(v_usd_id);
+
+    IF (SELECT status FROM public.accounting_expense_requests WHERE id=v_request_id)<>'approved'
+       OR (SELECT approved_by FROM public.accounting_expense_requests WHERE id=v_request_id)
+            IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Independent expense approval actor/status was not recorded.';
+    END IF;
+
+    -- A separately prepared request is rejected and remains retained.
+    v_rejected_id:=public.accounting_create_expense_request(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2025-01-16','Local supplier','Replacement of damaged microphone cable',
+        25000,'UGX','30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+    UPDATE pg_temp.bm_accounting_expense_test_state SET rejected_request_id=v_rejected_id;
+    PERFORM public.accounting_submit_expense_request(v_rejected_id);
+    PERFORM public.accounting_reject_expense_request(v_rejected_id,'Duplicate request; use the existing approved claim');
+    IF (SELECT status FROM public.accounting_expense_requests WHERE id=v_rejected_id)<>'rejected' THEN
+        RAISE EXCEPTION 'Expense rejection status was not recorded.';
+    END IF;
+END;
+$expense_approve_and_reject$;
+
+-- Financial Viewer can read same-church requests but cannot see another church.
+DO $expense_read_scope$
+DECLARE v_visible integer;
+BEGIN
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    SELECT pg_catalog.count(*)::integer INTO v_visible
+      FROM public.accounting_expense_requests
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+    IF v_visible<>3 THEN RAISE EXCEPTION 'Financial Viewer expected three church expense requests, found %.',v_visible; END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000103',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000103","role":"authenticated"}',true);
+    SELECT pg_catalog.count(*)::integer INTO v_visible
+      FROM public.accounting_expense_requests
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+    IF v_visible<>0 THEN RAISE EXCEPTION 'Cross-church Financial Approver read Expense Requests from another church.'; END IF;
+END;
+$expense_read_scope$;
+
+RESET ROLE;
+
+DO $expense_postconditions$
+DECLARE
+    v_ugx uuid;
+    v_usd uuid;
+    v_rejected uuid;
+    v_journal_count_before bigint;
+    v_journal_count_after bigint;
+    v_decisions integer;
+    v_created integer;
+    v_updated integer;
+    v_submitted integer;
+    v_returned integer;
+    v_approved integer;
+    v_rejected_count integer;
+    v_audit_count integer;
+BEGIN
+    SELECT ugx_request_id,usd_request_id,rejected_request_id,journal_count_before
+      INTO v_ugx,v_usd,v_rejected,v_journal_count_before
+      FROM pg_temp.bm_accounting_expense_test_state;
+    SELECT pg_catalog.count(*) INTO v_journal_count_after
+      FROM public.accounting_journals
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+    IF v_journal_count_after<>v_journal_count_before THEN
+        RAISE EXCEPTION 'Expense request creation/review unexpectedly created a ledger journal.';
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer,
+           pg_catalog.count(*) FILTER (WHERE action='created')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='updated')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='submitted')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='returned')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='approved')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='rejected')::integer
+      INTO v_decisions,v_created,v_updated,v_submitted,v_returned,v_approved,v_rejected_count
+      FROM public.accounting_expense_request_decisions
+     WHERE expense_request_id IN (v_ugx,v_usd,v_rejected);
+    IF v_decisions<>12 OR v_created<>3 OR v_updated<>1 OR v_submitted<>4
+       OR v_returned<>1 OR v_approved<>2 OR v_rejected_count<>1 THEN
+        RAISE EXCEPTION 'Expense request decision history counts mismatch: total %, created %, updated %, submitted %, returned %, approved %, rejected %.',
+            v_decisions,v_created,v_updated,v_submitted,v_returned,v_approved,v_rejected_count;
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer INTO v_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_type='expense_request'
+       AND entity_id IN (v_ugx,v_usd,v_rejected);
+    IF v_audit_count<>12 THEN
+        RAISE EXCEPTION 'Expense request audit log count mismatch: expected 12, found %.',v_audit_count;
+    END IF;
+
+    IF (SELECT created_by FROM public.accounting_expense_requests WHERE id=v_ugx)
+         IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR (SELECT submitted_by FROM public.accounting_expense_requests WHERE id=v_ugx)
+         IS DISTINCT FROM '30000000-0000-4000-8000-000000000107'::uuid
+       OR (SELECT approved_by FROM public.accounting_expense_requests WHERE id=v_ugx)
+         IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Expense request creator/submitter/reviewer identities were not preserved.';
+    END IF;
+
+    -- Even a privileged maintenance-role UPDATE must fail on append-only history.
+    BEGIN
+        UPDATE public.accounting_expense_request_decisions
+           SET reason='tampered'
+         WHERE expense_request_id=v_ugx;
+        RAISE EXCEPTION 'Expense request decision history unexpectedly allowed an UPDATE.';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM NOT LIKE '%append-only%' THEN RAISE; END IF;
+    END;
+END;
+$expense_postconditions$;
 
 ROLLBACK;
