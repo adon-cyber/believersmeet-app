@@ -1,0 +1,70 @@
+name: Event ticket refund workflow PostgreSQL 17
+
+on:
+  push:
+    branches:
+      - 'work/event-ticket-refund-v1-*'
+  pull_request:
+    branches:
+      - 'work/event-ticket-confirmation-persistence-*'
+      - 'preview/**'
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-ticket-refund-v1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refund-contract:
+    name: event-ticket-refund-postgres-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check refund API syntax and static contracts
+        run: |
+          node --check api/pesapal-event-ticket-refund.js
+          node --check lib/pesapal-api-client.js
+          node --test tests/event-ticket-refund.static.test.cjs tests/event-ticket-confirmation.static.test.cjs
+
+      - name: Apply disposable PostgreSQL fixture, prerequisite migrations and refund contract
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-ticket-refund-postgres-fixture.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224170000_event_ticket_provider_confirmation_persistence.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224180000_event_ticket_refund_workflow_v1.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-ticket-refund-postgres-contract.sql
+            '
