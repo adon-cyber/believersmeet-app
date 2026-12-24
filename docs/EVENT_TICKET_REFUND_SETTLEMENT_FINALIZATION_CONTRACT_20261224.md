@@ -166,7 +166,21 @@ The current purchaser refund request flow is for completed Pesapal member ticket
 6. Whether ticket registration is retained as a revoked historical roster item and repurchase behavior.
 7. Finance roles and amount limits for read, approval, evidence record, independent verification and accounting posting.
 
-## 11. Release boundary
+## 11. Current contract-test scope on PR #120
+
+The current branch extends the disposable PostgreSQL 17 runtime contract to verify:
+- settlement evidence is accepted only when the request is provider-accepted or in the explicit review state;
+- settlement evidence amount, currency and original transaction match the approved request;
+- requester and approver cannot record or verify settlement evidence;
+- recorder and verifier must be different identities;
+- malformed SHA-256 digests, duplicate evidence and premature evidence while the request is only approved are rejected;
+- a valid evidence row does not change the refund request status, original completed transaction, or issued ticket.
+
+The happy-path fixture uses two separate, active, same-church profiles, distinct from the purchaser and approver. This proves the test data is well-formed; **it does not prove the current trigger enforces active membership, church scope or a dedicated evidence-verification permission**. Those checks remain a required responsibility of the future trusted writer and need explicit authorization decisions and integrated tests.
+
+A static Node contract also protects the current tranche from introducing a refund finalizer or mutating public payment/order/attendee/accounting records before the integrated design is approved. These tests verify the safety boundary, not actual settlement or accounting posting. The full accounting, admission, event-capacity and concurrency matrix in Sections 5–8 remains a release gate for the deliberately integrated schema.
+
+## 12. Release boundary
 
 This contract is documentation and disposable-test scope only. It does not add a finalization RPC, accounting source event/journal, Pesapal adapter, ticket status change, attendee update, capacity release, Staging write/migration, Production action, deployment, alias change or PR merge.
 
