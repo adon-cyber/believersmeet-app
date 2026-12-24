@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const reconciliation = fs.readFileSync(path.join(root, 'js/accounting-reconciliation-v2.js'), 'utf8');
 const runtimeContract = fs.readFileSync(path.join(root, 'supabase/tests/accounting_reconciliation_v2_behavior.sql'), 'utf8');
+const auditMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261211142154_allow_reconciliation_audit_actions.sql'), 'utf8');
 
 test('new account choices require an active monetary ledger asset of the matching kind', () => {
     assert.match(reconciliation, /account\.is_monetary_account === true/);
@@ -83,4 +84,32 @@ test('the PostgreSQL contract covers editable details, immutable mapping, permis
 
 test('the updated reconciliation controller parses as valid JavaScript', () => {
     assert.doesNotThrow(() => new vm.Script(reconciliation));
+});
+
+test('Reconciliation V2 audit actions and entity types are explicitly permitted by the migration', () => {
+    for (const action of [
+        'reconciliation_account_created',
+        'reconciliation_account_updated',
+        'reconciliation_account_deactivated',
+        'reconciliation_statement_imported',
+        'reconciliation_statement_voided',
+        'reconciliation_created',
+        'reconciliation_submitted',
+        'reconciliation_approved',
+        'reconciliation_returned',
+        'reconciliation_cancelled',
+        'reconciliation_completed',
+        'reconciliation_match_created',
+        'reconciliation_match_removed'
+    ]) assert.ok(auditMigration.includes("'" + action + "'"), 'missing allowed audit action: ' + action);
+
+    for (const entity of [
+        'reconciliation_account',
+        'reconciliation_statement',
+        'reconciliation',
+        'reconciliation_match'
+    ]) assert.ok(auditMigration.includes("'" + entity + "'"), 'missing allowed audit entity: ' + entity);
+
+    assert.match(auditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
+    assert.match(auditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
 });
