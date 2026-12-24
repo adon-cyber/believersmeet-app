@@ -47,7 +47,7 @@ test('confirmation storage validates the completed Pesapal transaction and its l
     assert.match(sql, /status IS DISTINCT FROM 'COMPLETED'/);
     assert.match(sql, /order_amount IS DISTINCT FROM v_transaction\.amount/);
     assert.match(sql, /order_currency IS DISTINCT FROM v_transaction\.currency_code/);
-    assert.match(sql, /confirmation_code is already stored/);
+    assert.match(sql, /confirmation code is already stored/);
 });
 
 test('confirmation helper output is not returned in the public payment verification response', () => {
