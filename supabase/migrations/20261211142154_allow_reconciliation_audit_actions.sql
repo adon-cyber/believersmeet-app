@@ -33,17 +33,17 @@ BEGIN
         RAISE EXCEPTION 'Expected Accounting audit action/entity allowlists are missing; inspect the live schema instead of guessing.';
     END IF;
 
-    IF pg_catalog.position(pg_catalog.quote_literal('journal_created') IN v_action_definition) = 0
-       OR pg_catalog.position(pg_catalog.quote_literal('payment_event_recorded') IN v_action_definition) = 0
-       OR pg_catalog.position(pg_catalog.quote_literal('reconciliation_account_created') IN v_action_definition) > 0
-       OR pg_catalog.position(pg_catalog.quote_literal('reconciliation_account_updated') IN v_action_definition) > 0
-       OR pg_catalog.position(pg_catalog.quote_literal('reconciliation_account_deactivated') IN v_action_definition) > 0 THEN
+    IF pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('journal_created')) = 0
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('payment_event_recorded')) = 0
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('reconciliation_account_created')) > 0
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('reconciliation_account_updated')) > 0
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('reconciliation_account_deactivated')) > 0 THEN
         RAISE EXCEPTION 'Accounting audit action allowlist differs from the expected pre-Reconciliation V2 definition; inspect before extending.';
     END IF;
 
-    IF pg_catalog.position(pg_catalog.quote_literal('source_event') IN v_entity_definition) = 0
-       OR pg_catalog.position(pg_catalog.quote_literal('reconciliation_account') IN v_entity_definition) > 0
-       OR pg_catalog.position(pg_catalog.quote_literal('reconciliation_statement') IN v_entity_definition) > 0 THEN
+    IF pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('source_event')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_account')) > 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_statement')) > 0 THEN
         RAISE EXCEPTION 'Accounting audit entity allowlist differs from the expected pre-Reconciliation V2 definition; inspect before extending.';
     END IF;
 END;
