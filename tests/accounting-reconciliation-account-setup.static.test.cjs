@@ -19,6 +19,7 @@ test('new account choices require an active monetary ledger asset of the matchin
     assert.match(reconciliation, /account\.normal_balance === 'debit'/);
     assert.match(reconciliation, /prefixByKind = \{ bank: '112', cash: '111', mobile_money: '113' \}/);
     assert.match(reconciliation, /\.eq\('is_monetary_account', true\)/);
+    assert.match(reconciliation, /!registeredLedgerAccountIds\.has\(account\.id\)/);
 });
 
 test('authorized account managers can open the edit interface, while read-only roles cannot', () => {
