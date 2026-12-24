@@ -8,6 +8,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const migration = read('supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql');
 const periodAuditMigration = read('supabase/migrations/20261224124500_allow_period_close_audit_actions.sql');
+const nativeAuditMigration = read('supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql');
 const runtime = read('supabase/tests/accounting_reconciliation_v2_behavior.sql');
 
 const between = (source, startText, endText) => {
@@ -102,6 +103,18 @@ test('period close/reopen audit migration extends the action allowlist without r
     assert.match(periodAuditMigration, /accounting_period/);
     assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
     assert.doesNotMatch(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
+});
+
+test('period audit migration preserves every existing native-multicurrency and fiscal-year audit action', () => {
+    const nativeList = nativeAuditMigration.match(/ARRAY\s*\[\s*([\s\S]*?)\]\s*::text\[\]/);
+    assert.ok(nativeList, 'Native-multicurrency audit migration must expose its canonical action list');
+    const existingActions = [...nativeList[1].matchAll(/'([^']+)'::text/g)].map((match) => match[1]);
+    assert.equal(existingActions.length, 71);
+    for (const action of existingActions) {
+        assert.ok(periodAuditMigration.includes("'" + action + "'"), 'Period audit migration dropped existing action: ' + action);
+    }
+    assert.match(periodAuditMigration, /quote_literal\('accounting_period_closed'\)\) = 0/);
+    assert.match(periodAuditMigration, /quote_literal\('fiscal_year_close_prepared'\)\) = 0/);
 });
 
 test('runtime contract covers return, correction, resubmission, independent completion and immutable completed matches', () => {
