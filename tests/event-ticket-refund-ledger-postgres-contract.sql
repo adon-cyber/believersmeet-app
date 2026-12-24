@@ -336,11 +336,14 @@ SELECT public.test_expect_sqlstate(
 );
 SELECT public.test_expect_sqlstate(
     'authenticated browser cannot record provider outcome',
-    $sql$SELECT public.event_ticket_refund_record_provider_outcome(
-        (SELECT id FROM private.event_ticket_refund_provider_attempts
-          WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'),
-        'accepted','200','provider-ref-1','accepted'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_record_provider_outcome(%L::UUID,%L,%L,%L,%L)',
+        :'main_attempt_id',
+        'accepted',
+        '200',
+        'provider-ref-1',
+        'accepted'
+    ),
     '42501'
 );
 RESET ROLE;
@@ -361,8 +364,6 @@ SELECT public.test_assert(
     )->>'submit_provider_again')::BOOLEAN IS FALSE,
     'claim retry cannot authorize a second provider submission'
 );
-SELECT (SELECT id FROM private.event_ticket_refund_provider_attempts
-         WHERE refund_request_id = '60000000-0000-4000-8000-000000000001') AS main_attempt_id \gset
 RESET ROLE;
 
 DO $claim$
@@ -511,6 +512,25 @@ SELECT public.test_expect_sqlstate(
     'provider attempts cannot be truncated',
     $sql$TRUNCATE TABLE private.event_ticket_refund_provider_attempts$sql$,
     '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement recorder cannot be the original approver',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','same-approver-recorder',
+        pg_catalog.repeat('d',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000002',
+        '10000000-0000-4000-8000-000000000003',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '42501'
 );
 
 SELECT public.test_expect_sqlstate(
