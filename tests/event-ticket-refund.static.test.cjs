@@ -64,6 +64,8 @@ test('Refund settlement preserves original payment and records a separate Accoun
     assert.match(sql, /UPDATE public\.event_ticket_orders[\s\S]*payment_status='REFUNDED'[\s\S]*ticket_status='REVOKED'/);
     assert.match(sql, /ticket_refund_confirmed/);
     assert.match(sql, /status,'requires_review'/);
+    assert.match(sql, /p_confirmed_amount IS DISTINCT FROM v_request\.refund_amount/);
+    assert.match(sql, /v_currency IS DISTINCT FROM v_request\.currency_code/);
     assert.doesNotMatch(sql, /UPDATE public\.transactions[\s\S]{0,500}status\s*=/);
 });
 
@@ -89,4 +91,6 @@ test('Refund provider endpoint uses church merchant credentials and forces sandb
     assert.match(api, /const environment = 'sandbox'/);
     assert.match(api, /RefundRequest/);
     assert.match(api, /formatOriginalAmount/);
+    assert.match(api, /Number\.MAX_SAFE_INTEGER/);
+    assert.match(api, /return Number\(formatted\)/);
 });
