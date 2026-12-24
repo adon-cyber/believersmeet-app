@@ -22,7 +22,7 @@ test('Accounting page loads the standalone CSV validator before Reconciliation V
 
 test('statement intake validates the selected file and native currency before RPC submission', () => {
     assert.match(client, /csvValidator\.validateCsvFile\(file\)/);
-    assert.match(client, /csvValidator\.parseStatementCsv\(csvText,\s*currency,\s*parseCurrencyAmount\)/);
+    assert.match(client, /csvValidator\.parseStatementCsv\(csvText,\s*currency,\s*parseCurrencyAmount,\s*parseSignedAmount\)/);
     assert.match(client, /accounting_import_reconciliation_statement_v2/);
     assert.match(client, /openingBalance = parseSignedAmount/);
     assert.match(client, /closingBalance = parseSignedAmount/);
