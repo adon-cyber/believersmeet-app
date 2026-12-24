@@ -283,53 +283,213 @@ FOR EACH ROW EXECUTE FUNCTION private.prevent_event_ticket_refund_audit_mutation
 -- Prevent admission once a refund has been requested and until it is rejected
 -- or the confirmed refund revokes the ticket. The order lock serializes this
 -- guard against a concurrent buyer request.
-CREATE FUNCTION private.guard_event_ticket_checkin_during_refund()
-RETURNS trigger
+-- Serialize admission against refund requests by locking the paid order before checking refund state.
+CREATE OR REPLACE FUNCTION public.event_ticket_check_in(
+    p_event_id uuid,
+    p_ticket_reference text
+)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path = ''
 AS $function$
 DECLARE
-    v_order_id uuid := NEW.event_ticket_order_id;
-    v_event_id uuid := NEW.event_id;
-    v_status text;
+    v_actor uuid := auth.uid();
+    v_reference text := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_ticket_reference, '')));
+    v_registration_id uuid;
+    v_ticket record;
+    v_order record;
+    v_existing record;
+    v_checkin_id uuid;
+    v_checked_in_at timestamptz;
+    v_admission_type text;
 BEGIN
-    IF NEW.admission_type IS DISTINCT FROM 'paid_ticket' OR v_order_id IS NULL THEN
-        RETURN NEW;
+    IF v_actor IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and an event are required for check-in.'
+            USING ERRCODE = '42501';
     END IF;
 
-    PERFORM 1
-      FROM public.event_ticket_orders AS ticket_order
-     WHERE ticket_order.id=v_order_id
-       AND ticket_order.event_id=v_event_id
-     FOR UPDATE;
+    IF pg_catalog.length(v_reference) NOT BETWEEN 1 AND 120 THEN
+        RAISE EXCEPTION 'Enter a valid ticket reference or coupon number.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF NOT public.can_manage_event(p_event_id) THEN
+        RAISE EXCEPTION 'You are not authorized to check attendees in for this event.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- Paid passes use BM-TKT-<registration UUID>. Free passes use their
+    -- issued coupon number. Bare free registrations are never admission proof.
+    IF v_reference ~* '^BM-TKT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        v_registration_id := pg_catalog.substr(v_reference, 8)::uuid;
+
+        SELECT r.id, r.event_id, r.profile_id, r.user_id, r.event_ticket_order_id,
+               r.coupon_number, r.is_free, r.amount_paid, r.attendee_name,
+               e.pricing_type, e.church_id AS event_church_id,
+               e.host_church_id AS event_host_church_id
+          INTO v_ticket
+          FROM public.event_registrations AS r
+          JOIN public.events AS e ON e.id = r.event_id
+         WHERE r.id = v_registration_id
+           AND r.event_id = p_event_id
+         FOR UPDATE OF r;
+    ELSE
+        SELECT r.id, r.event_id, r.event_ticket_order_id, r.coupon_number,
+               r.is_free, r.amount_paid, r.attendee_name, e.pricing_type
+          INTO v_ticket
+          FROM public.event_registrations AS r
+          JOIN public.events AS e ON e.id = r.event_id
+         WHERE r.event_id = p_event_id
+           AND e.pricing_type = 'free'
+           AND NULLIF(pg_catalog.btrim(r.coupon_number), '') IS NOT NULL
+           AND pg_catalog.upper(pg_catalog.btrim(r.coupon_number)) = v_reference
+         FOR UPDATE OF r;
+    END IF;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'The paid ticket order does not match this event check-in.'
-            USING ERRCODE='23514';
+        RAISE EXCEPTION 'No valid admission ticket or issued coupon was found for this event.'
+            USING ERRCODE = 'P0002';
     END IF;
 
-    SELECT refund.status
-      INTO v_status
-      FROM private.event_ticket_refund_requests AS refund
-     WHERE refund.order_id=v_order_id;
+    IF v_ticket.pricing_type = 'paid' THEN
+        IF v_registration_id IS NULL OR v_ticket.event_ticket_order_id IS NULL THEN
+            RAISE EXCEPTION 'A paid admission requires its verified ticket reference.'
+                USING ERRCODE = '23514';
+        END IF;
 
-    IF v_status IN ('requested','approved','provider_submitting','provider_accepted','provider_outcome_unknown') THEN
-        RAISE EXCEPTION 'This ticket has an active refund request and cannot be checked in while the request is being resolved.'
-            USING ERRCODE='55000';
+        SELECT o.id, o.event_id, o.church_id, o.buyer_user_id,
+               o.merchant_reference, o.amount, o.currency_code,
+               o.payment_status, o.ticket_status,
+               t.user_id AS transaction_user_id,
+               t.church_id AS transaction_church_id,
+               t.merchant_reference AS transaction_reference,
+               t.amount AS transaction_amount,
+               pg_catalog.upper(COALESCE(t.currency, 'UGX')) AS transaction_currency,
+               t.payment_type, t.payment_method, t.status AS transaction_status
+          INTO v_order
+          FROM public.event_ticket_orders AS o
+          JOIN public.transactions AS t ON t.id = o.transaction_id
+         WHERE o.id = v_ticket.event_ticket_order_id
+           AND o.event_id = p_event_id
+         FOR UPDATE OF o, t;
+
+        IF NOT FOUND
+           OR v_order.payment_status IS DISTINCT FROM 'COMPLETED'
+           OR v_order.ticket_status IS DISTINCT FROM 'ISSUED'
+           OR v_order.transaction_status IS DISTINCT FROM 'COMPLETED'
+           OR v_order.payment_type IS DISTINCT FROM 'event_ticket'
+           OR pg_catalog.lower(COALESCE(v_order.payment_method, '')) IS DISTINCT FROM 'pesapal'
+           OR v_order.transaction_user_id IS DISTINCT FROM v_order.buyer_user_id
+           OR v_order.transaction_church_id IS DISTINCT FROM v_order.church_id
+           OR v_order.transaction_reference IS DISTINCT FROM v_order.merchant_reference
+           OR v_order.transaction_amount IS DISTINCT FROM v_order.amount
+           OR v_order.transaction_currency IS DISTINCT FROM v_order.currency_code
+           OR v_ticket.profile_id IS DISTINCT FROM v_order.buyer_user_id
+           OR v_ticket.user_id IS DISTINCT FROM v_order.buyer_user_id
+           OR v_order.church_id IS DISTINCT FROM v_ticket.event_church_id
+           OR (v_ticket.event_host_church_id IS NOT NULL
+               AND v_ticket.event_host_church_id IS DISTINCT FROM v_order.church_id)
+           OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$' THEN
+            RAISE EXCEPTION 'This paid ticket is not linked to a matching completed Pesapal payment and issued ticket.'
+                USING ERRCODE = '23514';
+        END IF;
+
+        IF EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_requests AS refund
+             WHERE refund.order_id=v_order.id
+               AND refund.status IN (
+                    'requested','approved','provider_submitting',
+                    'provider_accepted','provider_outcome_unknown'
+               )
+        ) THEN
+            RAISE EXCEPTION 'This ticket has an active refund request and cannot be checked in while the request is being resolved.'
+                USING ERRCODE='55000';
+        END IF;
+
+        v_admission_type := 'paid_ticket';
+        v_reference := 'BM-TKT-' || v_ticket.id::text;
+
+    ELSIF v_ticket.pricing_type = 'free' THEN
+        IF NULLIF(pg_catalog.btrim(v_ticket.coupon_number), '') IS NULL
+           OR v_ticket.is_free IS DISTINCT FROM TRUE
+           OR COALESCE(v_ticket.amount_paid, 0) <> 0
+           OR v_ticket.event_ticket_order_id IS NOT NULL THEN
+            RAISE EXCEPTION 'A free admission requires a valid, separately issued free-event coupon.'
+                USING ERRCODE = '23514';
+        END IF;
+
+        v_admission_type := 'free_coupon';
+        v_reference := pg_catalog.upper(pg_catalog.btrim(v_ticket.coupon_number));
+
+    ELSE
+        RAISE EXCEPTION 'This event does not have an active Free or Paid admission type.'
+            USING ERRCODE = '55000';
     END IF;
 
-    RETURN NEW;
+    SELECT c.id, c.checked_in_at, c.checked_in_by, c.admission_type, c.ticket_reference
+      INTO v_existing
+      FROM private.event_checkins AS c
+     WHERE c.event_registration_id = v_ticket.id;
+
+    IF FOUND THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'status', 'already_checked_in',
+            'event_id', p_event_id,
+            'registration_id', v_ticket.id,
+            'attendee_name', v_ticket.attendee_name,
+            'ticket_reference', v_existing.ticket_reference,
+            'admission_type', v_existing.admission_type,
+            'checked_in_at', v_existing.checked_in_at,
+            'checked_in_by', v_existing.checked_in_by
+        );
+    END IF;
+
+    INSERT INTO private.event_checkins (
+        event_id, event_registration_id, event_ticket_order_id,
+        ticket_reference, admission_type, checked_in_by
+    ) VALUES (
+        p_event_id, v_ticket.id, v_ticket.event_ticket_order_id,
+        v_reference, v_admission_type, v_actor
+    )
+    ON CONFLICT (event_registration_id) DO NOTHING
+    RETURNING id, checked_in_at
+         INTO v_checkin_id, v_checked_in_at;
+
+    IF v_checkin_id IS NULL THEN
+        SELECT c.id, c.checked_in_at, c.checked_in_by, c.admission_type, c.ticket_reference
+          INTO v_existing
+          FROM private.event_checkins AS c
+         WHERE c.event_registration_id = v_ticket.id;
+
+        RETURN pg_catalog.jsonb_build_object(
+            'status', 'already_checked_in',
+            'event_id', p_event_id,
+            'registration_id', v_ticket.id,
+            'attendee_name', v_ticket.attendee_name,
+            'ticket_reference', v_existing.ticket_reference,
+            'admission_type', v_existing.admission_type,
+            'checked_in_at', v_existing.checked_in_at,
+            'checked_in_by', v_existing.checked_in_by
+        );
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'status', 'checked_in',
+        'event_id', p_event_id,
+        'registration_id', v_ticket.id,
+        'attendee_name', v_ticket.attendee_name,
+        'ticket_reference', v_reference,
+        'admission_type', v_admission_type,
+        'checked_in_at', v_checked_in_at,
+        'checked_in_by', v_actor
+    );
 END;
 $function$;
-
-ALTER FUNCTION private.guard_event_ticket_checkin_during_refund() OWNER TO postgres;
-REVOKE ALL ON FUNCTION private.guard_event_ticket_checkin_during_refund()
-    FROM PUBLIC,anon,authenticated,service_role;
-
-CREATE TRIGGER event_ticket_checkins_refund_guard_trg
-BEFORE INSERT ON private.event_checkins
-FOR EACH ROW EXECUTE FUNCTION private.guard_event_ticket_checkin_during_refund();
+ALTER FUNCTION public.event_ticket_check_in(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_check_in(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.event_ticket_check_in(uuid,text) TO authenticated;
 
 -- A buyer can request a full refund only for their own completed Pesapal member ticket.
 -- Guest/manual tickets are deliberately excluded from this V1.
@@ -652,17 +812,25 @@ BEGIN
           JOIN public.transactions AS transaction
             ON transaction.id=ticket_order.transaction_id
          WHERE ticket_order.id=v_request.order_id
+           AND ticket_order.transaction_id=v_request.transaction_id
+           AND ticket_order.church_id=v_request.church_id
+           AND ticket_order.buyer_user_id=v_request.buyer_user_id
+           AND ticket_order.amount=v_request.refund_amount
+           AND ticket_order.currency_code=v_request.currency_code
            AND ticket_order.payment_status='COMPLETED'
            AND ticket_order.ticket_status='ISSUED'
+           AND transaction.id=v_request.transaction_id
+           AND transaction.church_id=v_request.church_id
+           AND transaction.user_id=v_request.buyer_user_id
+           AND transaction.amount=v_request.refund_amount
+           AND pg_catalog.upper(COALESCE(transaction.currency,''))=v_request.currency_code
            AND transaction.status='COMPLETED'
            AND transaction.payment_type='event_ticket'
            AND pg_catalog.lower(COALESCE(transaction.payment_method,''))='pesapal'
-           AND transaction.merchant_reference IS NOT DISTINCT FROM v_request.transaction_id::text
-             OR false
+           AND transaction.merchant_reference=ticket_order.merchant_reference
     ) THEN
-        -- The authoritative order/transaction relation is rechecked below with
-        -- exact IDs; the branch above intentionally keeps the payment type gate local.
-        NULL;
+        RAISE EXCEPTION 'The original completed Pesapal payment or issued ticket changed; refund submission is blocked.'
+            USING ERRCODE='55000';
     END IF;
 
     IF EXISTS (
@@ -1029,7 +1197,7 @@ BEGIN
 
     RETURN QUERY
     SELECT refund.id,refund.order_id,refund.event_id,refund.buyer_user_id,
-           pg_catalog.coalesce(pg_catalog.nullif(profile.full_name,''),'Member'),
+           COALESCE(NULLIF(profile.full_name,''),'Member'),
            refund.request_reason,refund.refund_amount,refund.currency_code,
            refund.status,refund.created_at,refund.reviewed_at,
            refund.provider_response_at,refund.confirmed_at,refund.ticket_used_before_refund
