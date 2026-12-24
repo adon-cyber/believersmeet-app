@@ -2054,9 +2054,7 @@ BEGIN
     IF v_line_count<>1 OR v_allocation_count<>12 THEN
         RAISE EXCEPTION 'Budget revision did not preserve the source line and all twelve monthly allocations';
     END IF;
-    INSERT INTO pg_temp.bm_accounting_budget_test_state(budget_one,budget_two,budget_three,line_one,journal_count_before)
-    SELECT budget_one,v_budget_id,NULL,line_one,journal_count_before FROM pg_temp.bm_accounting_budget_test_state
-    ON CONFLICT DO NOTHING;
+    UPDATE pg_temp.bm_accounting_budget_test_state SET budget_two=v_budget_id;
 END;
 $budget_revision_two$;
 
