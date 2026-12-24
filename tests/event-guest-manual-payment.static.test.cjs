@@ -4,6 +4,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261217180000_add_event_guest_manual_payment_workflow.sql'),'utf8');
+const contract=fs.readFileSync(path.join(root,'supabase/tests/event_guest_manual_payment_contract.sql'),'utf8');
+const fixture=fs.readFileSync(path.join(root,'tests/event_guest_manual_payment_postgres_fixture.sql'),'utf8');
+const workflow=fs.readFileSync(path.join(root,'.github/workflows/event-guest-manual-payment-postgres.yml'),'utf8');
 
 test('member and guest attendee identities are exclusive and deferred-validated',()=>{
   assert.match(migration,/ALTER COLUMN buyer_user_id DROP NOT NULL/i);
@@ -76,4 +79,24 @@ test('venue member search is restricted to the selected event receiving church',
   assert.match(venueOrder,/SELECT p\.id,p\.church_id,p\.full_name,p\.email INTO v_member/);
   assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
   assert.match(venueOrder,/The selected member must belong to the event receiving church/);
+});
+
+test('venue order RPC rejects a valid member from another church even when called directly',()=>{
+  const start=migration.indexOf('CREATE OR REPLACE FUNCTION public.create_event_ticket_venue_order(');
+  const end=migration.indexOf('REVOKE ALL ON FUNCTION public.create_event_ticket_venue_order',start);
+  const venueOrder=migration.slice(start,end);
+  assert.match(venueOrder,/SELECT p\.id,p\.church_id,p\.full_name,p\.email INTO v_member/);
+  assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
+  assert.match(venueOrder,/The selected member must belong to the event receiving church/);
+  assert.match(contract,/public\.create_event_ticket_venue_order\(v_event,v_foreign_member,NULL,NULL,NULL\)/);
+  assert.match(contract,/The venue-order RPC accepted a member from a different church/);
+  assert.match(contract,/A same-church member venue order did not remain pending and unissued/);
+});
+
+test('the PostgreSQL contract prepares the ISO currency catalogue before exercising venue-order creation',()=>{
+  assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
+  assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
+  const supplement=workflow.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
+  const contractStep=workflow.indexOf('supabase/tests/event_guest_manual_payment_contract.sql');
+  assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
 });
