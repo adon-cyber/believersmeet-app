@@ -138,7 +138,8 @@ VALUES
  ('53000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-000000000001','paid',100,'UGX',pg_catalog.now()+interval '2 days','Capacity mixed admissions',2),
  ('53000000-0000-4000-8000-000000000002','51000000-0000-4000-8000-000000000001','paid',100,'UGX',pg_catalog.now()+interval '2 days','Capacity paid link',1),
  ('53000000-0000-4000-8000-000000000003','51000000-0000-4000-8000-000000000001','paid',100,'UGX',pg_catalog.now()+interval '2 days','Capacity expiry',1),
- ('53000000-0000-4000-8000-000000000004','51000000-0000-4000-8000-000000000001','free',0,'UGX',pg_catalog.now()+interval '2 days','Capacity concurrency',1);
+ ('53000000-0000-4000-8000-000000000004','51000000-0000-4000-8000-000000000001','free',0,'UGX',pg_catalog.now()+interval '2 days','Capacity concurrency',1),
+ ('53000000-0000-4000-8000-000000000005','51000000-0000-4000-8000-000000000001','paid',100,'UGX',pg_catalog.now()+interval '2 days','Capacity provider pending hold',1);
 
 -- One free registration and one pending checkout consume the two places.
 INSERT INTO public.event_registrations(id,event_id,profile_id,user_id,is_free,amount_paid)
@@ -302,6 +303,53 @@ BEGIN
     END IF;
 END;
 $expiry$;
+
+-- A pending checkout already submitted to a provider continues to reserve its place
+-- after its original unsubmitted-order expiry timestamp has passed.
+INSERT INTO public.transactions(
+    id,user_id,church_id,merchant_reference,amount,currency,payment_type,payment_method,status
+)
+VALUES (
+    '56000000-0000-4000-8000-000000000001',
+    '52000000-0000-4000-8000-000000000002',
+    '51000000-0000-4000-8000-000000000001',
+    'BM-CAPACITY-PROVIDER-PENDING',
+    100,'UGX','event_ticket','pesapal','PENDING'
+);
+
+INSERT INTO public.event_ticket_orders(
+    id,church_id,event_id,buyer_user_id,merchant_reference,transaction_id,amount,currency_code,payment_status,ticket_status,expires_at
+)
+VALUES (
+    '55000000-0000-4000-8000-000000000005',
+    '51000000-0000-4000-8000-000000000001',
+    '53000000-0000-4000-8000-000000000005',
+    '52000000-0000-4000-8000-000000000002',
+    'BM-CAPACITY-PROVIDER-PENDING',
+    '56000000-0000-4000-8000-000000000001',
+    100,'UGX','PENDING','NOT_ISSUED',pg_catalog.clock_timestamp()-interval '1 minute'
+);
+
+DO $provider_pending$
+DECLARE
+    v_denied boolean := false;
+BEGIN
+    IF private.event_capacity_occupied_count('53000000-0000-4000-8000-000000000005')<>1 THEN
+        RAISE EXCEPTION 'A pending provider-submitted ticket order released its place when its unsubmitted expiry elapsed.';
+    END IF;
+
+    BEGIN
+        INSERT INTO public.event_registrations(event_id,profile_id,user_id,is_free,amount_paid)
+        VALUES ('53000000-0000-4000-8000-000000000005','52000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000001',true,0);
+    EXCEPTION WHEN check_violation THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'A submitted pending provider order did not reserve its place.';
+    END IF;
+END;
+$provider_pending$;
 
 -- The capacity-status RPC exposes only aggregate counts and respects can_view_event.
 SELECT set_config('request.jwt.claim.sub','52000000-0000-4000-8000-000000000001',false);
