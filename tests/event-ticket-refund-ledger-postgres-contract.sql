@@ -52,7 +52,8 @@ INSERT INTO auth.users(id) VALUES
 ('10000000-0000-4000-8000-000000000002'),
 ('10000000-0000-4000-8000-000000000003'),
 ('10000000-0000-4000-8000-000000000004'),
-('10000000-0000-4000-8000-000000000005');
+('10000000-0000-4000-8000-000000000005'),
+('10000000-0000-4000-8000-000000000006');
 
 INSERT INTO public.churches(id) VALUES
 ('20000000-0000-4000-8000-000000000001'),
@@ -63,7 +64,8 @@ INSERT INTO public.profiles(id,church_id,status,is_blocked) VALUES
 ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','active',FALSE),
 ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002','inactive',FALSE),
 ('10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','active',FALSE),
-('10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','active',FALSE);
+('10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','active',FALSE),
+('10000000-0000-4000-8000-000000000006','20000000-0000-4000-8000-000000000001','active',FALSE);
 
 INSERT INTO public.events(id,church_id) VALUES
 ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
@@ -690,9 +692,31 @@ INSERT INTO private.event_ticket_refund_settlement_evidence(
     '40000000-0000-4000-8000-000000000001',
     'merchant_portal','merchant-portal-case-001',
     pg_catalog.repeat('a',64),125.00,'USD',
-    '10000000-0000-4000-8000-000000000004',
-    '10000000-0000-4000-8000-000000000003',
+    '10000000-0000-4000-8000-000000000005',
+    '10000000-0000-4000-8000-000000000006',
     pg_catalog.clock_timestamp()
+);
+
+SELECT public.test_assert(
+    (SELECT count(*) = 1
+       FROM private.event_ticket_refund_settlement_evidence
+      WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'
+        AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005'
+        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006'),
+    'settlement evidence records two distinct active church users separate from buyer and approver'
+);
+
+SELECT public.test_assert(
+    (SELECT request_status = 'provider_accepted'
+       FROM private.event_ticket_refund_requests
+      WHERE id = '60000000-0000-4000-8000-000000000001')
+    AND (SELECT payment_status = 'COMPLETED' AND ticket_status = 'ISSUED'
+           FROM public.event_ticket_orders
+          WHERE id = '50000000-0000-4000-8000-000000000001')
+    AND (SELECT status = 'COMPLETED'
+           FROM public.transactions
+          WHERE id = '40000000-0000-4000-8000-000000000001'),
+    'recording final-settlement evidence alone does not finalize the refund or mutate original payment/ticket'
 );
 
 SELECT public.test_expect_sqlstate(
@@ -731,6 +755,186 @@ SELECT public.test_expect_sqlstate(
         pg_catalog.clock_timestamp()
     )$sql$,
     '42501'
+);
+
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence transaction must match the approved request',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000002',
+        'merchant_portal','wrong-transaction',
+        pg_catalog.repeat('e',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence currency must match the approved request currency',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','wrong-currency',
+        pg_catalog.repeat('f',64),125.00,'UGX',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'refund requester cannot record settlement evidence',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','requester-as-recorder',
+        pg_catalog.repeat('1',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '42501'
+);
+
+SELECT public.test_expect_sqlstate(
+    'refund requester cannot verify settlement evidence',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','requester-as-verifier',
+        pg_catalog.repeat('2',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000001',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '42501'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence recorder cannot be the verifier',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','same-user-twice',
+        pg_catalog.repeat('3',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000005',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '42501'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence requires a valid SHA-256 digest',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','invalid-hash',
+        'not-a-sha256',125.00,'USD',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'duplicate final-settlement evidence cannot be recorded for one payment',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001',
+        'merchant_portal','duplicate-evidence',
+        pg_catalog.repeat('4',64),125.00,'USD',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '23505'
+);
+
+-- An approved request is not proof that Pesapal accepted or settled a refund.
+-- Evidence is not recordable until the provider is accepted or a manual-review
+-- workflow explicitly authorizes evidence registration.
+INSERT INTO private.event_ticket_refund_requests(
+    id,church_id,event_id,order_id,transaction_id,buyer_user_id,
+    requested_by_user_id,request_source,request_idempotency_key,
+    original_amount,requested_amount,currency_code,currency_minor_unit_exponent,reason
+) VALUES (
+    '60000000-0000-4000-8000-000000000006',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000002',
+    '50000000-0000-4000-8000-000000000002',
+    '40000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000005',
+    '10000000-0000-4000-8000-000000000005',
+    'buyer','70000000-0000-4000-8000-000000000006',
+    50000,50000,'UGX',0,'Evidence gate requires provider acceptance.'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.event_ticket_refund_decide(
+    '60000000-0000-4000-8000-000000000006','approved','Approved, awaiting provider submission.'
+);
+RESET ROLE;
+
+SELECT public.test_expect_sqlstate(
+    'approved but not provider-accepted request cannot accept settlement evidence',
+    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
+        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
+        evidence_sha256,settlement_amount,settlement_currency,
+        recorded_by_user_id,verified_by_user_id,verified_at
+    ) VALUES (
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000006',
+        '40000000-0000-4000-8000-000000000002',
+        'merchant_portal','premature-evidence',
+        pg_catalog.repeat('5',64),50000,'UGX',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp()
+    )$sql$,
+    '23514'
 );
 
 SELECT public.test_expect_sqlstate(
