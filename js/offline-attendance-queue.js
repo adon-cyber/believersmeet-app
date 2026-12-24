@@ -627,19 +627,29 @@
             retryButton.disabled = true;
             return;
         }
-        const pending = operations.filter(item => item.localState !== 'synced').length;
+        const queued = operations.filter(item => item.localState === 'queued').length;
+        const syncingCount = operations.filter(item => item.localState === 'syncing').length;
         const attention = operations.filter(item => item.localState === 'needs_attention').length;
         const synced = operations.filter(item => item.localState === 'synced').length;
 
+        let messageText;
         if (navigator.onLine === false) {
-            message.textContent = 'You are offline. New first-time marks can be saved on this device only after local storage confirms the transaction.';
+            messageText = 'You are offline. New first-time marks can be saved locally only after the storage transaction succeeds. They are not in church records yet.';
         } else if (state.syncing) {
-            message.textContent = 'Attendance queue is syncing from this open page.';
+            messageText = 'The queue is syncing from this open page. Keep this page visible until each item has a confirmed result.';
         } else {
-            message.textContent = 'Online. Pending marks sync only while this signed-in attendance page is open and visible.';
+            messageText = 'You are online. Pending marks sync only while this signed-in attendance page is open and visible. Use Sync pending marks to retry waiting items.';
         }
 
-        const retryable = operations.some(item => item.localState === 'queued');
+        const queueSummary = [];
+        if (queued > 0) queueSummary.push(queued + ' waiting to sync');
+        if (syncingCount > 0) queueSummary.push(syncingCount + ' syncing');
+        if (attention > 0) queueSummary.push(attention + ' need review — not recorded');
+        if (synced > 0) queueSummary.push(synced + ' confirmed by the server');
+        if (queueSummary.length) messageText += ' Queue: ' + queueSummary.join(' · ') + '.';
+        message.textContent = messageText;
+
+        const retryable = queued > 0;
         retryButton.disabled = !navigator.onLine || !retryable || state.syncing;
         if (!operations.length) {
             list.innerHTML = '<div class="text-xs text-slate-500">No offline attendance marks on this device.</div>';
@@ -670,12 +680,6 @@
                     (resultMessage ? '<span class="mt-1 block text-[10px] text-amber-800">' + resultMessage + '</span>' : '') +
                 '</div><div class="flex shrink-0 gap-2">' + retryOne + discardButton + '</div></article>';
         }).join('');
-
-        if (attention > 0) {
-            message.textContent += ' ' + attention + ' item(s) need review; they are not recorded in church attendance.';
-        } else if (synced > 0 && pending === 0) {
-            message.textContent = synced + ' offline mark(s) have been confirmed by the server.';
-        }
     }
 
     async function retryOne(operationId) {
