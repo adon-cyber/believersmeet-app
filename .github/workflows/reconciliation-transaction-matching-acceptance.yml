@@ -240,7 +240,7 @@ jobs:
             \$audit_vocabulary\$;
           "
 
-      - name: Run Budget, Reconciliation, Fiscal-Year Close and Expense Requests PostgreSQL 17 runtime contract
+      - name: Run Budget, Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract, plus Expense Requests
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres
