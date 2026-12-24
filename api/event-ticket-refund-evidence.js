@@ -51,7 +51,7 @@ function requireSettlementMetadata(req) {
     if (evidenceReference.length < 1 || evidenceReference.length > 200) {
         throw evidenceError('An evidence reference between 1 and 200 characters is required.');
     }
-    if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,4})?$/.test(settlementAmount)) {
+    if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,4})?$/.test(settlementAmount)) {
         throw evidenceError('A valid settlement amount with at most four decimal places is required.');
     }
     if (!/^[A-Z]{3}$/.test(settlementCurrency)) {
