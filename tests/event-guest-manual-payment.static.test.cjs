@@ -70,4 +70,10 @@ test('venue member search is restricted to the selected event receiving church',
   assert.match(migration,/CREATE OR REPLACE FUNCTION public\.search_event_ticket_members\(p_event_id uuid,p_search text\)/);
   assert.match(migration,/SELECT e\.church_id INTO v_church_id[\s\S]*?WHERE e\.id=p_event_id/i);
   assert.match(migration,/WHERE p\.church_id=v_church_id[\s\S]*?p\.status='active'[\s\S]*?COALESCE\(p\.is_blocked,FALSE\) IS FALSE/i);
+  const venueStart=migration.indexOf('CREATE OR REPLACE FUNCTION public.create_event_ticket_venue_order(');
+  const venueEnd=migration.indexOf('REVOKE ALL ON FUNCTION public.create_event_ticket_venue_order',venueStart);
+  const venueOrder=migration.slice(venueStart,venueEnd);
+  assert.match(venueOrder,/SELECT p\.id,p\.church_id,p\.full_name,p\.email INTO v_member/);
+  assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
+  assert.match(venueOrder,/The selected member must belong to the event receiving church/);
 });
