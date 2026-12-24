@@ -55,7 +55,8 @@ INSERT INTO auth.users(id) VALUES
 ('10000000-0000-4000-8000-000000000005'),
 ('10000000-0000-4000-8000-000000000006'),
 ('10000000-0000-4000-8000-000000000007'),
-('10000000-0000-4000-8000-000000000008');
+('10000000-0000-4000-8000-000000000008'),
+('10000000-0000-4000-8000-000000000009');
 
 INSERT INTO public.churches(id) VALUES
 ('20000000-0000-4000-8000-000000000001'),
@@ -69,7 +70,8 @@ INSERT INTO public.profiles(id,church_id,status,is_blocked) VALUES
 ('10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','active',FALSE),
 ('10000000-0000-4000-8000-000000000006','20000000-0000-4000-8000-000000000001','active',FALSE),
 ('10000000-0000-4000-8000-000000000007','20000000-0000-4000-8000-000000000001','inactive',FALSE),
-('10000000-0000-4000-8000-000000000008','20000000-0000-4000-8000-000000000001','active',TRUE);
+('10000000-0000-4000-8000-000000000008','20000000-0000-4000-8000-000000000001','active',TRUE),
+('10000000-0000-4000-8000-000000000009','20000000-0000-4000-8000-000000000001','active',FALSE);
 
 INSERT INTO public.events(id,church_id) VALUES
 ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),
@@ -804,6 +806,16 @@ SELECT public.test_expect_sqlstate(
     '42501'
 );
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
+SELECT public.test_expect_sqlstate(
+    'active same-church user without evidence permission cannot record evidence',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','no-record-permission',
+        NULL,pg_catalog.repeat('9',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',TRUE);
 SELECT public.test_expect_sqlstate(
     'inactive profile with a mapped evidence permission is rejected',
@@ -908,6 +920,16 @@ SELECT public.test_expect_sqlstate(
     pg_catalog.format(
         'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
         :'settlement_evidence_id','Recorder attempting to verify the same evidence.'
+    ),
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
+SELECT public.test_expect_sqlstate(
+    'active same-church user without verification permission cannot verify evidence',
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','No verification permission assigned.'
     ),
     '42501'
 );
