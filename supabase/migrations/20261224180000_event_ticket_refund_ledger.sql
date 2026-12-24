@@ -1443,10 +1443,6 @@ BEGIN
         RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    PERFORM pg_catalog.pg_advisory_xact_lock(
-        pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
-    );
-
     -- Keep the shared payment lock order: transaction, order, request, evidence.
     SELECT t.id, t.church_id, t.user_id, t.merchant_reference,
            t.amount, pg_catalog.upper(COALESCE(t.currency,'')) AS currency_code,
@@ -1483,6 +1479,13 @@ BEGIN
        OR v_order.ticket_status IS DISTINCT FROM 'ISSUED' THEN
         RAISE EXCEPTION 'Original completed Pesapal payment and issued ticket linkage is no longer valid.' USING ERRCODE = '55000';
     END IF;
+
+    -- Payment lock order first (transaction, order), then church serialization,
+    -- followed by the refund request/evidence rows. This avoids an advisory-lock
+    -- holder waiting on a payment row held by a callback waiting on this lock.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
+    );
 
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
            r.requested_by_user_id, r.request_status, r.requested_amount,
@@ -1590,10 +1593,6 @@ BEGIN
         RAISE EXCEPTION 'Settlement evidence was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    PERFORM pg_catalog.pg_advisory_xact_lock(
-        pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
-    );
-
     SELECT t.id, t.status, t.payment_type, pg_catalog.lower(COALESCE(t.payment_method,'')) AS payment_method
       INTO v_transaction
       FROM public.transactions t
@@ -1621,6 +1620,12 @@ BEGIN
        OR v_order.ticket_status IS DISTINCT FROM 'ISSUED' THEN
         RAISE EXCEPTION 'Original payment and issued-ticket state changed before evidence verification.' USING ERRCODE = '55000';
     END IF;
+
+    -- Match the payment callback lock order before taking the church-scoped
+    -- authorization serialization lock, then lock the request and evidence.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(v_scope.church_id::TEXT, 0)
+    );
 
     SELECT r.id, r.church_id, r.requested_by_user_id, r.request_status,
            d.actor_user_id AS approver_user_id
