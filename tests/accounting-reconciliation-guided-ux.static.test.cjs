@@ -81,6 +81,14 @@ test('native currency continues from the selected reconciliation account into st
     assert.match(reconciliation, /formatStatementMoney/);
 });
 
+test('native-currency opening and closing balances accept ISO decimal precision before server validation', () => {
+    assert.match(reconciliation, /id="rc-opening-balance" type="number" step="any"/);
+    assert.match(reconciliation, /id="rc-closing-balance" type="number" step="any"/);
+    assert.match(reconciliation, /parseAmount\(\$\('rc-opening-balance'\)\.value, 'Opening balance', currency\)/);
+    assert.match(reconciliation, /parseAmount\(\$\('rc-closing-balance'\)\.value, 'Closing balance', currency\)/);
+    assert.doesNotMatch(reconciliation, /id="rc-(opening|closing)-balance" type="number" step="1"/);
+});
+
 test('preparer, independent approver and finalizer RPC transitions remain unchanged', () => {
     for (const rpc of [
         'accounting_create_reconciliation_v2',
