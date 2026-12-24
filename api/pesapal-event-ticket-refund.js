@@ -170,7 +170,7 @@ export default async function handler(req, res) {
             12000
         );
         const token = tokenResponse.payload?.token;
-        if (!tokenResponse.response.ok || String(tokenResponse.payload?.status) !== '200' || !token) {
+        if (!tokenResponse.response.ok || !token) {
             return res.status(503).json({ success: false, error: 'Pesapal authentication failed. No refund request was submitted.' });
         }
 
