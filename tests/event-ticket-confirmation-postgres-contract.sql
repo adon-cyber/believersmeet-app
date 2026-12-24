@@ -179,6 +179,34 @@ END;
 $service_role_acceptance$;
 RESET ROLE;
 
+DO $refund_detail_eligibility$
+DECLARE
+    v_details jsonb;
+BEGIN
+    UPDATE public.transactions
+       SET status='PENDING'
+     WHERE id='61000000-0000-4000-8000-000000000001';
+    v_details := public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
+    IF v_details IS NOT NULL THEN
+        RAISE EXCEPTION 'Private refund details were returned for a non-completed payment.';
+    END IF;
+    UPDATE public.transactions
+       SET status='COMPLETED'
+     WHERE id='61000000-0000-4000-8000-000000000001';
+
+    UPDATE public.event_ticket_orders
+       SET payment_status='PENDING'
+     WHERE transaction_id='61000000-0000-4000-8000-000000000001';
+    v_details := public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
+    IF v_details IS NOT NULL THEN
+        RAISE EXCEPTION 'Private refund details were returned for a non-completed ticket order.';
+    END IF;
+    UPDATE public.event_ticket_orders
+       SET payment_status='COMPLETED'
+     WHERE transaction_id='61000000-0000-4000-8000-000000000001';
+END;
+$refund_detail_eligibility$;
+
 -- Reject any payment that is not a completed Pesapal event ticket with matching order evidence.
 DO $invalid_payment_rejections$
 BEGIN
