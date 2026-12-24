@@ -101,7 +101,7 @@ test('finalization contract requires separate accounting, attendee and capacity 
 });
 
 test('evidence-actor eligibility gap remains explicit until the trusted writer is integrated', () => {
-    assert.match(finalizationContract, /the recorder's identity is taken from auth\.uid/i);
+    assert.match(finalizationContract, /derives the recorder from `auth\.uid\(\)`/i);
     assert.match(finalizationContract, /evidence\.record/i);
     assert.match(finalizationContract, /evidence\.verify/i);
     assert.match(finalizationContract, /digest must be recomputed by the trusted upload\/evidence service/i);
