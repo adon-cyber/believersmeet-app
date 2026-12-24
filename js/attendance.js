@@ -149,6 +149,17 @@
         byId('attendance-issue-code-button')?.addEventListener('click', issueCheckinCode);
         byId('attendance-qr-copy-button')?.addEventListener('click', copyCheckinLink);
         byId('attendance-history-refresh')?.addEventListener('click', loadMyHistory);
+        byId('attendance-offline-enable-button')?.addEventListener('click', enableOfflineAttendanceMode);
+    }
+
+    function enableOfflineAttendanceMode() {
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('bm-offline-attendance-queue', '1');
+            window.location.assign(url.toString());
+        } catch (_) {
+            showPageFeedback('Offline mode could not be enabled on this page. Check the browser address and try again.', 'error');
+        }
     }
 
     async function initializeManagerWorkspace() {
@@ -171,6 +182,8 @@
         if (!canCreateChurchService && !canManageGroups) return;
 
         byId('attendance-manager-workspace')?.classList.remove('hidden');
+        const offlineQueueEnabled = window.BMOfflineAttendanceQueue?.isEnabled?.() === true;
+        byId('attendance-offline-opt-in')?.classList.toggle('hidden', offlineQueueEnabled);
         if (window.BMOfflineAttendanceQueue) {
             await window.BMOfflineAttendanceQueue.initialize({
                 client,
