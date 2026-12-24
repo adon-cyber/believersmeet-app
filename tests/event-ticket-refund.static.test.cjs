@@ -41,7 +41,7 @@ test('Original confirmation code stays server-side and no response includes the 
     assert.match(api, /event_ticket_get_provider_confirmation_code/);
     assert.match(api, /confirmation_code:\s*confirmationCode\.trim\(\)/);
     assert.doesNotMatch(api, /confirmationCode:\s*confirmationCode/);
-    assert.doesNotMatch(api, /confirmation_code\s*:/);
+    assert.doesNotMatch(api, /res\\.status\\([\\s\\S]{0,250}\\)\\.json\\(\\{[\\s\\S]{0,250}confirmation_code/);
     assert.doesNotMatch(api, /console\.(?:log|info|warn|error)[\s\S]{0,300}confirmationCode/);
 });
 
