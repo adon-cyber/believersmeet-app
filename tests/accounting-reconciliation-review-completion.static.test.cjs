@@ -7,6 +7,7 @@ const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const migration = read('supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql');
+const periodAuditMigration = read('supabase/migrations/20261224124500_allow_period_close_audit_actions.sql');
 const runtime = read('supabase/tests/accounting_reconciliation_v2_behavior.sql');
 
 const between = (source, startText, endText) => {
@@ -89,6 +90,18 @@ test('period reopen requires a separate authorized actor and is audited', () => 
     assert.match(reopen, /v_closed_by = v_actor/);
     assert.match(reopen, /later_period\.status IN \('closed','locked'\)/);
     assert.match(reopen, /accounting_period_reopened/);
+});
+
+test('period close/reopen audit migration extends the action allowlist without removing prior actions', () => {
+    assert.match(periodAuditMigration, /accounting_period_closed/);
+    assert.match(periodAuditMigration, /accounting_period_reopened/);
+    assert.match(periodAuditMigration, /reconciliation_completed/);
+    assert.match(periodAuditMigration, /reconciliation_match_removed/);
+    assert.match(periodAuditMigration, /journal_created/);
+    assert.match(periodAuditMigration, /payment_event_recorded/);
+    assert.match(periodAuditMigration, /accounting_period/);
+    assert.match(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
+    assert.doesNotMatch(periodAuditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
 });
 
 test('runtime contract covers return, correction, resubmission, independent completion and immutable completed matches', () => {
