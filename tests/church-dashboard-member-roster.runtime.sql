@@ -78,13 +78,14 @@ BEGIN
     INTO v_ids, v_count
     FROM public.get_church_members_for_admin() AS r;
 
-    IF v_count <> 2 THEN
-        RAISE EXCEPTION 'Expected exactly 2 visible roster profiles, got %.', v_count;
+    IF v_count <> 3 THEN
+        RAISE EXCEPTION 'Expected exactly 3 visible active profiles, got % with IDs %.', v_count, v_ids;
     END IF;
 
     IF v_ids IS DISTINCT FROM ARRAY[
         '20000000-0000-4000-8000-000000000001'::uuid,
-        '20000000-0000-4000-8000-000000000002'::uuid
+        '20000000-0000-4000-8000-000000000002'::uuid,
+        '20000000-0000-4000-8000-000000000009'::uuid
     ] THEN
         RAISE EXCEPTION 'Roster leaked or omitted profiles: %.', v_ids;
     END IF;
