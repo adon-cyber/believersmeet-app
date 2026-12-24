@@ -533,7 +533,8 @@ BEGIN
         transaction.merchant_reference AS transaction_reference,
         transaction.amount AS transaction_amount,
         pg_catalog.upper(COALESCE(transaction.currency,'')) AS transaction_currency,
-        event_row.church_id AS event_church_id
+        event_row.church_id AS event_church_id,
+        event_row.event_date
     INTO v_order
     FROM public.event_ticket_orders AS ticket_order
     JOIN public.transactions AS transaction
@@ -554,7 +555,758 @@ BEGIN
        OR v_order.payment_method IS DISTINCT FROM 'pesapal'
        OR v_order.merchant_reference IS DISTINCT FROM v_order.transaction_reference
        OR v_order.amount IS DISTINCT FROM v_order.transaction_amount
-       OR v_order.currency_code IS DISTINCT FROM v_order.transaction_currency THEN
+       OR v_order.currency_code IS DISTINCT FROM v_order.transaction_currency
+       OR v_order.event_date <= pg_catalog.clock_timestamp()
+       OR NOT EXISTS (
+            SELECT 1
+              FROM public.profiles AS buyer_profile
+             WHERE buyer_profile.id=v_actor
+               AND buyer_profile.church_id=v_order.church_id
+               AND buyer_profile.status='active'
+               AND buyer_profile.is_blocked IS FALSE
+       )
+       OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}
+        RAISE EXCEPTION 'Only your own unused completed Pesapal member ticket at an upcoming event can be submitted for refund.'
+            USING ERRCODE='42501';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM private.event_checkins AS checkin
+         WHERE checkin.event_ticket_order_id=v_order.order_id
+    ) THEN
+        RAISE EXCEPTION 'A ticket that has already been checked in is not eligible for a refund request.'
+            USING ERRCODE='55000';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM private.event_ticket_provider_confirmations AS confirmation
+         WHERE confirmation.transaction_id=v_order.tx_id
+           AND confirmation.order_id=v_order.order_id
+           AND confirmation.merchant_reference=v_order.merchant_reference
+    ) THEN
+        RAISE EXCEPTION 'The Pesapal confirmation reference is not available for this payment. Contact Finance for provider verification.'
+            USING ERRCODE='55000';
+    END IF;
+
+    INSERT INTO private.event_ticket_refund_requests(
+        church_id,event_id,order_id,transaction_id,buyer_user_id,requested_by,
+        request_reason,refund_amount,currency_code,currency_minor_unit_exponent,status
+    )
+    VALUES(
+        v_order.church_id,v_order.event_id,v_order.order_id,v_order.tx_id,
+        v_actor,v_actor,v_reason,v_order.amount,v_order.currency_code,
+        v_order.currency_minor_unit_exponent,'requested'
+    )
+    RETURNING id INTO v_request_id;
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,actor_user_id,action,reason,metadata
+    )
+    VALUES(
+        v_request_id,v_order.church_id,v_actor,'request_created',v_reason,
+        pg_catalog.jsonb_build_object(
+            'order_id',v_order.order_id,
+            'transaction_id',v_order.tx_id,
+            'refund_amount',v_order.amount,
+            'currency_code',v_order.currency_code,
+            'refund_policy','full_refund_only_v1'
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request_id,
+        'status','requested',
+        'amount',v_order.amount,
+        'currency_code',v_order.currency_code
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.request_event_ticket_refund(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.request_event_ticket_refund(uuid,text) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.request_event_ticket_refund(uuid,text) TO authenticated;
+
+CREATE FUNCTION public.review_event_ticket_refund(
+    p_refund_request_id uuid,
+    p_decision text,
+    p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_request record;
+    v_decision text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_decision,'')));
+    v_reason text := pg_catalog.btrim(COALESCE(p_reason,''));
+    v_next_status text;
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE='42501';
+    END IF;
+
+    IF v_decision NOT IN ('approve','reject')
+       OR pg_catalog.length(v_reason) NOT BETWEEN 5 AND 1000 THEN
+        RAISE EXCEPTION 'Choose approve or reject and provide a reason of at least 5 characters.' USING ERRCODE='22023';
+    END IF;
+
+    SELECT *
+      INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.approve');
+
+    IF v_actor=v_request.requested_by THEN
+        RAISE EXCEPTION 'The refund requester cannot approve or reject their own request.' USING ERRCODE='42501';
+    END IF;
+
+    IF v_request.status IS DISTINCT FROM 'requested' THEN
+        RAISE EXCEPTION 'Only a newly requested refund can be approved or rejected.' USING ERRCODE='55000';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.events AS event_row
+         WHERE event_row.id=v_request.event_id
+           AND event_row.event_date > pg_catalog.clock_timestamp()
+    ) THEN
+        RAISE EXCEPTION 'Refund approval is available only before the event starts.' USING ERRCODE='55000';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.event_ticket_orders AS ticket_order
+          JOIN public.transactions AS transaction
+            ON transaction.id=ticket_order.transaction_id
+         WHERE ticket_order.id=v_request.order_id
+           AND ticket_order.payment_status='COMPLETED'
+           AND ticket_order.ticket_status='ISSUED'
+           AND transaction.status='COMPLETED'
+           AND transaction.payment_type='event_ticket'
+           AND pg_catalog.lower(COALESCE(transaction.payment_method,''))='pesapal'
+    ) THEN
+        RAISE EXCEPTION 'The original paid ticket is no longer eligible for a refund submission.' USING ERRCODE='55000';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM private.event_checkins AS checkin
+         WHERE checkin.event_ticket_order_id=v_request.order_id
+    ) THEN
+        RAISE EXCEPTION 'The ticket was checked in after the request; Finance must review it before approval.' USING ERRCODE='55000';
+    END IF;
+
+    v_next_status := CASE WHEN v_decision='approve' THEN 'approved' ELSE 'rejected' END;
+
+    UPDATE private.event_ticket_refund_requests
+       SET status=v_next_status,
+           reviewed_by=v_actor,
+           reviewed_at=pg_catalog.clock_timestamp(),
+           review_reason=v_reason,
+           updated_at=pg_catalog.clock_timestamp()
+     WHERE id=p_refund_request_id;
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,actor_user_id,action,reason
+    )
+    VALUES(
+        p_refund_request_id,v_request.church_id,v_actor,
+        CASE WHEN v_decision='approve' THEN 'approved' ELSE 'rejected' END,
+        v_reason
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',p_refund_request_id,
+        'status',v_next_status
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.review_event_ticket_refund(uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.review_event_ticket_refund(uuid,text,text) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.review_event_ticket_refund(uuid,text,text) TO authenticated;
+
+CREATE FUNCTION public.get_event_ticket_refund_submission_context(p_refund_request_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_request record;
+    v_actor_name text;
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE='42501';
+    END IF;
+
+    SELECT *
+      INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.submit');
+
+    IF v_request.status IS DISTINCT FROM 'approved'
+       OR v_actor IN (v_request.requested_by,v_request.reviewed_by) THEN
+        RAISE EXCEPTION 'A different authorized Finance operator must submit an approved refund.' USING ERRCODE='42501';
+    END IF;
+
+    SELECT pg_catalog.left(pg_catalog.btrim(COALESCE(profile.full_name,'')),80)
+      INTO v_actor_name
+      FROM public.profiles AS profile
+     WHERE profile.id=v_actor
+       AND profile.church_id=v_request.church_id
+       AND profile.status='active'
+       AND profile.is_blocked IS FALSE;
+
+    IF v_actor_name IS NULL OR v_actor_name='' THEN
+        RAISE EXCEPTION 'The authorized Finance operator profile is unavailable.' USING ERRCODE='42501';
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request.id,
+        'church_id',v_request.church_id,
+        'transaction_id',v_request.transaction_id,
+        'amount',v_request.refund_amount,
+        'currency_code',v_request.currency_code,
+        'currency_minor_unit_exponent',v_request.currency_minor_unit_exponent,
+        'request_reason',v_request.request_reason,
+        'username',v_actor_name
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.get_event_ticket_refund_submission_context(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_event_ticket_refund_submission_context(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_refund_submission_context(uuid) TO authenticated;
+
+CREATE FUNCTION public.claim_event_ticket_refund_provider_submission(p_refund_request_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_request record;
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE='42501';
+    END IF;
+
+    SELECT *
+      INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.submit');
+
+    IF v_request.status IS DISTINCT FROM 'approved'
+       OR v_actor IN (v_request.requested_by,v_request.reviewed_by) THEN
+        RAISE EXCEPTION 'Only a different authorized Finance operator can submit an approved refund.' USING ERRCODE='42501';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.event_ticket_orders AS ticket_order
+          JOIN public.transactions AS transaction
+            ON transaction.id=ticket_order.transaction_id
+         WHERE ticket_order.id=v_request.order_id
+           AND ticket_order.transaction_id=v_request.transaction_id
+           AND ticket_order.church_id=v_request.church_id
+           AND ticket_order.buyer_user_id=v_request.buyer_user_id
+           AND ticket_order.amount=v_request.refund_amount
+           AND ticket_order.currency_code=v_request.currency_code
+           AND ticket_order.payment_status='COMPLETED'
+           AND ticket_order.ticket_status='ISSUED'
+           AND transaction.id=v_request.transaction_id
+           AND transaction.church_id=v_request.church_id
+           AND transaction.user_id=v_request.buyer_user_id
+           AND transaction.amount=v_request.refund_amount
+           AND pg_catalog.upper(COALESCE(transaction.currency,''))=v_request.currency_code
+           AND transaction.status='COMPLETED'
+           AND transaction.payment_type='event_ticket'
+           AND pg_catalog.lower(COALESCE(transaction.payment_method,''))='pesapal'
+           AND transaction.merchant_reference=ticket_order.merchant_reference
+           AND EXISTS (
+                SELECT 1 FROM public.events AS event_row
+                 WHERE event_row.id=ticket_order.event_id
+                   AND event_row.event_date > pg_catalog.clock_timestamp()
+           )
+    ) THEN
+        RAISE EXCEPTION 'The original completed Pesapal payment or issued ticket changed; refund submission is blocked.'
+            USING ERRCODE='55000';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM private.event_checkins AS checkin
+         WHERE checkin.event_ticket_order_id=v_request.order_id
+    ) THEN
+        RAISE EXCEPTION 'A checked-in ticket cannot be submitted for refund.' USING ERRCODE='55000';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM private.event_ticket_provider_confirmations AS confirmation
+         WHERE confirmation.transaction_id=v_request.transaction_id
+           AND confirmation.order_id=v_request.order_id
+    ) THEN
+        RAISE EXCEPTION 'The private Pesapal confirmation reference is unavailable; do not submit a refund.' USING ERRCODE='55000';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM private.event_ticket_refund_provider_events AS provider_event
+         WHERE provider_event.transaction_id=v_request.transaction_id
+           AND provider_event.event_type='submission_started'
+    ) THEN
+        RAISE EXCEPTION 'A provider refund request has already been attempted for this payment. Reconcile it manually; do not resubmit.' USING ERRCODE='55000';
+    END IF;
+
+    UPDATE private.event_ticket_refund_requests
+       SET status='provider_submitting',
+           submitted_by=v_actor,
+           submission_started_at=pg_catalog.clock_timestamp(),
+           updated_at=pg_catalog.clock_timestamp()
+     WHERE id=p_refund_request_id;
+
+    INSERT INTO private.event_ticket_refund_provider_events(
+        refund_request_id,transaction_id,actor_user_id,event_type
+    )
+    VALUES(p_refund_request_id,v_request.transaction_id,v_actor,'submission_started');
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,actor_user_id,action
+    )
+    VALUES(p_refund_request_id,v_request.church_id,v_actor,'provider_submission_started');
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request.id,
+        'church_id',v_request.church_id,
+        'transaction_id',v_request.transaction_id,
+        'amount',v_request.refund_amount,
+        'currency_code',v_request.currency_code,
+        'currency_minor_unit_exponent',v_request.currency_minor_unit_exponent,
+        'request_reason',v_request.request_reason
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.claim_event_ticket_refund_provider_submission(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.claim_event_ticket_refund_provider_submission(uuid) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.claim_event_ticket_refund_provider_submission(uuid) TO authenticated;
+
+CREATE FUNCTION public.record_event_ticket_refund_provider_result(
+    p_refund_request_id uuid,
+    p_provider_status text,
+    p_provider_message text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_role text := COALESCE(auth.role(),pg_catalog.current_setting('request.jwt.claim.role',TRUE),'');
+    v_request record;
+    v_status text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_provider_status,'')));
+    v_message text := pg_catalog.left(pg_catalog.btrim(COALESCE(p_provider_message,'')),500);
+    v_action text;
+BEGIN
+    IF v_role IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'Only the trusted server refund integration may record Pesapal responses.' USING ERRCODE='42501';
+    END IF;
+
+    IF p_refund_request_id IS NULL OR v_status NOT IN ('accepted','rejected','unknown') THEN
+        RAISE EXCEPTION 'A valid refund request and provider result are required.' USING ERRCODE='22023';
+    END IF;
+
+    SELECT * INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND OR v_request.status IS DISTINCT FROM 'provider_submitting' THEN
+        RAISE EXCEPTION 'The refund request is not awaiting its first provider response.' USING ERRCODE='55000';
+    END IF;
+
+    UPDATE private.event_ticket_refund_requests
+       SET status=CASE v_status
+            WHEN 'accepted' THEN 'provider_accepted'
+            WHEN 'rejected' THEN 'provider_rejected'
+            ELSE 'provider_outcome_unknown'
+       END,
+       provider_status=v_status,
+       provider_message=NULLIF(v_message,''),
+       provider_response_at=pg_catalog.clock_timestamp(),
+       updated_at=pg_catalog.clock_timestamp()
+     WHERE id=p_refund_request_id;
+
+    v_action := CASE v_status
+        WHEN 'accepted' THEN 'provider_request_accepted'
+        WHEN 'rejected' THEN 'provider_request_rejected'
+        ELSE 'provider_outcome_unknown'
+    END;
+
+    INSERT INTO private.event_ticket_refund_provider_events(
+        refund_request_id,transaction_id,event_type,provider_status,provider_message
+    )
+    VALUES(
+        v_request.id,v_request.transaction_id,v_action,v_status,NULLIF(v_message,'')
+    );
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,action,reason
+    )
+    VALUES(
+        v_request.id,v_request.church_id,v_action,NULLIF(v_message,'')
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request.id,
+        'status',CASE v_status
+            WHEN 'accepted' THEN 'provider_accepted'
+            WHEN 'rejected' THEN 'provider_rejected'
+            ELSE 'provider_outcome_unknown'
+        END
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.record_event_ticket_refund_provider_result(uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.record_event_ticket_refund_provider_result(uuid,text,text)
+    FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.record_event_ticket_refund_provider_result(uuid,text,text)
+    TO service_role;
+
+CREATE FUNCTION public.confirm_event_ticket_refund_settlement(
+    p_refund_request_id uuid,
+    p_settlement_reference text,
+    p_settled_at timestamptz,
+    p_evidence_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_request record;
+    v_order record;
+    v_ticket_used boolean;
+    v_reference text := pg_catalog.btrim(COALESCE(p_settlement_reference,''));
+    v_note text := pg_catalog.btrim(COALESCE(p_evidence_note,''));
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE='42501';
+    END IF;
+
+    IF pg_catalog.length(v_reference) NOT BETWEEN 4 AND 200
+       OR p_settled_at IS NULL
+       OR pg_catalog.length(v_note) NOT BETWEEN 10 AND 1000 THEN
+        RAISE EXCEPTION 'A settlement reference, date and evidence note are required.' USING ERRCODE='22023';
+    END IF;
+
+    SELECT * INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.confirm');
+
+    IF v_request.status NOT IN ('provider_accepted','provider_outcome_unknown')
+       OR v_actor IN (v_request.requested_by,v_request.reviewed_by,v_request.submitted_by) THEN
+        RAISE EXCEPTION 'Only a different Finance operator may confirm a provider refund that has settlement evidence.' USING ERRCODE='42501';
+    END IF;
+
+    SELECT ticket_order.id,ticket_order.church_id,ticket_order.event_id,
+           ticket_order.payment_status,ticket_order.ticket_status,
+           transaction.id AS transaction_id,transaction.status AS transaction_status,
+           transaction.merchant_reference
+      INTO v_order
+      FROM public.event_ticket_orders AS ticket_order
+      JOIN public.transactions AS transaction
+        ON transaction.id=ticket_order.transaction_id
+     WHERE ticket_order.id=v_request.order_id
+       AND ticket_order.transaction_id=v_request.transaction_id
+     FOR UPDATE OF ticket_order,transaction;
+
+    IF NOT FOUND
+       OR v_order.church_id IS DISTINCT FROM v_request.church_id
+       OR v_order.payment_status IS DISTINCT FROM 'COMPLETED'
+       OR v_order.ticket_status IS DISTINCT FROM 'ISSUED'
+       OR v_order.transaction_status IS DISTINCT FROM 'COMPLETED' THEN
+        RAISE EXCEPTION 'The original paid ticket has changed state; settlement must be reconciled manually.' USING ERRCODE='55000';
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM private.event_checkins AS checkin
+         WHERE checkin.event_ticket_order_id=v_request.order_id
+    ) INTO v_ticket_used;
+
+    INSERT INTO private.event_ticket_refund_settlements(
+        refund_request_id,church_id,transaction_id,settled_by,
+        amount,currency_code,settled_at,settlement_reference,evidence_note
+    )
+    VALUES(
+        v_request.id,v_request.church_id,v_request.transaction_id,v_actor,
+        v_request.refund_amount,v_request.currency_code,p_settled_at,v_reference,v_note
+    );
+
+    UPDATE private.event_ticket_refund_requests
+       SET status='confirmed',
+           confirmed_by=v_actor,
+           confirmed_at=pg_catalog.clock_timestamp(),
+           ticket_used_before_refund=v_ticket_used,
+           updated_at=pg_catalog.clock_timestamp()
+     WHERE id=v_request.id;
+
+    -- Preserve the original transaction as the immutable record of the amount paid.
+    -- Only the ticket-order projection changes after independent settlement evidence.
+    UPDATE public.event_ticket_orders
+       SET payment_status='REFUNDED',
+           ticket_status='REVOKED',
+           ticket_revoked_at=COALESCE(ticket_revoked_at,pg_catalog.clock_timestamp()),
+           fulfillment_error=CASE WHEN v_ticket_used
+               THEN 'Refund confirmed after ticket check-in; attendance and accounting require Finance review.'
+               ELSE NULL END
+     WHERE id=v_request.order_id;
+
+    -- Keep the registration row as admission history. The refunded order state
+    -- prevents future check-in, and the attendee projection is marked revoked.
+    UPDATE public.event_attendees
+       SET status='revoked',
+           updated_at=pg_catalog.clock_timestamp()
+     WHERE event_ticket_order_id=v_request.order_id;
+
+    -- Record a separate Accounting review source event; do not rewrite or reverse
+    -- the original completed payment transaction automatically.
+    INSERT INTO public.accounting_source_events(
+        church_id,source_type,source_transaction_id,event_type,source_event_at,
+        status,source_reference,source_amount,source_currency,functional_currency,
+        exchange_rate,functional_amount,source_currency_minor_unit_exponent,error_message
+    )
+    SELECT
+        v_request.church_id,'pesapal_transaction',v_request.transaction_id,
+        'ticket_refund_confirmed',p_settled_at,'requires_review',
+        pg_catalog.left(v_order.merchant_reference || ':REFUND',200),
+        v_request.refund_amount,v_request.currency_code,NULL,NULL,NULL,
+        v_request.currency_minor_unit_exponent,
+        CASE WHEN v_ticket_used
+             THEN 'Refund settlement confirmed after ticket check-in; verify admission and prepare the appropriate reversing journal.'
+             ELSE 'Pesapal refund settlement confirmed; create/review the related accounting reversal separately.' END
+    ON CONFLICT(church_id,source_type,source_transaction_id,event_type) DO NOTHING;
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,actor_user_id,action,reason,metadata
+    )
+    VALUES(
+        v_request.id,v_request.church_id,v_actor,'settlement_confirmed',v_note,
+        pg_catalog.jsonb_build_object(
+            'settlement_reference',v_reference,
+            'settled_at',p_settled_at,
+            'ticket_used_before_refund',v_ticket_used,
+            'accounting_status','requires_review'
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request.id,
+        'status','confirmed',
+        'ticket_status','REVOKED',
+        'ticket_used_before_refund',v_ticket_used,
+        'accounting_status','requires_review'
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)
+    FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)
+    TO authenticated;
+
+CREATE FUNCTION public.list_my_event_ticket_refunds()
+RETURNS TABLE(
+    refund_request_id uuid,
+    order_id uuid,
+    event_id uuid,
+    request_reason text,
+    refund_amount numeric,
+    currency_code text,
+    status text,
+    requested_at timestamptz,
+    confirmed_at timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT refund.id,refund.order_id,refund.event_id,refund.request_reason,
+           refund.refund_amount,refund.currency_code,refund.status,
+           refund.created_at,refund.confirmed_at
+      FROM private.event_ticket_refund_requests AS refund
+     WHERE refund.requested_by=auth.uid()
+     ORDER BY refund.created_at DESC,refund.id DESC
+     LIMIT 100;
+$function$;
+
+ALTER FUNCTION public.list_my_event_ticket_refunds() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.list_my_event_ticket_refunds() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.list_my_event_ticket_refunds() TO authenticated;
+
+CREATE FUNCTION public.list_event_ticket_refunds(p_event_id uuid,p_status text DEFAULT NULL)
+RETURNS TABLE(
+    refund_request_id uuid,
+    order_id uuid,
+    event_id uuid,
+    buyer_user_id uuid,
+    buyer_name text,
+    request_reason text,
+    refund_amount numeric,
+    currency_code text,
+    status text,
+    requested_at timestamptz,
+    reviewed_at timestamptz,
+    provider_response_at timestamptz,
+    confirmed_at timestamptz,
+    ticket_used_before_refund boolean
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_church_id uuid;
+BEGIN
+    IF auth.uid() IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and an event are required.' USING ERRCODE='42501';
+    END IF;
+
+    SELECT event_row.church_id INTO v_church_id
+      FROM public.events AS event_row
+     WHERE event_row.id=p_event_id;
+
+    IF v_church_id IS NULL THEN
+        RAISE EXCEPTION 'Event not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_church_id,'events.refunds.read');
+
+    RETURN QUERY
+    SELECT refund.id,refund.order_id,refund.event_id,refund.buyer_user_id,
+           COALESCE(NULLIF(profile.full_name,''),'Member'),
+           refund.request_reason,refund.refund_amount,refund.currency_code,
+           refund.status,refund.created_at,refund.reviewed_at,
+           refund.provider_response_at,refund.confirmed_at,refund.ticket_used_before_refund
+      FROM private.event_ticket_refund_requests AS refund
+      JOIN public.profiles AS profile ON profile.id=refund.buyer_user_id
+     WHERE refund.event_id=p_event_id
+       AND (p_status IS NULL OR refund.status=p_status)
+     ORDER BY refund.created_at DESC,refund.id DESC
+     LIMIT 200;
+END;
+$function$;
+
+ALTER FUNCTION public.list_event_ticket_refunds(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.list_event_ticket_refunds(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.list_event_ticket_refunds(uuid,text) TO authenticated;
+
+-- Extend the event-ticket Accounting vocabulary so a confirmed refund produces
+-- a reviewable source event without changing the original payment transaction.
+ALTER TABLE public.accounting_source_events
+    DROP CONSTRAINT IF EXISTS accounting_source_events_event_ticket_chk;
+ALTER TABLE public.accounting_source_events
+    ADD CONSTRAINT accounting_source_events_event_ticket_chk
+    CHECK (event_type IN (
+        'payment_completed',
+        'payment_reversed',
+        'ticket_payment_completed',
+        'ticket_payment_reversed',
+        'ticket_revenue_recognized',
+        'ticket_refund_confirmed'
+    ));
+
+ALTER TABLE public.accounting_source_events
+    DROP CONSTRAINT IF EXISTS accounting_source_events_source_currency_chk;
+ALTER TABLE public.accounting_source_events
+    ADD CONSTRAINT accounting_source_events_source_currency_chk
+    CHECK (
+        (
+            event_type IN (
+                'ticket_payment_completed',
+                'ticket_payment_reversed',
+                'ticket_revenue_recognized',
+                'ticket_refund_confirmed'
+            )
+            AND source_currency ~ '^[A-Z]{3}$'
+        )
+        OR
+        (
+            event_type IN ('payment_completed','payment_reversed')
+            AND source_currency IN ('UGX','USD')
+        )
+    );
+
+DO $postflight$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema='private'
+           AND table_name='event_ticket_refund_requests'
+           AND column_name='status'
+    ) THEN
+        RAISE EXCEPTION 'Refund V1 private request table postflight failed.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_trigger
+         WHERE tgrelid='private.event_checkins'::regclass
+           AND tgname='event_ticket_checkins_refund_guard_trg'
+           AND NOT tgisinternal
+    ) THEN
+        RAISE EXCEPTION 'Refund V1 check-in guard is missing.';
+    END IF;
+
+    IF pg_catalog.has_table_privilege('anon','private.event_ticket_refund_requests','SELECT')
+       OR pg_catalog.has_table_privilege('authenticated','private.event_ticket_refund_requests','SELECT')
+       OR pg_catalog.has_table_privilege('service_role','private.event_ticket_refund_requests','SELECT')
+       OR pg_catalog.has_table_privilege('anon','private.event_ticket_refund_audit','SELECT')
+       OR pg_catalog.has_table_privilege('authenticated','private.event_ticket_refund_audit','SELECT')
+       OR pg_catalog.has_table_privilege('service_role','private.event_ticket_refund_audit','SELECT') THEN
+        RAISE EXCEPTION 'Direct API-role table reads are not allowed for private refund records.';
+    END IF;
+END;
+$postflight$;
+
+COMMIT;
+ THEN
         RAISE EXCEPTION 'Only your own completed Pesapal member ticket can be submitted for refund.'
             USING ERRCODE='42501';
     END IF;
