@@ -22,3 +22,85 @@ jobs:
           node-version: 24
       - name: Run Church Dashboard access tests
         run: node --test tests/church-dashboard-role-access.static.test.cjs
+
+  roster-rpc-postgres:
+    name: Church Dashboard roster RPC PostgreSQL 17 contract
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Create isolated Supabase-like authorization fixture
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d believersmeet_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+
+          CREATE SCHEMA auth;
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+
+          CREATE TABLE public.churches (
+              id uuid PRIMARY KEY,
+              status text NOT NULL
+          );
+
+          CREATE TABLE public.profiles (
+              id uuid PRIMARY KEY,
+              role text,
+              church_id uuid,
+              status text,
+              is_blocked boolean,
+              full_name text
+          );
+
+          CREATE TABLE public.platform_admin_test_users (
+              user_id uuid PRIMARY KEY
+          );
+
+          CREATE FUNCTION auth.uid()
+          RETURNS uuid
+          LANGUAGE sql
+          STABLE
+          AS $function$
+              SELECT NULLIF(
+                  pg_catalog.current_setting('request.jwt.claim.sub', true),
+                  ''
+              )::uuid;
+          $function$;
+
+          CREATE FUNCTION public.is_platform_admin(p_user_id uuid)
+          RETURNS boolean
+          LANGUAGE sql
+          STABLE
+          SECURITY DEFINER
+          SET search_path TO ''
+          AS $function$
+              SELECT EXISTS (
+                  SELECT 1
+                    FROM public.platform_admin_test_users AS pa
+                   WHERE pa.user_id = p_user_id
+              );
+          $function$;
+          SQL
+      - name: Apply roster RPC migration and run PostgreSQL 17 authorization contract
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d believersmeet_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261224090000_church_dashboard_member_roster_rpc.sql
+          psql -h 127.0.0.1 -U postgres -d believersmeet_test -v ON_ERROR_STOP=1 -f tests/church-dashboard-member-roster.runtime.sql
