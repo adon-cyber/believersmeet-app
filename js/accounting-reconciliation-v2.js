@@ -264,10 +264,10 @@
                                 <input id="rc-end-date" type="date" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white" />
                             </label>
                             <label id="rc-opening-wrap" class="text-sm text-slate-300">Opening balance (native currency)
-                                <input id="rc-opening-balance" type="number" step="1" required value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white" />
+                                <input id="rc-opening-balance" type="number" step="any" required value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white" />
                             </label>
                             <label id="rc-closing-wrap" class="text-sm text-slate-300">Closing balance (native currency)
-                                <input id="rc-closing-balance" type="number" step="1" required value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white" />
+                                <input id="rc-closing-balance" type="number" step="any" required value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white" />
                             </label>
                         </div>
                         <div id="rc-file-wrap" class="rounded-lg border border-slate-800 p-3">
