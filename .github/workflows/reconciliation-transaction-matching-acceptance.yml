@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - work/reconciliation-review-completion-20261224
-      - work/accounting-budget-workflow-acceptance-20261224
       - work/accounting-fiscal-year-close-acceptance-20261224
       - work/accounting-budget-workflow-acceptance-20261224
   pull_request:
     branches:
       - work/reconciliation-transaction-matching-20261224
       - work/reconciliation-review-completion-20261224
+      - work/accounting-fiscal-year-close-acceptance-20261224
+      - work/accounting-budget-workflow-acceptance-20261224
 
 permissions:
   contents: read
