@@ -188,9 +188,6 @@ CREATE OR REPLACE FUNCTION public.accounting_event_ticket_checkout_is_ready(
     p_church_id uuid,p_source_currency text,p_source_amount numeric
 ) RETURNS boolean LANGUAGE sql STABLE SET search_path=''
 AS $function$ SELECT TRUE $function$;
-),
-    UNIQUE(role_id,permission_key)
-);
 INSERT INTO public.church_financial_roles(role_code) VALUES
 ('accountant'),('finance_administrator'),('financial_approver'),('treasurer'),('budget_manager'),('financial_viewer');
 
