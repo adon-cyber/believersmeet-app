@@ -97,6 +97,9 @@ test('Preview API stores private evidence, downloads it again and hashes the ret
 });
 
 test('PostgreSQL contract exercises server attestations, one-use consumption and non-finalization', () => {
+    assert.match(runtime, /active authorized same-church evidence recorder passes upload preflight/);
+    assert.match(runtime, /active same-church user without evidence permission is rejected before file upload/);
+    assert.match(runtime, /refund requester is rejected before evidence file upload/);
     assert.match(runtime, /authenticated user cannot create a trusted storage hash attestation/);
     assert.match(runtime, /server attestation rejects an invalid SHA-256 digest/);
     assert.match(runtime, /authorized recorder consumes a one-use server hash attestation/);
