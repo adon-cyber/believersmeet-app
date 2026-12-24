@@ -88,6 +88,7 @@ test('venue order RPC rejects cross-church members and guest identities without 
   const venueOrder=migration.slice(start,end);
   assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
   assert.match(venueOrder,/A walk-in guest must provide an email address or phone number/);
+  assert.match(venueOrder,/Guest phone number is invalid\./);
   assert.match(venueOrder,/A walk-in guest must provide an email address or phone number/);
   assert.match(contract,/create_event_ticket_venue_order\(v_event,v_foreign_member,NULL,NULL,NULL\)/);
   assert.match(contract,/The venue-order RPC accepted a member from a different church/);
