@@ -763,15 +763,17 @@
         <div class="bm-events-filter-row">
             <label for="events-view-switcher" class="bm-form-label bm-events-filter-label"><span aria-hidden="true">👁️</span> Filter Event View</label>
             <select id="events-view-switcher" class="bm-select bm-events-view-select view-switcher" onchange="switchPageView(this.value)">
-                <option value="all" selected>🌟 Show All Sections</option>
-                <option value="upcoming">📅 Upcoming Events</option>
-                <option value="archive">📁 Past Events Archive</option>
-                <option value="roster">🤝 Volunteer Roster</option>
-                <option value="admin">⚙️ Admin Coupon Section</option>
+                <option value="all" selected>🌟 All event areas</option>
+                <option value="upcoming">📅 Upcoming events</option>
+                <option value="archive">📁 Past events</option>
+                <option value="roster">🤝 Volunteer sign-ups</option>
+                <option value="admin">⚙️ Free-event coupons (admins)</option>
                 <option value="payments" id="event-payment-view-option" class="hidden">💳 Payments &amp; Reconciliation</option>
             </select>
         </div>
     </div>
+
+    <div id="event-payment-unavailable-notice" class="hidden mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900" role="status" aria-live="polite"></div>
 
     <!-- Admin Section: Direct Attendee Registration & Coupon Issuance -->
     <div id="section-admin" class="hidden bm-card bm-events-admin-panel space-y-4">
@@ -4079,8 +4081,10 @@ async function renderCouponCards(regList) {
             if (!eventPaymentWorkspaceEvents.length) {
                 viewOption.classList.add('hidden');
                 section.classList.add('hidden');
+                eventPaymentElement('event-payment-unavailable-notice')?.classList.add('hidden');
                 return;
             }
+            eventPaymentElement('event-payment-unavailable-notice')?.classList.add('hidden');
 
             viewOption.classList.remove('hidden');
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
@@ -4116,8 +4120,15 @@ async function renderCouponCards(regList) {
             await renderEventPaymentWorkspace();
         } catch (error) {
             console.error('[events] Event payment workspace could not be loaded:', error);
+            eventPaymentWorkspaceEvents = [];
+            window.eventPaymentWorkspaceEvents = [];
             viewOption.classList.add('hidden');
             section.classList.add('hidden');
+            const notice = eventPaymentElement('event-payment-unavailable-notice');
+            if (notice) {
+                notice.textContent = 'Event Payments & Reconciliation could not be loaded for this workspace. Event listings, registrations and ticket check-in remain available. No payment or ticket status was changed. Refresh the page or contact your church administrator.';
+                notice.classList.remove('hidden');
+            }
         }
     }
 
