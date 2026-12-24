@@ -38,7 +38,8 @@ BEGIN
        OR to_regprocedure('public.review_event_ticket_refund(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.claim_event_ticket_refund_provider_submission(uuid)') IS NOT NULL
        OR to_regprocedure('public.record_event_ticket_refund_provider_result(uuid,text,text)') IS NOT NULL
-       OR to_regprocedure('public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)') IS NOT NULL THEN
+       OR to_regprocedure('public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)') IS NOT NULL
+       OR to_regprocedure('public.resolve_event_ticket_refund_not_settled(uuid,text,text)') IS NOT NULL THEN
         RAISE EXCEPTION 'Refund V1 objects already exist; refusing to replace an existing refund workflow.';
     END IF;
 
@@ -829,6 +830,20 @@ BEGIN
         RAISE EXCEPTION 'Only an internally approved refund can be submitted to Pesapal.' USING ERRCODE='55000';
     END IF;
 
+    -- Lock the original ticket and payment while the one-time claim is made.
+    -- This serializes the claim with a concurrent provider reversal or ticket change.
+    PERFORM 1
+      FROM public.event_ticket_orders AS ticket_order
+      JOIN public.transactions AS transaction
+        ON transaction.id=ticket_order.transaction_id
+     WHERE ticket_order.id=v_request.order_id
+       AND ticket_order.transaction_id=v_request.transaction_id
+     FOR UPDATE OF ticket_order,transaction;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The original ticket or payment record no longer exists.' USING ERRCODE='55000';
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1
           FROM public.event_ticket_orders AS ticket_order
@@ -1158,6 +1173,113 @@ ALTER FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp
 REVOKE ALL ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)
     FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,text,timestamp with time zone,text)
+    TO authenticated;
+
+-- A provider timeout/ambiguous result must not permanently strand the buyer.
+-- A separate Finance confirmer may clear the active hold only after independent
+-- evidence that the merchant did not refund the payment. The original one-attempt
+-- ledger remains, so no second provider submission is possible.
+CREATE FUNCTION public.resolve_event_ticket_refund_not_settled(
+    p_refund_request_id uuid,
+    p_reconciliation_reference text,
+    p_evidence_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor uuid := auth.uid();
+    v_request record;
+    v_reference text := pg_catalog.btrim(COALESCE(p_reconciliation_reference,''));
+    v_note text := pg_catalog.btrim(COALESCE(p_evidence_note,''));
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE='42501';
+    END IF;
+
+    IF pg_catalog.length(v_reference) NOT BETWEEN 4 AND 200
+       OR pg_catalog.length(v_note) NOT BETWEEN 10 AND 1000 THEN
+        RAISE EXCEPTION 'A merchant reconciliation reference and evidence note are required.' USING ERRCODE='22023';
+    END IF;
+
+    SELECT *
+      INTO v_request
+      FROM private.event_ticket_refund_requests
+     WHERE id=p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request not found.' USING ERRCODE='P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(v_request.church_id,'events.refunds.confirm');
+
+    IF v_request.status NOT IN ('provider_accepted','provider_outcome_unknown')
+       OR v_actor IN (v_request.requested_by,v_request.reviewed_by,v_request.submitted_by) THEN
+        RAISE EXCEPTION 'A different Finance confirmer must reconcile an accepted/unknown provider attempt.' USING ERRCODE='42501';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.event_ticket_orders AS ticket_order
+          JOIN public.transactions AS transaction
+            ON transaction.id=ticket_order.transaction_id
+         WHERE ticket_order.id=v_request.order_id
+           AND ticket_order.transaction_id=v_request.transaction_id
+           AND ticket_order.payment_status='COMPLETED'
+           AND ticket_order.ticket_status='ISSUED'
+           AND transaction.status='COMPLETED'
+           AND transaction.payment_type='event_ticket'
+           AND pg_catalog.lower(COALESCE(transaction.payment_method,''))='pesapal'
+    ) THEN
+        RAISE EXCEPTION 'The original ticket/payment changed state. Finance must investigate rather than release the admission hold.' USING ERRCODE='55000';
+    END IF;
+
+    UPDATE private.event_ticket_refund_requests
+       SET status='provider_rejected',
+           provider_status='merchant_confirmed_not_refunded',
+           provider_message=pg_catalog.left(v_reference || ': ' || v_note,500),
+           provider_response_at=pg_catalog.clock_timestamp(),
+           updated_at=pg_catalog.clock_timestamp()
+     WHERE id=v_request.id;
+
+    INSERT INTO private.event_ticket_refund_provider_events(
+        refund_request_id,transaction_id,actor_user_id,event_type,provider_status,provider_message
+    )
+    VALUES(
+        v_request.id,v_request.transaction_id,v_actor,
+        'provider_rejected','merchant_confirmed_not_refunded',
+        pg_catalog.left(v_reference || ': ' || v_note,500)
+    );
+
+    INSERT INTO private.event_ticket_refund_audit(
+        refund_request_id,church_id,actor_user_id,action,reason,metadata
+    )
+    VALUES(
+        v_request.id,v_request.church_id,v_actor,'provider_request_rejected',v_note,
+        pg_catalog.jsonb_build_object(
+            'reconciliation_reference',v_reference,
+            'resolution','merchant_confirmed_not_refunded',
+            'provider_attempt_preserved',true,
+            'resubmission_allowed',false
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id',v_request.id,
+        'status','provider_rejected',
+        'ticket_status','ISSUED',
+        'resubmission_allowed',false
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.resolve_event_ticket_refund_not_settled(uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.resolve_event_ticket_refund_not_settled(uuid,text,text)
+    FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.resolve_event_ticket_refund_not_settled(uuid,text,text)
     TO authenticated;
 
 CREATE FUNCTION public.list_my_event_ticket_refunds()
