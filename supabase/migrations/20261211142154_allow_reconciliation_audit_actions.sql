@@ -41,10 +41,14 @@ BEGIN
         RAISE EXCEPTION 'Accounting audit action allowlist differs from the expected pre-Reconciliation V2 definition; inspect before extending.';
     END IF;
 
+    -- Check stable pre-existing Accounting entity markers. Do not reject
+    -- partial or forward-compatible reconciliation entity values here: this
+    -- migration replaces the named CHECK with the complete canonical allowlist
+    -- below, preserving all previously supported journal/payment entities.
     IF pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('source_event')) = 0
-       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_account')) > 0
-       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_statement')) > 0 THEN
-        RAISE EXCEPTION 'Accounting audit entity allowlist differs from the expected pre-Reconciliation V2 definition; inspect before extending.';
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('accounting_period')) = 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('journal')) = 0 THEN
+        RAISE EXCEPTION 'Accounting audit entity allowlist differs from the expected journal/source-event foundation; inspect before extending.';
     END IF;
 END;
 $preflight$;
