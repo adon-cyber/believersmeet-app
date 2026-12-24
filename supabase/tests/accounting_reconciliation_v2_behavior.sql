@@ -27,7 +27,11 @@ BEGIN
         ) OR join_code IN ('RCNV2CHURCHA','RCNV2CHURCHB')
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_accounts
-        WHERE id = '30000000-0000-4000-8000-000000000401'::uuid
+        WHERE id IN (
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            '30000000-0000-4000-8000-000000000402'::uuid,
+            '30000000-0000-4000-8000-000000000403'::uuid
+        )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_periods
         WHERE id = '30000000-0000-4000-8000-000000000501'::uuid
@@ -253,6 +257,16 @@ INSERT INTO public.accounting_accounts (
     '30000000-0000-4000-8000-000000000201',
     '112100','Reconciliation V2 Test Bank','asset','debit',
     'UGX',true,'bank',true,true
+), (
+    '30000000-0000-4000-8000-000000000402',
+    '30000000-0000-4000-8000-000000000201',
+    '111100','Reconciliation V2 Test Cash','asset','debit',
+    'UGX',true,'cash',true,true
+), (
+    '30000000-0000-4000-8000-000000000403',
+    '30000000-0000-4000-8000-000000000201',
+    '113100','Reconciliation V2 Test Mobile Money','asset','debit',
+    'UGX',true,'mobile_money',true,true
 );
 
 INSERT INTO public.accounting_periods (
@@ -325,9 +339,18 @@ $denied_management_tests$;
 DO $reconciliation_lifecycle$
 DECLARE
     v_account_id uuid;
+    v_cash_account_id uuid;
+    v_mobile_account_id uuid;
     v_statement_id uuid;
     v_reconciliation_id uuid;
     v_denied boolean;
+    v_saved_ledger uuid;
+    v_saved_kind text;
+    v_saved_name text;
+    v_saved_institution text;
+    v_saved_last4 text;
+    v_saved_currency text;
+    v_saved_active boolean;
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
@@ -337,6 +360,110 @@ BEGIN
         '30000000-0000-4000-8000-000000000401'::uuid,
         'bank','Test Operating Bank','Disposable Test Bank','1234','UGX'
     );
+    v_cash_account_id:=public.accounting_create_reconciliation_account_v2(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000402'::uuid,
+        'cash','Test Cash Float',NULL,NULL,'UGX'
+    );
+    v_mobile_account_id:=public.accounting_create_reconciliation_account_v2(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000403'::uuid,
+        'mobile_money','Test Mobile Money Wallet','Test Provider',NULL,'UGX'
+    );
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_reconciliation_accounts
+        WHERE id=v_cash_account_id AND ledger_account_id='30000000-0000-4000-8000-000000000402'::uuid
+          AND account_kind='cash' AND currency='UGX'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_reconciliation_accounts
+        WHERE id=v_mobile_account_id AND ledger_account_id='30000000-0000-4000-8000-000000000403'::uuid
+          AND account_kind='mobile_money' AND currency='UGX'
+    ) THEN
+        RAISE EXCEPTION 'Cash or mobile-money reconciliation account failed to register with its native ledger mapping';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_reconciliation_account_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            '30000000-0000-4000-8000-000000000402'::uuid,
+            'bank','Mismatched Ledger Kind',NULL,'1234','UGX'
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Reconciliation account creation accepted a cash ledger under the bank kind';
+    END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_reconciliation_account_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            'bank','Duplicate Ledger Registration','Disposable Test Bank','1234','UGX'
+        );
+    EXCEPTION WHEN unique_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'A ledger account was registered for reconciliation more than once'; END IF;
+
+    -- Account details may be edited, but their ledger mapping, account kind and
+    -- native currency are immutable after registration.
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',true,NULL
+    );
+    SELECT ledger_account_id,account_kind,display_name,institution_name,
+           account_identifier_last4,currency,is_active
+      INTO v_saved_ledger,v_saved_kind,v_saved_name,v_saved_institution,
+           v_saved_last4,v_saved_currency,v_saved_active
+      FROM public.accounting_reconciliation_accounts
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND id=v_account_id;
+    IF v_saved_ledger IS DISTINCT FROM '30000000-0000-4000-8000-000000000401'::uuid
+       OR v_saved_kind IS DISTINCT FROM 'bank'
+       OR v_saved_name IS DISTINCT FROM 'Test Operating Bank Updated'
+       OR v_saved_institution IS DISTINCT FROM 'Updated Disposable Test Bank'
+       OR v_saved_last4 IS DISTINCT FROM '9876'
+       OR v_saved_currency IS DISTINCT FROM 'UGX'
+       OR v_saved_active IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'Reconciliation account edit changed protected mapping/currency or failed to save allowed details';
+    END IF;
+
+    -- Bank identifiers remain final-four only, and invalid edits are atomic.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Invalid Bank Edit','Updated Disposable Test Bank','12345',true,NULL
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Reconciliation account accepted an invalid bank identifier'; END IF;
+
+    -- A permitted manager can deactivate and reactivate an unused account.
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',false,
+        'Disposable test account maintenance'
+    );
+    IF (SELECT is_active FROM public.accounting_reconciliation_accounts WHERE id=v_account_id) IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'Reconciliation account deactivation did not persist';
+    END IF;
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',true,NULL
+    );
+
+    -- Read-only viewers cannot edit a registered account.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Viewer Must Not Edit','Updated Disposable Test Bank','9876',true,NULL
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Financial Viewer unexpectedly edited a reconciliation account'; END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 
     v_statement_id:=public.accounting_import_reconciliation_statement_v2(
         '30000000-0000-4000-8000-000000000201'::uuid,
@@ -344,6 +471,18 @@ BEGIN
         DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
         'reconciliation-v2-empty-statement.csv',NULL,NULL,'[]'::jsonb
     );
+
+    -- An account with an imported statement cannot be deactivated until the
+    -- statement workflow has been completed, cancelled or voided.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_reconciliation_account_v2(
+            v_account_id,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',false,
+            'Attempted while statement remains imported'
+        );
+    EXCEPTION WHEN SQLSTATE '55000' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Account with an imported statement was unexpectedly deactivated'; END IF;
 
     v_reconciliation_id:=public.accounting_create_reconciliation_v2(
         v_statement_id,'30000000-0000-4000-8000-000000000501'::uuid,
@@ -485,5 +624,56 @@ BEGIN
     END IF;
 END;
 $final_fixture_integrity$;
+
+DO $reconciliation_audit_vocabulary_postconditions$
+DECLARE
+    v_church_id uuid := '30000000-0000-4000-8000-000000000201'::uuid;
+BEGIN
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_created'
+           AND entity_type='reconciliation_account') <> 3 THEN
+        RAISE EXCEPTION 'Expected three append-only reconciliation account creation audit records';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_updated'
+           AND entity_type='reconciliation_account') <> 2 THEN
+        RAISE EXCEPTION 'Expected account detail edit and reactivation audit records';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_account_deactivated'
+           AND entity_type='reconciliation_account') <> 1 THEN
+        RAISE EXCEPTION 'Expected one reconciliation account deactivation audit record';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_statement_imported'
+          AND entity_type='reconciliation_statement'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_created'
+          AND entity_type='reconciliation'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_submitted'
+          AND entity_type='reconciliation'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+        WHERE church_id=v_church_id
+          AND action='reconciliation_approved'
+          AND entity_type='reconciliation'
+    ) THEN
+        RAISE EXCEPTION 'One or more statement/reconciliation lifecycle audit events were not recorded';
+    END IF;
+END;
+$reconciliation_audit_vocabulary_postconditions$;
 
 ROLLBACK;
