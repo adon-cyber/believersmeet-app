@@ -85,8 +85,12 @@ BEGIN
        OR to_regclass('private.event_ticket_refund_provider_events') IS NOT NULL
        OR to_regclass('private.event_ticket_refund_settlement_evidence') IS NOT NULL
        OR to_regclass('private.event_ticket_refund_settlement_verifications') IS NOT NULL
-       OR to_regprocedure('public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)') IS NOT NULL
-       OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text)') IS NOT NULL
+       OR to_regclass('private.event_ticket_refund_settlement_evidence_attestations') IS NOT NULL
+       OR to_regclass('private.event_ticket_refund_settlement_evidence_attestation_consumptions') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_attest_settlement_evidence_file(uuid,uuid,uuid,text,text,text,bigint)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
@@ -291,8 +295,11 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence (
     transaction_id UUID NOT NULL,
     evidence_type TEXT NOT NULL,
     evidence_reference TEXT NOT NULL,
-    storage_object_key TEXT,
+    storage_object_key TEXT NOT NULL,
     evidence_sha256 TEXT NOT NULL,
+    storage_content_type TEXT NOT NULL,
+    storage_size_bytes BIGINT NOT NULL,
+    storage_attestation_id UUID NOT NULL,
     settlement_amount NUMERIC(20,4) NOT NULL,
     settlement_currency TEXT NOT NULL,
     recorded_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
@@ -315,7 +322,11 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence (
     CONSTRAINT event_ticket_refund_settlement_evidence_reference_chk
         CHECK (pg_catalog.length(pg_catalog.btrim(evidence_reference)) BETWEEN 1 AND 200),
     CONSTRAINT event_ticket_refund_settlement_evidence_object_chk
-        CHECK (storage_object_key IS NULL OR pg_catalog.length(pg_catalog.btrim(storage_object_key)) BETWEEN 1 AND 512),
+        CHECK (pg_catalog.length(pg_catalog.btrim(storage_object_key)) BETWEEN 1 AND 512),
+    CONSTRAINT event_ticket_refund_settlement_evidence_content_type_chk
+        CHECK (storage_content_type IN ('application/pdf','image/jpeg','image/png')),
+    CONSTRAINT event_ticket_refund_settlement_evidence_size_chk
+        CHECK (storage_size_bytes BETWEEN 1 AND 4194304),
     CONSTRAINT event_ticket_refund_settlement_evidence_hash_chk
         CHECK (evidence_sha256 ~ '^[0-9a-f]{64}$'),
     CONSTRAINT event_ticket_refund_settlement_evidence_amount_chk
@@ -331,6 +342,7 @@ CREATE TABLE private.event_ticket_refund_settlement_verifications (
     church_id UUID NOT NULL,
     settlement_evidence_id UUID NOT NULL,
     verified_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    storage_attestation_id UUID NOT NULL,
     verification_reason TEXT NOT NULL,
     verified_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
 
@@ -345,6 +357,84 @@ CREATE TABLE private.event_ticket_refund_settlement_verifications (
         CHECK (pg_catalog.length(pg_catalog.btrim(verification_reason)) BETWEEN 10 AND 1000)
 );
 
+CREATE TABLE private.event_ticket_refund_settlement_evidence_attestations (
+    id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    church_id UUID NOT NULL,
+    refund_request_id UUID NOT NULL,
+    evidence_id UUID,
+    purpose TEXT NOT NULL,
+    actor_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    storage_object_key TEXT NOT NULL,
+    evidence_sha256 TEXT NOT NULL,
+    storage_content_type TEXT NOT NULL,
+    storage_size_bytes BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_church_id_id_uk
+        UNIQUE (church_id, id),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_request_fk
+        FOREIGN KEY (church_id, refund_request_id)
+        REFERENCES private.event_ticket_refund_requests(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_evidence_fk
+        FOREIGN KEY (church_id, evidence_id)
+        REFERENCES private.event_ticket_refund_settlement_evidence(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_purpose_chk
+        CHECK (
+            (purpose = 'record' AND evidence_id IS NULL)
+            OR (purpose = 'verify' AND evidence_id IS NOT NULL)
+        ),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_path_chk
+        CHECK (
+            storage_object_key ~ (
+                '^refunds/' || refund_request_id::TEXT || '/[0-9a-f-]{36}\\.(pdf|jpg|png)$'
+            )
+        ),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_hash_chk
+        CHECK (evidence_sha256 ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_content_chk
+        CHECK (storage_content_type IN ('application/pdf','image/jpeg','image/png')),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestations_size_chk
+        CHECK (storage_size_bytes BETWEEN 1 AND 4194304)
+);
+
+ALTER TABLE private.event_ticket_refund_settlement_evidence
+    ADD CONSTRAINT event_ticket_refund_settlement_evidence_attestation_fk
+    FOREIGN KEY (church_id, storage_attestation_id)
+    REFERENCES private.event_ticket_refund_settlement_evidence_attestations(church_id, id)
+    ON DELETE RESTRICT;
+
+ALTER TABLE private.event_ticket_refund_settlement_verifications
+    ADD CONSTRAINT event_ticket_refund_settlement_verifications_attestation_fk
+    FOREIGN KEY (church_id, storage_attestation_id)
+    REFERENCES private.event_ticket_refund_settlement_evidence_attestations(church_id, id)
+    ON DELETE RESTRICT;
+
+CREATE TABLE private.event_ticket_refund_settlement_evidence_attestation_consumptions (
+    id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    church_id UUID NOT NULL,
+    attestation_id UUID NOT NULL,
+    evidence_id UUID,
+    verification_id UUID,
+    consumed_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    consumed_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_church_id_id_uk
+        UNIQUE (church_id, id),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_once_uk
+        UNIQUE (attestation_id),
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_attestation_fk
+        FOREIGN KEY (church_id, attestation_id)
+        REFERENCES private.event_ticket_refund_settlement_evidence_attestations(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_evidence_fk
+        FOREIGN KEY (church_id, evidence_id)
+        REFERENCES private.event_ticket_refund_settlement_evidence(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_verification_fk
+        FOREIGN KEY (church_id, verification_id)
+        REFERENCES private.event_ticket_refund_settlement_verifications(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_evidence_attestation_consumptions_target_chk
+        CHECK (pg_catalog.num_nonnulls(evidence_id, verification_id) = 1)
+);
+
 -- Protect every internal ledger table. There are no direct API-role table
 -- privileges; narrowly scoped SECURITY DEFINER RPCs are the only write path.
 DO $rls$
@@ -357,7 +447,9 @@ BEGIN
         'event_ticket_refund_provider_attempts',
         'event_ticket_refund_provider_events',
         'event_ticket_refund_settlement_evidence',
-        'event_ticket_refund_settlement_verifications'
+        'event_ticket_refund_settlement_verifications',
+        'event_ticket_refund_settlement_evidence_attestations',
+        'event_ticket_refund_settlement_evidence_attestation_consumptions'
     ] LOOP
         EXECUTE pg_catalog.format(
             'ALTER TABLE private.%I ENABLE ROW LEVEL SECURITY', v_table
@@ -619,6 +711,7 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_request RECORD;
+    v_attestation RECORD;
     v_actor UUID := auth.uid();
 BEGIN
     SELECT r.requested_by_user_id, r.requested_amount, r.currency_code,
@@ -654,6 +747,32 @@ BEGIN
         'accounting.event_ticket_refunds.evidence.record'
     );
 
+    SELECT a.id, a.purpose, a.actor_user_id, a.refund_request_id,
+           a.storage_object_key, a.evidence_sha256, a.storage_content_type,
+           a.storage_size_bytes
+      INTO v_attestation
+      FROM private.event_ticket_refund_settlement_evidence_attestations a
+     WHERE a.church_id = NEW.church_id
+       AND a.id = NEW.storage_attestation_id
+       AND a.purpose = 'record'
+       AND a.actor_user_id = v_actor
+       AND a.refund_request_id = NEW.refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR v_attestation.storage_object_key IS DISTINCT FROM NEW.storage_object_key
+       OR v_attestation.evidence_sha256 IS DISTINCT FROM NEW.evidence_sha256
+       OR v_attestation.storage_content_type IS DISTINCT FROM NEW.storage_content_type
+       OR v_attestation.storage_size_bytes IS DISTINCT FROM NEW.storage_size_bytes
+       OR EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+             WHERE c.church_id = NEW.church_id
+               AND c.attestation_id = v_attestation.id
+       ) THEN
+        RAISE EXCEPTION 'Evidence requires a fresh server-verified, single-use storage attestation.' USING ERRCODE = '42501';
+    END IF;
+
     RETURN NEW;
 END;
 $function$;
@@ -673,10 +792,12 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_evidence RECORD;
+    v_attestation RECORD;
     v_actor UUID := auth.uid();
 BEGIN
     SELECT e.church_id, e.refund_request_id, e.recorded_by_user_id,
-           r.requested_by_user_id, r.request_status,
+           e.storage_object_key, e.evidence_sha256, e.storage_content_type,
+           e.storage_size_bytes, r.requested_by_user_id, r.request_status,
            d.actor_user_id AS approver_user_id
       INTO v_evidence
       FROM private.event_ticket_refund_settlement_evidence e
@@ -707,6 +828,32 @@ BEGIN
         NEW.church_id,
         'accounting.event_ticket_refunds.evidence.verify'
     );
+
+    SELECT a.id, a.purpose, a.actor_user_id, a.evidence_id,
+           a.storage_object_key, a.evidence_sha256, a.storage_content_type,
+           a.storage_size_bytes
+      INTO v_attestation
+      FROM private.event_ticket_refund_settlement_evidence_attestations a
+     WHERE a.church_id = NEW.church_id
+       AND a.id = NEW.storage_attestation_id
+       AND a.purpose = 'verify'
+       AND a.evidence_id = NEW.settlement_evidence_id
+       AND a.actor_user_id = v_actor
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR v_attestation.storage_object_key IS DISTINCT FROM v_evidence.storage_object_key
+       OR v_attestation.evidence_sha256 IS DISTINCT FROM v_evidence.evidence_sha256
+       OR v_attestation.storage_content_type IS DISTINCT FROM v_evidence.storage_content_type
+       OR v_attestation.storage_size_bytes IS DISTINCT FROM v_evidence.storage_size_bytes
+       OR EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+             WHERE c.church_id = NEW.church_id
+               AND c.attestation_id = v_attestation.id
+       ) THEN
+        RAISE EXCEPTION 'Verification requires a fresh server-side hash of the retained evidence file.' USING ERRCODE = '42501';
+    END IF;
 
     RETURN NEW;
 END;
@@ -749,6 +896,14 @@ CREATE TRIGGER event_ticket_refund_settlement_verifications_immutable_trg
 BEFORE UPDATE OR DELETE ON private.event_ticket_refund_settlement_verifications
 FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_mutation();
 
+CREATE TRIGGER event_ticket_refund_settlement_evidence_attestations_immutable_trg
+BEFORE UPDATE OR DELETE ON private.event_ticket_refund_settlement_evidence_attestations
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_mutation();
+
+CREATE TRIGGER event_ticket_refund_settlement_evidence_attestation_consumptions_immutable_trg
+BEFORE UPDATE OR DELETE ON private.event_ticket_refund_settlement_evidence_attestation_consumptions
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_mutation();
+
 CREATE FUNCTION private.event_ticket_refund_prevent_evidence_truncate()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -777,6 +932,14 @@ FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence
 
 CREATE TRIGGER event_ticket_refund_settlement_verifications_no_truncate_trg
 BEFORE TRUNCATE ON private.event_ticket_refund_settlement_verifications
+FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
+
+CREATE TRIGGER event_ticket_refund_settlement_evidence_attestations_no_truncate_trg
+BEFORE TRUNCATE ON private.event_ticket_refund_settlement_evidence_attestations
+FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
+
+CREATE TRIGGER event_ticket_refund_settlement_evidence_attestation_consumptions_no_truncate_trg
+BEFORE TRUNCATE ON private.event_ticket_refund_settlement_evidence_attestation_consumptions
 FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
 
 -- Buyer request entry point. All church/event/transaction/buyer/price values
@@ -1776,6 +1939,10 @@ COMMENT ON TABLE private.event_ticket_refund_settlement_evidence IS
 'Private immutable settlement evidence recorded by an authenticated user with the dedicated church-scoped evidence.record permission. Evidence is not settlement finality.';
 COMMENT ON TABLE private.event_ticket_refund_settlement_verifications IS
 'Private immutable second-person verification events. Verifier must have the dedicated church-scoped evidence.verify permission and differ from requester, approver and recorder.';
+COMMENT ON TABLE private.event_ticket_refund_settlement_evidence_attestations IS
+'Private immutable server-created attestations of actual bytes downloaded from the private evidence bucket. Each attestation is single-use and tied to the authenticated actor and one record/verify action.';
+COMMENT ON TABLE private.event_ticket_refund_settlement_evidence_attestation_consumptions IS
+'Private immutable consumption ledger. A server-created evidence file attestation can be consumed exactly once by an evidence record or independent verification.';
 
 DO $postflight$
 DECLARE
