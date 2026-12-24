@@ -55,7 +55,7 @@ test('budget completeness requires twelve exact monthly periods and one allocati
 test('budget lines and allocations enforce same-church dimensions, editable states and currency precision', () => {
     const validateLine = between(workflow, 'CREATE FUNCTION public.accounting_budget_validate_line(', 'CREATE FUNCTION public.accounting_budget_assert_complete(');
     assert.match(validateLine, /account_type NOT IN \('income', 'expense'\)/);
-    assert.match(validateLine, /allow_direct_posting IS NOT TRUE/);
+    assert.match(validateLine, /v_direct_posting IS NOT TRUE/);
     assert.match(validateLine, /fund belonging to this church/);
     assert.match(validateLine, /active department belonging to this church/);
 
