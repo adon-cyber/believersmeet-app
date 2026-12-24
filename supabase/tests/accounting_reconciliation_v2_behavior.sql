@@ -2616,24 +2616,29 @@ END;
 $expense_approve_and_reject$;
 
 -- Financial Viewer can read same-church requests but cannot see another church.
-DO $expense_read_scope$
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000108',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000108","role":"authenticated"}',true);
+DO $expense_read_scope_viewer$
 DECLARE v_visible integer;
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000108',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000108","role":"authenticated"}',true);
     SELECT pg_catalog.count(*)::integer INTO v_visible
       FROM public.accounting_expense_requests
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
     IF v_visible<>3 THEN RAISE EXCEPTION 'Financial Viewer expected three church expense requests, found %.',v_visible; END IF;
+END;
+$expense_read_scope_viewer$;
 
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000103',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000103","role":"authenticated"}',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000103',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000103","role":"authenticated"}',true);
+DO $expense_read_scope_cross_church$
+DECLARE v_visible integer;
+BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_visible
       FROM public.accounting_expense_requests
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
     IF v_visible<>0 THEN RAISE EXCEPTION 'Cross-church Financial Approver read Expense Requests from another church.'; END IF;
 END;
-$expense_read_scope$;
+$expense_read_scope_cross_church$;
 
 RESET ROLE;
 
