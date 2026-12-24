@@ -2353,11 +2353,32 @@ $expense_budget_manager_permissions$;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
 DO $expense_viewer_permissions$
+DECLARE
+    v_uid uuid;
+    v_jwt jsonb;
+    v_roles text;
+    v_read boolean;
+    v_create boolean;
 BEGIN
-    IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read') THEN
+    v_uid:=auth.uid();
+    v_jwt:=auth.jwt();
+    SELECT pg_catalog.string_agg(DISTINCT r.role_code, ',' ORDER BY r.role_code)
+      INTO v_roles
+      FROM public.church_financial_user_roles ur
+      JOIN public.church_financial_roles r ON r.id=ur.role_id
+     WHERE ur.church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND ur.user_id=v_uid
+       AND ur.revoked_at IS NULL;
+    v_read:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read');
+    v_create:=public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create');
+    RAISE NOTICE 'Expense Viewer runtime identity: auth.uid=%, jwt.sub=%, roles=%, read=%, create=%, setting.sub=%, setting.claims=%',
+        v_uid,v_jwt->>'sub',v_roles,v_read,v_create,
+        pg_catalog.current_setting('request.jwt.claim.sub',true),
+        pg_catalog.current_setting('request.jwt.claims',true);
+    IF NOT v_read THEN
         RAISE EXCEPTION 'Financial Viewer is missing effective accounting.expenses.read permission.';
     END IF;
-    IF public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create') THEN
+    IF v_create THEN
         RAISE EXCEPTION 'Financial Viewer unexpectedly has accounting.expenses.create.';
     END IF;
 END;
