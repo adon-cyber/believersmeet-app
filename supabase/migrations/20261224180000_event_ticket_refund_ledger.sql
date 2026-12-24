@@ -354,8 +354,6 @@ BEGIN
 END;
 $rls$;
 
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated, service_role;
-
 -- Requests may be appended by a future trusted request-registration function,
 -- but their identity and amount snapshots can never be rewritten afterwards.
 CREATE FUNCTION private.event_ticket_refund_guard_request()
@@ -626,6 +624,7 @@ BEGIN
     END IF;
 
     IF p_refund_request_id IS NULL
+       OR p_decision IS NULL
        OR p_decision NOT IN ('approved','rejected')
        OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_reason,''))) NOT BETWEEN 5 AND 1000 THEN
         RAISE EXCEPTION 'A refund request, valid decision and decision reason are required.' USING ERRCODE = '22023';
@@ -636,8 +635,7 @@ BEGIN
            r.request_status
       INTO v_request
       FROM private.event_ticket_refund_requests r
-     WHERE r.id = p_refund_request_id
-     FOR UPDATE;
+     WHERE r.id = p_refund_request_id;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
@@ -652,11 +650,40 @@ BEGIN
         RAISE EXCEPTION 'The refund requester cannot approve or reject their own request.' USING ERRCODE = '42501';
     END IF;
 
-    IF v_request.request_status IS DISTINCT FROM 'requested' THEN
+    -- Follow the payment-processing lock order: transaction, order, request.
+    PERFORM 1
+      FROM public.transactions t
+     WHERE t.church_id = v_request.church_id
+       AND t.id = v_request.transaction_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Original payment transaction was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM 1
+      FROM public.event_ticket_orders o
+     WHERE o.church_id = v_request.church_id
+       AND o.id = v_request.order_id
+       AND o.transaction_id = v_request.transaction_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Original ticket order was not found or no longer matches the payment.' USING ERRCODE = '23514';
+    END IF;
+
+    SELECT r.id, r.church_id, r.transaction_id, r.order_id,
+           r.requested_by_user_id, r.requested_amount, r.currency_code,
+           r.request_status
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+     WHERE r.id = p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND OR v_request.request_status IS DISTINCT FROM 'requested' THEN
         RAISE EXCEPTION 'This refund request is no longer awaiting a decision.' USING ERRCODE = '55000';
     END IF;
 
-    -- Revalidate the original payment and ticket under lock at decision time.
     PERFORM 1
       FROM public.transactions t
       JOIN public.event_ticket_orders o
@@ -669,8 +696,7 @@ BEGIN
        AND t.payment_type = 'event_ticket'
        AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
        AND o.payment_status = 'COMPLETED'
-       AND o.ticket_status = 'ISSUED'
-     FOR UPDATE OF t, o;
+       AND o.ticket_status = 'ISSUED';
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'The original payment or issued ticket is no longer eligible for a refund decision.' USING ERRCODE = '55000';
@@ -727,16 +753,13 @@ BEGIN
     SELECT r.id, r.church_id, r.order_id, r.transaction_id, r.request_status
       INTO v_request
       FROM private.event_ticket_refund_requests r
-     WHERE r.id = p_refund_request_id
-     FOR UPDATE;
+     WHERE r.id = p_refund_request_id;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    -- Lock transaction then order in the same order used by other payment
-    -- workflows. The unique transaction_id constraint is the final concurrency
-    -- guard against two requests attempting a provider refund for one payment.
+    -- Follow the payment-processing lock order: transaction, order, request.
     PERFORM 1
       FROM public.transactions t
      WHERE t.church_id = v_request.church_id
@@ -756,6 +779,16 @@ BEGIN
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Original ticket order was not found or no longer matches the payment.' USING ERRCODE = '23514';
+    END IF;
+
+    SELECT r.id, r.church_id, r.order_id, r.transaction_id, r.request_status
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+     WHERE r.id = p_refund_request_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
     SELECT a.id, a.refund_request_id, a.attempt_status, a.idempotency_key
@@ -852,6 +885,7 @@ BEGIN
     END IF;
 
     IF p_attempt_id IS NULL
+       OR p_outcome IS NULL
        OR p_outcome NOT IN ('accepted','rejected','unknown')
        OR pg_catalog.length(COALESCE(p_provider_status_code,'')) > 20
        OR pg_catalog.length(COALESCE(p_provider_reference,'')) > 128
