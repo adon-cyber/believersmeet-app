@@ -94,6 +94,17 @@
         return rows;
     }
 
+    function normalizeCsvNumber(value, label, allowNegative = false) {
+        const normalized = String(value ?? '').trim();
+        const pattern = allowNegative
+            ? /^[-+]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/
+            : /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+        if (!pattern.test(normalized)) {
+            throw new Error(label + ' must be a valid number with correctly grouped thousands separators.');
+        }
+        return normalized.replace(/,/g, '');
+    }
+
     function validateIsoDate(value, label) {
         const normalized = String(value ?? '').trim();
         const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
@@ -113,7 +124,7 @@
         return normalized;
     }
 
-    function parseStatementCsv(text, currency, parseCurrencyAmount) {
+    function parseStatementCsv(text, currency, parseCurrencyAmount, parseSignedCurrencyAmount) {
         if (typeof parseCurrencyAmount !== 'function') {
             throw new Error('Native-currency precision validation is unavailable.');
         }
@@ -188,15 +199,21 @@
             if (reference && reference.length > 160) {
                 throw new Error('CSV row ' + (index + 1) + ': reference cannot exceed 160 characters.');
             }
-            const amountText = get(row, 'amount').replace(/,/g, '');
+            const amountText = normalizeCsvNumber(get(row, 'amount'), 'CSV row ' + (index + 1) + ' amount');
             const amount = parseCurrencyAmount(amountText, 'CSV row ' + (index + 1) + ' amount', currency, false);
             if (!Number.isFinite(amount) || amount <= 0) {
                 throw new Error('CSV row ' + (index + 1) + ': amount must be a positive finite value.');
             }
 
             const runningRaw = get(row, 'running_balance');
+            if (runningRaw && typeof parseSignedCurrencyAmount !== 'function') {
+                throw new Error('Signed native-currency balance validation is unavailable.');
+            }
             const runningBalance = runningRaw
-                ? parseCurrencyAmount(runningRaw.replace(/,/g, ''), 'CSV row ' + (index + 1) + ' running_balance', currency, true)
+                ? parseSignedCurrencyAmount(
+                    normalizeCsvNumber(runningRaw, 'CSV row ' + (index + 1) + ' running_balance', true),
+                    'CSV row ' + (index + 1) + ' running_balance', currency, true
+                )
                 : null;
             if (runningBalance !== null && !Number.isFinite(runningBalance)) {
                 throw new Error('CSV row ' + (index + 1) + ': running_balance must be finite.');
