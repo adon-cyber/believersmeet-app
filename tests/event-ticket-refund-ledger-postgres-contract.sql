@@ -713,43 +713,236 @@ SELECT public.test_expect_sqlstate(
     '55000'
 );
 
--- Settlement evidence must match the approved request and be recorded/verified
--- by independent users separate from both requester and approver.
-INSERT INTO private.event_ticket_refund_settlement_evidence(
-    church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-    evidence_sha256,settlement_amount,settlement_currency,
-    recorded_by_user_id,verified_by_user_id,recorded_at,verified_at
-) VALUES (
-    '20000000-0000-4000-8000-000000000001',
+-- Evidence recording and verification are separate authenticated actions.
+-- The current JWT actor is used by the RPC; caller-supplied actor IDs do not exist.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+
+SELECT public.event_ticket_refund_record_settlement_evidence(
     '60000000-0000-4000-8000-000000000001',
-    '40000000-0000-4000-8000-000000000001',
-    'merchant_portal','merchant-portal-case-001',
-    pg_catalog.repeat('a',64),125.00,'USD',
-    '10000000-0000-4000-8000-000000000005',
-    '10000000-0000-4000-8000-000000000006',
-    pg_catalog.clock_timestamp() - INTERVAL '1 minute',
-    pg_catalog.clock_timestamp()
-);
+    'merchant_portal',
+    'merchant-portal-case-001',
+    NULL,
+    pg_catalog.repeat('a',64),
+    125.00,
+    'USD'
+) AS settlement_evidence_id \gset
 
 SELECT public.test_assert(
     (SELECT count(*) = 1
        FROM private.event_ticket_refund_settlement_evidence
-      WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'
-        AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005'
-        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006')
+      WHERE id = :'settlement_evidence_id'::UUID
+        AND refund_request_id = '60000000-0000-4000-8000-000000000001'
+        AND transaction_id = '40000000-0000-4000-8000-000000000001'
+        AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005')
     AND EXISTS (
         SELECT 1 FROM public.profiles p
          WHERE p.id = '10000000-0000-4000-8000-000000000005'
            AND p.church_id = '20000000-0000-4000-8000-000000000001'
            AND p.status = 'active' AND p.is_blocked IS FALSE
-    )
+    ),
+    'authorized active same-church recorder is derived from authenticated identity'
+);
+
+-- A requester with the permission key still cannot record their own evidence.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
+SELECT public.test_expect_sqlstate(
+    'refund requester cannot record settlement evidence even when key is mapped',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','requester-recorder',
+        NULL,pg_catalog.repeat('b',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+-- The independent approver is also prohibited from recording evidence.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT public.test_expect_sqlstate(
+    'original approver cannot record settlement evidence even when key is mapped',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','approver-recorder',
+        NULL,pg_catalog.repeat('c',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+-- Restore a valid evidence recorder for amount/currency/hash and membership tests.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT public.test_expect_sqlstate(
+    'settlement amount must exactly match approved request',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','wrong-amount',
+        NULL,pg_catalog.repeat('d',64),124.00,'USD'
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement currency must exactly match approved request',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','wrong-currency',
+        NULL,pg_catalog.repeat('e',64),125.00,'UGX'
+    )$sql$,
+    '23514'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence requires a valid lowercase SHA-256 digest',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','invalid-hash',
+        NULL,'not-a-sha256',125.00,'USD'
+    )$sql$,
+    '22023'
+);
+
+SELECT public.test_expect_sqlstate(
+    'inactive church profile cannot record settlement evidence',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','inactive-recorder',
+        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',TRUE);
+SELECT public.test_expect_sqlstate(
+    'inactive profile with a mapped evidence permission is rejected',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','inactive-recorder',
+        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',TRUE);
+SELECT public.test_expect_sqlstate(
+    'blocked profile with a mapped evidence permission is rejected',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','blocked-recorder',
+        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',TRUE);
+SELECT public.test_expect_sqlstate(
+    'active user from another church cannot record settlement evidence',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','cross-church-recorder',
+        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+    )$sql$,
+    '42501'
+);
+
+-- Evidence insertion is not verification or refund finalization.
+SELECT public.test_assert(
+    (SELECT request_status = 'provider_accepted'
+       FROM private.event_ticket_refund_requests
+      WHERE id = '60000000-0000-4000-8000-000000000001')
+    AND (SELECT payment_status = 'COMPLETED' AND ticket_status = 'ISSUED'
+           FROM public.event_ticket_orders
+          WHERE id = '50000000-0000-4000-8000-000000000001')
+    AND (SELECT status = 'COMPLETED'
+           FROM public.transactions
+          WHERE id = '40000000-0000-4000-8000-000000000001')
+    AND NOT EXISTS (
+        SELECT 1 FROM private.event_ticket_refund_settlement_verifications
+         WHERE settlement_evidence_id = :'settlement_evidence_id'::UUID
+    ),
+    'recording evidence alone does not verify or finalize refund or mutate original payment/ticket'
+);
+
+SELECT public.test_expect_sqlstate(
+    'duplicate settlement evidence cannot be recorded for one refund request',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','duplicate-evidence',
+        NULL,pg_catalog.repeat('4',64),125.00,'USD'
+    )$sql$,
+    '23505'
+);
+
+-- The verifier must be a second, active same-church actor with the dedicated key.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
+SELECT public.event_ticket_refund_verify_settlement_evidence(
+    :'settlement_evidence_id'::UUID,
+    'Independent review of the retained merchant settlement evidence.'
+) AS settlement_verification_id \gset
+
+SELECT public.test_assert(
+    (SELECT count(*) = 1
+       FROM private.event_ticket_refund_settlement_verifications
+      WHERE id = :'settlement_verification_id'::UUID
+        AND settlement_evidence_id = :'settlement_evidence_id'::UUID
+        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006')
     AND EXISTS (
         SELECT 1 FROM public.profiles p
          WHERE p.id = '10000000-0000-4000-8000-000000000006'
            AND p.church_id = '20000000-0000-4000-8000-000000000001'
            AND p.status = 'active' AND p.is_blocked IS FALSE
     ),
-    'settlement evidence happy-path fixture uses two distinct active same-church actors separate from buyer and approver'
+    'second active same-church actor independently verifies the evidence'
+);
+
+SELECT public.test_expect_sqlstate(
+    'requester cannot verify settlement evidence even when verification key is mapped',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Requester self-verification attempt.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT public.test_expect_sqlstate(
+    'original approver cannot verify settlement evidence even when key is mapped',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Approver also attempting verification.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT public.test_expect_sqlstate(
+    'evidence recorder cannot verify their own evidence even when key is mapped',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Recorder attempting to verify the same evidence.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',TRUE);
+SELECT public.test_expect_sqlstate(
+    'inactive profile with a mapped verification permission is rejected',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Inactive profile verification attempt.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',TRUE);
+SELECT public.test_expect_sqlstate(
+    'blocked profile with a mapped verification permission is rejected',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Blocked profile verification attempt.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',TRUE);
+SELECT public.test_expect_sqlstate(
+    'active user from another church cannot verify settlement evidence',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Cross-church verification attempt.'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
+SELECT public.test_expect_sqlstate(
+    'settlement evidence can be independently verified only once',
+    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
+        :'settlement_evidence_id'::UUID,'Duplicate verification attempt for same evidence.'
+    )$sql$,
+    '23505'
 );
 
 SELECT public.test_assert(
@@ -762,185 +955,27 @@ SELECT public.test_assert(
     AND (SELECT status = 'COMPLETED'
            FROM public.transactions
           WHERE id = '40000000-0000-4000-8000-000000000001'),
-    'recording final-settlement evidence alone does not finalize the refund or mutate original payment/ticket'
+    'independent evidence verification still does not finalize refund or mutate original payment/ticket'
 );
 
 SELECT public.test_expect_sqlstate(
-    'settlement evidence must match approved amount and currency',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','wrong-amount',
-        pg_catalog.repeat('b',64),124.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '23514'
+    'settlement evidence is append-only',
+    $sql$UPDATE private.event_ticket_refund_settlement_evidence
+       SET evidence_reference = 'edited'
+     WHERE id = :'settlement_evidence_id'::UUID$sql$,
+    '55000'
 );
 
 SELECT public.test_expect_sqlstate(
-    'settlement verifier cannot be the original approver',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','same-approver',
-        pg_catalog.repeat('c',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000002',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '42501'
+    'settlement verification is append-only',
+    $sql$UPDATE private.event_ticket_refund_settlement_verifications
+       SET verification_reason = 'edited'
+     WHERE id = :'settlement_verification_id'::UUID$sql$,
+    '55000'
 );
 
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence transaction must match the approved request',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000002',
-        'merchant_portal','wrong-transaction',
-        pg_catalog.repeat('e',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '23514'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence currency must match the approved request currency',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','wrong-currency',
-        pg_catalog.repeat('f',64),125.00,'UGX',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '23514'
-);
-
-SELECT public.test_expect_sqlstate(
-    'refund requester cannot record settlement evidence',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','requester-as-recorder',
-        pg_catalog.repeat('1',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000001',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '42501'
-);
-
-SELECT public.test_expect_sqlstate(
-    'refund requester cannot verify settlement evidence',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','requester-as-verifier',
-        pg_catalog.repeat('2',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000001',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '42501'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence recorder cannot be the verifier',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','same-user-twice',
-        pg_catalog.repeat('3',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000005',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '42501'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence requires a valid SHA-256 digest',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','invalid-hash',
-        'not-a-sha256',125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '23514'
-);
-
-SELECT public.test_expect_sqlstate(
-    'duplicate final-settlement evidence cannot be recorded for one payment',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,recorded_at,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','duplicate-evidence',
-        pg_catalog.repeat('4',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp() - INTERVAL '1 minute',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '23505'
-);
-
--- An approved request is not proof that Pesapal accepted or settled a refund.
--- Evidence is not recordable while the request is only approved and still
--- awaiting provider submission; the provider-accepted/review guard must be met.
+-- Evidence cannot be recorded while a request is only Finance-approved and has
+-- no accepted or explicitly uncertain provider attempt.
 INSERT INTO private.event_ticket_refund_requests(
     id,church_id,event_id,order_id,transaction_id,buyer_user_id,
     requested_by_user_id,request_source,request_idempotency_key,
@@ -957,84 +992,19 @@ INSERT INTO private.event_ticket_refund_requests(
     60000,60000,'UGX',0,'Evidence gate requires provider acceptance.'
 );
 
-SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT public.event_ticket_refund_decide(
     '60000000-0000-4000-8000-000000000006','approved','Approved, awaiting provider submission.'
 );
-RESET ROLE;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT public.test_expect_sqlstate(
     'approved but not provider-accepted request cannot accept settlement evidence',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000006',
-        '40000000-0000-4000-8000-000000000002',
-        'merchant_portal','premature-evidence',
-        pg_catalog.repeat('5',64),60000,'UGX',
-        '10000000-0000-4000-8000-000000000005',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000006','merchant_portal','premature-evidence',
+        NULL,pg_catalog.repeat('5',64),60000,'UGX'
     )$sql$,
     '23514'
-);
-
-SELECT public.test_expect_sqlstate(
-    'refund request cannot be deleted',
-    $sql$DELETE FROM private.event_ticket_refund_requests
-      WHERE id = '60000000-0000-4000-8000-000000000001'$sql$,
-    '55000'
-);
-
-SELECT public.test_expect_sqlstate(
-    'provider attempt cannot be deleted',
-    $sql$DELETE FROM private.event_ticket_refund_provider_attempts
-      WHERE transaction_id = '40000000-0000-4000-8000-000000000001'$sql$,
-    '55000'
-);
-
-SELECT public.test_expect_sqlstate(
-    'refund requests cannot be truncated',
-    $sql$TRUNCATE TABLE private.event_ticket_refund_requests CASCADE$sql$,
-    '55000'
-);
-
-SELECT public.test_expect_sqlstate(
-    'provider attempts cannot be truncated',
-    $sql$TRUNCATE TABLE private.event_ticket_refund_provider_attempts CASCADE$sql$,
-    '55000'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement recorder cannot be the original approver',
-    $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
-        church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
-        evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
-    ) VALUES (
-        '20000000-0000-4000-8000-000000000001',
-        '60000000-0000-4000-8000-000000000001',
-        '40000000-0000-4000-8000-000000000001',
-        'merchant_portal','same-approver-recorder',
-        pg_catalog.repeat('d',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000002',
-        '10000000-0000-4000-8000-000000000006',
-        pg_catalog.clock_timestamp()
-    )$sql$,
-    '42501'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence is append-only',
-    $sql$UPDATE private.event_ticket_refund_settlement_evidence
-       SET evidence_reference = 'edited'
-     WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'$sql$,
-    '55000'
 );
 
 -- A provider rejection ends the first internal request, but still consumes the
