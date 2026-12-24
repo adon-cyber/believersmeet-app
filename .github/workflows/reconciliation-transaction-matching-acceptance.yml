@@ -1,23 +1,23 @@
-name: Reconciliation Transaction Matching Acceptance
+name: Reconciliation Review and Completion Acceptance
 
 on:
   push:
     branches:
-      - work/reconciliation-transaction-matching-20261224
+      - work/reconciliation-review-completion-20261224
   pull_request:
     branches:
-      - work/reconciliation-statement-intake-20261224
+      - work/reconciliation-transaction-matching-20261224
 
 permissions:
   contents: read
 
 concurrency:
-  group: reconciliation-transaction-matching-acceptance-${{ github.ref }}
+  group: reconciliation-review-completion-acceptance-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  reconciliation-transaction-matching:
-    name: PostgreSQL 17 replay + transaction matching acceptance
+  reconciliation-review-completion:
+    name: PostgreSQL 17 replay + independent review/completion acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -37,6 +37,7 @@ jobs:
           node --test tests/accounting-reconciliation-signed-balances.test.cjs
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
           node --test tests/accounting-reconciliation-matching.static.test.cjs
+          node --test tests/accounting-reconciliation-review-completion.static.test.cjs
           node --test tests/accounting-reconciliation-account-setup.static.test.cjs
           node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
 
@@ -131,7 +132,7 @@ jobs:
             \$check\$;
           "
 
-      - name: Run Reconciliation V2 and Transaction Matching PostgreSQL 17 runtime contract
+      - name: Run Reconciliation V2 review/completion and period-end PostgreSQL 17 runtime contract
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres
