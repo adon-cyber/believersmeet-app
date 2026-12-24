@@ -18,7 +18,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM auth.users
         WHERE id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                     AND '30000000-0000-4000-8000-000000000105'::uuid
+                     AND '30000000-0000-4000-8000-000000000106'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.churches
         WHERE id IN (
@@ -33,7 +33,8 @@ BEGIN
             '30000000-0000-4000-8000-000000000403'::uuid,
             '30000000-0000-4000-8000-000000000404'::uuid,
             '30000000-0000-4000-8000-000000000405'::uuid,
-            '30000000-0000-4000-8000-000000000406'::uuid
+            '30000000-0000-4000-8000-000000000406'::uuid,
+            '30000000-0000-4000-8000-000000000407'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
@@ -78,7 +79,10 @@ INSERT INTO auth.users (
      '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Independent Approver"}'::jsonb),
     (NULL,'30000000-0000-4000-8000-000000000105','authenticated','authenticated',
      'recon-v2-blocked-admin@example.invalid','',pg_catalog.now(),
-     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb);
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb),
+    (NULL,'30000000-0000-4000-8000-000000000106','authenticated','authenticated',
+     'recon-v2-budget-manager@example.invalid','',pg_catalog.now(),
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Budget Manager"}'::jsonb);
 
 DO $auth_profile_check$
 BEGIN
@@ -124,6 +128,10 @@ SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000105',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000105","role":"authenticated"}',true);
+SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 RESET ROLE;
 
@@ -1708,5 +1716,512 @@ BEGIN
     END IF;
 END;
 $fiscal_year_close_postconditions$;
+
+
+-- Budget workflow acceptance: creator/submitter/reviewer separation, completeness,
+-- return/revision/rejection/approval, append-only decisions and no ledger posting.
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    r.id,
+    '30000000-0000-4000-8000-000000000101'::uuid,
+    'Disposable Budget Manager role for annual budget workflow acceptance'
+FROM public.church_financial_roles r
+WHERE r.role_code='budget_manager' AND r.is_active IS TRUE;
+
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000407',
+    '30000000-0000-4000-8000-000000000201',
+    '520100','Budget Workflow Test Expense','expense','debit',
+    'UGX',false,NULL,true,true
+);
+
+CREATE TEMP TABLE bm_accounting_budget_test_state (
+    budget_one uuid NOT NULL,
+    budget_two uuid,
+    budget_three uuid,
+    line_one uuid NOT NULL,
+    journal_count_before bigint NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT,INSERT,UPDATE ON pg_temp.bm_accounting_budget_test_state TO authenticated;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_fixture_permissions$
+BEGIN
+    IF NOT public.has_church_financial_permission(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        'accounting.budgets.manage'
+    ) THEN
+        RAISE EXCEPTION 'Finance Administrator fixture lost budget-manage permission';
+    END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+    IF NOT public.has_church_financial_permission(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        'accounting.budgets.manage'
+    ) OR NOT public.has_church_financial_permission(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        'accounting.budgets.submit'
+    ) OR public.has_church_financial_permission(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        'accounting.budgets.approve'
+    ) THEN
+        RAISE EXCEPTION 'Budget Manager role must manage/submit but must not approve budgets';
+    END IF;
+END;
+$budget_fixture_permissions$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_create_and_incomplete_guard$
+DECLARE
+    v_budget_id uuid;
+    v_denied boolean:=false;
+    v_message text;
+    v_journal_count bigint;
+BEGIN
+    SELECT pg_catalog.count(*) INTO v_journal_count
+      FROM public.accounting_journals
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+    v_budget_id:=public.accounting_create_budget(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        'FY2025 Budget Workflow Acceptance',
+        DATE '2025-01-01'
+    );
+    INSERT INTO pg_temp.bm_accounting_budget_test_state(
+        budget_one,line_one,journal_count_before
+    ) VALUES (
+        v_budget_id,'00000000-0000-0000-0000-000000000000'::uuid,v_journal_count
+    );
+    BEGIN
+        PERFORM public.accounting_create_budget(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            'Duplicate FY2025 Budget',DATE '2025-01-01'
+        );
+    EXCEPTION WHEN unique_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'A second initial budget was created for the same church/fiscal year';
+    END IF;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+    BEGIN
+        PERFORM public.accounting_submit_budget(v_budget_id);
+    EXCEPTION WHEN check_violation THEN
+        v_denied:=true;
+        GET STACKED DIAGNOSTICS v_message=MESSAGE_TEXT;
+    END;
+    IF NOT v_denied OR v_message NOT LIKE '%at least one line%' THEN
+        RAISE EXCEPTION 'An empty budget unexpectedly passed submission completeness checks';
+    END IF;
+END;
+$budget_create_and_incomplete_guard$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_line_and_allocation_fixture$
+DECLARE
+    v_budget_id uuid;
+    v_line_id uuid;
+    v_period record;
+    v_months integer:=0;
+    v_denied boolean:=false;
+    v_message text;
+    v_jan_id uuid;
+    v_allocation_id uuid;
+    v_allocation_count integer;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    BEGIN
+        PERFORM public.accounting_save_budget_line(
+            v_budget_id,NULL,1,
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,
+            NULL,'An asset account must not be used as a budget line'
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Budget line accepted a bank/asset account instead of an income or expense account';
+    END IF;
+    v_line_id:=public.accounting_save_budget_line(
+        v_budget_id,NULL,1,
+        '30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,
+        NULL,'Community programme operating expenses'
+    );
+    UPDATE pg_temp.bm_accounting_budget_test_state SET line_one=v_line_id;
+    v_jan_id:='30000000-0000-4000-8000-000000000501'::uuid;
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_set_budget_allocation(v_line_id,v_jan_id,100000.50);
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'UGX budget allocation accepted fractional precision';
+    END IF;
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_set_budget_allocation(v_line_id,v_jan_id,-1);
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Budget allocation accepted a negative amount';
+    END IF;
+    FOR v_period IN
+        SELECT p.id,p.start_date
+          FROM public.accounting_periods p
+         WHERE p.church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND p.period_type='monthly'
+           AND p.start_date>=DATE '2025-01-01'
+           AND p.end_date<=DATE '2025-12-31'
+         ORDER BY p.start_date
+    LOOP
+        v_allocation_id:=public.accounting_set_budget_allocation(v_line_id,v_period.id,100000);
+        v_months:=v_months+1;
+        IF v_period.start_date=DATE '2025-01-01' THEN
+            IF v_allocation_id IS NULL THEN RAISE EXCEPTION 'January allocation was not saved'; END IF;
+        END IF;
+    END LOOP;
+    SELECT pg_catalog.count(*)::integer INTO v_allocation_count
+      FROM public.accounting_budget_allocations
+     WHERE budget_id=v_budget_id AND budget_line_id=v_line_id;
+    IF v_months<>12 OR v_allocation_count<>12 THEN
+        RAISE EXCEPTION 'Budget line requires exactly 12 monthly allocations; loop %, persisted %',v_months,v_allocation_count;
+    END IF;
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_set_budget_allocation(v_line_id,v_jan_id,100000.50);
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Budget allocation precision changed unexpectedly after monthly setup';
+    END IF;
+END;
+$budget_line_and_allocation_fixture$;
+
+-- Budget Manager submits; the creator is deliberately also an authorized reviewer.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $budget_submit_and_creator_guard$
+DECLARE
+    v_budget_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    PERFORM public.accounting_submit_budget(v_budget_id);
+    IF (SELECT status FROM public.accounting_budgets WHERE id=v_budget_id) IS DISTINCT FROM 'submitted' THEN
+        RAISE EXCEPTION 'Complete budget did not enter submitted state';
+    END IF;
+    BEGIN
+        UPDATE public.accounting_budgets SET status='approved' WHERE id=v_budget_id;
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Budget Manager bypassed the secure workflow with direct table UPDATE';
+    END IF;
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_approve_budget(v_budget_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Budget Manager unexpectedly approved a budget without approval permission';
+    END IF;
+END;
+$budget_submit_and_creator_guard$;
+
+-- Original creator attempts all three review transitions despite Finance Admin
+-- and Financial Approver roles; the row-level trigger must block each attempt.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_creator_review_guard$
+DECLARE
+    v_budget_id uuid;
+    v_approve_denied boolean:=false;
+    v_return_denied boolean:=false;
+    v_reject_denied boolean:=false;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    BEGIN PERFORM public.accounting_approve_budget(v_budget_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_approve_denied:=true; END;
+    BEGIN PERFORM public.accounting_return_budget(v_budget_id,'Creator cannot return own submitted budget');
+    EXCEPTION WHEN insufficient_privilege THEN v_return_denied:=true; END;
+    BEGIN PERFORM public.accounting_reject_budget(v_budget_id,'Creator cannot reject own submitted budget');
+    EXCEPTION WHEN insufficient_privilege THEN v_reject_denied:=true; END;
+    IF NOT v_approve_denied OR NOT v_return_denied OR NOT v_reject_denied THEN
+        RAISE EXCEPTION 'Original budget creator bypassed independent approval/return/rejection separation';
+    END IF;
+    IF (SELECT status FROM public.accounting_budgets WHERE id=v_budget_id) IS DISTINCT FROM 'submitted' THEN
+        RAISE EXCEPTION 'Rejected creator attempts changed the submitted budget state';
+    END IF;
+END;
+$budget_creator_review_guard$;
+
+-- The submitter is not an approver and cannot review their own submission.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $budget_submitter_review_guard$
+DECLARE
+    v_budget_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    BEGIN PERFORM public.accounting_return_budget(v_budget_id,'Submitter cannot return own budget');
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true; END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Budget submitter unexpectedly reviewed their own submission'; END IF;
+END;
+$budget_submitter_review_guard$;
+
+-- Independent Financial Approver returns the budget for correction.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $budget_return_review$
+DECLARE
+    v_budget_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    BEGIN PERFORM public.accounting_return_budget(v_budget_id,'short');
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true; END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Budget return accepted a reason shorter than ten characters'; END IF;
+    PERFORM public.accounting_return_budget(v_budget_id,'Please revise the monthly allocations before approval.');
+    IF (SELECT status FROM public.accounting_budgets WHERE id=v_budget_id) IS DISTINCT FROM 'returned' THEN
+        RAISE EXCEPTION 'Independent reviewer did not return the budget for correction';
+    END IF;
+END;
+$budget_return_review$;
+
+-- Budget Manager corrects January, resubmits; independent reviewer approves.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $budget_resubmit$
+DECLARE
+    v_budget_id uuid;
+    v_line_id uuid;
+BEGIN
+    SELECT budget_one,line_one INTO v_budget_id,v_line_id FROM pg_temp.bm_accounting_budget_test_state;
+    PERFORM public.accounting_set_budget_allocation(
+        v_line_id,'30000000-0000-4000-8000-000000000501'::uuid,110000
+    );
+    PERFORM public.accounting_submit_budget(v_budget_id);
+END;
+$budget_resubmit$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $budget_first_approval$
+DECLARE
+    v_budget_id uuid;
+    v_denied boolean:=false;
+    v_approved_by uuid;
+BEGIN
+    SELECT budget_one INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    PERFORM public.accounting_approve_budget(v_budget_id);
+    SELECT approved_by INTO v_approved_by FROM public.accounting_budgets WHERE id=v_budget_id;
+    IF v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Budget approval did not record the independent Financial Approver';
+    END IF;
+    BEGIN PERFORM public.accounting_approve_budget(v_budget_id);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true; END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'An already approved budget was approved a second time'; END IF;
+END;
+$budget_first_approval$;
+
+-- Create a new revision from the approved version, then reject it independently.
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_revision_two$
+DECLARE
+    v_budget_id uuid;
+    v_source_id uuid;
+    v_line_id uuid;
+    v_line_count integer;
+    v_allocation_count integer;
+BEGIN
+    SELECT budget_one INTO v_source_id FROM pg_temp.bm_accounting_budget_test_state;
+    v_budget_id:=public.accounting_create_budget_revision(v_source_id,'FY2025 Budget Revision Two');
+    SELECT pg_catalog.count(*)::integer INTO v_line_count FROM public.accounting_budget_lines WHERE budget_id=v_budget_id;
+    SELECT pg_catalog.count(*)::integer INTO v_allocation_count FROM public.accounting_budget_allocations WHERE budget_id=v_budget_id;
+    IF v_line_count<>1 OR v_allocation_count<>12 THEN
+        RAISE EXCEPTION 'Budget revision did not preserve the source line and all twelve monthly allocations';
+    END IF;
+    UPDATE pg_temp.bm_accounting_budget_test_state SET budget_two=v_budget_id;
+END;
+$budget_revision_two$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $budget_revision_two_submit$
+DECLARE v_budget_id uuid;
+BEGIN
+    SELECT budget_two INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state WHERE budget_two IS NOT NULL LIMIT 1;
+    PERFORM public.accounting_submit_budget(v_budget_id);
+END;
+$budget_revision_two_submit$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $budget_revision_two_reject$
+DECLARE
+    v_budget_id uuid;
+BEGIN
+    SELECT budget_two INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state WHERE budget_two IS NOT NULL LIMIT 1;
+    PERFORM public.accounting_reject_budget(v_budget_id,'Revision two does not meet the approved programme priorities.');
+    IF (SELECT status FROM public.accounting_budgets WHERE id=v_budget_id) IS DISTINCT FROM 'rejected' THEN
+        RAISE EXCEPTION 'Independent rejection did not mark revision two as rejected';
+    END IF;
+END;
+$budget_revision_two_reject$;
+
+-- Latest rejected version can be revised; approving the new version supersedes the old approval.
+RESET ROLE;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $budget_revision_three$
+DECLARE
+    v_source_id uuid;
+    v_budget_id uuid;
+    v_line_count integer;
+    v_allocation_count integer;
+BEGIN
+    SELECT budget_two INTO v_source_id FROM pg_temp.bm_accounting_budget_test_state WHERE budget_two IS NOT NULL LIMIT 1;
+    v_budget_id:=public.accounting_create_budget_revision(v_source_id,'FY2025 Budget Revision Three');
+    SELECT pg_catalog.count(*)::integer INTO v_line_count FROM public.accounting_budget_lines WHERE budget_id=v_budget_id;
+    SELECT pg_catalog.count(*)::integer INTO v_allocation_count FROM public.accounting_budget_allocations WHERE budget_id=v_budget_id;
+    IF v_line_count<>1 OR v_allocation_count<>12 THEN
+        RAISE EXCEPTION 'Revision three did not copy the rejected revision line and allocations';
+    END IF;
+    UPDATE pg_temp.bm_accounting_budget_test_state SET budget_three=v_budget_id;
+END;
+$budget_revision_three$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $budget_revision_three_submit$
+DECLARE v_budget_id uuid;
+BEGIN
+    SELECT budget_three INTO v_budget_id FROM pg_temp.bm_accounting_budget_test_state;
+    PERFORM public.accounting_submit_budget(v_budget_id);
+END;
+$budget_revision_three_submit$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $budget_revision_three_approval$
+DECLARE
+    v_budget_one uuid;
+    v_budget_two uuid;
+    v_budget_three uuid;
+    v_budgeted_total numeric;
+    v_actual_total numeric;
+    v_status_one text;
+    v_status_two text;
+    v_status_three text;
+    v_journal_count bigint;
+    v_journal_count_before bigint;
+BEGIN
+    SELECT budget_one,budget_two,budget_three,journal_count_before
+      INTO v_budget_one,v_budget_two,v_budget_three,v_journal_count_before
+      FROM pg_temp.bm_accounting_budget_test_state LIMIT 1;
+    PERFORM public.accounting_approve_budget(v_budget_three);
+    SELECT status INTO v_status_one FROM public.accounting_budgets WHERE id=v_budget_one;
+    SELECT status INTO v_status_two FROM public.accounting_budgets WHERE id=v_budget_two;
+    SELECT status INTO v_status_three FROM public.accounting_budgets WHERE id=v_budget_three;
+    IF v_status_one<>'superseded' OR v_status_two<>'rejected' OR v_status_three<>'approved' THEN
+        RAISE EXCEPTION 'Budget version chain did not retain superseded/rejected/current-approved states';
+    END IF;
+    SELECT COALESCE(pg_catalog.sum(budgeted_amount),0),
+           COALESCE(pg_catalog.sum(actual_amount),0)
+      INTO v_budgeted_total,v_actual_total
+      FROM public.accounting_budget_vs_actual(v_budget_three,NULL);
+    IF v_budgeted_total<>1210000 OR v_actual_total<>0 THEN
+        RAISE EXCEPTION 'Approved budget vs actual returned unexpected annual totals: budget %, actual %',v_budgeted_total,v_actual_total;
+    END IF;
+    SELECT pg_catalog.count(*) INTO v_journal_count
+      FROM public.accounting_journals
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+    IF v_journal_count<>v_journal_count_before THEN
+        RAISE EXCEPTION 'Budget preparation/review/approval unexpectedly created accounting journals';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.accounting_journal_lines
+        WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+          AND account_id='30000000-0000-4000-8000-000000000407'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Budget approval unexpectedly posted expense ledger activity';
+    END IF;
+END;
+$budget_revision_three_approval$;
+
+RESET ROLE;
+
+DO $budget_workflow_postconditions$
+DECLARE
+    v_budget_one uuid;
+    v_budget_two uuid;
+    v_budget_three uuid;
+    v_approval_count integer;
+    v_submitted_count integer;
+    v_returned_count integer;
+    v_rejected_count integer;
+    v_approved_count integer;
+    v_superseded_count integer;
+    v_audit_submitted integer;
+    v_audit_returned integer;
+    v_audit_rejected integer;
+    v_audit_approved integer;
+    v_audit_superseded integer;
+BEGIN
+    SELECT budget_one,budget_two,budget_three
+      INTO v_budget_one,v_budget_two,v_budget_three
+      FROM pg_temp.bm_accounting_budget_test_state LIMIT 1;
+    SELECT pg_catalog.count(*)::integer,
+           pg_catalog.count(*) FILTER (WHERE action='submitted')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='returned')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='rejected')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='approved')::integer,
+           pg_catalog.count(*) FILTER (WHERE action='superseded')::integer
+      INTO v_approval_count,v_submitted_count,v_returned_count,v_rejected_count,
+           v_approved_count,v_superseded_count
+      FROM public.accounting_budget_approvals
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND budget_id IN (v_budget_one,v_budget_two,v_budget_three);
+    IF v_approval_count<>9 OR v_submitted_count<>4 OR v_returned_count<>1
+       OR v_rejected_count<>1 OR v_approved_count<>2 OR v_superseded_count<>1 THEN
+        RAISE EXCEPTION 'Budget approval decision history is incomplete or duplicated';
+    END IF;
+    SELECT
+        (SELECT pg_catalog.count(*)::integer FROM public.accounting_audit_log WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid AND entity_type='budget' AND action='budget_submitted' AND entity_id IN (v_budget_one,v_budget_two,v_budget_three)),
+        (SELECT pg_catalog.count(*)::integer FROM public.accounting_audit_log WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid AND entity_type='budget' AND action='budget_returned' AND entity_id=v_budget_one),
+        (SELECT pg_catalog.count(*)::integer FROM public.accounting_audit_log WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid AND entity_type='budget' AND action='budget_rejected' AND entity_id=v_budget_two),
+        (SELECT pg_catalog.count(*)::integer FROM public.accounting_audit_log WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid AND entity_type='budget' AND action='budget_approved' AND entity_id IN (v_budget_one,v_budget_three)),
+        (SELECT pg_catalog.count(*)::integer FROM public.accounting_audit_log WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid AND entity_type='budget' AND action='budget_superseded' AND entity_id=v_budget_one)
+      INTO v_audit_submitted,v_audit_returned,v_audit_rejected,v_audit_approved,v_audit_superseded;
+    IF v_audit_submitted<>4 OR v_audit_returned<>1 OR v_audit_rejected<>1
+       OR v_audit_approved<>2 OR v_audit_superseded<>1 THEN
+        RAISE EXCEPTION 'Budget lifecycle audit log did not match the immutable decision history';
+    END IF;
+    IF (SELECT created_by FROM public.accounting_budgets WHERE id=v_budget_one)
+       IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR (SELECT submitted_by FROM public.accounting_budgets WHERE id=v_budget_one)
+       IS DISTINCT FROM '30000000-0000-4000-8000-000000000106'::uuid
+       OR (SELECT approved_by FROM public.accounting_budgets WHERE id=v_budget_three)
+       IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Budget creator/submitter/approver identities were not preserved';
+    END IF;
+END;
+$budget_workflow_postconditions$;
+
 
 ROLLBACK;

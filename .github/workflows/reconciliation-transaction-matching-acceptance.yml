@@ -1,25 +1,28 @@
-name: Reconciliation and Fiscal-Year Close Acceptance
+name: Accounting Budget, Reconciliation and Fiscal-Year Close Acceptance
 
 on:
   push:
     branches:
       - work/reconciliation-review-completion-20261224
       - work/accounting-fiscal-year-close-acceptance-20261224
+      - work/accounting-budget-workflow-acceptance-20261224
   pull_request:
     branches:
       - work/reconciliation-transaction-matching-20261224
       - work/reconciliation-review-completion-20261224
+      - work/accounting-fiscal-year-close-acceptance-20261224
+      - work/accounting-budget-workflow-acceptance-20261224
 
 permissions:
   contents: read
 
 concurrency:
-  group: accounting-period-fiscal-year-close-acceptance-${{ github.ref }}
+  group: accounting-budget-period-fiscal-year-close-acceptance-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   reconciliation-review-completion:
-    name: PostgreSQL 17 replay + reconciliation and fiscal-year close acceptance
+    name: PostgreSQL 17 replay + budget and period-end Accounting acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -31,16 +34,18 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate reconciliation and transaction matching source
+      - name: Validate budget, reconciliation and period-end Accounting source
         run: |
           node --check js/accounting-reconciliation-csv.js
           node --check js/accounting-reconciliation-v2.js
+          node --check js/accounting-budgets.js
           node --test tests/accounting-reconciliation-statement-intake.test.cjs
           node --test tests/accounting-reconciliation-signed-balances.test.cjs
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
           node --test tests/accounting-reconciliation-matching.static.test.cjs
           node --test tests/accounting-reconciliation-review-completion.static.test.cjs
           node --test tests/accounting-fiscal-year-close.static.test.cjs
+          node --test tests/accounting-budget-workflow.static.test.cjs
           node --test tests/accounting-reconciliation-account-setup.static.test.cjs
           node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
 
@@ -57,6 +62,7 @@ jobs:
           baseline_version="20261105180000"
           accounting_cutoff_version="20261211142154"
           native_audit_migration="supabase/migrations/20261214113000_accounting_native_multicurrency_audit_actions.sql"
+          budget_review_guard_migration="supabase/migrations/20261214191500_accounting_budget_creator_checker_guard.sql"
           statement_intake_migration="supabase/migrations/20261224123000_harden_reconciliation_statement_intake.sql"
           period_audit_migration="supabase/migrations/20261224124500_allow_period_close_audit_actions.sql"
           baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
@@ -94,6 +100,10 @@ jobs:
             echo "::error::Native-multicurrency audit vocabulary migration is missing: $native_audit_migration"
             exit 1
           fi
+          if [[ ! -f "$budget_review_guard_migration" ]]; then
+            echo "::error::Budget creator-checker guard migration is missing: $budget_review_guard_migration"
+            exit 1
+          fi
           if [[ ! -f "$statement_intake_migration" ]]; then
             echo "::error::Statement Intake hardening migration is missing: $statement_intake_migration"
             exit 1
@@ -109,15 +119,17 @@ jobs:
           # Reproduce the relevant later audit migration before the period
           # migration so CI catches accidental removal of established actions.
           cp "$native_audit_migration" "$replay_migrations/"
+          cp "$budget_review_guard_migration" "$replay_migrations/"
           cp "$statement_intake_migration" "$replay_migrations/"
           cp "$period_audit_migration" "$replay_migrations/"
 
           echo "Repository migration files found: $total_count"
           echo "Canonical V4 through Reconciliation V2 cutoff migrations selected: $replay_count"
           echo "Existing native-multicurrency audit vocabulary replayed: $native_audit_migration"
+          echo "Budget creator-checker guard replayed: $budget_review_guard_migration"
           echo "Statement Intake hardening migration appended: $statement_intake_migration"
           echo "Period close/reopen audit migration appended: $period_audit_migration"
-          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 3))"
+          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 4))"
           echo "Accounting/Reconciliation V2 cutoff: $accounting_cutoff_version"
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
 
@@ -126,7 +138,7 @@ jobs:
         run: |
           supabase start --exclude studio,edge-runtime,imgproxy,storage-api,realtime,logflare,vector,supavisor,mailpit,postgres-meta
 
-      - name: Replay canonical V4, Reconciliation V2, multicurrency audit and close prerequisites
+      - name: Replay canonical V4, budget, Reconciliation V2, multicurrency audit and close prerequisites
         working-directory: ${{ runner.temp }}/believersmeet-supabase-v4-replay
         run: supabase db reset --local --no-seed
 
@@ -216,7 +228,7 @@ jobs:
             \$audit_vocabulary\$;
           "
 
-      - name: Run Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract
+      - name: Run Budget, Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres
