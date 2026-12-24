@@ -47,6 +47,9 @@ BEGIN
         SELECT 1 FROM public.accounting_departments
         WHERE id = '30000000-0000-4000-8000-000000000702'::uuid
     ) OR EXISTS (
+        SELECT 1 FROM public.accounting_exchange_rates
+        WHERE id = '30000000-0000-4000-8000-000000000703'::uuid
+    ) OR EXISTS (
         SELECT 1 FROM public.accounting_settings
         WHERE church_id = '30000000-0000-4000-8000-000000000202'::uuid
     ) OR EXISTS (
@@ -2599,6 +2602,64 @@ BEGIN
 END;
 $expense_submit_native_currency$;
 
+-- A newly approved rate effective before the expense date must not silently
+-- rewrite a submitted request's snapshot. Approval must fail closed and the
+-- reviewer must return the request for a fresh creator update/resubmission.
+RESET ROLE;
+
+INSERT INTO public.accounting_exchange_rates (
+    id,church_id,base_currency,quote_currency,effective_date,rate_type,rate_value,
+    rate_source,source_reference,revision_no,status,created_by
+) VALUES (
+    '30000000-0000-4000-8000-000000000703',
+    '30000000-0000-4000-8000-000000000201',
+    'USD','UGX',DATE '2025-01-10','spot',3650,
+    'Disposable Expense Request acceptance','EXPENSE-RATE-2025-01-10',1,'draft',
+    '30000000-0000-4000-8000-000000000101'
+);
+
+UPDATE public.accounting_exchange_rates
+   SET status='approved',
+       approved_by='30000000-0000-4000-8000-000000000104',
+       approved_at=pg_catalog.clock_timestamp()
+ WHERE church_id='30000000-0000-4000-8000-000000000201'
+   AND id='30000000-0000-4000-8000-000000000703';
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $expense_fx_snapshot_stale_guard$
+DECLARE
+    v_usd_id uuid;
+    v_denied boolean:=false;
+    v_functional_amount numeric;
+    v_rate numeric;
+    v_rate_id uuid;
+BEGIN
+    SELECT usd_request_id INTO v_usd_id FROM pg_temp.bm_accounting_expense_test_state;
+    BEGIN
+        PERFORM public.accounting_approve_expense_request(v_usd_id);
+    EXCEPTION WHEN serialization_failure THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Submitted USD expense was approved after a newer approved effective-date FX rate changed its snapshot.';
+    END IF;
+
+    SELECT functional_amount,exchange_rate,exchange_rate_id
+      INTO v_functional_amount,v_rate,v_rate_id
+      FROM public.accounting_expense_requests WHERE id=v_usd_id;
+    IF (SELECT status FROM public.accounting_expense_requests WHERE id=v_usd_id)<>'submitted'
+       OR v_functional_amount<>4429 OR v_rate<>3600.5
+       OR v_rate_id IS DISTINCT FROM '30000000-0000-4000-8000-000000000701'::uuid THEN
+        RAISE EXCEPTION 'Stale FX approval attempt mutated the submitted request snapshot or status.';
+    END IF;
+
+    PERFORM public.accounting_return_expense_request(
+        v_usd_id,'A newer approved spot rate exists; refresh this claim before approval.'
+    );
+END;
+$expense_fx_snapshot_stale_guard$;
+
 -- The creator holds both Finance Administrator and Financial Approver, but
 -- the database must still reject creator self-review.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
@@ -2649,10 +2710,32 @@ $expense_returned_edit$;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
 DO $expense_resubmit$
-DECLARE v_request_id uuid;
+DECLARE
+    v_request_id uuid;
+    v_usd_id uuid;
+    v_functional_amount numeric;
+    v_rate numeric;
+    v_rate_id uuid;
 BEGIN
-    SELECT ugx_request_id INTO v_request_id FROM pg_temp.bm_accounting_expense_test_state;
+    SELECT ugx_request_id,usd_request_id
+      INTO v_request_id,v_usd_id
+      FROM pg_temp.bm_accounting_expense_test_state;
     PERFORM public.accounting_submit_expense_request(v_request_id);
+
+    PERFORM public.accounting_update_expense_request(
+        v_usd_id,DATE '2025-01-15','USD supplier','Replacement audio mixer cable - refreshed FX snapshot',
+        1.23,'USD','30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+    PERFORM public.accounting_submit_expense_request(v_usd_id);
+
+    SELECT functional_amount,exchange_rate,exchange_rate_id
+      INTO v_functional_amount,v_rate,v_rate_id
+      FROM public.accounting_expense_requests WHERE id=v_usd_id;
+    IF v_functional_amount<>4490 OR v_rate<>3650
+       OR v_rate_id IS DISTINCT FROM '30000000-0000-4000-8000-000000000703'::uuid THEN
+        RAISE EXCEPTION 'Resubmitted USD expense did not receive the current approved FX snapshot.';
+    END IF;
 END;
 $expense_resubmit$;
 
@@ -2767,8 +2850,8 @@ BEGIN
       INTO v_decisions,v_created,v_updated,v_submitted,v_returned,v_approved,v_rejected_count
       FROM public.accounting_expense_request_decisions
      WHERE expense_request_id IN (v_ugx,v_usd,v_rejected);
-    IF v_decisions<>12 OR v_created<>3 OR v_updated<>1 OR v_submitted<>4
-       OR v_returned<>1 OR v_approved<>2 OR v_rejected_count<>1 THEN
+    IF v_decisions<>15 OR v_created<>3 OR v_updated<>2 OR v_submitted<>5
+       OR v_returned<>2 OR v_approved<>2 OR v_rejected_count<>1 THEN
         RAISE EXCEPTION 'Expense request decision history counts mismatch: total %, created %, updated %, submitted %, returned %, approved %, rejected %.',
             v_decisions,v_created,v_updated,v_submitted,v_returned,v_approved,v_rejected_count;
     END IF;
@@ -2778,8 +2861,8 @@ BEGIN
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
        AND entity_type='expense_request'
        AND entity_id IN (v_ugx,v_usd,v_rejected);
-    IF v_audit_count<>12 THEN
-        RAISE EXCEPTION 'Expense request audit log count mismatch: expected 12, found %.',v_audit_count;
+    IF v_audit_count<>15 THEN
+        RAISE EXCEPTION 'Expense request audit log count mismatch: expected 15, found %.',v_audit_count;
     END IF;
 
     IF (SELECT created_by FROM public.accounting_expense_requests WHERE id=v_ugx)
