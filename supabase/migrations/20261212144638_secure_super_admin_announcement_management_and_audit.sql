@@ -74,7 +74,7 @@ BEGIN
 
     RETURN v_id;
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_create_platform_announcement(text,text,text,uuid,timestamp with time zone,timestamp with time zone,boolean) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_create_platform_announcement(text,text,text,uuid,timestamp with time zone,timestamp with time zone,boolean) FROM PUBLIC, anon, authenticated;
@@ -118,7 +118,7 @@ BEGIN
 
     DELETE FROM public.announcements WHERE id=p_announcement_id AND church_id IS NULL;
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_delete_platform_announcement(uuid,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_delete_platform_announcement(uuid,text) FROM PUBLIC, anon, authenticated;
@@ -170,7 +170,7 @@ BEGIN
             'expires_at',v_expiry,'target_type',v_current.target_type,'target_id',v_current.target_id)
     );
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_expire_platform_announcement(uuid,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_expire_platform_announcement(uuid,text) FROM PUBLIC, anon, authenticated;
@@ -197,7 +197,7 @@ BEGIN
     ORDER BY al.created_at DESC
     LIMIT LEAST(GREATEST(COALESCE(p_limit,100),1),250);
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_list_platform_announcement_audit(integer) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_list_platform_announcement_audit(integer) FROM PUBLIC, anon, authenticated;
@@ -223,7 +223,7 @@ BEGIN
     ORDER BY a.created_at DESC
     LIMIT LEAST(GREATEST(COALESCE(p_limit,100),1),250);
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_list_platform_announcements(integer) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_list_platform_announcements(integer) FROM PUBLIC, anon, authenticated;
@@ -252,7 +252,7 @@ BEGIN
     ORDER BY al.changed_at DESC
     LIMIT LEAST(GREATEST(COALESCE(p_limit,100),1),250);
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_list_role_audit_log(integer) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_list_role_audit_log(integer) FROM PUBLIC, anon, authenticated;
@@ -336,7 +336,7 @@ BEGIN
         v_after
     );
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.super_admin_update_platform_announcement(uuid,text,text,text,uuid,timestamp with time zone,timestamp with time zone,boolean,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.super_admin_update_platform_announcement(uuid,text,text,text,uuid,timestamp with time zone,timestamp with time zone,boolean,text) FROM PUBLIC, anon, authenticated;
