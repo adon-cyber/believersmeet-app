@@ -513,6 +513,46 @@ CREATE TRIGGER event_ticket_refund_decisions_guard_trg
 BEFORE INSERT ON private.event_ticket_refund_decisions
 FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_guard_decision();
 
+CREATE FUNCTION private.event_ticket_refund_prevent_request_delete()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    RAISE EXCEPTION 'Event-ticket refund requests are permanent audit records and cannot be deleted.' USING ERRCODE = '55000';
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_prevent_request_delete() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_prevent_request_delete() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER event_ticket_refund_requests_no_delete_trg
+BEFORE DELETE ON private.event_ticket_refund_requests
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_request_delete();
+
+CREATE FUNCTION private.event_ticket_refund_prevent_ledger_truncate()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    RAISE EXCEPTION 'Private event-ticket refund ledger records cannot be truncated.' USING ERRCODE = '55000';
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_prevent_ledger_truncate() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_prevent_ledger_truncate() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER event_ticket_refund_requests_no_truncate_trg
+BEFORE TRUNCATE ON private.event_ticket_refund_requests
+FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_ledger_truncate();
+
+CREATE TRIGGER event_ticket_refund_provider_attempts_no_truncate_trg
+BEFORE TRUNCATE ON private.event_ticket_refund_provider_attempts
+FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_ledger_truncate();
+
 CREATE FUNCTION private.event_ticket_refund_guard_attempt_update()
 RETURNS TRIGGER
 LANGUAGE plpgsql
