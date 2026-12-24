@@ -287,10 +287,18 @@ This audit is source inspection and documentation only. It does not modify the d
 - PR #105, #116, #118 and #120 remain independent Drafts until the integration plan and exact Preview acceptance are explicitly approved.
 
 
-## 14. Settlement finalization contract follow-on — 24 December 2026
+## 14. Two-person settlement evidence authorization — 24 December 2026
 
-The detailed finalization contract is now maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120's disposable PostgreSQL 17 evidence contract has been expanded to cover exact transaction/amount/currency linkage, pre-provider-acceptance rejection, evidence actor separation, hash shape, duplicate evidence and no ticket/payment mutation from evidence insertion.
+The detailed finalization contract is maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now separates evidence recording and independent verification into two authenticated RPCs:
 
-An additional evidence-control gap was recorded: the current BEFORE INSERT guard checks that the recorder and verifier are not the requester or approver and are not each other, but it does not validate current active church membership or a dedicated evidence-verification permission. The happy-path test fixture now uses two active same-church users, but that is fixture quality, not proof of authorization enforcement. The future trusted evidence-writing RPC must perform the current actor/profile/church/permission checks and verify the digest against the retained evidence object.
+- `public.event_ticket_refund_record_settlement_evidence(...)` derives the recorder identity from `auth.uid()`, locks and validates the original payment/order/request, and calls the existing `assert_church_accounting_permission` helper with `accounting.event_ticket_refunds.evidence.record`.
+- `public.event_ticket_refund_verify_settlement_evidence(uuid,text)` derives the verifier identity from `auth.uid()`, calls the same central helper with `accounting.event_ticket_refunds.evidence.verify`, and appends a separate immutable verification row.
+- The requester and original approver cannot record or verify the evidence. The verifier must also differ from the recorder.
+- The central helper rechecks active, unblocked profile membership in an approved church and the active assigned permission under a row lock.
+- Neither permission key is mapped to any role by this work. The product/control owner must approve which roles receive the keys.
 
-No finalizer, accounting refund posting, order/ticket transition, attendee mutation or capacity-release logic has been implemented. These remain blocked on confirmed Pesapal settlement finality, Finance accounting/FX treatment, admission policy, authorization scope and the full integrated schema acceptance described in the companion contract.
+The disposable PostgreSQL 17 contract now tests active same-church happy-path actors, requester/approver/recorder conflicts, inactive and blocked accounts with test permission rows, cross-church actors, exact amount/currency, premature evidence, duplicate evidence and duplicate verification. Recording and verification alone do not finalize the refund or modify the original transaction/ticket.
+
+**Remaining evidence-integrity limitation:** the database validates the SHA-256 digest format, but the current RPC accepts the digest as an input and does not download the retained Storage object and independently hash its bytes. Storage object key is optional. Before finalization, a trusted evidence-upload service must bind the immutable object key, recompute the digest from the actual bytes and preserve provenance.
+
+No finalizer, accounting refund posting, order/ticket transition, attendee mutation or capacity-release logic has been implemented. These remain blocked on confirmed Pesapal settlement finality, Finance accounting/FX treatment, admission policy, approved role mappings, server-side object hashing and full integrated schema acceptance.
