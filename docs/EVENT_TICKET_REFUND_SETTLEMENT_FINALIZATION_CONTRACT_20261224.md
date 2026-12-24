@@ -25,6 +25,8 @@ The expanded PostgreSQL 17 contract tests active same-church recorder/verifier s
 
 **Remaining evidence-integrity limitation:** the database validates the SHA-256 string format, but the RPC currently receives that digest as an input and does not independently download the Storage object and recompute the hash from its bytes. The storage object key is optional. Before finalization, a trusted upload/evidence service must validate the stored object, recompute and compare its digest, bind the immutable object key to the evidence record, and preserve provenance. The current RPC permissions are deliberately not mapped to any Finance role; the control owner must approve the actor matrix before anyone can use these actions.
 
+Both evidence RPCs use the payment callback lock order: lock the original transaction, lock the ticket order, acquire the church-scoped advisory lock used to serialize financial authorization changes, then lock the refund request and evidence rows. This avoids taking the church advisory lock while waiting for a payment row that a callback may hold while waiting for church-scoped work. A full integrated-schema deadlock/concurrency test remains required before rollout.
+
 The evidence and verification rows are audit inputs. Neither is self-authenticating proof that Pesapal paid the refund.
 
 ## 3. Required state gates
