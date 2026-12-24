@@ -62,7 +62,7 @@ test('runtime contract creates posted ledger movements and exercises split/parti
     assert.match(runtime, /accounting_create_journal\(/);
     assert.match(runtime, /accounting_submit_journal\(/);
     assert.match(runtime, /accounting_post_journal\(/);
-    assert.match(runtime, /reconciliation_match_line_v2/);
+    assert.match(runtime, /accounting_match_reconciliation_line_v2/);
     assert.match(runtime, /Expected six split\/partial reconciliation match rows/);
     assert.match(runtime, /Expected the same statement\/journal pair accepted a duplicate match row|same statement\/journal pair accepted a duplicate match row/i);
     assert.match(runtime, /Statement matching accepted an allocation beyond the remaining statement-line amount/);
