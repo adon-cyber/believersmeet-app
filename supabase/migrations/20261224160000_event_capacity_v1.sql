@@ -94,7 +94,9 @@ REVOKE ALL ON FUNCTION private.lock_event_capacity(uuid)
 -- not two. Free/manual coupon registrations without a ticket order count directly.
 -- Unsubmitted pending orders release their reservation after expires_at. A pending
 -- order with a provider transaction or an awaiting manual receipt keeps its place
--- until the payment lifecycle reaches a terminal state.
+-- until the payment lifecycle reaches a terminal state. This count helper is VOLATILE
+-- deliberately: when a concurrent insert waits on the event advisory lock, the count
+-- must use a fresh READ COMMITTED snapshot after the prior reservation commits.
 CREATE FUNCTION private.event_capacity_occupied_count(
     p_event_id uuid,
     p_exclude_order_id uuid DEFAULT NULL,
@@ -102,7 +104,7 @@ CREATE FUNCTION private.event_capacity_occupied_count(
 )
 RETURNS bigint
 LANGUAGE sql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
@@ -259,7 +261,7 @@ BEGIN
             OR (
                 NEW.payment_status = 'PENDING'
                 AND (
-                    NEW.expires_at > pg_catalog.clock_timestamp()
+                    NEW.expires_at > pg_catalog.statement_timestamp()
                     OR NEW.transaction_id IS NOT NULL
                     OR EXISTS (
                         SELECT 1
@@ -510,7 +512,7 @@ RETURNS TABLE (
     is_full boolean
 )
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
@@ -572,12 +574,7 @@ BEGIN
         RAISE EXCEPTION 'Event capacity status grants do not match the authenticated-only contract.';
     END IF;
 
-    IF pg_catalog.has_table_privilege('authenticated','public.events','UPDATE') THEN
-        -- Existing table-level update privilege is not changed here; capacity remains
-        -- guarded by the database trigger even if other event fields are writable.
-        NULL;
-    END IF;
-END;
+ND;
 $postflight$;
 
 COMMIT;
