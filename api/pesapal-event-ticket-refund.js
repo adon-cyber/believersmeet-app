@@ -187,6 +187,7 @@ export default async function handler(req, res) {
 
         stage = 'pesapal_refund_request';
         let providerPayload;
+        let providerHttpOk = false;
         try {
             const result = await fetchPesapalJsonWithTimeout(
                 baseUrl + '/api/Transactions/RefundRequest',
@@ -208,6 +209,7 @@ export default async function handler(req, res) {
                 18000
             );
             providerPayload = result.payload;
+            providerHttpOk = result.response.ok;
         } catch (providerError) {
             await recordProviderResult(admin, refundRequestId, 'unknown',
                 'The provider call did not return a reliable response. Do not resubmit; reconcile this attempt with the Pesapal merchant account.');
@@ -221,7 +223,7 @@ export default async function handler(req, res) {
 
         const providerStatus = String(providerPayload?.status || '');
         const providerMessage = String(providerPayload?.message || providerPayload?.error?.message || '');
-        if (providerStatus === '200') {
+        if (providerHttpOk && providerStatus === '200') {
             await recordProviderResult(admin, refundRequestId, 'accepted', providerMessage);
             return res.status(202).json({
                 success: true,
