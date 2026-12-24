@@ -1731,10 +1731,18 @@ async function loadEvents() {
 
         if (statsError) throw statsError;
 
-        const { data: capacityRows, error: capacityError } = await window.sbClient.rpc('get_event_capacity_status', {
-            p_event_ids: events.map(eventRecord => eventRecord.id)
-        });
-        if (capacityError) throw capacityError;
+        // The server limits each aggregate capacity lookup to 200 IDs.
+        // Chunk the event feed so large churches' event archives do not fail
+        // merely because they have more than 200 visible events.
+        const capacityRows = [];
+        for (let offset = 0; offset < events.length; offset += 200) {
+            const eventIdBatch = events.slice(offset, offset + 200).map(eventRecord => eventRecord.id);
+            const { data: batchRows, error: capacityError } = await window.sbClient.rpc('get_event_capacity_status', {
+                p_event_ids: eventIdBatch
+            });
+            if (capacityError) throw capacityError;
+            capacityRows.push(...(Array.isArray(batchRows) ? batchRows : []));
+        }
 
         const statsMap = new Map(
             (stats || []).map(s => [s.event_id, s])
