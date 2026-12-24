@@ -112,7 +112,7 @@ CREATE TABLE public.event_attendees(
 );
 
 CREATE TABLE private.event_checkins(
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     event_id uuid NOT NULL REFERENCES public.events(id),
     event_registration_id uuid NOT NULL UNIQUE REFERENCES public.event_registrations(id),
     event_ticket_order_id uuid REFERENCES public.event_ticket_orders(id),
