@@ -2339,7 +2339,7 @@ BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read')
-       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000106'::uuid,'accounting.expenses.create')
+       OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
         RAISE EXCEPTION 'Budget Manager must remain read-only for Expense Requests.';
