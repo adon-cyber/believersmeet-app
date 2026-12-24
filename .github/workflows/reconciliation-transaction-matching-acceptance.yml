@@ -33,10 +33,11 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate reconciliation and transaction matching source
+      - name: Validate budget, reconciliation and period-end Accounting source
         run: |
           node --check js/accounting-reconciliation-csv.js
           node --check js/accounting-reconciliation-v2.js
+          node --check js/accounting-budgets.js
           node --test tests/accounting-reconciliation-statement-intake.test.cjs
           node --test tests/accounting-reconciliation-signed-balances.test.cjs
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
