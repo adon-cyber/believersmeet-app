@@ -197,7 +197,7 @@
 
     <!-- Navigation Bar -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261218-subscription-link-v1"></script>
+<script src="js/workspace-nav.js?v=20261223-church-admin-dashboard-v1"></script>
 
     <!-- Main Content -->
     <main id="church-dashboard-main" hidden class="bm-church-dashboard max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
@@ -466,10 +466,10 @@
             }
 
             const normalizedRole = String(profile.role || '').trim().toLowerCase();
-            const isChurchAdmin = ['admin', 'church_admin'].includes(normalizedRole);
+            const isChurchAdmin = normalizedRole === 'church_admin';
 
-            if (!isChurchAdmin || profile.status !== 'active' || profile.is_blocked === true) {
-                alert("Access Denied: this workspace is reserved for an active Church Admin.");
+            if (!isChurchAdmin || profile.status !== 'active' || profile.is_blocked !== false) {
+                alert("Access Denied: this workspace is reserved for an active, unblocked Church Admin.");
                 window.location.replace('feed.html');
                 return;
             }
@@ -790,22 +790,21 @@
 
         async function loadMembers() {
             const container = document.getElementById('member-list');
-            const { data: members, error } = await window.sbClient
-                .from('profiles')
-                .select('id, full_name, role')
-                .eq('church_id', userChurchId);
+            const { data: members, error } = await window.sbClient.rpc(
+                'get_church_members_for_admin'
+            );
 
             if (error) {
                 container.innerHTML = `<p class="text-red-400 py-3">Error loading members: ${escapeHTML(error.message)}</p>`;
                 return;
             }
 
-            container.innerHTML = members && members.length > 0 ? members.map(m => `
+            container.innerHTML = members && members.length > 0 ? members.map(member => `
                 <div class="py-3 flex items-center justify-between">
-                    <span class="text-sm font-medium text-white">${escapeHTML(m.full_name || 'Anonymous Member')}</span>
-                    <span class="px-2 py-0.5 text-xs rounded bg-blue-900 text-blue-200 font-medium">${escapeHTML(m.role || 'member')}</span>
+                    <span class="text-sm font-medium text-white">${escapeHTML(member.full_name || 'Church member')}</span>
+                    <span class="px-2 py-0.5 text-xs rounded bg-blue-900 text-blue-200 font-medium">${escapeHTML(member.role || 'member')}</span>
                 </div>
-            `).join('') : '<p class="text-slate-400 py-3">No members joined your church yet.</p>';
+            `).join('') : '<p class="text-slate-400 py-3">No active members are available for your church yet.</p>';
         }
 
         async function saveChurchLocation(latitude, longitude, location, address) {
