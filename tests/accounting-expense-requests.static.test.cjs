@@ -142,6 +142,12 @@ test('PostgreSQL runtime contract covers distinct actors, USD conversion, RLS an
     'v_functional<>4429',
     'creator/submitter/reviewer identities were not preserved',
     'Cross-church Financial Approver read Expense Requests from another church.',
+    'Cross-church expense account was accepted.',
+    'Cross-church expense fund was accepted.',
+    'Cross-church expense department was accepted.',
+    'The submitted USD expense was approved after a newer approved effective-date FX rate changed its snapshot.',
+    'Stale FX approval attempt mutated the submitted request snapshot or status.',
+    'Resubmitted USD expense did not receive the current approved FX snapshot.',
     'Expense request decision history unexpectedly allowed an UPDATE.'
   ]) {
     assert.ok(runtime.includes(marker), `Missing runtime acceptance marker: ${marker}`);
