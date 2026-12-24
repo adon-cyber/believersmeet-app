@@ -287,18 +287,19 @@ This audit is source inspection and documentation only. It does not modify the d
 - PR #105, #116, #118 and #120 remain independent Drafts until the integration plan and exact Preview acceptance are explicitly approved.
 
 
-## 14. Two-person settlement evidence authorization — 24 December 2026
+## 14. Trusted private evidence storage and two-person verification — 24 December 2026
 
-The detailed finalization contract is maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now separates evidence recording and independent verification into two authenticated RPCs:
+The finalization contract is maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now has a Preview-only server route at `api/event-ticket-refund-evidence.js` and file primitives at `lib/event-ticket-refund-evidence.js`.
 
-- `public.event_ticket_refund_record_settlement_evidence(...)` derives the recorder identity from `auth.uid()`, locks and validates the original payment/order/request, and calls the existing `assert_church_accounting_permission` helper with `accounting.event_ticket_refunds.evidence.record`.
-- `public.event_ticket_refund_verify_settlement_evidence(uuid,text)` derives the verifier identity from `auth.uid()`, calls the same central helper with `accounting.event_ticket_refunds.evidence.verify`, and appends a separate immutable verification row.
-- The requester and original approver cannot record or verify the evidence. The verifier must also differ from the recorder.
-- The central helper rechecks active, unblocked profile membership in an approved church and the active assigned permission under a row lock.
-- Neither permission key is mapped to any role by this work. The product/control owner must approve which roles receive the keys.
+- The route requires a verified Bearer session, a Vercel Preview environment and the explicit `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true` feature flag. It is disabled by default.
+- A church-scoped read-only permission preflight rejects requesters, original approvers and users without `accounting.event_ticket_refunds.evidence.record` before the API reads or uploads the file. The authenticated record RPC repeats the checks under transaction locks.
+- The API accepts only PDF/JPEG/PNG signatures up to 4 MiB, generates the object key server-side and writes to a private `event-ticket-refund-evidence` bucket with `upsert=false`.
+- It downloads the stored object and hashes the actual retained bytes. A service-role-only database RPC creates a single-use attestation bound to actor, refund request, object key, SHA-256, MIME type and byte length. The authenticated record RPC consumes that attestation; the browser cannot submit a path or digest.
+- Independent verification retrieves only minimal object metadata after the dedicated `evidence.verify` permission check, downloads and hashes the same retained object, creates a separate attestation for the verifier and consumes it once through the verification RPC.
+- Evidence, verification, server attestation and attestation-consumption tables are RLS/Force-RLS protected and append-only. The API returns no signed/public object URL. No Finance permission role mappings have been added.
 
-The disposable PostgreSQL 17 contract now tests active same-church happy-path actors, requester/approver/recorder conflicts, inactive and blocked accounts with test permission rows, cross-church actors, exact amount/currency, premature evidence, duplicate evidence and duplicate verification. Recording and verification alone do not finalize the refund or modify the original transaction/ticket.
+The disposable PostgreSQL 17 tests cover the service-only attestation boundary, path/MIME/hash validation, authorized preflight, unauthorized preflight denial, exact object metadata binding, one-use record and verify consumption, actor separation and no refund/ticket/capacity mutation from evidence actions. Node tests cover PDF/PNG/JPEG signature parsing, SHA-256 calculation, size limits, streamed request-body limits, bearer parsing and object-key namespace validation.
 
-**Remaining evidence-integrity limitation:** the database validates the SHA-256 digest format, but the current RPC accepts the digest as an input and does not download the retained Storage object and independently hash its bytes. Storage object key is optional. Before finalization, a trusted evidence-upload service must bind the immutable object key, recompute the digest from the actual bytes and preserve provenance.
+**Integration limitation:** the code has not been deployed to Preview or exercised against a real Supabase Storage bucket. The Preview-only feature flag remains off. The CI fixture proves the SQL attestation contract, not the live Storage API, Vercel body streaming, bucket configuration or browser round-trip. A dedicated Preview Storage/browser acceptance gate is still required before enabling the flag.
 
-No finalizer, accounting refund posting, order/ticket transition, attendee mutation or capacity-release logic has been implemented. These remain blocked on confirmed Pesapal settlement finality, Finance accounting/FX treatment, admission policy, approved role mappings, server-side object hashing and full integrated schema acceptance.
+No finalizer, accounting refund posting, order/ticket transition, attendee mutation or capacity-release logic has been implemented. These remain blocked on confirmed Pesapal settlement finality, Finance accounting/FX treatment, admission policy, approved role mappings, the real Preview storage/browser acceptance and full integrated schema acceptance.
