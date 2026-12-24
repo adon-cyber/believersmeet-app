@@ -142,12 +142,114 @@ BEGIN
     WHERE t.id=p_transaction_id
     FOR SHARE OF t,o;
 
-    IF NOT FOUND
-       OR v_transaction.payment_type IS DISTINCT FROM 'event_ticket'
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No event-ticket order is linked to this payment transaction.'
+            USING ERRCODE='23503';
+    END IF;
+
+    IF v_transaction.payment_type IS DISTINCT FROM 'event_ticket'
        OR v_transaction.payment_method IS DISTINCT FROM 'pesapal'
        OR v_transaction.status IS DISTINCT FROM 'COMPLETED'
        OR v_transaction.merchant_reference IS DISTINCT FROM p_merchant_reference
-       OR v_transaction.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$'
+       OR v_transaction.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}
+    INSERT INTO private.event_ticket_provider_confirmations (
+        transaction_id,order_id,merchant_reference,confirmation_code,capture_source
+    )
+    VALUES (
+        v_transaction.transaction_id,v_transaction.order_id,
+        v_transaction.merchant_reference,v_code,v_source
+    )
+    ON CONFLICT (transaction_id) DO NOTHING;
+
+    GET DIAGNOSTICS v_inserted_rows = ROW_COUNT;
+
+    SELECT stored.order_id,stored.merchant_reference,stored.confirmation_code
+      INTO v_existing
+      FROM private.event_ticket_provider_confirmations AS stored
+     WHERE stored.transaction_id=p_transaction_id;
+
+    IF NOT FOUND
+       OR v_existing.order_id IS DISTINCT FROM v_transaction.order_id
+       OR v_existing.merchant_reference IS DISTINCT FROM v_transaction.merchant_reference
+       OR v_existing.confirmation_code IS DISTINCT FROM v_code THEN
+        RAISE EXCEPTION 'A different provider confirmation code is already stored for this event-ticket payment. Manual review is required.'
+            USING ERRCODE='23514';
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'stored',true,
+        'already_stored',v_inserted_rows=0
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)
+    TO service_role;
+
+CREATE FUNCTION public.event_ticket_get_provider_confirmation_code(p_transaction_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT stored.confirmation_code
+      FROM private.event_ticket_provider_confirmations AS stored
+      JOIN public.transactions AS transaction
+        ON transaction.id=stored.transaction_id
+      JOIN public.event_ticket_orders AS ticket_order
+        ON ticket_order.id=stored.order_id
+       AND ticket_order.transaction_id=transaction.id
+     WHERE transaction.id=p_transaction_id
+       AND transaction.payment_type='event_ticket'
+       AND transaction.payment_method='pesapal'
+       AND transaction.status='COMPLETED'
+       AND ticket_order.payment_status='COMPLETED'
+     LIMIT 1;
+$function$;
+
+ALTER FUNCTION public.event_ticket_get_provider_confirmation_code(uuid)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid)
+    TO service_role;
+
+COMMENT ON FUNCTION public.event_ticket_store_provider_confirmation_code(uuid,text,text,text) IS
+'Stores a verified Pesapal event-ticket confirmation code in a private immutable table. Service-role only; never returns the code.';
+COMMENT ON FUNCTION public.event_ticket_get_provider_confirmation_code(uuid) IS
+'Returns a confirmation code only to the trusted server service role for a completed Pesapal event-ticket payment.';
+
+DO $postflight$
+BEGIN
+    IF (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='private.event_ticket_provider_confirmations'::regclass) IS NOT TRUE
+       OR (SELECT relforcerowsecurity FROM pg_catalog.pg_class WHERE oid='private.event_ticket_provider_confirmations'::regclass) IS NOT TRUE THEN
+        RAISE EXCEPTION 'Private confirmation evidence RLS/Force-RLS postflight failed.';
+    END IF;
+
+    IF pg_catalog.has_table_privilege('anon','private.event_ticket_provider_confirmations','SELECT')
+       OR pg_catalog.has_table_privilege('authenticated','private.event_ticket_provider_confirmations','SELECT')
+       OR pg_catalog.has_table_privilege('service_role','private.event_ticket_provider_confirmations','SELECT') THEN
+        RAISE EXCEPTION 'Direct table SELECT privilege exists for an API role.';
+    END IF;
+
+    IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE') THEN
+        RAISE EXCEPTION 'Confirmation persistence RPC grants do not match the service-role-only contract.';
+    END IF;
+END;
+$postflight$;
+
+COMMIT;
+
        OR v_transaction.order_church_id IS DISTINCT FROM v_transaction.church_id
        OR v_transaction.buyer_user_id IS DISTINCT FROM v_transaction.user_id
        OR v_transaction.order_reference IS DISTINCT FROM v_transaction.merchant_reference
