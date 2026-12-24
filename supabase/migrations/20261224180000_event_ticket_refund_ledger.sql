@@ -89,6 +89,7 @@ BEGIN
        OR to_regclass('private.event_ticket_refund_settlement_evidence_attestation_consumptions') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_attest_settlement_evidence_file(uuid,uuid,uuid,text,text,text,bigint)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_assert_settlement_evidence_record_permission(uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
@@ -1830,6 +1831,75 @@ ALTER FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metada
 REVOKE ALL ON FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(UUID) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(UUID) TO authenticated;
 
+-- Read-only preflight so unauthorized users are rejected before file bytes
+-- are uploaded. The write RPC repeats every check under its transaction locks.
+CREATE FUNCTION public.event_ticket_refund_assert_settlement_evidence_record_permission(
+    p_refund_request_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
+    v_request RECORD;
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT r.id, r.church_id, r.requested_by_user_id, r.request_status,
+           d.actor_user_id AS approver_user_id, a.attempt_status
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
+      JOIN private.event_ticket_refund_provider_attempts a
+        ON a.church_id = r.church_id
+       AND a.refund_request_id = r.id
+       AND a.transaction_id = r.transaction_id
+      JOIN public.transactions t
+        ON t.church_id = r.church_id AND t.id = r.transaction_id
+      JOIN public.event_ticket_orders o
+        ON o.church_id = r.church_id
+       AND o.id = r.order_id
+       AND o.transaction_id = r.transaction_id
+     WHERE r.id = p_refund_request_id
+       AND (
+            (r.request_status = 'provider_accepted' AND a.attempt_status = 'accepted')
+            OR (r.request_status = 'requires_review' AND a.attempt_status = 'unknown')
+       )
+       AND t.status = 'COMPLETED'
+       AND t.payment_type = 'event_ticket'
+       AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
+       AND o.payment_status = 'COMPLETED'
+       AND o.ticket_status = 'ISSUED';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request is not eligible for evidence recording.' USING ERRCODE = '55000';
+    END IF;
+
+    IF v_actor = v_request.requested_by_user_id
+       OR v_actor IS NOT DISTINCT FROM v_request.approver_user_id THEN
+        RAISE EXCEPTION 'The requester and original approver cannot record settlement evidence.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(
+        v_request.church_id,
+        'accounting.event_ticket_refunds.evidence.record'
+    );
+
+    RETURN TRUE;
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_assert_settlement_evidence_record_permission(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_assert_settlement_evidence_record_permission(UUID) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_assert_settlement_evidence_record_permission(UUID) TO authenticated;
+
 CREATE FUNCTION public.event_ticket_refund_record_settlement_evidence(
     p_refund_request_id UUID,
     p_evidence_type TEXT,
@@ -2245,6 +2315,9 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_assert_settlement_evidence_record_permission(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_assert_settlement_evidence_record_permission(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_assert_settlement_evidence_record_permission(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
