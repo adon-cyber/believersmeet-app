@@ -97,18 +97,8 @@ test('venue order RPC rejects cross-church members and guest identities without 
   assert.match(contract,/attendee_email='guest@venue\.example'/);
 });
 
-
 test('venue-order runtime uses an isolated ISO currency to avoid duplicate catalogue fixtures',()=>{
-  const start=contract.indexOf('DO $venue_order_scope
-  assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
-  assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
-  for (const source of [workflow,eventDraftWorkflow]) {
-    const supplement=source.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
-    const contractStep=source.indexOf('supabase/tests/event_guest_manual_payment_contract.sql');
-    assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
-  }
-});
-);
+  const start=contract.indexOf('DO $venue_order_scope$');
   const end=contract.indexOf('$venue_order_scope$;',start);
   const venueScope=contract.slice(start,end);
   assert.match(venueScope,/currency_code\)\s*VALUES\(v_event,v_church,'paid',100,'EUR'/);
