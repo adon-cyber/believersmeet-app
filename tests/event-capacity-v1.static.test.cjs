@@ -42,7 +42,7 @@ test('capacity triggers protect free registration, paid ticket orders and capaci
     assert.match(sql, /BEFORE INSERT OR UPDATE OF event_id, event_ticket_order_id\s+ON public\.event_registrations/);
     assert.match(sql, /BEFORE INSERT OR UPDATE OF event_id, payment_status, ticket_status, expires_at, transaction_id\s+ON public\.event_ticket_orders/);
     assert.match(sql, /BEFORE UPDATE OF capacity\s+ON public\.events/);
-    assert.match(sql, /Capacity cannot be reduced below the number of existing registrations/);
+    assert.match(sql, /Capacity cannot be reduced below the number of active registrations and ticket reservations/);
 });
 
 test('direct event creation and private draft save/publish preserve capacity through secure RPC wrappers', () => {
