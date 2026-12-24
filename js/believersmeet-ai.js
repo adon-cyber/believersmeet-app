@@ -1,5 +1,6 @@
-/* BelieversMeet AI Help Preview — local, curated guidance search only.
- * No account records, network requests, model calls, writes or provider secrets.
+/* BelieversMeet AI Help client.
+ * Uses the authenticated same-origin API for conversational answers and keeps
+ * reviewed local help content as a fallback. Provider secrets remain server-side.
  */
 (function () {
     'use strict';
@@ -259,7 +260,7 @@
         loading.className = 'mr-auto max-w-[90%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500';
         loading.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>BelieversMeet AI is preparing an answer…';
         output.appendChild(loading);
-        status.textContent = 'Checking the reviewed product guidance and preparing an answer. Your private church records are not accessed.';
+        status.textContent = 'Checking reviewed product guidance and any relevant workspace results your account is allowed to view. Sensitive records are excluded from AI search.';
         try {
             const token = await getAccessToken();
             const history = conversationHistory.slice(0, -1).slice(-8).map(item => ({
@@ -274,7 +275,8 @@
                 },
                 body: JSON.stringify({
                     question: cleanQuestion,
-                    history
+                    history,
+                    page: { path: window.location.pathname, title: document.title }
                 })
             });
             const payload = await response.json().catch(() => ({}));
@@ -322,5 +324,5 @@
         askWithAI(question);
     });
     showEmpty('What would you like help with?', 'Ask about finding a church, joining, giving, payments, events, attendance, groups, chat, sermons or Accounting.');
-    status.textContent = 'Ask about BelieversMeet navigation and workflows. The AI does not access your private church records.';
+    status.textContent = 'Ask about BelieversMeet navigation and workflows. Search is limited to non-sensitive workspace content your account is allowed to view.';
 })();
