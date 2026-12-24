@@ -304,12 +304,25 @@ The extension now includes:
 - a service-role-only `public.event_ticket_get_provider_refund_details(uuid)` RPC returning only the confirmation code and provider tender, and only while the original transaction and ticket order remain completed;
 - disposable PostgreSQL 17 contract coverage for Visa and M-Pesa snapshots, same-value replay, conflicting tender rejection, browser-role denial, and completed-payment/order gating.
 
-**Validation boundary:** at the last check, 8 of 10 current-head PR workflows had passed; the dedicated confirmation PostgreSQL 17 workflow and the Super Admin profile-verification security workflow were still pending. The earlier PR #118 head passed its checks, but that does not validate this tender extension. Treat the new source as unvalidated until the exact current head passes.
+**Exact-head validation passed:** PR #118 head `c055656c78b1a18a5c4ec55b9523830ebb782382` passed all 10 of 10 pull-request workflows, including the extended confirmation/tender PostgreSQL 17 migration/runtime contract and Super Admin profile-verification security suite. The current PR remains Draft and unmerged. The migration and API are still source-only.
+
+### 14.2 Versioned fail-closed tender classifier — source added to PR #120
+
+Added `lib/pesapal-event-ticket-tender.js` and `tests/pesapal-event-ticket-tender.test.js` to the refund-ledger branch.
+
+- The classifier accepts only a server-verified provider `payment_method` value; it must never accept a browser-supplied method.
+- It uses an explicit, exact-match allowlist for card brands and mobile-money method names. It does not use fuzzy substring matching or infer a tender from the generic gateway label `pesapal`.
+- Recognized card methods expose only the provider constraint `partial_or_full`; recognized mobile-money methods expose `full_only`.
+- Missing, invalid, overlong or unfamiliar values return no tender type and no refund-amount rule, and require manual review.
+- The result includes a classifier version. The classifier does not approve refunds, set application policy, make provider calls, or establish settlement.
+- Because Pesapal's API 3.0 reference describes `payment_method` as a card brand or mobile-money method but does not publish an exhaustive value catalogue, this allowlist is deliberately finite. Actual merchant response values not listed must stay in review until verified and added with regression tests.
+
+The PR #120 PostgreSQL workflow now runs this Node.js 24 unit suite before the disposable PostgreSQL 17 migration/contract. The workflow triggered on the new current head `0232d981287f3ee1fc372363f21a84b24695fe9b`; its exact-head result is pending at the time of this plan update.
 
 Before implementing the refund adapter:
 
-1. Define a versioned, fail-closed classifier for card versus mobile money using confirmed provider tender values. Unknown or unrecognized values must route to review, not be treated as card.
-2. Enforce full-amount-only mobile-money refunds and partial/full card refunds using the original order currency and saved minor-unit precision. The final product policy may still choose full refunds only for V1.
-3. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or the RefundRequest acceptance response as proof of refund completion.
+1. Compare real sandbox/merchant response values with the classifier allowlist and add only confirmed aliases.
+2. Enforce full-amount-only mobile-money refunds and partial/full card provider constraints using the original order currency and saved minor-unit precision. The final product policy may still choose full refunds only for V1.
+3. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or RefundRequest acceptance response as proof of refund completion.
 
-This is source-only work on two separate Draft branches. No provider call, Staging write/migration, Production action, deployment or merge was performed.
+This remains source-only work on two separate Draft branches. No provider call, Staging write/migration, Production action, deployment or merge was performed.
