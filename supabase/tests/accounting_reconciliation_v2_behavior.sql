@@ -2274,16 +2274,9 @@ BEGIN
 END;
 $expense_usd_catalog_preflight$;
 
-INSERT INTO public.accounting_accounts (
-    id,church_id,account_code,account_name,account_type,normal_balance,
-    currency_code,is_monetary_account,monetary_account_kind,
-    allow_direct_posting,is_active
-) VALUES (
-    '30000000-0000-4000-8000-000000000408',
-    '30000000-0000-4000-8000-000000000201',
-    '520200','Expense Request USD Test Expense','expense','debit',
-    'USD',false,NULL,true,true
-);
+-- Expense accounts are nominal ledger accounts and remain denominated in the
+-- church functional currency. The request retains USD as its native source
+-- currency and carries a server-calculated UGX functional-currency snapshot.
 
 -- Approved rate fixture: the approver differs from the rate creator.
 INSERT INTO public.accounting_exchange_rates (
@@ -2422,7 +2415,7 @@ BEGIN
         '30000000-0000-4000-8000-000000000201'::uuid,
         DATE '2025-01-15','USD supplier','Replacement audio mixer cable',
         1.23,'USD',
-        '30000000-0000-4000-8000-000000000408'::uuid,
+        '30000000-0000-4000-8000-000000000407'::uuid,
         '30000000-0000-4000-8000-000000000601'::uuid,NULL
     );
     UPDATE pg_temp.bm_accounting_expense_test_state SET usd_request_id=v_usd_request;
@@ -2444,7 +2437,7 @@ BEGIN
             '30000000-0000-4000-8000-000000000201'::uuid,
             DATE '2025-01-15','Bad precision','USD amount beyond ISO precision',
             1.234,'USD',
-            '30000000-0000-4000-8000-000000000408'::uuid,
+            '30000000-0000-4000-8000-000000000407'::uuid,
             '30000000-0000-4000-8000-000000000601'::uuid,NULL
         );
     EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
