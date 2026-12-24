@@ -178,7 +178,7 @@ AS $function$ SELECT FALSE $function$;
 CREATE OR REPLACE FUNCTION public.accounting_currency_minor_unit(p_currency_code text)
 RETURNS smallint LANGUAGE sql STABLE SET search_path=''
 AS $function$
-    SELECT CASE pg_catalog.upper(p_currency_code) WHEN 'UGX' THEN 0 WHEN 'USD' THEN 2 ELSE NULL END::smallint;
+    SELECT CASE pg_catalog.upper(p_currency_code) WHEN 'UGX' THEN 0 WHEN 'EUR' THEN 2 WHEN 'USD' THEN 2 ELSE NULL END::smallint;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.accounting_event_ticket_checkout_is_ready(
