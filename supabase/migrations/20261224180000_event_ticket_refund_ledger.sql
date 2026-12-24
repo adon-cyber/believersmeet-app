@@ -386,7 +386,7 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence_attestations (
     CONSTRAINT event_ticket_refund_settlement_evidence_attestations_path_chk
         CHECK (
             storage_object_key ~ (
-                '^refunds/' || refund_request_id::TEXT || '/[0-9a-f-]{36}\\.(pdf|jpg|png)$'
+                '^refunds/' || refund_request_id::TEXT || '/[0-9a-f-]{36}[.](pdf|jpg|png)$'
             )
         ),
     CONSTRAINT event_ticket_refund_settlement_evidence_attestations_hash_chk
