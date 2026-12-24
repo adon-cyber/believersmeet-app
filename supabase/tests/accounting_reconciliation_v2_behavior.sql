@@ -201,7 +201,32 @@ WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
 DO $permission_fixture_check$
 DECLARE
     v_assignments integer;
+    v_viewer_roles text;
+    v_viewer_profile_church uuid;
+    v_viewer_profile_status text;
+    v_viewer_profile_blocked boolean;
+    v_viewer_create_grants integer;
 BEGIN
+    SELECT pg_catalog.string_agg(DISTINCT r.role_code, ',' ORDER BY r.role_code)
+      INTO v_viewer_roles
+      FROM public.church_financial_user_roles ur
+      JOIN public.church_financial_roles r ON r.id=ur.role_id
+     WHERE ur.church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND ur.user_id='30000000-0000-4000-8000-000000000102'::uuid
+       AND ur.revoked_at IS NULL;
+    SELECT p.church_id,p.status,p.is_blocked
+      INTO v_viewer_profile_church,v_viewer_profile_status,v_viewer_profile_blocked
+      FROM public.profiles p
+     WHERE p.id='30000000-0000-4000-8000-000000000102'::uuid;
+    SELECT pg_catalog.count(*)::integer
+      INTO v_viewer_create_grants
+      FROM public.church_financial_roles r
+      JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+     WHERE r.role_code='financial_viewer'
+       AND r.is_active IS TRUE
+       AND rp.permission_key='accounting.expenses.create';
+    RAISE NOTICE 'Expense Viewer diagnostic: roles=%, profile_church=%, profile_status=%, blocked=%, financial_viewer_create_grants=%',
+        v_viewer_roles,v_viewer_profile_church,v_viewer_profile_status,v_viewer_profile_blocked,v_viewer_create_grants;
     SELECT pg_catalog.count(*)::integer INTO v_assignments
     FROM public.church_financial_user_roles ur
     JOIN public.church_financial_roles r ON r.id=ur.role_id
