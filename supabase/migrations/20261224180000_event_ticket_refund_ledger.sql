@@ -996,6 +996,11 @@ BEGIN
         RAISE EXCEPTION 'A valid provider attempt and bounded response classification are required.' USING ERRCODE = '22023';
     END IF;
 
+    IF (p_outcome = 'accepted' AND p_provider_status_code IS DISTINCT FROM '200')
+       OR (p_outcome = 'rejected' AND p_provider_status_code IS NOT DISTINCT FROM '200') THEN
+        RAISE EXCEPTION 'Provider response code does not match the accepted/rejected outcome classification.' USING ERRCODE = '22023';
+    END IF;
+
     -- Lock the request before the attempt, matching the claim/replay path.
     SELECT r.id, r.church_id, r.request_status
       INTO v_request
