@@ -11,6 +11,7 @@ test('Event Capacity V1 adds a nullable, bounded capacity without rewriting exis
     assert.match(sql, /ADD COLUMN capacity integer/);
     assert.match(sql, /capacity IS NULL OR capacity BETWEEN 1 AND 1000000/);
     assert.match(sql, /NULL means unlimited/);
+    assert.match(sql, /depends on migration 20261217180000_add_event_guest_manual_payment_workflow\.sql/);
     assert.match(sql, /refusing to replace it/);
 });
 
