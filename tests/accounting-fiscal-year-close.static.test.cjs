@@ -26,7 +26,9 @@ test('fiscal-year audit migration adds both actions and the close-run entity whi
     assert.match(auditMigration, /reconciliation_completed/);
     assert.match(auditMigration, /fiscal_year_close_prepared/);
     assert.match(auditMigration, /fiscal_year_closed/);
+    assert.match(auditMigration, /fund_net_asset_mapping_updated/);
     assert.match(auditMigration, /'fiscal_year_close'/);
+    assert.match(auditMigration, /'fund_net_asset_mapping'/);
     assert.match(auditMigration, /journal_created/);
     assert.match(auditMigration, /payment_event_recorded/);
     assert.match(auditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
