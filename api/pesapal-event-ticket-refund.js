@@ -116,7 +116,7 @@ export default async function handler(req, res) {
             { p_refund_request_id: refundRequestId }
         );
         if (contextError || !context || !context.transaction_id || !context.church_id) {
-            return res.status(403).json({ success: false, error: contextError?.message || 'This refund is not approved for submission by your Finance account.' });
+            return res.status(403).json({ success: false, error: 'This refund is not approved for submission by your Finance account.' });
         }
 
         const exponent = Number(context.currency_minor_unit_exponent);
