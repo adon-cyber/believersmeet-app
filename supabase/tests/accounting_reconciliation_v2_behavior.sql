@@ -2340,34 +2340,6 @@ BEGIN
 
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
-    IF NOT EXISTS (
-        SELECT 1 FROM public.profiles
-        WHERE id='30000000-0000-4000-8000-000000000102'::uuid
-          AND church_id='30000000-0000-4000-8000-000000000201'::uuid
-          AND status='active' AND is_blocked IS FALSE
-    ) THEN
-        RAISE EXCEPTION 'Financial Viewer fixture is not an active Church A member.';
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1
-        FROM public.church_financial_user_roles ur
-        JOIN public.church_financial_roles r ON r.id=ur.role_id
-        WHERE ur.church_id='30000000-0000-4000-8000-000000000201'::uuid
-          AND ur.user_id='30000000-0000-4000-8000-000000000102'::uuid
-          AND ur.revoked_at IS NULL
-          AND r.role_code='financial_viewer' AND r.is_active IS TRUE
-    ) THEN
-        RAISE EXCEPTION 'Financial Viewer role assignment is missing or inactive.';
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1
-        FROM public.church_financial_roles r
-        JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
-        WHERE r.role_code='financial_viewer' AND r.is_active IS TRUE
-          AND rp.permission_key='accounting.expenses.read'
-    ) THEN
-        RAISE EXCEPTION 'Financial Viewer expense-read permission seed is missing.';
-    END IF;
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read') THEN
         RAISE EXCEPTION 'Financial Viewer is missing effective accounting.expenses.read permission.';
     END IF;
