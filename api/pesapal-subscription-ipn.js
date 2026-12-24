@@ -5,6 +5,7 @@ import {
     getVerifiedPesapalStatus,
     safeProviderTransactionId
 } from '../lib/pesapal-platform.js';
+import { mapPesapalSubscriptionStatus } from '../lib/pesapal-subscription-status.js';
 
 function value(input) {
     return Array.isArray(input) ? input[0] : input;
@@ -17,17 +18,6 @@ function acknowledgement(type, trackingId, reference, status) {
         status
     };
 }
-function mapStatus(payment) {
-    const description = String(payment?.payment_status_description || '').trim().toUpperCase();
-    const code = payment?.status_code;
-    if (description === 'COMPLETED') return 'COMPLETED';
-    if (description === 'FAILED') return 'FAILED';
-    if (description === 'PENDING' || description === 'PROCESSING' || description === '') return 'PENDING';
-    if (description === 'INVALID' || (code !== null && code !== undefined && Number(code) === 0)) return 'INVALID';
-    if (description === 'REVERSED') return 'REVERSED';
-    return null;
-}
-
 export default async function handler(req, res) {
     if (!['GET', 'POST'].includes(req.method)) {
         res.setHeader('Allow', 'GET, POST');
@@ -55,9 +45,10 @@ export default async function handler(req, res) {
             throw new Error('Pesapal tracking ID does not match the subscription IPN.');
         }
 
-        const status = mapStatus(payment);
+        const status = mapPesapalSubscriptionStatus(payment);
         if (!status) throw new Error('Pesapal returned an unrecognized subscription payment state.');
-        if (status !== 'PENDING' && (
+        const hasTerminalPaymentAmounts = status === 'COMPLETED' || status === 'FAILED';
+        if (hasTerminalPaymentAmounts && (
             !Number.isFinite(Number(payment.amount)) ||
             !String(payment.currency || '').trim()
         )) {
@@ -70,8 +61,8 @@ export default async function handler(req, res) {
             p_tracking_id: trackingId,
             p_provider_status: status,
             p_provider_transaction_id: safeProviderTransactionId(payment, trackingId),
-            p_amount: status === 'PENDING' ? null : Number(payment.amount),
-            p_currency: status === 'PENDING' ? null : String(payment.currency).toUpperCase()
+            p_amount: hasTerminalPaymentAmounts ? Number(payment.amount) : null,
+            p_currency: hasTerminalPaymentAmounts ? String(payment.currency || '').toUpperCase() : null
         });
         if (error) throw new Error(error.message || 'Subscription settlement failed.');
         const result = Array.isArray(data) ? data[0] : data;
