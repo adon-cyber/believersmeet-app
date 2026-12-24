@@ -186,7 +186,7 @@ CREATE TABLE public.accounting_expense_requests (
         FOREIGN KEY (church_id,functional_currency)
         REFERENCES public.accounting_church_currencies(church_id,currency_code) ON DELETE RESTRICT,
     CONSTRAINT accounting_expense_requests_account_currency_fk
-        FOREIGN KEY (church_id,expense_account_id,currency_code)
+        FOREIGN KEY (church_id,expense_account_id,functional_currency)
         REFERENCES public.accounting_accounts(church_id,id,currency_code) ON DELETE RESTRICT,
     CONSTRAINT accounting_expense_requests_fund_fk
         FOREIGN KEY (church_id,fund_id)
@@ -484,10 +484,10 @@ BEGIN
      FOR SHARE;
     IF NOT FOUND
        OR v_account_type IS DISTINCT FROM 'expense'
-       OR v_account_currency IS DISTINCT FROM v_currency
+       OR v_account_currency IS DISTINCT FROM v_functional_currency
        OR v_account_active IS NOT TRUE
        OR v_direct_posting IS NOT TRUE THEN
-        RAISE EXCEPTION 'Expense requests require an active, direct-posting expense account in the same church and native currency.'
+        RAISE EXCEPTION 'Expense requests require an active, direct-posting expense account in the same church and functional currency.'
             USING ERRCODE='23514';
     END IF;
 
