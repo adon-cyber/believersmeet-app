@@ -9,12 +9,15 @@ BEGIN
         RAISE EXCEPTION 'A browser/API role has direct SELECT on private provider confirmation evidence.';
     END IF;
 
-    IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text)','EXECUTE')
+    IF pg_catalog.has_function_privilege('anon','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_store_provider_confirmation_code(uuid,text,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE') THEN
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_confirmation_code(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_get_provider_refund_details(uuid)','EXECUTE') THEN
         RAISE EXCEPTION 'Provider confirmation RPC execution grants do not match service-role-only policy.';
     END IF;
 
@@ -32,7 +35,7 @@ BEGIN
 
     IF EXISTS (
         SELECT 1 FROM information_schema.columns
-         WHERE table_schema='public' AND table_name='transactions' AND column_name='confirmation_code'
+         WHERE table_schema='public' AND table_name='transactions' AND column_name IN ('confirmation_code','provider_payment_method')
     ) THEN
         RAISE EXCEPTION 'Provider confirmation code was added to browser-readable public transactions.';
     END IF;
@@ -52,6 +55,7 @@ BEGIN
 
     BEGIN
         PERFORM public.event_ticket_get_provider_confirmation_code('61000000-0000-4000-8000-000000000001');
+        PERFORM public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
         RAISE EXCEPTION 'Authenticated role unexpectedly called the private confirmation reader.';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
@@ -62,6 +66,7 @@ BEGIN
             '61000000-0000-4000-8000-000000000001',
             'BM-TICKET-61000000-0000-4000-8000-000000000001',
             'TEST-CONFIRMATION-001',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Authenticated role unexpectedly called the confirmation writer.';
@@ -78,11 +83,13 @@ DO $service_role_acceptance$
 DECLARE
     v_result jsonb;
     v_code text;
+    v_details jsonb;
 BEGIN
     v_result := public.event_ticket_store_provider_confirmation_code(
         '61000000-0000-4000-8000-000000000001',
         'BM-TICKET-61000000-0000-4000-8000-000000000001',
         'TEST-CONFIRMATION-001',
+        'Visa',
         'ipn'
     );
     IF v_result->>'stored' IS DISTINCT FROM 'true'
@@ -94,6 +101,7 @@ BEGIN
         '61000000-0000-4000-8000-000000000001',
         'BM-TICKET-61000000-0000-4000-8000-000000000001',
         'TEST-CONFIRMATION-001',
+        'Visa',
         'member_verification'
     );
     IF v_result->>'stored' IS DISTINCT FROM 'true'
@@ -106,14 +114,34 @@ BEGIN
         RAISE EXCEPTION 'Service-role confirmation reader returned an unexpected code.';
     END IF;
 
+    v_details := public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
+    IF v_details->>'confirmation_code' IS DISTINCT FROM 'TEST-CONFIRMATION-001'
+       OR v_details->>'provider_payment_method' IS DISTINCT FROM 'Visa' THEN
+        RAISE EXCEPTION 'Service-role refund-detail reader returned unexpected private tender evidence.';
+    END IF;
+
     BEGIN
         PERFORM public.event_ticket_store_provider_confirmation_code(
             '61000000-0000-4000-8000-000000000001',
             'BM-TICKET-61000000-0000-4000-8000-000000000001',
             'DIFFERENT-CONFIRMATION-CODE',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'A conflicting confirmation code overwrote the original evidence.';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.event_ticket_store_provider_confirmation_code(
+            '61000000-0000-4000-8000-000000000001',
+            'BM-TICKET-61000000-0000-4000-8000-000000000001',
+            'TEST-CONFIRMATION-001',
+            'M-Pesa',
+            'ipn'
+        );
+        RAISE EXCEPTION 'A conflicting provider tender method changed the original evidence.';
     EXCEPTION WHEN check_violation THEN
         NULL;
     END;
@@ -136,6 +164,7 @@ BEGIN
             '61000000-0000-4000-8000-000000000002',
             'BM-TICKET-61000000-0000-4000-8000-000000000002',
             'DONATION-CONFIRMATION',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Donation transaction was accepted as an event-ticket confirmation.';
@@ -148,6 +177,7 @@ BEGIN
             '61000000-0000-4000-8000-000000000003',
             'BM-TICKET-61000000-0000-4000-8000-000000000003',
             'FAILED-CONFIRMATION',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Failed payment was accepted as a completed ticket confirmation.';
@@ -160,6 +190,7 @@ BEGIN
             '61000000-0000-4000-8000-000000000004',
             'BM-TICKET-61000000-0000-4000-8000-000000000004',
             'MANUAL-CONFIRMATION',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Manual payment was accepted as a Pesapal confirmation.';
@@ -172,6 +203,7 @@ BEGIN
             '61000000-0000-4000-8000-000000000005',
             'BM-TICKET-61000000-0000-4000-8000-000000000005',
             'MISMATCHED-ORDER-CONFIRMATION',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Mismatched order amount was accepted.';
@@ -184,9 +216,23 @@ BEGIN
             '61000000-0000-4000-8000-000000000001',
             'BM-TICKET-61000000-0000-4000-8000-000000000001',
             '   ',
+            'Visa',
             'ipn'
         );
         RAISE EXCEPTION 'Blank confirmation code was accepted.';
+    EXCEPTION WHEN invalid_parameter_value THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.event_ticket_store_provider_confirmation_code(
+            '61000000-0000-4000-8000-000000000001',
+            'BM-TICKET-61000000-0000-4000-8000-000000000001',
+            'TEST-CONFIRMATION-001',
+            '   ',
+            'ipn'
+        );
+        RAISE EXCEPTION 'Blank provider payment method was accepted.';
     EXCEPTION WHEN invalid_parameter_value THEN
         NULL;
     END;
@@ -225,6 +271,7 @@ BEGIN
         SELECT 1 FROM private.event_ticket_provider_confirmations
          WHERE transaction_id='61000000-0000-4000-8000-000000000001'
            AND confirmation_code='TEST-CONFIRMATION-001'
+           AND provider_payment_method='Visa'
            AND capture_source='ipn'
     ) THEN
         RAISE EXCEPTION 'Original provider confirmation evidence was not preserved.';
