@@ -190,6 +190,7 @@ AS $function$
 DECLARE
     v_capacity integer;
     v_occupied bigint;
+    v_order_event_id uuid;
 BEGIN
     IF TG_OP = 'UPDATE'
        AND NEW.event_id IS NOT DISTINCT FROM OLD.event_id
@@ -198,8 +199,18 @@ BEGIN
     END IF;
 
     -- A paid attendee row is a child of an already-reserved ticket order.
-    -- Counting it again would double-reserve the same admission.
+    -- It must refer to the same event, and it is counted through its order only.
     IF NEW.event_ticket_order_id IS NOT NULL THEN
+        SELECT ticket_order.event_id
+          INTO v_order_event_id
+          FROM public.event_ticket_orders AS ticket_order
+         WHERE ticket_order.id = NEW.event_ticket_order_id;
+
+        IF NOT FOUND OR v_order_event_id IS DISTINCT FROM NEW.event_id THEN
+            RAISE EXCEPTION 'A paid attendee registration must reference a ticket order for the same event.'
+                USING ERRCODE='23514';
+        END IF;
+
         RETURN NEW;
     END IF;
 
