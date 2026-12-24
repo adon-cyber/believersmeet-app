@@ -1207,4 +1207,49 @@ BEGIN
 END;
 $reconciliation_audit_vocabulary_postconditions$;
 
+DO $review_completion_period_audit_postconditions$
+DECLARE
+    v_church_id uuid := '30000000-0000-4000-8000-000000000201'::uuid;
+BEGIN
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_returned'
+           AND entity_type='reconciliation'
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
+        RAISE EXCEPTION 'Expected one audited independent return event';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_submitted'
+           AND entity_type='reconciliation') <> 2 THEN
+        RAISE EXCEPTION 'Expected initial submission and one resubmission audit event';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_completed'
+           AND entity_type='reconciliation'
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
+        RAISE EXCEPTION 'Expected one independent reconciliation completion audit event';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='accounting_period_closed'
+           AND entity_type='accounting_period'
+           AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid) <> 1 THEN
+        RAISE EXCEPTION 'Expected one period close audit event from the authorized Finance Administrator';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='accounting_period_reopened'
+           AND entity_type='accounting_period'
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
+        RAISE EXCEPTION 'Expected one independent accounting-period reopen audit event';
+    END IF;
+END;
+$review_completion_period_audit_postconditions$;
+
 ROLLBACK;
