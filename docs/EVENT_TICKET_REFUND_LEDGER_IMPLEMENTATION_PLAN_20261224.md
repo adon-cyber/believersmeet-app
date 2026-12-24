@@ -367,3 +367,22 @@ The principal release rules are:
 - Guest/manual/offline payment reimbursements are outside the current buyer/Pesapal refund lane.
 
 This work remains documentation-only. No settlement/finalization code, migration, provider call, Staging write, Production action, Preview deployment, alias change or merge was performed.
+
+
+## 17. Settlement finalization contract and evidence-boundary tests — 24 December 2026
+
+Added the companion contract document `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. It separates what the current migration proves from the future end-to-end finalizer requirements.
+
+The current PostgreSQL 17 runtime contract now covers:
+- accepted/review-state gate for evidence insertion;
+- exact request, transaction, amount and currency linkage;
+- requester, approver, recorder and verifier identity separation;
+- active same-church recorder/verifier happy-path fixture;
+- invalid digest, duplicate evidence and premature evidence while the request is only Finance-approved;
+- an assertion that evidence insertion alone does not change the request state, original completed transaction or issued ticket.
+
+A new static contract test protects the current PR #120 migration from acquiring a premature finalization function or mutating the public payment/order/attendee/accounting records. The dedicated PostgreSQL 17 workflow runs both the tender unit tests and this static settlement-boundary suite before applying the disposable migration/runtime contract.
+
+**Known limitation explicitly retained:** the current settlement-evidence trigger checks identity separation but does not validate that recorder/verifier accounts are active, same-church or assigned an evidence-verification permission. The happy-path fixture now uses active same-church users, but the future trusted evidence-recording RPC must validate those credentials and verify the evidence digest against the actual retained object. Do not describe the fixture as proving authorization enforcement.
+
+This remains a pre-finalization contract. It does not implement the Pesapal finality source, settlement writer, accounting refund event/journal, ticket/attendee finalizer or capacity release. The full integrated test matrix remains required after PR #105, #116, #118 and the selected Accounting changes are deliberately consolidated.
