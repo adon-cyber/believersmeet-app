@@ -931,6 +931,7 @@ DECLARE
     v_status text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_provider_status,'')));
     v_message text := pg_catalog.left(pg_catalog.btrim(COALESCE(p_provider_message,'')),500);
     v_action text;
+    v_provider_event_type text;
 BEGIN
     IF v_role IS DISTINCT FROM 'service_role' THEN
         RAISE EXCEPTION 'Only the trusted server refund integration may record Pesapal responses.' USING ERRCODE='42501';
@@ -966,12 +967,17 @@ BEGIN
         WHEN 'rejected' THEN 'provider_request_rejected'
         ELSE 'provider_outcome_unknown'
     END;
+    v_provider_event_type := CASE v_status
+        WHEN 'accepted' THEN 'provider_accepted'
+        WHEN 'rejected' THEN 'provider_rejected'
+        ELSE 'provider_outcome_unknown'
+    END;
 
     INSERT INTO private.event_ticket_refund_provider_events(
         refund_request_id,transaction_id,event_type,provider_status,provider_message
     )
     VALUES(
-        v_request.id,v_request.transaction_id,v_action,v_status,NULLIF(v_message,'')
+        v_request.id,v_request.transaction_id,v_provider_event_type,v_status,NULLIF(v_message,'')
     );
 
     INSERT INTO private.event_ticket_refund_audit(
@@ -1023,6 +1029,7 @@ BEGIN
 
     IF pg_catalog.length(v_reference) NOT BETWEEN 4 AND 200
        OR p_settled_at IS NULL
+       OR p_settled_at > pg_catalog.clock_timestamp()
        OR pg_catalog.length(v_note) NOT BETWEEN 10 AND 1000 THEN
         RAISE EXCEPTION 'A settlement reference, date and evidence note are required.' USING ERRCODE='22023';
     END IF;
