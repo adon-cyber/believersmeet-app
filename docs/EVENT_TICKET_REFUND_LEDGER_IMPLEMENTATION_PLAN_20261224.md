@@ -1,7 +1,7 @@
 # Event Ticket Refund Ledger — Implementation Plan
 
 **Date:** 24 December 2026 (Africa/Kampala)  
-**Status:** Planning artifact on a dedicated Draft work branch; no runtime implementation or migration  
+**Status:** Draft implementation branch; first private-ledger migration and PostgreSQL 17 contract added; no Staging/Production rollout  
 **Base:** `preview/full-feature-acceptance-20261218`  
 **Base SHA:** `c7a0a5341f2de05a923cde19da6e53e4cfa83a89`  
 **Production:** untouched
@@ -10,7 +10,7 @@
 
 This plan defines the next engineering tranche after the read-only refund architecture and authorization audits in PR #117. It is deliberately separate from provider confirmation persistence (PR #118), Guest / Manual Payment foundation (PR #105), and event capacity (PR #116).
 
-This branch starts from the agreed Preview base and records a plan only. It does not change application runtime, create a database migration, call Pesapal, write to Staging, deploy, or merge anything.
+This branch started as a planning-only workstream and now contains the first additive private-ledger migration plus a disposable PostgreSQL 17 contract harness. The current tranche adds protected request, decision, provider-attempt, provider-event and settlement-evidence tables, with narrow decision/provider-state RPCs. It still does not add a public request-creation RPC, call Pesapal, confirm settlement, alter original payment/ticket records, write to Staging, deploy, or merge anything.
 
 ## 2. Dependency register — do not assume deployed
 
@@ -37,7 +37,7 @@ The original transaction, payment order, ticket and evidence must never be delet
 
 ## 4. Initial schema design questions to resolve during source audit
 
-No SQL is proposed in this plan. The schema review must decide, with exact existing table definitions in hand:
+The first schema proposal is now in `supabase/migrations/20261224180000_event_ticket_refund_ledger.sql`. It is a source-only draft and must be reviewed against the exact integrated release baseline before rollout. The remaining design questions are:
 
 - whether identifiers are UUIDs and which foreign-key deletion rules preserve financial history;
 - whether church/event/order/transaction identifiers are duplicated for efficient policy checks or derived through locked joins;
@@ -98,13 +98,13 @@ Implementation must not silently decide these:
 Inspect the exact base source and the PR #118, #105, #116 and accounting feature diffs. Map current event ticket schemas, accounting source events, role permission RPCs, Storage evidence controls, and idempotency patterns. Record merge/integration order without changing any dependency branch.
 
 ### WP1 — private ledger schema proposal
-Produce a schema-only design review: table definitions, constraints, indexes, RLS/Force-RLS, grants, immutable-history strategy, currency snapshots and threat model. Do not apply it to Staging. Any eventual migration must be tested against disposable PostgreSQL 17 first.
+**Initial source implementation added to PR #120.** The migration creates the five private ledger tables, indexes, integrity constraints, RLS/Force-RLS, no-direct-API-table-grant boundary, immutable evidence protections and fail-closed preflight. It has a disposable PostgreSQL 17 fixture and contract harness. Review and acceptance remain open; do not apply it to Staging.
 
 ### WP2 — server authorization contracts
-Specify request, approve/reject, claim-submit, record-provider-acceptance, and confirm-settlement actions. Each action must validate state transitions and actor separation inside the database/trusted server boundary, not only in JavaScript.
+**Partially implemented in PR #120.** The independent approve/reject RPC and service-role-only provider claim/outcome RPCs are present. The public request-creation RPC, request-source ownership checks for event-manager initiation, settlement-evidence registration RPC and final settlement/ticket effect remain unimplemented. Each future action must validate state transitions and actor separation inside the database/trusted server boundary, not only in JavaScript.
 
 ### WP3 — idempotent provider adapter contract
-Specify exactly-once logical submission using a persisted unique claim; bounded network timeout; durable request outcome classification; redacted logs; and no automatic replay on ambiguous outcomes. Keep actual provider calls out of tests except controlled sandbox fixtures.
+The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation-code retrieval only after that dependency is reviewed/integrated, use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
 
 ### WP4 — settlement and accounting contract
 Define independent settlement evidence and the accounting source event required to recognize the refund in the church's functional currency without rewriting the original payment snapshot. Balance the accounting treatment and route uncertain mappings to review.
@@ -113,14 +113,14 @@ Define independent settlement evidence and the accounting source event required 
 Only after the product decision and independent final settlement evidence, define the atomic order/ticket/attendee/capacity effect. The eventual test must include unrelated tickets and registrations to prove no collateral revocation.
 
 ### WP6 — security and acceptance
-Add disposable PostgreSQL 17 contract tests, static API tests, permission-matrix tests, concurrent/idempotency tests, maker-checker tests, malicious browser payload tests, provider response/timeout cases, accounting reconciliation cases and exact-head browser acceptance when Preview is available.
+A disposable PostgreSQL 17 fixture, contract suite and GitHub Actions workflow are now present. Current contract cases cover church/order/payment linkage, currency precision, pending-payment denial, duplicate active requests, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. True multi-session concurrency, full role-matrix fixtures, malicious provider payloads, accounting reconciliation and exact-head browser acceptance remain outstanding.
 
 ## 9. Mandatory acceptance gates
 
 - A pending, failed, reversed, unpaid or already-refunded payment cannot enter a new merchant refund submission.
 - A free registration cannot be converted into a paid refund, and paid orders cannot use the free-cancellation RPC.
 - Exact buyer/order/church/event/transaction/amount/currency linkage is verified server-side.
-- Concurrent submissions produce at most one provider request.
+- Concurrent submissions must produce at most one provider request; the database uniqueness/claim boundary is implemented, but a true multi-session concurrency test remains outstanding.
 - A requester cannot approve their own request, including through multiple role assignments.
 - Existing financial roles receive no refund capability unless explicit approved mapping is added.
 - An event manager cannot approve or execute a refund merely by managing the event.
@@ -138,7 +138,7 @@ Add disposable PostgreSQL 17 contract tests, static API tests, permission-matrix
 
 ## 10. Release and safety boundary
 
-- This branch is planning-only until a separate implementation decision.
+- This branch now contains the first source-only ledger foundation. It remains Draft and is not a release candidate until the outstanding source, role, concurrency, accounting and browser acceptance gates pass.
 - PRs #105, #116, #117 and #118 remain open Drafts and unmerged as of the audit.
 - No source migration from those branches is presumed applied to Staging.
 - No Staging write, migration, payment/refund provider call, Production change, deployment, alias change or merge is authorized by this plan.
@@ -199,7 +199,7 @@ The order schema permits a `REFUNDED` payment status, but the original transacti
 
 ### 11.5 Next source-audit gate
 
-Before writing SQL, inspect and record the complete definitions and constraints for:
+Before extending the ledger or creating ticket/accounting finalization, inspect and record the complete definitions and constraints for:
 
 - `accounting_source_events`, `accounting_journals`, journal lines and the event-ticket accounting processor's idempotency keys;
 - the exact event attendee/order linkage and cleanup path;
@@ -207,4 +207,46 @@ Before writing SQL, inspect and record the complete definitions and constraints 
 - current Staging/Preview role helper signatures and grants on the exact intended integration line;
 - the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
 
-Only after this audit should a disposable-PostgreSQL-17 schema contract be authored. No Staging migration is authorized by this source audit.
+The first disposable PostgreSQL 17 schema contract has been authored. Continue validating it and complete the remaining accounting/attendee source review before adding settlement finalization. No Staging migration is authorized by this source audit.
+
+
+## 12. Tranche 1 — source implementation added to PR #120
+
+**Migration:** `supabase/migrations/20261224180000_event_ticket_refund_ledger.sql`  
+**Fixture:** `tests/event_ticket_refund_ledger_postgres_fixture.sql`  
+**Contract:** `tests/event-ticket-refund-ledger-postgres-contract.sql`  
+**Workflow:** `.github/workflows/event-ticket-refund-ledger-postgres.yml`
+
+The additive foundation currently defines:
+
+- `private.event_ticket_refund_requests` — immutable request and payment snapshots with an active-request uniqueness guard.
+- `private.event_ticket_refund_decisions` — append-only approval/rejection evidence; the requester cannot decide their own request.
+- `private.event_ticket_refund_provider_attempts` — one logical submission claim per original transaction, with immutable idempotency identity.
+- `private.event_ticket_refund_provider_events` — append-only claimed/accepted/rejected/unknown classifications.
+- `private.event_ticket_refund_settlement_evidence` — private independent settlement evidence, requiring recorder and verifier separation from requester and approver.
+
+The current RPC boundary is:
+
+- `public.event_ticket_refund_decide(uuid,text,text)` — authenticated and gated by the existing `accounting.event_ticket_refunds.approve` church permission.
+- `public.event_ticket_refund_claim_provider_submission(uuid,uuid)` — service-role only; records a one-time claim and returns an existing attempt on replay without authorizing a second provider call.
+- `public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)` — service-role only; accepted means pending merchant/provider processing, rejected means provider rejection, unknown means manual review. Accepted and rejected classifications are checked against the expected Pesapal status code.
+
+No role mapping is seeded for the new approval permission. No user-facing request-creation RPC exists yet. No Pesapal call, final settlement RPC, accounting source event, journal, order update, ticket revocation or seat release is included. The original transaction and order stay untouched by provider acceptance.
+
+### 12.1 Exact accounting and attendee integration findings
+
+The source audit of `20261121100000_accounting_double_entry_journals.sql` confirms:
+
+- Current `accounting_source_events.event_type` is constrained to `payment_completed` and `payment_reversed`.
+- Its idempotency index is `(church_id, source_type, source_transaction_id, event_type)`.
+- Journals have a unique source-event link per church and a source-type check currently limited to `manual`, `pesapal_payment`, `pesapal_reversal` and `manual_reversal`.
+
+A future refund accounting tranche therefore needs an explicit, audited extension of the source-event and journal vocabularies, with its own unique refund source event. It must not reuse `payment_reversed` or overwrite the original completed-payment source event.
+
+The source audit of `20261129200000_event_ticket_attendee_registration_integration.sql` confirms the verified reversal path changes only the linked order to `REVERSED/REVOKED`, deletes registration rows linked to that order, and marks only the matching attendee rows as revoked. The delete guard currently recognizes the reversal lifecycle, not a merchant refund. A future settlement transaction must explicitly add a safe `REFUNDED` path to the guard and perform order/ticket/attendee/capacity updates atomically; do not call the reversal processor to simulate a merchant refund.
+
+### 12.2 Test and release status
+
+The PostgreSQL 17 CI workflow is running against an ephemeral GitHub Actions Postgres service. Earlier iterations exposed and corrected test-harness and SQL projection issues; do not treat those earlier failed attempts as passing validation. Record a passing result only against the final commit SHA after the complete contract finishes successfully.
+
+This PR remains Draft. No Staging write/migration, Production action, live provider call, Vercel deployment, alias change or merge has occurred.
