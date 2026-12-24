@@ -50,16 +50,15 @@ test('server RPC repeats import bounds and duplicate identifier checks', () => {
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.accounting_import_reconciliation_statement_v2[\s\S]*TO authenticated/);
 });
 
-test('PostgreSQL runtime contract exercises oversized imports, duplicate line numbers and source keys, and cash limits', () => {
+test('PostgreSQL runtime fixture exercises bounded intake and the populated matching workflow', () => {
     assert.match(runtime, /accepted more than 5,000 transaction lines/);
     assert.match(runtime, /accepted duplicate line numbers/);
     assert.match(runtime, /accepted duplicate source line keys/);
     assert.match(runtime, /accepted more than 100 denomination rows/);
-    assert.match(runtime, /RCNV2-STATEMENT-001/);
-    assert.match(runtime, /zero-activity bank/i);
+    assert.match(runtime, /RCNV2-STATEMENT-MATCHING-001/);
+    assert.match(runtime, /accounting_match_reconciliation_line_v2/);
 });
 
-test('zero-activity bank statements remain an explicit supported case', () => {
+test('zero-activity header-only CSV statements remain supported', () => {
     assert.match(helper, /zero-activity periods are supported/);
-    assert.match(runtime, /Empty statement lines make the bank-to-ledger difference exactly 0/);
 });

@@ -30,8 +30,13 @@ BEGIN
         WHERE id IN (
             '30000000-0000-4000-8000-000000000401'::uuid,
             '30000000-0000-4000-8000-000000000402'::uuid,
-            '30000000-0000-4000-8000-000000000403'::uuid
+            '30000000-0000-4000-8000-000000000403'::uuid,
+            '30000000-0000-4000-8000-000000000404'::uuid,
+            '30000000-0000-4000-8000-000000000405'::uuid
         )
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_funds
+        WHERE id = '30000000-0000-4000-8000-000000000601'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_periods
         WHERE id = '30000000-0000-4000-8000-000000000501'::uuid
@@ -267,6 +272,24 @@ INSERT INTO public.accounting_accounts (
     '30000000-0000-4000-8000-000000000201',
     '113100','Reconciliation V2 Test Mobile Money','asset','debit',
     'UGX',true,'mobile_money',true,true
+), (
+    '30000000-0000-4000-8000-000000000404',
+    '30000000-0000-4000-8000-000000000201',
+    '410100','Reconciliation V2 Test Income Offset','income','credit',
+    'UGX',false,NULL,true,true
+), (
+    '30000000-0000-4000-8000-000000000405',
+    '30000000-0000-4000-8000-000000000201',
+    '510100','Reconciliation V2 Test Expense Offset','expense','debit',
+    'UGX',false,NULL,true,true
+);
+
+INSERT INTO public.accounting_funds (
+    id,church_id,fund_code,fund_name,fund_type,is_default,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000601',
+    '30000000-0000-4000-8000-000000000201',
+    'RCNV2-OPS','Reconciliation V2 Operating Fund','unrestricted',true,true
 );
 
 INSERT INTO public.accounting_periods (
@@ -334,8 +357,8 @@ BEGIN
 END;
 $denied_management_tests$;
 
--- Finance preparer creates, imports, prepares and submits a zero-activity bank
--- statement. Empty statement lines make the bank-to-ledger difference exactly 0.
+-- Finance preparer creates posted native-currency ledger movements, imports
+-- a bank statement, then exercises partial/split matching through the real RPCs.
 DO $reconciliation_lifecycle$
 DECLARE
     v_account_id uuid;
@@ -353,6 +376,11 @@ DECLARE
     v_saved_active boolean;
     v_test_lines jsonb;
     v_test_cash_details jsonb;
+    v_journal_1 uuid; v_journal_2 uuid; v_journal_3 uuid; v_journal_4 uuid;
+    v_journal_line_1 uuid; v_journal_line_2 uuid; v_journal_line_3 uuid; v_journal_line_4 uuid;
+    v_statement_line_1 uuid; v_statement_line_2 uuid; v_statement_line_3 uuid; v_statement_line_4 uuid;
+    v_match_id_1 uuid; v_match_id_2 uuid;
+    v_remaining numeric(20,4); v_match_count integer;
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
@@ -538,12 +566,88 @@ BEGIN
     END;
     IF NOT v_denied THEN RAISE EXCEPTION 'Cash count accepted more than 100 denomination rows'; END IF;
 
+    -- Create four real posted journals through the standard journal RPC pipeline.
+    -- The first three are bank inflows; the fourth is a bank outflow.
+    v_journal_1:=public.accounting_create_journal(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        DATE '2025-01-05','Matching fixture bank inflow 800',
+        pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000401','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',800,'credit_amount',0,'description','Bank inflow'),
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000404','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',0,'credit_amount',800,'description','Income offset')
+        )
+    );
+    PERFORM public.accounting_submit_journal(v_journal_1);
+    PERFORM public.accounting_post_journal(v_journal_1);
+
+    v_journal_2:=public.accounting_create_journal(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        DATE '2025-01-06','Matching fixture bank inflow 400 A',
+        pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000401','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',400,'credit_amount',0,'description','Bank inflow'),
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000404','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',0,'credit_amount',400,'description','Income offset')
+        )
+    );
+    PERFORM public.accounting_submit_journal(v_journal_2);
+    PERFORM public.accounting_post_journal(v_journal_2);
+
+    v_journal_3:=public.accounting_create_journal(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        DATE '2025-01-07','Matching fixture bank inflow 400 B',
+        pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000401','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',400,'credit_amount',0,'description','Bank inflow'),
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000404','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',0,'credit_amount',400,'description','Income offset')
+        )
+    );
+    PERFORM public.accounting_submit_journal(v_journal_3);
+    PERFORM public.accounting_post_journal(v_journal_3);
+
+    v_journal_4:=public.accounting_create_journal(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        DATE '2025-01-08','Matching fixture bank outflow 100',
+        pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000401','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',0,'credit_amount',100,'description','Bank outflow'),
+            pg_catalog.jsonb_build_object('account_id','30000000-0000-4000-8000-000000000405','fund_id','30000000-0000-4000-8000-000000000601','debit_amount',100,'credit_amount',0,'description','Expense offset')
+        )
+    );
+    PERFORM public.accounting_submit_journal(v_journal_4);
+    PERFORM public.accounting_post_journal(v_journal_4);
+
+    SELECT id INTO v_journal_line_1 FROM public.accounting_journal_lines
+     WHERE journal_id=v_journal_1 AND account_id='30000000-0000-4000-8000-000000000401'::uuid;
+    SELECT id INTO v_journal_line_2 FROM public.accounting_journal_lines
+     WHERE journal_id=v_journal_2 AND account_id='30000000-0000-4000-8000-000000000401'::uuid;
+    SELECT id INTO v_journal_line_3 FROM public.accounting_journal_lines
+     WHERE journal_id=v_journal_3 AND account_id='30000000-0000-4000-8000-000000000401'::uuid;
+    SELECT id INTO v_journal_line_4 FROM public.accounting_journal_lines
+     WHERE journal_id=v_journal_4 AND account_id='30000000-0000-4000-8000-000000000401'::uuid;
+    IF v_journal_line_1 IS NULL OR v_journal_line_2 IS NULL
+       OR v_journal_line_3 IS NULL OR v_journal_line_4 IS NULL THEN
+        RAISE EXCEPTION 'Posted matching fixture journal lines were not created';
+    END IF;
+
+    v_test_lines:=pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object('line_number',1,'transaction_date','2025-01-05','direction','credit','description','Bank receipt part A','amount',300),
+        pg_catalog.jsonb_build_object('line_number',2,'transaction_date','2025-01-06','direction','credit','description','Bank receipt part B','amount',500),
+        pg_catalog.jsonb_build_object('line_number',3,'transaction_date','2025-01-07','direction','credit','description','Grouped bank receipts','amount',700),
+        pg_catalog.jsonb_build_object('line_number',4,'transaction_date','2025-01-08','direction','debit','description','Bank payment','amount',100)
+    );
     v_statement_id:=public.accounting_import_reconciliation_statement_v2(
         '30000000-0000-4000-8000-000000000201'::uuid,
-        v_account_id,'bank_statement','RCNV2-STATEMENT-001',
-        DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
-        'reconciliation-v2-empty-statement.csv',NULL,NULL,'[]'::jsonb
+        v_account_id,'bank_statement','RCNV2-STATEMENT-MATCHING-001',
+        DATE '2025-01-01',DATE '2025-01-31',0,1400,'UGX',
+        'reconciliation-v2-matching.csv',NULL,NULL,v_test_lines
     );
+    SELECT id INTO v_statement_line_1 FROM public.accounting_reconciliation_statement_lines WHERE statement_id=v_statement_id AND line_number=1;
+    SELECT id INTO v_statement_line_2 FROM public.accounting_reconciliation_statement_lines WHERE statement_id=v_statement_id AND line_number=2;
+    SELECT id INTO v_statement_line_3 FROM public.accounting_reconciliation_statement_lines WHERE statement_id=v_statement_id AND line_number=3;
+    SELECT id INTO v_statement_line_4 FROM public.accounting_reconciliation_statement_lines WHERE statement_id=v_statement_id AND line_number=4;
+    IF v_statement_line_1 IS NULL OR v_statement_line_2 IS NULL OR v_statement_line_3 IS NULL OR v_statement_line_4 IS NULL THEN
+        RAISE EXCEPTION 'Statement matching fixture lines were not imported';
+    END IF;
 
     -- An account with an imported statement cannot be deactivated until the
     -- statement workflow has been completed, cancelled or voided.
@@ -559,9 +663,136 @@ BEGIN
 
     v_reconciliation_id:=public.accounting_create_reconciliation_v2(
         v_statement_id,'30000000-0000-4000-8000-000000000501'::uuid,
-        'Disposable zero-activity bank reconciliation maker-checker fixture'
+        'Disposable split-allocation and independent-review bank reconciliation fixture'
     );
+
+    -- Read-only viewer and approver-only roles cannot create or remove matches.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(v_reconciliation_id,v_statement_line_1,v_journal_line_1,1);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Financial Viewer unexpectedly created a reconciliation match'; END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(v_reconciliation_id,v_statement_line_1,v_journal_line_1,1);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Financial Approver unexpectedly received reconciliation-manage capability for matching'; END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+    -- Partial allocation: a statement row can be allocated across multiple
+    -- ledger lines, and a single ledger line can serve multiple statement rows.
+    v_match_id_1:=public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_1,v_journal_line_1,200
+    );
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(
+            v_reconciliation_id,v_statement_line_1,v_journal_line_1,50
+        );
+    EXCEPTION WHEN unique_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'The same statement/journal pair accepted a duplicate match row'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(
+            v_reconciliation_id,v_statement_line_1,v_journal_line_1,101
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Statement matching accepted an allocation beyond the remaining statement-line amount'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(
+            v_reconciliation_id,v_statement_line_1,v_journal_line_4,1
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Statement credit matched to a same-account ledger credit movement'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_match_reconciliation_line_v2(
+            v_reconciliation_id,v_statement_line_1,v_journal_line_1,0.5
+        );
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'UGX reconciliation match accepted fractional minor units'; END IF;
+
+    -- A single statement line is split across two posted ledger movements.
+    PERFORM public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_1,v_journal_line_2,100
+    );
+    -- A single journal line is split across two statement transactions.
+    v_match_id_2:=public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_2,v_journal_line_1,500
+    );
+    PERFORM public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_3,v_journal_line_2,300
+    );
+    PERFORM public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_3,v_journal_line_3,400
+    );
+    -- Bank outflow is represented by a statement debit and a native ledger credit.
+    PERFORM public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_4,v_journal_line_4,100
+    );
+
+    SELECT pg_catalog.count(*)::integer INTO v_match_count
+      FROM public.accounting_reconciliation_matches
+     WHERE reconciliation_id=v_reconciliation_id;
+    IF v_match_count<>6 THEN
+        RAISE EXCEPTION 'Expected six split/partial reconciliation match rows, got %',v_match_count;
+    END IF;
+
+    SELECT remaining_amount_native INTO v_remaining
+      FROM public.accounting_list_reconciliation_candidate_lines_v2(v_reconciliation_id,500,0)
+     WHERE journal_line_id=v_journal_line_1;
+    IF v_remaining IS DISTINCT FROM 100 THEN
+        RAISE EXCEPTION 'Split journal line did not retain its exact 100 native-unit remainder; got %',v_remaining;
+    END IF;
+
+    -- Removing a match must release capacity and leave a separate audit event.
+    PERFORM public.accounting_unmatch_reconciliation_line_v2(v_match_id_2);
+    SELECT remaining_amount_native INTO v_remaining
+      FROM public.accounting_list_reconciliation_candidate_lines_v2(v_reconciliation_id,500,0)
+     WHERE journal_line_id=v_journal_line_1;
+    IF v_remaining IS DISTINCT FROM 600 THEN
+        RAISE EXCEPTION 'Removing a partial match did not release 500 native units of journal capacity; got %',v_remaining;
+    END IF;
+    v_match_id_2:=public.accounting_match_reconciliation_line_v2(
+        v_reconciliation_id,v_statement_line_2,v_journal_line_1,500
+    );
+
+    SELECT pg_catalog.count(*)::integer INTO v_match_count
+      FROM public.accounting_reconciliation_matches
+     WHERE reconciliation_id=v_reconciliation_id;
+    IF v_match_count<>6 THEN
+        RAISE EXCEPTION 'Match restoration did not return the reconciliation to six active rows';
+    END IF;
+
+    -- The posted ledger closing balance is 1,500 while the statement closes at
+    -- 1,400. The remaining 100 is an explicit, signed unmatched ledger item.
     PERFORM public.accounting_submit_reconciliation_v2(v_reconciliation_id);
+
+    -- Matching is locked once the preparer submits for independent review.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_unmatch_reconciliation_line_v2(v_match_id_2);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Submitted reconciliation unexpectedly allowed a match to be removed'; END IF;
 
     INSERT INTO pg_temp.bm_reconciliation_v2_test_state(reconciliation_id,statement_id)
     VALUES(v_reconciliation_id,v_statement_id);
@@ -721,6 +952,20 @@ BEGIN
            AND action='reconciliation_account_deactivated'
            AND entity_type='reconciliation_account') <> 1 THEN
         RAISE EXCEPTION 'Expected one reconciliation account deactivation audit record';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_match_created'
+           AND entity_type='reconciliation_match') <> 7 THEN
+        RAISE EXCEPTION 'Expected seven append-only match creation audit events (including one restored allocation)';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church_id
+           AND action='reconciliation_match_removed'
+           AND entity_type='reconciliation_match') <> 1 THEN
+        RAISE EXCEPTION 'Expected one append-only match removal audit event';
     END IF;
 
     IF NOT EXISTS (
