@@ -59,8 +59,8 @@ jobs:
             bash -ceu '
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_guest_manual_payment_postgres_fixture.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261217180000_add_event_guest_manual_payment_workflow.sql
-              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/tests/event_guest_manual_payment_contract.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.supplement.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/tests/event_guest_manual_payment_contract.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222092730_event_ticket_pesapal_currency_capabilities.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-pesapal-currency-capabilities.runtime.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-drafts-postgres-supplement.sql
