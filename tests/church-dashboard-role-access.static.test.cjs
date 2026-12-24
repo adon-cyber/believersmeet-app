@@ -129,6 +129,8 @@ test('Church Dashboard member roster uses a narrowly scoped server RPC instead o
     assert.match(migration, /v_actor_church_status IS DISTINCT FROM 'approved'/);
     assert.match(migration, /p\.church_id = v_actor_church_id/);
     assert.match(migration, /p\.is_blocked IS FALSE/);
+    assert.match(migration, /FROM private\.platform_admins AS pa/);
+    assert.doesNotMatch(migration, /public\.is_platform_admin\(p\.id\)/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_church_members_for_admin\(\)\s+TO authenticated/);
     assert.match(migration, /FROM PUBLIC, anon, authenticated, service_role/);
 });
