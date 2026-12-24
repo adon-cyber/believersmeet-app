@@ -147,8 +147,10 @@
         const kind = $('rc-account-kind')?.value || 'bank';
         const prefixByKind = { bank: '112', cash: '111', mobile_money: '113' };
         const prefix = prefixByKind[kind];
+        const registeredLedgerAccountIds = new Set(state.accounts.map((account) => account.ledger_account_id));
         const eligible = state.ledgerAccounts.filter((account) =>
-            account.is_monetary_account === true
+            !registeredLedgerAccountIds.has(account.id)
+            && account.is_monetary_account === true
             && account.monetary_account_kind === kind
             && account.is_active === true
             && account.allow_direct_posting === true
