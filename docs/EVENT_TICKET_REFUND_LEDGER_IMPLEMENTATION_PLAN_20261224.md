@@ -1,7 +1,7 @@
 # Event Ticket Refund Ledger — Implementation Plan
 
 **Date:** 24 December 2026 (Africa/Kampala)  
-**Status:** Draft implementation branch; first private-ledger migration and PostgreSQL 17 contract added; no Staging/Production rollout  
+**Status:** Draft implementation branch; private ledger, purchaser request creation and buyer/Finance listing are implemented in source; PostgreSQL 17 contract passed on exact current head; no Staging/Production rollout  
 **Base:** `preview/full-feature-acceptance-20261218`  
 **Base SHA:** `c7a0a5341f2de05a923cde19da6e53e4cfa83a89`  
 **Production:** untouched
@@ -10,7 +10,7 @@
 
 This plan defines the next engineering tranche after the read-only refund architecture and authorization audits in PR #117. It is deliberately separate from provider confirmation persistence (PR #118), Guest / Manual Payment foundation (PR #105), and event capacity (PR #116).
 
-This branch started as a planning-only workstream and now contains the first additive private-ledger migration plus a disposable PostgreSQL 17 contract harness. The current tranche adds protected request, decision, provider-attempt, provider-event and settlement-evidence tables, with narrow decision/provider-state RPCs. It still does not add a public request-creation RPC, call Pesapal, confirm settlement, alter original payment/ticket records, write to Staging, deploy, or merge anything.
+This branch started as a planning-only workstream and now contains the additive private-ledger migration, purchaser request-creation RPC, buyer-own and church-scoped Finance listing RPC, and a disposable PostgreSQL 17 contract harness. It adds protected request, decision, provider-attempt, provider-event and settlement-evidence tables with narrow authorization and provider-state RPCs. It still does not call Pesapal, confirm final settlement, alter original payment/ticket records, write to Staging, deploy, or merge anything.
 
 ## 2. Dependency register — do not assume deployed
 
@@ -35,19 +35,19 @@ The implementation should keep distinct records for:
 
 The original transaction, payment order, ticket and evidence must never be deleted or rewritten to disguise the refund. Avoid putting workflow states into the original payment status field when a separate refund lifecycle is required.
 
-## 4. Initial schema design questions to resolve during source audit
+## 4. Schema decisions and remaining design questions
 
-The first schema proposal is now in `supabase/migrations/20261224180000_event_ticket_refund_ledger.sql`. It is a source-only draft and must be reviewed against the exact integrated release baseline before rollout. The remaining design questions are:
+The source-only schema in `supabase/migrations/20261224180000_event_ticket_refund_ledger.sql` resolves the initial database shape: UUID identities, explicit church/order/transaction relationships, one active request per original payment, one provider claim per original transaction, immutable decision/provider/settlement evidence protections, and a constrained request-status projection. The migration uses the existing church-scoped Finance permission helper and does not seed role mappings.
 
-- whether identifiers are UUIDs and which foreign-key deletion rules preserve financial history;
-- whether church/event/order/transaction identifiers are duplicated for efficient policy checks or derived through locked joins;
-- whether one refund request per order and one provider submission per original payment are enforced with unique constraints;
-- how to enforce immutable decision and attempt history against table-owner and SECURITY DEFINER paths;
-- what evidence is stored as a private Storage object reference versus structured metadata;
-- how currency and amount precision are snapshotted from the original ticket payment;
-- how a future card-only partial-refund capability would be represented without enabling it by default;
-- how request status projection is updated atomically with event append;
-- how to model manual/offline disbursement as a separate lane only after PR #105 foundation is deliberately integrated.
+The remaining design questions are deliberately outside this tranche:
+
+- whether private Storage evidence uploads are required in V1 and their retention/access controls;
+- the approved full-versus-partial refund policy, including Pesapal card/mobile-money rules;
+- which Finance roles receive read, approve and audit permissions, and any amount limits;
+- the provider/merchant evidence and independent actor required to confirm final settlement;
+- the refund accounting source-event and balanced journal treatment;
+- true multi-session concurrency acceptance against the complete integrated schema;
+- how manual/offline disbursement should be handled after the Guest / Manual Payment foundation is separately reviewed and integrated.
 
 ## 5. Authorization invariants
 
@@ -55,7 +55,7 @@ Reuse the audited church-scoped financial authorization model; do not introduce 
 
 Required invariants:
 
-- Only a verified purchaser may request for their own completed paid ticket, unless a separately specified event-manager administrative request path is explicitly authorized.
+- Only the verified purchaser may request a refund for their own completed paid ticket in the current implementation. Event-manager, Church Admin, Super Admin and Finance-initiated requests are not exposed or authorized.
 - Event manager access to an order is not refund authority.
 - Financial read/approval permissions are dedicated and church scoped; existing expense, bill, budget or journal approval permissions do not imply refund approval.
 - Requester and submitter identities are distinct from the approver. A person cannot approve/reject/confirm their own request even when holding multiple roles.
@@ -83,7 +83,7 @@ Pesapal API 3.0 refund submission is separate from unpaid-order cancellation and
 Implementation must not silently decide these:
 
 1. Refund eligibility window and allowed reasons.
-2. Who may initiate: buyer only, event manager, Church Admin, or some combination.
+2. Who may initiate beyond the implemented buyer-only path. Event-manager, Church Admin and Finance initiation remain disabled unless a separate policy and authorization design is approved.
 3. Full-refund-only V1 versus partial card refunds. Conservative recommendation in PR #117 is full refunds only for V1; this remains unapproved.
 4. Treatment of processing fees and service fees.
 5. Whether organizer cancellation/postponement receives a separate refund workflow.
@@ -101,7 +101,7 @@ Inspect the exact base source and the PR #118, #105, #116 and accounting feature
 **Initial source implementation added to PR #120.** The migration creates the five private ledger tables, indexes, integrity constraints, RLS/Force-RLS, no-direct-API-table-grant boundary, immutable evidence protections and fail-closed preflight. It has a disposable PostgreSQL 17 fixture and contract harness. Review and acceptance remain open; do not apply it to Staging.
 
 ### WP2 — server authorization contracts
-**Partially implemented in PR #120.** The independent approve/reject RPC and service-role-only provider claim/outcome RPCs are present. The public request-creation RPC, request-source ownership checks for event-manager initiation, settlement-evidence registration RPC and final settlement/ticket effect remain unimplemented. Each future action must validate state transitions and actor separation inside the database/trusted server boundary, not only in JavaScript.
+**Purchaser and Finance-read boundaries implemented in PR #120; later controls remain outstanding.** The authenticated purchaser request RPC derives the payment/order snapshot from locked server-side rows and enforces buyer ownership, completed Pesapal payment, issued ticket, exact church/event/transaction/merchant-reference/amount/currency linkage, idempotency and one-active-request rules. The buyer-own / church-scoped Finance list RPC requires the dedicated read permission. The independent approve/reject RPC and service-role-only provider claim/outcome RPCs are also present. Event-manager initiation remains disabled. Settlement-evidence registration and final settlement/ticket effects remain unimplemented. Every future transition must validate current state and actor separation inside the database/trusted server boundary, not only in JavaScript.
 
 ### WP3 — idempotent provider adapter contract
 The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation-code retrieval only after that dependency is reviewed/integrated, use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
@@ -113,14 +113,14 @@ Define independent settlement evidence and the accounting source event required 
 Only after the product decision and independent final settlement evidence, define the atomic order/ticket/attendee/capacity effect. The eventual test must include unrelated tickets and registrations to prove no collateral revocation.
 
 ### WP6 — security and acceptance
-A disposable PostgreSQL 17 fixture, contract suite and GitHub Actions workflow are now present. Current contract cases cover church/order/payment linkage, currency precision, pending-payment denial, duplicate active requests, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. True multi-session concurrency, full role-matrix fixtures, malicious provider payloads, accounting reconciliation and exact-head browser acceptance remain outstanding.
+A disposable PostgreSQL 17 fixture, contract suite and GitHub Actions workflow are present. The exact current head passed the full refund-ledger contract on PostgreSQL 17 (Run #38; SHA `8c7143a1edd28b962d5303a971b41921a1c409f5`). Contract cases cover purchaser ownership, payment/order linkage, currency precision, pending-payment denial, request idempotency/uniqueness, buyer-own listing, dedicated church-scoped Finance read, inactive/cross-church denials, event-manager initiation denial, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. True multi-session concurrency, complete role-matrix fixtures, malicious provider payloads, full accounting reconciliation and exact integrated-head browser acceptance remain outstanding.
 
 ## 9. Mandatory acceptance gates
 
 - A pending, failed, reversed, unpaid or already-refunded payment cannot enter a new merchant refund submission.
 - A free registration cannot be converted into a paid refund, and paid orders cannot use the free-cancellation RPC.
 - Exact buyer/order/church/event/transaction/amount/currency linkage is verified server-side.
-- Concurrent submissions must produce at most one provider request; the database uniqueness/claim boundary is implemented, but a true multi-session concurrency test remains outstanding.
+- Concurrent submissions must produce at most one provider request. The uniqueness/claim boundary is implemented and replay-protected; a true multi-session concurrency test remains a release gate before enabling provider execution.
 - A requester cannot approve their own request, including through multiple role assignments.
 - Existing financial roles receive no refund capability unless explicit approved mapping is added.
 - An event manager cannot approve or execute a refund merely by managing the event.
@@ -207,7 +207,7 @@ Before extending the ledger or creating ticket/accounting finalization, inspect 
 - current Staging/Preview role helper signatures and grants on the exact intended integration line;
 - the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
 
-The expanded disposable PostgreSQL 17 contract now passes for both the private ledger foundation and purchaser-request/Finance-read boundary (GitHub Actions run #36, commit `8f936d3679ba969a1731b7ba53e6f103884816ba`). Complete the remaining accounting/attendee source review before adding settlement finalization. This minimal fixture is not a substitute for full-schema Staging integration tests. No Staging migration is authorized by this source audit.
+The expanded disposable PostgreSQL 17 contract passed for the private ledger foundation and purchaser-request/Finance-read boundary on Run #36 (`8f936d3679ba969a1731b7ba53e6f103884816ba`) and was rerun successfully on the exact current branch head in Run #38 (`8c7143a1edd28b962d5303a971b41921a1c409f5`). Complete the remaining accounting/attendee source review before adding settlement finalization. This minimal fixture is not a substitute for full-schema Staging integration tests. No Staging migration is authorized by this source audit.
 
 
 ## 12. Tranche 1 — source implementation added to PR #120
@@ -247,7 +247,7 @@ The source audit of `20261129200000_event_ticket_attendee_registration_integrati
 
 ### 12.2 Test and release status
 
-The expanded PostgreSQL 17 CI contract passed on GitHub Actions run #36 at commit `8f936d3679ba969a1731b7ba53e6f103884816ba`. It exercised the purchaser request path, request idempotency and uniqueness, buyer-own reads, exact church-scoped Finance read permission, inactive-profile and cross-church denials, authenticated-only RPC grants, and the earlier ledger/provider/maker-checker/settlement-evidence contracts. Earlier iterations exposed and corrected test-harness issues; do not treat those earlier failed attempts as passing validation. This run is disposable-PostgreSQL contract evidence, not full-schema Staging/browser/production acceptance.
+The expanded PostgreSQL 17 CI contract passed on GitHub Actions Run #36 at commit `8f936d3679ba969a1731b7ba53e6f103884816ba`, then passed again on the exact current PR head in Run #38 at commit `8c7143a1edd28b962d5303a971b41921a1c409f5`. It exercised the purchaser request path, request idempotency and uniqueness, buyer-own reads, exact church-scoped Finance read permission, inactive-profile and cross-church denials, authenticated-only RPC grants, and the earlier ledger/provider/maker-checker/settlement-evidence contracts. Earlier iterations exposed and corrected test-harness issues; do not treat those earlier failed attempts as passing validation. This remains disposable-PostgreSQL contract evidence, not full-schema Staging/browser/production acceptance.
 
 This PR remains Draft. No Staging write/migration, Production action, live provider call, Vercel deployment, alias change or merge has occurred.
 
