@@ -80,8 +80,8 @@ test('Refund workflow serializes paid-ticket check-in and excludes already check
 
 test('Refund migration keeps guest/manual refunds out of V1 and enforces unique one-request-per-ticket', () => {
     const sql = read('supabase/migrations/20261224180000_event_ticket_refund_workflow_v1.sql');
-    assert.equal((sql.match(/^\\s*COMMIT;\\s*$/gm) || []).length, 1);
-    assert.match(sql, /\\nCOMMIT;\\s*$/);
+    assert.equal(sql.split('\\n').filter(line => line.trim() === 'COMMIT;').length, 1);
+    assert.equal(sql.trimEnd().endsWith('COMMIT;'), true);
     assert.match(sql, /order_id uuid NOT NULL UNIQUE/);
     assert.match(sql, /payment_method IS DISTINCT FROM 'pesapal'/);
     assert.match(sql, /buyer_user_id IS DISTINCT FROM v_actor/);
