@@ -75,6 +75,9 @@ test('the PostgreSQL contract covers editable details, immutable mapping, permis
     assert.match(runtimeContract, /invalid bank identifier/);
     assert.match(runtimeContract, /Financial Viewer unexpectedly edited a reconciliation account/);
     assert.match(runtimeContract, /imported statement was unexpectedly deactivated/);
+    assert.match(runtimeContract, /v_cash_account_id:=public\.accounting_create_reconciliation_account_v2/);
+    assert.match(runtimeContract, /v_mobile_account_id:=public\.accounting_create_reconciliation_account_v2/);
+    assert.match(runtimeContract, /accepted a cash ledger under the bank kind/);
 });
 
 test('the updated reconciliation controller parses as valid JavaScript', () => {
