@@ -567,7 +567,7 @@ BEGIN
                AND buyer_profile.status='active'
                AND buyer_profile.is_blocked IS FALSE
        )
-       OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}
+       OR v_order.merchant_reference !~* '^BM-TICKET-[0-9a-f-]{36}$' THEN
         RAISE EXCEPTION 'Only your own unused completed Pesapal member ticket at an upcoming event can be submitted for refund.'
             USING ERRCODE='42501';
     END IF;
