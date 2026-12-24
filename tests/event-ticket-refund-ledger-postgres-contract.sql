@@ -701,7 +701,7 @@ SELECT public.test_expect_sqlstate(
 INSERT INTO private.event_ticket_refund_settlement_evidence(
     church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
     evidence_sha256,settlement_amount,settlement_currency,
-    recorded_by_user_id,verified_by_user_id,verified_at
+    recorded_by_user_id,verified_by_user_id,recorded_at,verified_at
 ) VALUES (
     '20000000-0000-4000-8000-000000000001',
     '60000000-0000-4000-8000-000000000001',
@@ -710,6 +710,7 @@ INSERT INTO private.event_ticket_refund_settlement_evidence(
     pg_catalog.repeat('a',64),125.00,'USD',
     '10000000-0000-4000-8000-000000000005',
     '10000000-0000-4000-8000-000000000006',
+    pg_catalog.clock_timestamp() - INTERVAL '1 minute',
     pg_catalog.clock_timestamp()
 );
 
@@ -905,7 +906,7 @@ SELECT public.test_expect_sqlstate(
     $sql$INSERT INTO private.event_ticket_refund_settlement_evidence(
         church_id,refund_request_id,transaction_id,evidence_type,evidence_reference,
         evidence_sha256,settlement_amount,settlement_currency,
-        recorded_by_user_id,verified_by_user_id,verified_at
+        recorded_by_user_id,verified_by_user_id,recorded_at,verified_at
     ) VALUES (
         '20000000-0000-4000-8000-000000000001',
         '60000000-0000-4000-8000-000000000001',
@@ -914,6 +915,7 @@ SELECT public.test_expect_sqlstate(
         pg_catalog.repeat('4',64),125.00,'USD',
         '10000000-0000-4000-8000-000000000005',
         '10000000-0000-4000-8000-000000000006',
+        pg_catalog.clock_timestamp() - INTERVAL '1 minute',
         pg_catalog.clock_timestamp()
     )$sql$,
     '23505'
