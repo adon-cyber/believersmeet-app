@@ -156,6 +156,15 @@ async function createServerAttestation(admin, input) {
 
 async function recordEvidence(req, res, context) {
     const metadata = requireSettlementMetadata(req);
+
+    const { data: permitted, error: permissionError } = await context.userContext.rpc(
+        'event_ticket_refund_assert_settlement_evidence_record_permission',
+        { p_refund_request_id: metadata.refundRequestId }
+    );
+    if (permissionError || permitted !== true) {
+        throw evidenceError('This account is not authorized to record evidence for this refund request.', 403, 'EVIDENCE_RECORD_FORBIDDEN');
+    }
+
     const bytes = await readRequestBytes(req, MAX_EVIDENCE_FILE_BYTES);
     const uploaded = inspectEvidenceBytes(bytes);
     await ensurePrivateEvidenceBucket(context.admin);
