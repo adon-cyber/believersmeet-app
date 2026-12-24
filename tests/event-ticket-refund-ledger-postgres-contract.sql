@@ -885,63 +885,70 @@ SELECT public.test_assert(
 
 SELECT public.test_expect_sqlstate(
     'requester cannot verify settlement evidence even when verification key is mapped',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Requester self-verification attempt.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Requester self-verification attempt.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
 SELECT public.test_expect_sqlstate(
     'original approver cannot verify settlement evidence even when key is mapped',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Approver also attempting verification.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Approver also attempting verification.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT public.test_expect_sqlstate(
     'evidence recorder cannot verify their own evidence even when key is mapped',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Recorder attempting to verify the same evidence.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Recorder attempting to verify the same evidence.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',TRUE);
 SELECT public.test_expect_sqlstate(
     'inactive profile with a mapped verification permission is rejected',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Inactive profile verification attempt.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Inactive profile verification attempt.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',TRUE);
 SELECT public.test_expect_sqlstate(
     'blocked profile with a mapped verification permission is rejected',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Blocked profile verification attempt.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Blocked profile verification attempt.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',TRUE);
 SELECT public.test_expect_sqlstate(
     'active user from another church cannot verify settlement evidence',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Cross-church verification attempt.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Cross-church verification attempt.'
+    ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
 SELECT public.test_expect_sqlstate(
     'settlement evidence can be independently verified only once',
-    $sql$SELECT public.event_ticket_refund_verify_settlement_evidence(
-        :'settlement_evidence_id'::UUID,'Duplicate verification attempt for same evidence.'
-    )$sql$,
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
+        :'settlement_evidence_id','Duplicate verification attempt for same evidence.'
+    ),
     '23505'
 );
 
