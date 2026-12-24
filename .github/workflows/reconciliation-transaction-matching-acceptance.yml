@@ -3,21 +3,21 @@ name: Reconciliation Review and Completion Acceptance
 on:
   push:
     branches:
-      - work/reconciliation-review-completion-20261224
+      - work/accounting-fiscal-year-close-20261224
   pull_request:
     branches:
-      - work/reconciliation-transaction-matching-20261224
+      - work/reconciliation-review-completion-20261224
 
 permissions:
   contents: read
 
 concurrency:
-  group: reconciliation-review-completion-acceptance-${{ github.ref }}
+  group: accounting-fiscal-year-close-acceptance-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  reconciliation-review-completion:
-    name: PostgreSQL 17 replay + independent review/completion acceptance
+  accounting-fiscal-year-close:
+    name: PostgreSQL 17 replay + full fiscal-year close acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate reconciliation and transaction matching source
+      - name: Validate reconciliation, matching and fiscal-year close source
         run: |
           node --check js/accounting-reconciliation-csv.js
           node --check js/accounting-reconciliation-v2.js
@@ -38,6 +38,7 @@ jobs:
           node --test tests/accounting-reconciliation-statement-intake.static.test.cjs
           node --test tests/accounting-reconciliation-matching.static.test.cjs
           node --test tests/accounting-reconciliation-review-completion.static.test.cjs
+          node --test tests/accounting-fiscal-year-close.static.test.cjs
           node --test tests/accounting-reconciliation-account-setup.static.test.cjs
           node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
 
@@ -55,6 +56,8 @@ jobs:
           accounting_cutoff_version="20261211142154"
           statement_intake_migration="supabase/migrations/20261224123000_harden_reconciliation_statement_intake.sql"
           period_audit_migration="supabase/migrations/20261224124500_allow_period_close_audit_actions.sql"
+          fiscal_year_audit_migration="supabase/migrations/20261224130000_allow_fiscal_year_close_audit_actions.sql"
+          snapshot_guard_migration="supabase/migrations/20261224131500_guard_fiscal_year_close_snapshot.sql"
           baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
           replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
           replay_migrations="$replay_root/supabase/migrations"
@@ -94,18 +97,30 @@ jobs:
             echo "::error::Period close/reopen audit migration is missing: $period_audit_migration"
             exit 1
           fi
+          if [[ ! -f "$fiscal_year_audit_migration" ]]; then
+            echo "::error::Fiscal-year close audit migration is missing: $fiscal_year_audit_migration"
+            exit 1
+          fi
+          if [[ ! -f "$snapshot_guard_migration" ]]; then
+            echo "::error::Fiscal-year snapshot guard migration is missing: $snapshot_guard_migration"
+            exit 1
+          fi
 
           # Preserve the known-good canonical V4-to-Reconciliation foundation replay,
-          # then append isolated Statement Intake and period-audit follow-ups. Later
-          # unrelated migrations (including the known chat SQL defect) remain excluded.
+          # then append isolated Statement Intake, period-audit, fiscal-year-audit
+          # and snapshot-guard follow-ups. Later unrelated migrations remain excluded.
           cp "$statement_intake_migration" "$replay_migrations/"
           cp "$period_audit_migration" "$replay_migrations/"
+          cp "$fiscal_year_audit_migration" "$replay_migrations/"
+          cp "$snapshot_guard_migration" "$replay_migrations/"
 
           echo "Repository migration files found: $total_count"
           echo "Canonical V4 through Reconciliation V2 cutoff migrations selected: $replay_count"
           echo "Statement Intake hardening migration appended: $statement_intake_migration"
           echo "Period close/reopen audit migration appended: $period_audit_migration"
-          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 1))"
+          echo "Fiscal-year close audit migration appended: $fiscal_year_audit_migration"
+          echo "Fiscal-year snapshot guard migration appended: $snapshot_guard_migration"
+          echo "Migrations outside this focused Accounting replay excluded: $((total_count - replay_count - 4))"
           echo "Accounting/Reconciliation V2 cutoff: $accounting_cutoff_version"
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
 
@@ -139,7 +154,7 @@ jobs:
             \$check\$;
           "
 
-      - name: Run Reconciliation V2 review/completion and period-end PostgreSQL 17 runtime contract
+      - name: Run full Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres

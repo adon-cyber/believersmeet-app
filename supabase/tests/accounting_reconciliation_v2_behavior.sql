@@ -32,7 +32,9 @@ BEGIN
             '30000000-0000-4000-8000-000000000402'::uuid,
             '30000000-0000-4000-8000-000000000403'::uuid,
             '30000000-0000-4000-8000-000000000404'::uuid,
-            '30000000-0000-4000-8000-000000000405'::uuid
+            '30000000-0000-4000-8000-000000000405'::uuid,
+            '30000000-0000-4000-8000-000000000406'::uuid,
+            '30000000-0000-4000-8000-000000000407'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
@@ -281,6 +283,16 @@ INSERT INTO public.accounting_accounts (
     '30000000-0000-4000-8000-000000000405',
     '30000000-0000-4000-8000-000000000201',
     '510100','Reconciliation V2 Test Expense Offset','expense','debit',
+    'UGX',false,NULL,true,true
+), (
+    '30000000-0000-4000-8000-000000000406',
+    '30000000-0000-4000-8000-000000000201',
+    '310100','Reconciliation V2 Net Assets','net_assets','credit',
+    'UGX',false,NULL,true,true
+), (
+    '30000000-0000-4000-8000-000000000407',
+    '30000000-0000-4000-8000-000000000201',
+    '310200','Reconciliation V2 Alternate Net Assets','net_assets','credit',
     'UGX',false,NULL,true,true
 );
 
@@ -1148,6 +1160,420 @@ BEGIN
 END;
 $final_fixture_integrity$;
 
+-- Build the remaining monthly periods for the completed historical fiscal year.
+-- The first 11 months will be closed after each month has its own completed
+-- zero-activity mobile-money statement; December remains open for the closing journal.
+INSERT INTO public.accounting_periods (
+    id,church_id,period_code,period_name,period_type,start_date,end_date,status
+)
+SELECT
+    ('30000000-0000-4000-8000-' || pg_catalog.lpad((501+gs.month_offset)::text,12,'0'))::uuid,
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    'RCNV2-2025-' || pg_catalog.to_char(
+        (DATE '2025-01-01' + pg_catalog.make_interval(months => gs.month_offset))::date,'MM'
+    ),
+    pg_catalog.to_char(
+        (DATE '2025-01-01' + pg_catalog.make_interval(months => gs.month_offset))::date,'FMMonth YYYY'
+    ),
+    'monthly',
+    (DATE '2025-01-01' + pg_catalog.make_interval(months => gs.month_offset))::date,
+    (DATE '2025-01-01' + pg_catalog.make_interval(months => gs.month_offset+1) - INTERVAL '1 day')::date,
+    'open'
+FROM generate_series(1,11) AS gs(month_offset);
+
+-- Give the independent Financial Approver the separate Finance Administrator
+-- capability needed for fiscal-year finalization and journal posting. This is
+-- intentionally added only after the reconciliation role-denial tests above.
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000104'::uuid,
+    r.id,
+    '30000000-0000-4000-8000-000000000101'::uuid,
+    'Disposable independent fiscal-year finalizer fixture'
+FROM public.church_financial_roles r
+WHERE r.role_code='finance_administrator'
+  AND r.is_active IS TRUE
+  AND NOT EXISTS (
+      SELECT 1 FROM public.church_financial_user_roles ur
+      WHERE ur.church_id='30000000-0000-4000-8000-000000000201'::uuid
+        AND ur.user_id='30000000-0000-4000-8000-000000000104'::uuid
+        AND ur.role_id=r.id
+        AND ur.revoked_at IS NULL
+  );
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+DO $fiscal_year_close_lifecycle$
+DECLARE
+    v_church uuid:='30000000-0000-4000-8000-000000000201'::uuid;
+    v_bank_profile uuid;
+    v_mobile_profile uuid;
+    v_net_asset uuid:='30000000-0000-4000-8000-000000000406'::uuid;
+    v_period_id uuid;
+    v_statement_id uuid;
+    v_reconciliation_id uuid;
+    v_close_run_id uuid;
+    v_journal_id uuid;
+    v_month_start date;
+    v_month_end date;
+    v_denied boolean:=false;
+    v_item_count integer;
+    v_journal_status text;
+    v_created_by uuid;
+    v_approved_by uuid;
+    v_run_status text;
+    v_closed_by uuid;
+    v_tampered_lines jsonb;
+    v_error_message text;
+BEGIN
+    -- Move the active reconciliation requirement to a clean, zero-activity
+    -- mobile-money account. The bank profile used by the earlier matching test
+    -- is safely deactivated only after its reconciliation has completed.
+    SELECT id INTO v_bank_profile
+      FROM public.accounting_reconciliation_accounts
+     WHERE church_id=v_church AND ledger_account_id='30000000-0000-4000-8000-000000000401'::uuid;
+    SELECT id INTO v_mobile_profile
+      FROM public.accounting_reconciliation_accounts
+     WHERE church_id=v_church AND ledger_account_id='30000000-0000-4000-8000-000000000403'::uuid;
+    IF v_bank_profile IS NULL OR v_mobile_profile IS NULL THEN
+        RAISE EXCEPTION 'Fiscal-year fixture could not locate bank/mobile reconciliation profiles';
+    END IF;
+
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_bank_profile,'Test Operating Bank Updated','Updated Disposable Test Bank','9876',false,
+        'Bank profile is inactive for the separate fiscal-year test'
+    );
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_mobile_profile,'Test Mobile Money Wallet','Test Provider',NULL,true,NULL
+    );
+
+    PERFORM public.accounting_set_fund_net_asset_mapping(
+        v_church,'30000000-0000-4000-8000-000000000601'::uuid,v_net_asset,
+        'Map the unrestricted test fund to its credit-normal year-end net asset account'
+    );
+
+    -- Each month has a complete statement and independent reconciliation.
+    -- The annual balance remains zero on this isolated wallet, so monthly
+    -- statements have no transaction rows and retain exact opening/closing continuity.
+    FOR v_month_start IN
+        SELECT (DATE '2025-01-01' + pg_catalog.make_interval(months => gs.month_offset))::date
+        FROM generate_series(0,11) AS gs(month_offset)
+        ORDER BY gs.month_offset
+    LOOP
+        v_month_end:=(v_month_start + INTERVAL '1 month' - INTERVAL '1 day')::date;
+        SELECT id INTO v_period_id
+          FROM public.accounting_periods
+         WHERE church_id=v_church
+           AND period_type='monthly'
+           AND start_date=v_month_start
+           AND end_date=v_month_end
+           AND status='open';
+        IF v_period_id IS NULL THEN
+            RAISE EXCEPTION 'Expected open monthly fiscal period % to exist',v_month_start;
+        END IF;
+
+        v_statement_id:=public.accounting_import_reconciliation_statement_v2(
+            v_church,v_mobile_profile,'mobile_money_statement',
+            'RCNV2-FY-2025-' || pg_catalog.to_char(v_month_start,'MM'),
+            v_month_start,v_month_end,0,0,'UGX',NULL,NULL,NULL,'[]'::jsonb
+        );
+        v_reconciliation_id:=public.accounting_create_reconciliation_v2(
+            v_statement_id,v_period_id,
+            'Completed zero-activity mobile-money statement for fiscal-year close acceptance'
+        );
+        PERFORM public.accounting_submit_reconciliation_v2(v_reconciliation_id);
+
+        PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+        PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+        PERFORM public.accounting_approve_reconciliation_v2(v_reconciliation_id);
+        PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation_id);
+
+        PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+        PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+        IF v_month_start < DATE '2025-12-01' THEN
+            PERFORM public.accounting_close_period(
+                v_period_id,'Completed monthly reconciliation and year-end readiness checks'
+            );
+        END IF;
+    END LOOP;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_reconciliations
+         WHERE church_id=v_church AND reconciliation_account_id=v_mobile_profile
+           AND status='completed') <> 12 THEN
+        RAISE EXCEPTION 'Fiscal-year mobile-money profile does not have twelve completed monthly reconciliations';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_periods
+         WHERE church_id=v_church AND period_type='monthly'
+           AND start_date BETWEEN DATE '2025-01-01' AND DATE '2025-11-01'
+           AND status='closed') <> 11
+       OR NOT EXISTS (
+           SELECT 1 FROM public.accounting_periods
+           WHERE church_id=v_church AND period_type='monthly'
+             AND start_date=DATE '2025-12-01' AND end_date=DATE '2025-12-31'
+             AND status='open'
+       ) THEN
+        RAISE EXCEPTION 'Fiscal-year period states must be first eleven closed and final month open before preparation';
+    END IF;
+
+    -- A different user can prepare the close only with the Finance Admin/
+    -- Accountant preparation capability; the closing journal is still a draft.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_prepare_fiscal_year_close(
+            v_church,DATE '2025-02-01','Invalid non-fiscal-month start date'
+        );
+    EXCEPTION WHEN invalid_parameter_value THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparation accepted a start date outside the configured fiscal-year start month';
+    END IF;
+
+    v_close_run_id:=public.accounting_prepare_fiscal_year_close(
+        v_church,DATE '2025-01-01',
+        'Prepare FY2025 closing snapshot and independently reviewed close journal'
+    );
+    SELECT journal_id INTO v_journal_id
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE church_id=v_church AND id=v_close_run_id;
+    IF v_journal_id IS NULL THEN
+        RAISE EXCEPTION 'Nonzero fiscal-year P&L activity did not produce a closing journal';
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer INTO v_item_count
+      FROM public.accounting_fiscal_year_close_items
+     WHERE church_id=v_church AND close_run_id=v_close_run_id
+       AND journal_line_id IS NOT NULL;
+    IF v_item_count<>3 THEN
+        RAISE EXCEPTION 'Expected three mapped fiscal-year closing snapshot lines, got %',v_item_count;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_items
+         WHERE church_id=v_church AND close_run_id=v_close_run_id
+           AND account_id='30000000-0000-4000-8000-000000000404'::uuid
+           AND debit_amount=1600 AND credit_amount=0
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_items
+         WHERE church_id=v_church AND close_run_id=v_close_run_id
+           AND account_id='30000000-0000-4000-8000-000000000405'::uuid
+           AND debit_amount=0 AND credit_amount=100
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_items
+         WHERE church_id=v_church AND close_run_id=v_close_run_id
+           AND account_id=v_net_asset
+           AND debit_amount=0 AND credit_amount=1500
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year close snapshot does not match the expected temporary-account and fund net-asset movements';
+    END IF;
+
+    -- A prepared close cannot be finalized by the same user who prepared it.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_close_run_id,'Attempted self-finalization of fiscal-year close'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparer unexpectedly finalized their own close';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+
+    -- Finalization must also wait for the generated closing journal to be posted.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_close_run_id,'Attempted finalization before closing journal posting'
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year close finalized before its generated journal was posted';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+    -- A preparer may edit their own draft through the standard journal RPC.
+    -- The finalizer must reject a balanced but altered net-asset destination,
+    -- even when that journal is later independently approved and posted.
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_items
+         WHERE church_id=v_church AND close_run_id=v_close_run_id
+           AND account_id=v_net_asset
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year close snapshot lacks the mapped net-asset line needed for tamper acceptance';
+    END IF;
+
+    SELECT final_period_id INTO v_period_id
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE church_id=v_church AND id=v_close_run_id;
+
+    SELECT pg_catalog.jsonb_agg(
+        pg_catalog.jsonb_build_object(
+            'account_id',CASE WHEN i.account_id=v_net_asset
+                THEN '30000000-0000-4000-8000-000000000407'::uuid
+                ELSE i.account_id END,
+            'fund_id',i.fund_id,
+            'department_id',i.department_id,
+            'debit_amount',i.debit_amount,
+            'credit_amount',i.credit_amount,
+            'description',i.line_description_snapshot
+        ) ORDER BY i.line_number
+    ) INTO v_tampered_lines
+      FROM public.accounting_fiscal_year_close_items i
+     WHERE i.church_id=v_church AND i.close_run_id=v_close_run_id;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_draft_journal(
+            v_journal_id,v_period_id,DATE '2025-12-31',
+            'Tampered fiscal-year journal snapshot acceptance',
+            v_tampered_lines
+        );
+        PERFORM public.accounting_submit_journal(v_journal_id);
+
+        PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+        PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+        PERFORM public.accounting_approve_journal(v_journal_id);
+        PERFORM public.accounting_post_journal(v_journal_id);
+
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_close_run_id,'Attempt finalization against an altered net-asset snapshot'
+        );
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS v_error_message=MESSAGE_TEXT;
+        IF v_error_message NOT LIKE
+           'Fiscal-year close finalization blocked: posted closing journal no longer matches the prepared immutable snapshot.' THEN
+            RAISE;
+        END IF;
+        v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year close accepted a balanced posted journal that changed the prepared net-asset destination';
+    END IF;
+
+    -- The nested exception subtransaction must have restored the original
+    -- prepared draft so the legitimate journal can still complete normally.
+    SELECT status INTO v_journal_status
+      FROM public.accounting_journals
+     WHERE church_id=v_church AND id=v_journal_id;
+    IF v_journal_status IS DISTINCT FROM 'draft' THEN
+        RAISE EXCEPTION 'Rejected snapshot tampering did not restore the original draft journal';
+    END IF;
+    IF (SELECT status FROM public.accounting_fiscal_year_close_runs
+         WHERE church_id=v_church AND id=v_close_run_id) IS DISTINCT FROM 'prepared' THEN
+        RAISE EXCEPTION 'Rejected snapshot tampering changed the prepared fiscal-year close state';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+    PERFORM public.accounting_submit_journal(v_journal_id);
+
+    -- The creator is also a Financial Approver, but must still be barred from
+    -- approving this generated closing journal.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_approve_journal(v_journal_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year closing journal creator unexpectedly approved their own journal';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+    PERFORM public.accounting_approve_journal(v_journal_id);
+    PERFORM public.accounting_post_journal(v_journal_id);
+
+    SELECT status,created_by,approved_by
+      INTO v_journal_status,v_created_by,v_approved_by
+      FROM public.accounting_journals
+     WHERE church_id=v_church AND id=v_journal_id;
+    IF v_journal_status IS DISTINCT FROM 'posted'
+       OR v_created_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Fiscal-year closing journal did not complete the independent submit/approve/post workflow';
+    END IF;
+
+    PERFORM public.accounting_finalize_fiscal_year_close(
+        v_close_run_id,'Finalize FY2025 after approved closing journal and period checks'
+    );
+
+    SELECT status,closed_by INTO v_run_status,v_closed_by
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE church_id=v_church AND id=v_close_run_id;
+    IF v_run_status IS DISTINCT FROM 'closed'
+       OR v_closed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Fiscal-year close run did not reach closed state under an independent Finance Administrator';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_periods
+         WHERE church_id=v_church
+           AND id='30000000-0000-4000-8000-000000000512'::uuid
+           AND status='closed'
+           AND closed_by='30000000-0000-4000-8000-000000000104'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Final monthly accounting period was not closed by the independent fiscal-year finalizer';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.accounting_journal_lines jl
+        JOIN public.accounting_accounts a
+          ON a.church_id=jl.church_id AND a.id=jl.account_id
+        JOIN public.accounting_journals j
+          ON j.church_id=jl.church_id AND j.id=jl.journal_id
+       WHERE jl.church_id=v_church AND j.journal_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+         AND j.status IN ('posted','reversed')
+         AND a.account_type IN ('income','expense')
+       GROUP BY jl.account_id,jl.fund_id
+      HAVING pg_catalog.sum(jl.debit_amount-jl.credit_amount)<>0
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year closing journal left nonzero income or expense balances';
+    END IF;
+
+END;
+$fiscal_year_close_lifecycle$;
+
+RESET ROLE;
+
+DO $fiscal_year_close_audit_postconditions$
+DECLARE
+    v_church uuid:='30000000-0000-4000-8000-000000000201'::uuid;
+BEGIN
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church AND action='fiscal_year_close_prepared'
+           AND entity_type='fiscal_year_close') <> 1 THEN
+        RAISE EXCEPTION 'Expected one fiscal-year close preparation audit event';
+    END IF;
+
+    IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
+         WHERE church_id=v_church AND action='fiscal_year_closed'
+           AND entity_type='fiscal_year_close'
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
+        RAISE EXCEPTION 'Expected one independently finalized fiscal-year close audit event';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_audit_log
+         WHERE church_id=v_church AND action='accounting_period_closed'
+           AND entity_type='accounting_period'
+           AND entity_id='30000000-0000-4000-8000-000000000512'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Final fiscal-year period close audit event is missing';
+    END IF;
+END;
+$fiscal_year_close_audit_postconditions$;
+
 DO $reconciliation_audit_vocabulary_postconditions$
 DECLARE
     v_church_id uuid := '30000000-0000-4000-8000-000000000201'::uuid;
@@ -1162,15 +1588,15 @@ BEGIN
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_account_updated'
-           AND entity_type='reconciliation_account') <> 2 THEN
-        RAISE EXCEPTION 'Expected account detail edit and reactivation audit records';
+           AND entity_type='reconciliation_account') <> 3 THEN
+        RAISE EXCEPTION 'Expected account detail edit, original reactivation and fiscal-year profile reactivation audit records';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_account_deactivated'
-           AND entity_type='reconciliation_account') <> 3 THEN
-        RAISE EXCEPTION 'Expected one reconciliation account deactivation audit record';
+           AND entity_type='reconciliation_account') <> 4 THEN
+        RAISE EXCEPTION 'Expected four reconciliation account deactivation audit records, including the inactive bank profile for year-end coverage';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
@@ -1228,24 +1654,24 @@ BEGIN
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_submitted'
-           AND entity_type='reconciliation') <> 2 THEN
-        RAISE EXCEPTION 'Expected initial submission and one resubmission audit event';
+           AND entity_type='reconciliation') <> 14 THEN
+        RAISE EXCEPTION 'Expected initial submission, one resubmission and twelve monthly fiscal-year submission audit events';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_completed'
            AND entity_type='reconciliation'
-           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
-        RAISE EXCEPTION 'Expected one independent reconciliation completion audit event';
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 13 THEN
+        RAISE EXCEPTION 'Expected one original and twelve monthly independently completed reconciliation audit events';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='accounting_period_closed'
            AND entity_type='accounting_period'
-           AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid) <> 1 THEN
-        RAISE EXCEPTION 'Expected one period close audit event from the authorized Finance Administrator';
+           AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid) <> 12 THEN
+        RAISE EXCEPTION 'Expected the initial period close plus eleven monthly period closes from the authorized Finance Administrator';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
