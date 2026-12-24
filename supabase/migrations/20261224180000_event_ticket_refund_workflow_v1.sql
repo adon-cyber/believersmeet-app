@@ -1096,6 +1096,7 @@ BEGIN
         transaction.status AS transaction_status,
         transaction.payment_type,
         pg_catalog.lower(COALESCE(transaction.payment_method,'')) AS transaction_method,
+        ticket_order.merchant_reference AS order_reference,
         transaction.merchant_reference
       INTO v_order
       FROM public.event_ticket_orders AS ticket_order
@@ -1120,12 +1121,7 @@ BEGIN
        OR v_order.transaction_status IS DISTINCT FROM 'COMPLETED'
        OR v_order.payment_type IS DISTINCT FROM 'event_ticket'
        OR v_order.transaction_method IS DISTINCT FROM 'pesapal'
-       OR v_order.merchant_reference IS DISTINCT FROM v_request.transaction_id::text
-          AND v_order.merchant_reference IS DISTINCT FROM (
-              SELECT transaction.merchant_reference
-                FROM public.transactions AS transaction
-               WHERE transaction.id=v_request.transaction_id
-          ) THEN
+       OR v_order.merchant_reference IS DISTINCT FROM v_order.order_reference THEN
         RAISE EXCEPTION 'The original paid ticket or payment changed state; settlement must be reconciled manually.'
             USING ERRCODE='55000';
     END IF;
@@ -1218,7 +1214,7 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.confirm_event_ticket_refund_settlement(uuid,numeric,text,text,text with time zone,text) OWNER TO postgres;
+ALTER FUNCTION public.confirm_event_ticket_refund_settlement(uuid,numeric,text,text,timestamp with time zone,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,numeric,text,text,timestamp with time zone,text)
     FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.confirm_event_ticket_refund_settlement(uuid,numeric,text,text,timestamp with time zone,text)
