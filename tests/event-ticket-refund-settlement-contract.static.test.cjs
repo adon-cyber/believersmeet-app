@@ -70,9 +70,9 @@ test('only the trusted server can attest file hashes and each attestation can be
     assert.match(metadata, /accounting\.event_ticket_refunds\.evidence\.verify/);
     assert.match(metadata, /storage_object_key/);
     assert.match(migration, /UNIQUE \(attestation_id\)/);
-    assert.match(migration, /event_ticket_refund_settlement_evidence_attestation_consumptions/);
+    assert.match(migration, /event_ticket_refund_attestation_uses/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence_attestations/);
-    assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence_attestation_consumptions/);
+    assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_attestation_uses/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_attest_settlement_evidence_file[\s\S]*?TO service_role/);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_get_settlement_evidence_storage_metadata[\s\S]*?TO authenticated/);
 });
@@ -125,7 +125,7 @@ test('all evidence security tables are private and direct API-role table grants 
         'event_ticket_refund_settlement_evidence',
         'event_ticket_refund_settlement_verifications',
         'event_ticket_refund_settlement_evidence_attestations',
-        'event_ticket_refund_settlement_evidence_attestation_consumptions'
+        'event_ticket_refund_attestation_uses'
     ]) {
         assert.ok(rlsBlock.includes("'" + table + "'"), 'RLS setup includes ' + table);
         assert.ok(postflight.includes("'" + table + "'"), 'postflight checks ' + table);
