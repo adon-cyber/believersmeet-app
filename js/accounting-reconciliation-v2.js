@@ -72,6 +72,16 @@
         return state.currencyMeta.parseAmount(value, currency, fieldName, allowZero);
     }
 
+    function parseSignedAmount(value, fieldName, currency = state.currency, allowZero = true) {
+        const normalized = String(value ?? '').trim();
+        const negative = normalized.startsWith('-');
+        const positive = normalized.startsWith('+');
+        const unsigned = negative || positive ? normalized.slice(1) : normalized;
+        if (!unsigned) throw new Error(fieldName + ' is required.');
+        const amount = parseCurrencyAmount(unsigned, fieldName, currency, allowZero);
+        return negative ? -amount : amount;
+    }
+
     function formatMoney(value, currency = state.currency) {
         const amount = Number(value ?? 0);
         if (!Number.isFinite(amount)) return '—';
@@ -561,78 +571,10 @@
         }).join('') : '<tr><td colspan="7" class="p-5 text-center text-slate-400">No reconciliation workflows created yet.</td></tr>';
     }
 
-    function parseCsv(text) {
-        const rows = [];
-        let row = [];
-        let field = '';
-        let quoted = false;
-        const input = String(text || '').replace(/^\uFEFF/, '');
-        for (let index = 0; index < input.length; index += 1) {
-            const character = input[index];
-            if (quoted) {
-                if (character === '"' && input[index + 1] === '"') { field += '"'; index += 1; }
-                else if (character === '"') quoted = false;
-                else field += character;
-            } else if (character === '"') quoted = true;
-            else if (character === ',') { row.push(field); field = ''; }
-            else if (character === '\n') { row.push(field.replace(/\r$/, '')); rows.push(row); row = []; field = ''; }
-            else field += character;
-        }
-        if (quoted) throw new Error('The CSV file contains an unterminated quoted field.');
-        if (field.length || row.length) { row.push(field.replace(/\r$/, '')); rows.push(row); }
-        return rows.filter((item) => item.some((value) => String(value).trim() !== ''));
-    }
-
     function parseAmount(value, fieldName, currency = state.currency) {
         const normalized = String(value ?? '').trim().replace(/,/g, '');
         if (!normalized) throw new Error(`${fieldName} is required.`);
         return parseCurrencyAmount(normalized, fieldName, currency, true);
-    }
-
-    function parseStatementCsv(text, currency) {
-        const rows = parseCsv(text);
-        if (rows.length < 1) throw new Error('The CSV file is empty.');
-        const headers = rows[0].map((value) => String(value).trim().toLowerCase());
-        const required = ['transaction_date', 'direction', 'description', 'amount'];
-        const missing = required.filter((name) => !headers.includes(name));
-        if (missing.length) throw new Error(`CSV is missing required column(s): ${missing.join(', ')}.`);
-        const get = (row, name) => {
-            const index = headers.indexOf(name);
-            return index < 0 ? '' : String(row[index] ?? '').trim();
-        };
-        const lines = [];
-        for (let index = 1; index < rows.length; index += 1) {
-            const row = rows[index];
-            const date = get(row, 'transaction_date');
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00`).getTime())) {
-                throw new Error(`CSV row ${index + 1}: transaction_date must use YYYY-MM-DD.`);
-            }
-            const directionRaw = get(row, 'direction').toLowerCase();
-            const directionMap = {
-                credit: 'credit', cr: 'credit', deposit: 'credit', deposit_in: 'credit', inflow: 'credit',
-                debit: 'debit', dr: 'debit', withdrawal: 'debit', withdraw: 'debit', outflow: 'debit'
-            };
-            const direction = directionMap[directionRaw];
-            if (!direction) throw new Error(`CSV row ${index + 1}: direction must be credit/debit (or a supported deposit/withdrawal label).`);
-            const openingRaw = get(row, 'is_opening_balance').toLowerCase();
-            const isOpening = ['true', '1', 'yes'].includes(openingRaw);
-            const lineNumberRaw = get(row, 'line_number');
-            const lineNumber = lineNumberRaw ? Number(lineNumberRaw) : index;
-            if (!Number.isInteger(lineNumber) || lineNumber < 1) throw new Error(`CSV row ${index + 1}: line_number must be a positive whole number.`);
-            lines.push({
-                line_number: lineNumber,
-                transaction_date: date,
-                value_date: get(row, 'value_date') || null,
-                direction,
-                description: get(row, 'description'),
-                reference: get(row, 'reference') || null,
-                amount: parseAmount(get(row, 'amount'), `CSV row ${index + 1} amount`, currency),
-                running_balance: get(row, 'running_balance') ? parseAmount(get(row, 'running_balance'), `CSV row ${index + 1} running_balance`, currency) : null,
-                source_line_key: get(row, 'source_line_key') || null,
-                is_opening_balance: isOpening
-            });
-        }
-        return lines;
     }
 
     async function fileSha256(file) {
@@ -746,22 +688,31 @@
                 denomination: parseAmount(item.denomination, 'Cash denomination', currency, false),
                 quantity: Number(item.quantity)
             }));
-            if (!items.length || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 0)) {
-                throw new Error('Each cash denomination must be a valid positive amount and each quantity a whole non-negative number.');
+            if (!items.length || items.length > window.BelieversMeetReconciliationCsv.MAX_CASH_DENOMINATIONS
+                || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 0)) {
+                throw new Error('Enter up to 100 cash denominations, each with a valid positive amount and a whole non-negative quantity.');
             }
             closingBalance = items.reduce((sum, item) => sum + item.denomination * item.quantity, 0);
             cashDetails = { items, notes: $('rc-cash-notes').value.trim(), counted_at: new Date().toISOString() };
             type = 'cash_count';
         } else {
             const file = $('rc-csv-file').files?.[0];
-            if (!file) throw new Error('Choose a normalized CSV file to import.');
-            openingBalance = parseAmount($('rc-opening-balance').value, 'Opening balance', currency);
-            closingBalance = parseAmount($('rc-closing-balance').value, 'Closing balance', currency);
+            const csvValidator = window.BelieversMeetReconciliationCsv;
+            if (!csvValidator) throw new Error('Statement CSV validation is unavailable. Refresh the page and try again.');
+            csvValidator.validateCsvFile(file);
+            openingBalance = parseSignedAmount($('rc-opening-balance').value, 'Opening balance', currency);
+            closingBalance = parseSignedAmount($('rc-closing-balance').value, 'Closing balance', currency);
             const csvText = await file.text();
-            lines = parseStatementCsv(csvText, currency);
+            lines = csvValidator.parseStatementCsv(csvText, currency, parseCurrencyAmount, parseSignedAmount);
             const alreadyHasOpening = lines.some((line) => line.is_opening_balance);
             const hasPrior = await hasCompletedReconciliation(accountId);
             if (!hasPrior && openingBalance !== 0 && !alreadyHasOpening) {
+                if (lines.length >= csvValidator.MAX_STATEMENT_LINES) {
+                    throw new Error('Adding the required opening-balance line would exceed the 5,000-line statement limit. Split this statement into smaller date ranges.');
+                }
+                if (lines.some((line) => line.line_number >= 2147483647)) {
+                    throw new Error('A supplied line_number is too large to reserve a line for the opening balance.');
+                }
                 lines = lines.map((line) => ({ ...line, line_number: line.line_number + 1 }));
                 const openingDate = new Date(`${startDate}T00:00:00.000Z`);
                 openingDate.setUTCDate(openingDate.getUTCDate() - 1);
