@@ -18,7 +18,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM auth.users
         WHERE id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                     AND '30000000-0000-4000-8000-000000000107'::uuid
+                     AND '30000000-0000-4000-8000-000000000108'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.churches
         WHERE id IN (
@@ -85,7 +85,10 @@ INSERT INTO auth.users (
      '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Budget Manager"}'::jsonb),
     (NULL,'30000000-0000-4000-8000-000000000107','authenticated','authenticated',
      'recon-v2-accountant@example.invalid','',pg_catalog.now(),
-     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Accountant"}'::jsonb);
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Accountant"}'::jsonb),
+    (NULL,'30000000-0000-4000-8000-000000000108','authenticated','authenticated',
+     'recon-v2-expense-viewer@example.invalid','',pg_catalog.now(),
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Expense Requests Financial Viewer"}'::jsonb);
 
 DO $auth_profile_check$
 BEGIN
@@ -94,7 +97,7 @@ BEGIN
         FROM auth.users u
         LEFT JOIN public.profiles p ON p.id=u.id
         WHERE u.id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                        AND '30000000-0000-4000-8000-000000000107'::uuid
+                        AND '30000000-0000-4000-8000-000000000108'::uuid
           AND (p.id IS NULL OR p.role IS DISTINCT FROM 'member'
                OR p.status IS DISTINCT FROM 'active' OR p.is_blocked IS DISTINCT FROM false)
     ) THEN
@@ -140,6 +143,10 @@ SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
 SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000108',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000108","role":"authenticated"}',true);
+SELECT * FROM public.join_church_by_code('RCNV2CHURCHA');
 RESET ROLE;
 
 -- A finance preparer is deliberately also assigned Financial Approver.
@@ -165,6 +172,19 @@ SELECT '30000000-0000-4000-8000-000000000201'::uuid,
        '30000000-0000-4000-8000-000000000102'::uuid,r.id,
        '30000000-0000-4000-8000-000000000101'::uuid,
        'Disposable read-only Reconciliation V2 viewer fixture'
+FROM public.church_financial_roles r
+WHERE r.role_code='financial_viewer' AND r.is_active IS TRUE;
+
+-- Keep an unambiguous, single-role viewer for Expense Requests acceptance.
+-- User 102 is later granted Finance Administrator for the fiscal-year close
+-- test, so it must not be reused to assert the viewer's effective permissions.
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT '30000000-0000-4000-8000-000000000201'::uuid,
+       '30000000-0000-4000-8000-000000000108'::uuid,r.id,
+       '30000000-0000-4000-8000-000000000101'::uuid,
+       'Dedicated single-role Financial Viewer for Expense Requests acceptance'
 FROM public.church_financial_roles r
 WHERE r.role_code='financial_viewer' AND r.is_active IS TRUE;
 
@@ -2599,8 +2619,8 @@ $expense_approve_and_reject$;
 DO $expense_read_scope$
 DECLARE v_visible integer;
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000108',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000108","role":"authenticated"}',true);
     SELECT pg_catalog.count(*)::integer INTO v_visible
       FROM public.accounting_expense_requests
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
