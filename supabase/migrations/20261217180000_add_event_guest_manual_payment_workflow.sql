@@ -1703,7 +1703,7 @@ BEGIN
         RAISE EXCEPTION 'Enter the guest attendee name.' USING ERRCODE='22023';
     END IF;
     IF p_buyer_user_id IS NOT NULL THEN
-        SELECT p.id,p.full_name,p.email INTO v_member
+        SELECT p.id,p.church_id,p.full_name,p.email INTO v_member
           FROM public.profiles p WHERE p.id=p_buyer_user_id
            AND p.status='active' AND COALESCE(p.is_blocked,FALSE) IS FALSE
          FOR SHARE;
@@ -1723,6 +1723,10 @@ BEGIN
       INTO v_event FROM public.events e
      WHERE e.id=p_event_id AND public.can_manage_event(e.id) FOR SHARE OF e;
     IF NOT FOUND THEN RAISE EXCEPTION 'You are not authorised to manage this event.' USING ERRCODE='42501'; END IF;
+    IF p_buyer_user_id IS NOT NULL AND v_member.church_id IS DISTINCT FROM v_event.church_id THEN
+        RAISE EXCEPTION 'The selected member must belong to the event receiving church.' USING ERRCODE='42501';
+    END IF;
+
     IF v_event.pricing_type IS DISTINCT FROM 'paid' OR v_event.ticket_price IS NULL
        OR v_event.ticket_price<=0 OR v_event.ticket_price>1000000000 THEN
         RAISE EXCEPTION 'Venue ticket orders require a positively priced paid event.' USING ERRCODE='55000';
