@@ -131,13 +131,31 @@ CREATE FUNCTION public.assert_church_accounting_permission(
 )
 RETURNS VOID
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
 BEGIN
-    IF NOT public.has_church_financial_permission(p_church_id,p_permission_key) THEN
+    IF v_actor IS NULL OR p_church_id IS NULL
+       OR pg_catalog.length(pg_catalog.btrim(COALESCE(p_permission_key,''))) = 0
+       OR NOT public.has_church_financial_permission(p_church_id,p_permission_key) THEN
         RAISE EXCEPTION 'Required church financial permission is missing.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM 1
+      FROM public.profiles profile
+      JOIN public.churches church ON church.id = profile.church_id
+     WHERE profile.id = v_actor
+       AND profile.church_id = p_church_id
+       AND profile.status = 'active'
+       AND profile.is_blocked IS FALSE
+       AND church.status = 'approved'
+     FOR SHARE OF profile, church;
+
+    IF NOT FOUND
+       OR NOT public.has_church_financial_permission(p_church_id,p_permission_key) THEN
+        RAISE EXCEPTION 'Church membership or financial permission changed during the operation.' USING ERRCODE = '42501';
     END IF;
 END;
 $function$;
