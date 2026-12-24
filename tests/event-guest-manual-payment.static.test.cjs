@@ -82,17 +82,21 @@ test('venue member search is restricted to the selected event receiving church',
   assert.match(venueOrder,/The selected member must belong to the event receiving church/);
 });
 
-test('venue order RPC rejects a valid member from another church even when called directly',()=>{
+test('venue order RPC rejects cross-church members and guest identities without contact',()=>{
   const start=migration.indexOf('CREATE OR REPLACE FUNCTION public.create_event_ticket_venue_order(');
   const end=migration.indexOf('REVOKE ALL ON FUNCTION public.create_event_ticket_venue_order',start);
   const venueOrder=migration.slice(start,end);
-  assert.match(venueOrder,/SELECT p\.id,p\.church_id,p\.full_name,p\.email INTO v_member/);
   assert.match(venueOrder,/v_member\.church_id IS DISTINCT FROM v_event\.church_id/);
-  assert.match(venueOrder,/The selected member must belong to the event receiving church/);
-  assert.match(contract,/public\.create_event_ticket_venue_order\(v_event,v_foreign_member,NULL,NULL,NULL\)/);
+  assert.match(venueOrder,/p_buyer_user_id IS NULL AND v_guest_email='' AND v_guest_phone=''/);
+  assert.match(venueOrder,/A walk-in guest must provide an email address or phone number/);
+  assert.match(contract,/create_event_ticket_venue_order\(v_event,v_foreign_member,NULL,NULL,NULL\)/);
   assert.match(contract,/The venue-order RPC accepted a member from a different church/);
-  assert.match(contract,/A same-church member venue order did not remain pending and unissued/);
+  assert.match(contract,/create_event_ticket_venue_order\(v_event,NULL,'Walk-in No Contact',NULL,NULL\)/);
+  assert.match(contract,/A guest order without an email or phone number was accepted/);
+  assert.match(contract,/create_event_ticket_venue_order\(v_event,NULL,'Walk-in Guest','guest@venue\.example',NULL\)/);
+  assert.match(contract,/attendee_email='guest@venue\.example'/);
 });
+
 
 test('venue-order runtime uses an isolated ISO currency to avoid duplicate catalogue fixtures',()=>{
   const start=contract.indexOf('DO $venue_order_scope
