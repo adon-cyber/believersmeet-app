@@ -81,6 +81,20 @@ CREATE TABLE public.event_ticket_orders (
     CONSTRAINT event_ticket_orders_church_id_id_uk UNIQUE (church_id,id)
 );
 
+CREATE TABLE public.profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    church_id UUID REFERENCES public.churches(id) ON DELETE SET NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    is_blocked BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+INSERT INTO public.profiles(id,church_id,status,is_blocked) VALUES
+('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','active',FALSE),
+('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','active',FALSE),
+('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002','inactive',FALSE),
+('10000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','active',FALSE),
+('10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','active',FALSE);
+
 CREATE TABLE public.test_church_financial_permissions (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE CASCADE,
@@ -98,13 +112,23 @@ STABLE
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
-    SELECT auth.uid() IS NOT NULL
-       AND EXISTS (
+    SELECT
+        p_church_id IS NOT NULL
+        AND auth.uid() IS NOT NULL
+        AND EXISTS (
             SELECT 1
-              FROM public.test_church_financial_permissions p
-             WHERE p.user_id = auth.uid()
-               AND p.church_id = p_church_id
-               AND p.permission_key = p_permission_key
+              FROM public.profiles profile
+              JOIN public.churches church
+                ON church.id = profile.church_id
+              JOIN public.test_church_financial_permissions permission
+                ON permission.user_id = profile.id
+               AND permission.church_id = profile.church_id
+             WHERE profile.id = auth.uid()
+               AND profile.church_id = p_church_id
+               AND profile.status = 'active'
+               AND profile.is_blocked IS FALSE
+               AND church.status = 'approved'
+               AND permission.permission_key = pg_catalog.btrim(p_permission_key)
        );
 $function$;
 
