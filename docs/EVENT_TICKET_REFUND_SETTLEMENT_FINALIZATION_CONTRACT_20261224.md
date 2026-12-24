@@ -13,20 +13,19 @@ The finalizer must be a single, idempotent trusted operation that coordinates in
 
 ## 2. What the current ledger does and does not prove
 
-The current PR #120 migration provides:
+The current PR #120 migration now provides:
 - a protected private settlement-evidence table separate from provider-attempt outcomes;
-- a trigger requiring the evidence to match a request, original transaction, requested amount and currency;
-- a state gate allowing evidence only for provider_accepted or requires_review requests;
-- a required SHA-256-shaped evidence digest;
-- unique evidence rows per refund request and original payment;
-- separation between requester, approver, evidence recorder and evidence verifier;
-- immutable settlement evidence and no direct anon/authenticated/service-role table grants.
+- an authenticated `event_ticket_refund_record_settlement_evidence` RPC that derives the recorder from `auth.uid()`, checks the request/order/transaction/amount/currency and requires `accounting.event_ticket_refunds.evidence.record`;
+- a separate authenticated `event_ticket_refund_verify_settlement_evidence` RPC that derives the verifier from `auth.uid()` and requires `accounting.event_ticket_refunds.evidence.verify`;
+- a separate, append-only verification table; the verifier must differ from the requester, original approver and recorder;
+- use of the existing `assert_church_accounting_permission` helper, which checks the actor's active, unblocked church profile, approved church and currently assigned permission while holding the membership/church row locks;
+- no direct anon/authenticated/service-role table privileges, and no role-to-permission mappings seeded by this work.
 
-The expanded PostgreSQL 17 contract in this branch tests valid two-person evidence metadata, invalid amount/currency/transaction linkage, requester/approver conflicts, recorder/verifier identity separation, invalid digest, duplicate evidence, premature evidence while the request is only approved, and the fact that evidence insertion alone leaves the request, original transaction and ticket order unchanged.
+The expanded PostgreSQL 17 contract tests active same-church recorder/verifier success, requester and approver conflicts, recorder self-verification, inactive and blocked users despite fixture permission rows, cross-church attempts, mismatched amount/currency, malformed hashes, duplicate evidence/verification, premature evidence while the request is only approved, immutable records, and the fact that recording and verifying evidence alone leave the refund request, original transaction and ticket order unchanged.
 
-**Important limitation:** the current trigger checks actor IDs are distinct from the requester/approver and from each other. It does not itself prove that the recorder/verifier are active church users, hold a specific permission, or are authorized to attest to the particular evidence type. It also cannot prove that the supplied digest matches a real provider/merchant document. The future trusted evidence-recording RPC must validate current actor eligibility and church scope, verify the uploaded object/document hash, record the provenance, and enforce the approved verifier permission. Those controls must be tested on the integrated schema before any finalizer is enabled.
+**Remaining evidence-integrity limitation:** the database validates the SHA-256 string format, but the RPC currently receives that digest as an input and does not independently download the Storage object and recompute the hash from its bytes. The storage object key is optional. Before finalization, a trusted upload/evidence service must validate the stored object, recompute and compare its digest, bind the immutable object key to the evidence record, and preserve provenance. The current RPC permissions are deliberately not mapped to any Finance role; the control owner must approve the actor matrix before anyone can use these actions.
 
-The evidence row is an audit input. It is not a self-authenticating proof that Pesapal paid the refund.
+The evidence and verification rows are audit inputs. Neither is self-authenticating proof that Pesapal paid the refund.
 
 ## 3. Required state gates
 
@@ -51,11 +50,11 @@ The trusted recorder must establish all of the following under transaction/row l
 2. Provider response classification is accepted or explicitly routed to a manual-review path; a timeout or unknown provider result is never treated as settlement proof.
 3. The evidence is a supported, merchant-confirmed final-completion artifact for the actual Pesapal merchant account. Provider acceptance alone is insufficient.
 4. The evidence reference, evidence type, original transaction, exact settled amount and original currency match the approved request. The saved minor-unit exponent is preserved.
-5. The evidence digest is computed from the actual retained file/object, not supplied as an unchecked client string. Retention, immutable Storage key, authorized download and audit provenance are defined.
-6. The recorder and verifier are separate people, neither is the requester nor original approver, and both pass the approved active-user, church-scope and evidence-verification authorization checks.
-7. A duplicate evidence callback or retry returns the existing evidence/finalization result; it cannot create a second settlement or seat release.
+5. The evidence digest must be recomputed by the trusted upload/evidence service from the actual retained file/object and compared with the stored bytes. The current RPC only validates digest shape, not file contents.
+6. The recorder and verifier are separate authenticated church users. The current RPCs enforce the dedicated record/verify keys and recheck active, unblocked membership in an approved church; the requester and original approver are excluded. The role mappings remain unseeded and require explicit control-owner approval.
+7. A duplicate evidence callback or retry cannot create a second evidence or verification row, second settlement, or seat release.
 
-The requires_review status may allow a trusted operator to attach evidence for investigation. It must not imply automatic settlement. A manual-review path must specify which evidence types and approvals can move a request into finalization.
+The requires_review status allows a permissioned recorder to attach evidence for investigation only when the stored attempt is classified unknown. It does not imply automatic settlement. A manual-review path must specify which evidence types and approvals can move a request into finalization.
 
 ## 5. Accounting contract
 
@@ -150,7 +149,7 @@ The exact combined lock order must be verified against the merged ticket, Accoun
 - Duplicate settlement delivery/finalizer replay does not decrement capacity twice.
 - Capacity status and capacity reduction validation remain correct after finalization.
 
-The current PR #120 PostgreSQL 17 workflow exercises the evidence-table integrity and pre-finalization invariants only. The accounting/ticket/capacity tests above require the deliberately integrated schema line including PR #105, PR #116, PR #118 and the selected Accounting implementation. The current fixture is not a substitute for that integration.
+The current PR #120 PostgreSQL 17 workflow exercises the separate authenticated record/verify RPCs, active-membership/permission checks, evidence-table integrity and pre-finalization invariants only. It still does not independently hash uploaded file bytes or confirm Pesapal settlement. The accounting/ticket/capacity tests above require the deliberately integrated schema line including PR #105, PR #116, PR #118 and the selected Accounting implementation. The current fixture is not a substitute for that integration.
 
 ## 9. Out-of-scope payment lanes
 
@@ -176,7 +175,7 @@ The current branch extends the disposable PostgreSQL 17 runtime contract to veri
 - malformed SHA-256 digests, duplicate evidence and premature evidence while the request is only approved are rejected;
 - a valid evidence row does not change the refund request status, original completed transaction, or issued ticket.
 
-The happy-path fixture uses two separate, active, same-church profiles, distinct from the purchaser and approver. This proves the test data is well-formed; **it does not prove the current trigger enforces active membership, church scope or a dedicated evidence-verification permission**. Those checks remain a required responsibility of the future trusted writer and need explicit authorization decisions and integrated tests.
+The happy-path fixture uses two separate, active, same-church profiles, distinct from the purchaser and approver. The recorder and verifier act through separate authenticated RPC calls. The database calls the existing central financial permission assertion for dedicated evidence.record and evidence.verify keys; test cases also reject inactive, blocked and cross-church actors even when a matching test permission row exists. No production role mappings are added. The actual file digest remains unverified by the database and must be recomputed by the trusted upload service before finalization.
 
 A static Node contract also protects the current tranche from introducing a refund finalizer or mutating public payment/order/attendee/accounting records before the integrated design is approved. These tests verify the safety boundary, not actual settlement or accounting posting. The full accounting, admission, event-capacity and concurrency matrix in Sections 5–8 remains a release gate for the deliberately integrated schema.
 
