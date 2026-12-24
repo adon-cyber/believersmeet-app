@@ -274,7 +274,10 @@ ALTER TABLE public.church_financial_role_permissions
 
 ALTER TABLE public.church_financial_role_permissions
     ADD CONSTRAINT church_financial_role_permissions_key_chk
-    CHECK (permission_key ~ '^(accounting|events)\\.[a-z0-9_.]+SELECT r.id,p.permission_key,p.permission_description
+    CHECK (permission_key ~ '^(accounting|events)[.][a-z0-9_.]+$');
+
+INSERT INTO public.church_financial_role_permissions(role_id,permission_key,permission_description)
+SELECT r.id,p.permission_key,p.permission_description
   FROM public.church_financial_roles r
  CROSS JOIN (VALUES
    ('events.payments.record','Record a pending manual event-ticket payment against an order.'),
