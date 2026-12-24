@@ -539,7 +539,7 @@
         if (['draft', 'returned'].includes(status) && hasPermission('accounting.budgets.submit')) {
             buttons.push('<button type="button" data-action="submit-budget" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500">Submit for approval</button>');
         }
-        if (status === 'submitted' && hasPermission('accounting.budgets.approve') && budget.submitted_by !== state.user?.id) {
+        if (status === 'submitted' && hasPermission('accounting.budgets.approve') && budget.created_by !== state.user?.id && budget.submitted_by !== state.user?.id) {
             buttons.push('<button type="button" data-action="approve-budget" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Approve</button>');
             buttons.push('<button type="button" data-action="return-budget" class="rounded-lg border border-amber-700 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-950/40">Return for changes</button>');
             buttons.push('<button type="button" data-action="reject-budget" class="rounded-lg border border-rose-800 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-950/40">Reject</button>');
