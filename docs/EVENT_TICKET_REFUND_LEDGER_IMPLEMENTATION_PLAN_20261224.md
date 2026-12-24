@@ -143,3 +143,68 @@ Add disposable PostgreSQL 17 contract tests, static API tests, permission-matrix
 - No source migration from those branches is presumed applied to Staging.
 - No Staging write, migration, payment/refund provider call, Production change, deployment, alias change or merge is authorized by this plan.
 - Keep this work separate from other pending changes. Do not force-push, reset, overwrite or merge another branch.
+
+
+## 11. Exact-source dependency audit — 24 December 2026
+
+The following source review was performed against the named refs. It is source inspection only; it does not establish that any dependency is merged or deployed.
+
+### 11.1 Event-ticket order and payment invariants on the Preview base
+
+Reviewed:
+
+- `supabase/migrations/20261129170000_event_ticket_order_foundation.sql`
+- `supabase/migrations/20261129180000_event_ticket_checkout_fulfillment.sql`
+- `supabase/migrations/20261129190000_event_ticket_deferred_revenue_accounting.sql`
+- `supabase/migrations/20261130100000_event_ticket_multicurrency_foundation.sql`
+
+Confirmed from source:
+
+- `public.event_ticket_orders` has immutable church, event, buyer, merchant-reference and price snapshots; a transaction link can be attached once and cannot be replaced.
+- Original payment lifecycle and ticket lifecycle are separate. The order's allowed payment states include `REFUNDED`, but that value alone does not create a refund workflow.
+- Original payment transactions are linked one-to-one to ticket orders by the unique transaction link and validated against church, buyer, merchant reference, amount, currency and `payment_type='event_ticket'`.
+- Event-ticket accounting is a distinct source-event workflow. A refund must not rewrite the original payment snapshot or masquerade as the existing provider-reversal accounting outcome.
+- Ticket currency precision is captured in the order's currency metadata by the later multicurrency foundation. Any refund amount validation must use that immutable order/payment precision, not a browser-supplied exponent or today's currency catalogue setting.
+- Existing order read policy is for the buyer or event manager. It does not authorize refund decisions.
+
+### 11.2 PR #118 confirmation persistence contract
+
+Reviewed PR #118 at `d17a1386e30d2c3323509b5d7cb35c87f707604e`, including:
+
+- `supabase/migrations/20261224170000_event_ticket_provider_confirmation_persistence.sql`
+- `lib/event-ticket-provider-confirmation.js`
+- `api/pesapal-event-ticket-verify.js`
+- `api/pesapal-ipn.js`
+
+Confirmed from source:
+
+- The proposed confirmation code is stored in `private.event_ticket_provider_confirmations`, with RLS and Force-RLS enabled, no direct API-role table privileges, and immutable update/delete protection.
+- The storage RPC and retrieval RPC are service-role-only. The retrieval RPC returns a code only when the linked transaction and ticket order remain completed.
+- The table enforces one confirmation row per transaction and one per order. Conflicting replays fail closed for manual review.
+- Both member verification and IPN call the persistence helper after the transaction is updated to `COMPLETED`, before ticket fulfillment.
+- The helper does not return or log the raw confirmation code.
+- PR #118 remains unmerged. Its proposed retrieval RPC is a suitable trusted-server boundary for later refund submission, but its exact integration and tests must be reviewed before use.
+
+### 11.3 Authorization integration
+
+Reviewed the financial-role foundation migration `20261120110000_church_financial_roles_permissions.sql`.
+
+- The permission catalogue constraint requires keys to use the `accounting.*` namespace. The refund permission names in this plan therefore must remain under that namespace if they use the existing helper.
+- Use the already-audited `public.has_church_financial_permission(church_id, permission_key)` and companion assertion function rather than a new role-name or profile-role check.
+- Do not seed new role mappings until the product/control owner approves the exact role matrix. In particular, do not infer refund authority from expense, bill, budget, journal or reconciliation approval.
+
+### 11.4 Important design consequence: do not update the original transaction to REFUNDED as the first action
+
+The order schema permits a `REFUNDED` payment status, but the original transaction is the payment-time evidence used by accounting and provider verification. The refund ledger should be the authoritative record of request, decision, provider attempt and settlement. The final order projection may be moved to `REFUNDED` only in the transaction that records independently confirmed settlement and performs the approved ticket effect. Preserve the original transaction status and evidence unless a separately audited accounting/provider contract explicitly requires a distinct, safe projection.
+
+### 11.5 Next source-audit gate
+
+Before writing SQL, inspect and record the complete definitions and constraints for:
+
+- `accounting_source_events`, `accounting_journals`, journal lines and the event-ticket accounting processor's idempotency keys;
+- the exact event attendee/order linkage and cleanup path;
+- `event_ticket_process_verified_transaction` and all triggers that can fire when order/ticket status changes;
+- current Staging/Preview role helper signatures and grants on the exact intended integration line;
+- the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
+
+Only after this audit should a disposable-PostgreSQL-17 schema contract be authored. No Staging migration is authorized by this source audit.
