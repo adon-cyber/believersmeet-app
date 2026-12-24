@@ -747,8 +747,8 @@ SELECT public.test_expect_sqlstate(
         '40000000-0000-4000-8000-000000000001',
         'merchant_portal','wrong-amount',
         pg_catalog.repeat('b',64),124.00,'USD',
-        '10000000-0000-4000-8000-000000000004',
-        '10000000-0000-4000-8000-000000000003',
+        '10000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000006',
         pg_catalog.clock_timestamp()
     )$sql$,
     '23514'
@@ -766,7 +766,7 @@ SELECT public.test_expect_sqlstate(
         '40000000-0000-4000-8000-000000000001',
         'merchant_portal','same-approver',
         pg_catalog.repeat('c',64),125.00,'USD',
-        '10000000-0000-4000-8000-000000000004',
+        '10000000-0000-4000-8000-000000000005',
         '10000000-0000-4000-8000-000000000002',
         pg_catalog.clock_timestamp()
     )$sql$,
@@ -908,8 +908,8 @@ SELECT public.test_expect_sqlstate(
 );
 
 -- An approved request is not proof that Pesapal accepted or settled a refund.
--- Evidence is not recordable until the provider is accepted or a manual-review
--- workflow explicitly authorizes evidence registration.
+-- Evidence is not recordable while the request is only approved and still
+-- awaiting provider submission; the provider-accepted/review guard must be met.
 INSERT INTO private.event_ticket_refund_requests(
     id,church_id,event_id,order_id,transaction_id,buyer_user_id,
     requested_by_user_id,request_source,request_idempotency_key,
@@ -945,7 +945,7 @@ SELECT public.test_expect_sqlstate(
         '60000000-0000-4000-8000-000000000006',
         '40000000-0000-4000-8000-000000000002',
         'merchant_portal','premature-evidence',
-        pg_catalog.repeat('5',64),50000,'UGX',
+        pg_catalog.repeat('5',64),60000,'UGX',
         '10000000-0000-4000-8000-000000000005',
         '10000000-0000-4000-8000-000000000006',
         pg_catalog.clock_timestamp()
@@ -992,7 +992,7 @@ SELECT public.test_expect_sqlstate(
         'merchant_portal','same-approver-recorder',
         pg_catalog.repeat('d',64),125.00,'USD',
         '10000000-0000-4000-8000-000000000002',
-        '10000000-0000-4000-8000-000000000003',
+        '10000000-0000-4000-8000-000000000006',
         pg_catalog.clock_timestamp()
     )$sql$,
     '42501'
