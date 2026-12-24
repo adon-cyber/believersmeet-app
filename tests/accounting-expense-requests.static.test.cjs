@@ -149,7 +149,13 @@ test('PostgreSQL runtime contract covers distinct actors, USD conversion, RLS an
     'Submitted USD expense was approved after a newer approved effective-date FX rate changed its snapshot.',
     'Stale FX approval attempt mutated the submitted request snapshot or status.',
     'Resubmitted USD expense did not receive the current approved FX snapshot.',
-    'Expense request decision history unexpectedly allowed an UPDATE.'
+    'Expense request decision history unexpectedly allowed an UPDATE.',
+    'Direct INSERT into accounting_expense_requests unexpectedly succeeded.',
+    'Direct UPDATE on accounting_expense_requests unexpectedly succeeded.',
+    'Direct DELETE from accounting_expense_requests unexpectedly succeeded.',
+    'Direct INSERT into accounting_expense_request_decisions unexpectedly succeeded.',
+    'Direct UPDATE on accounting_expense_request_decisions unexpectedly succeeded.',
+    'Direct DELETE from accounting_expense_request_decisions unexpectedly succeeded.'
   ]) {
     assert.ok(runtime.includes(marker), `Missing runtime acceptance marker: ${marker}`);
   }
