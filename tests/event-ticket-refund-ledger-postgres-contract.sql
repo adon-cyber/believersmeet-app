@@ -718,8 +718,20 @@ SELECT public.test_assert(
        FROM private.event_ticket_refund_settlement_evidence
       WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'
         AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005'
-        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006'),
-    'settlement evidence records two distinct active church users separate from buyer and approver'
+        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006')
+    AND EXISTS (
+        SELECT 1 FROM public.profiles p
+         WHERE p.id = '10000000-0000-4000-8000-000000000005'
+           AND p.church_id = '20000000-0000-4000-8000-000000000001'
+           AND p.status = 'active' AND p.is_blocked IS FALSE
+    )
+    AND EXISTS (
+        SELECT 1 FROM public.profiles p
+         WHERE p.id = '10000000-0000-4000-8000-000000000006'
+           AND p.church_id = '20000000-0000-4000-8000-000000000001'
+           AND p.status = 'active' AND p.is_blocked IS FALSE
+    ),
+    'settlement evidence happy-path fixture uses two distinct active same-church actors separate from buyer and approver'
 );
 
 SELECT public.test_assert(
