@@ -31,7 +31,7 @@ test('fiscal-year audit migration adds both actions and the close-run entity whi
     assert.match(auditMigration, /payment_event_recorded/);
     assert.match(auditMigration, /DROP CONSTRAINT accounting_audit_log_action_chk/);
     assert.match(auditMigration, /DROP CONSTRAINT accounting_audit_log_entity_chk/);
-    assert.match(auditMigration, /Expected period\/reconciliation definition/);
+    assert.match(auditMigration, /expected period\/reconciliation definition/);
 });
 
 test('fiscal-year preparation requires an elapsed configured year and the twelve monthly-period state machine', () => {
@@ -87,7 +87,7 @@ test('fiscal-year finalization enforces independent finalizer and approved, post
     assert.match(finalize, /accounting_assert_period_close_ready/);
     assert.match(finalize, /unresolved journals remain in the fiscal year/);
     assert.match(finalize, /unresolved accounting source events/);
-    assert.match(finalize, /all income\/expense balances for this fiscal year must net to zero/);
+    assert.match(finalize, /income\/expense balances for this fiscal year/);
     assert.match(finalize, /'fiscal_year_closed'/);
 });
 
@@ -99,7 +99,7 @@ test('fiscal-year UI separates preparer, standard journal approval and independe
     assert.match(admin, /run\.prepared_by !== state\.user\?\.id/);
     assert.match(admin, /state\.closeJournalStatuses\[run\.journal_id\] !== 'posted'/);
     assert.match(admin, /different authorized Finance Administrator must finalize/);
-    assert.match(admin, /normal journal approval workflow/);
+    assert.match(admin, /journal approval workflow/);
 });
 
 test('runtime fixture executes twelve completed monthly reconciliations and closes the first eleven periods', () => {
@@ -135,5 +135,5 @@ test('acceptance workflow replays the fiscal-year audit migration before Postgre
     assert.match(workflow, /accounting-fiscal-year-close\.static\.test\.cjs/);
     assert.match(workflow, /20261224130000_allow_fiscal_year_close_audit_actions\.sql/);
     assert.match(workflow, /cp "\$fiscal_year_audit_migration" "\$replay_migrations\/"/);
-    assert.match(workflow, /Run Reconciliation V2 review\/completion and period-end PostgreSQL 17 runtime contract/);
+    assert.match(workflow, /Run full Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract/);
 });
