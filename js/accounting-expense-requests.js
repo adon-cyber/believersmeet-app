@@ -192,7 +192,7 @@
                 .order('department_name', { ascending: true })
         ]);
 
-        for (const result of [settingsResult, accountsResult, fundsResult, departmentsResult]) {
+        for (const result of [settingsResult, accountsResult, fundsResult]) {
             if (result.error) throw new Error('Expense request setup data could not be loaded: ' + result.error.message);
         }
         state.settings = settingsResult.data;
@@ -212,7 +212,7 @@
             row.allow_direct_posting === true
         );
         state.funds = fundsResult.data || [];
-        state.departments = departmentsResult.data || [];
+        state.departments = departmentsResult.error ? [] : (departmentsResult.data || []);
 
         const currencies = state.currencyMeta.options({ enabledOnly: true });
         $('expense-currency').innerHTML = currencies.map((item) =>
@@ -440,6 +440,7 @@
 
         setBusy(true);
         try {
+            const wasEditing = Boolean(state.editingId);
             let requestId = state.editingId;
             if (requestId) {
                 const result = await state.client.rpc('accounting_update_expense_request', {
@@ -458,7 +459,7 @@
             closeForm();
             await loadRequests();
             if (requestId) await showDetails(requestId);
-            setMessage(state.editingId ? 'Expense request updated.' : 'Expense request draft saved. Review the server-calculated functional amount before submitting.', 'success');
+            setMessage(wasEditing ? 'Expense request updated.' : 'Expense request draft saved. Review the server-calculated functional amount before submitting.', 'success');
         } catch (error) {
             setMessage(error.message || 'Expense request could not be saved.', 'error');
         } finally {
