@@ -16,9 +16,10 @@ BEGIN
     IF to_regclass('public.profiles') IS NULL
        OR to_regclass('public.churches') IS NULL
        OR to_regprocedure('auth.uid()') IS NULL
-       OR to_regprocedure('public.is_platform_admin(uuid)') IS NULL THEN
+       OR to_regnamespace('private') IS NULL
+       OR to_regclass('private.platform_admins') IS NULL THEN
         RAISE EXCEPTION
-            'Church Dashboard roster preflight failed: required profiles, churches, Auth or platform-admin helper is missing.';
+            'Church Dashboard roster preflight failed: required profiles, churches, Auth or private platform-admin allowlist is missing.';
     END IF;
 END;
 $preflight$;
@@ -98,7 +99,11 @@ BEGIN
       AND p.status = 'active'
       AND p.is_blocked IS FALSE
       AND p.role NOT IN ('super_admin', 'super-admin')
-      AND NOT public.is_platform_admin(p.id)
+      AND NOT EXISTS (
+          SELECT 1
+            FROM private.platform_admins AS pa
+           WHERE pa.user_id = p.id
+      )
     ORDER BY p.full_name NULLS LAST, p.id;
 END;
 $function$;
