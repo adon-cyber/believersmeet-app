@@ -281,10 +281,9 @@ CREATE TABLE private.event_ticket_refund_provider_events (
 CREATE INDEX event_ticket_refund_provider_events_church_created_idx
     ON private.event_ticket_refund_provider_events(church_id, created_at DESC);
 
--- Final settlement evidence is separate from provider acceptance. This tranche
--- defines the protected evidence shape but deliberately does not expose a
--- confirmation RPC or revoke tickets; those actions follow the merchant's
--- actual completion-evidence contract and approved product policy.
+-- Evidence recording and verification are separate authenticated actions.
+-- The recorder's identity is derived from auth.uid(); verification is a distinct
+-- immutable event authored later by a second authorized actor.
 CREATE TABLE private.event_ticket_refund_settlement_evidence (
     id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     church_id UUID NOT NULL,
@@ -297,9 +296,7 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence (
     settlement_amount NUMERIC(20,4) NOT NULL,
     settlement_currency TEXT NOT NULL,
     recorded_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
-    verified_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
-    verified_at TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT event_ticket_refund_settlement_evidence_church_id_id_uk
         UNIQUE (church_id, id),
@@ -318,7 +315,7 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence (
     CONSTRAINT event_ticket_refund_settlement_evidence_reference_chk
         CHECK (pg_catalog.length(pg_catalog.btrim(evidence_reference)) BETWEEN 1 AND 200),
     CONSTRAINT event_ticket_refund_settlement_evidence_object_chk
-        CHECK (storage_object_key IS NULL OR pg_catalog.length(storage_object_key) BETWEEN 1 AND 512),
+        CHECK (storage_object_key IS NULL OR pg_catalog.length(pg_catalog.btrim(storage_object_key)) BETWEEN 1 AND 512),
     CONSTRAINT event_ticket_refund_settlement_evidence_hash_chk
         CHECK (evidence_sha256 ~ '^[0-9a-f]{64}$'),
     CONSTRAINT event_ticket_refund_settlement_evidence_amount_chk
@@ -326,11 +323,26 @@ CREATE TABLE private.event_ticket_refund_settlement_evidence (
             settlement_amount > 0
             AND settlement_amount::TEXT NOT IN ('NaN','Infinity','-Infinity')
             AND settlement_currency ~ '^[A-Z]{3}$'
-        ),
-    CONSTRAINT event_ticket_refund_settlement_evidence_checker_chk
-        CHECK (recorded_by_user_id <> verified_by_user_id),
-    CONSTRAINT event_ticket_refund_settlement_evidence_time_chk
-        CHECK (verified_at >= recorded_at)
+        )
+);
+
+CREATE TABLE private.event_ticket_refund_settlement_verifications (
+    id UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    church_id UUID NOT NULL,
+    settlement_evidence_id UUID NOT NULL,
+    verified_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    verification_reason TEXT NOT NULL,
+    verified_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+
+    CONSTRAINT event_ticket_refund_settlement_verifications_church_id_id_uk
+        UNIQUE (church_id, id),
+    CONSTRAINT event_ticket_refund_settlement_verifications_evidence_uk
+        UNIQUE (settlement_evidence_id),
+    CONSTRAINT event_ticket_refund_settlement_verifications_evidence_fk
+        FOREIGN KEY (church_id, settlement_evidence_id)
+        REFERENCES private.event_ticket_refund_settlement_evidence(church_id, id) ON DELETE RESTRICT,
+    CONSTRAINT event_ticket_refund_settlement_verifications_reason_chk
+        CHECK (pg_catalog.length(pg_catalog.btrim(verification_reason)) BETWEEN 10 AND 1000)
 );
 
 -- Protect every internal ledger table. There are no direct API-role table
@@ -607,13 +619,14 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_request RECORD;
+    v_actor UUID := auth.uid();
 BEGIN
     SELECT r.requested_by_user_id, r.requested_amount, r.currency_code,
            r.transaction_id, r.request_status,
            d.actor_user_id AS approver_user_id
       INTO v_request
       FROM private.event_ticket_refund_requests r
-      LEFT JOIN private.event_ticket_refund_decisions d
+      JOIN private.event_ticket_refund_decisions d
         ON d.church_id = r.church_id
        AND d.refund_request_id = r.id
        AND d.decision = 'approved'
@@ -626,16 +639,20 @@ BEGIN
        OR v_request.request_status NOT IN ('provider_accepted','requires_review')
        OR v_request.requested_amount IS DISTINCT FROM NEW.settlement_amount
        OR v_request.currency_code IS DISTINCT FROM NEW.settlement_currency THEN
-        RAISE EXCEPTION 'Settlement evidence does not match an accepted or reviewed refund request.' USING ERRCODE = '23514';
+        RAISE EXCEPTION 'Settlement evidence does not match an approved, accepted or reviewed refund request.' USING ERRCODE = '23514';
     END IF;
 
-    IF NEW.recorded_by_user_id = v_request.requested_by_user_id
-       OR NEW.verified_by_user_id = v_request.requested_by_user_id
-       OR NEW.recorded_by_user_id IS NOT DISTINCT FROM v_request.approver_user_id
-       OR NEW.verified_by_user_id IS NOT DISTINCT FROM v_request.approver_user_id
-       OR NEW.recorded_by_user_id = NEW.verified_by_user_id THEN
-        RAISE EXCEPTION 'Settlement evidence must be recorded and independently verified by users separate from the requester and approver.' USING ERRCODE = '42501';
+    IF v_actor IS NULL
+       OR NEW.recorded_by_user_id IS DISTINCT FROM v_actor
+       OR v_actor = v_request.requested_by_user_id
+       OR v_actor IS NOT DISTINCT FROM v_request.approver_user_id THEN
+        RAISE EXCEPTION 'The authenticated evidence recorder must be independent from the requester and approver.' USING ERRCODE = '42501';
     END IF;
+
+    PERFORM public.assert_church_accounting_permission(
+        NEW.church_id,
+        'accounting.event_ticket_refunds.evidence.record'
+    );
 
     RETURN NEW;
 END;
@@ -647,6 +664,60 @@ REVOKE ALL ON FUNCTION private.event_ticket_refund_guard_settlement_evidence() F
 CREATE TRIGGER event_ticket_refund_settlement_evidence_guard_trg
 BEFORE INSERT ON private.event_ticket_refund_settlement_evidence
 FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_guard_settlement_evidence();
+
+CREATE FUNCTION private.event_ticket_refund_guard_settlement_verification()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_evidence RECORD;
+    v_actor UUID := auth.uid();
+BEGIN
+    SELECT e.church_id, e.refund_request_id, e.recorded_by_user_id,
+           r.requested_by_user_id, r.request_status,
+           d.actor_user_id AS approver_user_id
+      INTO v_evidence
+      FROM private.event_ticket_refund_settlement_evidence e
+      JOIN private.event_ticket_refund_requests r
+        ON r.church_id = e.church_id AND r.id = e.refund_request_id
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
+     WHERE e.church_id = NEW.church_id
+       AND e.id = NEW.settlement_evidence_id
+     FOR UPDATE OF r, e;
+
+    IF NOT FOUND
+       OR v_evidence.request_status NOT IN ('provider_accepted','requires_review') THEN
+        RAISE EXCEPTION 'Settlement evidence is not eligible for independent verification.' USING ERRCODE = '23514';
+    END IF;
+
+    IF v_actor IS NULL
+       OR NEW.verified_by_user_id IS DISTINCT FROM v_actor
+       OR v_actor = v_evidence.requested_by_user_id
+       OR v_actor IS NOT DISTINCT FROM v_evidence.approver_user_id
+       OR v_actor IS NOT DISTINCT FROM v_evidence.recorded_by_user_id THEN
+        RAISE EXCEPTION 'The authenticated verifier must be independent from the requester, approver and evidence recorder.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(
+        NEW.church_id,
+        'accounting.event_ticket_refunds.evidence.verify'
+    );
+
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_guard_settlement_verification() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_guard_settlement_verification() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER event_ticket_refund_settlement_verification_guard_trg
+BEFORE INSERT ON private.event_ticket_refund_settlement_verifications
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_guard_settlement_verification();
 
 CREATE FUNCTION private.event_ticket_refund_prevent_evidence_mutation()
 RETURNS TRIGGER
@@ -674,6 +745,10 @@ CREATE TRIGGER event_ticket_refund_settlement_evidence_immutable_trg
 BEFORE UPDATE OR DELETE ON private.event_ticket_refund_settlement_evidence
 FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_mutation();
 
+CREATE TRIGGER event_ticket_refund_settlement_verifications_immutable_trg
+BEFORE UPDATE OR DELETE ON private.event_ticket_refund_settlement_verifications
+FOR EACH ROW EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_mutation();
+
 CREATE FUNCTION private.event_ticket_refund_prevent_evidence_truncate()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -698,6 +773,10 @@ FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence
 
 CREATE TRIGGER event_ticket_refund_settlement_evidence_no_truncate_trg
 BEFORE TRUNCATE ON private.event_ticket_refund_settlement_evidence
+FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
+
+CREATE TRIGGER event_ticket_refund_settlement_verifications_no_truncate_trg
+BEFORE TRUNCATE ON private.event_ticket_refund_settlement_verifications
 FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
 
 -- Buyer request entry point. All church/event/transaction/buyer/price values
