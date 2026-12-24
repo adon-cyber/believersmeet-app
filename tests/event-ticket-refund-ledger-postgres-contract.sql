@@ -967,17 +967,34 @@ SELECT public.test_assert(
 
 SELECT public.test_expect_sqlstate(
     'settlement evidence is append-only',
-    $sql$UPDATE private.event_ticket_refund_settlement_evidence
-       SET evidence_reference = 'edited'
-     WHERE id = :'settlement_evidence_id'::UUID$sql$,
+    pg_catalog.format(
+        'UPDATE private.event_ticket_refund_settlement_evidence SET evidence_reference = %L WHERE id = %L::UUID',
+        'edited', :'settlement_evidence_id'
+    ),
     '55000'
 );
 
 SELECT public.test_expect_sqlstate(
     'settlement verification is append-only',
-    $sql$UPDATE private.event_ticket_refund_settlement_verifications
-       SET verification_reason = 'edited'
-     WHERE id = :'settlement_verification_id'::UUID$sql$,
+    pg_catalog.format(
+        'UPDATE private.event_ticket_refund_settlement_verifications SET verification_reason = %L WHERE id = %L::UUID',
+        'edited', :'settlement_verification_id'
+    ),
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement verification cannot be deleted',
+    pg_catalog.format(
+        'DELETE FROM private.event_ticket_refund_settlement_verifications WHERE id = %L::UUID',
+        :'settlement_verification_id'
+    ),
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement verification cannot be truncated',
+    $sql$TRUNCATE TABLE private.event_ticket_refund_settlement_verifications CASCADE$sql$,
     '55000'
 );
 
