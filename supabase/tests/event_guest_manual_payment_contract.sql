@@ -53,18 +53,22 @@ BEGIN
      WHERE c.conrelid='public.church_financial_role_permissions'::regclass
        AND c.conname='church_financial_role_permissions_key_chk';
 
-    IF v_constraint IS NULL OR pg_catalog.position('events' IN v_constraint)=0 THEN
+    IF v_constraint IS NULL OR position('events' IN v_constraint)=0 THEN
         RAISE EXCEPTION 'Finance permission key constraint was not widened to the events namespace.';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1
+    IF (
+        SELECT count(*)
           FROM public.church_financial_roles r
           JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
          WHERE r.role_code IN ('accountant','finance_administrator')
            AND rp.permission_key='events.payments.record'
-        GROUP BY rp.permission_key
-        HAVING count(*)=2
+    )<>2 OR EXISTS (
+        SELECT 1
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE rp.permission_key='events.payments.record'
+           AND r.role_code NOT IN ('accountant','finance_administrator')
     ) THEN
         RAISE EXCEPTION 'Manual event-ticket payment recording is not assigned only to Accountant and Finance Administrator.';
     END IF;
