@@ -130,7 +130,7 @@ CREATE TABLE public.church_financial_roles(
 );
 
 CREATE TABLE public.church_financial_role_permissions(
-    id uuid PRIMARY KEY,
+    id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     role_id uuid NOT NULL REFERENCES public.church_financial_roles(id),
     permission_key text NOT NULL,
     permission_description text NOT NULL,
