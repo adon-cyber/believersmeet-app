@@ -34,11 +34,21 @@ BEGIN
             '30000000-0000-4000-8000-000000000404'::uuid,
             '30000000-0000-4000-8000-000000000405'::uuid,
             '30000000-0000-4000-8000-000000000406'::uuid,
-            '30000000-0000-4000-8000-000000000407'::uuid
+            '30000000-0000-4000-8000-000000000407'::uuid,
+            '30000000-0000-4000-8000-000000000408'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
-        WHERE id = '30000000-0000-4000-8000-000000000601'::uuid
+        WHERE id IN (
+            '30000000-0000-4000-8000-000000000601'::uuid,
+            '30000000-0000-4000-8000-000000000602'::uuid
+        )
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_departments
+        WHERE id = '30000000-0000-4000-8000-000000000702'::uuid
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_settings
+        WHERE church_id = '30000000-0000-4000-8000-000000000202'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_periods
         WHERE id = '30000000-0000-4000-8000-000000000501'::uuid
@@ -276,6 +286,14 @@ INSERT INTO public.accounting_settings (
     '30000000-0000-4000-8000-000000000201','UGX',pg_catalog.now(),1000
 );
 
+-- Church B receives its own disposable Accounting context solely so the
+-- expense workflow can prove that references from another tenant are rejected.
+INSERT INTO public.accounting_settings (
+    church_id,functional_currency,setup_completed_at,journal_approval_threshold
+) VALUES (
+    '30000000-0000-4000-8000-000000000202','UGX',pg_catalog.now(),1000
+);
+
 DO $currency_catalog_preflight$
 BEGIN
     IF NOT EXISTS (
@@ -315,6 +333,13 @@ SET is_enabled=TRUE,
     disabled_at=NULL,
     disabled_reason=NULL;
 
+INSERT INTO public.accounting_church_currencies (
+    church_id,currency_code,is_enabled,enabled_by
+) VALUES (
+    '30000000-0000-4000-8000-000000000202','UGX',true,
+    '30000000-0000-4000-8000-000000000101'
+);
+
 INSERT INTO public.accounting_accounts (
     id,church_id,account_code,account_name,account_type,normal_balance,
     currency_code,is_monetary_account,monetary_account_kind,
@@ -352,6 +377,18 @@ INSERT INTO public.accounting_funds (
     '30000000-0000-4000-8000-000000000601',
     '30000000-0000-4000-8000-000000000201',
     'RCNV2-OPS','Reconciliation V2 Operating Fund','unrestricted',true,true
+), (
+    '30000000-0000-4000-8000-000000000602',
+    '30000000-0000-4000-8000-000000000202',
+    'RCNV2-OTHER','Other Church Operating Fund','unrestricted',true,true
+);
+
+INSERT INTO public.accounting_departments (
+    id,church_id,department_code,department_name,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000702',
+    '30000000-0000-4000-8000-000000000202',
+    'OTHER-OPS','Other Church Operations',true
 );
 
 INSERT INTO public.accounting_periods (
@@ -1796,6 +1833,17 @@ INSERT INTO public.accounting_accounts (
     'UGX',false,NULL,true,true
 );
 
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES (
+    '30000000-0000-4000-8000-000000000408',
+    '30000000-0000-4000-8000-000000000202',
+    '520200','Other Church Expense','expense','debit',
+    'UGX',false,NULL,true,true
+);
+
 CREATE TEMP TABLE bm_accounting_budget_test_state (
     budget_one uuid NOT NULL,
     budget_two uuid,
@@ -2447,6 +2495,47 @@ BEGIN
     EXCEPTION WHEN check_violation THEN v_denied:=true;
     END;
     IF NOT v_denied THEN RAISE EXCEPTION 'Asset account was accepted as an expense account.'; END IF;
+
+    -- Valid-looking resources owned by Church B must not be usable by Church A.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Cross-church account','Other church expense account must be blocked',
+            1000,'UGX',
+            '30000000-0000-4000-8000-000000000408'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,NULL
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Cross-church expense account was accepted.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Cross-church fund','Other church fund must be blocked',
+            1000,'UGX',
+            '30000000-0000-4000-8000-000000000407'::uuid,
+            '30000000-0000-4000-8000-000000000602'::uuid,NULL
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Cross-church expense fund was accepted.'; END IF;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_expense_request(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            DATE '2025-01-15','Cross-church department','Other church department must be blocked',
+            1000,'UGX',
+            '30000000-0000-4000-8000-000000000407'::uuid,
+            '30000000-0000-4000-8000-000000000601'::uuid,
+            '30000000-0000-4000-8000-000000000702'::uuid
+        );
+    EXCEPTION WHEN check_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Cross-church expense department was accepted.'; END IF;
 END;
 $expense_create_validation$;
 
