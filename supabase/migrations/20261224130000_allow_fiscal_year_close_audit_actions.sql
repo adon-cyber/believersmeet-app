@@ -37,13 +37,15 @@ BEGIN
        OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('accounting_period_closed')) = 0
        OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('accounting_period_reopened')) = 0
        OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('fiscal_year_close_prepared')) > 0
-       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('fiscal_year_closed')) > 0 THEN
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('fiscal_year_closed')) > 0
+       OR pg_catalog.strpos(v_action_definition, pg_catalog.quote_literal('fund_net_asset_mapping_updated')) > 0 THEN
         RAISE EXCEPTION 'Accounting audit action allowlist differs from the expected period/reconciliation definition; inspect before extending.';
     END IF;
 
     IF pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('accounting_period')) = 0
        OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('reconciliation_match')) = 0
-       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('fiscal_year_close')) > 0 THEN
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('fiscal_year_close')) > 0
+       OR pg_catalog.strpos(v_entity_definition, pg_catalog.quote_literal('fund_net_asset_mapping')) > 0 THEN
         RAISE EXCEPTION 'Accounting audit entity allowlist differs from the expected period/reconciliation definition; inspect before extending.';
     END IF;
 END;
@@ -92,7 +94,8 @@ ALTER TABLE public.accounting_audit_log
             'accounting_period_closed',
             'accounting_period_reopened',
             'fiscal_year_close_prepared',
-            'fiscal_year_closed'
+            'fiscal_year_closed',
+            'fund_net_asset_mapping_updated'
         )),
     ADD CONSTRAINT accounting_audit_log_entity_chk
         CHECK (entity_type IN (
@@ -109,15 +112,16 @@ ALTER TABLE public.accounting_audit_log
             'reconciliation_statement',
             'reconciliation',
             'reconciliation_match',
-            'fiscal_year_close'
+            'fiscal_year_close',
+            'fund_net_asset_mapping'
         ));
 
 COMMENT ON CONSTRAINT accounting_audit_log_action_chk
     ON public.accounting_audit_log IS
-    'Explicit allowlist for immutable Accounting, Reconciliation V2, period close/reopen and fiscal-year close audit actions.';
+    'Explicit allowlist for immutable Accounting, Reconciliation V2, period close/reopen, fund net-asset mapping and fiscal-year close audit actions.';
 
 COMMENT ON CONSTRAINT accounting_audit_log_entity_chk
     ON public.accounting_audit_log IS
-    'Explicit allowlist for Accounting, reconciliation and fiscal-year close audit entity types.';
+    'Explicit allowlist for Accounting, reconciliation, fund net-asset mapping and fiscal-year close audit entity types.';
 
 COMMIT;
