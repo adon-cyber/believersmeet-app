@@ -15,7 +15,7 @@ function getRequestBody(req) {
 function getBearerToken(req) {
     const header = req.headers?.authorization || req.headers?.Authorization;
     if (!header) return null;
-    const match = /^Bearer\\s+(.+)$/i.exec(String(header).trim());
+    const match = /^Bearer\s+(.+)$/i.exec(String(header).trim());
     return match ? match[1].trim() : null;
 }
 
@@ -43,7 +43,7 @@ function formatOriginalAmount(value, exponent) {
         throw new Error('The original ticket currency precision is invalid.');
     }
     const raw = String(value ?? '').trim();
-    const match = /^(0|[1-9][0-9]*)(?:\\.([0-9]+))?$/.exec(raw);
+    const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(raw);
     if (!match) throw new Error('The original ticket refund amount is invalid.');
     const fraction = match[2] || '';
     if (fraction.length > digits && /[1-9]/.test(fraction.slice(digits))) {
