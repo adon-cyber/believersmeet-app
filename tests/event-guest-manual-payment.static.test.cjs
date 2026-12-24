@@ -103,9 +103,3 @@ test('both PostgreSQL workflows prepare currency catalogue before guest/manual-p
     assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
   }
 });
-  assert.match(fixture,/FUNCTION public\.accounting_currency_minor_unit/);
-  assert.match(fixture,/FUNCTION public\.accounting_event_ticket_checkout_is_ready/);
-  const supplement=workflow.indexOf('tests/event-pesapal-currency-capabilities.supplement.sql');
-  const contractStep=workflow.indexOf('supabase/tests/event_guest_manual_payment_contract.sql');
-  assert.ok(supplement>=0 && contractStep>supplement,'currency catalogue supplement must run before the venue-order contract');
-});
