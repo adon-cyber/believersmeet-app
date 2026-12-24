@@ -45,7 +45,7 @@ jobs:
           node-version: "24"
 
       - name: Test fail-closed Pesapal tender classification
-        run: node --test tests/pesapal-event-ticket-tender.test.js
+        run: node --test tests/pesapal-event-ticket-tender.test.js tests/event-ticket-refund-settlement-contract.static.test.cjs
 
       - name: Apply disposable PostgreSQL 17 fixture, migration and contract
         env:
