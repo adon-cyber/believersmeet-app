@@ -254,7 +254,7 @@ BEGIN
     v_context := public.get_event_ticket_refund_submission_context(v_request_id);
     IF v_context->>'username' IS DISTINCT FROM 'Finance Submitter'
        OR v_context->>'currency_code' IS DISTINCT FROM 'UGX'
-       OR v_context->>'amount' IS DISTINCT FROM '25000' THEN
+       OR (v_context->>'amount')::numeric IS DISTINCT FROM 25000::numeric THEN
         RAISE EXCEPTION 'Finance submission context returned unexpected original payment details: %.',v_context;
     END IF;
 
