@@ -207,7 +207,7 @@ Before extending the ledger or creating ticket/accounting finalization, inspect 
 - current Staging/Preview role helper signatures and grants on the exact intended integration line;
 - the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
 
-The first disposable PostgreSQL 17 schema contract has been authored and passed once for the ledger foundation. Continue validating the expanded buyer-request/read-access contract and complete the remaining accounting/attendee source review before adding settlement finalization. No Staging migration is authorized by this source audit.
+The expanded disposable PostgreSQL 17 contract now passes for both the private ledger foundation and purchaser-request/Finance-read boundary (GitHub Actions run #36, commit `8f936d3679ba969a1731b7ba53e6f103884816ba`). Complete the remaining accounting/attendee source review before adding settlement finalization. This minimal fixture is not a substitute for full-schema Staging integration tests. No Staging migration is authorized by this source audit.
 
 
 ## 12. Tranche 1 — source implementation added to PR #120
@@ -247,7 +247,7 @@ The source audit of `20261129200000_event_ticket_attendee_registration_integrati
 
 ### 12.2 Test and release status
 
-The PostgreSQL 17 CI workflow is running against an ephemeral GitHub Actions Postgres service. Earlier iterations exposed and corrected test-harness and SQL projection issues; do not treat those earlier failed attempts as passing validation. Record a passing result only against the final commit SHA after the complete contract finishes successfully.
+The expanded PostgreSQL 17 CI contract passed on GitHub Actions run #36 at commit `8f936d3679ba969a1731b7ba53e6f103884816ba`. It exercised the purchaser request path, request idempotency and uniqueness, buyer-own reads, exact church-scoped Finance read permission, inactive-profile and cross-church denials, authenticated-only RPC grants, and the earlier ledger/provider/maker-checker/settlement-evidence contracts. Earlier iterations exposed and corrected test-harness issues; do not treat those earlier failed attempts as passing validation. This run is disposable-PostgreSQL contract evidence, not full-schema Staging/browser/production acceptance.
 
 This PR remains Draft. No Staging write/migration, Production action, live provider call, Vercel deployment, alias change or merge has occurred.
 
