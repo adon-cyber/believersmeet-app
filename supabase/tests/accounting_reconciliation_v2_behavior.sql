@@ -396,6 +396,17 @@ BEGIN
         RAISE EXCEPTION 'Reconciliation account creation accepted a cash ledger under the bank kind';
     END IF;
 
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_create_reconciliation_account_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            '30000000-0000-4000-8000-000000000401'::uuid,
+            'bank','Duplicate Ledger Registration','Disposable Test Bank','1234','UGX'
+        );
+    EXCEPTION WHEN unique_violation THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'A ledger account was registered for reconciliation more than once'; END IF;
+
     -- Account details may be edited, but their ledger mapping, account kind and
     -- native currency are immutable after registration.
     PERFORM public.accounting_update_reconciliation_account_v2(
