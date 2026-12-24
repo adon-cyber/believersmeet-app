@@ -351,6 +351,8 @@ DECLARE
     v_saved_last4 text;
     v_saved_currency text;
     v_saved_active boolean;
+    v_test_lines jsonb;
+    v_test_cash_details jsonb;
 BEGIN
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
@@ -464,6 +466,77 @@ BEGIN
     IF NOT v_denied THEN RAISE EXCEPTION 'Financial Viewer unexpectedly edited a reconciliation account'; END IF;
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+    -- Statement intake rejects oversized imports and duplicate source identifiers
+    -- before any statement or statement-line rows are written.
+    SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+        'line_number',g.n,
+        'transaction_date','2025-01-01',
+        'direction','credit',
+        'description','Bounded-import test row',
+        'amount',1
+    ) ORDER BY g.n)
+      INTO v_test_lines
+      FROM generate_series(1,5001) AS g(n);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_import_reconciliation_statement_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            v_account_id,'bank_statement','RCNV2-STATEMENT-TOO-LARGE',
+            DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
+            'too-large.csv',NULL,NULL,v_test_lines
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Statement import accepted more than 5,000 transaction lines'; END IF;
+
+    v_test_lines:=pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object('line_number',1,'transaction_date','2025-01-01','direction','credit','description','Duplicate line one','amount',1),
+        pg_catalog.jsonb_build_object('line_number',1,'transaction_date','2025-01-02','direction','debit','description','Duplicate line two','amount',1)
+    );
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_import_reconciliation_statement_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            v_account_id,'bank_statement','RCNV2-STATEMENT-DUP-LINE',
+            DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
+            'duplicate-line-number.csv',NULL,NULL,v_test_lines
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Statement import accepted duplicate line numbers'; END IF;
+
+    v_test_lines:=pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object('line_number',1,'transaction_date','2025-01-01','direction','credit','description','Duplicate source key one','amount',1,'source_line_key','DUPLICATE-SOURCE'),
+        pg_catalog.jsonb_build_object('line_number',2,'transaction_date','2025-01-02','direction','debit','description','Duplicate source key two','amount',1,'source_line_key','DUPLICATE-SOURCE')
+    );
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_import_reconciliation_statement_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            v_account_id,'bank_statement','RCNV2-STATEMENT-DUP-KEY',
+            DATE '2025-01-01',DATE '2025-01-31',0,0,'UGX',
+            'duplicate-source-key.csv',NULL,NULL,v_test_lines
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Statement import accepted duplicate source line keys'; END IF;
+
+    SELECT pg_catalog.jsonb_build_object(
+        'items',pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('denomination',g.n,'quantity',0) ORDER BY g.n)
+    ) INTO v_test_cash_details
+      FROM generate_series(1,101) AS g(n);
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_import_reconciliation_statement_v2(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            v_cash_account_id,'cash_count','RCNV2-CASH-TOO-MANY-DENOMINATIONS',
+            DATE '2025-02-01',DATE '2025-02-01',0,0,'UGX',
+            NULL,NULL,v_test_cash_details,'[]'::jsonb
+        );
+    EXCEPTION WHEN SQLSTATE '22023' THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN RAISE EXCEPTION 'Cash count accepted more than 100 denomination rows'; END IF;
 
     v_statement_id:=public.accounting_import_reconciliation_statement_v2(
         '30000000-0000-4000-8000-000000000201'::uuid,
