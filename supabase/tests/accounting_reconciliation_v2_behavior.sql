@@ -2370,8 +2370,8 @@ BEGIN
 END;
 $expense_budget_manager_permissions$;
 
-SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
-SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000108',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000108","role":"authenticated"}',true);
 DO $expense_viewer_permissions$
 DECLARE
     v_uid uuid;
