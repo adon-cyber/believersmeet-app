@@ -126,7 +126,7 @@ AS $function$
                 OR (
                     ticket_order.payment_status = 'PENDING'
                     AND (
-                        ticket_order.expires_at > pg_catalog.clock_timestamp()
+                        ticket_order.expires_at > pg_catalog.statement_timestamp()
                         OR ticket_order.transaction_id IS NOT NULL
                         OR EXISTS (
                             SELECT 1
@@ -190,7 +190,8 @@ DECLARE
     v_occupied bigint;
 BEGIN
     IF TG_OP = 'UPDATE'
-       AND NEW.event_id IS NOT DISTINCT FROM OLD.event_id THEN
+       AND NEW.event_id IS NOT DISTINCT FROM OLD.event_id
+       AND NEW.event_ticket_order_id IS NOT DISTINCT FROM OLD.event_ticket_order_id THEN
         RETURN NEW;
     END IF;
 
@@ -235,7 +236,7 @@ REVOKE ALL ON FUNCTION private.enforce_event_registration_capacity()
     FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TRIGGER event_capacity_guard_registration_trg
-BEFORE INSERT OR UPDATE OF event_id
+BEFORE INSERT OR UPDATE OF event_id, event_ticket_order_id
 ON public.event_registrations
 FOR EACH ROW
 EXECUTE FUNCTION private.enforce_event_registration_capacity();
