@@ -73,6 +73,8 @@ test('capacity status returns only aggregate counts for events the authenticated
 test('Events cards show remaining places and block new registrations when sold out', () => {
     const html = read('events.html');
     assert.match(html, /rpc\('get_event_capacity_status'/);
+    assert.match(html, /for \(let offset = 0; offset < events\.length; offset \+= 200\)/);
+    assert.match(html, /events\.slice\(offset, offset \+ 200\)/);
     assert.match(html, /capacity_remaining_count/);
     assert.match(html, /Sold Out/);
     assert.match(html, /evt\.is_capacity_full/);
