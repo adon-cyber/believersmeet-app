@@ -834,7 +834,7 @@ DECLARE
     v_action text;
     v_audit_action text;
 BEGIN
-    IF v_actor IS NULL OR p_expense_request_id IS NULL
+    IF v_actor IS NULL OR p_expense_request_id IS NULL OR p_to_status IS NULL
        OR p_to_status NOT IN ('returned','rejected') THEN
         RAISE EXCEPTION 'Authentication, expense request, and a valid review decision are required.'
             USING ERRCODE='42501';
