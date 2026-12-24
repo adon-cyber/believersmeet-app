@@ -1714,8 +1714,433 @@ BEGIN
     END IF;
     IF v_guest_phone<>'' AND (pg_catalog.length(v_guest_phone)>24 OR
        pg_catalog.length(pg_catalog.regexp_replace(v_guest_phone,'[^0-9]','','g')) NOT BETWEEN 7 AND 15 OR
-       v_guest_phone !~ '^[+0-9[:space:]().-]+$') THEN
+       v_guest_phone !~ '^[+0-9[:space:]().-]+
+    SELECT e.id,e.church_id,e.host_church_id,e.pricing_type,e.ticket_price,
+           pg_catalog.upper(e.currency_code) currency_code,e.event_date,e.title
+      INTO v_event FROM public.events e
+     WHERE e.id=p_event_id AND public.can_manage_event(e.id) FOR SHARE OF e;
+    IF NOT FOUND THEN RAISE EXCEPTION 'You are not authorised to manage this event.' USING ERRCODE='42501'; END IF;
+    IF p_buyer_user_id IS NOT NULL AND v_member.church_id IS DISTINCT FROM v_event.church_id THEN
+        RAISE EXCEPTION 'The selected member must belong to the event receiving church.' USING ERRCODE='42501';
+    END IF;
+
+    IF v_event.pricing_type IS DISTINCT FROM 'paid' OR v_event.ticket_price IS NULL
+       OR v_event.ticket_price<=0 OR v_event.ticket_price>1000000000 THEN
+        RAISE EXCEPTION 'Venue ticket orders require a positively priced paid event.' USING ERRCODE='55000';
+    END IF;
+    IF v_event.church_id IS NULL OR (v_event.host_church_id IS NOT NULL AND v_event.host_church_id IS DISTINCT FROM v_event.church_id) THEN
+        RAISE EXCEPTION 'Event revenue-recipient church configuration is inconsistent.' USING ERRCODE='23514';
+    END IF;
+    IF v_event.currency_code IS NULL OR v_event.currency_code !~ '^[A-Z]{3}$' THEN RAISE EXCEPTION 'Event currency is invalid.' USING ERRCODE='22023'; END IF;
+    v_minor_unit:=public.accounting_currency_minor_unit(v_event.currency_code);
+    IF v_minor_unit IS NULL OR v_minor_unit NOT BETWEEN 0 AND 4
+       OR v_event.ticket_price<>pg_catalog.round(v_event.ticket_price,v_minor_unit)
+       OR NOT EXISTS(SELECT 1 FROM public.accounting_church_currencies cc WHERE cc.church_id=v_event.church_id AND cc.currency_code=v_event.currency_code AND cc.is_enabled IS TRUE) THEN
+        RAISE EXCEPTION 'Event ticket currency precision or church currency enablement is invalid.' USING ERRCODE='23514';
+    END IF;
+    v_deadline:=(((v_event.event_date AT TIME ZONE 'UTC')::date+1)::timestamp AT TIME ZONE 'UTC');
+    IF v_now>=v_deadline THEN RAISE EXCEPTION 'Venue registration is closed because the event has ended.' USING ERRCODE='55000'; END IF;
+    IF NOT public.accounting_event_ticket_checkout_is_ready(v_event.church_id,v_event.currency_code,v_event.ticket_price) THEN
+        RAISE EXCEPTION 'EVENT_TICKET_ACCOUNTING_NOT_READY: Accounting is not ready; no manual payment has been recorded.' USING ERRCODE='55000';
+    END IF;
+
+    v_order_id:=pg_catalog.gen_random_uuid();
+    v_reference:='BM-TICKET-'||pg_catalog.gen_random_uuid()::text;
+    INSERT INTO public.event_ticket_orders(id,church_id,event_id,buyer_user_id,merchant_reference,amount,currency_code,currency_minor_unit_exponent,expires_at)
+    VALUES(v_order_id,v_event.church_id,v_event.id,p_buyer_user_id,v_reference,v_event.ticket_price,v_event.currency_code,v_minor_unit,v_now+interval '30 minutes');
+    IF p_buyer_user_id IS NULL THEN
+        INSERT INTO private.event_ticket_guest_attendees(order_id,event_id,attendee_name,attendee_email,attendee_phone,created_by)
+        VALUES(v_order_id,v_event.id,v_guest_name,NULLIF(v_guest_email,''),NULLIF(v_guest_phone,''),v_actor);
+    END IF;
+    RETURN pg_catalog.jsonb_build_object('order_id',v_order_id,'merchant_reference',v_reference,
+       'ticket_reference',CASE WHEN p_buyer_user_id IS NULL THEN 'BM-GUEST-TKT-'||v_order_id::text ELSE NULL END,
+       'identity_type',CASE WHEN p_buyer_user_id IS NULL THEN 'guest' ELSE 'member' END,
+       'event_id',v_event.id,'event_title',v_event.title,'amount',v_event.ticket_price,
+       'currency_code',v_event.currency_code,'currency_minor_unit_exponent',v_minor_unit,
+       'payment_status','PENDING','ticket_status','NOT_ISSUED','expires_at',v_now+interval '30 minutes');
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.create_event_ticket_venue_order(uuid,uuid,text,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_event_ticket_venue_order(uuid,uuid,text,text,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.record_event_ticket_manual_payment(
+    p_order_id uuid,p_payment_method text,p_payment_reference text DEFAULT NULL,
+    p_payment_date date DEFAULT CURRENT_DATE,p_payer_name text DEFAULT NULL,
+    p_payer_email text DEFAULT NULL,p_payer_phone text DEFAULT NULL,
+    p_method_description text DEFAULT NULL,p_notes text DEFAULT NULL
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
+DECLARE
+    v_actor uuid:=auth.uid();
+    v_order record;
+    v_method text:=pg_catalog.lower(pg_catalog.btrim(COALESCE(p_payment_method,'')));
+    v_reference text:=NULLIF(pg_catalog.btrim(COALESCE(p_payment_reference,'')),'');
+    v_payer_name text;
+    v_payer_email text;
+    v_payer_phone text;
+    v_description text:=NULLIF(pg_catalog.btrim(COALESCE(p_method_description,'')),'');
+    v_tx uuid;
+    v_payment uuid;
+BEGIN
+    IF v_actor IS NULL OR p_order_id IS NULL THEN RAISE EXCEPTION 'Authentication and a ticket order are required.' USING ERRCODE='42501'; END IF;
+    SELECT o.id,o.church_id,o.event_id,o.buyer_user_id,o.merchant_reference,o.transaction_id,
+           o.amount,o.currency_code,o.currency_minor_unit_exponent,o.payment_status,o.ticket_status,o.expires_at,
+           e.title,g.attendee_name guest_name,g.attendee_email guest_email,g.attendee_phone guest_phone,
+           p.full_name member_name,p.email member_email
+      INTO v_order FROM public.event_ticket_orders o
+      JOIN public.events e ON e.id=o.event_id
+      LEFT JOIN private.event_ticket_guest_attendees g ON g.order_id=o.id
+      LEFT JOIN public.profiles p ON p.id=o.buyer_user_id
+     WHERE o.id=p_order_id FOR UPDATE OF o;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Ticket order was not found.' USING ERRCODE='P0002'; END IF;
+    PERFORM public.assert_church_accounting_permission(v_order.church_id,'events.payments.record');
+    IF v_order.payment_status IS DISTINCT FROM 'PENDING' OR v_order.ticket_status IS DISTINCT FROM 'NOT_ISSUED'
+       OR v_order.transaction_id IS NOT NULL OR v_order.expires_at<=pg_catalog.clock_timestamp() THEN
+        RAISE EXCEPTION 'Only an unexpired, unissued order without a transaction may receive a manual payment.' USING ERRCODE='55000';
+    END IF;
+    IF (v_order.buyer_user_id IS NULL) IS DISTINCT FROM (v_order.guest_name IS NOT NULL) THEN
+        RAISE EXCEPTION 'Ticket order attendee identity is not valid.' USING ERRCODE='23514';
+    END IF;
+    IF v_method NOT IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') THEN RAISE EXCEPTION 'Unsupported manual payment method.' USING ERRCODE='22023'; END IF;
+    IF v_method='cash' THEN
+        IF v_reference IS NOT NULL AND pg_catalog.length(v_reference)>120 THEN RAISE EXCEPTION 'Cash receipt reference is too long.' USING ERRCODE='22023'; END IF;
+    ELSIF v_reference IS NULL OR pg_catalog.length(v_reference) NOT BETWEEN 3 AND 120 THEN
+        RAISE EXCEPTION 'Enter the payment reference for this method.' USING ERRCODE='22023';
+    END IF;
+    IF v_method='other' AND pg_catalog.length(COALESCE(v_description,'')) NOT BETWEEN 3 AND 120 THEN
+        RAISE EXCEPTION 'Describe the other payment method.' USING ERRCODE='22023';
+    END IF;
+    IF p_payment_date IS NULL OR p_payment_date>CURRENT_DATE THEN RAISE EXCEPTION 'Payment date cannot be in the future.' USING ERRCODE='22023'; END IF;
+    IF p_notes IS NOT NULL AND pg_catalog.length(p_notes)>500 THEN RAISE EXCEPTION 'Payment notes cannot exceed 500 characters.' USING ERRCODE='22023'; END IF;
+    v_payer_name:=COALESCE(NULLIF(pg_catalog.regexp_replace(pg_catalog.btrim(COALESCE(p_payer_name,'')),'[[:space:]]+',' ','g'),''),v_order.guest_name,v_order.member_name);
+    v_payer_email:=COALESCE(NULLIF(pg_catalog.lower(pg_catalog.btrim(COALESCE(p_payer_email,''))),''),v_order.guest_email,v_order.member_email);
+    v_payer_phone:=COALESCE(NULLIF(pg_catalog.btrim(COALESCE(p_payer_phone,'')),''),v_order.guest_phone);
+    IF v_payer_name IS NOT NULL AND pg_catalog.length(v_payer_name) NOT BETWEEN 2 AND 120 THEN RAISE EXCEPTION 'Payer name is invalid.' USING ERRCODE='22023'; END IF;
+    IF v_payer_email IS NOT NULL AND (pg_catalog.length(v_payer_email)>254 OR v_payer_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$') THEN RAISE EXCEPTION 'Payer email is invalid.' USING ERRCODE='22023'; END IF;
+    IF v_payer_phone IS NOT NULL AND (pg_catalog.length(v_payer_phone)>24 OR pg_catalog.length(pg_catalog.regexp_replace(v_payer_phone,'[^0-9]','','g')) NOT BETWEEN 7 AND 15 OR v_payer_phone !~ '^[+0-9[:space:]().-]+$') THEN RAISE EXCEPTION 'Payer phone is invalid.' USING ERRCODE='22023'; END IF;
+
+    INSERT INTO public.transactions(user_id,church_id,merchant_reference,amount,currency,payment_type,payment_method,status,payer_name,payer_email,payer_phone,description)
+    VALUES(v_order.buyer_user_id,v_order.church_id,v_order.merchant_reference,v_order.amount,v_order.currency_code,
+        'event_ticket',v_method,'PENDING',v_payer_name,v_payer_email,v_payer_phone,
+        pg_catalog.left('Manual event ticket payment - '||COALESCE(v_order.title,'Event'),200))
+    RETURNING id INTO v_tx;
+
+    INSERT INTO private.event_ticket_manual_payments(church_id,event_id,order_id,transaction_id,payment_method,payment_reference,
+        method_description,payment_date,amount,currency_code,currency_minor_unit_exponent,payer_name,payer_email,payer_phone,notes,recorded_by)
+    VALUES(v_order.church_id,v_order.event_id,v_order.id,v_tx,v_method,v_reference,v_description,p_payment_date,
+        v_order.amount,v_order.currency_code,v_order.currency_minor_unit_exponent,v_payer_name,v_payer_email,v_payer_phone,
+        NULLIF(pg_catalog.btrim(COALESCE(p_notes,'')),''),v_actor)
+    RETURNING id INTO v_payment;
+
+    UPDATE public.event_ticket_orders SET transaction_id=v_tx WHERE id=v_order.id;
+    RETURN pg_catalog.jsonb_build_object('payment_id',v_payment,'order_id',v_order.id,'transaction_id',v_tx,
+        'payment_status','awaiting_approval','ticket_status','NOT_ISSUED','amount',v_order.amount,
+        'currency_code',v_order.currency_code,'payment_method',v_method);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.record_event_ticket_manual_payment(uuid,text,text,date,text,text,text,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.record_event_ticket_manual_payment(uuid,text,text,date,text,text,text,text,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.approve_event_ticket_manual_payment(p_payment_id uuid,p_reason text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
+DECLARE
+    v_actor uuid:=auth.uid();
+    v_payment record;
+    v_registration jsonb;
+    v_approved_at timestamptz:=pg_catalog.clock_timestamp();
+    v_reason text:=NULLIF(pg_catalog.btrim(COALESCE(p_reason,'')),'');
+    v_ticket_reference text;
+    v_accounting_status text;
+BEGIN
+    IF v_actor IS NULL OR p_payment_id IS NULL THEN RAISE EXCEPTION 'Authentication and payment approval are required.' USING ERRCODE='42501'; END IF;
+    SELECT mp.*,o.buyer_user_id,o.church_id AS order_church_id,o.event_id AS order_event_id,
+           o.merchant_reference,o.payment_status order_payment_status,
+           o.ticket_status order_ticket_status,o.transaction_id order_transaction_id,o.amount order_amount,
+           o.currency_code order_currency,o.currency_minor_unit_exponent order_exponent,
+           t.status transaction_status,t.payment_type,t.payment_method transaction_method,t.user_id transaction_user_id,
+           t.church_id transaction_church_id,t.merchant_reference transaction_reference,t.amount transaction_amount,
+           pg_catalog.upper(COALESCE(t.currency,'UGX')) transaction_currency
+      INTO v_payment FROM private.event_ticket_manual_payments mp
+      JOIN public.event_ticket_orders o ON o.id=mp.order_id
+      JOIN public.transactions t ON t.id=mp.transaction_id
+     WHERE mp.id=p_payment_id FOR UPDATE OF mp,o,t;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Manual payment record not found.' USING ERRCODE='P0002'; END IF;
+    PERFORM public.assert_church_accounting_permission(v_payment.church_id,'events.payments.approve');
+    IF v_payment.status='approved' THEN
+        IF v_payment.buyer_user_id IS NULL THEN v_ticket_reference:='BM-GUEST-TKT-'||v_payment.order_id::text;
+        ELSE SELECT 'BM-TKT-'||r.id::text INTO v_ticket_reference FROM public.event_registrations r WHERE r.event_ticket_order_id=v_payment.order_id; END IF;
+        RETURN pg_catalog.jsonb_build_object('payment_id',p_payment_id,'order_id',v_payment.order_id,
+            'payment_status','approved','ticket_status',v_payment.order_ticket_status,
+            'ticket_reference',v_ticket_reference,'idempotent_replay',TRUE);
+    END IF;
+    IF v_payment.status IS DISTINCT FROM 'awaiting_approval' THEN RAISE EXCEPTION 'Only an awaiting-approval payment can be approved.' USING ERRCODE='55000'; END IF;
+    IF v_payment.recorded_by=v_actor THEN RAISE EXCEPTION 'Maker-checker control: the recorder cannot approve their own payment.' USING ERRCODE='42501'; END IF;
+    IF v_payment.church_id IS DISTINCT FROM v_payment.order_church_id
+       OR v_payment.event_id IS DISTINCT FROM v_payment.order_event_id
+       OR v_payment.order_payment_status IS DISTINCT FROM 'PENDING' OR v_payment.order_ticket_status IS DISTINCT FROM 'NOT_ISSUED'
+       OR v_payment.order_transaction_id IS DISTINCT FROM v_payment.transaction_id OR v_payment.transaction_status IS DISTINCT FROM 'PENDING'
+       OR v_payment.payment_type IS DISTINCT FROM 'event_ticket' OR v_payment.transaction_method IS DISTINCT FROM v_payment.payment_method
+       OR v_payment.transaction_user_id IS DISTINCT FROM v_payment.buyer_user_id OR v_payment.transaction_church_id IS DISTINCT FROM v_payment.church_id
+       OR v_payment.transaction_reference IS DISTINCT FROM v_payment.merchant_reference
+       OR v_payment.transaction_amount IS DISTINCT FROM v_payment.amount OR v_payment.transaction_currency IS DISTINCT FROM v_payment.currency_code
+       OR v_payment.order_amount IS DISTINCT FROM v_payment.amount OR v_payment.order_currency IS DISTINCT FROM v_payment.currency_code
+       OR v_payment.order_exponent IS DISTINCT FROM v_payment.currency_minor_unit_exponent
+       OR v_payment.amount<>pg_catalog.round(v_payment.amount,v_payment.currency_minor_unit_exponent) THEN
+        RAISE EXCEPTION 'Manual payment no longer matches the immutable ticket order and pending transaction.' USING ERRCODE='23514';
+    END IF;
+    IF v_reason IS NOT NULL AND pg_catalog.length(v_reason)>500 THEN RAISE EXCEPTION 'Approval reason is too long.' USING ERRCODE='22023'; END IF;
+
+    UPDATE private.event_ticket_manual_payments
+       SET status='approved',approved_by=v_actor,approved_at=v_approved_at,approval_reason=v_reason
+     WHERE id=p_payment_id;
+    UPDATE public.event_ticket_orders
+       SET payment_status='COMPLETED',payment_completed_at=v_approved_at,
+           ticket_status='ISSUED',ticket_issued_at=v_approved_at,ticket_revoked_at=NULL,fulfillment_error=NULL
+     WHERE id=v_payment.order_id;
+    UPDATE public.transactions SET status='COMPLETED' WHERE id=v_payment.transaction_id;
+
+    IF v_payment.buyer_user_id IS NOT NULL THEN
+        v_registration:=public.event_ticket_sync_registration(v_payment.order_id);
+        v_ticket_reference:='BM-TKT-'||(v_registration->>'event_registration_id');
+    ELSE v_ticket_reference:='BM-GUEST-TKT-'||v_payment.order_id::text; END IF;
+
+    SELECT e.status INTO v_accounting_status FROM public.accounting_source_events e
+     WHERE e.church_id=v_payment.church_id AND e.source_type='manual_event_ticket_payment'
+       AND e.source_transaction_id=v_payment.transaction_id AND e.event_type='ticket_payment_completed';
+    RETURN pg_catalog.jsonb_build_object('payment_id',p_payment_id,'order_id',v_payment.order_id,
+        'transaction_id',v_payment.transaction_id,'payment_status','approved','ticket_status','ISSUED',
+        'ticket_reference',v_ticket_reference,'accounting_status',COALESCE(v_accounting_status,'requires_review'),
+        'idempotent_replay',FALSE,'registration',v_registration);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.approve_event_ticket_manual_payment(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.approve_event_ticket_manual_payment(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.reject_event_ticket_manual_payment(p_payment_id uuid,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
+DECLARE v_actor uuid:=auth.uid(); v_payment record; v_reason text:=pg_catalog.btrim(COALESCE(p_reason,''));
+BEGIN
+    IF v_actor IS NULL OR p_payment_id IS NULL THEN RAISE EXCEPTION 'Authentication and payment record are required.' USING ERRCODE='42501'; END IF;
+    IF pg_catalog.length(v_reason) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'Provide a rejection reason between 5 and 500 characters.' USING ERRCODE='22023'; END IF;
+    SELECT mp.*,o.payment_status order_payment_status,o.ticket_status order_ticket_status,t.status transaction_status
+      INTO v_payment FROM private.event_ticket_manual_payments mp
+      JOIN public.event_ticket_orders o ON o.id=mp.order_id
+      JOIN public.transactions t ON t.id=mp.transaction_id
+     WHERE mp.id=p_payment_id FOR UPDATE OF mp,o,t;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Payment record not found.' USING ERRCODE='P0002'; END IF;
+    PERFORM public.assert_church_accounting_permission(v_payment.church_id,'events.payments.approve');
+    IF v_payment.recorded_by=v_actor THEN RAISE EXCEPTION 'Maker-checker control: the recorder cannot reject their own payment.' USING ERRCODE='42501'; END IF;
+    IF v_payment.status IS DISTINCT FROM 'awaiting_approval' OR v_payment.order_payment_status IS DISTINCT FROM 'PENDING'
+       OR v_payment.order_ticket_status IS DISTINCT FROM 'NOT_ISSUED' OR v_payment.transaction_status IS DISTINCT FROM 'PENDING' THEN
+        RAISE EXCEPTION 'Only a pending manual payment can be rejected.' USING ERRCODE='55000';
+    END IF;
+    UPDATE private.event_ticket_manual_payments
+       SET status='rejected',rejected_by=v_actor,rejected_at=pg_catalog.clock_timestamp(),rejection_reason=v_reason
+     WHERE id=p_payment_id;
+    UPDATE public.transactions SET status='FAILED' WHERE id=v_payment.transaction_id;
+    UPDATE public.event_ticket_orders SET payment_status='FAILED',payment_failure_reason='Manual payment rejected by an authorised Finance Approver.'
+     WHERE id=v_payment.order_id;
+    RETURN pg_catalog.jsonb_build_object('payment_id',p_payment_id,'order_id',v_payment.order_id,
+        'payment_status','rejected','ticket_status','NOT_ISSUED');
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.reject_event_ticket_manual_payment(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.reject_event_ticket_manual_payment(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.process_manual_event_ticket_accounting()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
+BEGIN
+    IF NEW.status='COMPLETED' AND OLD.status IS DISTINCT FROM NEW.status
+       AND NEW.payment_type='event_ticket' AND pg_catalog.lower(COALESCE(NEW.payment_method,'')) IN ('cash','mobile_money','bank_transfer','cheque','pos_card','other') THEN
+        PERFORM public.accounting_process_event_ticket_transaction(NEW.id);
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.process_manual_event_ticket_accounting() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS transactions_capture_manual_event_ticket_accounting ON public.transactions;
+CREATE TRIGGER transactions_capture_manual_event_ticket_accounting
+AFTER UPDATE OF status ON public.transactions
+FOR EACH ROW EXECUTE FUNCTION private.process_manual_event_ticket_accounting();
+
+CREATE OR REPLACE FUNCTION public.search_event_guest_tickets(p_event_id uuid,p_search text DEFAULT NULL)
+RETURNS TABLE(
+    order_id uuid,attendee_name text,attendee_email text,attendee_phone text,
+    ticket_reference text,payment_status text,payment_method text,checked_in_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE v_church_id uuid; v_query text:=NULLIF(pg_catalog.btrim(COALESCE(p_search,'')),'');
+BEGIN
+    IF auth.uid() IS NULL OR p_event_id IS NULL THEN RAISE EXCEPTION 'Authentication and event are required.' USING ERRCODE='42501'; END IF;
+    SELECT e.church_id INTO v_church_id FROM public.events e WHERE e.id=p_event_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Event not found.' USING ERRCODE='P0002'; END IF;
+    IF NOT public.can_manage_event(p_event_id)
+       AND NOT (public.has_church_financial_permission(v_church_id,'events.payments.read')
+             OR public.has_church_financial_permission(v_church_id,'events.payments.approve')) THEN
+        RAISE EXCEPTION 'You are not authorised to view guest tickets.' USING ERRCODE='42501';
+    END IF;
+    RETURN QUERY
+    SELECT g.order_id,g.attendee_name,g.attendee_email,g.attendee_phone,
+           'BM-GUEST-TKT-'||g.order_id::text,o.payment_status,t.payment_method,c.checked_in_at
+      FROM private.event_ticket_guest_attendees g
+      JOIN public.event_ticket_orders o ON o.id=g.order_id
+      LEFT JOIN public.transactions t ON t.id=o.transaction_id
+      LEFT JOIN private.event_ticket_guest_checkins c ON c.order_id=o.id
+     WHERE g.event_id=p_event_id
+       AND (v_query IS NULL OR g.attendee_name ILIKE '%'||v_query||'%'
+         OR COALESCE(g.attendee_email,'') ILIKE '%'||v_query||'%'
+         OR COALESCE(g.attendee_phone,'') ILIKE '%'||v_query||'%'
+         OR o.merchant_reference ILIKE '%'||v_query||'%'
+         OR ('BM-GUEST-TKT-'||g.order_id::text) ILIKE '%'||v_query||'%')
+     ORDER BY o.created_at DESC;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.search_event_guest_tickets(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.search_event_guest_tickets(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_event_ticket_manual_payment_inbox(
+    p_event_id uuid DEFAULT NULL,
+    p_status text DEFAULT 'awaiting_approval'
+)
+RETURNS TABLE(
+    payment_id uuid,
+    order_id uuid,
+    event_id uuid,
+    event_title text,
+    attendee_type text,
+    attendee_name text,
+    attendee_email text,
+    attendee_phone text,
+    amount numeric,
+    currency_code text,
+    payment_method text,
+    payment_reference text,
+    method_description text,
+    payment_date date,
+    payment_status text,
+    recorded_by uuid,
+    recorder_name text,
+    recorded_at timestamptz,
+    approved_by uuid,
+    approved_at timestamptz,
+    rejection_reason text,
+    ticket_status text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE
+    v_event_church uuid;
+    v_status text:=pg_catalog.lower(pg_catalog.btrim(COALESCE(p_status,'awaiting_approval')));
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to view the event payment inbox.' USING ERRCODE='42501';
+    END IF;
+    IF v_status NOT IN ('awaiting_approval','approved','rejected','all') THEN
+        RAISE EXCEPTION 'Choose a valid payment inbox status.' USING ERRCODE='22023';
+    END IF;
+    IF p_event_id IS NOT NULL THEN
+        SELECT e.church_id INTO v_event_church FROM public.events e WHERE e.id=p_event_id;
+        IF NOT FOUND THEN RAISE EXCEPTION 'Event not found.' USING ERRCODE='P0002'; END IF;
+        IF NOT public.can_manage_event(p_event_id)
+           AND NOT (public.has_church_financial_permission(v_event_church,'events.payments.read')
+                 OR public.has_church_financial_permission(v_event_church,'events.payments.approve')) THEN
+            RAISE EXCEPTION 'You are not authorised to view this event payment inbox.' USING ERRCODE='42501';
+        END IF;
+    END IF;
+
+    RETURN QUERY
+    SELECT mp.id,mp.order_id,mp.event_id,e.title,
+           CASE WHEN o.buyer_user_id IS NULL THEN 'guest' ELSE 'member' END,
+           COALESCE(g.attendee_name,p.full_name,t.payer_name),
+           COALESCE(g.attendee_email,p.email,t.payer_email),
+           COALESCE(g.attendee_phone,t.payer_phone),
+           mp.amount,mp.currency_code,mp.payment_method,mp.payment_reference,mp.method_description,
+           mp.payment_date,mp.status,mp.recorded_by,recorder.full_name,mp.recorded_at,
+           mp.approved_by,mp.approved_at,mp.rejection_reason,o.ticket_status
+      FROM private.event_ticket_manual_payments mp
+      JOIN public.events e ON e.id=mp.event_id
+      JOIN public.event_ticket_orders o ON o.id=mp.order_id
+      JOIN public.transactions t ON t.id=mp.transaction_id
+      LEFT JOIN private.event_ticket_guest_attendees g ON g.order_id=o.id
+      LEFT JOIN public.profiles p ON p.id=o.buyer_user_id
+      LEFT JOIN public.profiles recorder ON recorder.id=mp.recorded_by
+     WHERE (p_event_id IS NULL OR mp.event_id=p_event_id)
+       AND (v_status='all' OR mp.status=v_status)
+       AND (
+           public.has_church_financial_permission(mp.church_id,'events.payments.read')
+           OR public.has_church_financial_permission(mp.church_id,'events.payments.approve')
+           OR (p_event_id IS NOT NULL AND public.can_manage_event(p_event_id))
+       )
+     ORDER BY CASE WHEN mp.status='awaiting_approval' THEN 0 ELSE 1 END,
+              mp.recorded_at DESC;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.get_event_ticket_manual_payment_inbox(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_manual_payment_inbox(uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_event_ticket_admission_summary(p_event_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE v_church_id uuid;
+BEGIN
+    IF auth.uid() IS NULL OR p_event_id IS NULL THEN RAISE EXCEPTION 'Authentication and event are required.' USING ERRCODE='42501'; END IF;
+    SELECT e.church_id INTO v_church_id FROM public.events e WHERE e.id=p_event_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Event not found.' USING ERRCODE='P0002'; END IF;
+    IF NOT public.can_manage_event(p_event_id)
+       AND NOT public.has_church_financial_permission(v_church_id,'events.payments.read') THEN
+        RAISE EXCEPTION 'You are not authorised to view event reconciliation.' USING ERRCODE='42501';
+    END IF;
+    RETURN pg_catalog.jsonb_build_object(
+      'event_id',p_event_id,
+      'free_coupons',(SELECT pg_catalog.jsonb_build_object(
+          'issued',pg_catalog.count(*),
+          'redeemed',pg_catalog.count(*) FILTER(WHERE EXISTS(
+              SELECT 1 FROM private.event_checkins c
+               WHERE c.event_registration_id=r.id AND c.event_id=p_event_id AND c.admission_type='free_coupon')),
+          'unused',pg_catalog.count(*) FILTER(WHERE NOT EXISTS(
+              SELECT 1 FROM private.event_checkins c
+               WHERE c.event_registration_id=r.id AND c.event_id=p_event_id AND c.admission_type='free_coupon')),
+          'financial_value',0)
+        FROM public.event_registrations r
+        WHERE r.event_id=p_event_id AND r.is_free IS TRUE AND NULLIF(pg_catalog.btrim(r.coupon_number),'') IS NOT NULL),
+      'paid_orders',(SELECT pg_catalog.jsonb_build_object(
+          'total',pg_catalog.count(*),
+          'member',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NOT NULL),
+          'guest',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NULL),
+          'pending',pg_catalog.count(*) FILTER(WHERE o.payment_status='PENDING'),
+          'completed',pg_catalog.count(*) FILTER(WHERE o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
+          'completed_member',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NOT NULL AND o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
+          'completed_guest',pg_catalog.count(*) FILTER(WHERE o.buyer_user_id IS NULL AND o.payment_status='COMPLETED' AND o.ticket_status='ISSUED'),
+          'failed',pg_catalog.count(*) FILTER(WHERE o.payment_status='FAILED'),
+          'not_issued',pg_catalog.count(*) FILTER(WHERE o.ticket_status<>'ISSUED'))
+        FROM public.event_ticket_orders o WHERE o.event_id=p_event_id),
+      'completed_transactions_by_method_currency',(SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+          'payment_method',x.payment_method,'currency',x.currency,'transactions',x.tx_count,'amount',x.amount)
+          ORDER BY x.payment_method,x.currency),'[]'::jsonb)
+        FROM (SELECT t.payment_method,pg_catalog.upper(COALESCE(t.currency,'UGX')) currency,
+                     pg_catalog.count(*) tx_count,pg_catalog.sum(t.amount) amount
+                FROM public.transactions t JOIN public.event_ticket_orders o ON o.transaction_id=t.id
+               WHERE o.event_id=p_event_id AND t.payment_type='event_ticket' AND t.status='COMPLETED'
+               GROUP BY t.payment_method,pg_catalog.upper(COALESCE(t.currency,'UGX'))) x),
+      'check_ins',pg_catalog.jsonb_build_object(
+          'member_paid',(SELECT pg_catalog.count(*) FROM private.event_checkins c WHERE c.event_id=p_event_id AND c.admission_type='paid_ticket'),
+          'free_coupon',(SELECT pg_catalog.count(*) FROM private.event_checkins c WHERE c.event_id=p_event_id AND c.admission_type='free_coupon'),
+          'guest_paid',(SELECT pg_catalog.count(*) FROM private.event_ticket_guest_checkins c WHERE c.event_id=p_event_id)),
+      'awaiting_manual_approval',(SELECT pg_catalog.count(*) FROM private.event_ticket_manual_payments mp WHERE mp.event_id=p_event_id AND mp.status='awaiting_approval'),
+      'accounting_review',(SELECT pg_catalog.count(*) FROM public.accounting_source_events e
+          JOIN public.transactions t ON t.id=e.source_transaction_id AND t.church_id=e.church_id
+          JOIN public.event_ticket_orders o ON o.transaction_id=t.id
+         WHERE o.event_id=p_event_id AND e.source_type IN ('pesapal_transaction','manual_event_ticket_payment') AND e.status='requires_review')
+    );
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.get_event_ticket_admission_summary(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_admission_summary(uuid) TO authenticated;
+
+COMMIT;
+) THEN
         RAISE EXCEPTION 'Guest phone number is invalid.' USING ERRCODE='22023';
+    END IF;
+    IF p_buyer_user_id IS NULL AND v_guest_email='' AND v_guest_phone='' THEN
+        RAISE EXCEPTION 'A walk-in guest must provide an email address or phone number.' USING ERRCODE='22023';
     END IF;
 
     SELECT e.id,e.church_id,e.host_church_id,e.pricing_type,e.ticket_price,
