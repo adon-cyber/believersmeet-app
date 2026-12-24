@@ -14,9 +14,26 @@ BEGIN
     IF to_regclass('public.events') IS NULL
        OR to_regclass('public.event_registrations') IS NULL
        OR to_regclass('public.event_ticket_orders') IS NULL
-       OR to_regclass('private.event_ticket_manual_payments') IS NULL
        OR to_regclass('private.event_drafts') IS NULL THEN
-        RAISE EXCEPTION 'Event Capacity V1 prerequisites are missing.';
+        RAISE EXCEPTION 'Event Capacity V1 core event, ticket-order and draft prerequisites are missing.';
+    END IF;
+
+    -- This private table is created by the Event Guest / Manual Payment foundation.
+    -- That migration is not yet recorded in the live Staging ledger; V1 must be
+    -- rolled out only after that reviewed foundation (including its hardening) lands.
+    IF to_regclass('private.event_ticket_manual_payments') IS NULL THEN
+        RAISE EXCEPTION 'Event Capacity V1 depends on migration 20261217180000_add_event_guest_manual_payment_workflow.sql. Apply the reviewed Event Guest / Manual Payment foundation before Capacity V1; do not apply this migration alone.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema='private'
+           AND table_name='event_ticket_manual_payments'
+           AND column_name IN ('order_id','status')
+         GROUP BY table_schema,table_name
+         HAVING count(*)=2
+    ) THEN
+        RAISE EXCEPTION 'Event Capacity V1 requires the order_id and status columns from the Event Guest / Manual Payment foundation.';
     END IF;
 
     IF to_regprocedure('public.create_event_secure(text,text,timestamp with time zone,text,text,text,text,text,numeric,text)') IS NULL
