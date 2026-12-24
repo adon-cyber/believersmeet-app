@@ -108,10 +108,10 @@ Inspect the exact base source and the PR #118, #105, #116 and accounting feature
 The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation/refund-detail retrieval, which now provides the privately persisted verified provider `payment_method` value alongside the confirmation code. PR #118 remains a separate Draft and must be deliberately integrated before adapter use. The exact adapter must classify only confirmed tender aliases, fail closed for unknown values, enforce provider amount constraints, use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
 
 ### WP4 — settlement and accounting contract
-Define independent settlement evidence and the accounting source event required to recognize the refund in the church's functional currency without rewriting the original payment snapshot. Balance the accounting treatment and route uncertain mappings to review.
+**Source integration audit completed; implementation not started.** The audit is recorded in `docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md`. The current accounting source-event vocabulary has no refund-settlement event, the journal helper accepts only ticket payment and ticket revenue, and the existing ticket mapping has no approved refund-specific account. The future tranche must add a distinct refund-settled source event and journal source type, link them idempotently to the refund request and settlement evidence, preserve original payment snapshots, and distinguish deferred-revenue from already-recognized revenue treatment. The treatment and FX policy require Finance approval before implementation.
 
 ### WP5 — ticket and capacity outcome
-Only after the product decision and independent final settlement evidence, define the atomic order/ticket/attendee/capacity effect. The eventual test must include unrelated tickets and registrations to prove no collateral revocation.
+**Source integration audit completed; implementation not started.** The exact target is one atomic, trusted finalization after independent settlement evidence: order `REFUNDED/REVOKED`, the approved member/guest attendee projection effect, and capacity release. Do not call the provider-reversal processor. Preserve private check-in records, coordinate with the Capacity V1 event advisory lock, and do not free a seat on request/approval/provider acceptance. Refund-after-check-in and re-purchase policy remain open product decisions.
 
 ### WP6 — security and acceptance
 A disposable PostgreSQL 17 fixture, contract suite, Node 24 tender-classifier test and GitHub Actions workflow are present. The exact current PR head passed the ledger contract, fail-closed classifier suite and two-session request-concurrency harness on Run #51642171120, SHA `39fbeb666b01fe031dd956d7985b10547e000e8e`. All 10 current-head pull-request acceptance workflows also passed on that SHA. Contract cases cover purchaser ownership, payment/order linkage, currency precision, pending-payment denial, request idempotency/uniqueness, buyer-own listing, dedicated church-scoped Finance read, inactive/cross-church denials, event-manager initiation denial, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. The multi-session harness proves different-key simultaneous requests yield exactly one active request and same-key concurrent retries converge idempotently, while the original payment and ticket remain unchanged. Full-schema concurrency, complete role-matrix fixtures, malicious provider payloads, full accounting reconciliation and exact integrated-head browser acceptance remain outstanding.
@@ -126,11 +126,13 @@ A disposable PostgreSQL 17 fixture, contract suite, Node 24 tender-classifier te
 - Existing financial roles receive no refund capability unless explicit approved mapping is added.
 - An event manager cannot approve or execute a refund merely by managing the event.
 - Browser-supplied provider IDs, confirmation code, amount, currency, church ID or final status are ignored/rejected.
-- Pesapal acceptance does not mark a payment refunded or revoke a ticket.
+- Pesapal acceptance does not mark a payment refunded, revoke a ticket, or release event capacity.
 - Timeout, malformed response, HTTP/API status mismatch and uncertain outcome do not trigger a duplicate refund request.
-- Settlement completion requires independently captured evidence.
-- Original transaction and audit evidence remain intact.
-- Refund accounting remains separately traceable and balanced; uncertain accounting is routed to review.
+- Settlement completion requires independently captured evidence plus an independent verifier.
+- Original transaction and payment-time accounting snapshot remain intact; the original completed transaction is not rewritten to `REFUNDED` or `REVERSED`.
+- Refund accounting uses a distinct source event and journal source type, is balanced, and routes missing/unposted receipt journals, uncertain mappings, closed periods and missing FX to review.
+- Refund finalization preserves existing member and guest check-in evidence. Its policy for already-checked-in tickets must be approved and server-enforced.
+- Capacity is released only in the same successful database transaction that finalizes the refund and updates the ticket order to `REFUNDED/REVOKED`.
 - Cross-church access and direct table writes are denied.
 - Manual/offline reimbursements never call Pesapal and remain out of scope until the manual-payment foundation is separately integrated.
 - Disposable PostgreSQL 17 fixtures roll back all data.
@@ -198,17 +200,20 @@ Reviewed the financial-role foundation migration `20261120110000_church_financia
 
 The order schema permits a `REFUNDED` payment status, but the original transaction is the payment-time evidence used by accounting and provider verification. The refund ledger should be the authoritative record of request, decision, provider attempt and settlement. The final order projection may be moved to `REFUNDED` only in the transaction that records independently confirmed settlement and performs the approved ticket effect. Preserve the original transaction status and evidence unless a separately audited accounting/provider contract explicitly requires a distinct, safe projection.
 
-### 11.5 Next source-audit gate
+### 11.5 Source-audit completion and remaining integration gates
 
-Before extending the ledger or creating ticket/accounting finalization, inspect and record the complete definitions and constraints for:
+The Preview-base accounting, order, attendee, check-in and multicurrency definitions have now been inspected. The current Guest / Manual Payment and Capacity V1 Draft branches were separately inspected at their exact heads. The complete source findings, dependency relationships and proposed finalization design are recorded in `docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md`.
 
-- `accounting_source_events`, `accounting_journals`, journal lines and the event-ticket accounting processor's idempotency keys;
-- the exact event attendee/order linkage and cleanup path;
-- `event_ticket_process_verified_transaction` and all triggers that can fire when order/ticket status changes;
-- current Staging/Preview role helper signatures and grants on the exact intended integration line;
-- the full PR #118 confirmation migration tests, including same-value replay, conflicting value rejection and browser/service-role permission boundaries (current exact-head CI passed).
+Completed source findings include:
+- accounting source-event and journal allowlists, their idempotency/unique-journal constraints, existing event-ticket deferred-revenue mapping/snapshot and the current reversal/posted-journal treatment;
+- ticket-order state transitions and the existing `REVERSED/REVOKED` attendee cleanup path;
+- the check-in foreign key that prevents deleting a checked-in member registration, and the separate guest check-in evidence table;
+- Capacity V1's one-seat-per-paid-order count, pending reservation semantics and event-scoped advisory lock;
+- PR #105 manual-payment evidence and role mappings, and PR #116's hard dependency on the PR #105 migration.
 
-The expanded disposable PostgreSQL 17 contract passed for the private ledger foundation and purchaser-request/Finance-read boundary on Run #36 (`8f936d3679ba969a1731b7ba53e6f103884816ba`) and was rerun successfully on the exact current branch head in Run #38 (`8c7143a1edd28b962d5303a971b41921a1c409f5`). Complete the remaining accounting/attendee source review before adding settlement finalization. This minimal fixture is not a substitute for full-schema Staging integration tests. No Staging migration is authorized by this source audit.
+**Still required before finalization code:** approved refund-account mapping/FX policy; approved refund-after-check-in and re-purchase policy; confirmed Pesapal final-settlement evidence; exact integration tests after the dependent branches are deliberately consolidated; and a full-schema Preview/Staging rehearsal under separate rollout approval. This source audit did not query or change Staging.
+
+The ledger/request/classifier/concurrency source contract remains green on exact PR #120 head `26a55856ae120bfadd4b099900ed5c1bc7e3d93d`; the multi-session request harness passed on the code/workflow parent `39fbeb666b01fe031dd956d7985b10547e000e8e`. Disposable-fixture evidence is not full-schema or browser acceptance. No Staging migration is authorized by this audit.
 
 
 ## 12. Tranche 1 — source implementation added to PR #120
@@ -234,17 +239,20 @@ The current RPC boundary is:
 
 No role mapping is seeded for the new approval permission. The purchaser request-creation and buyer/Finance listing RPCs are implemented, but no user-facing refund UI or event-manager initiation path is included. No Pesapal call, final settlement RPC, accounting source event, journal, order update, ticket revocation or seat release is included. The original transaction and order stay untouched by provider acceptance.
 
-### 12.1 Exact accounting and attendee integration findings
+### 12.1 Exact accounting, check-in and capacity integration findings
 
-The source audit of `20261121100000_accounting_double_entry_journals.sql` confirms:
+The complete findings are now in `docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md`. The core invariants are:
 
-- Current `accounting_source_events.event_type` is constrained to `payment_completed` and `payment_reversed`.
-- Its idempotency index is `(church_id, source_type, source_transaction_id, event_type)`.
-- Journals have a unique source-event link per church and a source-type check currently limited to `manual`, `pesapal_payment`, `pesapal_reversal` and `manual_reversal`.
+- Existing source-event idempotency is `(church_id, source_type, source_transaction_id, event_type)`; one journal is uniquely linked to a source event. Add a distinct refund-settlement event and journal source type. Never reuse `ticket_payment_reversed`, `payment_reversed`, or the provider-reversal processor.
+- The ticket accounting mapping currently has clearing, deferred-revenue and ticket-income accounts only. A refund-specific account/treatment, including deferred versus recognized revenue, fees and FX, must be approved and snapshotted before implementation.
+- The reversal path changes the order to `REVERSED/REVOKED`, deletes only its linked member registration, and marks its linked attendee revoked. The existing registration-delete guard permits only that reversal state; it does not yet recognize a merchant refund.
+- The member check-in table has a unique registration FK with `ON DELETE RESTRICT`. A successfully checked-in registration cannot be deleted without destroying its admission lineage. Guest check-ins use a separate private order-keyed table and also remain historical evidence.
+- Refund request creation currently does not inspect whether a ticket was already checked in. Refund-after-check-in is a product/control decision; until approved, do not automate provider execution/finalization for an already-admitted ticket.
+- Capacity V1 counts the paid order and its linked registration once; it excludes orders with `ticket_status='REVOKED'`. It holds places for provider-submitted pending and awaiting-manual-approval orders. Request/approval/provider acceptance must not release capacity.
+- A finalizer must explicitly coordinate on the same event-capacity advisory lock, and the order, attendee projection, accounting record and refund-settlement projection must commit atomically after independent settlement proof.
+- Guest/manual/offline payments are excluded from the current buyer/Pesapal request path. Any reimbursement for those payments requires a separate, non-Pesapal workflow after PR #105 is integrated.
 
-A future refund accounting tranche therefore needs an explicit, audited extension of the source-event and journal vocabularies, with its own unique refund source event. It must not reuse `payment_reversed` or overwrite the original completed-payment source event.
-
-The source audit of `20261129200000_event_ticket_attendee_registration_integration.sql` confirms the verified reversal path changes only the linked order to `REVERSED/REVOKED`, deletes registration rows linked to that order, and marks only the matching attendee rows as revoked. The delete guard currently recognizes the reversal lifecycle, not a merchant refund. A future settlement transaction must explicitly add a safe `REFUNDED` path to the guard and perform order/ticket/attendee/capacity updates atomically; do not call the reversal processor to simulate a merchant refund.
+These rules remain design findings, not a migration or product-policy approval.
 
 ### 12.2 Test and release status
 
@@ -344,3 +352,18 @@ Added to the same Draft PR #120 branch:
 - `EVENT TICKET REFUND REQUEST MULTI-SESSION CONCURRENCY CONTRACT: PASS`
 
 This proves concurrency behavior in the minimal test fixture only. Full integrated-schema/Staging acceptance is still required before enabling provider execution. No Staging write, Production action, provider call, deployment or merge occurred.
+
+
+## 16. Accounting, attendee and capacity integration audit — 24 December 2026
+
+The detailed source-only audit is maintained in `docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md`. It records exact inspected refs for accounting core, event-ticket deferred revenue, ticket order/attendee integration, check-in, multicurrency, Guest / Manual Payment PR #105, Capacity V1 PR #116, Pesapal confirmation/tender PR #118 and refund ledger PR #120.
+
+The principal release rules are:
+- Refund settlement is a new accounting event, not a provider reversal.
+- Original transaction and original completed-payment journal remain intact.
+- Accounting treatment differs depending on whether ticket revenue remains deferred or has already been recognized; the correct mapping and FX policy require Finance approval.
+- Check-in records are historical admission evidence. The member check-in FK prevents deleting a checked-in registration; guest check-ins are separately persisted. Eligibility after check-in remains unresolved and must be server-enforced once approved.
+- Capacity is held through request, approval and provider acceptance. A confirmed, independently evidenced refund must atomically update the order to `REFUNDED/REVOKED`, apply the approved attendee effect and release only that order's seat.
+- Guest/manual/offline payment reimbursements are outside the current buyer/Pesapal refund lane.
+
+This work remains documentation-only. No settlement/finalization code, migration, provider call, Staging write, Production action, Preview deployment, alias change or merge was performed.
