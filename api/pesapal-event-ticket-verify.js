@@ -331,6 +331,7 @@ export default async function handler(req, res) {
                 transaction.id,
                 merchantReference,
                 statusData.confirmation_code,
+                statusData.payment_method,
                 'member_verification'
             );
         }
