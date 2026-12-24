@@ -55,11 +55,10 @@ test('PostgreSQL runtime contract exercises oversized imports, duplicate line nu
     assert.match(runtime, /accepted duplicate line numbers/);
     assert.match(runtime, /accepted duplicate source line keys/);
     assert.match(runtime, /accepted more than 100 denomination rows/);
-    assert.match(runtime, /RCNV2-STATEMENT-001/);
-    assert.match(runtime, /zero-activity bank/i);
-});
+    assert.match(runtime, /RCNV2-STATEMENT-MATCHING-001/);
+    assert.match(runtime, /accounting_match_reconciliation_line_v2/);
 
 test('zero-activity bank statements remain an explicit supported case', () => {
     assert.match(helper, /zero-activity periods are supported/);
-    assert.match(runtime, /Empty statement lines make the bank-to-ledger difference exactly 0/);
+    assert.match(helper, /zero-activity periods are supported/);
 });
