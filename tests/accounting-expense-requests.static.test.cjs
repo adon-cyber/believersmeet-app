@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const migrationPath = path.join(
@@ -168,6 +169,8 @@ test('Expense Requests browser workspace is permission-gated and uses lifecycle 
   const pagePath = path.join(root, 'accounting.html');
   const ui = fs.readFileSync(uiPath, 'utf8');
   const page = fs.readFileSync(pagePath, 'utf8');
+  const accounting = fs.readFileSync(path.join(root, 'js/accounting.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(ui, { filename: 'accounting-expense-requests.js' }));
 
   assert.match(page, /id="expense-requests-workspace"/);
   assert.match(page, /id="expense-request-rows"/);
@@ -193,4 +196,7 @@ test('Expense Requests browser workspace is permission-gated and uses lifecycle 
   assert.match(ui, /submitted_by === state\.user\.id/);
   assert.doesNotMatch(ui, /\.(?:insert|update|delete|upsert)\s*\(/);
   assert.match(ui, /Approval records an independent review only/);
+  for (const permission of ['accounting.expenses.read', 'accounting.expenses.create', 'accounting.expenses.submit', 'accounting.expenses.approve']) {
+    assert.ok(accounting.includes("'" + permission + "'"), 'Main Accounting authorization must include ' + permission);
+  }
 });
