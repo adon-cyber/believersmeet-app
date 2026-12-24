@@ -63,14 +63,14 @@ BEGIN
       (v_manager,v_church,'active',false,'Venue Manager','manager@example.test'),
       (v_member,v_church,'active',false,'Receiving Church Member','member@receiving.example'),
       (v_foreign_member,v_other_church,'active',false,'Other Church Member','member@other.example');
+    -- Use EUR so this fixture does not pre-seed UGX/KES/USD rows used by the
+    -- separate Pesapal currency-capability runtime contract in the same database.
     INSERT INTO public.events(id,church_id,pricing_type,ticket_price,currency_code,event_date,title)
-    VALUES(v_event,v_church,'paid',100,'UGX',pg_catalog.now()+interval '2 days','Venue Order Church Scope');
+    VALUES(v_event,v_church,'paid',100,'EUR',pg_catalog.now()+interval '2 days','Venue Order Church Scope');
     INSERT INTO public.accounting_currency_catalog(currency_code,currency_name,minor_unit_exponent,iso_item_type)
-    VALUES('UGX','Ugandan Shilling',0,'currency')
-    ON CONFLICT(currency_code) DO NOTHING;
+    VALUES('EUR','Euro',2,'currency');
     INSERT INTO public.accounting_church_currencies(church_id,currency_code,is_enabled)
-    VALUES(v_church,'UGX',TRUE),(v_other_church,'UGX',TRUE)
-    ON CONFLICT(church_id,currency_code) DO UPDATE SET is_enabled=EXCLUDED.is_enabled;
+    VALUES(v_church,'EUR',TRUE),(v_other_church,'EUR',TRUE);
     PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_manager::text,TRUE);
     PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 
