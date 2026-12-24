@@ -625,6 +625,7 @@ BEGIN
 
     IF NEW.recorded_by_user_id = v_request.requested_by_user_id
        OR NEW.verified_by_user_id = v_request.requested_by_user_id
+       OR NEW.recorded_by_user_id IS NOT DISTINCT FROM v_request.approver_user_id
        OR NEW.verified_by_user_id IS NOT DISTINCT FROM v_request.approver_user_id
        OR NEW.recorded_by_user_id = NEW.verified_by_user_id THEN
         RAISE EXCEPTION 'Settlement evidence must be recorded and independently verified by users separate from the requester and approver.' USING ERRCODE = '42501';
@@ -839,7 +840,9 @@ BEGIN
         RAISE EXCEPTION 'A refund request and provider claim idempotency key are required.' USING ERRCODE = '22023';
     END IF;
 
-    SELECT r.id, r.church_id, r.order_id, r.transaction_id, r.request_status
+    SELECT r.id, r.church_id, r.order_id, r.transaction_id,
+           r.request_status, r.requested_by_user_id,
+           r.requested_amount, r.currency_code
       INTO v_request
       FROM private.event_ticket_refund_requests r
      WHERE r.id = p_refund_request_id;
@@ -899,8 +902,18 @@ BEGIN
         );
     END IF;
 
-    IF v_request.request_status IS DISTINCT FROM 'approved' THEN
-        RAISE EXCEPTION 'Only an independently approved refund request can be submitted to Pesapal.' USING ERRCODE = '42501';
+    IF v_request.request_status IS DISTINCT FROM 'approved'
+       OR NOT EXISTS (
+            SELECT 1
+              FROM private.event_ticket_refund_decisions d
+             WHERE d.church_id = v_request.church_id
+               AND d.refund_request_id = v_request.id
+               AND d.decision = 'approved'
+               AND d.actor_user_id <> v_request.requested_by_user_id
+               AND d.amount_snapshot = v_request.requested_amount
+               AND d.currency_snapshot = v_request.currency_code
+       ) THEN
+        RAISE EXCEPTION 'Only a request with a recorded independent Finance approval can be submitted to Pesapal.' USING ERRCODE = '42501';
     END IF;
 
     PERFORM 1
@@ -966,6 +979,7 @@ AS $function$
 DECLARE
     v_role TEXT := COALESCE(auth.role(), pg_catalog.current_setting('request.jwt.claim.role', TRUE), '');
     v_attempt RECORD;
+    v_request RECORD;
     v_request_id UUID;
     v_next_request_status TEXT;
 BEGIN
@@ -982,6 +996,21 @@ BEGIN
         RAISE EXCEPTION 'A valid provider attempt and bounded response classification are required.' USING ERRCODE = '22023';
     END IF;
 
+    -- Lock the request before the attempt, matching the claim/replay path.
+    SELECT r.id, r.church_id, r.request_status
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+      WHERE r.id = (
+          SELECT a.refund_request_id
+            FROM private.event_ticket_refund_provider_attempts a
+           WHERE a.id = p_attempt_id
+      )
+      FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund request for this provider attempt was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
     SELECT a.id, a.church_id, a.refund_request_id, a.transaction_id, a.attempt_status
       INTO v_attempt
       FROM private.event_ticket_refund_provider_attempts a
@@ -990,6 +1019,11 @@ BEGIN
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Provider refund attempt was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF v_attempt.church_id IS DISTINCT FROM v_request.church_id
+       OR v_attempt.refund_request_id IS DISTINCT FROM v_request.id THEN
+        RAISE EXCEPTION 'Provider attempt and refund request church scope does not match.' USING ERRCODE = '23514';
     END IF;
 
     IF v_attempt.attempt_status IS DISTINCT FROM 'claimed' THEN
@@ -1002,6 +1036,10 @@ BEGIN
             );
         END IF;
         RAISE EXCEPTION 'A provider attempt has already reached a terminal response classification; do not replay the provider request.' USING ERRCODE = '55000';
+    END IF;
+
+    IF v_request.request_status IS DISTINCT FROM 'provider_pending' THEN
+        RAISE EXCEPTION 'The refund request is not awaiting a provider response.' USING ERRCODE = '55000';
     END IF;
 
     v_next_request_status := CASE p_outcome
