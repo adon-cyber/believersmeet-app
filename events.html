@@ -743,7 +743,7 @@
         <div class="bm-page-hero__content">
             <span class="bm-page-hero__eyebrow">Church Community</span>
             <h2 class="bm-page-hero__title">Church Events</h2>
-            <p class="bm-page-hero__subtitle">Discover upcoming church gatherings, conferences, and community fellowship events.</p>
+            <p class="bm-page-hero__subtitle">Find events, manage your church gatherings, check attendees in, and review event payments from separate workspaces.</p>
             <div class="bm-events-hero-actions">
                 <button type="button" onclick="openCouponModal()" class="bm-events-hero-button bm-events-hero-button--glass">
                     <span aria-hidden="true">🎟️</span> Find / Download Coupon
@@ -761,29 +761,38 @@
     <!-- Global View Selector Dropdown -->
     <div class="bm-card bm-events-filter-panel mb-4">
         <div class="bm-events-filter-row">
-            <label for="events-view-switcher" class="bm-form-label bm-events-filter-label"><span aria-hidden="true">👁️</span> Filter Event View</label>
+            <label for="events-view-switcher" class="bm-form-label bm-events-filter-label"><span aria-hidden="true">👁️</span> Choose an event task</label>
             <select id="events-view-switcher" class="bm-select bm-events-view-select view-switcher" onchange="switchPageView(this.value)">
-                <option value="all" selected>🌟 Show All Sections</option>
-                <option value="upcoming">📅 Upcoming Events</option>
-                <option value="archive">📁 Past Events Archive</option>
+                <option value="upcoming" selected>📅 Upcoming Events</option>
+                <option value="archive">📁 Past Events</option>
                 <option value="roster">🤝 Volunteer Roster</option>
-                <option value="admin">⚙️ Admin Coupon Section</option>
+                <option value="admin">🎟️ Free-event coupons &amp; attendee check-in</option>
                 <option value="payments" id="event-payment-view-option" class="hidden">💳 Payments &amp; Reconciliation</option>
+                <option value="all">🌟 Show all sections (advanced)</option>
             </select>
         </div>
     </div>
 
-    <!-- Admin Section: Direct Attendee Registration & Coupon Issuance -->
+    <div id="event-payment-unavailable-notice" class="hidden mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900" role="status" aria-live="polite"></div>
+
+    <!-- Event operations for authorised event administrators -->
     <div id="section-admin" class="hidden bm-card bm-events-admin-panel space-y-4">
         <div class="flex items-center justify-between border-b border-gray-100 pb-3">
             <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <span>⚙️</span> Admin: Issue Attendee Registration & Coupon
+                <span>⚙️</span> Attendee check-in &amp; free-event coupons
             </h2>
             <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
-            This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets use verified Pesapal checkout or the separately audited venue payment and Finance Approver workflow; a coupon or amount typed here can never prove payment.
+            Use attendee check-in below at the venue. Free-event coupon issuance is a separate optional task. Paid tickets are verified through the ticket/payment workflow; a free coupon never proves payment. Paid tickets use verified Pesapal checkout or the separately audited venue payment and Finance Approver workflow.
         </p>
+        <details id="admin-free-coupon-tools" class="rounded-xl border border-slate-200 bg-white">
+            <summary class="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800">
+                <span>Issue a free-event coupon</span>
+                <span class="text-xs font-medium text-slate-500">Optional admin task</span>
+            </summary>
+            <div class="space-y-4 border-t border-slate-100 p-4">
+                <p class="text-xs leading-5 text-slate-600">Only use this for an explicitly free event. Paid admission and venue receipts must go through the separately verified payment workflow.</p>
         <div id="admin-coupon-pricing-status" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">
             Select an event you manage. Attendee details and coupon issuance unlock only for an explicitly Free event.
         </div>
@@ -845,6 +854,8 @@
                 </div>
             </div>
         </form>
+            </div>
+        </details>
 
         <div class="border-t border-gray-100 pt-5 mt-2 space-y-4">
             <div>
@@ -898,7 +909,7 @@
     <section id="section-event-payments" class="hidden bm-card space-y-5" aria-labelledby="event-payments-title">
       <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 border-b border-gray-100 pb-4">
         <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Event Payments &amp; Reconciliation</h2>
-          <p class="mt-1 text-sm text-gray-600">Record venue payments, approve receipts independently, issue tickets and reconcile check-ins. Free coupons remain zero-value admissions and never become transactions.</p></div>
+          <p class="mt-1 text-sm text-gray-600">Choose the event first. Venue staff create an unpaid order, record the receipt, and an independent Finance Approver confirms it. The ticket is issued only after approval.</p></div>
         <span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
@@ -1406,6 +1417,8 @@
         loadEvents();
         loadAdminEventsDropdown();
         await loadEventPaymentWorkspace();
+        // Start with the one task most visitors need; administrators can choose other workspaces above.
+        window.switchPageView?.('upcoming');
         initRealtimeSync();
     }
 
@@ -4079,8 +4092,10 @@ async function renderCouponCards(regList) {
             if (!eventPaymentWorkspaceEvents.length) {
                 viewOption.classList.add('hidden');
                 section.classList.add('hidden');
+                eventPaymentElement('event-payment-unavailable-notice')?.classList.add('hidden');
                 return;
             }
+            eventPaymentElement('event-payment-unavailable-notice')?.classList.add('hidden');
 
             viewOption.classList.remove('hidden');
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
@@ -4116,8 +4131,15 @@ async function renderCouponCards(regList) {
             await renderEventPaymentWorkspace();
         } catch (error) {
             console.error('[events] Event payment workspace could not be loaded:', error);
+            eventPaymentWorkspaceEvents = [];
+            window.eventPaymentWorkspaceEvents = [];
             viewOption.classList.add('hidden');
             section.classList.add('hidden');
+            const notice = eventPaymentElement('event-payment-unavailable-notice');
+            if (notice) {
+                notice.textContent = 'Event Payments & Reconciliation could not be loaded for this workspace. Event listings, registrations and ticket check-in remain available. No payment or ticket status was changed. Refresh the page or contact your church administrator.';
+                notice.classList.remove('hidden');
+            }
         }
     }
 
