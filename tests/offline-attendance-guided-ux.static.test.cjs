@@ -19,6 +19,17 @@ test('the offline queue remains disabled by default and the panel stays hidden',
     assert.match(page, /This controlled feature remains off by default/);
 });
 
+test('authorized managers can enable the controlled queue without editing the URL manually', () => {
+    assert.match(page, /id="attendance-offline-opt-in"/);
+    assert.match(page, /id="attendance-offline-enable-button"/);
+    assert.match(page, /Enable offline mode/);
+    assert.match(page, /js\/attendance\.js\?v=20261224-offline-opt-in-v1/);
+    assert.match(attendance, /attendance-offline-enable-button/);
+    assert.match(attendance, /function enableOfflineAttendanceMode\(\)/);
+    assert.match(attendance, /url\.searchParams\.set\('bm-offline-attendance-queue', '1'\)/);
+    assert.match(attendance, /classList\.toggle\('hidden', offlineQueueEnabled\)/);
+});
+
 test('staff receive a three-step guide for preparing, marking and reconnecting', () => {
     for (const text of [
         'Before disconnecting',
