@@ -35,6 +35,18 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION public.test_assert(p_condition BOOLEAN,p_label TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+    IF p_condition IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'FAIL: %', p_label USING ERRCODE = 'P0001';
+    END IF;
+    RAISE NOTICE 'PASS: %', p_label;
+END;
+$function$;
+
 INSERT INTO auth.users(id) VALUES
 ('10000000-0000-4000-8000-000000000001'),
 ('10000000-0000-4000-8000-000000000002'),
@@ -326,19 +338,48 @@ SELECT public.test_expect_sqlstate(
 );
 
 -- Same claim returns the recorded attempt; it never authorizes a second submit.
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT public.test_expect_sqlstate(
-    'claim idempotency replay does not create a second attempt',
+    'authenticated browser cannot claim provider refund submission',
     $sql$SELECT public.event_ticket_refund_claim_provider_submission(
         '60000000-0000-4000-8000-000000000001',
         '80000000-0000-4000-8000-000000000009'
     )$sql$,
-    '00000'
+    '42501'
 );
-SELECT (public.event_ticket_refund_claim_provider_submission(
-    '60000000-0000-4000-8000-000000000001',
-    '80000000-0000-4000-8000-000000000009'
-)->>'submit_provider_again') AS replay_submit_flag \gset
+SELECT public.test_expect_sqlstate(
+    'authenticated browser cannot record provider outcome',
+    $sql$SELECT public.event_ticket_refund_record_provider_outcome(
+        (SELECT id FROM private.event_ticket_refund_provider_attempts
+          WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'),
+        'accepted','200','provider-ref-1','accepted'
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
 
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_assert(
+    (public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000009'
+    )->>'idempotent_replay')::BOOLEAN IS TRUE,
+    'claim retry returns the existing provider attempt'
+);
+SELECT public.test_assert(
+    (public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000009'
+    )->>'submit_provider_again')::BOOLEAN IS FALSE,
+    'claim retry cannot authorize a second provider submission'
+);
+SELECT (SELECT id FROM private.event_ticket_refund_provider_attempts
+         WHERE refund_request_id = '60000000-0000-4000-8000-000000000001') AS main_attempt_id \gset
 RESET ROLE;
 
 DO $claim$
@@ -346,9 +387,6 @@ BEGIN
     IF (SELECT count(*) FROM private.event_ticket_refund_provider_attempts
          WHERE transaction_id = '40000000-0000-4000-8000-000000000001') <> 1 THEN
         RAISE EXCEPTION 'Provider idempotency allowed more than one attempt for one payment.';
-    END IF;
-    IF :'replay_submit_flag'::BOOLEAN IS NOT FALSE THEN
-        RAISE EXCEPTION 'An idempotent replay incorrectly authorized a second provider submission.';
     END IF;
 END;
 $claim$;
@@ -386,10 +424,10 @@ $accepted$;
 
 SELECT public.test_expect_sqlstate(
     'accepted provider attempt cannot be rewritten',
-    format(
-        'UPDATE private.event_ticket_refund_provider_attempts SET attempt_status = %L WHERE id = %L',
-        'claimed', :'main_attempt_id'
-    ),
+    $sql$UPDATE private.event_ticket_refund_provider_attempts
+       SET attempt_status = 'claimed'
+     WHERE id = (SELECT id FROM private.event_ticket_refund_provider_attempts
+                  WHERE refund_request_id = '60000000-0000-4000-8000-000000000001')$sql$,
     '55000'
 );
 
@@ -404,7 +442,10 @@ SELECT public.test_expect_sqlstate(
 SELECT public.test_expect_sqlstate(
     'provider event history cannot be deleted',
     $sql$DELETE FROM private.event_ticket_refund_provider_events
-      WHERE provider_attempt_id = :'main_attempt_id'::UUID$sql$,
+      WHERE provider_attempt_id = (
+          SELECT id FROM private.event_ticket_refund_provider_attempts
+           WHERE refund_request_id = '60000000-0000-4000-8000-000000000001'
+      )$sql$,
     '55000'
 );
 
@@ -582,29 +623,27 @@ SELECT public.event_ticket_refund_record_provider_outcome(
     :'unknown_attempt_id'::UUID,'unknown',NULL,NULL,
     'Provider outcome could not be confirmed; manual review required.'
 );
-SELECT (public.event_ticket_refund_claim_provider_submission(
-    '60000000-0000-4000-8000-000000000002',
-    '80000000-0000-4000-8000-000000000008'
-)->>'submit_provider_again') AS unknown_replay_submit_flag \gset
 RESET ROLE;
 
-DO $unknown$
-BEGIN
-    IF (SELECT request_status FROM private.event_ticket_refund_requests
-         WHERE id = '60000000-0000-4000-8000-000000000002') IS DISTINCT FROM 'requires_review' THEN
-        RAISE EXCEPTION 'Ambiguous provider outcome did not enter requires_review.';
-    END IF;
-    IF :'unknown_replay_submit_flag'::BOOLEAN IS NOT FALSE THEN
-        RAISE EXCEPTION 'Ambiguous provider replay incorrectly authorized a second submission.';
-    END IF;
-    IF (SELECT payment_status FROM public.event_ticket_orders
-         WHERE id = '50000000-0000-4000-8000-000000000002') IS DISTINCT FROM 'COMPLETED'
-       OR (SELECT ticket_status FROM public.event_ticket_orders
-            WHERE id = '50000000-0000-4000-8000-000000000002') IS DISTINCT FROM 'ISSUED' THEN
-        RAISE EXCEPTION 'Ambiguous provider outcome incorrectly revoked a ticket.';
-    END IF;
-END;
-$unknown$;
+SELECT public.test_assert(
+    (SELECT request_status = 'requires_review'
+       FROM private.event_ticket_refund_requests
+      WHERE id = '60000000-0000-4000-8000-000000000002'),
+    'ambiguous provider outcome enters manual review'
+);
+SELECT public.test_assert(
+    (public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000002',
+        '80000000-0000-4000-8000-000000000008'
+    )->>'submit_provider_again')::BOOLEAN IS FALSE,
+    'ambiguous provider retry never triggers a second submission'
+);
+SELECT public.test_assert(
+    (SELECT payment_status = 'COMPLETED' AND ticket_status = 'ISSUED'
+       FROM public.event_ticket_orders
+      WHERE id = '50000000-0000-4000-8000-000000000002'),
+    'ambiguous provider outcome leaves original payment and ticket unchanged'
+);
 
 -- All private tables remain inaccessible to API roles directly, and all RLS
 -- boundaries are forced. Only the explicit RPC execution grants are exposed.
