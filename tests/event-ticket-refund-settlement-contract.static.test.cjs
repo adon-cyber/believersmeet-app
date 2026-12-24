@@ -91,5 +91,5 @@ test('evidence-actor eligibility gap remains explicit until the trusted writer i
     assert.match(finalizationContract, /the recorder's identity is taken from auth\.uid/i);
     assert.match(finalizationContract, /evidence\.record/i);
     assert.match(finalizationContract, /evidence\.verify/i);
-    assert.match(finalizationContract, /digest is computed from the actual retained file/i);
+    assert.match(finalizationContract, /digest must be recomputed by the trusted upload\/evidence service/i);
 });
