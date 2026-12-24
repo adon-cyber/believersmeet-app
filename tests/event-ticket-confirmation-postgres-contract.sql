@@ -55,8 +55,14 @@ BEGIN
 
     BEGIN
         PERFORM public.event_ticket_get_provider_confirmation_code('61000000-0000-4000-8000-000000000001');
-        PERFORM public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
         RAISE EXCEPTION 'Authenticated role unexpectedly called the private confirmation reader.';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    BEGIN
+        PERFORM public.event_ticket_get_provider_refund_details('61000000-0000-4000-8000-000000000001');
+        RAISE EXCEPTION 'Authenticated role unexpectedly called the private refund-detail reader.';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
