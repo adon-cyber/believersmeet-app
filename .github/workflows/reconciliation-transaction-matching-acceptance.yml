@@ -121,14 +121,14 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --command "
-            DO \\$check\\$
+            DO \$check\$
             BEGIN
               IF to_regclass('public.groups') IS NULL
                  OR to_regclass('public.group_members') IS NULL THEN
                 RAISE EXCEPTION 'Canonical V4 replay is missing the groups baseline.';
               END IF;
             END;
-            \\$check\\$;
+            \$check\$;
           "
 
       - name: Run Reconciliation V2 and Transaction Matching PostgreSQL 17 runtime contract
