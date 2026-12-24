@@ -61,4 +61,6 @@ jobs:
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_ticket_refund_ledger_postgres_fixture.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224180000_event_ticket_refund_ledger.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-ticket-refund-ledger-postgres-contract.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_ticket_refund_ledger_concurrency_setup.sql
+              DATABASE_URL="postgresql://postgres@127.0.0.1:5432/believersmeet_test" bash tests/event-ticket-refund-ledger-concurrency.sh
             '
