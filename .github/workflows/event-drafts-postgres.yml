@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'work/events-save-draft-workflow-*'
+      - 'work/event-capacity-v1-*'
   pull_request:
     branches:
       - 'preview/**'
@@ -44,7 +45,7 @@ jobs:
           node --check api/pesapal-event-ticket-checkout.js
           node --check api/pesapal-event-ticket-verify.js
           node --check js/super-admin.js
-          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs
+          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs tests/event-capacity-v1.static.test.cjs
 
       - name: Apply disposable PostgreSQL fixture, migrations and runtime contracts
         env:
@@ -66,4 +67,7 @@ jobs:
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-drafts-postgres-supplement.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261222091102_event_drafts_workflow.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-drafts-postgres-contract.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-capacity-v1-postgres-supplement.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224160000_event_capacity_v1.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-capacity-v1-postgres-contract.sql
             '
