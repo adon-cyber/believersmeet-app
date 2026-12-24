@@ -8,6 +8,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const migration = read('supabase/migrations/20261211142153_accounting_reconciliation_fiscal_close_and_event_ticket_workflows.sql');
 const auditMigration = read('supabase/migrations/20261224130000_allow_fiscal_year_close_audit_actions.sql');
+const snapshotGuardMigration = read('supabase/migrations/20261224131500_guard_fiscal_year_close_snapshot.sql');
 const workflow = read('.github/workflows/reconciliation-transaction-matching-acceptance.yml');
 const runtime = read('supabase/tests/accounting_reconciliation_v2_behavior.sql');
 const admin = read('js/accounting-admin-ui.js');
@@ -93,6 +94,22 @@ test('fiscal-year finalization enforces independent finalizer and approved, post
     assert.match(finalize, /'fiscal_year_closed'/);
 });
 
+test('fiscal-year close cannot transition to closed unless the posted journal exactly matches the prepared snapshot', () => {
+    assert.match(snapshotGuardMigration, /BEFORE UPDATE OF status ON public\.accounting_fiscal_year_close_runs/);
+    assert.match(snapshotGuardMigration, /OLD\.status IS DISTINCT FROM 'closed'/);
+    assert.match(snapshotGuardMigration, /accounting_fiscal_year_close_items/);
+    assert.match(snapshotGuardMigration, /accounting_journal_lines/);
+    assert.match(snapshotGuardMigration, /jl\.line_number=i\.line_number/);
+    assert.match(snapshotGuardMigration, /jl\.account_id IS DISTINCT FROM i\.account_id/);
+    assert.match(snapshotGuardMigration, /jl\.fund_id IS DISTINCT FROM i\.fund_id/);
+    assert.match(snapshotGuardMigration, /jl\.department_id IS DISTINCT FROM i\.department_id/);
+    assert.match(snapshotGuardMigration, /jl\.line_description IS DISTINCT FROM i\.line_description_snapshot/);
+    assert.match(snapshotGuardMigration, /jl\.debit_amount IS DISTINCT FROM i\.debit_amount/);
+    assert.match(snapshotGuardMigration, /jl\.credit_amount IS DISTINCT FROM i\.credit_amount/);
+    assert.match(snapshotGuardMigration, /posted closing journal no longer matches the prepared immutable snapshot/);
+    assert.match(snapshotGuardMigration, /REVOKE ALL ON FUNCTION/);
+});
+
 test('fiscal-year UI separates preparer, standard journal approval and independent Finance Administrator finalization', () => {
     assert.match(admin, /accounting\.fiscal_year\.prepare/);
     assert.match(admin, /accounting\.fiscal_year\.close/);
@@ -125,6 +142,10 @@ test('runtime fixture verifies generated close snapshot, independent journal app
     assert.match(runtime, /accounting_approve_journal\(v_journal_id\)/);
     assert.match(runtime, /accounting_post_journal\(v_journal_id\)/);
     assert.match(runtime, /accounting_finalize_fiscal_year_close/);
+    assert.match(runtime, /accounting_update_draft_journal/);
+    assert.match(runtime, /Alternate Net Assets/);
+    assert.match(runtime, /Fiscal-year close accepted a balanced posted journal that changed the prepared net-asset destination/);
+    assert.match(runtime, /Rejected snapshot tampering did not restore the original draft journal/);
     assert.match(runtime, /Fiscal-year preparer unexpectedly finalized their own close/);
     assert.match(runtime, /Fiscal-year close finalized before its generated journal was posted/);
     assert.match(runtime, /Final monthly accounting period was not closed by the independent fiscal-year finalizer/);
@@ -136,6 +157,8 @@ test('runtime fixture verifies generated close snapshot, independent journal app
 test('acceptance workflow replays the fiscal-year audit migration before PostgreSQL 17 runtime execution', () => {
     assert.match(workflow, /accounting-fiscal-year-close\.static\.test\.cjs/);
     assert.match(workflow, /20261224130000_allow_fiscal_year_close_audit_actions\.sql/);
+    assert.match(workflow, /20261224131500_guard_fiscal_year_close_snapshot\.sql/);
     assert.match(workflow, /cp "\$fiscal_year_audit_migration" "\$replay_migrations\/"/);
+    assert.match(workflow, /cp "\$snapshot_guard_migration" "\$replay_migrations\/"/);
     assert.match(workflow, /Run full Reconciliation and Fiscal-Year Close PostgreSQL 17 runtime contract/);
 });
