@@ -47,7 +47,7 @@ The remaining design questions are deliberately outside this tranche:
 - which Finance roles receive read, approve and audit permissions, and any amount limits;
 - the provider/merchant evidence and independent actor required to confirm final settlement;
 - the refund accounting source-event and balanced journal treatment;
-- true multi-session concurrency acceptance against the complete integrated schema;
+- full-schema multi-session concurrency acceptance against the complete integrated schema;
 - how manual/offline disbursement should be handled after the Guest / Manual Payment foundation is separately reviewed and integrated.
 
 ## 5. Authorization invariants
@@ -105,7 +105,7 @@ Inspect the exact base source and the PR #118, #105, #116 and accounting feature
 **Purchaser and Finance-read boundaries implemented in PR #120; later controls remain outstanding.** The authenticated purchaser request RPC derives the payment/order snapshot from locked server-side rows and enforces buyer ownership, completed Pesapal payment, issued ticket, exact church/event/transaction/merchant-reference/amount/currency linkage, idempotency and one-active-request rules. The buyer-own / church-scoped Finance list RPC requires the dedicated read permission. The independent approve/reject RPC and service-role-only provider claim/outcome RPCs are also present. Event-manager initiation remains disabled. Settlement-evidence registration and final settlement/ticket effects remain unimplemented. Every future transition must validate current state and actor separation inside the database/trusted server boundary, not only in JavaScript.
 
 ### WP3 — idempotent provider adapter contract
-The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation-code retrieval plus a privately persisted, verified card/mobile-money tender classification. PR #118 currently stores the confirmation code but not the provider's `payment_method` value, so that data-persistence gap must be closed before the adapter is enabled. Use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
+The database claim and response-classification boundary is present in PR #120. The actual server-side Pesapal adapter is not implemented. It must consume PR #118's protected confirmation/refund-detail retrieval, which now provides the privately persisted verified provider `payment_method` value alongside the confirmation code. PR #118 remains a separate Draft and must be deliberately integrated before adapter use. The exact adapter must classify only confirmed tender aliases, fail closed for unknown values, enforce provider amount constraints, use bounded timeouts and redacted logs, and never automatically replay an ambiguous claim.
 
 ### WP4 — settlement and accounting contract
 Define independent settlement evidence and the accounting source event required to recognize the refund in the church's functional currency without rewriting the original payment snapshot. Balance the accounting treatment and route uncertain mappings to review.
@@ -114,14 +114,14 @@ Define independent settlement evidence and the accounting source event required 
 Only after the product decision and independent final settlement evidence, define the atomic order/ticket/attendee/capacity effect. The eventual test must include unrelated tickets and registrations to prove no collateral revocation.
 
 ### WP6 — security and acceptance
-A disposable PostgreSQL 17 fixture, contract suite and GitHub Actions workflow are present. The exact current head passed the full refund-ledger contract on PostgreSQL 17 (Run #38; SHA `8c7143a1edd28b962d5303a971b41921a1c409f5`). Contract cases cover purchaser ownership, payment/order linkage, currency precision, pending-payment denial, request idempotency/uniqueness, buyer-own listing, dedicated church-scoped Finance read, inactive/cross-church denials, event-manager initiation denial, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. True multi-session concurrency, complete role-matrix fixtures, malicious provider payloads, full accounting reconciliation and exact integrated-head browser acceptance remain outstanding.
+A disposable PostgreSQL 17 fixture, contract suite, Node 24 tender-classifier test and GitHub Actions workflow are present. The exact current PR head passed the ledger contract, fail-closed classifier suite and two-session request-concurrency harness on Run #51642171120, SHA `39fbeb666b01fe031dd956d7985b10547e000e8e`. All 10 current-head pull-request acceptance workflows also passed on that SHA. Contract cases cover purchaser ownership, payment/order linkage, currency precision, pending-payment denial, request idempotency/uniqueness, buyer-own listing, dedicated church-scoped Finance read, inactive/cross-church denials, event-manager initiation denial, maker-checker, browser denial of provider RPCs, provider claim replay, response classification, no premature refund/ticket state changes, immutable evidence and private-table grants. The multi-session harness proves different-key simultaneous requests yield exactly one active request and same-key concurrent retries converge idempotently, while the original payment and ticket remain unchanged. Full-schema concurrency, complete role-matrix fixtures, malicious provider payloads, full accounting reconciliation and exact integrated-head browser acceptance remain outstanding.
 
 ## 9. Mandatory acceptance gates
 
 - A pending, failed, reversed, unpaid or already-refunded payment cannot enter a new merchant refund submission.
 - A free registration cannot be converted into a paid refund, and paid orders cannot use the free-cancellation RPC.
 - Exact buyer/order/church/event/transaction/amount/currency linkage is verified server-side.
-- Concurrent submissions must produce at most one provider request. The uniqueness/claim boundary is implemented and replay-protected; a true multi-session concurrency test remains a release gate before enabling provider execution.
+- Concurrent refund-request creation must produce at most one active request per original payment. The database transaction-row lock and active-request guard passed a true two-session PostgreSQL 17 contract on exact head `39fbeb666b01fe031dd956d7985b10547e000e8e`; same-key retries also passed idempotently. Full-schema integrated concurrency acceptance remains a release gate before provider execution.
 - A requester cannot approve their own request, including through multiple role assignments.
 - Existing financial roles receive no refund capability unless explicit approved mapping is added.
 - An event manager cannot approve or execute a refund merely by managing the event.
@@ -139,7 +139,7 @@ A disposable PostgreSQL 17 fixture, contract suite and GitHub Actions workflow a
 
 ## 10. Release and safety boundary
 
-- This branch now contains the first source-only ledger foundation. It remains Draft and is not a release candidate until the outstanding source, role, concurrency, accounting and browser acceptance gates pass.
+- This branch now contains the source-only ledger, purchaser request/read boundaries, tender classifier and disposable multi-session concurrency contract. It remains Draft and is not a release candidate until full-schema integration, approved role/policy decisions, provider execution/finality, accounting, ticket/capacity and integrated browser acceptance gates pass.
 - PRs #105, #116, #117 and #118 remain open Drafts and unmerged as of the audit.
 - No source migration from those branches is presumed applied to Staging.
 - No Staging write, migration, payment/refund provider call, Production change, deployment, alias change or merge is authorized by this plan.
@@ -170,7 +170,7 @@ Confirmed from source:
 
 ### 11.2 PR #118 confirmation persistence contract
 
-Reviewed PR #118 at `d17a1386e30d2c3323509b5d7cb35c87f707604e`, including:
+Reviewed the original PR #118 confirmation persistence source at `d17a1386e30d2c3323509b5d7cb35c87f707604e` and its current tender extension at `c055656c78b1a18a5c4ec55b9523830ebb782382`, including:
 
 - `supabase/migrations/20261224170000_event_ticket_provider_confirmation_persistence.sql`
 - `lib/event-ticket-provider-confirmation.js`
@@ -180,11 +180,11 @@ Reviewed PR #118 at `d17a1386e30d2c3323509b5d7cb35c87f707604e`, including:
 Confirmed from source:
 
 - The proposed confirmation code is stored in `private.event_ticket_provider_confirmations`, with RLS and Force-RLS enabled, no direct API-role table privileges, and immutable update/delete protection.
-- The storage RPC and retrieval RPC are service-role-only. The retrieval RPC returns a code only when the linked transaction and ticket order remain completed.
+- The writer and retrieval RPCs are service-role-only. The extended writer persists the verified `payment_method` alongside the confirmation code; `event_ticket_get_provider_refund_details(uuid)` returns only those private values when the linked transaction and ticket order remain completed.
 - The table enforces one confirmation row per transaction and one per order. Conflicting replays fail closed for manual review.
 - Both member verification and IPN call the persistence helper after the transaction is updated to `COMPLETED`, before ticket fulfillment.
-- The helper does not return or log the raw confirmation code.
-- PR #118 remains unmerged. Its proposed retrieval RPC is a suitable trusted-server boundary for later refund submission, but its exact integration and tests must be reviewed before use.
+- The helper does not return or log either provider value.
+- PR #118 remains unmerged. Its extended migration, APIs, Node 24/static tests and PostgreSQL 17 contract passed all 10 current-head PR workflows on `c055656c78b1a18a5c4ec55b9523830ebb782382`; it remains a source-only dependency that must be deliberately integrated before refund adapter use.
 
 ### 11.3 Authorization integration
 
@@ -206,7 +206,7 @@ Before extending the ledger or creating ticket/accounting finalization, inspect 
 - the exact event attendee/order linkage and cleanup path;
 - `event_ticket_process_verified_transaction` and all triggers that can fire when order/ticket status changes;
 - current Staging/Preview role helper signatures and grants on the exact intended integration line;
-- the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
+- the full PR #118 confirmation migration tests, including same-value replay, conflicting value rejection and browser/service-role permission boundaries (current exact-head CI passed).
 
 The expanded disposable PostgreSQL 17 contract passed for the private ledger foundation and purchaser-request/Finance-read boundary on Run #36 (`8f936d3679ba969a1731b7ba53e6f103884816ba`) and was rerun successfully on the exact current branch head in Run #38 (`8c7143a1edd28b962d5303a971b41921a1c409f5`). Complete the remaining accounting/attendee source review before adding settlement finalization. This minimal fixture is not a substitute for full-schema Staging integration tests. No Staging migration is authorized by this source audit.
 
@@ -232,7 +232,7 @@ The current RPC boundary is:
 - `public.event_ticket_refund_claim_provider_submission(uuid,uuid)` — service-role only; records a one-time claim and returns an existing attempt on replay without authorizing a second provider call.
 - `public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)` — service-role only; accepted means pending merchant/provider processing, rejected means provider rejection, unknown means manual review. Accepted and rejected classifications are checked against the expected Pesapal status code.
 
-No role mapping is seeded for the new approval permission. No user-facing request-creation RPC exists yet. No Pesapal call, final settlement RPC, accounting source event, journal, order update, ticket revocation or seat release is included. The original transaction and order stay untouched by provider acceptance.
+No role mapping is seeded for the new approval permission. The purchaser request-creation and buyer/Finance listing RPCs are implemented, but no user-facing refund UI or event-manager initiation path is included. No Pesapal call, final settlement RPC, accounting source event, journal, order update, ticket revocation or seat release is included. The original transaction and order stay untouched by provider acceptance.
 
 ### 12.1 Exact accounting and attendee integration findings
 
@@ -248,7 +248,7 @@ The source audit of `20261129200000_event_ticket_attendee_registration_integrati
 
 ### 12.2 Test and release status
 
-The expanded PostgreSQL 17 CI contract passed on GitHub Actions Run #36 at commit `8f936d3679ba969a1731b7ba53e6f103884816ba`, then passed again on the exact current PR head in Run #38 at commit `8c7143a1edd28b962d5303a971b41921a1c409f5`. It exercised the purchaser request path, request idempotency and uniqueness, buyer-own reads, exact church-scoped Finance read permission, inactive-profile and cross-church denials, authenticated-only RPC grants, and the earlier ledger/provider/maker-checker/settlement-evidence contracts. Earlier iterations exposed and corrected test-harness issues; do not treat those earlier failed attempts as passing validation. This remains disposable-PostgreSQL contract evidence, not full-schema Staging/browser/production acceptance.
+The expanded PostgreSQL 17 CI contract passed on Runs #36 and #38 during the initial source tranches, then passed on exact later PR heads. The latest exact-head combined Node 24 + PostgreSQL 17 workflow, Run #51642171120 at `39fbeb666b01fe031dd956d7985b10547e000e8e`, passed the ledger, fail-closed tender classifier and multi-session request-concurrency contracts. All 10 current-head pull-request acceptance workflows passed on the same SHA. This remains disposable-PostgreSQL contract evidence, not full-schema Staging/browser/production acceptance.
 
 This PR remains Draft. No Staging write/migration, Production action, live provider call, Vercel deployment, alias change or merge has occurred.
 
@@ -306,7 +306,7 @@ The extension now includes:
 
 **Exact-head validation passed:** PR #118 head `c055656c78b1a18a5c4ec55b9523830ebb782382` passed all 10 of 10 pull-request workflows, including the extended confirmation/tender PostgreSQL 17 migration/runtime contract and Super Admin profile-verification security suite. The current PR remains Draft and unmerged. The migration and API are still source-only.
 
-### 14.2 Versioned fail-closed tender classifier — source added to PR #120
+### 14.2 Versioned fail-closed tender classifier — source added and validated in PR #120
 
 Added `lib/pesapal-event-ticket-tender.js` and `tests/pesapal-event-ticket-tender.test.js` to the refund-ledger branch.
 
@@ -317,7 +317,7 @@ Added `lib/pesapal-event-ticket-tender.js` and `tests/pesapal-event-ticket-tende
 - The result includes a classifier version. The classifier does not approve refunds, set application policy, make provider calls, or establish settlement.
 - Because Pesapal's API 3.0 reference describes `payment_method` as a card brand or mobile-money method but does not publish an exhaustive value catalogue, this allowlist is deliberately finite. Actual merchant response values not listed must stay in review until verified and added with regression tests.
 
-The PR #120 PostgreSQL workflow now runs this Node.js 24 unit suite before the disposable PostgreSQL 17 migration/contract. Both substantive steps passed on exact current head `6f3bd2c865087feb7c4732c67ad3aa60e9cf29fa`; the completed workflow was successful. All 10 current-head pull-request acceptance workflows also passed on that same SHA.
+The PR #120 workflow runs this Node.js 24 unit suite before the disposable PostgreSQL 17 migration/contract. The classifier and ledger contract passed on head `6f3bd2c865087feb7c4732c67ad3aa60e9cf29fa`; both plus the multi-session harness passed on the latest exact head `39fbeb666b01fe031dd956d7985b10547e000e8e`. All 10 current-head pull-request acceptance workflows passed on that same SHA.
 
 Before implementing the refund adapter:
 
@@ -326,3 +326,21 @@ Before implementing the refund adapter:
 3. Confirm with Pesapal/merchant support what merchant-side evidence proves final settlement and whether any merchant portal export, webhook, callback or supported status endpoint is available. Do not use the original payment status endpoint or RefundRequest acceptance response as proof of refund completion.
 
 This remains source-only work on two separate Draft branches. No provider call, Staging write/migration, Production action, deployment or merge was performed.
+
+
+## 15. Two-session refund-request concurrency acceptance — 24 December 2026
+
+Added to the same Draft PR #120 branch:
+
+- `tests/event_ticket_refund_ledger_concurrency_setup.sql` seeds two independent completed Pesapal ticket payments in the disposable PostgreSQL 17 database.
+- `tests/event-ticket-refund-ledger-concurrency.sh` coordinates a lock-holder connection and launches two authenticated request sessions against the same original payment.
+- Different-key race: exactly one request succeeds; the other must fail specifically with the active-request conflict. The database must contain exactly one active request.
+- Same-key/same-payload race: both calls succeed, at least one reports `idempotent_replay=true`, and the database contains exactly one request.
+- Both tests ensure request creation leaves the completed original transaction and issued ticket unchanged.
+- The workflow executes the concurrency harness after the ordinary SQL contract, in the same ephemeral PostgreSQL 17 CI database.
+
+**Exact-head result:** GitHub Actions Run #51642171120 passed on commit `39fbeb666b01fe031dd956d7985b10547e000e8e`. The logs contain both:
+- `EVENT TICKET REFUND LEDGER POSTGRESQL 17 CONTRACT: PASS`
+- `EVENT TICKET REFUND REQUEST MULTI-SESSION CONCURRENCY CONTRACT: PASS`
+
+This proves concurrency behavior in the minimal test fixture only. Full integrated-schema/Staging acceptance is still required before enabling provider execution. No Staging write, Production action, provider call, deployment or merge occurred.
