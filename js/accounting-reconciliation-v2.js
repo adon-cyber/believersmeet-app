@@ -338,7 +338,7 @@
         ['rc-account-kind', 'rc-ledger-account'].forEach((id) => {
             const control = $(id);
             if (!control) return;
-            control.disabled = false;
+            control.disabled = state.busy;
             delete control.dataset.locked;
         });
         if ($('rc-account-kind')) $('rc-account-kind').value = 'bank';
