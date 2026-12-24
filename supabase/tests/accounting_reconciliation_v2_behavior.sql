@@ -2517,8 +2517,27 @@ BEGIN
 END;
 $expense_resubmit$;
 
--- Reviewer independently approves the resubmitted UGX request and rejects a
--- second request with an audited reason. USD request is also independently approved.
+-- Accountant prepares and submits a separate request that the independent
+-- reviewer will reject. The reviewer never receives a preparation capability.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
+DO $expense_prepare_rejection_example$
+DECLARE
+    v_rejected_id uuid;
+BEGIN
+    v_rejected_id:=public.accounting_create_expense_request(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2025-01-16','Local supplier','Replacement of damaged microphone cable',
+        25000,'UGX','30000000-0000-4000-8000-000000000407'::uuid,
+        '30000000-0000-4000-8000-000000000601'::uuid,NULL
+    );
+    UPDATE pg_temp.bm_accounting_expense_test_state SET rejected_request_id=v_rejected_id;
+    PERFORM public.accounting_submit_expense_request(v_rejected_id);
+END;
+$expense_prepare_rejection_example$;
+
+-- Reviewer independently approves both approved requests and rejects the
+-- separate Accountant-submitted request with a mandatory audit reason.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
 DO $expense_approve_and_reject$
@@ -2527,7 +2546,8 @@ DECLARE
     v_usd_id uuid;
     v_rejected_id uuid;
 BEGIN
-    SELECT ugx_request_id,usd_request_id INTO v_request_id,v_usd_id
+    SELECT ugx_request_id,usd_request_id,rejected_request_id
+      INTO v_request_id,v_usd_id,v_rejected_id
       FROM pg_temp.bm_accounting_expense_test_state;
     PERFORM public.accounting_approve_expense_request(v_request_id);
     PERFORM public.accounting_approve_expense_request(v_usd_id);
@@ -2538,15 +2558,6 @@ BEGIN
         RAISE EXCEPTION 'Independent expense approval actor/status was not recorded.';
     END IF;
 
-    -- A separately prepared request is rejected and remains retained.
-    v_rejected_id:=public.accounting_create_expense_request(
-        '30000000-0000-4000-8000-000000000201'::uuid,
-        DATE '2025-01-16','Local supplier','Replacement of damaged microphone cable',
-        25000,'UGX','30000000-0000-4000-8000-000000000407'::uuid,
-        '30000000-0000-4000-8000-000000000601'::uuid,NULL
-    );
-    UPDATE pg_temp.bm_accounting_expense_test_state SET rejected_request_id=v_rejected_id;
-    PERFORM public.accounting_submit_expense_request(v_rejected_id);
     PERFORM public.accounting_reject_expense_request(v_rejected_id,'Duplicate request; use the existing approved claim');
     IF (SELECT status FROM public.accounting_expense_requests WHERE id=v_rejected_id)<>'rejected' THEN
         RAISE EXCEPTION 'Expense rejection status was not recorded.';
