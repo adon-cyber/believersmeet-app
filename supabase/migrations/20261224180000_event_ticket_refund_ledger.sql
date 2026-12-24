@@ -86,7 +86,9 @@ BEGIN
        OR to_regclass('private.event_ticket_refund_settlement_evidence') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid)') IS NOT NULL
-       OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL THEN
+       OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_request(uuid,numeric,text,uuid)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)') IS NOT NULL THEN
         RAISE EXCEPTION 'One or more refund ledger objects already exist; refusing to overwrite them.';
     END IF;
 END;
@@ -127,7 +129,7 @@ CREATE TABLE private.event_ticket_refund_requests (
         FOREIGN KEY (event_id)
         REFERENCES public.events(id) ON DELETE RESTRICT,
     CONSTRAINT event_ticket_refund_requests_source_chk
-        CHECK (request_source IN ('buyer', 'event_manager')),
+        CHECK (request_source = 'buyer'),
     CONSTRAINT event_ticket_refund_requests_amount_chk
         CHECK (
             original_amount > 0
@@ -693,6 +695,293 @@ FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence
 CREATE TRIGGER event_ticket_refund_settlement_evidence_no_truncate_trg
 BEFORE TRUNCATE ON private.event_ticket_refund_settlement_evidence
 FOR EACH STATEMENT EXECUTE FUNCTION private.event_ticket_refund_prevent_evidence_truncate();
+
+-- Buyer request entry point. All church/event/transaction/buyer/price values
+-- are derived from the locked order and original transaction; none are accepted
+-- from the browser. Event-manager initiation is deliberately not exposed.
+CREATE FUNCTION public.event_ticket_refund_request(
+    p_order_id UUID,
+    p_requested_amount NUMERIC,
+    p_reason TEXT,
+    p_idempotency_key UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
+    v_order_snapshot RECORD;
+    v_order RECORD;
+    v_transaction RECORD;
+    v_existing RECORD;
+    v_request_id UUID;
+    v_reason TEXT := pg_catalog.btrim(COALESCE(p_reason, ''));
+BEGIN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to request a ticket refund.' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_order_id IS NULL OR p_idempotency_key IS NULL
+       OR p_requested_amount IS NULL
+       OR p_requested_amount <= 0
+       OR p_requested_amount::TEXT IN ('NaN','Infinity','-Infinity')
+       OR pg_catalog.length(v_reason) NOT BETWEEN 10 AND 1000 THEN
+        RAISE EXCEPTION 'A ticket order, valid refund amount, reason and idempotency key are required.' USING ERRCODE = '22023';
+    END IF;
+
+    -- A previously committed identical request is returned before re-checking
+    -- the ticket's current state, so retries remain idempotent after later
+    -- lifecycle progress. A reused key with a different payload is rejected.
+    SELECT r.id, r.order_id, r.buyer_user_id, r.requested_amount,
+           r.reason, r.request_status
+      INTO v_existing
+      FROM private.event_ticket_refund_requests r
+     WHERE r.request_idempotency_key = p_idempotency_key;
+
+    IF FOUND THEN
+        IF v_existing.order_id IS DISTINCT FROM p_order_id
+           OR v_existing.buyer_user_id IS DISTINCT FROM v_actor
+           OR v_existing.requested_amount IS DISTINCT FROM p_requested_amount
+           OR v_existing.reason IS DISTINCT FROM v_reason THEN
+            RAISE EXCEPTION 'This refund idempotency key has already been used with a different request.' USING ERRCODE = '23505';
+        END IF;
+
+        RETURN pg_catalog.jsonb_build_object(
+            'refund_request_id', v_existing.id,
+            'status', v_existing.request_status,
+            'idempotent_replay', TRUE
+        );
+    END IF;
+
+    -- First read is only to discover the immutable transaction lock key.
+    -- Ownership is part of the predicate to avoid disclosing another buyer's
+    -- order. All security-relevant values are re-read after locks are taken.
+    SELECT o.church_id, o.event_id, o.buyer_user_id, o.merchant_reference,
+           o.transaction_id, o.amount, o.currency_code,
+           o.currency_minor_unit_exponent, o.payment_status, o.ticket_status
+      INTO v_order_snapshot
+      FROM public.event_ticket_orders o
+     WHERE o.id = p_order_id
+       AND o.buyer_user_id = v_actor;
+
+    IF NOT FOUND OR v_order_snapshot.transaction_id IS NULL THEN
+        RAISE EXCEPTION 'A paid ticket order owned by this account was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
+    -- Serialize all refund request/claim decisions for the original payment.
+    PERFORM 1
+      FROM public.transactions t
+     WHERE t.church_id = v_order_snapshot.church_id
+       AND t.id = v_order_snapshot.transaction_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The original ticket payment was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
+    -- Follow the established lock order: transaction first, then order.
+    SELECT o.church_id, o.event_id, o.buyer_user_id, o.merchant_reference,
+           o.transaction_id, o.amount, o.currency_code,
+           o.currency_minor_unit_exponent, o.payment_status, o.ticket_status
+      INTO v_order
+      FROM public.event_ticket_orders o
+     WHERE o.church_id = v_order_snapshot.church_id
+       AND o.id = p_order_id
+       AND o.buyer_user_id = v_actor
+     FOR UPDATE;
+
+    IF NOT FOUND
+       OR v_order.transaction_id IS DISTINCT FROM v_order_snapshot.transaction_id THEN
+        RAISE EXCEPTION 'The ticket order changed while the refund request was being created.' USING ERRCODE = '40001';
+    END IF;
+
+    SELECT t.id, t.church_id, t.user_id, t.merchant_reference,
+           t.amount, pg_catalog.upper(COALESCE(t.currency,'')) AS currency_code,
+           t.payment_type, pg_catalog.lower(COALESCE(t.payment_method,'')) AS payment_method,
+           t.status
+      INTO v_transaction
+      FROM public.transactions t
+     WHERE t.church_id = v_order.church_id
+       AND t.id = v_order.transaction_id;
+
+    IF NOT FOUND
+       OR v_order.buyer_user_id IS DISTINCT FROM v_actor
+       OR v_transaction.user_id IS DISTINCT FROM v_actor
+       OR v_transaction.merchant_reference IS DISTINCT FROM v_order.merchant_reference
+       OR v_transaction.amount IS DISTINCT FROM v_order.amount
+       OR v_transaction.currency_code IS DISTINCT FROM pg_catalog.upper(v_order.currency_code)
+       OR v_transaction.payment_type IS DISTINCT FROM 'event_ticket'
+       OR v_transaction.payment_method IS DISTINCT FROM 'pesapal'
+       OR v_transaction.status IS DISTINCT FROM 'COMPLETED'
+       OR v_order.payment_status IS DISTINCT FROM 'COMPLETED'
+       OR v_order.ticket_status IS DISTINCT FROM 'ISSUED' THEN
+        RAISE EXCEPTION 'Only the purchaser of an issued ticket backed by its matching completed Pesapal payment may request a refund.' USING ERRCODE = '23514';
+    END IF;
+
+    IF p_requested_amount > v_order.amount
+       OR p_requested_amount <> pg_catalog.round(
+            p_requested_amount, v_order.currency_minor_unit_exponent
+       ) THEN
+        RAISE EXCEPTION 'Requested refund amount must be positive, no greater than the original ticket payment, and match its saved currency precision.' USING ERRCODE = '22023';
+    END IF;
+
+    -- A provider attempt consumes Pesapal's one-refund-request-per-payment
+    -- allowance even if the response was rejected or ambiguous.
+    IF EXISTS (
+        SELECT 1
+          FROM private.event_ticket_refund_provider_attempts a
+         WHERE a.transaction_id = v_order.transaction_id
+    ) THEN
+        RAISE EXCEPTION 'A provider refund submission has already been claimed for this payment. Contact Finance for review.' USING ERRCODE = '55000';
+    END IF;
+
+    SELECT r.id, r.request_idempotency_key, r.buyer_user_id,
+           r.requested_amount, r.reason, r.request_status
+      INTO v_existing
+      FROM private.event_ticket_refund_requests r
+     WHERE r.transaction_id = v_order.transaction_id
+       AND r.request_status IN (
+           'requested','approved','provider_pending','provider_accepted','requires_review'
+       )
+     FOR UPDATE;
+
+    IF FOUND THEN
+        IF v_existing.request_idempotency_key = p_idempotency_key
+           AND v_existing.buyer_user_id = v_actor
+           AND v_existing.requested_amount = p_requested_amount
+           AND v_existing.reason = v_reason THEN
+            RETURN pg_catalog.jsonb_build_object(
+                'refund_request_id', v_existing.id,
+                'status', v_existing.request_status,
+                'idempotent_replay', TRUE
+            );
+        END IF;
+
+        RAISE EXCEPTION 'An active refund request already exists for this ticket payment.' USING ERRCODE = '23505';
+    END IF;
+
+    INSERT INTO private.event_ticket_refund_requests (
+        church_id, event_id, order_id, transaction_id,
+        buyer_user_id, requested_by_user_id, request_source,
+        request_idempotency_key, original_amount, requested_amount,
+        currency_code, currency_minor_unit_exponent, reason
+    ) VALUES (
+        v_order.church_id, v_order.event_id, p_order_id, v_order.transaction_id,
+        v_actor, v_actor, 'buyer',
+        p_idempotency_key, v_order.amount, p_requested_amount,
+        pg_catalog.upper(v_order.currency_code),
+        v_order.currency_minor_unit_exponent, v_reason
+    )
+    RETURNING id INTO v_request_id;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id', v_request_id,
+        'status', 'requested',
+        'idempotent_replay', FALSE
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_request(UUID,NUMERIC,TEXT,UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_request(UUID,NUMERIC,TEXT,UUID)
+    FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_request(UUID,NUMERIC,TEXT,UUID)
+    TO authenticated;
+
+-- Buyers see only their own request projections. Finance staff see a selected
+-- church's requests only with the exact dedicated read permission; there is no
+-- platform Super Admin, event-manager or generic accounting-read bypass.
+CREATE FUNCTION public.event_ticket_refund_list(
+    p_church_id UUID DEFAULT NULL,
+    p_limit INTEGER DEFAULT 25,
+    p_before_created_at TIMESTAMPTZ DEFAULT NULL,
+    p_before_request_id UUID DEFAULT NULL
+)
+RETURNS TABLE (
+    refund_request_id UUID,
+    church_id UUID,
+    event_id UUID,
+    order_id UUID,
+    transaction_id UUID,
+    buyer_user_id UUID,
+    original_amount NUMERIC,
+    requested_amount NUMERIC,
+    currency_code TEXT,
+    currency_minor_unit_exponent SMALLINT,
+    reason TEXT,
+    request_status TEXT,
+    created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
+BEGIN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to read ticket refund requests.' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100
+       OR ((p_before_created_at IS NULL) IS DISTINCT FROM (p_before_request_id IS NULL)) THEN
+        RAISE EXCEPTION 'Refund request page size or cursor is invalid.' USING ERRCODE = '22023';
+    END IF;
+
+    IF p_church_id IS NULL THEN
+        RETURN QUERY
+        SELECT r.id, r.church_id, r.event_id, r.order_id, r.transaction_id,
+               r.buyer_user_id, r.original_amount, r.requested_amount,
+               r.currency_code, r.currency_minor_unit_exponent, r.reason,
+               r.request_status, r.created_at, r.updated_at
+          FROM private.event_ticket_refund_requests r
+         WHERE r.buyer_user_id = v_actor
+           AND (
+               p_before_created_at IS NULL
+               OR (r.created_at, r.id) < (p_before_created_at, p_before_request_id)
+           )
+         ORDER BY r.created_at DESC, r.id DESC
+         LIMIT p_limit;
+        RETURN;
+    END IF;
+
+    IF NOT public.has_church_financial_permission(
+        p_church_id,
+        'accounting.event_ticket_refunds.read'
+    ) THEN
+        RAISE EXCEPTION 'You are not authorized to read ticket refund requests for this church.' USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT r.id, r.church_id, r.event_id, r.order_id, r.transaction_id,
+           r.buyer_user_id, r.original_amount, r.requested_amount,
+           r.currency_code, r.currency_minor_unit_exponent, r.reason,
+           r.request_status, r.created_at, r.updated_at
+      FROM private.event_ticket_refund_requests r
+     WHERE r.church_id = p_church_id
+       AND (
+           p_before_created_at IS NULL
+           OR (r.created_at, r.id) < (p_before_created_at, p_before_request_id)
+       )
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT p_limit;
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_list(UUID,INTEGER,TIMESTAMPTZ,UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_list(UUID,INTEGER,TIMESTAMPTZ,UUID)
+    FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_list(UUID,INTEGER,TIMESTAMPTZ,UUID)
+    TO authenticated;
+
+COMMENT ON FUNCTION public.event_ticket_refund_request(UUID,NUMERIC,TEXT,UUID) IS
+'Allows only the authenticated purchaser to submit a refund request for their own matching completed Pesapal event ticket. Ownership, amount and order/payment snapshots are server-derived; event-manager initiation is disabled.';
+COMMENT ON FUNCTION public.event_ticket_refund_list(UUID,INTEGER,TIMESTAMPTZ,UUID) IS
+'Buyer-scoped request reads when p_church_id is NULL; church-wide Finance reads require accounting.event_ticket_refunds.read. Direct private ledger access is never granted.';
 
 CREATE FUNCTION public.event_ticket_refund_decide(
     p_refund_request_id UUID,
