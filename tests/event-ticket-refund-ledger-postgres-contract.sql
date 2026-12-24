@@ -715,18 +715,91 @@ SELECT public.test_expect_sqlstate(
     '55000'
 );
 
--- Evidence recording and verification are separate authenticated actions.
--- The current JWT actor is used by the RPC; caller-supplied actor IDs do not exist.
+-- The browser cannot submit a digest or object path. The trusted server first
+-- downloads the stored object and creates a single-use attestation with service_role.
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 
+SELECT public.test_expect_sqlstate(
+    'authenticated user cannot create a trusted storage hash attestation',
+    $sql$SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+        '60000000-0000-4000-8000-000000000001',NULL,
+        '10000000-0000-4000-8000-000000000005',
+        'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+        pg_catalog.repeat('a',64),'application/pdf',128
+    )$sql$,
+    '42501'
+);
+
+SELECT public.test_expect_sqlstate(
+    'authenticated caller cannot record evidence without a server-issued attestation',
+    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+        '60000000-0000-4000-8000-000000000001','merchant_portal','no-server-proof',
+        '80000000-0000-4000-8000-000000000099',125.00,'USD'
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
+-- Invalid object path, digest, MIME or length cannot be attested even by the
+-- server endpoint; its inputs must describe a supported retained file.
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_expect_sqlstate(
+    'server attestation rejects a path outside the refund request namespace',
+    $sql$SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+        '60000000-0000-4000-8000-000000000001',NULL,
+        '10000000-0000-4000-8000-000000000005',
+        'other-folder/80000000-0000-4000-8000-000000000001.pdf',
+        pg_catalog.repeat('a',64),'application/pdf',128
+    )$sql$,
+    '22023'
+);
+
+SELECT public.test_expect_sqlstate(
+    'server attestation rejects an unsupported evidence MIME type',
+    $sql$SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+        '60000000-0000-4000-8000-000000000001',NULL,
+        '10000000-0000-4000-8000-000000000005',
+        'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+        pg_catalog.repeat('a',64),'image/svg+xml',128
+    )$sql$,
+    '22023'
+);
+
+SELECT public.test_expect_sqlstate(
+    'server attestation rejects an invalid SHA-256 digest',
+    $sql$SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+        '60000000-0000-4000-8000-000000000001',NULL,
+        '10000000-0000-4000-8000-000000000005',
+        'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+        'not-a-hash','application/pdf',128
+    )$sql$,
+    '22023'
+);
+
+SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+    '60000000-0000-4000-8000-000000000001',
+    NULL,
+    '10000000-0000-4000-8000-000000000005',
+    'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+    pg_catalog.repeat('a',64),
+    'application/pdf',
+    128
+) AS upload_attestation_id \gset
+
+RESET ROLE;
+
+-- The authorized recorder consumes the server-issued one-use proof. Actor
+-- identity is still derived from auth.uid(), not from the client payload.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT public.event_ticket_refund_record_settlement_evidence(
     '60000000-0000-4000-8000-000000000001',
     'merchant_portal',
     'merchant-portal-case-001',
-    NULL,
-    pg_catalog.repeat('a',64),
+    :'upload_attestation_id'::UUID,
     125.00,
     'USD'
 ) AS settlement_evidence_id \gset
@@ -739,46 +812,68 @@ SELECT public.test_assert(
       WHERE id = :'settlement_evidence_id'::UUID
         AND refund_request_id = '60000000-0000-4000-8000-000000000001'
         AND transaction_id = '40000000-0000-4000-8000-000000000001'
-        AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005')
+        AND recorded_by_user_id = '10000000-0000-4000-8000-000000000005'
+        AND storage_attestation_id = :'upload_attestation_id'::UUID
+        AND storage_object_key = 'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf'
+        AND evidence_sha256 = pg_catalog.repeat('a',64)
+        AND storage_content_type = 'application/pdf'
+        AND storage_size_bytes = 128)
     AND EXISTS (
         SELECT 1 FROM public.profiles p
          WHERE p.id = '10000000-0000-4000-8000-000000000005'
            AND p.church_id = '20000000-0000-4000-8000-000000000001'
            AND p.status = 'active' AND p.is_blocked IS FALSE
+    )
+    AND EXISTS (
+        SELECT 1 FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+         WHERE c.attestation_id = :'upload_attestation_id'::UUID
+           AND c.evidence_id = :'settlement_evidence_id'::UUID
+           AND c.consumed_by_user_id = '10000000-0000-4000-8000-000000000005'
     ),
-    'authorized active same-church recorder is derived from authenticated identity'
+    'authorized recorder consumes a one-use server hash attestation for exact retained object metadata'
 );
 
--- A requester with the permission key still cannot record their own evidence.
+-- A requester or approver cannot use even a validly shaped attestation.
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
 SELECT public.test_expect_sqlstate(
-    'refund requester cannot record settlement evidence even when key is mapped',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+    'refund requester cannot record settlement evidence even with an attestation ID',
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_record_settlement_evidence(%L::UUID,%L,%L,%L::UUID,125.00,%L)',
         '60000000-0000-4000-8000-000000000001','merchant_portal','requester-recorder',
-        NULL,pg_catalog.repeat('b',64),125.00,'USD'
-    )$sql$,
+        :'upload_attestation_id','USD'
+    ),
     '42501'
 );
 
--- The independent approver is also prohibited from recording evidence.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
 SELECT public.test_expect_sqlstate(
-    'original approver cannot record settlement evidence even when key is mapped',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
+    'original approver cannot record settlement evidence even with an attestation ID',
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_record_settlement_evidence(%L::UUID,%L,%L,%L::UUID,125.00,%L)',
         '60000000-0000-4000-8000-000000000001','merchant_portal','approver-recorder',
-        NULL,pg_catalog.repeat('c',64),125.00,'USD'
-    )$sql$,
+        :'upload_attestation_id','USD'
+    ),
     '42501'
 );
 
--- Restore a valid evidence recorder for amount/currency/hash and membership tests.
+-- The authorized recorder cannot reuse an already consumed attestation.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT public.test_expect_sqlstate(
+    'recording attestation can be consumed only once',
+    pg_catalog.format(
+        'SELECT public.event_ticket_refund_record_settlement_evidence(%L::UUID,%L,%L,%L::UUID,125.00,%L)',
+        '60000000-0000-4000-8000-000000000001','merchant_portal','replay-attestation',
+        :'upload_attestation_id','USD'
+    ),
+    '42501'
+);
+
 SELECT public.test_expect_sqlstate(
     'settlement amount must exactly match approved request',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','wrong-amount',
-        NULL,pg_catalog.repeat('d',64),124.00,'USD'
+        '80000000-0000-4000-8000-000000000099',124.00,'USD'
     )$sql$,
     '23514'
 );
@@ -787,18 +882,9 @@ SELECT public.test_expect_sqlstate(
     'settlement currency must exactly match approved request',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','wrong-currency',
-        NULL,pg_catalog.repeat('e',64),125.00,'UGX'
+        '80000000-0000-4000-8000-000000000099',125.00,'UGX'
     )$sql$,
     '23514'
-);
-
-SELECT public.test_expect_sqlstate(
-    'settlement evidence requires a valid lowercase SHA-256 digest',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
-        '60000000-0000-4000-8000-000000000001','merchant_portal','invalid-hash',
-        NULL,'not-a-sha256',125.00,'USD'
-    )$sql$,
-    '22023'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
@@ -806,7 +892,7 @@ SELECT public.test_expect_sqlstate(
     'active same-church user without evidence permission cannot record evidence',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','no-record-permission',
-        NULL,pg_catalog.repeat('9',64),125.00,'USD'
+        '80000000-0000-4000-8000-000000000099',125.00,'USD'
     )$sql$,
     '42501'
 );
@@ -816,7 +902,7 @@ SELECT public.test_expect_sqlstate(
     'inactive profile with a mapped evidence permission is rejected',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','inactive-recorder',
-        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+        '80000000-0000-4000-8000-000000000099',125.00,'USD'
     )$sql$,
     '42501'
 );
@@ -826,7 +912,7 @@ SELECT public.test_expect_sqlstate(
     'blocked profile with a mapped evidence permission is rejected',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','blocked-recorder',
-        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+        '80000000-0000-4000-8000-000000000099',125.00,'USD'
     )$sql$,
     '42501'
 );
@@ -836,7 +922,7 @@ SELECT public.test_expect_sqlstate(
     'active user from another church cannot record settlement evidence',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
         '60000000-0000-4000-8000-000000000001','merchant_portal','cross-church-recorder',
-        NULL,pg_catalog.repeat('f',64),125.00,'USD'
+        '80000000-0000-4000-8000-000000000099',125.00,'USD'
     )$sql$,
     '42501'
 );
@@ -860,22 +946,40 @@ SELECT public.test_assert(
     'recording evidence alone does not verify or finalize refund or mutate original payment/ticket'
 );
 
+-- A second actor may retrieve only the minimal private storage metadata after
+-- the evidence.verify permission check, then the server re-downloads and hashes it.
 SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
-SELECT public.test_expect_sqlstate(
-    'duplicate settlement evidence cannot be recorded for one refund request',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
-        '60000000-0000-4000-8000-000000000001','merchant_portal','duplicate-evidence',
-        NULL,pg_catalog.repeat('4',64),125.00,'USD'
-    )$sql$,
-    '23505'
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
+SELECT public.test_assert(
+    public.event_ticket_refund_get_settlement_evidence_storage_metadata(
+        :'settlement_evidence_id'::UUID
+    )->>'storage_object_key' =
+    'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+    'independent verifier gets scoped private object metadata only after permission validation'
 );
 
--- The verifier must be a second, active same-church actor with the dedicated key.
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
+RESET ROLE;
+
+-- The independent verifier obtains a second, server-created hash attestation
+-- after re-downloading the actual stored object and matching the saved digest.
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+    '60000000-0000-4000-8000-000000000001',
+    :'settlement_evidence_id'::UUID,
+    '10000000-0000-4000-8000-000000000006',
+    'refunds/60000000-0000-4000-8000-000000000001/80000000-0000-4000-8000-000000000001.pdf',
+    pg_catalog.repeat('a',64),
+    'application/pdf',
+    128
+) AS verify_attestation_id \gset
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
 SELECT public.event_ticket_refund_verify_settlement_evidence(
     :'settlement_evidence_id'::UUID,
-    'Independent review of the retained merchant settlement evidence.'
+    'Independent review after re-downloading and hashing the retained file.',
+    :'verify_attestation_id'::UUID
 ) AS settlement_verification_id \gset
 
 RESET ROLE;
@@ -885,14 +989,15 @@ SELECT public.test_assert(
        FROM private.event_ticket_refund_settlement_verifications
       WHERE id = :'settlement_verification_id'::UUID
         AND settlement_evidence_id = :'settlement_evidence_id'::UUID
-        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006')
+        AND verified_by_user_id = '10000000-0000-4000-8000-000000000006'
+        AND storage_attestation_id = :'verify_attestation_id'::UUID)
     AND EXISTS (
-        SELECT 1 FROM public.profiles p
-         WHERE p.id = '10000000-0000-4000-8000-000000000006'
-           AND p.church_id = '20000000-0000-4000-8000-000000000001'
-           AND p.status = 'active' AND p.is_blocked IS FALSE
+        SELECT 1 FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions c
+         WHERE c.attestation_id = :'verify_attestation_id'::UUID
+           AND c.verification_id = :'settlement_verification_id'::UUID
+           AND c.consumed_by_user_id = '10000000-0000-4000-8000-000000000006'
     ),
-    'second active same-church actor independently verifies the evidence'
+    'second active same-church actor independently verifies using a fresh server hash attestation'
 );
 
 SET LOCAL ROLE authenticated;
@@ -900,18 +1005,18 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'requester cannot verify settlement evidence even when verification key is mapped',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Requester self-verification attempt.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Requester self-verification attempt.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
 SELECT public.test_expect_sqlstate(
-    'original approver cannot verify settlement evidence even when key is mapped',
+    'original approver cannot verify settlement evidence even when verification key is mapped',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Approver also attempting verification.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Approver also attempting verification.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
@@ -920,8 +1025,8 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'evidence recorder cannot verify their own evidence even when key is mapped',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Recorder attempting to verify the same evidence.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Recorder attempting to verify the same evidence.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
@@ -930,8 +1035,8 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'active same-church user without verification permission cannot verify evidence',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','No verification permission assigned.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','No verification permission assigned.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
@@ -940,8 +1045,8 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'inactive profile with a mapped verification permission is rejected',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Inactive profile verification attempt.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Inactive profile verification attempt.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
@@ -950,8 +1055,8 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'blocked profile with a mapped verification permission is rejected',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Blocked profile verification attempt.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Blocked profile verification attempt.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
@@ -960,20 +1065,20 @@ SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-00
 SELECT public.test_expect_sqlstate(
     'active user from another church cannot verify settlement evidence',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Cross-church verification attempt.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Cross-church verification attempt.','80000000-0000-4000-8000-000000000098'
     ),
     '42501'
 );
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
 SELECT public.test_expect_sqlstate(
-    'settlement evidence can be independently verified only once',
+    'a consumed verification attestation cannot be reused',
     pg_catalog.format(
-        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L)',
-        :'settlement_evidence_id','Duplicate verification attempt for same evidence.'
+        'SELECT public.event_ticket_refund_verify_settlement_evidence(%L::UUID,%L,%L::UUID)',
+        :'settlement_evidence_id','Duplicate hash attestation attempt.', :'verify_attestation_id'
     ),
-    '23505'
+    '42501'
 );
 RESET ROLE;
 
@@ -1004,6 +1109,24 @@ SELECT public.test_expect_sqlstate(
     pg_catalog.format(
         'UPDATE private.event_ticket_refund_settlement_verifications SET verification_reason = %L WHERE id = %L::UUID',
         'edited', :'settlement_verification_id'
+    ),
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'settlement evidence attestation is append-only',
+    pg_catalog.format(
+        'UPDATE private.event_ticket_refund_settlement_evidence_attestations SET evidence_sha256 = %L WHERE id = %L::UUID',
+        pg_catalog.repeat('b',64), :'upload_attestation_id'
+    ),
+    '55000'
+);
+
+SELECT public.test_expect_sqlstate(
+    'attestation consumption is append-only',
+    pg_catalog.format(
+        'DELETE FROM private.event_ticket_refund_settlement_evidence_attestation_consumptions WHERE attestation_id = %L::UUID',
+        :'upload_attestation_id'
     ),
     '55000'
 );
@@ -1047,18 +1170,23 @@ SELECT public.event_ticket_refund_decide(
     '60000000-0000-4000-8000-000000000006','approved','Approved, awaiting provider submission.'
 );
 
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+RESET ROLE;
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT public.test_expect_sqlstate(
-    'approved but not provider-accepted request cannot accept settlement evidence',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
-        '60000000-0000-4000-8000-000000000006','merchant_portal','premature-evidence',
-        NULL,pg_catalog.repeat('5',64),60000,'UGX'
+    'server cannot attest a refund file before provider acceptance',
+    $sql$SELECT public.event_ticket_refund_attest_settlement_evidence_file(
+        '60000000-0000-4000-8000-000000000006',NULL,
+        '10000000-0000-4000-8000-000000000005',
+        'refunds/60000000-0000-4000-8000-000000000006/80000000-0000-4000-8000-000000000006.pdf',
+        pg_catalog.repeat('a',64),'application/pdf',128
     )$sql$,
-    '23514'
+    '42501'
 );
 RESET ROLE;
 
--- A provider rejection ends the first internal request, but still consumes the
+-- A provider rejection ends the first internal request-- A provider rejection ends the first internal request, but still consumes the
 -- single provider submission allowance for that transaction. A later internal
 -- request cannot cause another Pesapal call for the same payment.
 INSERT INTO private.event_ticket_refund_requests(
