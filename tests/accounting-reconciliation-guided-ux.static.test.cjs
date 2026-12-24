@@ -46,7 +46,7 @@ test('CSV help and downloadable template use the exact accepted headers', () => 
         assert.ok(templateHeaderBlock.includes("'" + header + "'"), 'missing template column: ' + header);
     }
     assert.match(reconciliation, /'2026-12-01', 'credit', 'Example deposit'/);
-    assert.match(reconciliation, /blob: 'text\/csv;charset=utf-8'/);
+    assert.match(reconciliation, /type: 'text\\/csv;charset=utf-8'/);
     assert.match(reconciliation, /URL\.revokeObjectURL\(url\)/);
     assert.match(reconciliation, /button\.id === 'rc-download-csv-template'/);
     assert.match(reconciliation, /downloadCsvTemplate\(\)/);
