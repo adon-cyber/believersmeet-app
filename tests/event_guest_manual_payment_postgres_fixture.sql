@@ -189,27 +189,6 @@ CREATE OR REPLACE FUNCTION public.accounting_event_ticket_checkout_is_ready(
 ) RETURNS boolean LANGUAGE sql STABLE SET search_path=''
 AS $function$ SELECT TRUE $function$;
 
-CREATE TABLE public.accounting_source_events (
-    id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
-    church_id uuid NOT NULL REFERENCES public.churches(id),
-    source_type text NOT NULL DEFAULT 'pesapal_transaction',
-    source_transaction_id uuid NOT NULL,
-    event_type text NOT NULL,
-    source_event_at timestamptz,
-    status text NOT NULL,
-    source_reference text NOT NULL,
-    source_amount numeric(20,4) NOT NULL,
-    source_currency text NOT NULL,
-    functional_currency text,
-    exchange_rate numeric(20,10),
-    functional_amount numeric(20,4),
-    source_currency_minor_unit_exponent smallint NOT NULL DEFAULT 0,
-    error_message text,
-    created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
-    processed_at timestamptz,
-    CONSTRAINT accounting_source_events_type_chk CHECK (source_type='pesapal_transaction'),
-    UNIQUE(church_id,source_type,source_transaction_id,event_type)
-);
 
 
 -- Narrow authorization stubs for the disposable contract database only.
