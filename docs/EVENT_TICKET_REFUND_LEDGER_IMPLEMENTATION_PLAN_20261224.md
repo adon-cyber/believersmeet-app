@@ -189,7 +189,7 @@ Confirmed from source:
 
 Reviewed the financial-role foundation migration `20261120110000_church_financial_roles_permissions.sql`.
 
-- The permission catalogue constraint requires keys to use the `accounting.*` namespace. The refund permission names in this plan therefore must remain under that namespace if they use the existing helper.
+- The permission catalogue constraint requires keys to use the `accounting.*` namespace. The request/list implementation uses the existing helper with `accounting.event_ticket_refunds.read` and the approval RPC uses `accounting.event_ticket_refunds.approve`.
 - Use the already-audited `public.has_church_financial_permission(church_id, permission_key)` and companion assertion function rather than a new role-name or profile-role check.
 - Do not seed new role mappings until the product/control owner approves the exact role matrix. In particular, do not infer refund authority from expense, bill, budget, journal or reconciliation approval.
 
@@ -207,7 +207,7 @@ Before extending the ledger or creating ticket/accounting finalization, inspect 
 - current Staging/Preview role helper signatures and grants on the exact intended integration line;
 - the full PR #118 confirmation migration tests, especially concurrent duplicate capture and mismatch behavior.
 
-The first disposable PostgreSQL 17 schema contract has been authored. Continue validating it and complete the remaining accounting/attendee source review before adding settlement finalization. No Staging migration is authorized by this source audit.
+The first disposable PostgreSQL 17 schema contract has been authored and passed once for the ledger foundation. Continue validating the expanded buyer-request/read-access contract and complete the remaining accounting/attendee source review before adding settlement finalization. No Staging migration is authorized by this source audit.
 
 
 ## 12. Tranche 1 — source implementation added to PR #120
@@ -250,3 +250,30 @@ The source audit of `20261129200000_event_ticket_attendee_registration_integrati
 The PostgreSQL 17 CI workflow is running against an ephemeral GitHub Actions Postgres service. Earlier iterations exposed and corrected test-harness and SQL projection issues; do not treat those earlier failed attempts as passing validation. Record a passing result only against the final commit SHA after the complete contract finishes successfully.
 
 This PR remains Draft. No Staging write/migration, Production action, live provider call, Vercel deployment, alias change or merge has occurred.
+
+
+## 13. Tranche 2 — purchaser request creation and Finance read boundary
+
+**Added to the same Draft PR #120 branch.** The migration now exposes two narrowly scoped authenticated RPCs:
+
+- `public.event_ticket_refund_request(uuid,numeric,text,uuid)`: the authenticated purchaser may request a refund only for their own matching completed Pesapal ticket whose ticket state is still `ISSUED`. The browser submits only the order ID, requested amount, reason and idempotency key. Church, event, buyer, original transaction, original amount, original currency and saved minor-unit exponent are derived from the locked order/payment rows.
+- `public.event_ticket_refund_list(uuid,integer,timestamptz,uuid)`: with a null church ID, a buyer sees only their own refund requests. With a church ID, the caller must hold the exact church-scoped `accounting.event_ticket_refunds.read` permission. The function uses bounded keyset pagination and returns only the request projection, not provider secrets or settlement object keys.
+
+The purchaser creation path uses the transaction-before-order lock order, checks exact user/order/payment/merchant-reference/amount/currency relationships, enforces order-time currency precision, limits the requested amount to the original payment, and uses both request-key idempotency and the one-active-request-per-payment constraint. If a provider attempt has already been claimed, a new request is refused because Pesapal permits only one refund submission per payment.
+
+**Event-manager initiation remains disabled.** The private request-source constraint now permits `buyer` only, and the request RPC exposes no event-manager source parameter. No manager, Church Admin, Super Admin or Finance role can create a request on behalf of a purchaser in this tranche.
+
+**No role-to-permission mapping is seeded.** The new read permission is defined as a gate only; it does not silently grant access to Finance Administrator, Treasurer, Accountant, Financial Approver, Financial Viewer or Budget Manager. Existing read/approval/report permissions do not imply refund read. A later role-matrix decision must explicitly approve the roles and scope that receive this permission.
+
+The expanded disposable PostgreSQL contract covers:
+- own-order purchaser request success and stable idempotent replay;
+- changed-payload reuse of an idempotency key and duplicate active request denial;
+- another buyer's order, pending/unissued payment and invalid currency precision denial;
+- own-request reads without Finance permission;
+- approval/report permission not substituting for refund-read permission;
+- inactive profile denial despite a mapped test permission;
+- successful church-scoped Finance read only for an active approved-church profile with the dedicated key;
+- cross-church Finance read denial, bounded pagination and direct private-table denial;
+- no event-manager request source and RPC grants limited to authenticated callers.
+
+The CI fixture models the central Finance helper's relevant eligibility checks (active/unblocked profile, approved church, exact church and exact permission key). It remains a minimal contract fixture, not a substitute for full-schema Staging integration tests.
