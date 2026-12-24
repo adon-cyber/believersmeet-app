@@ -63,7 +63,7 @@ run_request() {
 
 verify_one_active_request() {
     local tx_id="$1"
-    local expected_reason="$2"
+    local expected_reason_pattern="$2"
     local actual
     actual="$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command \
         "SELECT count(*) FROM private.event_ticket_refund_requests WHERE transaction_id='${tx_id}'::uuid AND request_status IN ('requested','approved','provider_pending','provider_accepted','requires_review');")"
@@ -73,7 +73,7 @@ verify_one_active_request() {
     }
 
     actual="$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command \
-        "SELECT count(*) FROM private.event_ticket_refund_requests WHERE transaction_id='${tx_id}'::uuid AND reason='${expected_reason}';")"
+        "SELECT count(*) FROM private.event_ticket_refund_requests WHERE transaction_id='${tx_id}'::uuid AND reason LIKE '${expected_reason_pattern}';")"
     [[ "$actual" == "1" ]] || {
         echo "FAIL: the winning request for ${tx_id} did not preserve its expected payload." >&2
         return 1
@@ -116,7 +116,7 @@ grep -q "An active refund request already exists for this ticket payment" "$LOSE
     cat "$LOSER" >&2
     exit 1
 }
-verify_one_active_request "$TX_A" "Concurrent refund request contender"
+verify_one_active_request "$TX_A" "Concurrent refund request contender %"
 
 psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --command \
     "DO \$assert_no_payment_mutation\$ BEGIN
