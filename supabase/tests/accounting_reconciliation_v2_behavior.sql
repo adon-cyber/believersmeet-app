@@ -1514,6 +1514,23 @@ BEGIN
 END;
 $fiscal_year_submit_journal$;
 
+DO $fiscal_year_preparer_cannot_approve_own_journal$
+DECLARE
+    v_journal_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT journal_id INTO v_journal_id
+      FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
+    BEGIN
+        PERFORM public.accounting_approve_journal(v_journal_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparer with an additional Financial Approver role unexpectedly approved their own closing journal';
+    END IF;
+END;
+$fiscal_year_preparer_cannot_approve_own_journal$;
+
 -- A separate Financial Approver approves; approval does not grant year-close authority.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
@@ -1537,19 +1554,28 @@ $fiscal_year_approve_journal$;
 DO $fiscal_year_viewer_cannot_finalize$
 DECLARE
     v_run_id uuid;
-    v_denied boolean:=false;
+    v_journal_id uuid;
+    v_finalize_denied boolean:=false;
+    v_post_denied boolean:=false;
 BEGIN
-    SELECT close_run_id INTO v_run_id
+    SELECT close_run_id,journal_id INTO v_run_id,v_journal_id
       FROM pg_temp.bm_reconciliation_v2_fiscal_year_state;
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
     PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
     BEGIN
+        PERFORM public.accounting_post_journal(v_journal_id);
+    EXCEPTION WHEN insufficient_privilege THEN v_post_denied:=true;
+    END;
+    BEGIN
         PERFORM public.accounting_finalize_fiscal_year_close(
             v_run_id,'Viewer cannot finalize a fiscal-year close'
         );
-    EXCEPTION WHEN insufficient_privilege THEN v_denied:=true;
+    EXCEPTION WHEN insufficient_privilege THEN v_finalize_denied:=true;
     END;
-    IF NOT v_denied THEN
+    IF NOT v_post_denied THEN
+        RAISE EXCEPTION 'Financial Viewer unexpectedly posted the approved closing journal';
+    END IF;
+    IF NOT v_finalize_denied THEN
         RAISE EXCEPTION 'Financial Viewer unexpectedly finalized a fiscal-year close';
     END IF;
 END;
