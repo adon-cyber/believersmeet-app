@@ -35,7 +35,7 @@ test('settlement evidence keeps requester, approver, recorder and verifier ident
 });
 
 test('PostgreSQL contract exercises evidence integrity and proves evidence insertion is not finalization', () => {
-    assert.match(runtime, /settlement evidence records two distinct active church users/);
+    assert.match(runtime, /settlement evidence happy-path fixture uses two distinct active same-church actors/);
     assert.match(runtime, /settlement evidence transaction must match the approved request/);
     assert.match(runtime, /settlement evidence currency must match the approved request currency/);
     assert.match(runtime, /refund requester cannot record settlement evidence/);
