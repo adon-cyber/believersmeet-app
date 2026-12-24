@@ -2309,15 +2309,15 @@ INSERT INTO pg_temp.bm_accounting_expense_test_state(journal_count_before)
 SELECT pg_catalog.count(*) FROM public.accounting_journals
 WHERE church_id='30000000-0000-4000-8000-000000000201';
 
--- Role matrix: keep each identity in its own SQL statement. The shared
--- permission helper is STABLE and auth.uid() is constant within one statement;
--- changing JWT GUCs several times inside one DO block can reuse the first identity.
+-- Role matrix: install JWT claims before each DO statement. The shared
+-- permission helper and auth.uid() are STABLE within a SQL statement, so
+-- changing request claims inside the DO block itself is too late for evaluation.
 SET LOCAL ROLE authenticated;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
 DO $expense_accountant_permissions$
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000107',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000107","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create')
        OR NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve') THEN
@@ -2326,10 +2326,10 @@ BEGIN
 END;
 $expense_accountant_permissions$;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
 DO $expense_approver_permissions$
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.approve')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create') THEN
         RAISE EXCEPTION 'Financial Approver must approve but not prepare Expense Requests.';
@@ -2337,10 +2337,10 @@ BEGIN
 END;
 $expense_approver_permissions$;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 DO $expense_budget_manager_permissions$
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.create')
        OR public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.submit')
@@ -2350,10 +2350,10 @@ BEGIN
 END;
 $expense_budget_manager_permissions$;
 
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
 DO $expense_viewer_permissions$
 BEGIN
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
-    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
     IF NOT public.has_church_financial_permission('30000000-0000-4000-8000-000000000201'::uuid,'accounting.expenses.read') THEN
         RAISE EXCEPTION 'Financial Viewer is missing effective accounting.expenses.read permission.';
     END IF;
