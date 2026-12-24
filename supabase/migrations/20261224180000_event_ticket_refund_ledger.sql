@@ -873,7 +873,7 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 BEGIN
-    RAISE EXCEPTION 'Event-ticket refund decision, provider-event and settlement evidence are append-only.' USING ERRCODE = '55000';
+    RAISE EXCEPTION 'Event-ticket refund decisions, provider events, settlement evidence and trusted file attestations are append-only.' USING ERRCODE = '55000';
 END;
 $function$;
 
@@ -2209,7 +2209,9 @@ BEGIN
         'event_ticket_refund_provider_attempts',
         'event_ticket_refund_provider_events',
         'event_ticket_refund_settlement_evidence',
-        'event_ticket_refund_settlement_verifications'
+        'event_ticket_refund_settlement_verifications',
+        'event_ticket_refund_settlement_evidence_attestations',
+        'event_ticket_refund_settlement_evidence_attestation_consumptions'
     ] LOOP
         IF (SELECT c.relrowsecurity FROM pg_catalog.pg_class c
              WHERE c.oid = pg_catalog.to_regclass('private.' || v_table)) IS NOT TRUE
@@ -2237,12 +2239,18 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
-       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_attest_settlement_evidence_file(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_attest_settlement_evidence_file(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_attest_settlement_evidence_file(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_get_settlement_evidence_storage_metadata(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
