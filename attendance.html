@@ -114,6 +114,17 @@
                 <button id="attendance-refresh-button" class="bm-attendance-secondary" type="button"><i class="fas fa-rotate" aria-hidden="true"></i> Refresh</button>
             </div>
 
+            <section id="attendance-offline-opt-in" class="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 sm:p-5" aria-labelledby="attendance-offline-opt-in-heading">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Optional · experimental</p>
+                        <h3 id="attendance-offline-opt-in-heading" class="mt-1 text-base font-extrabold text-slate-900">Need to take attendance without internet?</h3>
+                        <p class="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Enable the offline queue on this page before you lose connection. It can hold first-time manual member marks on this browser and sync them when you return online. A mark is not official until the server confirms it.</p>
+                    </div>
+                    <button id="attendance-offline-enable-button" type="button" class="shrink-0 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Enable offline mode</button>
+                </div>
+                <p class="mt-2 text-[10px] leading-5 text-slate-500">It does not cover corrections, QR/self check-in, visitor totals, session changes or financial actions. This page must remain open and visible for sync; background sync is not enabled.</p>
+            </section>
             <section id="attendance-offline-queue-panel" class="hidden border-t border-slate-100 bg-slate-50 p-5 sm:p-6" aria-labelledby="attendance-offline-queue-heading">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -356,7 +367,7 @@
 
     <script src="js/notifications.js"></script>
     <script src="js/offline-attendance-queue.js?v=20261217-p5-3-v1"></script>
-    <script src="js/attendance.js?v=20261218-session-dropdown-v1"></script>
+    <script src="js/attendance.js?v=20261224-offline-opt-in-v1"></script>
     <script src="js/p1-reporting.js?v=20261217-p1-reporting-v1"></script>
     <script src="js/pwa-register.js" defer></script>
 </body>
