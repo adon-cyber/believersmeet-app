@@ -715,6 +715,36 @@ SELECT public.test_expect_sqlstate(
     '55000'
 );
 
+-- The read-only permission preflight runs before the API reads or uploads
+-- file bytes. The recording RPC still repeats these checks in its transaction.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
+SELECT public.test_assert(
+    public.event_ticket_refund_assert_settlement_evidence_record_permission(
+        '60000000-0000-4000-8000-000000000001'
+    ) IS TRUE,
+    'active authorized same-church evidence recorder passes upload preflight'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
+SELECT public.test_expect_sqlstate(
+    'active same-church user without evidence permission is rejected before file upload',
+    $sql$SELECT public.event_ticket_refund_assert_settlement_evidence_record_permission(
+        '60000000-0000-4000-8000-000000000001'
+    )$sql$,
+    '42501'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
+SELECT public.test_expect_sqlstate(
+    'refund requester is rejected before evidence file upload',
+    $sql$SELECT public.event_ticket_refund_assert_settlement_evidence_record_permission(
+        '60000000-0000-4000-8000-000000000001'
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
 -- The browser cannot submit a digest or object path. The trusted server first
 -- downloads the stored object and creates a single-use attestation with service_role.
 SET LOCAL ROLE authenticated;
