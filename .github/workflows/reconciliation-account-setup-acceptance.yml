@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
 
           baseline_version="20261105180000"
-          accounting_cutoff_version="20261211142153"
+          accounting_cutoff_version="20261211142154"
           baseline_file="supabase/migrations/${baseline_version}_foundation_v4.sql"
           replay_root="$RUNNER_TEMP/believersmeet-supabase-v4-replay"
           replay_migrations="$replay_root/supabase/migrations"
