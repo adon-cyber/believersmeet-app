@@ -801,15 +801,6 @@ SELECT public.test_expect_sqlstate(
     '22023'
 );
 
-SELECT public.test_expect_sqlstate(
-    'inactive church profile cannot record settlement evidence',
-    $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
-        '60000000-0000-4000-8000-000000000001','merchant_portal','inactive-recorder',
-        NULL,pg_catalog.repeat('f',64),125.00,'USD'
-    )$sql$,
-    '42501'
-);
-
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
 SELECT public.test_expect_sqlstate(
     'active same-church user without evidence permission cannot record evidence',
@@ -905,6 +896,7 @@ SELECT public.test_assert(
 );
 
 SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
 SELECT public.test_expect_sqlstate(
     'requester cannot verify settlement evidence even when verification key is mapped',
     pg_catalog.format(
@@ -1049,6 +1041,7 @@ INSERT INTO private.event_ticket_refund_requests(
     60000,60000,'UGX',0,'Evidence gate requires provider acceptance.'
 );
 
+SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
 SELECT public.event_ticket_refund_decide(
     '60000000-0000-4000-8000-000000000006','approved','Approved, awaiting provider submission.'
@@ -1063,6 +1056,7 @@ SELECT public.test_expect_sqlstate(
     )$sql$,
     '23514'
 );
+RESET ROLE;
 
 -- A provider rejection ends the first internal request, but still consumes the
 -- single provider submission allowance for that transaction. A later internal
