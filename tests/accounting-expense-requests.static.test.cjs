@@ -82,6 +82,7 @@ test('creator and submitter are blocked from approving, returning or rejecting t
 test('native amount precision and functional currency are derived from approved currency/rate sources', () => {
   assert.match(migration, /accounting_currency_minor_unit\(v_currency\)/);
   assert.match(migration, /accounting_currency_minor_unit\(v_functional_currency\)/);
+  assert.match(migration, /v_account_currency IS DISTINCT FROM v_functional_currency/);
   assert.match(migration, /accounting_select_approved_exchange_rate\(/);
   assert.match(migration, /p_expense_date,'spot'/);
   assert.match(migration, /round\(p_amount\*v_rate,v_functional_minor\)/);
