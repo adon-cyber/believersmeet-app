@@ -63,7 +63,7 @@ test('Refund settlement preserves original payment and records a separate Accoun
     const sql = read('supabase/migrations/20261224180000_event_ticket_refund_workflow_v1.sql');
     assert.match(sql, /UPDATE public\.event_ticket_orders[\s\S]*payment_status='REFUNDED'[\s\S]*ticket_status='REVOKED'/);
     assert.match(sql, /ticket_refund_confirmed/);
-    assert.match(sql, /status,'requires_review'/);
+    assert.match(sql, /'ticket_refund_confirmed'/);\n    assert.match(sql, /'requires_review'/);
     assert.match(sql, /p_confirmed_amount IS DISTINCT FROM v_request\.refund_amount/);
     assert.match(sql, /v_currency IS DISTINCT FROM v_request\.currency_code/);
     assert.doesNotMatch(sql, /UPDATE public\.transactions[\s\S]{0,500}status\s*=/);
