@@ -46,12 +46,12 @@ $test$;
 -- member orders only for active, unblocked members of the receiving church.
 DO $venue_order_scope$
 DECLARE
-    v_church uuid := '20000000-0000-4000-8000-000000000001';
-    v_other_church uuid := '20000000-0000-4000-8000-000000000002';
-    v_event uuid := '20000000-0000-4000-8000-000000000003';
-    v_manager uuid := '20000000-0000-4000-8000-000000000004';
-    v_member uuid := '20000000-0000-4000-8000-000000000005';
-    v_foreign_member uuid := '20000000-0000-4000-8000-000000000006';
+    v_church uuid := '30000000-0000-4000-8000-000000000001';
+    v_other_church uuid := '30000000-0000-4000-8000-000000000002';
+    v_event uuid := '30000000-0000-4000-8000-000000000003';
+    v_manager uuid := '30000000-0000-4000-8000-000000000004';
+    v_member uuid := '30000000-0000-4000-8000-000000000005';
+    v_foreign_member uuid := '30000000-0000-4000-8000-000000000006';
     v_member_result jsonb;
     v_guest_result jsonb;
     v_cross_church_denied boolean := FALSE;
