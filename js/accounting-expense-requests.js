@@ -103,10 +103,21 @@
 
     function formatMoney(value, currency) {
         if (!Number.isFinite(Number(value))) return '—';
+        const code = String(currency || '').trim().toUpperCase();
         if (state.currencyMeta) {
-            try { return state.currencyMeta.format(Number(value), currency); } catch (_) { /* use fallback */ }
+            try { return state.currencyMeta.format(Number(value), code); } catch (_) { /* use ISO-aware fallback */ }
         }
-        return Number(value).toLocaleString(undefined, { maximumFractionDigits: 4 }) + ' ' + currency;
+        // Review-only roles may not have accounting.currencies.read. The
+        // browser's Intl currency defaults still apply ISO minor-unit digits.
+        if (/^[A-Z]{3}$/.test(code)) {
+            try {
+                return new Intl.NumberFormat(undefined, {
+                    style: 'currency',
+                    currency: code
+                }).format(Number(value));
+            } catch (_) { /* malformed or unsupported currency code */ }
+        }
+        return Number(value).toLocaleString(undefined, { maximumFractionDigits: 4 }) + (code ? ' ' + code : '');
     }
 
     function statusBadge(status) {
