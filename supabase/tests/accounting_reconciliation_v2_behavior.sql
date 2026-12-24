@@ -1571,16 +1571,16 @@ BEGIN
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_submitted'
-           AND entity_type='reconciliation') <> 2 THEN
-        RAISE EXCEPTION 'Expected initial submission and one resubmission audit event';
+           AND entity_type='reconciliation') <> 14 THEN
+        RAISE EXCEPTION 'Expected initial submission, one resubmission and twelve monthly fiscal-year submission audit events';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
          WHERE church_id=v_church_id
            AND action='reconciliation_completed'
            AND entity_type='reconciliation'
-           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 1 THEN
-        RAISE EXCEPTION 'Expected one independent reconciliation completion audit event';
+           AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid) <> 13 THEN
+        RAISE EXCEPTION 'Expected one original and twelve monthly independently completed reconciliation audit events';
     END IF;
 
     IF (SELECT pg_catalog.count(*) FROM public.accounting_audit_log
