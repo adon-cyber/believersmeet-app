@@ -1,0 +1,145 @@
+# Event Ticket Refund Ledger — Implementation Plan
+
+**Date:** 24 December 2026 (Africa/Kampala)  
+**Status:** Planning artifact on a dedicated Draft work branch; no runtime implementation or migration  
+**Base:** `preview/full-feature-acceptance-20261218`  
+**Base SHA:** `c7a0a5341f2de05a923cde19da6e53e4cfa83a89`  
+**Production:** untouched
+
+## 1. Purpose and scope
+
+This plan defines the next engineering tranche after the read-only refund architecture and authorization audits in PR #117. It is deliberately separate from provider confirmation persistence (PR #118), Guest / Manual Payment foundation (PR #105), and event capacity (PR #116).
+
+This branch starts from the agreed Preview base and records a plan only. It does not change application runtime, create a database migration, call Pesapal, write to Staging, deploy, or merge anything.
+
+## 2. Dependency register — do not assume deployed
+
+| Dependency | Current evidence | Required treatment |
+|---|---|---|
+| PR #117 refund architecture + finance authorization audit | Open Draft, unmerged; documentation only | Treat as design evidence, not deployed behavior |
+| PR #118 private Pesapal confirmation-code persistence | Open Draft, unmerged; SQL/API/tests on a separate branch | Review and integrate deliberately before server-side Pesapal refund execution |
+| PR #105 Guest / Manual Payment foundation and receiving-church hardening | Open Draft, unmerged; objects absent from Staging | Exclude manual/offline refund lane until foundation is reviewed and separately rolled out |
+| PR #116 event capacity V1 | Open Draft, unmerged; not deployed | Refund integration must later test capacity release only after the approved final refund point |
+| Accounting/reconciliation feature work | Draft/unmerged and awaiting exact Preview/browser acceptance | Define accounting event integration against the audited source; do not assume deployed ledger behavior |
+| Vercel Preview | Current reported rate limit | No browser acceptance can be claimed until exact integrated head receives a Preview deployment |
+
+## 3. Proposed ledger boundaries
+
+The implementation should keep distinct records for:
+
+1. **Refund request** — immutable reference to church, event, ticket order, original transaction, buyer/requester, original amount/currency snapshot, requested amount/currency, reason and evidence pointer.
+2. **Decision history** — append-only approve/reject/return decisions with actor, timestamp, reason and approved-value snapshot.
+3. **Provider attempt** — one logical Pesapal refund submission per original payment, with a unique idempotency/claim key, bounded attempt metadata and redacted provider response classification.
+4. **Settlement evidence** — separate evidence that the refund actually completed; do not infer this from the initial Pesapal acceptance response.
+5. **Current status projection** — a constrained projection of the immutable events, not the only source of truth.
+
+The original transaction, payment order, ticket and evidence must never be deleted or rewritten to disguise the refund. Avoid putting workflow states into the original payment status field when a separate refund lifecycle is required.
+
+## 4. Initial schema design questions to resolve during source audit
+
+No SQL is proposed in this plan. The schema review must decide, with exact existing table definitions in hand:
+
+- whether identifiers are UUIDs and which foreign-key deletion rules preserve financial history;
+- whether church/event/order/transaction identifiers are duplicated for efficient policy checks or derived through locked joins;
+- whether one refund request per order and one provider submission per original payment are enforced with unique constraints;
+- how to enforce immutable decision and attempt history against table-owner and SECURITY DEFINER paths;
+- what evidence is stored as a private Storage object reference versus structured metadata;
+- how currency and amount precision are snapshotted from the original ticket payment;
+- how a future card-only partial-refund capability would be represented without enabling it by default;
+- how request status projection is updated atomically with event append;
+- how to model manual/offline disbursement as a separate lane only after PR #105 foundation is deliberately integrated.
+
+## 5. Authorization invariants
+
+Reuse the audited church-scoped financial authorization model; do not introduce a parallel role catalogue.
+
+Required invariants:
+
+- Only a verified purchaser may request for their own completed paid ticket, unless a separately specified event-manager administrative request path is explicitly authorized.
+- Event manager access to an order is not refund authority.
+- Financial read/approval permissions are dedicated and church scoped; existing expense, bill, budget or journal approval permissions do not imply refund approval.
+- Requester and submitter identities are distinct from the approver. A person cannot approve/reject/confirm their own request even when holding multiple roles.
+- The decision is revalidated against active church membership, approved church, unblocked profile, active/unrevoked role assignment and explicit permission at action time.
+- Cross-church access is denied.
+- No browser role, Church Admin status, Super Admin status, or event-management permission can directly invoke a Pesapal refund.
+- Provider execution is a trusted server action available only after an immutable, valid independent approval.
+- No direct anon/authenticated table mutation is granted for private ledger objects. Expose narrowly scoped RPC/actions with fixed search paths and explicit grants only after security review.
+
+## 6. Provider execution and finality
+
+Pesapal API 3.0 refund submission is separate from unpaid-order cancellation and provider-originated reversals.
+
+- Verify the original payment is completed and all immutable order/payment/currency/amount relationships match.
+- Obtain the confirmation code only from protected server-side persistence/retrieval; never accept it from the browser or return it to the browser.
+- Enforce Pesapal's one-refund-request-per-payment rule in the database, including concurrent submissions.
+- Apply provider-specific amount rules and preserve original currency.
+- A response that Pesapal accepted the refund request is a pending provider/merchant process, not a completed refund.
+- Bounded timeouts and ambiguous outcomes become a manual-review state. Never automatically submit a second refund request after an uncertain timeout.
+- Confirm with Pesapal how the actual merchant account exposes final refund completion before building automated settlement confirmation.
+- Keep provider reversal, merchant refund, unpaid-order cancellation and offline/manual disbursement as separate concepts.
+
+## 7. Product decisions — intentionally unresolved
+
+Implementation must not silently decide these:
+
+1. Refund eligibility window and allowed reasons.
+2. Who may initiate: buyer only, event manager, Church Admin, or some combination.
+3. Full-refund-only V1 versus partial card refunds. Conservative recommendation in PR #117 is full refunds only for V1; this remains unapproved.
+4. Treatment of processing fees and service fees.
+5. Whether organizer cancellation/postponement receives a separate refund workflow.
+6. Whether offline/manual refund is included in V1. It should remain excluded until PR #105 foundation is deliberately integrated and rolled out.
+7. Whether Treasurer is a delegated independent approver alongside Financial Approver, including any amount limits.
+8. What provider/merchant evidence constitutes final completion and who may confirm it.
+9. Whether the ticket stays valid until refund completion or is blocked at an earlier approved stage; any admission policy must be explicit and must not release event capacity prematurely.
+
+## 8. Implementation work packages
+
+### WP0 — exact-source and dependency audit
+Inspect the exact base source and the PR #118, #105, #116 and accounting feature diffs. Map current event ticket schemas, accounting source events, role permission RPCs, Storage evidence controls, and idempotency patterns. Record merge/integration order without changing any dependency branch.
+
+### WP1 — private ledger schema proposal
+Produce a schema-only design review: table definitions, constraints, indexes, RLS/Force-RLS, grants, immutable-history strategy, currency snapshots and threat model. Do not apply it to Staging. Any eventual migration must be tested against disposable PostgreSQL 17 first.
+
+### WP2 — server authorization contracts
+Specify request, approve/reject, claim-submit, record-provider-acceptance, and confirm-settlement actions. Each action must validate state transitions and actor separation inside the database/trusted server boundary, not only in JavaScript.
+
+### WP3 — idempotent provider adapter contract
+Specify exactly-once logical submission using a persisted unique claim; bounded network timeout; durable request outcome classification; redacted logs; and no automatic replay on ambiguous outcomes. Keep actual provider calls out of tests except controlled sandbox fixtures.
+
+### WP4 — settlement and accounting contract
+Define independent settlement evidence and the accounting source event required to recognize the refund in the church's functional currency without rewriting the original payment snapshot. Balance the accounting treatment and route uncertain mappings to review.
+
+### WP5 — ticket and capacity outcome
+Only after the product decision and independent final settlement evidence, define the atomic order/ticket/attendee/capacity effect. The eventual test must include unrelated tickets and registrations to prove no collateral revocation.
+
+### WP6 — security and acceptance
+Add disposable PostgreSQL 17 contract tests, static API tests, permission-matrix tests, concurrent/idempotency tests, maker-checker tests, malicious browser payload tests, provider response/timeout cases, accounting reconciliation cases and exact-head browser acceptance when Preview is available.
+
+## 9. Mandatory acceptance gates
+
+- A pending, failed, reversed, unpaid or already-refunded payment cannot enter a new merchant refund submission.
+- A free registration cannot be converted into a paid refund, and paid orders cannot use the free-cancellation RPC.
+- Exact buyer/order/church/event/transaction/amount/currency linkage is verified server-side.
+- Concurrent submissions produce at most one provider request.
+- A requester cannot approve their own request, including through multiple role assignments.
+- Existing financial roles receive no refund capability unless explicit approved mapping is added.
+- An event manager cannot approve or execute a refund merely by managing the event.
+- Browser-supplied provider IDs, confirmation code, amount, currency, church ID or final status are ignored/rejected.
+- Pesapal acceptance does not mark a payment refunded or revoke a ticket.
+- Timeout, malformed response, HTTP/API status mismatch and uncertain outcome do not trigger a duplicate refund request.
+- Settlement completion requires independently captured evidence.
+- Original transaction and audit evidence remain intact.
+- Refund accounting remains separately traceable and balanced; uncertain accounting is routed to review.
+- Cross-church access and direct table writes are denied.
+- Manual/offline reimbursements never call Pesapal and remain out of scope until the manual-payment foundation is separately integrated.
+- Disposable PostgreSQL 17 fixtures roll back all data.
+- Preview/browser acceptance is run only against the exact integrated commit when Vercel allows deployment.
+- Staging migration application requires separate explicit approval. Production remains untouched.
+
+## 10. Release and safety boundary
+
+- This branch is planning-only until a separate implementation decision.
+- PRs #105, #116, #117 and #118 remain open Drafts and unmerged as of the audit.
+- No source migration from those branches is presumed applied to Staging.
+- No Staging write, migration, payment/refund provider call, Production change, deployment, alias change or merge is authorized by this plan.
+- Keep this work separate from other pending changes. Do not force-push, reset, overwrite or merge another branch.
