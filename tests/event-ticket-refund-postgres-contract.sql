@@ -270,7 +270,7 @@ BEGIN
     END;
 
     BEGIN
-        PERFORM public.confirm_event_ticket_refund_settlement(v_request_id,'SETTLEMENT-1234',pg_catalog.clock_timestamp(),'I did not receive the settlement.');
+        PERFORM public.confirm_event_ticket_refund_settlement(v_request_id,25000,'UGX','SETTLEMENT-1234',pg_catalog.clock_timestamp(),'I did not receive the settlement.');
         RAISE EXCEPTION 'The provider submitter unexpectedly confirmed their own refund settlement.';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
