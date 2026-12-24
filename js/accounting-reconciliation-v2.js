@@ -182,7 +182,7 @@
                 <div>
                     <p class="bm-kicker">Cash controls</p>
                     <h2 class="mt-1 text-lg font-bold text-white">Bank &amp; cash reconciliation</h2>
-                    <p class="mt-1 text-xs text-slate-500">Import statements, match posted ledger entries and complete independent review.</p>
+                    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-300">Reconcile one bank, mobile-money or cash account at a time. Your statement stays in its native currency; approvals remain independent.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button id="rc-refresh" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800">Refresh</button>
@@ -191,6 +191,23 @@
                 </div>
             </div>
             <div class="p-5">
+                <section id="rc-guided-steps" class="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3" aria-label="Reconciliation steps">
+                    <article class="rounded-xl border border-blue-900/70 bg-blue-950/20 p-4">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-blue-300">Step 1</p>
+                        <h3 class="mt-1 text-sm font-bold text-white">Choose an account</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-400">Register your bank, mobile-money wallet or cash account once.</p>
+                    </article>
+                    <article class="rounded-xl border border-slate-700 bg-slate-900/50 p-4">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Step 2</p>
+                        <h3 class="mt-1 text-sm font-bold text-white">Add the statement or count</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-400">Upload a CSV statement or enter a physical cash count.</p>
+                    </article>
+                    <article class="rounded-xl border border-slate-700 bg-slate-900/50 p-4">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">Step 3</p>
+                        <h3 class="mt-1 text-sm font-bold text-white">Match and submit</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-400">Match ledger entries, then submit for a separate person to review.</p>
+                    </article>
+                </section>
                 <div id="rc-message" class="mb-4 rounded-xl border px-4 py-3 text-sm" role="status" hidden></div>
 
                 <div id="rc-account-panel" class="mb-5 rounded-xl border border-slate-700 bg-slate-950/40 p-4" hidden>
@@ -254,11 +271,16 @@
                             </label>
                         </div>
                         <div id="rc-file-wrap" class="rounded-lg border border-slate-800 p-3">
-                            <label class="block text-sm text-slate-300">Normalized CSV file
-                                <input id="rc-csv-file" type="file" accept=".csv,text/csv" class="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white" />
-                            </label>
-                            <p class="mt-2 text-xs text-slate-500">Required columns: transaction_date, direction, description, amount. Optional: value_date, reference, running_balance, source_line_key, line_number, is_opening_balance. Direction must normalize to credit or debit.</p>
-                        </div>
+    <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <label for="rc-csv-file" class="block text-sm font-semibold text-slate-200">Bank or mobile-money CSV statement</label>
+            <p class="mt-1 text-xs leading-5 text-slate-400">Required columns: <code>transaction_date</code>, <code>direction</code>, <code>description</code>, <code>amount</code>. Use <code>credit</code> for money in and <code>debit</code> for money out. Dates must use YYYY-MM-DD.</p>
+        </div>
+        <button id="rc-download-csv-template" type="button" class="shrink-0 rounded-lg border border-blue-700 px-3 py-2 text-xs font-semibold text-blue-300 hover:bg-blue-950">Download CSV template</button>
+    </div>
+    <input id="rc-csv-file" type="file" accept=".csv,text/csv" class="block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white" />
+    <p class="mt-2 text-xs leading-5 text-slate-500">The template includes optional columns for value date, reference and running balance. Keep the header names unchanged, replace the example row with your transactions, and do not include PINs, passwords or full bank account numbers.</p>
+</div>
                         <div id="rc-cash-wrap" class="rounded-lg border border-slate-800 p-3" hidden>
                             <div class="mb-2 flex items-center justify-between gap-2"><div><h4 class="text-sm font-semibold text-white">Cash denominations</h4><p class="text-xs text-slate-500">Enter the counted quantity for each denomination.</p></div><button type="button" data-action="add-denomination" class="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Add denomination</button></div>
                             <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-slate-500"><th class="py-2">Denomination</th><th>Quantity</th><th class="text-right">Subtotal</th><th></th></tr></thead><tbody id="rc-cash-rows"></tbody></table></div>
@@ -290,20 +312,38 @@
                     </form>
                 </div>
 
-                <div class="mb-6">
-                    <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Registered accounts</h3><p class="text-xs text-slate-500">Only masked account identifiers are displayed.</p></div><span id="rc-account-count" class="text-xs text-slate-500">—</span></div>
-                    <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[760px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Institution</th><th>Ledger account</th><th>Currency</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-account-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading accounts…</td></tr></tbody></table></div>
-                </div>
+                <details id="rc-accounts-history" class="mb-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/20">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-slate-900/60">
+        <span class="min-w-0">
+            <span class="block text-sm font-semibold text-white">Registered accounts</span>
+            <span class="mt-1 block text-xs text-slate-500">Manage registered bank, mobile-money and cash accounts. Bank identifiers are masked.</span>
+        </span>
+        <span id="rc-account-count" class="shrink-0 rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-300">—</span>
+    </summary>
+    <div class="border-t border-slate-800 p-3"><div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[760px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Institution</th><th>Ledger account</th><th>Currency</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-account-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading accounts…</td></tr></tbody></table></div></div>
+</details>
 
-                <div class="mb-6">
-                    <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Imported statements / cash counts</h3><p class="text-xs text-slate-500">Complete or void an import before importing the next statement for that account.</p></div><span id="rc-statement-count" class="text-xs text-slate-500">—</span></div>
-                    <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[900px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Reference</th><th>Date range</th><th class="text-right">Closing</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-statement-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading statements…</td></tr></tbody></table></div>
-                </div>
+                <details id="rc-statements-history" class="mb-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/20">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-slate-900/60">
+        <span class="min-w-0">
+            <span class="block text-sm font-semibold text-white">Imported statements / cash counts</span>
+            <span class="mt-1 block text-xs text-slate-500">Open a statement to create its reconciliation, or void an unused import.</span>
+        </span>
+        <span id="rc-statement-count" class="shrink-0 rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-300">—</span>
+    </summary>
+    <div class="border-t border-slate-800 p-3"><div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[900px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Reference</th><th>Date range</th><th class="text-right">Closing</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-statement-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading statements…</td></tr></tbody></table></div></div>
+</details>
 
-                <div class="mb-6">
-                    <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Reconciliation workflow</h3><p class="text-xs text-slate-500">Preparers, independent approvers and finalizers are recorded separately.</p></div><span id="rc-reconciliation-count" class="text-xs text-slate-500">—</span></div>
-                    <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[1000px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Statement</th><th>Prepared</th><th>Status</th><th class="text-right">Statement closing</th><th class="text-right">Ledger closing</th><th>Action</th></tr></thead><tbody id="rc-reconciliation-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading reconciliations…</td></tr></tbody></table></div>
-                </div>
+                <details id="rc-workflow-history" class="mb-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/20">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-slate-900/60">
+        <span class="min-w-0">
+            <span class="block text-sm font-semibold text-white">Reconciliation workflow</span>
+            <span class="mt-1 block text-xs text-slate-500">Continue drafts and review submitted, approved or completed reconciliations.</span>
+        </span>
+        <span id="rc-reconciliation-count" class="shrink-0 rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-300">—</span>
+    </summary>
+    <div class="border-t border-slate-800 p-3"><div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[1000px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Statement</th><th>Prepared</th><th>Status</th><th class="text-right">Statement closing</th><th class="text-right">Ledger closing</th><th>Action</th></tr></thead><tbody id="rc-reconciliation-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading reconciliations…</td></tr></tbody></table></div></div>
+</details>
 
                 <div id="rc-workspace" class="rounded-xl border border-slate-700 bg-slate-950/40 p-4" hidden></div>
             </div>`;
@@ -583,6 +623,34 @@
         );
     }
 
+    function csvTemplateCell(value) {
+        const text = String(value ?? '');
+        return /[\",\r\n]/.test(text) ? '\"' + text.replace(/\"/g, '\"\"') + '\"' : text;
+    }
+
+    function downloadCsvTemplate() {
+        const headers = [
+            'transaction_date', 'direction', 'description', 'amount',
+            'value_date', 'reference', 'running_balance', 'source_line_key',
+            'line_number', 'is_opening_balance'
+        ];
+        const example = [
+            '2026-12-01', 'credit', 'Example deposit', '125000',
+            '2026-12-01', 'REF-001', '1125000', 'REF-001', '1', 'false'
+        ];
+        const csv = [headers, example].map(row => row.map(csvTemplateCell).join(',')).join('\r\n') + '\r\n';
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'believersmeet-reconciliation-template.csv';
+        link.hidden = true;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showMessage('CSV template downloaded. Replace the example row with your statement transactions before importing.', 'success');
+    }
     async function saveAccount(event) {
         event.preventDefault();
         if (!canManage()) throw new Error('You do not have permission to register reconciliation accounts.');
@@ -1075,6 +1143,10 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
             const button = event.target.closest('button[data-action], button[id]');
             if (!button || !state.root.contains(button)) return;
             try {
+                if (button.id === 'rc-download-csv-template') {
+                    downloadCsvTemplate();
+                    return;
+                }
                 if (button.id === 'rc-refresh') {
                     setBusy(true); await refreshOpenReconciliation(); setBusy(false); return;
                 }
