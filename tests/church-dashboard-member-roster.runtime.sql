@@ -27,7 +27,7 @@ INSERT INTO public.profiles (id, role, church_id, status, is_blocked, full_name)
     ('20000000-0000-4000-8000-000000000011', 'church_admin', '10000000-0000-4000-8000-000000000001', 'active', true, 'Blocked Admin'),
     ('20000000-0000-4000-8000-000000000012', 'church_admin', '10000000-0000-4000-8000-000000000003', 'active', false, 'Admin Of Pending Church');
 
-INSERT INTO public.platform_admin_test_users (user_id)
+INSERT INTO private.platform_admins (user_id)
 VALUES ('20000000-0000-4000-8000-000000000007');
 
 DO $privilege_contract$
