@@ -84,6 +84,9 @@ BEGIN
        OR to_regclass('private.event_ticket_refund_provider_attempts') IS NOT NULL
        OR to_regclass('private.event_ticket_refund_provider_events') IS NOT NULL
        OR to_regclass('private.event_ticket_refund_settlement_evidence') IS NOT NULL
+       OR to_regclass('private.event_ticket_refund_settlement_verifications') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
@@ -341,7 +344,8 @@ BEGIN
         'event_ticket_refund_decisions',
         'event_ticket_refund_provider_attempts',
         'event_ticket_refund_provider_events',
-        'event_ticket_refund_settlement_evidence'
+        'event_ticket_refund_settlement_evidence',
+        'event_ticket_refund_settlement_verifications'
     ] LOOP
         EXECUTE pg_catalog.format(
             'ALTER TABLE private.%I ENABLE ROW LEVEL SECURITY', v_table
@@ -1722,6 +1726,12 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_decide(uuid,text,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_settlement_evidence(uuid,text,text,text,text,numeric,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_verify_settlement_evidence(uuid,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
