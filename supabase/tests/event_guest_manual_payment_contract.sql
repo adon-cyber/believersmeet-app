@@ -42,6 +42,76 @@ END;
 $test$;
 
 
+-- Exercise the venue-order RPC directly: an authenticated event manager may create
+-- member orders only for active, unblocked members of the receiving church.
+DO $venue_order_scope$
+DECLARE
+    v_church uuid := '20000000-0000-4000-8000-000000000001';
+    v_other_church uuid := '20000000-0000-4000-8000-000000000002';
+    v_event uuid := '20000000-0000-4000-8000-000000000003';
+    v_manager uuid := '20000000-0000-4000-8000-000000000004';
+    v_member uuid := '20000000-0000-4000-8000-000000000005';
+    v_foreign_member uuid := '20000000-0000-4000-8000-000000000006';
+    v_member_result jsonb;
+    v_guest_result jsonb;
+    v_cross_church_denied boolean := FALSE;
+BEGIN
+    INSERT INTO public.churches(id,status) VALUES(v_church,'approved'),(v_other_church,'approved');
+    INSERT INTO auth.users(id) VALUES(v_manager),(v_member),(v_foreign_member);
+    INSERT INTO public.profiles(id,church_id,status,is_blocked,full_name,email)
+    VALUES
+      (v_manager,v_church,'active',false,'Venue Manager','manager@example.test'),
+      (v_member,v_church,'active',false,'Receiving Church Member','member@receiving.example'),
+      (v_foreign_member,v_other_church,'active',false,'Other Church Member','member@other.example');
+    INSERT INTO public.events(id,church_id,pricing_type,ticket_price,currency_code,event_date,title)
+    VALUES(v_event,v_church,'paid',100,'UGX',pg_catalog.now()+interval '2 days','Venue Order Church Scope');
+    INSERT INTO public.accounting_currency_catalog(currency_code,currency_name,minor_unit_exponent,iso_item_type)
+    VALUES('UGX','Ugandan Shilling',0,'currency')
+    ON CONFLICT(currency_code) DO NOTHING;
+    INSERT INTO public.accounting_church_currencies(church_id,currency_code,is_enabled)
+    VALUES(v_church,'UGX',TRUE),(v_other_church,'UGX',TRUE)
+    ON CONFLICT(church_id,currency_code) DO UPDATE SET is_enabled=EXCLUDED.is_enabled;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_manager::text,TRUE);
+    PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+
+    v_member_result:=public.create_event_ticket_venue_order(v_event,v_member,NULL,NULL,NULL);
+    IF v_member_result->>'identity_type' IS DISTINCT FROM 'member'
+       OR v_member_result->>'payment_status' IS DISTINCT FROM 'PENDING'
+       OR v_member_result->>'ticket_status' IS DISTINCT FROM 'NOT_ISSUED' THEN
+        RAISE EXCEPTION 'A same-church member venue order did not remain pending and unissued: %',v_member_result;
+    END IF;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    BEGIN
+        PERFORM public.create_event_ticket_venue_order(v_event,v_foreign_member,NULL,NULL,NULL);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_cross_church_denied:=TRUE;
+    END;
+    IF NOT v_cross_church_denied THEN
+        RAISE EXCEPTION 'The venue-order RPC accepted a member from a different church.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.event_ticket_orders WHERE event_id=v_event AND buyer_user_id=v_foreign_member) THEN
+        RAISE EXCEPTION 'A rejected cross-church member created a ticket order.';
+    END IF;
+
+    v_guest_result:=public.create_event_ticket_venue_order(v_event,NULL,'Walk-in Guest',NULL,NULL);
+    IF v_guest_result->>'identity_type' IS DISTINCT FROM 'guest'
+       OR v_guest_result->>'payment_status' IS DISTINCT FROM 'PENDING'
+       OR v_guest_result->>'ticket_status' IS DISTINCT FROM 'NOT_ISSUED' THEN
+        RAISE EXCEPTION 'A valid guest venue order did not remain pending and unissued: %',v_guest_result;
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM private.event_ticket_guest_attendees
+        WHERE order_id=(v_guest_result->>'order_id')::uuid AND event_id=v_event
+          AND attendee_name='Walk-in Guest' AND created_by=v_manager
+    ) THEN
+        RAISE EXCEPTION 'A guest venue order did not create its event-only private identity.';
+    END IF;
+    SET CONSTRAINTS ALL IMMEDIATE;
+END;
+$venue_order_scope$;
+
 -- Exercise the deferred member-or-guest identity invariant and payment maker-checker/audit guards.
 DO $behavior$
 DECLARE
