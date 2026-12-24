@@ -173,3 +173,15 @@ AS $function$ SELECT TRUE $function$;
 CREATE OR REPLACE FUNCTION public.has_church_financial_permission(p_church_id uuid,p_permission_key text)
 RETURNS boolean LANGUAGE sql STABLE SET search_path=''
 AS $function$ SELECT FALSE $function$;
+
+-- Narrow Accounting helpers required to exercise the venue-order RPC in this disposable fixture.
+CREATE OR REPLACE FUNCTION public.accounting_currency_minor_unit(p_currency_code text)
+RETURNS smallint LANGUAGE sql STABLE SET search_path=''
+AS $function$
+    SELECT CASE pg_catalog.upper(p_currency_code) WHEN 'UGX' THEN 0 WHEN 'USD' THEN 2 ELSE NULL END::smallint;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.accounting_event_ticket_checkout_is_ready(
+    p_church_id uuid,p_source_currency text,p_source_amount numeric
+) RETURNS boolean LANGUAGE sql STABLE SET search_path=''
+AS $function$ SELECT TRUE $function$;
