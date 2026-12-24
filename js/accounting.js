@@ -154,6 +154,10 @@
         'accounting.budgets.approve',
         'accounting.departments.read',
         'accounting.departments.manage',
+        'accounting.expenses.read',
+        'accounting.expenses.create',
+        'accounting.expenses.submit',
+        'accounting.expenses.approve',
         'accounting.audit.read'
     ]);
 
