@@ -717,6 +717,7 @@ SELECT public.test_expect_sqlstate(
 
 -- Evidence recording and verification are separate authenticated actions.
 -- The current JWT actor is used by the RPC; caller-supplied actor IDs do not exist.
+SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 
@@ -729,6 +730,8 @@ SELECT public.event_ticket_refund_record_settlement_evidence(
     125.00,
     'USD'
 ) AS settlement_evidence_id \gset
+
+RESET ROLE;
 
 SELECT public.test_assert(
     (SELECT count(*) = 1
@@ -747,6 +750,7 @@ SELECT public.test_assert(
 );
 
 -- A requester with the permission key still cannot record their own evidence.
+SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
 SELECT public.test_expect_sqlstate(
     'refund requester cannot record settlement evidence even when key is mapped',
@@ -845,6 +849,7 @@ SELECT public.test_expect_sqlstate(
     )$sql$,
     '42501'
 );
+RESET ROLE;
 
 -- Evidence insertion is not verification or refund finalization.
 SELECT public.test_assert(
@@ -864,6 +869,8 @@ SELECT public.test_assert(
     'recording evidence alone does not verify or finalize refund or mutate original payment/ticket'
 );
 
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT public.test_expect_sqlstate(
     'duplicate settlement evidence cannot be recorded for one refund request',
     $sql$SELECT public.event_ticket_refund_record_settlement_evidence(
@@ -880,6 +887,8 @@ SELECT public.event_ticket_refund_verify_settlement_evidence(
     'Independent review of the retained merchant settlement evidence.'
 ) AS settlement_verification_id \gset
 
+RESET ROLE;
+
 SELECT public.test_assert(
     (SELECT count(*) = 1
        FROM private.event_ticket_refund_settlement_verifications
@@ -895,6 +904,7 @@ SELECT public.test_assert(
     'second active same-church actor independently verifies the evidence'
 );
 
+SET LOCAL ROLE authenticated;
 SELECT public.test_expect_sqlstate(
     'requester cannot verify settlement evidence even when verification key is mapped',
     pg_catalog.format(
@@ -973,6 +983,7 @@ SELECT public.test_expect_sqlstate(
     ),
     '23505'
 );
+RESET ROLE;
 
 SELECT public.test_assert(
     (SELECT request_status = 'provider_accepted'
