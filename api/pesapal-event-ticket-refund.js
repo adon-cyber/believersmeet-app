@@ -50,7 +50,15 @@ function formatOriginalAmount(value, exponent) {
         throw new Error('The original ticket refund amount does not match its currency precision.');
     }
     const normalized = fraction.slice(0, digits).padEnd(digits, '0');
-    return digits === 0 ? match[1] : match[1] + '.' + normalized;
+    const formatted = digits === 0 ? match[1] : match[1] + '.' + normalized;
+    const minorUnitInteger = BigInt(digits === 0 ? match[1] : match[1] + normalized);
+    if (minorUnitInteger > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new Error('The original ticket refund amount is too large for the Pesapal API numeric field.');
+    }
+    // Pesapal API 3.0 defines amount as a JSON number. Format from the saved
+    // exact decimal snapshot first, then rely on JSON.stringify's shortest
+    // round-trip representation rather than doing floating-point arithmetic.
+    return Number(formatted);
 }
 
 async function readJsonBody(req, res) {
@@ -170,7 +178,7 @@ export default async function handler(req, res) {
             12000
         );
         const token = tokenResponse.payload?.token;
-        if (!tokenResponse.response.ok || !token) {
+        if (!tokenResponse.response.ok || String(tokenResponse.payload?.status) !== '200' || !token) {
             return res.status(503).json({ success: false, error: 'Pesapal authentication failed. No refund request was submitted.' });
         }
 
