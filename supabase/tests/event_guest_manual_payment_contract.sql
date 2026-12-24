@@ -41,6 +41,68 @@ BEGIN
 END;
 $test$;
 
+-- The live Finance permission catalogue previously allowed accounting.* only.
+-- Event permissions must be admitted deliberately, with the audited role matrix.
+DO $event_permission_catalog$
+DECLARE
+    v_constraint text;
+BEGIN
+    SELECT pg_catalog.pg_get_constraintdef(c.oid)
+      INTO v_constraint
+      FROM pg_catalog.pg_constraint c
+     WHERE c.conrelid='public.church_financial_role_permissions'::regclass
+       AND c.conname='church_financial_role_permissions_key_chk';
+
+    IF v_constraint IS NULL OR pg_catalog.position('events' IN v_constraint)=0 THEN
+        RAISE EXCEPTION 'Finance permission key constraint was not widened to the events namespace.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE r.role_code IN ('accountant','finance_administrator')
+           AND rp.permission_key='events.payments.record'
+        GROUP BY rp.permission_key
+        HAVING count(*)=2
+    ) THEN
+        RAISE EXCEPTION 'Manual event-ticket payment recording is not assigned only to Accountant and Finance Administrator.';
+    END IF;
+
+    IF (
+        SELECT count(*)
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE rp.permission_key='events.payments.approve'
+           AND r.role_code IN ('finance_administrator','financial_approver','treasurer')
+    )<>3 OR EXISTS (
+        SELECT 1
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE rp.permission_key='events.payments.approve'
+           AND r.role_code NOT IN ('finance_administrator','financial_approver','treasurer')
+    ) THEN
+        RAISE EXCEPTION 'Manual event-ticket payment approval role mapping is incorrect.';
+    END IF;
+
+    IF (
+        SELECT count(*)
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE rp.permission_key='events.payments.read'
+           AND r.role_code IN ('accountant','finance_administrator','financial_approver','financial_viewer','treasurer')
+    )<>5 OR EXISTS (
+        SELECT 1
+          FROM public.church_financial_roles r
+          JOIN public.church_financial_role_permissions rp ON rp.role_id=r.id
+         WHERE rp.permission_key='events.payments.read'
+           AND r.role_code NOT IN ('accountant','finance_administrator','financial_approver','financial_viewer','treasurer')
+    ) THEN
+        RAISE EXCEPTION 'Event-ticket payment read role mapping is incorrect.';
+    END IF;
+END;
+$event_permission_catalog$;
+
 
 -- Exercise the venue-order RPC directly: an authenticated event manager may create
 -- member orders only for active, unblocked members of the receiving church.
