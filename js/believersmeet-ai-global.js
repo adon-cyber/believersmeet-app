@@ -132,9 +132,31 @@
         return ranked[0].entry;
     }
 
-    function readSavedHistory() {
+    function historyStorageKey(userId) {
+        const id = String(userId || '').trim();
+        return id ? STORAGE_KEY + ':' + id : '';
+    }
+
+    function clearLegacyHistory() {
         try {
-            const saved = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '[]');
+            // Remove transcripts written by the pre-isolation shared key.
+            window.sessionStorage.removeItem(STORAGE_KEY);
+        } catch (error) {
+            // Storage may be unavailable in restricted browser contexts.
+        }
+    }
+
+    function clearSavedHistory(key) {
+        try {
+            if (key) window.sessionStorage.removeItem(key);
+        } catch (error) {
+            // Storage may be unavailable in restricted browser contexts.
+        }
+    }
+
+    function readSavedHistory(key) {
+        try {
+            const saved = JSON.parse(window.sessionStorage.getItem(key) || '[]');
             if (!Array.isArray(saved)) return [];
             return saved.slice(-MAX_HISTORY)
                 .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
@@ -144,9 +166,10 @@
         }
     }
 
-    function saveHistory(history) {
+    function saveHistory(history, key) {
         try {
-            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-MAX_HISTORY)));
+            if (!key) return;
+            window.sessionStorage.setItem(key, JSON.stringify(history.slice(-MAX_HISTORY)));
         } catch (error) {
             // Storage can be disabled by browser privacy settings; the assistant still works in memory.
         }
@@ -163,7 +186,12 @@
 
             const { data: authData, error: authError } = await client.auth.getUser();
             const user = authData?.user;
-            if (authError || !user) return;
+            if (authError || !user?.id) return;
+
+            // A browser tab may be reused by different accounts. Do not load
+            // transcripts from a previous user or the legacy shared storage key.
+            clearLegacyHistory();
+            const historyKey = historyStorageKey(user.id);
 
             const { data: profile, error: profileError } = await client
                 .from('profiles')
@@ -206,7 +234,9 @@
         const thread = root.querySelector('#bm-ai-global-thread');
         const status = root.querySelector('#bm-ai-global-status');
         const pageLabel = root.querySelector('#bm-ai-global-page-context');
-        const history = readSavedHistory();
+        const history = readSavedHistory(historyKey);
+        let assistantSessionActive = true;
+        let activeRequestController = null;
         history.forEach(item => appendMessage(thread, item.role, item.content));
         pageLabel.textContent = 'Current page: ' + page.title;
 
@@ -218,8 +248,38 @@
 
         launcher.addEventListener('click', () => setOpen(panel.hidden));
         close.addEventListener('click', () => setOpen(false));
-        document.addEventListener('keydown', event => {
+        const handleDocumentKeydown = event => {
             if (event.key === 'Escape' && !panel.hidden) setOpen(false);
+        };
+        document.addEventListener('keydown', handleDocumentKeydown);
+
+        // Keep the transcript and live request bound to this verified account.
+        const authSubscription = client.auth.onAuthStateChange((event, session) => {
+            const nextUserId = session?.user?.id || '';
+            const accountChanged = Boolean(nextUserId && nextUserId !== user.id);
+            if (event === 'SIGNED_OUT' || accountChanged) {
+                assistantSessionActive = false;
+                activeRequestController?.abort();
+                clearSavedHistory(historyKey);
+                history.length = 0;
+                input.value = '';
+                send.disabled = true;
+                thread.replaceChildren();
+                document.removeEventListener('keydown', handleDocumentKeydown);
+                root.remove();
+
+                if (accountChanged) {
+                    authSubscription?.data?.subscription?.unsubscribe();
+                    window.setTimeout(() => { void mount(); }, 0);
+                }
+                return;
+            }
+
+            // A user can sign back into the same account without a page reload.
+            if (event === 'SIGNED_IN' && !assistantSessionActive) {
+                authSubscription?.data?.subscription?.unsubscribe();
+                window.setTimeout(() => { void mount(); }, 0);
+            }
         });
 
         async function getAccessToken() {
@@ -239,20 +299,26 @@
             status.textContent = 'Searching information your account is allowed to access...';
             let answerText = '';
             let resultCount = 0;
+            const requestController = new AbortController();
+            activeRequestController = requestController;
             try {
                 const token = await getAccessToken();
+                if (!assistantSessionActive) return;
                 const response = await fetch('/api/believersmeet-ai', {
                     method: 'POST',
                     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: cleanQuestion, history: history.slice(-MAX_HISTORY), page })
+                    body: JSON.stringify({ question: cleanQuestion, history: history.slice(-MAX_HISTORY), page }),
+                    signal: requestController.signal
                 });
                 const payload = await response.json().catch(() => ({}));
+                if (!assistantSessionActive) return;
                 appendSearchResults(thread, payload.results);
                 resultCount = Array.isArray(payload.results) ? payload.results.length : 0;
                 if (payload.answer) {
                     answerText = String(payload.answer);
                 } else {
                     await ensureKnowledge();
+                    if (!assistantSessionActive) return;
                     const localEntry = findLocalHelp(cleanQuestion);
                     if (localEntry) {
                         answerText = localEntry.answer;
@@ -270,7 +336,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                saveHistory(history);
+                saveHistory(history, historyKey);
                 if (response.status === 503 || payload.aiConfigured === false) {
                     status.textContent = 'Search complete. ' + (payload.remaining ?? 'Your') + ' assistant request(s) remain today. Generated AI answers still need Preview setup.';
                 } else if (payload.remaining !== undefined) {
@@ -279,7 +345,9 @@
                     status.textContent = resultCount + ' searchable result(s) found. Sensitive modules remain excluded.';
                 }
             } catch (error) {
+                if (!assistantSessionActive || error?.name === 'AbortError') return;
                 await ensureKnowledge();
+                if (!assistantSessionActive) return;
                 const localEntry = findLocalHelp(cleanQuestion);
                 answerText = localEntry?.answer || error?.message || 'BelieversMeet AI is temporarily unavailable.';
                 appendMessage(thread, 'assistant', answerText);
@@ -287,10 +355,13 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                saveHistory(history);
+                saveHistory(history, historyKey);
             } finally {
-                send.disabled = false;
-                input.focus();
+                if (assistantSessionActive) {
+                    activeRequestController = null;
+                    send.disabled = false;
+                    input.focus();
+                }
             }
         }
 
