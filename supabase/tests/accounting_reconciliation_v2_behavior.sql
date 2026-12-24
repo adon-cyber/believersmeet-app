@@ -33,7 +33,8 @@ BEGIN
             '30000000-0000-4000-8000-000000000403'::uuid,
             '30000000-0000-4000-8000-000000000404'::uuid,
             '30000000-0000-4000-8000-000000000405'::uuid,
-            '30000000-0000-4000-8000-000000000406'::uuid
+            '30000000-0000-4000-8000-000000000406'::uuid,
+            '30000000-0000-4000-8000-000000000407'::uuid
         )
     ) OR EXISTS (
         SELECT 1 FROM public.accounting_funds
@@ -287,6 +288,11 @@ INSERT INTO public.accounting_accounts (
     '30000000-0000-4000-8000-000000000406',
     '30000000-0000-4000-8000-000000000201',
     '310100','Reconciliation V2 Net Assets','net_assets','credit',
+    'UGX',false,NULL,true,true
+), (
+    '30000000-0000-4000-8000-000000000407',
+    '30000000-0000-4000-8000-000000000201',
+    '310200','Reconciliation V2 Alternate Net Assets','net_assets','credit',
     'UGX',false,NULL,true,true
 );
 
@@ -1222,6 +1228,8 @@ DECLARE
     v_approved_by uuid;
     v_run_status text;
     v_closed_by uuid;
+    v_tampered_lines jsonb;
+    v_error_message text;
 BEGIN
     -- Move the active reconciliation requirement to a clean, zero-activity
     -- mobile-money account. The bank profile used by the earlier matching test
@@ -1389,6 +1397,81 @@ BEGIN
     END;
     IF NOT v_denied THEN
         RAISE EXCEPTION 'Fiscal-year close finalized before its generated journal was posted';
+    END IF;
+
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+
+    -- A preparer may edit their own draft through the standard journal RPC.
+    -- The finalizer must reject a balanced but altered net-asset destination,
+    -- even when that journal is later independently approved and posted.
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_items
+         WHERE church_id=v_church AND close_run_id=v_close_run_id
+           AND account_id=v_net_asset
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year close snapshot lacks the mapped net-asset line needed for tamper acceptance';
+    END IF;
+
+    SELECT final_period_id INTO v_period_id
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE church_id=v_church AND id=v_close_run_id;
+
+    SELECT pg_catalog.jsonb_agg(
+        pg_catalog.jsonb_build_object(
+            'account_id',CASE WHEN i.account_id=v_net_asset
+                THEN '30000000-0000-4000-8000-000000000407'::uuid
+                ELSE i.account_id END,
+            'fund_id',i.fund_id,
+            'department_id',i.department_id,
+            'debit_amount',i.debit_amount,
+            'credit_amount',i.credit_amount,
+            'description',i.line_description_snapshot
+        ) ORDER BY i.line_number
+    ) INTO v_tampered_lines
+      FROM public.accounting_fiscal_year_close_items i
+     WHERE i.church_id=v_church AND i.close_run_id=v_close_run_id;
+
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_update_draft_journal(
+            v_journal_id,v_period_id,DATE '2025-12-31',
+            'Tampered fiscal-year journal snapshot acceptance',
+            v_tampered_lines
+        );
+        PERFORM public.accounting_submit_journal(v_journal_id);
+
+        PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+        PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+        PERFORM public.accounting_approve_journal(v_journal_id);
+        PERFORM public.accounting_post_journal(v_journal_id);
+
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_close_run_id,'Attempt finalization against an altered net-asset snapshot'
+        );
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS v_error_message=MESSAGE_TEXT;
+        IF v_error_message NOT LIKE
+           'Fiscal-year close finalization blocked: posted closing journal no longer matches the prepared immutable snapshot.' THEN
+            RAISE;
+        END IF;
+        v_denied:=true;
+    END;
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year close accepted a balanced posted journal that changed the prepared net-asset destination';
+    END IF;
+
+    -- The nested exception subtransaction must have restored the original
+    -- prepared draft so the legitimate journal can still complete normally.
+    SELECT status INTO v_journal_status
+      FROM public.accounting_journals
+     WHERE church_id=v_church AND id=v_journal_id;
+    IF v_journal_status IS DISTINCT FROM 'draft' THEN
+        RAISE EXCEPTION 'Rejected snapshot tampering did not restore the original draft journal';
+    END IF;
+    IF (SELECT status FROM public.accounting_fiscal_year_close_runs
+         WHERE church_id=v_church AND id=v_close_run_id) IS DISTINCT FROM 'prepared' THEN
+        RAISE EXCEPTION 'Rejected snapshot tampering changed the prepared fiscal-year close state';
     END IF;
 
     PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
