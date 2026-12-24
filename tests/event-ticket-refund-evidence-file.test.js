@@ -72,7 +72,9 @@ test('request bytes are bounded for buffered and streamed bodies', async () => {
         yield body.subarray(0, 4);
         yield body.subarray(4);
     }
-    assert.deepEqual(await readRequestBytes({ headers: {}, [Symbol.asyncIterator]: chunks[Symbol.asyncIterator] }), body);
+    const stream = chunks();
+    stream.headers = {};
+    assert.deepEqual(await readRequestBytes(stream), body);
 
     await assert.rejects(
         readRequestBytes({
