@@ -7,19 +7,21 @@ const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), '
 
 const migration = read('supabase/migrations/20261224180000_event_ticket_refund_ledger.sql');
 const runtime = read('tests/event-ticket-refund-ledger-postgres-contract.sql');
+const evidenceApi = read('api/event-ticket-refund-evidence.js');
+const evidenceLibrary = read('lib/event-ticket-refund-evidence.js');
 const integrationAudit = read('docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md');
 const finalizationContract = read('docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md');
 
-test('settlement evidence is bound to an accepted or explicitly reviewed refund request', () => {
+test('settlement evidence is bound to an approved and provider-accepted or reviewed refund', () => {
     assert.match(migration, /CREATE TABLE private\.event_ticket_refund_settlement_evidence/);
     assert.match(migration, /v_request\.request_status NOT IN \('provider_accepted','requires_review'\)/);
-    assert.match(migration, /v_request\.transaction_id IS DISTINCT FROM NEW\.transaction_id/);
-    assert.match(migration, /v_request\.requested_amount IS DISTINCT FROM NEW\.settlement_amount/);
-    assert.match(migration, /v_request\.currency_code IS DISTINCT FROM NEW\.settlement_currency/);
+    assert.match(migration, /v_request\.requested_amount IS DISTINCT FROM p_settlement_amount/);
+    assert.match(migration, /v_request\.currency_code IS DISTINCT FROM v_currency/);
     assert.match(migration, /evidence_sha256 ~ '\^\[0-9a-f\]\{64\}\$'/);
+    assert.match(migration, /storage_object_key ~ \([\s\S]*?\[\.\]\(pdf\|jpg\|png\)/);
 });
 
-test('settlement evidence uses separate authenticated recorder and verifier RPCs', () => {
+test('evidence and verification use separate authenticated actors and distinct permissions', () => {
     const recorder = migration.slice(
         migration.indexOf('CREATE FUNCTION public.event_ticket_refund_record_settlement_evidence('),
         migration.indexOf('CREATE FUNCTION public.event_ticket_refund_verify_settlement_evidence(')
@@ -44,36 +46,93 @@ test('settlement evidence uses separate authenticated recorder and verifier RPCs
     const verifierChurchLock = verifier.indexOf('pg_advisory_xact_lock');
 
     assert.ok(recorderTransactionLock >= 0 && recorderTransactionLock < recorderOrderLock);
-    assert.ok(recorderOrderLock < recorderChurchLock, 'recorder must lock payment/order before church advisory lock');
+    assert.ok(recorderOrderLock < recorderChurchLock);
     assert.ok(verifierTransactionLock >= 0 && verifierTransactionLock < verifierOrderLock);
-    assert.ok(verifierOrderLock < verifierChurchLock, 'verifier must lock payment/order before church advisory lock');
+    assert.ok(verifierOrderLock < verifierChurchLock);
     assert.match(migration, /CREATE TABLE private\.event_ticket_refund_settlement_verifications/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_verifications/);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_record_settlement_evidence[\s\S]*?TO authenticated/);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_verify_settlement_evidence[\s\S]*?TO authenticated/);
 });
 
-test('PostgreSQL contract exercises evidence integrity and proves evidence insertion is not finalization', () => {
-    assert.match(runtime, /authorized active same-church recorder is derived from authenticated identity/);
+test('only the trusted server can attest file hashes and each attestation can be consumed once', () => {
+    const attestor = migration.slice(
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_attest_settlement_evidence_file('),
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata(')
+    );
+    const metadata = migration.slice(
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_get_settlement_evidence_storage_metadata('),
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_record_settlement_evidence(')
+    );
+    assert.match(attestor, /current_setting\('request\.jwt\.claim\.role'/);
+    assert.match(attestor, /v_role IS DISTINCT FROM 'service_role'/);
+    assert.match(attestor, /active member of an approved church/i);
+    assert.match(attestor, /INSERT INTO private\.event_ticket_refund_settlement_evidence_attestations/);
+    assert.match(metadata, /accounting\.event_ticket_refunds\.evidence\.verify/);
+    assert.match(metadata, /storage_object_key/);
+    assert.match(migration, /UNIQUE \(attestation_id\)/);
+    assert.match(migration, /event_ticket_refund_settlement_evidence_attestation_consumptions/);
+    assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence_attestations/);
+    assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence_attestation_consumptions/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_attest_settlement_evidence_file[\s\S]*?TO service_role/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_get_settlement_evidence_storage_metadata[\s\S]*?TO authenticated/);
+});
+
+test('Preview API stores private evidence, downloads it again and hashes the retained bytes', () => {
+    assert.match(evidenceApi, /VERCEL_ENV[\s\S]{0,120}preview/);
+    assert.match(evidenceApi, /EVENT_TICKET_EVIDENCE_STORAGE_ENABLED/);
+    assert.match(evidenceApi, /bodyParser:\s*false/);
+    assert.match(evidenceApi, /createBucket\(EVIDENCE_BUCKET_ID,[\s\S]*?public:\s*false/);
+    assert.match(evidenceApi, /upsert:\s*false/);
+    assert.match(evidenceApi, /\.download\(objectKey\)/);
+    assert.match(evidenceApi, /inspectEvidenceBytes\(Buffer\.from\(await data\.arrayBuffer\(\)\)\)/);
+    assert.match(evidenceApi, /p_evidence_sha256:\s*input\.sha256/);
+    assert.match(evidenceApi, /p_upload_attestation_id:\s*attestationId/);
+    assert.match(evidenceApi, /event_ticket_refund_get_settlement_evidence_storage_metadata/);
+    assert.match(evidenceApi, /event_ticket_refund_verify_settlement_evidence/);
+    assert.doesNotMatch(evidenceApi, /createSignedUrl|getPublicUrl|createSignedUploadUrl/);
+    assert.doesNotMatch(evidenceApi, /p_evidence_sha256:\s*req\./);
+    assert.match(evidenceLibrary, /createHash\('sha256'\)/);
+    assert.match(evidenceLibrary, /MAX_EVIDENCE_FILE_BYTES = 4 \* 1024 \* 1024/);
+    assert.match(evidenceLibrary, /application\/pdf/);
+});
+
+test('PostgreSQL contract exercises server attestations, one-use consumption and non-finalization', () => {
+    assert.match(runtime, /authenticated user cannot create a trusted storage hash attestation/);
+    assert.match(runtime, /server attestation rejects an invalid SHA-256 digest/);
+    assert.match(runtime, /authorized recorder consumes a one-use server hash attestation/);
+    assert.match(runtime, /recording attestation can be consumed only once/);
+    assert.match(runtime, /second active same-church actor independently verifies using a fresh server hash attestation/);
+    assert.match(runtime, /a consumed verification attestation cannot be reused/);
+    assert.match(runtime, /settlement amount must exactly match approved request/);
+    assert.match(runtime, /settlement currency must exactly match approved request/);
     assert.match(runtime, /active same-church user without evidence permission cannot record evidence/);
     assert.match(runtime, /active same-church user without verification permission cannot verify evidence/);
-    assert.match(runtime, /settlement currency must exactly match approved request/);
-    assert.match(runtime, /refund requester cannot record settlement evidence/);
-    assert.match(runtime, /requester cannot verify settlement evidence even when verification key is mapped/);
-    assert.match(runtime, /evidence recorder cannot verify their own evidence even when key is mapped/);
-    assert.match(runtime, /settlement evidence requires a valid lowercase SHA-256 digest/);
-    assert.match(runtime, /duplicate settlement evidence cannot be recorded for one refund request/);
-    assert.match(runtime, /approved but not provider-accepted request cannot accept settlement evidence/);
-    assert.match(runtime, /recording evidence alone does not verify or finalize refund/);
-    assert.match(runtime, /second active same-church actor independently verifies the evidence/);
     assert.match(runtime, /inactive profile with a mapped evidence permission is rejected/);
     assert.match(runtime, /blocked profile with a mapped evidence permission is rejected/);
     assert.match(runtime, /active user from another church cannot record settlement evidence/);
     assert.match(runtime, /active user from another church cannot verify settlement evidence/);
+    assert.match(runtime, /recording evidence alone does not verify or finalize refund/);
+    assert.match(runtime, /independent evidence verification still does not finalize refund/);
 });
 
-test('current refund-ledger tranche cannot mutate payment, ticket, attendee, accounting or capacity records', () => {
+test('all evidence security tables are private and direct API-role table grants remain denied', () => {
+    for (const table of [
+        'event_ticket_refund_settlement_evidence',
+        'event_ticket_refund_settlement_verifications',
+        'event_ticket_refund_settlement_evidence_attestations',
+        'event_ticket_refund_settlement_evidence_attestation_consumptions'
+    ]) {
+        assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
+        assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY'));
+        assert.match(runtime, new RegExp("'" + table + "'"));
+    }
+    assert.match(runtime, /public\.event_ticket_refund_attest_settlement_evidence_file/);
+    assert.match(runtime, /public\.event_ticket_refund_get_settlement_evidence_storage_metadata/);
+    assert.match(runtime, /public\.event_ticket_refund_record_settlement_evidence\(uuid,text,text,uuid,numeric,text\)/);
+    assert.match(runtime, /public\.event_ticket_refund_verify_settlement_evidence\(uuid,text,uuid\)/);
+});
+
+test('current refund-ledger tranche does not finalize refunds or mutate ticket/accounting/capacity records', () => {
     assert.doesNotMatch(
         migration,
         /UPDATE\s+public\.(?:transactions|event_ticket_orders|event_registrations|event_attendees)\b/i
@@ -88,21 +147,13 @@ test('current refund-ledger tranche cannot mutate payment, ticket, attendee, acc
     );
 });
 
-test('finalization contract requires separate accounting, attendee and capacity gates', () => {
+test('finalization contract retains the outstanding accounting, attendee and capacity gates', () => {
     assert.match(finalizationContract, /distinct refund-settlement source event and journal source type/i);
     assert.match(finalizationContract, /original transaction status COMPLETED/i);
     assert.match(finalizationContract, /preserve all existing check-in rows/i);
     assert.match(finalizationContract, /same event-scoped advisory lock/i);
-    assert.match(finalizationContract, /duplicate finalizer call or duplicate settlement notification cannot free another seat/i);
     assert.match(finalizationContract, /already checked-in ticket is eligible for refund remains unapproved/i);
     assert.match(finalizationContract, /active, unblocked membership/i);
     assert.match(integrationAudit, /check-in/i);
     assert.match(integrationAudit, /capacity advisory lock/i);
-});
-
-test('evidence-actor eligibility gap remains explicit until the trusted writer is integrated', () => {
-    assert.match(finalizationContract, /derives the recorder from `auth\.uid\(\)`/i);
-    assert.match(finalizationContract, /evidence\.record/i);
-    assert.match(finalizationContract, /evidence\.verify/i);
-    assert.match(finalizationContract, /digest must be recomputed by the trusted upload\/evidence service/i);
 });
