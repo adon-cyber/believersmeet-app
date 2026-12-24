@@ -512,13 +512,13 @@ SELECT public.test_expect_sqlstate(
 
 SELECT public.test_expect_sqlstate(
     'refund requests cannot be truncated',
-    $sql$TRUNCATE TABLE private.event_ticket_refund_requests$sql$,
+    $sql$TRUNCATE TABLE private.event_ticket_refund_requests CASCADE$sql$,
     '55000'
 );
 
 SELECT public.test_expect_sqlstate(
     'provider attempts cannot be truncated',
-    $sql$TRUNCATE TABLE private.event_ticket_refund_provider_attempts$sql$,
+    $sql$TRUNCATE TABLE private.event_ticket_refund_provider_attempts CASCADE$sql$,
     '55000'
 );
 
