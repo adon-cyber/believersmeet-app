@@ -994,6 +994,10 @@ BEGIN
         RAISE EXCEPTION 'Expected completed reconciliation match row was not found';
     END IF;
 
+    -- Use a reconciliation manager here so the denial proves the completed
+    -- workflow-state lock rather than an Approver role lacking manage access.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
     v_denied:=false;
     BEGIN
         PERFORM public.accounting_unmatch_reconciliation_line_v2(v_match_id);
@@ -1003,6 +1007,8 @@ BEGIN
         RAISE EXCEPTION 'Completed reconciliation unexpectedly allowed a match to be removed';
     END IF;
 
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
     v_denied:=false;
     BEGIN
         PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
