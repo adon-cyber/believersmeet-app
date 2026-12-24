@@ -119,20 +119,25 @@ test('PostgreSQL contract exercises server attestations, one-use consumption and
 });
 
 test('all evidence security tables are private and direct API-role table grants remain denied', () => {
+    const rlsBlock = migration.slice(migration.indexOf('DO $rls$'), migration.indexOf('$rls$;'));
+    const postflight = migration.slice(migration.indexOf('DO $postflight$'), migration.indexOf('$postflight$;'));
     for (const table of [
         'event_ticket_refund_settlement_evidence',
         'event_ticket_refund_settlement_verifications',
         'event_ticket_refund_settlement_evidence_attestations',
         'event_ticket_refund_settlement_evidence_attestation_consumptions'
     ]) {
-        assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
-        assert.match(migration, new RegExp('ALTER TABLE private\\.' + table + ' FORCE ROW LEVEL SECURITY'));
-        assert.match(runtime, new RegExp("'" + table + "'"));
+        assert.ok(rlsBlock.includes("'" + table + "'"), 'RLS setup includes ' + table);
+        assert.ok(postflight.includes("'" + table + "'"), 'postflight checks ' + table);
+        assert.ok(runtime.includes("'" + table + "'"), 'runtime contract checks ' + table);
     }
-    assert.match(runtime, /public\.event_ticket_refund_attest_settlement_evidence_file/);
-    assert.match(runtime, /public\.event_ticket_refund_get_settlement_evidence_storage_metadata/);
-    assert.match(runtime, /public\.event_ticket_refund_record_settlement_evidence\(uuid,text,text,uuid,numeric,text\)/);
-    assert.match(runtime, /public\.event_ticket_refund_verify_settlement_evidence\(uuid,text,uuid\)/);
+    assert.match(rlsBlock, /ALTER TABLE private\\.%I ENABLE ROW LEVEL SECURITY/);
+    assert.match(rlsBlock, /ALTER TABLE private\\.%I FORCE ROW LEVEL SECURITY/);
+    assert.match(runtime, /public\\.event_ticket_refund_attest_settlement_evidence_file/);
+    assert.match(runtime, /public\\.event_ticket_refund_get_settlement_evidence_storage_metadata/);
+    assert.match(runtime, /public\\.event_ticket_refund_assert_settlement_evidence_record_permission/);
+    assert.match(runtime, /public\\.event_ticket_refund_record_settlement_evidence\\(uuid,text,text,uuid,numeric,text\\)/);
+    assert.match(runtime, /public\\.event_ticket_refund_verify_settlement_evidence\\(uuid,text,uuid\\)/);
 });
 
 test('current refund-ledger tranche does not finalize refunds or mutate ticket/accounting/capacity records', () => {
