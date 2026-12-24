@@ -1412,7 +1412,6 @@ DECLARE
     v_order RECORD;
     v_request RECORD;
     v_attempt_status TEXT;
-    v_approver UUID;
     v_currency TEXT := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_settlement_currency,'')));
     v_evidence_id UUID;
 BEGIN
