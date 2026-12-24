@@ -94,6 +94,8 @@ test('PostgreSQL runtime contract proves fiscal-year guardrails and the full mak
     assert.match(runtime, /Financial Viewer unexpectedly finalized a fiscal-year close/);
     assert.match(runtime, /accounting_submit_journal/);
     assert.match(runtime, /accounting_approve_journal/);
+    assert.match(runtime, /Fiscal-year preparer with an additional Financial Approver role unexpectedly approved their own closing journal/);
+    assert.match(runtime, /Financial Viewer unexpectedly posted the approved closing journal/);
     assert.match(runtime, /accounting_post_journal/);
     assert.match(runtime, /accounting_finalize_fiscal_year_close/);
     assert.match(runtime, /creator\/approver\/poster separation/);
