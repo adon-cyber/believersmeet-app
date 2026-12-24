@@ -55,6 +55,7 @@ DECLARE
     v_member_result jsonb;
     v_guest_result jsonb;
     v_cross_church_denied boolean := FALSE;
+    v_missing_contact_denied boolean := FALSE;
 BEGIN
     INSERT INTO public.churches(id,status) VALUES(v_church,'approved'),(v_other_church,'approved');
     INSERT INTO auth.users(id) VALUES(v_manager),(v_member),(v_foreign_member);
@@ -95,7 +96,19 @@ BEGIN
         RAISE EXCEPTION 'A rejected cross-church member created a ticket order.';
     END IF;
 
-    v_guest_result:=public.create_event_ticket_venue_order(v_event,NULL,'Walk-in Guest',NULL,NULL);
+    BEGIN
+        PERFORM public.create_event_ticket_venue_order(v_event,NULL,'Walk-in No Contact',NULL,NULL);
+    EXCEPTION WHEN invalid_parameter_value THEN
+        v_missing_contact_denied:=TRUE;
+    END;
+    IF NOT v_missing_contact_denied THEN
+        RAISE EXCEPTION 'A guest order without an email or phone number was accepted.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM private.event_ticket_guest_attendees WHERE event_id=v_event AND attendee_name='Walk-in No Contact') THEN
+        RAISE EXCEPTION 'A guest order without contact details created a guest identity.';
+    END IF;
+
+    v_guest_result:=public.create_event_ticket_venue_order(v_event,NULL,'Walk-in Guest','guest@venue.example',NULL);
     IF v_guest_result->>'identity_type' IS DISTINCT FROM 'guest'
        OR v_guest_result->>'payment_status' IS DISTINCT FROM 'PENDING'
        OR v_guest_result->>'ticket_status' IS DISTINCT FROM 'NOT_ISSUED' THEN
@@ -104,7 +117,7 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM private.event_ticket_guest_attendees
         WHERE order_id=(v_guest_result->>'order_id')::uuid AND event_id=v_event
-          AND attendee_name='Walk-in Guest' AND created_by=v_manager
+          AND attendee_name='Walk-in Guest' AND attendee_email='guest@venue.example' AND created_by=v_manager
     ) THEN
         RAISE EXCEPTION 'A guest venue order did not create its event-only private identity.';
     END IF;
