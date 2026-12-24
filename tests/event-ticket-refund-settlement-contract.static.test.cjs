@@ -19,23 +19,31 @@ test('settlement evidence is bound to an accepted or explicitly reviewed refund 
     assert.match(migration, /evidence_sha256 ~ '\^\[0-9a-f\]\{64\}\$'/);
 });
 
-test('settlement evidence keeps requester, approver, recorder and verifier identities separate', () => {
-    const guard = migration.slice(
-        migration.indexOf('CREATE FUNCTION private.event_ticket_refund_guard_settlement_evidence()'),
-        migration.indexOf('CREATE FUNCTION private.event_ticket_refund_prevent_evidence_mutation()')
+test('settlement evidence uses separate authenticated recorder and verifier RPCs', () => {
+    const recorder = migration.slice(
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_record_settlement_evidence('),
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_verify_settlement_evidence(')
     );
-    assert.match(guard, /NEW\.recorded_by_user_id = v_request\.requested_by_user_id/);
-    assert.match(guard, /NEW\.verified_by_user_id = v_request\.requested_by_user_id/);
-    assert.match(guard, /NEW\.recorded_by_user_id IS NOT DISTINCT FROM v_request\.approver_user_id/);
-    assert.match(guard, /NEW\.verified_by_user_id IS NOT DISTINCT FROM v_request\.approver_user_id/);
-    assert.match(guard, /NEW\.recorded_by_user_id = NEW\.verified_by_user_id/);
-    assert.match(migration, /UNIQUE \(church_id, refund_request_id\)/);
-    assert.match(migration, /UNIQUE \(transaction_id\)/);
+    const verifier = migration.slice(
+        migration.indexOf('CREATE FUNCTION public.event_ticket_refund_verify_settlement_evidence('),
+        migration.indexOf('COMMENT ON TABLE private.event_ticket_refund_requests')
+    );
+    assert.match(recorder, /v_actor UUID := auth\.uid\(\)/);
+    assert.match(recorder, /accounting\.event_ticket_refunds\.evidence\.record/);
+    assert.match(recorder, /v_actor = v_request\.requested_by_user_id/);
+    assert.match(recorder, /v_actor IS NOT DISTINCT FROM v_request\.approver_user_id/);
+    assert.match(verifier, /v_actor UUID := auth\.uid\(\)/);
+    assert.match(verifier, /accounting\.event_ticket_refunds\.evidence\.verify/);
+    assert.match(verifier, /v_actor IS NOT DISTINCT FROM v_evidence\.recorded_by_user_id/);
+    assert.match(migration, /CREATE TABLE private\.event_ticket_refund_settlement_verifications/);
     assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_evidence/);
+    assert.match(migration, /BEFORE UPDATE OR DELETE ON private\.event_ticket_refund_settlement_verifications/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_record_settlement_evidence[\s\S]*?TO authenticated/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_verify_settlement_evidence[\s\S]*?TO authenticated/);
 });
 
 test('PostgreSQL contract exercises evidence integrity and proves evidence insertion is not finalization', () => {
-    assert.match(runtime, /settlement evidence happy-path fixture uses two distinct active same-church actors/);
+    assert.match(runtime, /authorized active same-church recorder is derived from authenticated identity/);
     assert.match(runtime, /settlement evidence transaction must match the approved request/);
     assert.match(runtime, /settlement evidence currency must match the approved request currency/);
     assert.match(runtime, /refund requester cannot record settlement evidence/);
@@ -44,7 +52,12 @@ test('PostgreSQL contract exercises evidence integrity and proves evidence inser
     assert.match(runtime, /settlement evidence requires a valid SHA-256 digest/);
     assert.match(runtime, /duplicate final-settlement evidence cannot be recorded for one payment/);
     assert.match(runtime, /approved but not provider-accepted request cannot accept settlement evidence/);
-    assert.match(runtime, /recording final-settlement evidence alone does not finalize the refund/);
+    assert.match(runtime, /recording evidence alone does not verify or finalize refund/);
+    assert.match(runtime, /second active same-church actor independently verifies the evidence/);
+    assert.match(runtime, /inactive profile with a mapped evidence permission is rejected/);
+    assert.match(runtime, /blocked profile with a mapped evidence permission is rejected/);
+    assert.match(runtime, /active user from another church cannot record settlement evidence/);
+    assert.match(runtime, /active user from another church cannot verify settlement evidence/);
 });
 
 test('current refund-ledger tranche cannot mutate payment, ticket, attendee, accounting or capacity records', () => {
@@ -75,6 +88,8 @@ test('finalization contract requires separate accounting, attendee and capacity 
 });
 
 test('evidence-actor eligibility gap remains explicit until the trusted writer is integrated', () => {
-    assert.match(finalizationContract, /does not itself prove that the recorder\/verifier are active church users/i);
-    assert.match(finalizationContract, /future trusted evidence-recording RPC must validate current actor eligibility and church scope/i);
+    assert.match(finalizationContract, /the recorder's identity is taken from auth\.uid/i);
+    assert.match(finalizationContract, /evidence\.record/i);
+    assert.match(finalizationContract, /evidence\.verify/i);
+    assert.match(finalizationContract, /digest is computed from the actual retained file/i);
 });
