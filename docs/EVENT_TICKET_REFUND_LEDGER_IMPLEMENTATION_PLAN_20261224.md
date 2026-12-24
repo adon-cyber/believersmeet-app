@@ -317,7 +317,7 @@ Added `lib/pesapal-event-ticket-tender.js` and `tests/pesapal-event-ticket-tende
 - The result includes a classifier version. The classifier does not approve refunds, set application policy, make provider calls, or establish settlement.
 - Because Pesapal's API 3.0 reference describes `payment_method` as a card brand or mobile-money method but does not publish an exhaustive value catalogue, this allowlist is deliberately finite. Actual merchant response values not listed must stay in review until verified and added with regression tests.
 
-The PR #120 PostgreSQL workflow now runs this Node.js 24 unit suite before the disposable PostgreSQL 17 migration/contract. The workflow triggered on the new current head `0232d981287f3ee1fc372363f21a84b24695fe9b`; its exact-head result is pending at the time of this plan update.
+The PR #120 PostgreSQL workflow now runs this Node.js 24 unit suite before the disposable PostgreSQL 17 migration/contract. Both substantive steps passed on exact current head `6f3bd2c865087feb7c4732c67ad3aa60e9cf29fa`; the completed workflow was successful. All 10 current-head pull-request acceptance workflows also passed on that same SHA.
 
 Before implementing the refund adapter:
 
