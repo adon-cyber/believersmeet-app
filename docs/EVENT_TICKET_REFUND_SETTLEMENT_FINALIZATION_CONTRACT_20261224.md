@@ -13,21 +13,26 @@ The finalizer must be a single, idempotent trusted operation that coordinates in
 
 ## 2. What the current ledger does and does not prove
 
-The current PR #120 migration now provides:
-- a protected private settlement-evidence table separate from provider-attempt outcomes;
-- an authenticated `event_ticket_refund_record_settlement_evidence` RPC that derives the recorder from `auth.uid()`, checks the request/order/transaction/amount/currency and requires `accounting.event_ticket_refunds.evidence.record`;
-- a separate authenticated `event_ticket_refund_verify_settlement_evidence` RPC that derives the verifier from `auth.uid()` and requires `accounting.event_ticket_refunds.evidence.verify`;
-- a separate, append-only verification table; the verifier must differ from the requester, original approver and recorder;
-- use of the existing `assert_church_accounting_permission` helper, which checks the actor's active, unblocked church profile, approved church and currently assigned permission while holding the membership/church row locks;
-- no direct anon/authenticated/service-role table privileges, and no role-to-permission mappings seeded by this work.
+The current PR #120 source now provides a private evidence-storage path and a separate authenticated record/verify workflow:
 
-The expanded PostgreSQL 17 contract tests active same-church recorder/verifier success, requester and approver conflicts, recorder self-verification, inactive and blocked users despite fixture permission rows, cross-church attempts, mismatched amount/currency, malformed hashes, duplicate evidence/verification, premature evidence while the request is only approved, immutable records, and the fact that recording and verifying evidence alone leave the refund request, original transaction and ticket order unchanged.
+- `api/event-ticket-refund-evidence.js` is POST-only, restricted to Vercel Preview and disabled unless `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true`. It verifies the caller's access token and uses a request-scoped Supabase client for the authenticated RPCs.
+- Before reading file bytes, the API calls `event_ticket_refund_assert_settlement_evidence_record_permission`. The write RPC repeats the permission, requester/approver, payment/order, attempt and amount/currency checks under its own locks.
+- Evidence is limited to PDF, JPEG or PNG signatures and 4 MiB. The server generates an unguessable object key under the refund request namespace and uploads to the private `event-ticket-refund-evidence` bucket with overwrite disabled.
+- The server downloads the retained object again, inspects its actual bytes and computes SHA-256 from that downloaded content. It does not accept a browser-provided object key or digest.
+- A service-role-only `event_ticket_refund_attest_settlement_evidence_file` RPC creates an immutable, actor- and request-bound attestation containing the object key, digest, MIME type and byte length. The authenticated record RPC consumes the attestation exactly once.
+- Independent verification retrieves only scoped object metadata through `event_ticket_refund_get_settlement_evidence_storage_metadata`, downloads the same private object again, recomputes the hash, creates a new verification attestation for the second actor, and consumes it once through the authenticated verification RPC.
+- The evidence, verification, attestation and attestation-consumption tables are private, RLS/Force-RLS protected and append-only. No signed or public object URL is returned.
+- Both user-facing actions use the existing `assert_church_accounting_permission` helper. Requester, original approver and recorder exclusions remain enforced. No Finance role-to-permission mapping is seeded.
 
-**Remaining evidence-integrity limitation:** the database validates the SHA-256 string format, but the RPC currently receives that digest as an input and does not independently download the Storage object and recompute the hash from its bytes. The storage object key is optional. Before finalization, a trusted upload/evidence service must validate the stored object, recompute and compare its digest, bind the immutable object key to the evidence record, and preserve provenance. The current RPC permissions are deliberately not mapped to any Finance role; the control owner must approve the actor matrix before anyone can use these actions.
+The disposable PostgreSQL 17 contract covers service-role-only attestation creation, malformed path/MIME/hash rejection, active same-church record preflight, unauthorized preflight denial, exact metadata binding, one-use consumption, independent verification attestations, cross-church/inactive/blocked/unassigned actors, immutable audit rows and the invariant that neither action finalizes a refund or changes the original transaction/ticket.
 
-Both evidence RPCs use the payment callback lock order: lock the original transaction, lock the ticket order, acquire the church-scoped advisory lock used to serialize financial authorization changes, then lock the refund request and evidence rows. This avoids taking the church advisory lock while waiting for a payment row that a callback may hold while waiting for church-scoped work. A full integrated-schema deadlock/concurrency test remains required before rollout.
+**Integration limitation:** these are source and disposable-test results. No real Supabase Preview bucket has been created or exercised, the Preview-only route has not been deployed, and no end-to-end browser upload/download has been performed. The feature flag remains off unless explicitly set in a Preview environment. The service-role API route is the trusted bridge to Storage; a database attestation proves what that server reported after re-downloading and hashing the object, not independent proof that Pesapal paid the refund. The Storage bucket is private and the application never issues a public or signed URL.
 
-The evidence and verification rows are audit inputs. Neither is self-authenticating proof that Pesapal paid the refund.
+The RPC permissions remain deliberately unmapped to any Finance role; the product/control owner must approve the actor matrix before enabling the feature.
+
+Both evidence RPCs use the payment callback lock order: transaction, ticket order, church-scoped advisory lock, refund request and evidence/attestation rows. The write RPC repeats the early preflight checks under locks. A full integrated-schema deadlock/concurrency test remains required before rollout.
+
+Evidence and verification are audit inputs. Neither is self-authenticating proof that Pesapal paid the refund.
 
 ## 3. Required state gates
 
@@ -52,8 +57,8 @@ The trusted recorder must establish all of the following under transaction/row l
 2. Provider response classification is accepted or explicitly routed to a manual-review path; a timeout or unknown provider result is never treated as settlement proof.
 3. The evidence is a supported, merchant-confirmed final-completion artifact for the actual Pesapal merchant account. Provider acceptance alone is insufficient.
 4. The evidence reference, evidence type, original transaction, exact settled amount and original currency match the approved request. The saved minor-unit exponent is preserved.
-5. The evidence digest must be recomputed by the trusted upload/evidence service from the actual retained file/object and compared with the stored bytes. The current RPC only validates digest shape, not file contents.
-6. The recorder and verifier are separate authenticated church users. The current RPCs enforce the dedicated record/verify keys and recheck active, unblocked membership in an approved church; the requester and original approver are excluded. The role mappings remain unseeded and require explicit control-owner approval.
+5. The Preview-only trusted upload service must store the file in the private bucket, download the retained object and compute SHA-256 from those downloaded bytes. The database accepts only a matching service-role attestation and consumes it once; the authenticated browser never supplies a path or digest. This source implementation still needs exact Preview/Storage end-to-end acceptance.
+6. The recorder and verifier are separate authenticated church users. Both must pass the dedicated record/verify keys and active, unblocked membership check in an approved church; the requester and original approver are excluded. The role mappings remain unseeded and require explicit control-owner approval.
 7. A duplicate evidence callback or retry cannot create a second evidence or verification row, second settlement, or seat release.
 
 The requires_review status allows a permissioned recorder to attach evidence for investigation only when the stored attempt is classified unknown. It does not imply automatic settlement. A manual-review path must specify which evidence types and approvals can move a request into finalization.
@@ -151,7 +156,7 @@ The exact combined lock order must be verified against the merged ticket, Accoun
 - Duplicate settlement delivery/finalizer replay does not decrement capacity twice.
 - Capacity status and capacity reduction validation remain correct after finalization.
 
-The current PR #120 PostgreSQL 17 workflow exercises the separate authenticated record/verify RPCs, active-membership/permission checks, evidence-table integrity and pre-finalization invariants only. It still does not independently hash uploaded file bytes or confirm Pesapal settlement. The accounting/ticket/capacity tests above require the deliberately integrated schema line including PR #105, PR #116, PR #118 and the selected Accounting implementation. The current fixture is not a substitute for that integration.
+The current PR #120 workflow exercises the file-signature/hash utility suite, static Preview API boundary, service-role-only database attestations, one-use attestation consumption, authenticated record/verify RPCs, active-membership/permission checks, evidence-table integrity and pre-finalization invariants in a disposable PostgreSQL 17 fixture. It does not exercise a real Supabase Storage bucket, deployed Preview API or browser upload/download, and it does not confirm Pesapal settlement. The accounting/ticket/capacity tests above require the deliberately integrated schema line including PR #105, PR #116, PR #118 and the selected Accounting implementation. The current fixture is not a substitute for that integration.
 
 ## 9. Out-of-scope payment lanes
 
@@ -183,6 +188,6 @@ A static Node contract also protects the current tranche from introducing a refu
 
 ## 12. Release boundary
 
-This contract is documentation and disposable-test scope only. It does not add a finalization RPC, accounting source event/journal, Pesapal adapter, ticket status change, attendee update, capacity release, Staging write/migration, Production action, deployment, alias change or PR merge.
+This contract and the trusted evidence-storage source are still source/disposable-test scope only. The Preview endpoint is feature-disabled by default and has not been deployed or exercised against a real bucket. No finalization RPC, accounting source event/journal, Pesapal adapter, ticket status change, attendee update, capacity release, Staging write/migration, Production action, deployment, alias change or PR merge has occurred.
 
 PR #120 remains Draft and unmerged. The dependent feature PRs remain separate. Provider finality, approved product/Finance policy, complete integrated PostgreSQL concurrency tests, and exact integrated Preview/browser acceptance remain mandatory.
