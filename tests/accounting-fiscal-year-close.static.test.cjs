@@ -87,7 +87,7 @@ test('fiscal-year finalization enforces independent finalizer and approved, post
     assert.match(finalize, /accounting_assert_period_close_ready/);
     assert.match(finalize, /unresolved journals remain in the fiscal year/);
     assert.match(finalize, /unresolved accounting source events/);
-    assert.match(finalize, /income\/expense balances for this fiscal year/);
+    assert.match(finalize, /income\/expense accounts still have nonzero balances after the closing journal/);
     assert.match(finalize, /'fiscal_year_closed'/);
 });
 
