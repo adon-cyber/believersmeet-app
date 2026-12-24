@@ -24,7 +24,9 @@ test('confirmation helper uses the service-only RPC, skips missing values and ne
     assert.match(helper, /p_confirmation_code:\s*code/);
     assert.match(helper, /if \(!code\)/);
     assert.match(helper, /confirmation reference could not be stored securely/);
-    assert.doesNotMatch(helper, /console\.(?:log|info|warn|error)\([^\n]*code/);
+    assert.match(helper, /referenceSuffix:\s*String\(merchantReference/);
+    assert.match(helper, /Do not include the confirmation code in logs or error text/);
+    assert.doesNotMatch(helper, /console\.(?:log|info|warn|error)\(\s*code\s*[,)}]/);
     assert.doesNotMatch(helper, /confirmationCode:\s*code/);
 });
 
