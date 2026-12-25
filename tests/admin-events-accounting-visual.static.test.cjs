@@ -40,30 +40,33 @@ test('Admin text fields, secondary buttons, disabled controls and tables have cl
     assert.match(css, /main tbody tr:hover td/);
 });
 
-test('Admin event cards show complete titles and accessible roster selection', () => {
+test('Admin event registrations use a searchable table and accessible roster management', () => {
     const admin = read('admin.html');
-    const css = read('css/admin-console-visual.css');
+    const css = read('css/admin-events-listing.css');
 
-    assert.match(admin, /bm-admin-event-card-title/);
-    assert.match(admin, /bm-admin-event-card-footer/);
-    assert.match(admin, /role="button" tabindex="0"/);
-    assert.match(admin, /onkeydown="if\(event\.key===\x27Enter\x27\|\|event\.key===\x27 \x27\)/);
-    assert.doesNotMatch(admin, /line-clamp-1/);
+    assert.match(admin, /id="admin-event-registration-search"/);
+    assert.match(admin, /id="admin-event-registration-status"/);
+    assert.match(admin, /id="admin-events-selector-tbody"/);
+    assert.match(admin, /data-admin-roster-event/);
+    assert.match(admin, /type="button" class="bm-admin-event-manage-button"/);
     assert.match(admin, /bm-admin-section-action/);
-    assert.match(css, /\.bm-admin-event-card-title[\s\S]*?overflow-wrap:\s*anywhere/);
-    assert.match(css, /\.bm-admin-event-status\.is-upcoming[\s\S]*?color:\s*#1e40af/);
-    assert.match(css, /\.bm-admin-event-status\.is-past[\s\S]*?color:\s*#475569/);
+    assert.match(css, /\.bm-admin-event-table/);
+    assert.match(css, /\.bm-admin-event-status-pill\.upcoming/);
+    assert.match(css, /\.bm-admin-event-status-pill\.past/);
 });
 
-test('Invite-only event cards use a dedicated visual hook without changing invite workflows', () => {
+test('Invite-only event access uses a searchable listing and expandable management controls', () => {
     const source = read('js/admin-events.js');
-    const css = read('css/admin-console-visual.css');
+    const css = read('css/admin-events-listing.css');
 
-    assert.match(source, /bm-admin-invite-event-card/);
+    assert.match(source, /admin-invite-events-tbody/);
+    assert.match(source, /data-admin-invite-toggle/);
+    assert.match(source, /data-admin-invite-attendees/);
     assert.match(source, /loadAdminEvents\(/);
     assert.match(source, /inviteChurchToEvent\(/);
     assert.match(source, /inviteMember\(/);
-    assert.match(css, /#admin-events-list > \.bm-admin-invite-event-card/);
+    assert.match(css, /\.bm-admin-invite-table/);
+    assert.match(css, /\.bm-admin-invite-detail-grid/);
 });
 
 test('Accounting removes competing inline dark styles and loads one authoritative light stylesheet', () => {
