@@ -93,7 +93,7 @@ test('Paid registration rows without coupon_number never become Free coupons', (
   assert.match(html, /record\?\.coupon_number/);
   assert.match(html, /Paid ticket registrations deliberately have no coupon_number/);
   assert.match(html, /async function renderCouponCards\(regList\)/);
-  assert.match(html, /Coupon code not issued/);
+  assert.match(html, /No admission pass issued/);
 });
 
 test('payment return page offers only the receiving church authorised Finance contact', () => {
