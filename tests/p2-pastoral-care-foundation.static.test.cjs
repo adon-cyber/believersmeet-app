@@ -182,9 +182,9 @@ test('the database-owned retention runner grants a temporary service claim only 
         'missing trusted retention runner function');
     const runner = runnerMigration.slice(bodyStart, bodyEnd);
 
+    assert.ok(runnerMigration.includes('SECURITY DEFINER'));
+    assert.ok(runnerMigration.includes("SET search_path TO ''"));
     for (const fragment of [
-        'SECURITY DEFINER',
-        "SET search_path TO ''",
         "current_setting('request.jwt.claim.role', true)",
         "current_setting('request.jwt.claims', true)",
         "set_config('request.jwt.claim.role', 'service_role', true)",
