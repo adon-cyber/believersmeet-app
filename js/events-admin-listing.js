@@ -322,6 +322,9 @@
 
         if (typeof window.switchPageView === 'function') window.switchPageView('listing');
         syncAdminEventsWorkspaceButtons();
+        // Do not depend on the visitor pressing Refresh. The RPC is safe to call
+        // again from loadEvents(); overlapping refreshes share state.refreshPromise.
+        void refreshAdminEventsListing();
     }
 
     window.initAdminEventsListing = initAdminEventsListing;
