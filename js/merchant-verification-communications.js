@@ -154,6 +154,9 @@
         const visibleThreads = state.threads.filter(thread =>
             !query || [thread.subject,thread.church_name,thread.currency_code,thread.status].join(' ').toLowerCase().includes(query)
         );
+        if (query && state.selectedThreadId && !visibleThreads.some(thread => thread.thread_id === state.selectedThreadId)) {
+            renderEmptyDetail();
+        }
         host.innerHTML = visibleThreads.length ? visibleThreads.map(thread => {
             const selected = thread.thread_id === state.selectedThreadId;
             const unread = Number(thread.unread_count || 0);
