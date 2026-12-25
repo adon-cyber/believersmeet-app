@@ -528,6 +528,15 @@ function applySuperAdminTableFilters() {
         });
         const count = document.getElementById(countId);
         if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' record' : ' records');
+        let empty = body.querySelector('[data-super-admin-filter-empty]');
+        if (rows.length > 0 && !empty) {
+            empty = document.createElement('tr');
+            empty.dataset.superAdminFilterEmpty = 'true';
+            const span = Math.max(1, body.closest('table')?.querySelectorAll('thead th').length || 1);
+            empty.innerHTML = '<td colspan="' + span + '" class="px-5 py-7 text-center text-sm text-slate-500">No records match these filters.</td>';
+            body.appendChild(empty);
+        }
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
     });
 }
 
