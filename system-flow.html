@@ -107,8 +107,8 @@
                     <h3 class="mt-3 text-lg font-bold text-white">Welcome, care and leadership</h3>
                     <p class="mt-2 text-sm leading-relaxed text-slate-400">Follow up consented visitors, use the appropriate pastoral workflow and route church requests to authorised leaders.</p>
                     <div class="mt-4 grid gap-2 text-sm">
-                        <a class="font-semibold text-blue-300 hover:text-white" href="visitor-welcome.html">Visitor welcome and consent →</a>
-                        <a class="font-semibold text-blue-300 hover:text-white" href="visitors.html">Visitors and follow-up register →</a>
+                        <a class="font-semibold text-blue-300 hover:text-white" href="visitors.html">Visitors, consent settings and follow-up register →</a>
+                        <span class="text-xs leading-5 text-slate-500">The visitor welcome form is reached through the church-specific link or QR generated inside Visitors &amp; Follow-Up. Do not share the bare visitor-welcome.html page address.</span>
                         <a class="font-semibold text-blue-300 hover:text-white" href="pastoral-care.html">Pastoral Care (when enabled) →</a>
                         <a class="font-semibold text-blue-300 hover:text-white" href="pastoral-care-admin.html">Pastoral Care setup (Church Admin) →</a>
                         <a class="font-semibold text-blue-300 hover:text-white" href="leadership-inbox.html">Pastor and Deacon leadership inbox →</a>
@@ -428,10 +428,10 @@
                 <details class="flow-card rounded-2xl p-6">
                     <summary class="cursor-pointer text-lg font-bold text-white">How to welcome and follow up a visitor</summary>
                     <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-300">
-                        <li>Share the church's approved <a class="font-bold text-blue-300" href="visitor-welcome.html">Visitor Welcome</a> link or QR code.</li>
-                        <li>Collect identifiable visitor details only when the visitor explicitly requests contact and accepts the church's current consent notice.</li>
-                        <li>An authorised Church Admin can review the consented record and assign it to an eligible same-church follow-up worker.</li>
-                        <li>The assigned worker opens <a class="font-bold text-blue-300" href="visitors.html">Visitors &amp; Follow-Up</a> and records the permitted contact attempt, return visit or next action.</li>
+                        <li>The Church Admin opens <a class="font-bold text-blue-300" href="visitors.html">Visitors &amp; Follow-Up</a>, checks the church's approved consent wording and retention readiness, then enables public visitor intake only when the server reports that it is ready.</li>
+                        <li>After saving, copy the church-specific welcome URL or display/print its QR code from the Visitors workspace. The generated URL includes the church identifier required by the welcome form; the bare visitor-welcome.html address is not a shareable church link.</li>
+                        <li>Share that exact church-specific link or QR. Collect identifiable visitor details only when the visitor explicitly requests contact and accepts the church's current consent notice. Attending without submitting is always allowed.</li>
+                        <li>An authorised Church Admin reviews the consented record and assigns it to an eligible same-church follow-up worker. The assigned worker returns to Visitors &amp; Follow-Up to record permitted contact attempts, return visits or next actions.</li>
                         <li>Do not put counselling, medical, safeguarding, welfare or child-related notes into the general visitor follow-up record.</li>
                     </ol>
                     <a href="visitors.html" class="mt-4 inline-flex text-sm font-bold text-blue-300 hover:text-white">Open Visitors &amp; Follow-Up →</a>
@@ -440,8 +440,8 @@
                 <details class="flow-card rounded-2xl p-6">
                     <summary class="cursor-pointer text-lg font-bold text-white">How Pastoral Care is supposed to work—and when it is available</summary>
                     <div class="mt-4 space-y-3 text-sm leading-relaxed text-slate-300">
-                        <p>Pastoral Care is a separate, adult, non-clinical support workflow. When it has been installed and enabled for a church, a member chooses one fixed request category, reads that church's privacy notice and explicitly consents before submitting. The church derives the member's church from the signed-in profile; the member cannot choose another church.</p>
-                        <p>The Church Admin first opens <a class="font-bold text-blue-300" href="pastoral-care-admin.html">Pastoral Care Setup</a>, appoints active Pastors in that church, writes a clear notice/version and retention period, saves the routes and then enables intake. The trusted scheduled retention purge must be configured and have a recent successful run; the server rejects enablement and submissions while that safety check is not healthy.</p>
+                        <p>Pastoral Care is a separate, adult, non-clinical support workflow. It is not automatically available just because the pages exist in the source code. The P2.1 database rollout and a trusted scheduled retention purge must first be installed and verified in the church's environment. The intake remains disabled until that service is healthy and a Church Admin explicitly enables it.</p>
+                        <p>Once available, a member chooses one fixed request category, reads that church's privacy notice and explicitly consents before submitting. The church derives the member's church from the signed-in profile; the member cannot choose another church. The Church Admin opens <a class="font-bold text-blue-300" href="pastoral-care-admin.html">Pastoral Care Setup</a>, appoints active same-church Pastors, writes a clear notice/version and retention period, saves the routes and enables intake only after the server confirms that the retention scheduler has completed a successful run within the last 48 hours. Missing migrations, missing scheduler configuration or a stale heartbeat must keep intake closed.</p>
                         <p>An assigned Pastor opens <a class="font-bold text-blue-300" href="pastoral-care.html">Pastoral Care</a> to view only their current assigned requests and mark them contacted or closed. Members can review their own request status and withdraw an open request. Church Admins manage consent and routing, not private case narratives.</p>
                         <p class="font-semibold text-amber-200">This intake is not for emergencies, medical or clinical information, child-related matters, safeguarding disclosures or confidential counselling narratives. Use the church's designated urgent, safeguarding or professional support channel. If Pastoral Care is missing from your menu, the service is not installed, healthy or enabled for your church; do not use another person's account.</p>
                     </div>
@@ -592,7 +592,7 @@
                 <h2 class="mt-3 text-3xl font-black text-white sm:text-4xl">The workspace follows your role</h2>
                 <p class="mt-4 leading-relaxed text-slate-400">Not every account sees every page. The database and server-side checks enforce permissions; hiding a menu item is not the security boundary.</p>
             </div>
-            <div class="grid gap-5 md:grid-cols-3">
+            <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 <article class="flow-card rounded-2xl p-6">
                     <h3 class="text-lg font-bold text-white">Members</h3>
                     <p class="mt-2 text-sm leading-relaxed text-slate-400">See their own profile, community features, church information and giving history, subject to account and membership status.</p>
@@ -604,6 +604,23 @@
                 <article class="flow-card rounded-2xl p-6">
                     <h3 class="text-lg font-bold text-white">Finance and accounting roles</h3>
                     <p class="mt-2 text-sm leading-relaxed text-slate-400">Use role-specific financial screens and approval actions. Posting, review and approval responsibilities remain separated by the configured controls.</p>
+                </article>
+             
+                <article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Pastors and Deacons</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Pastors use the Leadership Inbox and only those Pastoral Care cases explicitly assigned to them when the separate service is enabled. Deacons receive only the request categories and actions allowed by the existing leadership-routing rules; a public leadership card alone does not grant access.</p>
+                </article>
+                <article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Group Leaders and ministry workers</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Appointed Group Leaders work within their assigned group. Other ministry and volunteer workers see only activities, rosters or follow-up records explicitly assigned to them. Volunteer duties never grant access to confidential care records.</p>
+                </article>
+                <article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Visitors and guests</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Visitors can browse public church details and attend without creating an account. They can submit a church-specific welcome request only when that church has enabled intake and they choose to consent. Guest giving and public event participation have their own purpose-specific flows.</p>
+                </article>
+                <article class="flow-card rounded-2xl p-6">
+                    <h3 class="text-lg font-bold text-white">Platform administrators</h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Super Admins manage platform-level approvals, settings and oversight. Platform administration does not automatically grant routine access to private visitor, counselling or pastoral case details.</p>
                 </article>
             </div>
             <div class="mt-6 flow-card rounded-2xl p-6">
