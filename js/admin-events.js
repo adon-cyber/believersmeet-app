@@ -385,201 +385,249 @@ async function openAttendeesModal(eventId) {
     `;
 }
 
-async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin = adminEventsIsSuperAdmin) {
-    const container =
-        document.getElementById('admin-events-list') ||
-        document.getElementById('admin-events-container');
+let adminManagedInvitationEvents = [];
+let adminInvitationSearch = '';
+let adminInvitationStatus = 'all';
+let adminInvitationExpandedEventId = null;
+let adminInvitationLoadPromise = null;
 
+function adminEventDateLabel(value) {
+    if (!value) return 'Date to be announced';
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+        ? date.toLocaleString()
+        : 'Date to be announced';
+}
+
+function adminInvitationEventStatus(eventRecord) {
+    const date = new Date(eventRecord?.event_date || '');
+    return Number.isFinite(date.getTime()) && date.getTime() < Date.now()
+        ? 'past'
+        : 'upcoming';
+}
+
+function renderAdminInvitationListing() {
+    const container = document.getElementById('admin-events-list');
     if (!container) return;
+    const query = adminInvitationSearch.trim().toLowerCase();
+    const filtered = adminManagedInvitationEvents.filter(record => {
+        const haystack = [
+            record.title,
+            record.location,
+            record.category,
+            record.hostName
+        ].join(' ').toLowerCase();
+        if (query && !haystack.includes(query)) return false;
+        if (adminInvitationStatus !== 'all' &&
+            adminInvitationEventStatus(record) !== adminInvitationStatus) return false;
+        return true;
+    });
 
-    container.innerHTML =
-        '<div class="text-center py-6 text-gray-500">Loading events...</div>';
+    const toolbar = '<div class="bm-admin-invite-toolbar">' +
+        '<label class="bm-admin-invite-search"><i class="fas fa-search" aria-hidden="true"></i>' +
+        '<input id="admin-invite-event-search" type="search" maxlength="100" autocomplete="off" placeholder="Search events or host churches..." aria-label="Search invited events"></label>' +
+        '<label class="bm-admin-invite-filter"><span class="sr-only">Filter invite events</span>' +
+        '<select id="admin-invite-event-status" aria-label="Filter invite events">' +
+        '<option value="all">All events</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select></label>' +
+        '<span id="admin-invite-event-count" class="bm-admin-invite-count" role="status">' +
+        filtered.length.toLocaleString() + (filtered.length === 1 ? ' event' : ' events') + '</span></div>';
 
-    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    adminEventsChurchScopeId = typeof churchId === 'string' && uuidPattern.test(churchId.trim())
-        ? churchId.trim()
-        : null;
-    adminEventsIsSuperAdmin = isSuperAdmin === true;
-    const eventChurchScope = adminEventsIsSuperAdmin ? adminEventsChurchScopeId : null;
+    const body = filtered.length ? filtered.map(record => {
+        const status = adminInvitationEventStatus(record);
+        const expanded = adminInvitationExpandedEventId === record.id;
+        const invitedIds = Array.isArray(record.invited_church_ids) ? record.invited_church_ids : [];
+        const invitedHtml = invitedIds.length
+            ? invitedIds.map(id => {
+                const church = record.churchMap[id];
+                return '<div class="bm-admin-invite-chip"><span>' +
+                    escapeHTML(church?.name || 'Unavailable church') +
+                    '</span><span class="bm-admin-invite-chip-status">Invited</span></div>';
+            }).join('')
+            : '<p class="bm-admin-invite-empty">No churches have been invited to this event yet.</p>';
 
-    try {
-        const { data: events, error: eventsError } =
-            await window.sbClient.rpc('get_managed_events', {
+        const churchOptions = record.churches.map(church =>
+            '<option value="' + escapeHTML(church.id) + '">' + escapeHTML(church.name) + '</option>'
+        ).join('');
+        const memberState = getAdminEventMemberSearchState(record.id);
+        const detail = '<tr class="bm-admin-invite-detail-row' + (expanded ? '' : ' is-collapsed') +
+            '" data-invite-detail="' + escapeHTML(record.id) + '"><td colspan="6">' +
+            '<div class="bm-admin-invite-detail-grid">' +
+            '<section class="bm-admin-invite-detail-panel"><h4>Invited churches <span>' +
+            invitedIds.length + '</span></h4><div class="bm-admin-invite-chip-list">' + invitedHtml + '</div></section>' +
+            '<section class="bm-admin-invite-detail-panel"><h4>Invite a church</h4>' +
+            '<form onsubmit="handleChurchInviteSubmit(event, \'' + record.id + '\')">' +
+            '<select id="invite-church-select-' + escapeHTML(record.id) + '" required aria-label="Choose a church to invite">' +
+            '<option value="">Choose an eligible church...</option>' + churchOptions + '</select>' +
+            '<button type="submit" class="bm-admin-invite-submit is-green">Invite church</button></form></section>' +
+            '<section class="bm-admin-invite-detail-panel"><h4>Invite an individual member</h4>' +
+            '<form onsubmit="handleInviteSubmit(event, \'' + record.id + '\')">' +
+            '<label class="bm-admin-invite-member-label" for="invite-member-search-' + escapeHTML(record.id) + '">Search by member name or username</label>' +
+            '<input type="search" id="invite-member-search-' + escapeHTML(record.id) +
+                '" data-event-id="' + escapeHTML(record.id) + '" value="' + escapeHTML(memberState.query) +
+                '" oninput="searchAdminEventInvitableMembers(this)" autocomplete="off" maxlength="80" ' +
+                'placeholder="Enter at least 3 characters..." aria-describedby="invite-member-help-' + escapeHTML(record.id) + '">' +
+            '<p id="invite-member-help-' + escapeHTML(record.id) + '" class="bm-admin-invite-help">Search includes eligible members from other churches. Only the selected individual is invited.</p>' +
+            '<div id="invite-member-results-' + escapeHTML(record.id) + '" class="bm-admin-invite-member-results" aria-label="Matching members" aria-live="polite">' +
+                buildAdminEventMemberResultsHtml(record.id, memberState) + '</div>' +
+            '<div id="invite-member-selected-' + escapeHTML(record.id) + '" class="mt-2" aria-live="polite">' +
+                buildAdminEventSelectedMemberHtml({ ...memberState, eventId: record.id }) + '</div>' +
+            '<button type="submit" class="bm-admin-invite-submit">Invite selected member</button></form></section>' +
+            '</div><p class="bm-admin-invite-detail-note">Individual member searches and invitations are checked by BelieversMeet’s authorised server functions.</p>' +
+            '</td></tr>';
+
+        return '<tr class="bm-admin-invite-row' + (expanded ? ' is-expanded' : '') + '">' +
+            '<td><span class="bm-admin-invite-event-title">' + escapeHTML(record.title || 'Untitled event') + '</span>' +
+            '<span class="bm-admin-invite-event-subtitle">' + escapeHTML(record.location || record.category || 'Location not specified') + '</span></td>' +
+            '<td><span class="bm-admin-invite-cell-main">' + escapeHTML(record.eventDateLabel) + '</span></td>' +
+            '<td><span class="bm-admin-invite-cell-main">' + escapeHTML(record.hostName) + '</span></td>' +
+            '<td><span class="bm-admin-invite-total">' + invitedIds.length.toLocaleString() + '</span>' +
+                '<span class="bm-admin-invite-cell-subtitle">churches invited</span></td>' +
+            '<td><span class="bm-admin-invite-status ' + status + '">' + (status === 'past' ? 'Past' : 'Upcoming') + '</span></td>' +
+            '<td class="text-right"><div class="bm-admin-invite-actions">' +
+                '<button type="button" data-admin-invite-attendees="' + escapeHTML(record.id) + '" class="bm-admin-invite-secondary">Attendees (' +
+                    Number(record.attendeeCount || 0).toLocaleString() + ')</button>' +
+                '<button type="button" data-admin-invite-toggle="' + escapeHTML(record.id) + '" aria-expanded="' +
+                    (expanded ? 'true' : 'false') + '" class="bm-admin-invite-manage">' +
+                    (expanded ? 'Close access' : 'Manage access') + '</button></div></td></tr>' + detail;
+    }).join('') : '<tr><td colspan="6" class="bm-admin-invite-table-state">' +
+        (adminManagedInvitationEvents.length ? 'No events match this search or date filter.' : 'No managed events are available for invite-only access.') +
+        '</td></tr>';
+
+    container.innerHTML = toolbar +
+        '<div class="bm-admin-invite-table-wrap"><table class="bm-admin-invite-table">' +
+        '<thead><tr><th scope="col">Event</th><th scope="col">Date &amp; time</th><th scope="col">Host church</th>' +
+        '<th scope="col">Church invites</th><th scope="col">Status</th><th scope="col" class="text-right">Actions</th></tr></thead>' +
+        '<tbody id="admin-invite-events-tbody">' + body + '</tbody></table></div>';
+
+    const searchInput = document.getElementById('admin-invite-event-search');
+    const statusSelect = document.getElementById('admin-invite-event-status');
+    if (searchInput) {
+        searchInput.value = adminInvitationSearch;
+        searchInput.addEventListener('input', () => {
+            adminInvitationSearch = searchInput.value || '';
+            renderAdminInvitationListing();
+        });
+    }
+    if (statusSelect) {
+        statusSelect.value = adminInvitationStatus;
+        statusSelect.addEventListener('change', () => {
+            adminInvitationStatus = statusSelect.value || 'all';
+            renderAdminInvitationListing();
+        });
+    }
+
+    const tbody = document.getElementById('admin-invite-events-tbody');
+    if (tbody) {
+        tbody.addEventListener('click', event => {
+            const manageButton = event.target.closest('[data-admin-invite-toggle]');
+            if (manageButton) {
+                const eventId = manageButton.dataset.adminInviteToggle;
+                adminInvitationExpandedEventId = adminInvitationExpandedEventId === eventId ? null : eventId;
+                renderAdminInvitationListing();
+                return;
+            }
+            const attendeeButton = event.target.closest('[data-admin-invite-attendees]');
+            if (attendeeButton) openAttendeesModal(attendeeButton.dataset.adminInviteAttendees);
+        });
+    }
+}
+
+async function loadAdminEvents(churchId = adminEventsChurchScopeId, isSuperAdmin = adminEventsIsSuperAdmin) {
+    const container = document.getElementById('admin-events-list') ||
+        document.getElementById('admin-events-container');
+    if (!container) return;
+    if (adminInvitationLoadPromise) return adminInvitationLoadPromise;
+
+    adminInvitationLoadPromise = (async () => {
+        container.innerHTML = '<div class="bm-admin-invite-loading"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Loading invite-only event access...</div>';
+
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        adminEventsChurchScopeId = typeof churchId === 'string' && uuidPattern.test(churchId.trim())
+            ? churchId.trim()
+            : null;
+        adminEventsIsSuperAdmin = isSuperAdmin === true;
+        const eventChurchScope = adminEventsIsSuperAdmin ? adminEventsChurchScopeId : null;
+
+        try {
+            if (!window.sbClient) throw new Error('Database client is unavailable.');
+            const { data: events, error: eventsError } = await window.sbClient.rpc('get_managed_events', {
                 p_church_id: eventChurchScope
             });
+            if (eventsError) throw eventsError;
 
-        if (eventsError) throw eventsError;
+            const eventRecords = Array.isArray(events) ? events : [];
+            if (!eventRecords.length) {
+                adminManagedInvitationEvents = [];
+                adminInvitationExpandedEventId = null;
+                renderAdminInvitationListing();
+                return;
+            }
 
-        if (!events || events.length === 0) {
-            container.innerHTML =
-                '<div class="bg-white p-8 rounded-xl text-center text-gray-500">No events found.</div>';
-            return;
-        }
+            const stats = [];
+            const eventIds = eventRecords.map(record => record.id).filter(Boolean);
+            for (let offset = 0; offset < eventIds.length; offset += 200) {
+                const { data, error } = await window.sbClient.rpc('get_event_registration_stats', {
+                    p_event_ids: eventIds.slice(offset, offset + 200)
+                });
+                if (error) throw error;
+                stats.push(...(data || []));
+            }
+            const statsMap = new Map(stats.map(item => [item.event_id, item]));
 
-        const htmlParts = [];
+            // Load eligible invite targets in small parallel batches rather than
+            // serially issuing two RPCs per event.
+            const churchRows = [];
+            for (let offset = 0; offset < eventRecords.length; offset += 8) {
+                const batch = eventRecords.slice(offset, offset + 8);
+                const results = await Promise.all(batch.map(record =>
+                    window.sbClient.rpc('get_event_invitable_churches', { p_event_id: record.id })
+                ));
+                results.forEach((result, index) => {
+                    if (result.error) {
+                        throw new Error('Could not load eligible churches for ' +
+                            (batch[index].title || 'an event') + ': ' + result.error.message);
+                    }
+                    churchRows.push([batch[index].id, result.data || []]);
+                });
+            }
+            const churchesByEvent = new Map(churchRows);
 
-        for (const evt of events) {
-            const [
-                statsResult,
-                churchesResult
-            ] = await Promise.all([
-                window.sbClient.rpc('get_event_registration_stats', {
-                    p_event_ids: [evt.id]
-                }),
-                window.sbClient.rpc('get_event_invitable_churches', {
-                    p_event_id: evt.id
-                })
-            ]);
-
-            if (statsResult.error) throw statsResult.error;
-            if (churchesResult.error) throw churchesResult.error;
-
-            const attendeeCount =
-                Number(statsResult.data?.[0]?.registration_count || 0);
-
-            const churches = churchesResult.data || [];
-            const memberSearchState = getAdminEventMemberSearchState(evt.id);
-            const invitedIds = evt.invited_church_ids || [];
-
-            const churchMap = {};
-            churches.forEach(c => {
-                churchMap[c.id] = c;
+            adminManagedInvitationEvents = eventRecords.map(record => {
+                const churches = churchesByEvent.get(record.id) || [];
+                const churchMap = Object.fromEntries(churches.map(church => [church.id, church]));
+                const hostId = record.church_id || record.host_church_id;
+                const eventDate = record.event_date ? new Date(record.event_date) : null;
+                return {
+                    ...record,
+                    id: record.id,
+                    title: record.title || 'Untitled event',
+                    eventDateLabel: adminEventDateLabel(record.event_date),
+                    hostName: churchMap[hostId]?.name || 'Primary Church',
+                    churches,
+                    churchMap,
+                    attendeeCount: Number(statsMap.get(record.id)?.registration_count || 0)
+                };
+            }).sort((a, b) => {
+                const aDate = new Date(a.event_date || 0).getTime();
+                const bDate = new Date(b.event_date || 0).getTime();
+                return bDate - aDate;
             });
 
-            const invitedHtml = invitedIds.length === 0
-                ? '<p class="text-sm text-gray-400 italic">No other churches invited.</p>'
-                : invitedIds.map(id => {
-                    const church = churchMap[id];
-                    return `
-                        <div class="flex items-center justify-between bg-white p-2.5 rounded-lg border border-gray-200 text-sm">
-                            <span class="font-medium text-gray-800">
-                                ${escapeHTML(church?.name || 'Unavailable church')}
-                            </span>
-                            <span class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded">
-                                Invited
-                            </span>
-                        </div>`;
-                }).join('');
-
-            const churchOptions = churches.map(c =>
-                `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`
-            ).join('');
-
-            const eventDate = evt.event_date
-                ? new Date(evt.event_date).toLocaleString()
-                : 'TBD';
-
-            const host =
-                churchMap[evt.church_id || evt.host_church_id]?.name ||
-                'Primary Church';
-
-            htmlParts.push(`
-                <div class="bm-admin-invite-event-card bg-white rounded-2xl border border-gray-200 p-6 shadow-sm mb-6">
-                    <div class="flex flex-col md:flex-row justify-between items-start gap-4 mb-4 border-b pb-4">
-                        <div>
-                            <h3 class="text-xl font-bold text-gray-900">
-                                ${escapeHTML(evt.title)}
-                            </h3>
-                            <p class="text-sm text-gray-500">
-                                ${escapeHTML(eventDate)}
-                            </p>
-                            ${evt.description ? `
-                                <p class="text-sm text-gray-600 mt-1">
-                                    ${escapeHTML(evt.description)}
-                                </p>` : ''}
-                        </div>
-
-                        <div class="flex items-center gap-3">
-                            <button
-                                onclick="openAttendeesModal('${evt.id}')"
-                                class="bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold py-2 px-4 rounded-xl border border-blue-200 text-xs">
-                                View Attendees (${attendeeCount})
-                            </button>
-                            <div class="bg-gray-50 text-gray-700 text-xs px-3 py-2 rounded-xl border">
-                                Host: ${escapeHTML(host)}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div>
-                            <h4 class="font-semibold text-gray-800 mb-3">
-                                Invited Churches (${invitedIds.length})
-                            </h4>
-                            <div class="bg-gray-50 rounded-xl p-4 border max-h-48 overflow-y-auto space-y-2">
-                                ${invitedHtml}
-                            </div>
-                        </div>
-
-                        <div>
-                            <h4 class="font-semibold text-gray-800 mb-3">
-                                Invite Church
-                            </h4>
-                            <form onsubmit="handleChurchInviteSubmit(event, '${evt.id}')">
-                                <select id="invite-church-select-${evt.id}"
-                                    required class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-                                    <option value="">Choose church...</option>
-                                    ${churchOptions}
-                                </select>
-                                <button type="submit"
-                                    class="w-full mt-3 bg-emerald-600 text-white py-2 px-4 rounded-lg text-sm">
-                                    Invite Church
-                                </button>
-                            </form>
-                        </div>
-
-                        <div>
-                            <h4 class="font-semibold text-gray-800 mb-3">
-                                Invite Individual Member
-                            </h4>
-                            <form onsubmit="handleInviteSubmit(event, '${evt.id}')">
-                                <label for="invite-member-search-${evt.id}" class="block text-xs font-medium text-gray-600 mb-1">
-                                    Search by member name or username
-                                </label>
-                                <input
-                                    type="search"
-                                    id="invite-member-search-${evt.id}"
-                                    data-event-id="${escapeHTML(evt.id)}"
-                                    value="${escapeHTML(memberSearchState.query)}"
-                                    oninput="searchAdminEventInvitableMembers(this)"
-                                    autocomplete="off"
-                                    maxlength="80"
-                                    placeholder="Enter at least 3 characters..."
-                                    class="w-full px-3 py-2 border rounded-lg text-sm bg-white"
-                                    aria-describedby="invite-member-help-${evt.id}"
-                                >
-                                <p id="invite-member-help-${evt.id}" class="text-xs text-gray-500 mt-1">
-                                    Search includes eligible members from other churches. Only the selected individual is invited.
-                                </p>
-                                <div
-                                    id="invite-member-results-${evt.id}"
-                                    class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white"
-                                    aria-label="Matching members"
-                                    aria-live="polite">
-                                    ${buildAdminEventMemberResultsHtml(evt.id, memberSearchState)}
-                                </div>
-                                <div id="invite-member-selected-${evt.id}" class="mt-2" aria-live="polite">
-                                    ${buildAdminEventSelectedMemberHtml({ ...memberSearchState, eventId: evt.id })}
-                                </div>
-                                <button type="submit"
-                                    class="w-full mt-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-2 px-4 rounded-lg text-sm">
-                                    Invite Selected Member
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            `);
+            if (!adminManagedInvitationEvents.some(record => record.id === adminInvitationExpandedEventId)) {
+                adminInvitationExpandedEventId = null;
+            }
+            renderAdminInvitationListing();
+        } catch (err) {
+            console.error('Admin event invitation listing failed:', err);
+            container.innerHTML = '<div class="bm-admin-invite-error">Could not load invite-only event access: ' +
+                escapeHTML(err?.message || 'Please try again.') + '</div>';
         }
+    })();
 
-        container.innerHTML = htmlParts.join('');
-
-    } catch (err) {
-        console.error('Admin event loading failed:', err);
-        container.innerHTML = `
-            <div class="bg-red-50 p-6 rounded-xl text-red-600">
-                Could not load authorised events: ${escapeHTML(err.message)}
-            </div>`;
+    try {
+        await adminInvitationLoadPromise;
+    } finally {
+        adminInvitationLoadPromise = null;
     }
 }
 
