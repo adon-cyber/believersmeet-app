@@ -123,6 +123,7 @@
 <link rel="stylesheet" href="css/admin-console-visual.css?v=20261211-admin-console-v5">
     <link rel="stylesheet" href="css/admin-accounting-design-v2.css?v=20261216-evergreen-v1">
 <link rel="stylesheet" href="css/operations-suite-visual-v3.css?v=20261216-ocean-mint-v3">
+<link rel="stylesheet" href="css/admin-events-listing.css?v=20261225-admin-listing-v1">
 </head>
 <body class="bm-admin-workspace-page bm-admin-console bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
@@ -458,9 +459,38 @@ document.addEventListener('keydown', function (event) {
                     </button>
                 </div>
 
-                <!-- Events Selector / Cards Grid -->
-                <div id="admin-events-selector-container" class="mb-8">
-                    <div class="text-center py-8 text-slate-500 text-sm">Loading events...</div>
+                <!-- Managed events listing -->
+                <div class="bm-admin-event-list-toolbar">
+                    <label class="bm-admin-event-list-search">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input id="admin-event-registration-search" type="search" autocomplete="off" maxlength="100" placeholder="Search event, venue or church..." aria-label="Search managed events">
+                    </label>
+                    <label class="bm-admin-event-list-filter">
+                        <span class="sr-only">Filter events by date</span>
+                        <select id="admin-event-registration-status" aria-label="Filter events by date">
+                            <option value="all">All events</option>
+                            <option value="upcoming">Upcoming</option>
+                            <option value="past">Past</option>
+                        </select>
+                    </label>
+                    <span id="admin-event-registration-count" class="bm-admin-event-list-count" role="status">Loading events...</span>
+                </div>
+                <div id="admin-events-selector-container" class="bm-admin-event-table-wrap mb-8">
+                    <table class="bm-admin-event-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Event</th>
+                                <th scope="col">Date &amp; time</th>
+                                <th scope="col">Host church</th>
+                                <th scope="col">Registrations</th>
+                                <th scope="col">Status</th>
+                                <th scope="col" class="text-right">Manage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-events-selector-tbody">
+                            <tr><td colspan="6" class="bm-admin-event-table-state">Loading managed events...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
 
                 <!-- Selected Event Roster Container -->
@@ -992,6 +1022,7 @@ document.addEventListener('keydown', function (event) {
     </div>
 </footer>
 
+    <script src="js/admin-events.js"></script>
     <!-- Script Logic -->
     <script>
         function escapeHTML(str) {
@@ -1007,38 +1038,127 @@ document.addEventListener('keydown', function (event) {
         let currentUserProfile = null;
         let isSuperAdmin = false;
         let activeDashboardChurchId = null;
+        let adminEventRegistrationRecords = [];
+        let adminEventRegistrationQuery = '';
+        let adminEventRegistrationStatus = 'all';
+        let adminEventRosterRequestVersion = 0;
 
-                async function loadAdminEventRegistrationsSection() {
-            const eventsSelectorContainer =
-                document.getElementById('admin-events-selector-container');
 
-            const rosterContainer =
-                document.getElementById('admin-event-roster-container');
+                function getAdminEventRegistrationStatus(eventRecord) {
+            const eventDate = new Date(eventRecord?.event_date || '');
+            return Number.isFinite(eventDate.getTime()) && eventDate.getTime() < Date.now()
+                ? 'past'
+                : 'upcoming';
+        }
 
-            if (!eventsSelectorContainer) return;
+        function renderAdminEventRegistrationRows() {
+            const tbody = document.getElementById('admin-events-selector-tbody');
+            const count = document.getElementById('admin-event-registration-count');
+            if (!tbody) return;
 
-            eventsSelectorContainer.innerHTML =
-                '<div class="text-center py-8 text-slate-400 text-sm">Loading events...</div>';
+            const query = adminEventRegistrationQuery.trim().toLowerCase();
+            const rows = adminEventRegistrationRecords.filter(record => {
+                const searchText = [
+                    record.title,
+                    record.location,
+                    record.category,
+                    record.churchName
+                ].join(' ').toLowerCase();
+                if (query && !searchText.includes(query)) return false;
+                if (adminEventRegistrationStatus !== 'all' &&
+                    getAdminEventRegistrationStatus(record) !== adminEventRegistrationStatus) return false;
+                return true;
+            });
+
+            if (count) {
+                count.textContent = rows.length.toLocaleString() +
+                    (rows.length === 1 ? ' event' : ' events');
+            }
+
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="bm-admin-event-table-state">No events match this search or date filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = rows.map(record => {
+                const status = getAdminEventRegistrationStatus(record);
+                const selected = currentSelectedEventId === record.id;
+                const statusLabel = status === 'past' ? 'Past' : 'Upcoming';
+                return '<tr class="' + (selected ? 'is-selected' : '') + '">' +
+                    '<td><span class="bm-admin-event-table-title">' + escapeHTML(record.title || 'Untitled event') + '</span>' +
+                        '<span class="bm-admin-event-table-subtitle">' + escapeHTML(record.location || record.category || 'Location not specified') + '</span></td>' +
+                    '<td><span class="bm-admin-event-table-primary">' + escapeHTML(record.eventDateLabel) + '</span></td>' +
+                    '<td><span class="bm-admin-event-table-primary">' + escapeHTML(record.churchName) + '</span></td>' +
+                    '<td><span class="bm-admin-event-registration-count">' + Number(record.attendeeCount || 0).toLocaleString() + '</span></td>' +
+                    '<td><span class="bm-admin-event-status-pill ' + status + '">' + statusLabel + '</span></td>' +
+                    '<td class="text-right"><button type="button" class="bm-admin-event-manage-button" data-admin-roster-event="' +
+                        escapeHTML(record.id) + '"><i class="fas fa-users" aria-hidden="true"></i> View roster</button></td>' +
+                    '</tr>';
+            }).join('');
+
+            if (tbody.dataset.rosterHandlerBound !== 'true') {
+                tbody.dataset.rosterHandlerBound = 'true';
+                tbody.addEventListener('click', async event => {
+                    const button = event.target.closest('[data-admin-roster-event]');
+                    if (!button) return;
+                    const record = adminEventRegistrationRecords.find(item => item.id === button.dataset.adminRosterEvent);
+                    if (!record) return;
+                    await selectEventForRoster(
+                        record.id,
+                        record.title,
+                        record.eventDateLabel,
+                        record.churchName,
+                        record.attendeeCount
+                    );
+                    renderAdminEventRegistrationRows();
+                });
+            }
+        }
+
+        function bindAdminEventRegistrationFilters() {
+            const search = document.getElementById('admin-event-registration-search');
+            const status = document.getElementById('admin-event-registration-status');
+            if (search && search.dataset.filterBound !== 'true') {
+                search.dataset.filterBound = 'true';
+                search.addEventListener('input', () => {
+                    adminEventRegistrationQuery = search.value || '';
+                    renderAdminEventRegistrationRows();
+                });
+            }
+            if (status && status.dataset.filterBound !== 'true') {
+                status.dataset.filterBound = 'true';
+                status.addEventListener('change', () => {
+                    adminEventRegistrationStatus = status.value || 'all';
+                    renderAdminEventRegistrationRows();
+                });
+            }
+            if (search) search.value = adminEventRegistrationQuery;
+            if (status) status.value = adminEventRegistrationStatus;
+        }
+
+        async function loadAdminEventRegistrationsSection() {
+            const tableBody = document.getElementById('admin-events-selector-tbody');
+            const rosterContainer = document.getElementById('admin-event-roster-container');
+            const count = document.getElementById('admin-event-registration-count');
+            if (!tableBody) return;
+
+            tableBody.innerHTML = '<tr><td colspan="6" class="bm-admin-event-table-state"><i class="fas fa-circle-notch fa-spin mr-2" aria-hidden="true"></i>Loading managed events...</td></tr>';
+            if (count) count.textContent = 'Loading events...';
+            bindAdminEventRegistrationFilters();
 
             const db = getDbClient();
-
             if (!db) {
-                eventsSelectorContainer.innerHTML =
-                    '<div class="text-center py-8 text-red-400 text-sm">Database client unavailable.</div>';
+                tableBody.innerHTML = '<tr><td colspan="6" class="bm-admin-event-table-state is-error">Database client unavailable. Check your connection and try again.</td></tr>';
+                if (count) count.textContent = 'Unavailable';
                 return;
             }
 
             try {
-                // Read only the church names needed for event labels.
-                const {
-                    data: churches,
-                    error: churchesError
-                } = await db
+                const { data: churches, error: churchesError } = await db
                     .from('church_directory')
                     .select('id, name');
 
                 churchesMapCache = {};
-
                 if (churchesError) {
                     console.warn('Church name lookup failed:', churchesError);
                 } else {
@@ -1048,118 +1168,75 @@ document.addEventListener('keydown', function (event) {
                 }
 
                 // Super Admin may select a church or retain global scope.
-                // Other administrators are restricted by the database RPC.
-                const selectedChurchId = isSuperAdmin
-                    ? (activeDashboardChurchId || null)
-                    : null;
-
-                const {
-                    data: events,
-                    error: eventsError
-                } = await db.rpc('get_managed_events', {
+                // Other administrators remain restricted by get_managed_events.
+                const selectedChurchId = isSuperAdmin ? (activeDashboardChurchId || null) : null;
+                const { data: events, error: eventsError } = await db.rpc('get_managed_events', {
                     p_church_id: selectedChurchId
                 });
-
                 if (eventsError) throw eventsError;
 
-                if (!events || events.length === 0) {
-                    eventsSelectorContainer.innerHTML =
-                        '<div class="text-center py-8 text-slate-500 text-sm">No events found. Schedule an event to view registrations.</div>';
-
-                    if (rosterContainer) {
-                        rosterContainer.classList.add('hidden');
-                    }
-
+                const eventRecords = Array.isArray(events) ? events : [];
+                if (!eventRecords.length) {
+                    adminEventRegistrationRecords = [];
+                    renderAdminEventRegistrationRows();
+                    if (rosterContainer) rosterContainer.classList.add('hidden');
+                    currentSelectedEventId = null;
+                    if (count) count.textContent = '0 events';
                     return;
                 }
 
-                // Fetch aggregate counts only. Attendee details are
-                // retrieved later when an authorised organiser opens
-                // an individual roster.
-                const {
-                    data: stats,
-                    error: statsError
-                } = await db.rpc('get_event_registration_stats', {
-                    p_event_ids: events.map(evt => evt.id)
+                const statsRows = [];
+                for (let offset = 0; offset < eventRecords.length; offset += 200) {
+                    const { data: stats, error: statsError } = await db.rpc('get_event_registration_stats', {
+                        p_event_ids: eventRecords.slice(offset, offset + 200).map(item => item.id)
+                    });
+                    if (statsError) throw statsError;
+                    statsRows.push(...(stats || []));
+                }
+                const statsMap = new Map(statsRows.map(stat => [stat.event_id, stat]));
+
+                adminEventRegistrationRecords = eventRecords.map(record => {
+                    const churchId = record.church_id || record.host_church_id;
+                    const eventDate = record.event_date ? new Date(record.event_date) : null;
+                    const dateLabel = eventDate && Number.isFinite(eventDate.getTime())
+                        ? eventDate.toLocaleString()
+                        : 'Date to be announced';
+                    return {
+                        ...record,
+                        id: record.id,
+                        title: record.title || 'Untitled event',
+                        churchName: churchesMapCache[churchId] || 'BelieversMeet Church',
+                        eventDateLabel: dateLabel,
+                        attendeeCount: Number(statsMap.get(record.id)?.registration_count || 0)
+                    };
+                }).sort((a, b) => {
+                    const aDate = new Date(a.event_date || 0).getTime();
+                    const bDate = new Date(b.event_date || 0).getTime();
+                    return bDate - aDate;
                 });
 
-                if (statsError) throw statsError;
-
-                const statsMap = new Map(
-                    (stats || []).map(stat => [
-                        stat.event_id,
-                        stat
-                    ])
-                );
-
-                let eventsHtml =
-                    '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">';
-
-                for (const evt of events) {
-                    const attendeeCount = Number(
-                        statsMap.get(evt.id)?.registration_count || 0
-                    );
-
-                    const eventDate = evt.event_date
-                        ? new Date(evt.event_date).toLocaleString()
-                        : 'TBD';
-
-                    const churchName =
-                        churchesMapCache[evt.church_id || evt.host_church_id] ||
-                        'BelieversMeet Church';
-
-                    const isUpcoming =
-                        new Date(evt.event_date || Date.now()) >= new Date();
-
-                    const statusBadge = isUpcoming
-                        ? '<span class="bm-admin-event-status is-upcoming px-2.5 py-0.5 rounded-full text-xs font-semibold border">Upcoming</span>'
-                        : '<span class="bm-admin-event-status is-past px-2.5 py-0.5 rounded-full text-xs font-semibold border">Past</span>';
-
-                    eventsHtml += `
-                        <div onclick="selectEventForRoster('${evt.id}', '${escapeHTML(evt.title)}', '${escapeHTML(eventDate)}', '${escapeHTML(churchName)}', ${attendeeCount})"
-                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" aria-label="View roster for ${escapeHTML(evt.title)}">
-                            <div class="bm-admin-event-card-main">
-                                <div class="bm-admin-event-card-heading">
-                                    <h4 class="bm-admin-event-card-title">${escapeHTML(evt.title)}</h4>
-                                    ${statusBadge}
-                                </div>
-                                <p class="bm-admin-event-card-meta">
-                                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
-                                    <span>${escapeHTML(eventDate)}</span>
-                                </p>
-                                <p class="bm-admin-event-card-meta">
-                                    <i class="fas fa-church" aria-hidden="true"></i>
-                                    <span>${escapeHTML(churchName)}</span>
-                                </p>
-                            </div>
-                            <div class="bm-admin-event-card-footer">
-                                <span class="bm-admin-event-registered">
-                                    <i class="fas fa-users" aria-hidden="true"></i>
-                                    ${attendeeCount} Registered
-                                </span>
-                                <span class="bm-admin-event-roster-link">
-                                    View Roster <span aria-hidden="true">&rarr;</span>
-                                </span>
-                            </div>
-                        </div>
-                    `;
-                }
-
-                eventsHtml += '</div>';
-                eventsSelectorContainer.innerHTML = eventsHtml;
+                renderAdminEventRegistrationRows();
 
                 if (currentSelectedEventId) {
-                    await selectEventForRoster(currentSelectedEventId);
+                    const selected = adminEventRegistrationRecords.find(item => item.id === currentSelectedEventId);
+                    if (selected) {
+                        await selectEventForRoster(
+                            selected.id,
+                            selected.title,
+                            selected.eventDateLabel,
+                            selected.churchName,
+                            selected.attendeeCount
+                        );
+                    } else if (rosterContainer) {
+                        currentSelectedEventId = null;
+                        rosterContainer.classList.add('hidden');
+                    }
                 }
-
             } catch (err) {
-                console.error(
-                    'Error loading authorised event listings:',
-                    err
-                );
-
-                eventsSelectorContainer.innerHTML =
-                    `<div class="text-center py-8 text-red-400 text-sm">Failed to load events: ${escapeHTML(err.message)}</div>`;
+                console.error('Error loading authorised event listings:', err);
+                tableBody.innerHTML = '<tr><td colspan="6" class="bm-admin-event-table-state is-error">Failed to load managed events: ' +
+                    escapeHTML(err?.message || 'Please try again.') + '</td></tr>';
+                if (count) count.textContent = 'Events unavailable';
             }
         }
 
@@ -1189,28 +1266,49 @@ document.addEventListener('keydown', function (event) {
 
 async function selectEventForRoster(eventId, eventTitle, eventDate, churchName, regCount) {
             currentSelectedEventId = eventId;
+            const requestVersion = ++adminEventRosterRequestVersion;
             const rosterContainer = document.getElementById('admin-event-roster-container');
             const titleEl = document.getElementById('roster-event-title');
             const metaEl = document.getElementById('roster-event-meta');
             const tbody = document.getElementById('admin-roster-tbody');
 
             if (!rosterContainer || !tbody) return;
-
             rosterContainer.classList.remove('hidden');
+
             if (eventTitle) {
-                if (titleEl) titleEl.innerHTML = `<i class="fas fa-users text-blue-400"></i> Attendees Roster: ${escapeHTML(eventTitle)}`;
-                if (metaEl) metaEl.innerText = `Date: ${eventDate || 'N/A'} | Church: ${churchName || 'N/A'} | Registrations: ${regCount !== undefined ? regCount : '...'}`,
-                window._currentSelectedEventMeta = { title: eventTitle, date: eventDate, church: churchName };
+                if (titleEl) {
+                    titleEl.replaceChildren();
+                    const icon = document.createElement('i');
+                    icon.className = 'fas fa-users text-blue-400';
+                    titleEl.append(icon, document.createTextNode(' Attendees Roster: ' + eventTitle));
+                }
+                if (metaEl) metaEl.textContent = 'Date: ' + (eventDate || 'N/A') +
+                    ' | Church: ' + (churchName || 'N/A') +
+                    ' | Registrations: ' + (regCount !== undefined ? regCount : '…');
+                window._currentSelectedEventMeta = {
+                    title: eventTitle || 'Event',
+                    date: eventDate || 'N/A',
+                    church: churchName || 'N/A'
+                };
             }
 
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i> Loading attendee roster...</td></tr>`;
-
-            currentEventAttendees = await fetchEventRegistrationsDetailedSafe(eventId);
-            if (metaEl && window._currentSelectedEventMeta) {
-                metaEl.innerText = `Date: ${window._currentSelectedEventMeta.date} | Church: ${window._currentSelectedEventMeta.church} | Registrations: ${currentEventAttendees.length}`;
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Loading attendee roster...</td></tr>';
+            try {
+                const attendees = await fetchEventRegistrationsDetailedSafe(eventId);
+                if (requestVersion !== adminEventRosterRequestVersion || currentSelectedEventId !== eventId) return;
+                currentEventAttendees = attendees;
+                if (metaEl && window._currentSelectedEventMeta) {
+                    metaEl.textContent = 'Date: ' + window._currentSelectedEventMeta.date +
+                        ' | Church: ' + window._currentSelectedEventMeta.church +
+                        ' | Registrations: ' + currentEventAttendees.length;
+                }
+                renderEventRosterTable(currentEventAttendees);
+            } catch (error) {
+                if (requestVersion !== adminEventRosterRequestVersion || currentSelectedEventId !== eventId) return;
+                currentEventAttendees = [];
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-red-300 text-sm">The authorised attendee roster could not be loaded: ' +
+                    escapeHTML(error?.message || 'Please try again.') + '</td></tr>';
             }
-
-            renderEventRosterTable(currentEventAttendees);
         }
 
         function renderEventRosterTable(attendees) {
@@ -4637,7 +4735,6 @@ function renderVolunteerList(signups, container) {
 
         initPage();
     </script>
-    <script src="js/admin-events.js"></script>
     <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
     <script src="js/notifications.js"></script>
 <script src="js/go-back.js"></script>
