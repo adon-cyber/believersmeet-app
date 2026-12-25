@@ -16,7 +16,7 @@ test('member group directory provides search and membership-aware filters withou
     assert.match(html, /value="leadership"/);
     assert.match(html, /data-group-search=/);
     assert.match(html, /data-member-state=/);
-    assert.match(html, /bm-group-card/);
+    assert.match(html, /bm-member-group-list/);
 });
 
 test('member-side group filtering only hides cards and preserves existing join/chat/leave actions', () => {
@@ -78,4 +78,45 @@ test('groups and Admin Panel inline JavaScript remains syntactically valid', () 
             );
         }
     }
+});
+
+
+test('member Groups directory and approved group rosters use compact listing tables rather than repeated cards', () => {
+    const html = read('groups.html');
+    assert.match(html, /bm-member-group-list/);
+    assert.match(html, /<th>Fellowship group<\/th>/);
+    assert.match(html, /bm-member-group-roster/);
+    assert.match(html, /aria-label="Approved group members"/);
+    assert.doesNotMatch(html, /class="bm-group-card flex min-w-0 flex-col/);
+});
+
+test('attendance sessions render as searchable tables and retain select/open/close actions', () => {
+    const page = read('attendance.html');
+    const js = read('js/attendance.js');
+    assert.match(page, /id="attendance-session-search"/);
+    assert.match(js, /bm-attendance-session-table/);
+    assert.match(js, /data-select-session=/);
+    assert.match(js, /data-set-session-status=/);
+    assert.match(js, /attendance-session-search/);
+    assert.match(js, /attendance_list_sessions/);
+});
+
+test('donor giving history renders as a searchable and status-filtered transaction table', () => {
+    const html = read('giving-history.html');
+    assert.match(html, /id="history-search"/);
+    assert.match(html, /id="history-status-filter"/);
+    assert.match(html, /giving-history-table/);
+    assert.match(html, /data-check-transaction=/);
+    assert.match(html, /data-print-receipt=/);
+    assert.match(html, /activeRange/);
+});
+
+test('church dashboard member and programme lists are searchable tables', () => {
+    const html = read('church-dashboard.html');
+    assert.match(html, /id="church-members-search"/);
+    assert.match(html, /id="church-members-role-filter"/);
+    assert.match(html, /id="church-programmes-search"/);
+    assert.match(html, /data-member-list-row/);
+    assert.match(html, /data-programme-list-row/);
+    assert.match(html, /get_church_members_for_admin/);
 });
