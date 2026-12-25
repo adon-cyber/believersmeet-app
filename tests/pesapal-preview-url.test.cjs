@@ -1,3 +1,4 @@
+// Covers Vercel Preview-only bypass URLs used by Pesapal callback and IPN requests.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
