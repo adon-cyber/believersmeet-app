@@ -200,6 +200,33 @@
             .bm-groups-page .bm-group-directory-count { white-space:normal; }
         }
 
+
+        .bm-groups-page .bm-member-group-list-wrap {
+            overflow-x:auto; border:1px solid #e2e8f0; border-radius:1rem; background:#fff;
+            box-shadow:0 2px 8px rgba(15,23,42,.04);
+        }
+        .bm-groups-page .bm-member-group-list {
+            width:100%; min-width:850px; border-collapse:separate; border-spacing:0;
+        }
+        .bm-groups-page .bm-member-group-list th {
+            padding:.8rem 1rem; color:#64748b; background:#f8fafc; border-bottom:1px solid #e2e8f0;
+            font-size:.65rem; font-weight:850; letter-spacing:.09em; text-align:left; text-transform:uppercase;
+        }
+        .bm-groups-page .bm-member-group-list td {
+            padding:.9rem 1rem; border-bottom:1px solid #edf1f6; color:#475569; font-size:.8rem; vertical-align:middle;
+        }
+        .bm-groups-page .bm-member-group-list tbody:last-child tr:last-child td { border-bottom:0; }
+        .bm-groups-page .bm-member-group-list tbody[data-group-card]:hover { background:#fbfcff; }
+        .bm-groups-page .bm-member-group-title { color:#172554; font-size:.9rem; font-weight:850; }
+        .bm-groups-page .bm-member-group-subtitle { display:block; margin-top:.25rem; color:#64748b; font-size:.72rem; }
+        .bm-groups-page .bm-member-group-roster { min-width:260px; }
+        .bm-groups-page .bm-member-group-roster summary { color:#3346a2; cursor:pointer; font-size:.75rem; font-weight:800; }
+        .bm-groups-page .bm-member-group-roster[open] summary { margin-bottom:.65rem; }
+        .bm-groups-page .bm-member-group-roster table { width:100%; border-collapse:collapse; }
+        .bm-groups-page .bm-member-group-roster td { padding:.4rem .2rem; border-bottom:1px solid #eef2f7; font-size:.72rem; }
+        .bm-groups-page .bm-member-group-roster tr:last-child td { border-bottom:0; }
+        @media(max-width:700px) { .bm-groups-page .bm-member-group-list-wrap { border-radius:.75rem; } }
+
     </style>
 </head>
 <body style="display: none; background-color: #f3f4f6 !important;" class="bm-groups-page min-h-screen flex flex-col font-sans text-slate-800 antialiased selection:bg-blue-500 selection:text-white">
@@ -788,7 +815,11 @@ async function leaveGroup(groupId) {
                     .map(group => group.id)
             );
 
-            container.innerHTML = groups.map(group => {
+            container.innerHTML = `
+                <div class="bm-member-group-list-wrap">
+                <table class="bm-member-group-list">
+                    <thead><tr><th>Fellowship group</th><th>Meeting & leader</th><th>Access / status</th><th>Members</th><th>Actions</th></tr></thead>
+                    ${groups.map(group => {
                 const statusBadge = group.allow_instant_join
                     ? '<span class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-800">● Open (Instant Join)</span>'
                     : '<span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">● Locked (Requires Approval)</span>';
@@ -847,40 +878,35 @@ async function leaveGroup(groupId) {
 
                 const rosterPanel = canViewRoster
                     ? `
-                        <div class="mt-4 border-t border-slate-100 pt-4">
-                            <h4 class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
-                                <i class="fas fa-users text-blue-600" aria-hidden="true"></i> Group Members
-                            </h4>
-                            <div id="group-roster-${group.id}" class="max-h-40 space-y-2 overflow-y-auto pr-1">
+                        <details class="bm-member-group-roster">
+                            <summary>View approved members</summary>
+                            <div id="group-roster-${group.id}" class="max-h-48 overflow-y-auto pr-1">
                                 <p class="text-xs italic text-slate-500">Loading approved members…</p>
                             </div>
-                        </div>
+                        </details>
                     `
-                    : '';
+                    : '<span class="text-xs text-slate-400">Members visible after joining</span>';
 
-                return `
-                    <div class="bm-group-card flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6" data-group-card="true" data-group-search="${escapeHtml([group.name, group.location, group.meeting_time, group.leader_name].join(' ')).toLowerCase()}" data-member-state="${isMember ? 'joined' : isPending ? 'pending' : (isGroupAdmin || isGroupLeader) ? 'leadership' : 'available'}">
-                        <div class="space-y-4">
-                            <div class="bm-group-card-heading">
-                                <span class="bm-group-card-icon" aria-hidden="true"><i class="fas fa-people-group"></i></span>
-                                <div class="min-w-0">
-                                    <p class="bm-group-card-eyebrow">Fellowship group</p>
-                                    <h3>${escapeHtml(group.name)}</h3>
-                                </div>
-                            </div>
-                            <div>${statusBadge}</div>
-                            <div class="bm-group-card-details">
-                                <div class="flex items-center gap-2"><i class="fas fa-location-dot" aria-hidden="true"></i><span>${escapeHtml(group.location || 'Location not set')}</span></div>
-                                <div class="flex items-center gap-2"><i class="fas fa-clock" aria-hidden="true"></i><span>${escapeHtml(group.meeting_time || 'Meeting time not set')}</span></div>
-                                <div class="flex items-center gap-2"><i class="fas fa-user" aria-hidden="true"></i><span>Led by ${escapeHtml(group.leader_name || 'Not specified')}</span></div>
-                            </div>
-                            ${rosterPanel}
-                        </div>
+                const memberStatus = isMember ? 'Joined' : isPending ? 'Request pending' : (isGroupAdmin || isGroupLeader) ? 'Leadership' : 'Not joined';
+                const actions = `
+                    <div class="flex min-w-[150px] flex-col gap-1.5">
                         ${dynamicActionRow}
-                        ${adminRequestsPanel}
-                    </div>
+                    </div>`;
+                return `
+                    <tbody data-group-card="true" data-group-search="${escapeHtml([group.name, group.location, group.meeting_time, group.leader_name].join(' ')).toLowerCase()}" data-member-state="${isMember ? 'joined' : isPending ? 'pending' : (isGroupAdmin || isGroupLeader) ? 'leadership' : 'available'}">
+                        <tr>
+                            <td><span class="bm-member-group-title">${escapeHtml(group.name)}</span><span class="bm-member-group-subtitle">${escapeHtml(group.location || 'Location not set')}</span></td>
+                            <td>${escapeHtml(group.meeting_time || 'Meeting time not set')}<span class="bm-member-group-subtitle">Led by ${escapeHtml(group.leader_name || 'Not specified')}</span></td>
+                            <td><div class="flex flex-col items-start gap-1.5">${statusBadge}<span class="text-xs font-semibold text-slate-600">${memberStatus}</span></div></td>
+                            <td>${rosterPanel}</td>
+                            <td>${actions}</td>
+                        </tr>
+                        ${adminRequestsPanel ? `<tr><td colspan="5">${adminRequestsPanel}</td></tr>` : ''}
+                    </tbody>
                 `;
-            }).join('');
+            }).join('')}
+                </table>
+                </div>`;
             applyGroupDirectoryFilters();
 
             // Secondary panels load after the group cards are already visible.
@@ -918,19 +944,15 @@ async function leaveGroup(groupId) {
                 return;
             }
 
-            target.innerHTML = roster.map(member => {
-                const avatar = escapeHtml(member.avatar_url || 'images/BELIEVERS.LOGO.png');
-                const name = escapeHtml(member.full_name || member.display_name || 'Fellowship Member');
-                return `
-                    <div class="flex items-center justify-between rounded-lg bg-blue-50 px-2 py-1 text-xs">
-                        <div class="flex items-center space-x-2">
-                            <img src="${avatar}" alt="${name}" class="h-6 w-6 rounded-full object-cover">
-                            <span class="font-semibold text-slate-800">${name}</span>
-                        </div>
-                        <span class="text-[10px] font-semibold text-blue-700">Member</span>
-                    </div>
-                `;
-            }).join('');
+            target.innerHTML = `
+                <table aria-label="Approved group members">
+                    <thead><tr><td class="font-bold text-slate-500">Member</td><td class="text-right font-bold text-slate-500">Role</td></tr></thead>
+                    <tbody>${roster.map(member => {
+                        const avatar = escapeHtml(member.avatar_url || 'images/BELIEVERS.LOGO.png');
+                        const name = escapeHtml(member.full_name || member.display_name || 'Fellowship Member');
+                        return `<tr><td><span class="inline-flex items-center gap-2"><img src="${avatar}" alt="" class="h-7 w-7 rounded-full object-cover"><span class="font-semibold text-slate-800">${name}</span></span></td><td class="text-right text-blue-700">Member</td></tr>`;
+                    }).join('')}</tbody>
+                </table>`;
         } catch (error) {
             console.error('Could not load group roster:', error);
             target.innerHTML = '<p class="text-xs text-amber-700">The member list is temporarily unavailable. <button type="button" onclick="loadGroupRoster(\'' + groupId + '\')" class="font-bold underline">Retry</button></p>';
