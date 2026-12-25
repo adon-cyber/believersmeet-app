@@ -255,3 +255,128 @@ test('all expanded smart-listing JavaScript files parse', () => {
         assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }));
     }
 });
+
+
+test('Super Admin platform registers have search/status controls and keep existing privileged RPC boundaries', () => {
+    const html = read('super-admin.html');
+    const js = read('js/super-admin.js');
+    assert.match(html, /id="super-admin-church-search"/);
+    assert.match(html, /id="super-admin-church-status"/);
+    assert.match(html, /id="super-admin-user-role-filter"/);
+    assert.match(html, /id="super-admin-violation-search"/);
+    assert.match(html, /id="super-admin-role-audit-search"/);
+    assert.match(html, /id="super-admin-verification-audit-search"/);
+    assert.match(html, /id="platform-announcement-audit-search"/);
+    assert.match(html, /id="super-admin-moderation-audit-search"/);
+    assert.match(js, /super_admin_list_platform_announcements/);
+    assert.match(js, /list_church_applications_v2/);
+    assert.match(js, /super_admin_list_violation_reports/);
+    assert.match(js, /super_admin_list_role_audit_log/);
+    assert.match(js, /super_admin_list_profile_verification_audit/);
+    assert.match(js, /function applySuperAdminTableFilters\(\)/);
+});
+
+test('Super Admin billing subscription, invoice, payment and trial-history tables are filterable', () => {
+    const html = read('super-admin.html');
+    const js = read('js/super-admin-billing.js');
+    for (const id of [
+        'billing-subscription-search','billing-subscription-status','billing-trial-search',
+        'billing-invoice-search','billing-invoice-status','billing-payment-search','billing-payment-status'
+    ]) assert.ok(html.includes('id="' + id + '"'), id + ' must exist');
+    assert.match(js, /super_admin_list_subscription_dashboard/);
+    assert.match(js, /super_admin_list_billing_invoices/);
+    assert.match(js, /super_admin_list_billing_payments/);
+    assert.match(js, /data-billing-subscription-row/);
+    assert.match(js, /data-billing-invoice-row/);
+    assert.match(js, /data-billing-payment-row/);
+    assert.match(js, /data-billing-trial-row/);
+    assert.match(js, /function applySuperAdminBillingFilters\(\)/);
+});
+
+test('merchant verification conversation search narrows the existing status/church-scoped thread list only', () => {
+    const html = read('super-admin.html');
+    const js = read('js/merchant-verification-communications.js');
+    assert.match(html, /id="merchant-verification-search"/);
+    assert.match(html, /id="merchant-verification-status-filter"/);
+    assert.match(js, /list_my_merchant_verification_threads/);
+    assert.match(js, /p_status: filter, p_church_id: churchId/);
+    assert.match(js, /function renderThreads\(\)/);
+    assert.match(js, /visibleThreads/);
+    assert.match(js, /merchant-verification-search/);
+});
+
+test('Accounting chart of accounts, funds, source reviews and journals have searchable registers', () => {
+    const html = read('accounting.html');
+    const app = read('js/accounting.js');
+    const journals = read('js/accounting-journals.js');
+    for (const id of ['journal-list-search','journal-list-status','account-list-search','account-list-type','fund-list-search','fund-list-type','review-list-search']) {
+        assert.ok(html.includes('id="' + id + '"'), id + ' must exist');
+    }
+    assert.match(app, /data-account-summary-row/);
+    assert.match(app, /data-fund-summary-row/);
+    assert.match(app, /data-review-summary-row/);
+    assert.match(app, /accounting\.accounts\.read/);
+    assert.match(app, /accounting\.funds\.read/);
+    assert.match(journals, /id="jm-search"/);
+    assert.match(journals, /id="jm-status-filter"/);
+    assert.match(journals, /actionsFor\(journal\)/);
+    assert.match(journals, /p_limit: 50/);
+});
+
+test('reconciliation registers add filters without replacing statement/reconciliation approval actions', () => {
+    const js = read('js/accounting-reconciliation-v2.js');
+    assert.match(js, /rc-account-search/);
+    assert.match(js, /rc-statement-search/);
+    assert.match(js, /rc-reconciliation-search/);
+    assert.match(js, /data-account-register-row/);
+    assert.match(js, /data-statement-register-row/);
+    assert.match(js, /data-reconciliation-register-row/);
+    assert.match(js, /function applyReconciliationRegisterFilters\(\)/);
+    assert.match(js, /approve/);
+});
+
+test('Finance Team assignment register uses the server-returned role code and remains permission-gated', () => {
+    const html = read('accounting-team.html');
+    assert.match(html, /id="finance-role-search"/);
+    assert.match(html, /id="finance-role-filter"/);
+    assert.match(html, /data-finance-team-row/);
+    assert.match(html, /assignment\.financial_role_code/);
+    assert.match(html, /can_manage_church_financial_roles/);
+});
+
+test('member Subscription history is searchable while invoice checkout and server RPC remain intact', () => {
+    const html = read('subscriptions.html');
+    const js = read('js/subscriptions.js');
+    assert.match(html, /id="subscription-invoice-search"/);
+    assert.match(html, /id="subscription-payment-search"/);
+    assert.match(html, /id="subscription-invoice-status"/);
+    assert.match(html, /id="subscription-payment-status"/);
+    assert.match(js, /get_my_church_subscription_overview/);
+    assert.match(js, /data-subscription-invoice-row/);
+    assert.match(js, /data-subscription-payment-row/);
+    assert.match(js, /startCheckout\(/);
+});
+
+test('member counselling history remains restricted to the signed-in user while becoming searchable', () => {
+    const html = read('counseling.html');
+    assert.match(html, /id="counseling-history-search"/);
+    assert.match(html, /id="counseling-history-status"/);
+    assert.match(html, /\.eq\('user_id', loggedInUser\.id\)/);
+    assert.match(html, /userAppointmentRows/);
+});
+
+test('leadership board, pastoral queues and visitor manager registers support search with existing RPC contracts', () => {
+    const leadership = read('leadership-routing.html');
+    const pastoral = read('js/pastoral-care.js');
+    const visitors = read('js/visitors.js');
+    assert.match(leadership, /id="leadership-board-search"/);
+    assert.match(leadership, /data-public-leader-row/);
+    assert.match(leadership, /set_church_leadership_board_listing/);
+    assert.match(pastoral, /get_my_pastoral_care_requests/);
+    assert.match(pastoral, /get_my_pastoral_care_inbox/);
+    assert.match(pastoral, /data-member-care-row/);
+    assert.match(pastoral, /data-pastor-care-row/);
+    assert.match(visitors, /get_church_visitors/);
+    assert.match(visitors, /get_my_assigned_church_visitors/);
+    assert.match(visitors, /data-visitor-row/);
+});
