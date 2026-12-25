@@ -69,6 +69,23 @@ test('Events manager listing starts automatically without a manual refresh', () 
     assert.match(listing, /state\.refreshPromise/);
 });
 
+test('Pesapal callback and IPN URLs support secure Vercel Preview protection bypass', () => {
+    const helper = read('lib/pesapal-preview-url.js');
+    const eventCheckout = read('api/pesapal-event-ticket-checkout.js');
+    const donationCheckout = read('api/pesapal-checkout.js');
+    const subscriptionPlatform = read('lib/pesapal-platform.js');
+
+    assert.match(helper, /VERCEL_AUTOMATION_BYPASS_SECRET/);
+    assert.match(helper, /PESAPAL_PREVIEW_IPN_PROTECTION_BYPASS/);
+    assert.match(helper, /x-vercel-protection-bypass/);
+    assert.match(helper, /x-vercel-set-bypass-cookie/);
+    assert.match(eventCheckout, /applyPesapalPreviewProtectionBypass/);
+    assert.match(eventCheckout, /hasOnlyPesapalPreviewProtectionParams/);
+    assert.match(donationCheckout, /applyPesapalPreviewProtectionBypass/);
+    assert.match(donationCheckout, /hasOnlyPesapalPreviewProtectionParams/);
+    assert.match(subscriptionPlatform, /applyPesapalPreviewProtectionBypass/);
+});
+
 test('Digest timezone explains local delivery windows and preferences use the account RPCs', () => {
     const settings = read('settings.html');
     const script = read('js/notification-preferences.js');
