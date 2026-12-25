@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '../lib/supabase-admin.js';
 import { isValidMinorUnitExponent, toMinorUnits } from '../lib/event-ticket-currency.js';
 import { classifyEventTicketAccountingOutcome } from '../lib/event-ticket-accounting-outcomes.js';
 import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
+import { persistEventTicketProviderConfirmationCode } from '../lib/event-ticket-provider-confirmation.js';
 
 function getBaseUrl(environment) {
     return getPesapalApiBaseUrl(environment);
@@ -427,6 +428,19 @@ export default async function handler(req, res) {
         if (transaction.payment_type === 'event_ticket') {
             if (String(transaction.payment_method || '').toLowerCase() !== 'pesapal') {
                 throw new Error('Event-ticket transaction has an unexpected payment method.');
+            }
+
+            // Persist the confirmation reference returned by the verified status
+            // endpoint. It remains in the private schema and is never sent to clients.
+            if (nextStatus === 'COMPLETED') {
+                await persistEventTicketProviderConfirmationCode(
+                    supabase,
+                    transaction.id,
+                    merchantReference,
+                    payment.confirmation_code,
+                    payment.payment_method,
+                    'ipn'
+                );
             }
 
             let reversalAccountingOutcome = 'not_applicable';
