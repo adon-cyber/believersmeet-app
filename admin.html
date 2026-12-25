@@ -2861,28 +2861,26 @@ try {
             const { data: announcements, error } = await window.sbClient.from('announcements').select('*').eq('church_id', normalizedChurchId).order('created_at', { ascending: false });
             if (error) throw error;
             if (!announcements || announcements.length === 0) {
-              container.innerHTML = '<p class="text-slate-500 italic text-sm p-2">No active bulletins posted yet.</p>';
-              return;
+                container.innerHTML = '<p class="text-slate-500 italic text-sm p-2">No active bulletins posted yet.</p>';
+                const count = document.getElementById('announcements-count');
+                if (count) count.textContent = '0 records';
+                return;
             }
             const now = Date.now();
-            container.innerHTML = announcements.map(a => {
-                const startsAt = a.starts_at ? new Date(a.starts_at) : new Date(a.created_at);
-                const expiresAt = a.expires_at ? new Date(a.expires_at) : null;
-                const status = startsAt.getTime() > now ? 'Scheduled' : (expiresAt && expiresAt.getTime() <= now ? 'Expired' : 'Active');
-                const statusClass = status === 'Active' ? 'bg-blue-100 text-blue-800' : (status === 'Scheduled' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700');
-                const rangeLabel = 'Valid from ' + startsAt.toLocaleString() + (expiresAt ? ' until ' + expiresAt.toLocaleString() : ' · No expiry');
-                return `<div class="p-4 bg-slate-800/60 border border-slate-700 rounded-xl shadow-lg mb-3 flex justify-between items-start gap-3">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h4 class="font-bold text-slate-100 text-sm">${escapeHTML(a.title || 'Bulletin')}</h4>
-                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${statusClass}">${status}</span>
-                        </div>
-                        <p class="text-sm text-slate-300 mt-1">${escapeHTML(a.content || '')}</p>
-                        <p class="mt-2 text-[11px] text-slate-400">${escapeHTML(rangeLabel)}</p>
-                    </div>
-                    <button onclick="deleteAnnouncement('${a.id}')" class="text-red-400 hover:text-red-300 text-xs font-semibold p-1 transition" title="Delete Bulletin"><i class="fas fa-trash"></i></button>
-                </div>`;
-            }).join('');
+            container.innerHTML = '<div class="overflow-x-auto"><table class="w-full min-w-[700px] text-left text-sm"><thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="p-3">Bulletin</th><th class="p-3">Validity</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>' +
+                announcements.map(a => {
+                    const startsAt = a.starts_at ? new Date(a.starts_at) : new Date(a.created_at);
+                    const expiresAt = a.expires_at ? new Date(a.expires_at) : null;
+                    const status = startsAt.getTime() > now ? 'Scheduled' : (expiresAt && expiresAt.getTime() <= now ? 'Expired' : 'Active');
+                    const rangeLabel = 'Valid from ' + startsAt.toLocaleString() + (expiresAt ? ' until ' + expiresAt.toLocaleString() : ' · No expiry');
+                    const searchable = [a.title, a.content].join(' ').toLowerCase();
+                    return '<tr data-announcement-row data-search="' + escapeHTML(searchable) + '" data-status="' + status + '" class="border-b border-slate-800 last:border-0 hover:bg-slate-800/40">' +
+                        '<td class="p-3"><strong class="block text-slate-100">' + escapeHTML(a.title || 'Bulletin') + '</strong><span class="mt-1 block text-xs text-slate-400">' + escapeHTML(a.content || '') + '</span></td>' +
+                        '<td class="p-3 text-xs text-slate-400">' + escapeHTML(rangeLabel) + '</td>' +
+                        '<td class="p-3"><span class="rounded-full px-2 py-1 text-xs ' + (status === 'Active' ? 'bg-blue-100 text-blue-800' : status === 'Scheduled' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') + '">' + status + '</span></td>' +
+                        '<td class="p-3 text-right"><button onclick="deleteAnnouncement(\'' + escapeHTML(a.id) + '\')" class="rounded-lg border border-red-900/50 bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/40" title="Delete Bulletin"><i class="fas fa-trash"></i> Delete</button></td></tr>';
+                }).join('') + '</tbody></table></div>';
+            applyAnnouncementFilters();
           } catch (err) {
             console.error('Failed to render announcements:', err);
             container.innerHTML = `<p class="text-red-400 text-xs">Error loading bulletins: ${escapeHTML(err.message)}</p>`;
@@ -2926,25 +2924,34 @@ try {
         // --- INBOX HANDLERS ---
         async function loadInboxInquiries(churchId, isSuperAdmin) {
             const container = document.getElementById('inbox-messages-container');
+            if (!container) return;
             let query = window.sbClient.from('inbox').select('*');
-            if (!isSuperAdmin && churchId) {
-                query = query.eq('church_id', churchId);
+            if (!isSuperAdmin && churchId) query = query.eq('church_id', churchId);
+            const { data: messages, error } = await query.order('created_at', { ascending: false });
+
+            if (error) {
+                container.innerHTML = "<p class='text-red-400 py-3'>Setup 'inbox' table in Supabase to view incoming mail records.</p>";
+                return;
             }
-            const { data: messages, error } = await query.order('created_at', {ascending: false});
-            
-            if (error) { container.innerHTML = "<p class='text-red-400 py-3'>Setup 'inbox' table in Supabase to view incoming mail records.</p>"; return; }
+            if (!messages || messages.length === 0) {
+                container.innerHTML = '<p class="text-slate-500 py-3">Your leadership inbox is currently empty.</p>';
+                const count = document.getElementById('leadership-inbox-count');
+                if (count) count.textContent = '0 records';
+                return;
+            }
 
-            container.innerHTML = messages && messages.length > 0 ? messages.map(m => `
-                <div class="p-4 bg-blue-900/20 border-l-4 border-blue-500 rounded-r-xl border border-blue-500/20">
-                    <div class="flex justify-between items-center text-xs text-slate-400 mb-1">
-                        <strong class="text-slate-100 font-semibold">From: ${escapeHTML(m.sender_name || 'Anonymous Member')}</strong>
-                        <span>${new Date(m.created_at).toLocaleDateString()}</span>
-                    </div>
-                    <p class="text-sm text-slate-300 m-0">${escapeHTML(m.message)}</p>
-                </div>
-            `).join('') : '<p class="text-slate-500 py-3">Your leadership inbox is currently empty.</p>';
+            container.innerHTML = '<div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm"><thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="p-3">From</th><th class="p-3">Message</th><th class="p-3">Received</th></tr></thead><tbody>' +
+                messages.map(message => {
+                    const sender = message.sender_name || 'Anonymous Member';
+                    const body = message.message || '';
+                    const date = message.created_at ? new Date(message.created_at).toLocaleString() : '';
+                    return '<tr data-inbox-row data-search="' + escapeHTML([sender, body].join(' ').toLowerCase()) + '" class="border-b border-slate-800 last:border-0 hover:bg-slate-800/40">' +
+                        '<td class="p-3 font-semibold text-slate-100">' + escapeHTML(sender) + '</td>' +
+                        '<td class="p-3 whitespace-pre-wrap break-words text-slate-300">' + escapeHTML(body) + '</td>' +
+                        '<td class="p-3 whitespace-nowrap text-xs text-slate-400">' + escapeHTML(date) + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+            applyInboxFilters();
         }
-
 
         function applyAdminMemberListFilters() {
             const search = (document.getElementById('admin-members-search')?.value || '').trim().toLowerCase();
@@ -3868,7 +3875,7 @@ try {
                                 : '<span class="text-xs text-slate-500">No action needed</span>';
 
                             return `
-                                <tr class="hover:bg-slate-800/50 transition">
+                                <tr data-counseling-row data-search="${escapeHTML([app.member_name, app.member_email, app.reason, app.appointment_date, app.appointment_time].join(' ').toLowerCase())}" data-status="${escapeHTML(app.status || 'Pending')}" class="hover:bg-slate-800/50 transition">
                                     <td class="p-3 align-top">
                                         <div class="font-bold text-white">${escapeHTML(app.member_name || '')}</div>
                                         <div class="text-xs text-slate-400">${escapeHTML(app.member_email || '')}</div>
@@ -3892,6 +3899,7 @@ try {
                     </tbody>
                 </table>
             `;
+            applyCounselingFilters();
         }
 
         async function updateCounselingStatus(id, newStatus) {
@@ -4177,7 +4185,7 @@ if (!isSuperAdmin && !adminChurchId) {
                                     ? `<a href="${escapeHTML(signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs font-semibold transition border border-blue-500/30"><i class="fas fa-external-link-alt"></i> View File</a>`
                                     : '<span class="text-xs text-amber-400">File unavailable</span>';
                                 return `
-                                    <tr class="hover:bg-slate-800/40 transition">
+                                    <tr data-document-row data-search="${escapeHTML([doc.title, doc.description, dateStr].join(' ').toLowerCase())}" class="hover:bg-slate-800/40 transition">
                                         <td class="p-3 align-top">
                                             <div class="font-bold text-slate-100">${escapeHTML(doc.title)}</div>
                                             <div class="text-xs text-slate-400 mt-0.5">${escapeHTML(doc.description || 'No description')}</div>
@@ -4193,6 +4201,7 @@ if (!isSuperAdmin && !adminChurchId) {
                             }).join('')}
                         </tbody>
                     </table>`;
+                applyDocumentFilters();
 
                 container.querySelectorAll('[data-delete-document="true"]').forEach((button) => {
                     button.addEventListener('click', () => {
