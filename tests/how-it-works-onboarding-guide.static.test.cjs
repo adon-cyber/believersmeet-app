@@ -23,13 +23,13 @@ test('How It Works contains a complete self-guided module directory with direct 
 
   for (const page of [
     'public-church.html', 'register-church.html', 'signup.html', 'join-church.html',
-    'feed.html', 'chat.html', 'groups.html', 'events.html', 'volunteer.html',
+    'feed.html', 'chat.html', 'groups.html', 'events.html', 'group-video-call.html', 'video-call.html', 'volunteer.html',
     'sermons.html', 'programmes.html', 'prayer-wall.html', 'attendance.html',
-    'visitors.html', 'pastoral-care.html', 'pastoral-care-admin.html',
+    'visitors.html', 'pastoral-care.html', 'pastoral-care-admin.html', 'counseling.html', 'admin-counseling.html',
     'leadership-inbox.html', 'leadership-routing.html', 'giving.html',
     'giving-history.html', 'accounting.html', 'accounting-team.html',
     'subscriptions.html', 'church-dashboard.html', 'admin.html',
-    'documents.html', 'profile.html', 'settings.html', 'believersmeet-ai.html'
+    'documents.html', 'member-menu.html', 'member-profile.html', 'profile.html', 'settings.html', 'admin-events.html', 'admin-bulletins.html', 'believersmeet-ai.html'
   ]) {
     assert.ok(flow.includes('href="' + page + '"'), 'missing direct guide link: ' + page);
   }
