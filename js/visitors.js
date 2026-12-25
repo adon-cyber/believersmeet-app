@@ -101,6 +101,7 @@
             el('visitor-worker-workspace').classList.remove('hidden');
             el('visitor-worker-workspace').addEventListener('submit', workerSubmit);
             el('visitor-worker-workspace').addEventListener('click', workerClick);
+            el('visitor-assigned-search').addEventListener('input', applyAssignedVisitorFilters);
             await loadAssigned();
         }
     }
@@ -112,6 +113,8 @@
         el('visitor-register-list').addEventListener('click', adminClick);
         el('visitor-register-list').addEventListener('submit', assignSubmit);
         el('visitor-register-list').addEventListener('submit', linkMemberSubmit);
+        el('visitor-register-search').addEventListener('input', applyVisitorRegisterFilters);
+        el('visitor-register-filter').addEventListener('change', applyVisitorRegisterFilters);
         el('visitor-copy-public-link').addEventListener('click', copyLink);
     }
 
@@ -300,7 +303,10 @@
                 const phone = v.phone ? '<a class="font-semibold text-blue-700 hover:underline" href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '';
                 const email = v.email ? '<a class="mt-1 block font-semibold text-blue-700 hover:underline" href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '';
                 const currentWorker = selectedWorker ? '<span class="block text-[10px] text-slate-500">Assigned to ' + esc(selectedWorker.display_name) + '</span>' : '<span class="block text-[10px] text-slate-500">Not assigned</span>';
-                return '<tr><td><strong class="block text-slate-900">' + esc(v.display_name) + '</strong>' +
+                const searchText = [v.display_name, v.phone, v.email, v.capture_source, v.linked_profile_name, selectedWorker?.display_name].join(' ').toLowerCase();
+                const assignmentFilter = v.assigned_profile_id && v.assignment_status === 'active' ? 'assigned' : 'unassigned';
+                const linkFilter = v.linked_profile_id ? 'linked' : 'unlinked';
+                return '<tr data-visitor-row data-search="' + esc(searchText) + '" data-assignment="' + assignmentFilter + '" data-link="' + linkFilter + '"><td><strong class="block text-slate-900">' + esc(v.display_name) + '</strong>'
                     '<span class="mt-1 block text-[10px] text-slate-500">' + esc(String(v.capture_source || '').replace(/_/g, ' ')) +
                     ' · ' + esc(dateText(v.created_at, false)) + '</span></td>' +
                     '<td>' + (phone || email ? phone + email : '<span class="text-slate-400">No contact</span>') + '</td>' +
@@ -327,8 +333,27 @@
                     '<button type="button" class="bm-visitor-secondary" data-action="visit-service" data-visitor-id="' + esc(v.visitor_id) + '"' + (services.length ? '' : ' disabled') + '>Service attendance</button>' +
                     '<button type="button" class="bm-visitor-secondary" data-action="withdraw" data-visitor-id="' + esc(v.visitor_id) + '">Withdraw consent</button>' +
                     '</div></td></tr>';
-            }).join('') + '</tbody></table></div>';
+            }).join('') + '</tbody></table></div><div id="visitor-register-empty-filter" class="hidden bm-visitor-empty">No visitor records match these filters.</div>';
+        applyVisitorRegisterFilters();
         updateStats();
+    }
+
+    function applyVisitorRegisterFilters() {
+        const query = (el('visitor-register-search')?.value || '').trim().toLowerCase();
+        const filter = el('visitor-register-filter')?.value || 'all';
+        const rows = Array.from(document.querySelectorAll('#visitor-register-list [data-visitor-row]'));
+        let visible = 0;
+        rows.forEach(row => {
+            const assignmentMatch = !['assigned','unassigned'].includes(filter) || row.dataset.assignment === filter;
+            const linkMatch = !['linked','unlinked'].includes(filter) || row.dataset.link === filter;
+            const show = (!query || (row.dataset.search || '').includes(query)) && assignmentMatch && linkMatch;
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = el('visitor-register-count');
+        if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' visitor' : ' visitors');
+        const empty = el('visitor-register-empty-filter');
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
     }
 
     async function linkMemberSubmit(event) {
@@ -438,7 +463,7 @@
             return;
         }
         root.innerHTML = assigned.map(v =>
-            '<article class="bm-visitor-card p-5 sm:p-6"><div class="flex flex-wrap items-start justify-between gap-3">' +
+            '<article data-assigned-visitor-row data-search="' + esc([v.display_name, v.phone, v.email].join(' ').toLowerCase()) + '" class="bm-visitor-card p-5 sm:p-6"><div class="flex flex-wrap items-start justify-between gap-3">' +
             '<div><p class="bm-visitor-eyebrow">Your assigned visitor</p><h3 class="mt-1 text-lg font-extrabold text-slate-900">' + esc(v.display_name) + '</h3>' +
             '<p class="mt-1 text-xs text-slate-500">Visits: ' + Number(v.visit_count || 0) + ' · Last: ' + esc(dateText(v.last_visit_at, false)) + '</p></div>' +
             '<span class="bm-visitor-pill bg-blue-50 text-blue-800">Assigned to you</span></div>' +
@@ -459,6 +484,18 @@
             '<div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] leading-4 text-slate-500">Activity is recorded with your account and timestamp.</span><button type="submit" class="bm-visitor-primary">Save follow-up</button></div></form>' +
             '<div class="mt-3 flex justify-end"><button type="button" class="bm-visitor-secondary" data-action="worker-withdraw" data-visitor-id="' + esc(v.visitor_id) + '">Process consent withdrawal</button></div></article>'
         ).join('');
+        applyAssignedVisitorFilters();
+    }
+
+    function applyAssignedVisitorFilters() {
+        const query = (el('visitor-assigned-search')?.value || '').trim().toLowerCase();
+        const cards = Array.from(document.querySelectorAll('#visitor-assigned-list [data-assigned-visitor-row]'));
+        let visible = 0;
+        cards.forEach(card => {
+            const show = !query || (card.dataset.search || '').includes(query);
+            card.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
     }
 
     async function workerSubmit(event) {
