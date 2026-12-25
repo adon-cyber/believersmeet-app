@@ -1,6 +1,10 @@
 import { getSupabaseAdmin } from '../lib/supabase-admin.js';
 import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
 import { createHash, randomUUID } from 'node:crypto';
+import {
+    applyPesapalPreviewProtectionBypass,
+    hasOnlyPesapalPreviewProtectionParams
+} from '../lib/pesapal-preview-url.js';
 
 const ALLOWED_CURRENCIES = new Set(['UGX', 'USD']);
 const ALLOWED_CATEGORIES = new Set([
@@ -306,19 +310,24 @@ export default async function handler(req, res) {
             return preReservationError(400, { success: false, error: 'Choose a country from the country list.' });
         }
 
-        const ipnUrl = configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL');
-        const callbackUrl = configuredOrDeploymentUrl(process.env.PESAPAL_CALLBACK_URL, '/giving.html', 'PESAPAL_CALLBACK_URL');
-        const parsedIpnUrl = new URL(ipnUrl);
-        const parsedCallbackUrl = new URL(callbackUrl);
+        const parsedIpnUrl = applyPesapalPreviewProtectionBypass(
+            configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL')
+        );
+        const parsedCallbackUrl = applyPesapalPreviewProtectionBypass(
+            configuredOrDeploymentUrl(process.env.PESAPAL_CALLBACK_URL, '/giving.html', 'PESAPAL_CALLBACK_URL')
+        );
+        const ipnUrl = parsedIpnUrl.toString();
+        const callbackUrl = parsedCallbackUrl.toString();
 
         if (
             parsedIpnUrl.pathname.replace(/\/+$/, '') !== '/api/pesapal-ipn' ||
-            parsedIpnUrl.search ||
             parsedCallbackUrl.pathname.replace(/\/+$/, '') !== '/giving.html' ||
-            parsedCallbackUrl.search ||
-            parsedIpnUrl.origin !== parsedCallbackUrl.origin
+            !hasOnlyPesapalPreviewProtectionParams(parsedIpnUrl) ||
+            !hasOnlyPesapalPreviewProtectionParams(parsedCallbackUrl) ||
+            parsedIpnUrl.origin !== parsedCallbackUrl.origin ||
+            parsedIpnUrl.search !== parsedCallbackUrl.search
         ) {
-            throw new Error('Pesapal callback/IPN server URLs must use this same deployment: /giving.html and /api/pesapal-ipn.');
+            throw new Error('Pesapal callback/IPN URLs must use this same deployment and approved Preview protection parameters.');
         }
 
         supabaseAdmin = getSupabaseAdmin();
