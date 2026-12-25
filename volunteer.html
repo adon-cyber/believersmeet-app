@@ -133,6 +133,8 @@
                 return;
             }
             currentUser = user;
+            document.getElementById('volunteer-search')?.addEventListener('input', renderSlots);
+            document.getElementById('volunteer-availability-filter')?.addEventListener('change', renderSlots);
 
             loadVolunteerSlots();
         }
