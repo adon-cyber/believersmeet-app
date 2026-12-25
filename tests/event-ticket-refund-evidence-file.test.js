@@ -113,10 +113,15 @@ test('JSON and bearer token parsing are strict', () => {
 });
 
 test('Preview evidence API uploads privately and re-hashes the stored bytes before recording', () => {
-    const api = readFileSync(new URL('../api/event-ticket-refund-evidence.js', import.meta.url), 'utf8');
+    const api = readFileSync(new URL('../lib/event-ticket-refund-evidence-api.js', import.meta.url), 'utf8');
+    const router = readFileSync(new URL('../api/pesapal-event-ticket-capabilities.js', import.meta.url), 'utf8');
+    const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
     assert.match(api, /VERCEL_ENV[^\n]*preview/);
     assert.match(api, /EVENT_TICKET_EVIDENCE_STORAGE_ENABLED/);
-    assert.match(api, /bodyParser:\s*false/);
+    assert.match(router, /bodyParser:\s*false/);
+    assert.match(router, /__mode/);
+    assert.match(router, /refundEvidenceHandler\(req, res\)/);
+    assert.ok(vercel.rewrites.some(rule => rule.source === '/api/event-ticket-refund-evidence' && rule.destination === '/api/pesapal-event-ticket-capabilities?__mode=refund-evidence'));
     assert.match(api, /public:\s*false/);
     assert.match(api, /upsert:\s*false/);
     assert.match(api, /\.download\(objectKey\)/);
