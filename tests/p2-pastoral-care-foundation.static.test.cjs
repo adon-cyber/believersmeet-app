@@ -173,25 +173,40 @@ test('intake is fail-closed until a trusted retention scheduler has a recent suc
 
 
 test('the database-owned retention runner grants a temporary service claim only inside its trusted wrapper', () => {
-    const match = runnerMigration.match(
-        /CREATE OR REPLACE FUNCTION public\\.run_pastoral_care_retention_job\\(\\)[\\s\\S]*?\\$function\\$([\\s\\S]*?)\\$function\\$;/i
+    const functionStart = runnerMigration.indexOf(
+        'CREATE OR REPLACE FUNCTION public.run_pastoral_care_retention_job()'
     );
-    assert.ok(match, 'missing trusted retention runner function');
-    const runner = match[1];
+    const bodyStart = runnerMigration.indexOf('AS $function$', functionStart);
+    const bodyEnd = runnerMigration.indexOf('$function$;', bodyStart);
+    assert.ok(functionStart >= 0 && bodyStart > functionStart && bodyEnd > bodyStart,
+        'missing trusted retention runner function');
+    const runner = runnerMigration.slice(bodyStart, bodyEnd);
 
-    assert.match(runnerMigration, /SECURITY DEFINER[\\s\\S]*SET search_path TO ''/i);
-    assert.match(runner, /current_setting\\('request\\.jwt\\.claim\\.role', true\\)/);
-    assert.match(runner, /current_setting\\('request\\.jwt\\.claims', true\\)/);
-    assert.match(runner, /set_config\\('request\\.jwt\\.claim\\.role', 'service_role', true\\)/);
-    assert.match(runner, /set_config\\('request\\.jwt\\.claims', '\\{\\"role\\":\\"service_role\\"\\}', true\\)/);
-    assert.match(runner, /public\\.set_pastoral_care_retention_scheduler_configured\\(true\\)/);
-    assert.match(runner, /public\\.purge_expired_pastoral_care_requests\\(2000\\)/);
-    assert.match(runner, /COALESCE\\(v_previous_role, ''\\)/);
-    assert.match(runner, /COALESCE\\(v_previous_claims, ''\\)/);
-    assert.match(runnerMigration, /ALTER FUNCTION public\\.run_pastoral_care_retention_job\\(\\) OWNER TO postgres/);
-    assert.match(runnerMigration, /REVOKE ALL ON FUNCTION public\\.run_pastoral_care_retention_job\\(\\)[\\s\\S]*FROM PUBLIC, anon, authenticated, service_role/);
-    assert.doesNotMatch(runnerMigration, /GRANT EXECUTE ON FUNCTION public\\.run_pastoral_care_retention_job/);
+    for (const fragment of [
+        'SECURITY DEFINER',
+        "SET search_path TO ''",
+        "current_setting('request.jwt.claim.role', true)",
+        "current_setting('request.jwt.claims', true)",
+        "set_config('request.jwt.claim.role', 'service_role', true)",
+        "set_config('request.jwt.claims', '{\"role\":\"service_role\"}', true)",
+        'public.set_pastoral_care_retention_scheduler_configured(true)',
+        'public.purge_expired_pastoral_care_requests(2000)',
+        "COALESCE(v_previous_role, '')",
+        "COALESCE(v_previous_claims, '')"
+    ]) {
+        assert.ok(runner.includes(fragment), 'runner is missing: ' + fragment);
+    }
+
+    assert.ok(runnerMigration.includes(
+        'ALTER FUNCTION public.run_pastoral_care_retention_job() OWNER TO postgres'
+    ));
+    assert.ok(runnerMigration.includes(
+        'REVOKE ALL ON FUNCTION public.run_pastoral_care_retention_job()'
+    ));
+    assert.ok(runnerMigration.includes('FROM PUBLIC, anon, authenticated, service_role'));
+    assert.doesNotMatch(runnerMigration, /GRANT EXECUTE ON FUNCTION public\.run_pastoral_care_retention_job/);
 });
+
 
 test('PostgreSQL runtime fixture covers two-church isolation, role denials, withdrawal and retention', () => {
     const runtime = read('tests/p2-pastoral-care-foundation.runtime.sql');
