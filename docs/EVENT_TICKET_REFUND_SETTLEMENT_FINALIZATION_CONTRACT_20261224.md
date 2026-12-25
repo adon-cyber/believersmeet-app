@@ -15,7 +15,7 @@ The finalizer must be a single, idempotent trusted operation that coordinates in
 
 The current PR #120 source now provides a private evidence-storage path and a separate authenticated record/verify workflow:
 
-- `api/event-ticket-refund-evidence.js` is POST-only, restricted to Vercel Preview and disabled unless `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true`. It verifies the caller's access token and uses a request-scoped Supabase client for the authenticated RPCs.
+- The public `/api/event-ticket-refund-evidence` route is rewritten by `vercel.json` to the shared `api/pesapal-event-ticket-capabilities.js` function, which dispatches to `lib/event-ticket-refund-evidence-api.js`. The handler is POST-only, restricted to Vercel Preview and disabled unless `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true`. It verifies the caller's access token and uses a request-scoped Supabase client for the authenticated RPCs.
 - Before reading file bytes, the API calls `event_ticket_refund_assert_settlement_evidence_record_permission`. The write RPC repeats the permission, requester/approver, payment/order, attempt and amount/currency checks under its own locks.
 - Evidence is limited to PDF, JPEG or PNG signatures and 4 MiB. The server generates an unguessable object key under the refund request namespace and uploads to the private `event-ticket-refund-evidence` bucket with overwrite disabled.
 - The server downloads the retained object again, inspects its actual bytes and computes SHA-256 from that downloaded content. It does not accept a browser-provided object key or digest.
