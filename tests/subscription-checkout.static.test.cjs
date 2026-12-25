@@ -53,7 +53,8 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.match(checkout, /claim_church_subscription_checkout/);
     assert.match(checkout, /finalize_church_subscription_checkout/);
     assert.match(checkout, /finalized\?\.state === 'completed'/);
-    assert.match(checkout, /redirect_mode: 'PARENT_WINDOW'/);
+    assert.match(checkout, /redirect_mode: 'TOP_WINDOW'/);
+    assert.doesNotMatch(checkout, /redirect_mode: 'PARENT_WINDOW'/);
     assert.match(checkout, /validatePesapalIframeUrl/);
     assert.match(checkout, /p_redirect_url: iframeUrl/);
 
@@ -85,12 +86,11 @@ test('Payment submission, callback settlement and idempotency are server control
     assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION private\.church_has_subscription_entitlement/);
 });
 
-test('Branded checkout embeds only the expected Pesapal API 3 iframe URL', () => {
+test('Subscription payment return page verifies saved attempts server-side', () => {
     const shell = read('payment-checkout.html');
-    assert.match(shell, /id="pesapal-payment-frame"/);
-    assert.match(shell, /cybqa\.pesapal\.com/);
-    assert.match(shell, /pay\.pesapal\.com/);
-    assert.match(shell, /pesapaliframe\/PesapalIframe3\/Index/);
+    assert.match(shell, /OrderTrackingId/);
+    assert.match(shell, /api\/subscription-verify/);
+    assert.match(shell, /verifySubscriptionCallback/);
     assert.match(shell, /OrderTrackingId/);
     assert.match(shell, /id="checkout-subscription-summary"/);
     assert.match(shell, /get_my_subscription_checkout_attempt/);
@@ -137,17 +137,19 @@ test('Church Admin subscription page saves billing frequency and only pays syste
     assert.match(expired, /Manage Subscription/);
 });
 
-test('Giving and event Pesapal payments also use the shared branded iframe shell', () => {
+test('Giving and event Pesapal payments return through the top-level browser window', () => {
     const giving = read('giving.html');
     const events = read('events.html');
     const donationApi = read('api/pesapal-checkout.js');
     const eventApi = read('api/pesapal-event-ticket-checkout.js');
-    assert.match(giving, /payment-checkout\.html/);
-    assert.match(giving, /flow', 'donation'/);
-    assert.match(events, /payment-checkout\.html/);
-    assert.match(events, /flow', 'event-ticket'/);
-    assert.match(donationApi, /redirect_mode: 'PARENT_WINDOW'/);
-    assert.match(eventApi, /redirect_mode: 'PARENT_WINDOW'/);
+    assert.doesNotMatch(giving, /payment-checkout\.html.*flow.*donation/s);
+    assert.doesNotMatch(events, /payment-checkout\.html.*flow.*event-ticket/s);
+    assert.match(giving, /window\.location\.assign\(data\.redirect_url\)/);
+    assert.match(events, /window\.location\.assign\(redirect\.toString\(\)\)/);
+    assert.match(donationApi, /redirect_mode: 'TOP_WINDOW'/);
+    assert.match(eventApi, /redirect_mode: 'TOP_WINDOW'/);
+    assert.doesNotMatch(donationApi, /redirect_mode: 'PARENT_WINDOW'/);
+    assert.doesNotMatch(eventApi, /redirect_mode: 'PARENT_WINDOW'/);
     assert.match(donationApi, /getDeploymentOrigin/);
     assert.match(donationApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_IPN_URL, '\/api\/pesapal-ipn'/);
     assert.match(donationApi, /configuredOrDeploymentUrl\(process\.env\.PESAPAL_CALLBACK_URL, '\/giving.html'/);
