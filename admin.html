@@ -224,6 +224,14 @@ document.addEventListener('keydown', function (event) {
                         🔄 Refresh
                     </button>
                 </div>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="counseling-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search counseling requests</label>
+                        <input id="counseling-search" type="search" maxlength="120" placeholder="Member, email or reason" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div><label for="counseling-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Appointment status</label>
+                        <select id="counseling-status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All statuses</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Declined">Declined</option></select></div>
+                    <p id="counseling-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                 <div id="admin-appointments-container" class="overflow-x-auto">
                     <div class="text-center py-8 text-slate-500 text-sm">Loading counseling requests...</div>
                 </div>
@@ -266,6 +274,13 @@ document.addEventListener('keydown', function (event) {
                             🔄 Refresh List
                         </button>
                     </div>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="admin-documents-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search documents</label>
+                        <input id="admin-documents-search" type="search" maxlength="120" placeholder="Title or description" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div></div>
+                    <p id="admin-documents-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                     <div id="admin-documents-container" class="overflow-x-auto">
                         <div class="text-center py-8 text-slate-500 text-sm">Loading documents...</div>
                     </div>
@@ -323,6 +338,14 @@ document.addEventListener('keydown', function (event) {
                   <h3 class="text-xl font-bold text-slate-100 border-b border-slate-700 pb-3 mb-4 flex items-center gap-2">
                       <i class="fas fa-church text-blue-400"></i> Public Join Church Requests
                   </h3>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="join-request-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search connection requests</label>
+                        <input id="join-request-search" type="search" maxlength="120" placeholder="Name, email, phone or request" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div><label for="join-request-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Request status</label>
+                        <select id="join-request-status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="contacted">Contacted</option><option value="completed">Completed</option></select></div>
+                    <p id="join-request-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                   <div id="join-requests-container" class="my-2">
                     <div class="text-center text-slate-400 py-3 text-sm">Loading church join requests...</div>
                   </div>
@@ -333,6 +356,14 @@ document.addEventListener('keydown', function (event) {
                   <h3 class="text-xl font-bold text-slate-100 border-b border-slate-700 pb-3 mb-4 flex items-center gap-2">
                       <i class="fas fa-pray text-blue-400"></i> Pending Public Prayer Requests
                   </h3>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="prayer-request-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search prayer requests</label>
+                        <input id="prayer-request-search" type="search" maxlength="120" placeholder="Requester or request text" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div><label for="prayer-request-visibility" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Visibility</label>
+                        <select id="prayer-request-visibility" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All visibility</option><option value="private">Private to leaders</option><option value="public">Church request</option></select></div>
+                    <p id="prayer-request-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                   <div id="prayer-requests-container" class="my-2">
                     <div class="text-center text-slate-400 py-3 text-sm">Loading prayer requests...</div>
                   </div>
@@ -815,6 +846,13 @@ document.addEventListener('keydown', function (event) {
                 <h3 class="text-xl font-bold text-slate-100 mb-6 flex items-center gap-2">
                     <i class="fas fa-inbox text-blue-400"></i> Leadership Inbox & Inquiries
                 </h3>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="leadership-inbox-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search inquiries</label>
+                        <input id="leadership-inbox-search" type="search" maxlength="120" placeholder="Sender or message text" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div></div>
+                    <p id="leadership-inbox-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                 <div id="inbox-messages-container" class="space-y-3">
                     <p class="text-slate-500 py-4">Loading inquiries...</p>
                 </div>
@@ -868,6 +906,14 @@ document.addEventListener('keydown', function (event) {
                 <h3 class="text-xl font-bold text-slate-100 mb-6 flex items-center gap-2">
                     <i class="fas fa-clipboard-list text-blue-400"></i> Church Announcements
                 </h3>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="announcements-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search bulletins</label>
+                        <input id="announcements-search" type="search" maxlength="120" placeholder="Title or announcement text" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div><label for="announcements-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Bulletin status</label>
+                        <select id="announcements-status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All statuses</option><option value="Active">Active</option><option value="Scheduled">Scheduled</option><option value="Expired">Expired</option></select></div>
+                    <p id="announcements-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading records...</p>
+                </div>
                 <div id="announcements-container" class="mt-4 space-y-3"><p class="text-slate-500 italic text-sm">Loading...</p></div>
             </div>
         </div>
@@ -1389,6 +1435,62 @@ function getDbClient() {
   return null;
 }
 
+
+        function bindAdminSmartListingFilter(searchId, statusId, containerId, rowSelector, countId) {
+            const searchInput = document.getElementById(searchId);
+            const statusInput = statusId ? document.getElementById(statusId) : null;
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const apply = () => {
+                const query = (searchInput?.value || '').trim().toLowerCase();
+                const status = statusInput?.value || 'all';
+                const rows = Array.from(container.querySelectorAll(rowSelector));
+                let visible = 0;
+                rows.forEach(row => {
+                    const matchesSearch = !query || (row.dataset.search || '').includes(query);
+                    const matchesStatus = status === 'all' || row.dataset.status === status;
+                    const show = matchesSearch && matchesStatus;
+                    row.classList.toggle('hidden', !show);
+                    if (show) visible++;
+                });
+                const count = document.getElementById(countId);
+                if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' record' : ' records');
+                const empty = container.querySelector('[data-list-empty]');
+                if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+            };
+
+            if (searchInput && !searchInput.dataset.smartListingBound) {
+                searchInput.addEventListener('input', apply);
+                searchInput.dataset.smartListingBound = 'true';
+            }
+            if (statusInput && !statusInput.dataset.smartListingBound) {
+                statusInput.addEventListener('change', apply);
+                statusInput.dataset.smartListingBound = 'true';
+            }
+            apply();
+            return apply;
+        }
+
+        function applyJoinRequestFilters() {
+            return bindAdminSmartListingFilter('join-request-search', 'join-request-status', 'join-requests-container', '[data-join-request-row]', 'join-request-count');
+        }
+        function applyPrayerRequestFilters() {
+            return bindAdminSmartListingFilter('prayer-request-search', 'prayer-request-visibility', 'prayer-requests-container', '[data-prayer-request-row]', 'prayer-request-count');
+        }
+        function applyCounselingFilters() {
+            return bindAdminSmartListingFilter('counseling-search', 'counseling-status', 'admin-appointments-container', '[data-counseling-row]', 'counseling-count');
+        }
+        function applyDocumentFilters() {
+            return bindAdminSmartListingFilter('admin-documents-search', null, 'admin-documents-container', '[data-document-row]', 'admin-documents-count');
+        }
+        function applyInboxFilters() {
+            return bindAdminSmartListingFilter('leadership-inbox-search', null, 'inbox-messages-container', '[data-inbox-row]', 'leadership-inbox-count');
+        }
+        function applyAnnouncementFilters() {
+            return bindAdminSmartListingFilter('announcements-search', 'announcements-status', 'announcements-container', '[data-announcement-row]', 'announcements-count');
+        }
+
  // Load connection requests after authentication and church scope are verified.
 async function loadJoinChurchRequests(churchId, platformAdmin) {
     const container = document.getElementById('join-requests-container');
@@ -1432,49 +1534,30 @@ async function loadJoinChurchRequests(churchId, platformAdmin) {
             return;
         }
 
-        container.innerHTML = data.map(req => {
-            const requestId = String(req.id || '').replace(/[^0-9a-f-]/gi, '');
-            const name = escapeHTML(req.full_name || 'Anonymous');
-            const phone = escapeHTML(req.phone_number || req.contact_detail || 'No phone provided');
-            const email = escapeHTML(req.email || '');
-            const details = escapeHTML(req.prayer_request || req.category || 'Church connection request');
-            const status = String(req.status || 'pending');
-            const dateStr = req.created_at
-                ? new Date(req.created_at).toLocaleDateString()
-                : '';
-
-            const statusClass = status === 'pending'
-                ? 'bg-amber-900/40 text-amber-300'
-                : (['contacted', 'completed', 'approved'].includes(status)
-                    ? 'bg-green-900/40 text-green-300'
-                    : 'bg-slate-700 text-slate-300');
-
-            const actions = status === 'pending' ? `
-                <div class="flex gap-2 mt-3">
-                    <button onclick="updateConversionRequestStatus('${requestId}', 'approved')"
-                        class="px-3 py-1 bg-green-700 hover:bg-green-600 text-white text-xs rounded">
-                        Approve
-                    </button>
-                    <button onclick="updateConversionRequestStatus('${requestId}', 'rejected')"
-                        class="px-3 py-1 bg-red-700 hover:bg-red-600 text-white text-xs rounded">
-                        Reject
-                    </button>
-                </div>
-            ` : '';
-
-            return `
-                <div class="bg-slate-800 border border-slate-700 rounded-lg p-3 mb-2 text-white">
-                    <div class="flex justify-between items-center gap-2 mb-2">
-                        <strong>${name}</strong>
-                        <span class="text-xs text-slate-400">${dateStr}</span>
-                    </div>
-                    <p class="text-sm text-slate-300 mb-2">${details}</p>
-                    <div class="text-sm text-slate-400">${phone}${email ? ' · ' + email : ''}</div>
-                    <span class="inline-block mt-2 px-2 py-1 rounded text-xs ${statusClass}">${escapeHTML(status)}</span>
-                    ${actions}
-                </div>
-            `;
-        }).join('');
+        container.innerHTML = '<div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left text-sm"><thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="p-3">Requester</th><th class="p-3">Contact</th><th class="p-3">Request</th><th class="p-3">Date</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>' +
+            data.map(req => {
+                const requestId = String(req.id || '').replace(/[^0-9a-f-]/gi, '');
+                const name = req.full_name || 'Anonymous';
+                const phone = req.phone_number || req.contact_detail || 'No phone provided';
+                const email = req.email || '';
+                const details = req.prayer_request || req.category || 'Church connection request';
+                const status = String(req.status || 'pending').toLowerCase();
+                const dateStr = req.created_at ? new Date(req.created_at).toLocaleDateString() : '';
+                const statusClass = status === 'pending' ? 'bg-amber-900/40 text-amber-300'
+                    : (['contacted', 'completed', 'approved'].includes(status) ? 'bg-green-900/40 text-green-300' : 'bg-slate-700 text-slate-300');
+                const actions = status === 'pending'
+                    ? '<div class="flex justify-end gap-2"><button onclick="updateConversionRequestStatus(\'' + requestId + '\', \'approved\')" class="px-3 py-1 bg-green-700 hover:bg-green-600 text-white text-xs rounded">Approve</button><button onclick="updateConversionRequestStatus(\'' + requestId + '\', \'rejected\')" class="px-3 py-1 bg-red-700 hover:bg-red-600 text-white text-xs rounded">Reject</button></div>'
+                    : '<span class="text-xs text-slate-500">No action</span>';
+                const searchable = [name, phone, email, details, status].join(' ').toLowerCase();
+                return '<tr data-join-request-row data-search="' + escapeHTML(searchable) + '" data-status="' + escapeHTML(status) + '" class="border-b border-slate-800 last:border-0 hover:bg-slate-800/40">' +
+                    '<td class="p-3"><strong class="block text-white">' + escapeHTML(name) + '</strong><span class="text-xs text-slate-400">' + escapeHTML(email) + '</span></td>' +
+                    '<td class="p-3 text-slate-300">' + escapeHTML(phone) + '</td>' +
+                    '<td class="p-3 max-w-xs text-slate-300">' + escapeHTML(details) + '</td>' +
+                    '<td class="p-3 whitespace-nowrap text-xs text-slate-400">' + escapeHTML(dateStr) + '</td>' +
+                    '<td class="p-3"><span class="inline-flex rounded-full px-2 py-1 text-xs ' + statusClass + '">' + escapeHTML(status) + '</span></td>' +
+                    '<td class="p-3 text-right whitespace-nowrap">' + actions + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+        applyJoinRequestFilters();
 
     } catch (err) {
         console.error('Error loading church connection requests:', err);
@@ -1524,32 +1607,24 @@ async function loadPublicPrayerRequests(churchId, platformAdmin) {
             return;
         }
 
-        container.innerHTML = data.map(request => {
-            const name = escapeHTML(request.full_name || 'Anonymous');
-            const message = escapeHTML(request.prayer_request || 'No prayer message was supplied.');
-            const contact = escapeHTML(request.contact_info || 'No contact details supplied.');
-            const status = escapeHTML(request.status || 'pending');
-            const date = request.created_at ? new Date(request.created_at).toLocaleString() : '';
-            const privacyLabel = request.is_private === true ? 'Private to church leaders' : 'Church prayer request';
-
-            return `
-                <article class="rounded-xl border border-slate-700 bg-slate-800/70 p-4 mb-3">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
-                        <strong class="text-white">${name}</strong>
-                        <span class="text-xs text-slate-400">${escapeHTML(date)}</span>
-                    </div>
-                    <p class="mt-3 text-sm text-slate-200 whitespace-pre-wrap break-words">${message}</p>
-                    <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span>${contact}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>${escapeHTML(privacyLabel)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>Status: ${status}</span>
-                    </div>
-                    <p class="mt-2 text-xs text-slate-500">Read-only review. The request and its status are not changed here.</p>
-                </article>
-            `;
-        }).join('');
+        container.innerHTML = '<div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left text-sm"><thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="p-3">Requester</th><th class="p-3">Prayer request</th><th class="p-3">Contact</th><th class="p-3">Visibility</th><th class="p-3">Received</th></tr></thead><tbody>' +
+            data.map(request => {
+                const name = request.full_name || 'Anonymous';
+                const message = request.prayer_request || 'No prayer message was supplied.';
+                const contact = request.contact_info || 'No contact details supplied.';
+                const visibility = request.is_private === true ? 'private' : 'public';
+                const privacyLabel = visibility === 'private' ? 'Private to church leaders' : 'Church prayer request';
+                const status = request.status || 'pending';
+                const date = request.created_at ? new Date(request.created_at).toLocaleString() : '';
+                const searchable = [name, message, contact].join(' ').toLowerCase();
+                return '<tr data-prayer-request-row data-search="' + escapeHTML(searchable) + '" data-status="' + visibility + '" class="border-b border-slate-800 last:border-0 align-top hover:bg-slate-800/40">' +
+                    '<td class="p-3 font-bold text-white">' + escapeHTML(name) + '</td>' +
+                    '<td class="p-3 max-w-md whitespace-pre-wrap break-words text-slate-200">' + escapeHTML(message) + '<span class="mt-2 block text-xs text-slate-500">Read-only review · Status: ' + escapeHTML(status) + '</span></td>' +
+                    '<td class="p-3 text-slate-300">' + escapeHTML(contact) + '</td>' +
+                    '<td class="p-3"><span class="rounded-full px-2 py-1 text-xs ' + (visibility === 'private' ? 'bg-indigo-900/50 text-indigo-300' : 'bg-slate-700 text-slate-300') + '">' + escapeHTML(privacyLabel) + '</span></td>' +
+                    '<td class="p-3 whitespace-nowrap text-xs text-slate-400">' + escapeHTML(date) + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+        applyPrayerRequestFilters();
     } catch (error) {
         console.error('Failed to load church prayer requests:', error);
         container.innerHTML = `<p class="text-red-400 text-sm">Could not load prayer requests: ${escapeHTML(error.message || 'Please try again later.')}</p>`;
