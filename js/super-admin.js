@@ -1327,7 +1327,26 @@ async function extendChurchTrial(churchId) {
 
     return window.openSuperAdminTrialExtension(churchId);
 }
+
+function syncSuperAdminUserRoleOptions() {
+    const select = document.getElementById('super-admin-user-role-filter');
+    if (!select) return;
+    const roles = Array.from(new Set(allUsersData.map(user => String(user.role || 'user').trim().toLowerCase()).filter(Boolean)))
+        .sort((left,right) => left.localeCompare(right));
+    const key = roles.join('|');
+    if (select.dataset.roleOptionsKey === key) return;
+    const previous = select.value || 'all';
+    select.innerHTML = '<option value="all">All roles</option>' + roles.map(role =>
+        '<option value="' + escapeHTML(role) + '">' +
+        escapeHTML(role.replace(/_/g,' ').replace(/\b\w/g,letter => letter.toUpperCase())) +
+        '</option>'
+    ).join('');
+    select.dataset.roleOptionsKey = key;
+    select.value = roles.includes(previous) ? previous : 'all';
+}
+
 function filterAndRenderUsers(query) {
+    syncSuperAdminUserRoleOptions();
     const q = String(query || '').trim().toLowerCase();
     const role = document.getElementById('super-admin-user-role-filter')?.value || 'all';
     const filtered = allUsersData.filter(user => {
