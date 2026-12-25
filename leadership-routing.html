@@ -65,7 +65,13 @@
                     <h2 class="mt-1 text-xl font-extrabold text-slate-950">Leadership Board</h2>
                     <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Choose which appointed Pastors and Deacons appear in the church's public “Meet the Leadership” section. Only their name and role are published by default; a leader's contact details and private profile information are never exposed here.</p>
                 </div>
-                <div id="leadership-board-roster" class="grid gap-3 p-5 sm:grid-cols-2">
+                <div class="border-b border-slate-100 p-5">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                        <div><label for="leadership-board-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Search appointed leaders</label><input id="leadership-board-search" type="search" maxlength="120" placeholder="Leader name or role" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800"></div>
+                        <p id="leadership-board-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading leaders...</p>
+                    </div>
+                </div>
+                <div id="leadership-board-roster" class="overflow-x-auto p-5">
                     <p class="text-sm text-slate-500">Loading appointed leaders…</p>
                 </div>
             </section>
@@ -235,29 +241,41 @@
         function renderLeadershipBoard(leaders) {
             const container = document.getElementById('leadership-board-roster');
             if (!leaders.length) {
-                container.innerHTML = `
-                    <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">
-                        No active Pastor or Deacon accounts are appointed yet. Appoint leaders in Admin &gt; Member Management, then return here to publish their public leadership cards.
-                    </div>`;
+                container.innerHTML = '<div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">No active Pastor or Deacon accounts are appointed yet. Appoint leaders in Admin &gt; Member Management, then return here to publish their public leadership profiles.</div>';
+                document.getElementById('leadership-board-count').textContent = '0 leaders';
                 return;
             }
 
-            container.innerHTML = leaders.map(leader => `
-                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-blue-300 hover:bg-blue-50/40">
-                    <input type="checkbox"
-                           class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
-                           data-public-leader="${escapeHtml(leader.profile_id)}"
-                           ${leader.is_listed ? 'checked' : ''}>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-bold text-slate-900">${escapeHtml(leader.full_name || 'Unnamed leader')}</span>
-                        <span class="mt-0.5 block text-xs capitalize text-slate-500">${escapeHtml(leader.role)}</span>
-                    </span>
-                    <span class="shrink-0 text-xs font-semibold ${leader.is_listed ? 'text-emerald-700' : 'text-slate-400'}">
-                        ${leader.is_listed ? 'Public' : 'Hidden'}
-                    </span>
-                </label>
-            `).join('');
+            container.innerHTML = '<table class="w-full min-w-[520px] text-left text-sm"><thead><tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th class="p-3">Leader</th><th class="p-3">Role</th><th class="p-3">Public listing</th></tr></thead><tbody>' +
+                leaders.map(leader => {
+                    const search = [leader.full_name,leader.role].join(' ').toLowerCase();
+                    return '<tr data-public-leader-row data-search="' + escapeHtml(search) + '" class="border-b border-slate-100 last:border-0">' +
+                        '<td class="p-3 font-semibold text-slate-900">' + escapeHtml(leader.full_name || 'Unnamed leader') + '</td>' +
+                        '<td class="p-3 text-xs capitalize text-slate-500">' + escapeHtml(leader.role) + '</td>' +
+                        '<td class="p-3"><label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold ' + (leader.is_listed ? 'text-emerald-700' : 'text-slate-500') + '">' +
+                            '<input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600" data-public-leader="' + escapeHtml(leader.profile_id) + '"' +
+                            (leader.is_listed ? ' checked' : '') + '>' + (leader.is_listed ? 'Public' : 'Hidden') + '</label></td></tr>';
+                }).join('') + '</tbody></table><p id="leadership-board-empty-filter" class="hidden py-5 text-center text-sm text-slate-500">No appointed leaders match your search.</p>';
 
+            function applySearch() {
+                const query = (document.getElementById('leadership-board-search')?.value || '').trim().toLowerCase();
+                const rows = Array.from(container.querySelectorAll('[data-public-leader-row]'));
+                let visible = 0;
+                rows.forEach(row => {
+                    const show = !query || (row.dataset.search || '').includes(query);
+                    row.classList.toggle('hidden', !show);
+                    if (show) visible++;
+                });
+                document.getElementById('leadership-board-count').textContent = visible + (visible === 1 ? ' leader' : ' leaders');
+                document.getElementById('leadership-board-empty-filter')?.classList.toggle('hidden', visible > 0 || rows.length === 0);
+            }
+
+            const search = document.getElementById('leadership-board-search');
+            if (search && !search.dataset.bound) {
+                search.addEventListener('input', applySearch);
+                search.dataset.bound = 'true';
+            }
+            applySearch();
             container.querySelectorAll('[data-public-leader]').forEach(input => {
                 input.addEventListener('change', () => savePublicLeaderListing(input));
             });
