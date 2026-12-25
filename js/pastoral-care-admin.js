@@ -86,6 +86,20 @@
             : 'rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900';
     }
 
+
+    function applyPastoralCarePastorSearch() {
+        const query = ($('pastoral-care-pastor-search')?.value || '').trim().toLowerCase();
+        const rows = Array.from($('pastoral-care-pastor-roster')?.querySelectorAll('[data-pastor-roster-row]') || []);
+        let visible = 0;
+        rows.forEach(row => {
+            const show = !query || (row.dataset.search || '').includes(query);
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = $('pastoral-care-pastor-count');
+        if (count) count.textContent = visible + (visible === 1 ? ' eligible Pastor' : ' eligible Pastors');
+    }
+
     function renderRoster() {
         const selected = new Set(state.routes.map(route => route.pastor_profile_id));
         const host = $('pastoral-care-pastor-roster');
@@ -98,19 +112,17 @@
         }
 
         $('pastoral-care-save-routes').disabled = false;
-        host.innerHTML = state.roster.map(person => {
-            const checked = selected.has(person.profile_id);
-            return '<label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 transition hover:border-blue-300 hover:bg-blue-50/50">' +
-                '<input type="checkbox" data-pastoral-care-pastor value="' + escapeHtml(person.profile_id) + '"' +
-                (checked ? ' checked' : '') +
-                ' class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600">' +
-                '<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-slate-900">' +
-                escapeHtml(person.full_name || 'Unnamed Pastor') +
-                '</span><span class="mt-0.5 block text-xs text-slate-500">Pastor · Active church account</span></span>' +
-                (checked ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Assigned</span>' : '') +
-                '</label>';
-        }).join('');
+        host.innerHTML = '<table class="w-full min-w-[520px] text-left text-sm"><thead><tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th class="p-3">Appointed Pastor</th><th class="p-3">Account status</th><th class="p-3 text-right">Route</th></tr></thead><tbody>' +
+            state.roster.map(person => {
+                const checked = selected.has(person.profile_id);
+                const name = person.full_name || 'Unnamed Pastor';
+                return '<tr data-pastor-roster-row data-search="' + escapeHtml(name.toLowerCase()) + '" class="border-b border-slate-100 last:border-0">' +
+                    '<td class="p-3 font-semibold text-slate-900">' + escapeHtml(name) + '</td>' +
+                    '<td class="p-3 text-xs text-slate-500">Pastor · Active church account</td>' +
+                    '<td class="p-3 text-right"><label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-blue-800"><input type="checkbox" data-pastoral-care-pastor value="' + escapeHtml(person.profile_id) + '"' + (checked ? ' checked' : '') + ' class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600">' + (checked ? 'Assigned' : 'Assign') + '</label></td></tr>';
+            }).join('') + '</tbody></table>';
 
+        applyPastoralCarePastorSearch();
         $('pastoral-care-route-state').textContent = state.routes.length
             ? state.routes.length + ' Pastor route' + (state.routes.length === 1 ? '' : 's') + ' currently active.'
             : 'No Pastors are currently assigned.';
@@ -232,6 +244,7 @@
             if (!await loadProfile()) return;
             $('pastoral-care-policy-form').addEventListener('submit', savePolicy);
             $('pastoral-care-save-routes').addEventListener('click', saveRoutes);
+            $('pastoral-care-pastor-search').addEventListener('input', applyPastoralCarePastorSearch);
             await loadWorkspace();
         } catch (error) {
             $('pastoral-care-admin-loading').classList.add('hidden');
