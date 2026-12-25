@@ -2425,6 +2425,7 @@ const church = churchDetails?.[0] || null;
 
         function toProgrammeDateTimestamp(dateValue) {
             if (!dateValue) return null;
+            // Store a date-only selection at local noon to avoid midnight timezone rollbacks.
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return null;
             const selectedDate = new Date(dateValue + 'T12:00:00');
             return Number.isFinite(selectedDate.getTime()) ? selectedDate.toISOString() : null;
