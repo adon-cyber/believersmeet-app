@@ -4193,118 +4193,42 @@ async function renderCouponCards(regList) {
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
-        const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
         const pricingType = String(evt.pricing_type || 'legacy_unpriced').trim().toLowerCase();
-        const isFree = pricingType === 'free';
-        const amountDisplay = getEventPricingLabel(evt);
-        const couponBgColor = safeCouponColor(evt.coupon_color);
         const couponCode = String(reg.coupon_number || '').trim();
+        const hasFreeCoupon = pricingType === 'free' && couponCode.length > 0;
+        if (hasFreeCoupon) {
+            return buildVerifiedAdmissionPassMarkup({
+                cardId: 'couponCard-' + index,
+                event: evt,
+                attendeeName: reg.attendee_name || 'Attendee name not recorded',
+                attendeeEmail: reg.attendee_email || 'Attendee email not recorded',
+                attendeePhotoUrl: reg.resolvedPhotoUrl || '',
+                reference: couponCode,
+                admissionType: 'Free admission coupon',
+                amountDisplay: getEventPricingLabel(evt),
+                verified: true
+            });
+        }
 
-        // A registration is not admission. Only an explicitly Free event with
-        // a persisted, server-issued coupon receives an official admission pass.
-        const hasFreeCoupon = isFree && couponCode.length > 0;
-        const ticketTypeLabel = hasFreeCoupon
-            ? 'Free admission — coupon issued'
-            : pricingType === 'paid'
-                ? 'Paid event — use the separate verified Paid Tickets section'
-                : 'Registration confirmation — coupon not issued';
-        const attendeeName = reg.attendee_name || 'Attendee name not recorded';
-        const attendeeEmail = reg.attendee_email || 'Attendee email not recorded';
+        const eventTitle = evt.title || 'Church Event';
+        const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
         const venue = evt.location || 'Venue to be confirmed';
-        const churchName = String(evt.church_name || '').trim() || 'Church organiser';
-        const churchLogoUrl = safeCouponLogoUrl(evt.church_logo_url);
-        const churchMark = churchLogoUrl
-            ? `<img src="${escapeHtml(churchLogoUrl)}" alt="${escapeHtml(churchName)} logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">`
-            : `<span class="bm-ticket-brand-fallback" aria-label="${escapeHtml(churchName)}"><i class="fas fa-church" aria-hidden="true"></i></span>`;
-
-        return `
-            <article
-                id="couponCard-${index}"
-                class="bm-ticket-coupon ${hasFreeCoupon ? 'is-official-pass' : 'is-registration-confirmation'}"
-                style="--bm-ticket-accent: ${couponBgColor};"
-                aria-label="${hasFreeCoupon ? 'Official event admission pass' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
-            >
-                <header class="bm-ticket-header">
-                    <div class="bm-ticket-brand">
-                        ${churchMark}
-                        <div class="bm-ticket-brand-copy">
-                            <strong>${escapeHtml(churchName)}</strong>
-                            <span>OFFICIAL CHURCH EVENT</span>
-                        </div>
-                    </div>
-                    <div class="bm-ticket-header-status">
-                        <span class="bm-ticket-status ${hasFreeCoupon ? 'is-valid' : 'is-confirmation'}">
-                            ${hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'}
-                        </span>
-                        <span class="bm-ticket-event-type">${hasFreeCoupon ? 'FREE ADMISSION' : 'NOT AN ADMISSION PASS'}</span>
-                    </div>
-                </header>
-
-                <div class="bm-ticket-title-band">
-                    <span class="bm-ticket-eyebrow">EVENT ADMISSION</span>
-                    <h3>${escapeHtml(evt.title || 'Church Event')}</h3>
-                </div>
-
-                <div class="bm-ticket-main">
-                    <section class="bm-ticket-attendee" aria-label="Attendee details">
-                        <div class="bm-ticket-attendee-photo">
-                            ${reg.resolvedPhotoUrl
-                                ? `<img src="${escapeHtml(reg.resolvedPhotoUrl)}" alt="Attendee photo">`
-                                : '<span aria-hidden="true"><i class="fas fa-user"></i></span>'}
-                        </div>
-                        <div class="bm-ticket-attendee-copy">
-                            <span class="bm-ticket-field-label">ADMITTED ATTENDEE</span>
-                            <strong>${escapeHtml(attendeeName)}</strong>
-                            <span>${escapeHtml(attendeeEmail)}</span>
-                        </div>
-                    </section>
-
-                    <div class="bm-ticket-detail-grid">
-                        <div class="bm-ticket-detail">
-                            <span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span>
-                            <strong>${escapeHtml(eventDate)}</strong>
-                        </div>
-                        <div class="bm-ticket-detail">
-                            <span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span>
-                            <strong>${escapeHtml(venue)}</strong>
-                        </div>
-                        <div class="bm-ticket-detail bm-ticket-detail-wide">
-                            <span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> ADMISSION TYPE</span>
-                            <strong>${escapeHtml(ticketTypeLabel)} · ${escapeHtml(amountDisplay)}</strong>
-                        </div>
-                    </div>
-
-                    <aside class="bm-ticket-code-panel" aria-label="Event coupon code">
-                        <div class="bm-ticket-code-heading">
-                            <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
-                            <span class="bm-ticket-code-flag">${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
-                        </div>
-                        <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon code not issued')}</strong>
-                        <p>${hasFreeCoupon
-                            ? 'Present this exact code to the event check-in team. It will be verified against your registration.'
-                            : pricingType === 'paid'
-                                ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
-                                : 'Your registration is recorded, but this document does not grant entry until a coupon is issued.'}</p>
-                    </aside>
-                </div>
-
-                <footer class="bm-ticket-footer">
-                    <div>
-                        <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
-                        <span>${hasFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : 'This document is not valid for event entry.'}</span>
-                    </div>
-                    <span class="bm-ticket-footer-brand">${escapeHtml(churchName)}</span>
-                </footer>
-
-                <div class="bm-ticket-print-actions no-print">
-                    <button type="button" onclick="printEventCoupon(${index})">
-                        <i class="fas fa-print" aria-hidden="true"></i>
-                        ${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}
-                    </button>
-                </div>
-            </article>
-        `;
+        return '<article id="couponCard-' + index + '" class="bm-ticket-coupon is-registration-confirmation">' +
+            '<header class="bm-ticket-header"><div class="bm-ticket-brand-copy"><strong>' +
+            escapeHtml(evt.church_name || 'Church organiser') + '</strong><span>OFFICIAL CHURCH EVENT</span></div>' +
+            '<span class="bm-ticket-status is-confirmation">REGISTRATION ONLY</span></header>' +
+            '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">REGISTRATION CONFIRMATION</span><h3>' +
+            escapeHtml(eventTitle) + '</h3></div><div class="bm-ticket-main"><div class="bm-ticket-detail-grid">' +
+            '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">DATE &amp; TIME</span><strong>' +
+            escapeHtml(eventDate) + '</strong></div><div class="bm-ticket-detail"><span class="bm-ticket-field-label">VENUE</span><strong>' +
+            escapeHtml(venue) + '</strong></div></div><aside class="bm-ticket-code-panel"><strong class="bm-ticket-code">No admission pass issued</strong>' +
+            '<p>' + (pricingType === 'paid'
+                ? 'Paid admission is printed from a completed, issued ticket in the Paid Admission Tickets section.'
+                : 'This registration confirmation does not grant entry. An admission pass must be issued by the authorised event workflow.') +
+            '</p></aside></div></article>';
     }).join('');
+
+    renderEventAdmissionBarcodes(container);
 }
 
     function escapeHtml(value) {
