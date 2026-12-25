@@ -1,0 +1,250 @@
+/* Admin Events & Invitations table-first workspaces */
+.bm-admin-event-list-toolbar,
+.bm-admin-invite-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+    margin: .25rem 0 1rem;
+}
+.bm-admin-event-list-search,
+.bm-admin-invite-search {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex: 1 1 18rem;
+    min-width: 12rem;
+    padding: .65rem .85rem;
+    border: 1px solid rgba(148,163,184,.27);
+    border-radius: .8rem;
+    background: rgba(15,23,42,.72);
+    color: #94a3b8;
+}
+.bm-admin-event-list-search input,
+.bm-admin-invite-search input {
+    width: 100%;
+    min-width: 0;
+    color: #f8fafc;
+    background: transparent;
+    border: 0;
+    outline: 0;
+    font-size: .82rem;
+}
+.bm-admin-event-list-search input::placeholder,
+.bm-admin-invite-search input::placeholder { color: #94a3b8; }
+.bm-admin-event-list-filter select,
+.bm-admin-invite-filter select {
+    min-width: 9rem;
+    padding: .68rem 2.1rem .68rem .8rem;
+    border: 1px solid rgba(148,163,184,.27);
+    border-radius: .8rem;
+    color: #e2e8f0;
+    background: #0f172a;
+    font-size: .8rem;
+}
+.bm-admin-event-list-count,
+.bm-admin-invite-count {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: .75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.bm-admin-event-table-wrap,
+.bm-admin-invite-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid rgba(148,163,184,.2);
+    border-radius: 1rem;
+    background: rgba(15,23,42,.35);
+}
+.bm-admin-event-table,
+.bm-admin-invite-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+}
+.bm-admin-event-table th,
+.bm-admin-invite-table th {
+    padding: .9rem 1rem;
+    color: #94a3b8;
+    background: rgba(15,23,42,.8);
+    border-bottom: 1px solid rgba(148,163,184,.2);
+    font-size: .66rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.bm-admin-event-table td,
+.bm-admin-invite-table td {
+    padding: .9rem 1rem;
+    color: #cbd5e1;
+    border-bottom: 1px solid rgba(148,163,184,.12);
+    vertical-align: middle;
+    font-size: .8rem;
+}
+.bm-admin-event-table tbody tr:last-child td,
+.bm-admin-invite-table tbody tr:last-child td { border-bottom: 0; }
+.bm-admin-event-table tbody tr:not(.bm-admin-invite-detail-row):hover,
+.bm-admin-invite-row:hover { background: rgba(59,130,246,.08); }
+.bm-admin-event-table tbody tr.is-selected { background: rgba(37,99,235,.13); }
+.bm-admin-event-table-title,
+.bm-admin-invite-event-title {
+    display: block;
+    color: #f8fafc;
+    font-size: .86rem;
+    font-weight: 800;
+}
+.bm-admin-event-table-subtitle,
+.bm-admin-invite-event-subtitle,
+.bm-admin-invite-cell-subtitle {
+    display: block;
+    margin-top: .22rem;
+    color: #94a3b8;
+    font-size: .7rem;
+}
+.bm-admin-event-table-primary,
+.bm-admin-invite-cell-main { color: #e2e8f0; font-weight: 600; }
+.bm-admin-event-registration-count,
+.bm-admin-invite-total { color: #f8fafc; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bm-admin-event-status-pill,
+.bm-admin-invite-status {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: .28rem .6rem;
+    font-size: .68rem;
+    font-weight: 800;
+}
+.bm-admin-event-status-pill.upcoming,
+.bm-admin-invite-status.upcoming { color: #bfdbfe; background: rgba(37,99,235,.14); border-color: rgba(96,165,250,.3); }
+.bm-admin-event-status-pill.past,
+.bm-admin-invite-status.past { color: #cbd5e1; background: rgba(100,116,139,.15); border-color: rgba(148,163,184,.22); }
+.bm-admin-event-manage-button,
+.bm-admin-invite-manage,
+.bm-admin-invite-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    border-radius: .7rem;
+    padding: .55rem .75rem;
+    font-size: .72rem;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease;
+}
+.bm-admin-event-manage-button,
+.bm-admin-invite-manage { color: #eff6ff; background: #1d4ed8; border: 1px solid #3b82f6; }
+.bm-admin-event-manage-button:hover,
+.bm-admin-invite-manage:hover { background: #1e40af; }
+.bm-admin-invite-secondary { color: #dbeafe; background: rgba(30,64,175,.15); border: 1px solid rgba(96,165,250,.25); }
+.bm-admin-invite-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
+.bm-admin-event-table-state,
+.bm-admin-invite-table-state,
+.bm-admin-invite-loading,
+.bm-admin-invite-error {
+    padding: 2.25rem 1rem !important;
+    text-align: center;
+    color: #94a3b8 !important;
+    font-size: .82rem !important;
+}
+.bm-admin-event-table-state.is-error,
+.bm-admin-invite-error { color: #fecaca !important; }
+.bm-admin-invite-detail-row.is-collapsed { display: none; }
+.bm-admin-invite-detail-row > td { padding: 0 !important; background: rgba(15,23,42,.6); }
+.bm-admin-invite-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: .8rem;
+    padding: 1rem;
+}
+.bm-admin-invite-detail-panel {
+    min-width: 0;
+    padding: .9rem;
+    border: 1px solid rgba(148,163,184,.2);
+    border-radius: .85rem;
+    background: rgba(30,41,59,.72);
+}
+.bm-admin-invite-detail-panel h4 {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .75rem;
+    color: #f8fafc;
+    font-size: .78rem;
+    font-weight: 800;
+}
+.bm-admin-invite-detail-panel h4 span {
+    border-radius: 999px;
+    padding: .15rem .45rem;
+    color: #bfdbfe;
+    background: rgba(37,99,235,.2);
+    font-size: .65rem;
+}
+.bm-admin-invite-chip-list { display: flex; flex-direction: column; gap: .45rem; max-height: 12rem; overflow: auto; }
+.bm-admin-invite-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    border: 1px solid rgba(148,163,184,.15);
+    border-radius: .65rem;
+    padding: .55rem .65rem;
+    color: #e2e8f0;
+    background: rgba(15,23,42,.5);
+    font-size: .72rem;
+}
+.bm-admin-invite-chip-status { color: #a7f3d0; font-size: .65rem; font-weight: 800; }
+.bm-admin-invite-empty,
+.bm-admin-invite-help,
+.bm-admin-invite-detail-note { color: #94a3b8; font-size: .68rem; line-height: 1.5; }
+.bm-admin-invite-member-label { display: block; margin-bottom: .35rem; color: #cbd5e1; font-size: .68rem; font-weight: 700; }
+.bm-admin-invite-detail-panel select,
+.bm-admin-invite-detail-panel input[type="search"] {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #475569;
+    border-radius: .65rem;
+    padding: .62rem .7rem;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: .75rem;
+}
+.bm-admin-invite-member-results {
+    max-height: 10rem;
+    overflow: auto;
+    margin-top: .5rem;
+    border: 1px solid rgba(148,163,184,.2);
+    border-radius: .65rem;
+    background: #fff;
+}
+.bm-admin-invite-member-results button,
+.bm-admin-invite-member-results p { color: #334155; }
+.bm-admin-invite-submit {
+    width: 100%;
+    margin-top: .7rem;
+    border-radius: .65rem;
+    padding: .62rem .75rem;
+    color: #eff6ff;
+    background: #1d4ed8;
+    font-size: .72rem;
+    font-weight: 800;
+}
+.bm-admin-invite-submit.is-green { background: #047857; }
+.bm-admin-invite-detail-note { padding: 0 1rem 1rem; }
+@media (max-width: 900px) {
+    .bm-admin-invite-detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .bm-admin-event-list-count,
+    .bm-admin-invite-count { width: 100%; margin-left: 0; }
+    .bm-admin-event-list-filter select,
+    .bm-admin-invite-filter select { width: 100%; }
+    .bm-admin-invite-filter { flex: 1 1 100%; }
+    .bm-admin-event-list-filter { flex: 1 1 100%; }
+}
