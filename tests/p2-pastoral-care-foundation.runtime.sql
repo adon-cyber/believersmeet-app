@@ -85,6 +85,7 @@ AS $function$
 $function$;
 
 \ir ../supabase/migrations/20261217120000_pastoral_care_intake_foundation.sql
+\ir ../supabase/migrations/20261225130000_pastoral_care_retention_scheduler_runner.sql
 
 BEGIN;
 
@@ -172,14 +173,15 @@ BEGIN
         NULL;
     END;
 
-    -- Only trusted service-role execution can assert that the scheduler exists.
-    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'service_role', false);
-    PERFORM public.set_pastoral_care_retention_scheduler_configured(true);
-    SELECT public.purge_expired_pastoral_care_requests(1) INTO v_count;
+    -- The database-owned runner supplies the service-role claim only within
+    -- its own transaction-local scope, then restores the authenticated claim.
+    SELECT public.run_pastoral_care_retention_job() INTO v_count;
     IF v_count <> 0 THEN
         RAISE EXCEPTION 'Initial retention heartbeat unexpectedly deleted a request';
     END IF;
-    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
+    IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'authenticated' THEN
+        RAISE EXCEPTION 'The scheduled runner did not restore the caller role claim';
+    END IF;
 
     PERFORM public.set_pastoral_care_intake_policy(
         '00000000-0000-0000-0000-000000000001',
@@ -266,11 +268,12 @@ BEGIN
         NULL;
     END;
 
-    -- A successful purge refreshes readiness, but a stale recovery run also
-    -- disables the stored church preference so the Admin must opt in again.
-    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'service_role', false);
-    SELECT public.purge_expired_pastoral_care_requests(1) INTO v_count;
-    PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', false);
+    -- A successful scheduled run refreshes readiness, but a stale recovery
+    -- run also disables the stored church preference so the Admin must opt in again.
+    SELECT public.run_pastoral_care_retention_job() INTO v_count;
+    IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'authenticated' THEN
+        RAISE EXCEPTION 'The stale-recovery runner did not restore the caller role claim';
+    END IF;
     SELECT * INTO v_policy FROM public.get_pastoral_care_intake_policy();
     IF v_policy.is_enabled IS TRUE THEN
         RAISE EXCEPTION 'Stale scheduler recovery silently re-enabled member intake';
@@ -610,6 +613,8 @@ BEGIN
        OR has_function_privilege('authenticated', 'public.set_pastoral_care_retention_scheduler_configured(boolean)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.is_pastoral_care_retention_ready()', 'EXECUTE')
        OR NOT has_function_privilege('service_role', 'public.set_pastoral_care_retention_scheduler_configured(boolean)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.run_pastoral_care_retention_job()', 'EXECUTE')
+       OR has_function_privilege('service_role', 'public.run_pastoral_care_retention_job()', 'EXECUTE')
        OR has_table_privilege('authenticated', 'public.pastoral_care_retention_scheduler_state', 'SELECT')
        OR has_table_privilege('authenticated', 'public.pastoral_care_retention_scheduler_state', 'UPDATE') THEN
         RAISE EXCEPTION 'RPC execute grants are not narrowly scoped';
