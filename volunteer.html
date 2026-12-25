@@ -151,14 +151,13 @@
                 
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
-                    .select('id, title, description, event_date, church_id, max_capacity, is_active, is_archived, archived_at');
+                    .select('id, title, description, event_date, church_id, max_capacity, is_active');
 
                 if (rosterError) throw rosterError;
 
                 const todayInKampala = getKampalaDateKey();
                 slots = (slots || []).filter(slot =>
                     slot.is_active === true
-                    && slot.is_archived !== true
                     && (!slot.event_date || slot.event_date >= todayInKampala)
                 );
 
@@ -189,7 +188,7 @@
 
                 console.log('Volunteer slots and private signup summaries loaded:', slots);
                 if (!slots || slots.length === 0) {
-                    container.innerHTML = '<div class="col-span-full rounded-2xl border border-blue-200 bg-blue-50 p-6 text-center text-blue-900"><p class="font-bold">No upcoming volunteer slots</p><p class="mt-1 text-sm">Past slots are archived automatically and cannot accept new signups. Check back when your church publishes its next roster.</p></div>';
+                    container.innerHTML = '<div class="col-span-full rounded-2xl border border-blue-200 bg-blue-50 p-6 text-center text-blue-900"><p class="font-bold">No upcoming volunteer slots</p><p class="mt-1 text-sm">Past opportunities are no longer available for signup. Check back when your church publishes its next roster.</p></div>';
                     return;
                 }
 
@@ -399,7 +398,7 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 // 1. Check capacity & prevent overbooking before inserting
                 const { data: targetSlot, error: slotErr } = await db
                 .from('church_volunteer_roster')
-.select('id, title, max_capacity, is_active, is_archived, event_date')
+.select('id, title, max_capacity, is_active, event_date')
 .eq('id', slotId)
 .single();
                 if (slotErr || !targetSlot) {
@@ -408,7 +407,6 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 }
                 if (
                     targetSlot.is_active !== true
-                    || targetSlot.is_archived === true
                     || (targetSlot.event_date && targetSlot.event_date < getKampalaDateKey())
                 ) {
                     alert('This volunteer slot has passed or been archived. Please choose an upcoming slot.');
