@@ -226,6 +226,11 @@
                             <input type="text" id="p-title" placeholder="e.g. Sunday Service" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 bm-dashboard-field">
                         </div>
                         <div>
+                            <label for="prog-date" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Specific Programme Date (optional)</label>
+                            <input type="date" id="prog-date" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field">
+                            <p class="mt-1 text-xs text-slate-400">Choose the next specific date, or leave blank for a recurring weekly/monthly schedule.</p>
+                        </div>
+                        <div>
                             <label for="prog-day" class="block text-sm font-medium text-slate-300 mb-1 bm-dashboard-label">Frequency / Day</label>
                             <select id="prog-day" class="w-full px-3 py-2 bg-slate-800 text-white border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bm-dashboard-field" required>
                               <option value="Every Sunday" selected>Every Sunday</option>
@@ -716,6 +721,13 @@
                 `;
             }
         }
+        function toProgrammeDateTimestamp(dateValue) {
+            if (!dateValue) return null;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return null;
+            const selectedDate = new Date(dateValue + 'T12:00:00');
+            return Number.isFinite(selectedDate.getTime()) ? selectedDate.toISOString() : null;
+        }
+
         async function addProgramme() {
             const btn = document.getElementById('add-btn');
             const title = document.getElementById('p-title').value.trim();
@@ -723,6 +735,7 @@
             const startTime = document.getElementById('prog-start-time').value;
             const endTime = document.getElementById('prog-end-time').value;
             const location = document.getElementById('prog-location').value.trim();
+            const programmeDate = toProgrammeDateTimestamp(document.getElementById('prog-date')?.value || '');
             const desc = document.getElementById('p-desc').value.trim();
 
             if (!title || !day || !startTime || !endTime) {
@@ -736,6 +749,7 @@
             const { error } = await window.sbClient.from('programmes').insert({
                 church_id: userChurchId,
                 title,
+                programme_date: programmeDate,
                 description: desc,
                 day_of_week: day,
                 start_time: startTime,
@@ -751,6 +765,7 @@
             } else {
                 alert("Programme added successfully!");
                 document.getElementById('p-title').value = '';
+                document.getElementById('prog-date').value = '';
                 document.getElementById('prog-location').value = '';
                 document.getElementById('p-desc').value = '';
                 loadProgrammes();
@@ -791,14 +806,18 @@
 
             container.innerHTML = programmes && programmes.length > 0 ? `
                 <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm">
-                    <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Programme</th><th class="py-2 pr-3">Schedule</th><th class="py-2 pr-3">Location</th><th class="py-2 text-right">Action</th></tr></thead>
+                    <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Programme</th><th class="py-2 pr-3">Date</th><th class="py-2 pr-3">Schedule</th><th class="py-2 pr-3">Location</th><th class="py-2 text-right">Action</th></tr></thead>
                     <tbody>${programmes.map(p => {
                         const dayStr = p.day_of_week || '';
                         const timeStr = p.start_time && p.end_time ? `${p.start_time} - ${p.end_time}` : (p.start_time || p.time || '');
                         const scheduleDisplay = p.schedule_text || [dayStr, timeStr].filter(Boolean).join(', ');
+                        const programmeDate = p.programme_date ? new Date(p.programme_date) : null;
+                        const dateDisplay = programmeDate && Number.isFinite(programmeDate.getTime())
+                            ? programmeDate.toLocaleDateString()
+                            : 'Not set';
                         const locationDisplay = p.location || p.venue || '';
-                        return `<tr data-programme-list-row data-search="${escapeHTML([p.title, scheduleDisplay, locationDisplay, p.description].join(' ').toLowerCase())}" class="border-b border-slate-800 last:border-0">
-                            <td class="py-3 pr-3 font-semibold text-white">${escapeHTML(p.title)}</td><td class="py-3 pr-3 text-slate-300">${escapeHTML(scheduleDisplay || 'Not scheduled')}</td>
+                        return `<tr data-programme-list-row data-search="${escapeHTML([p.title, dateDisplay, scheduleDisplay, locationDisplay, p.description].join(' ').toLowerCase())}" class="border-b border-slate-800 last:border-0">
+                            <td class="py-3 pr-3 font-semibold text-white">${escapeHTML(p.title)}</td><td class="py-3 pr-3 whitespace-nowrap text-slate-300">${escapeHTML(dateDisplay)}</td><td class="py-3 pr-3 text-slate-300">${escapeHTML(scheduleDisplay || 'Not scheduled')}</td>
                             <td class="py-3 pr-3 text-slate-300">${escapeHTML(locationDisplay || 'Not set')}</td>
                             <td class="py-3 text-right"><button onclick="deleteProgramme('${p.id}')" class="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/40">Delete</button></td></tr>`;
                     }).join('')}</tbody></table></div>` : '<p class="text-slate-400 py-3">No programmes published yet.</p>';
