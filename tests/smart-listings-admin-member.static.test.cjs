@@ -197,14 +197,15 @@ test('member volunteer board uses searchable availability rows and preserves sig
 
 test('member volunteer board queries only the safe public-view columns and rejects inactive or past slots', () => {
     const html = read('volunteer.html');
-    assert.match(html, /\\.from\\('church_volunteer_roster'\\)\\s*\\.select\\('id, title, description, event_date, church_id, max_capacity, is_active'\\)/);
-    assert.match(html, /\\.select\\('id, title, max_capacity, is_active, event_date'\\)/);
-    assert.doesNotMatch(html, /\\bis_archived\\b|\\barchived_at\\b/);
-    assert.match(html, /slot\\.is_active === true/);
-    assert.match(html, /targetSlot\\.is_active !== true/);
-    assert.match(html, /slot\\.event_date >= todayInKampala/);
-    assert.match(html, /targetSlot\\.event_date < getKampalaDateKey/);
-    assert.doesNotMatch(html, /Past slots are archived automatically/);
+    assert.ok(html.includes(".from('church_volunteer_roster')"));
+    assert.ok(html.includes(".select('id, title, description, event_date, church_id, max_capacity, is_active')"));
+    assert.ok(html.includes(".select('id, title, max_capacity, is_active, event_date')"));
+    assert.ok(!html.includes('is_archived') && !html.includes('archived_at'));
+    assert.ok(html.includes('slot.is_active === true'));
+    assert.ok(html.includes('targetSlot.is_active !== true'));
+    assert.ok(html.includes('slot.event_date >= todayInKampala'));
+    assert.ok(html.includes('targetSlot.event_date < getKampalaDateKey'));
+    assert.ok(!html.includes('Past slots are archived automatically'));
 });
 
 test('Leadership Inbox is a paginated role-gated table with request history and approval controls', () => {
