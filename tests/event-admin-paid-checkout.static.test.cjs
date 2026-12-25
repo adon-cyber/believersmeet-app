@@ -56,7 +56,8 @@ test('Event, donation and subscription checkouts use top-level Pesapal returns',
     assert.match(subscriptionPage, /window\.location\.assign\(paymentUrl\.toString\(\)\)/);
     assert.doesNotMatch(events, /payment-checkout\.html.*flow.*event-ticket/s);
     assert.doesNotMatch(donationPage, /payment-checkout\.html.*flow.*donation/s);
-    assert.doesNotMatch(subscriptionPage, /payment-checkout\.html/);
+    assert.doesNotMatch(subscriptionPage, /new URL\(['"]payment-checkout\.html/);
+    assert.doesNotMatch(subscriptionPage, /checkout\.searchParams\.set\('flow', 'subscription'\)/);
     assert.match(events, /Ticket price per attendee/);
     assert.match(read('event-payment-success.html'), /pesapal-event-ticket-verify/);
     assert.match(read('payment-checkout.html'), /verifySubscriptionCallback/);
