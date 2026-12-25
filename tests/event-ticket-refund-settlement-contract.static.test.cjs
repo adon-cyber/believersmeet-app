@@ -7,7 +7,9 @@ const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), '
 
 const migration = read('supabase/migrations/20261224180000_event_ticket_refund_ledger.sql');
 const runtime = read('tests/event-ticket-refund-ledger-postgres-contract.sql');
-const evidenceApi = read('api/event-ticket-refund-evidence.js');
+const evidenceApi = read('lib/event-ticket-refund-evidence-api.js');
+const evidenceRouter = read('api/pesapal-event-ticket-capabilities.js');
+const vercelConfig = JSON.parse(read('vercel.json'));
 const evidenceLibrary = read('lib/event-ticket-refund-evidence.js');
 const integrationAudit = read('docs/EVENT_TICKET_REFUND_ACCOUNTING_ATTENDEE_CAPACITY_INTEGRATION_AUDIT_20261224.md');
 const finalizationContract = read('docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md');
@@ -80,7 +82,10 @@ test('only the trusted server can attest file hashes and each attestation can be
 test('Preview API stores private evidence, downloads it again and hashes the retained bytes', () => {
     assert.match(evidenceApi, /VERCEL_ENV[\s\S]{0,120}preview/);
     assert.match(evidenceApi, /EVENT_TICKET_EVIDENCE_STORAGE_ENABLED/);
-    assert.match(evidenceApi, /bodyParser:\s*false/);
+    assert.match(evidenceRouter, /bodyParser:\s*false/);
+    assert.match(evidenceRouter, /__mode/);
+    assert.match(evidenceRouter, /refundEvidenceHandler\(req, res\)/);
+    assert.ok(vercelConfig.rewrites.some(rule => rule.source === '/api/event-ticket-refund-evidence' && rule.destination === '/api/pesapal-event-ticket-capabilities?__mode=refund-evidence'));
     assert.match(evidenceApi, /createBucket\(EVIDENCE_BUCKET_ID,[\s\S]*?public:\s*false/);
     assert.match(evidenceApi, /upsert:\s*false/);
     assert.match(evidenceApi, /\.download\(objectKey\)/);
