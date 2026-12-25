@@ -236,6 +236,15 @@
             });
             const count = getElement(countId);
             if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' record' : ' records');
+            let empty = body.querySelector('[data-billing-filter-empty]');
+            if (rows.length > 0 && !empty) {
+                empty = document.createElement('tr');
+                empty.dataset.billingFilterEmpty = 'true';
+                const span = Math.max(1, body.closest('table')?.querySelectorAll('thead th').length || 1);
+                empty.innerHTML = '<td colspan="' + span + '" class="px-5 py-7 text-center text-sm text-gray-500">No records match these filters.</td>';
+                body.appendChild(empty);
+            }
+            if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
         });
     }
 
