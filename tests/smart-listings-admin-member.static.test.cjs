@@ -380,3 +380,20 @@ test('leadership board, pastoral queues and visitor manager registers support se
     assert.match(visitors, /get_my_assigned_church_visitors/);
     assert.match(visitors, /data-visitor-row/);
 });
+
+
+test('Visitor register row markup remains one complete joined HTML row after adding search metadata', () => {
+    const js = read('js/visitors.js');
+    assert.match(js, /return '<tr data-visitor-row[\s\S]{0,400}<\/strong>' \+/);
+    assert.match(js, /data-search="\' \+ esc\(searchText\)/);
+});
+
+test('merchant conversation search is available in both Super Admin and Church Dashboard workspaces', () => {
+    const superAdmin = read('super-admin.html');
+    const churchDashboard = read('church-dashboard.html');
+    const js = read('js/merchant-verification-communications.js');
+    assert.match(superAdmin, /id="merchant-verification-search"/);
+    assert.match(churchDashboard, /id="merchant-verification-search"/);
+    assert.match(js, /merchant-verification-search/);
+    assert.match(js, /renderEmptyDetail\(\)/);
+});
