@@ -45,6 +45,8 @@
         }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     
@@ -681,6 +683,63 @@
             text-align: center; overflow-wrap: anywhere;
         }
         .bm-events-page .bm-ticket-code-panel p { margin: 0; color: #64748b; font-size: .7rem; line-height: 1.5; text-align: center; }
+
+        /* Verified admission barcode: real reference, print-safe and scanner-readable. */
+        .bm-events-page .bm-ticket-barcode-wrap {
+            display: grid;
+            justify-items: center;
+            gap: .35rem;
+            margin: .6rem auto .35rem;
+            padding: .5rem .65rem;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: .65rem;
+            max-width: 100%;
+        }
+        .bm-events-page .bm-ticket-barcode {
+            display: block;
+            width: 100%;
+            max-width: 360px;
+            min-height: 58px;
+            background: #ffffff;
+        }
+        .bm-events-page .bm-ticket-barcode-caption {
+            color: #475569;
+            font-size: .62rem;
+            font-weight: 750;
+            letter-spacing: .04em;
+            text-align: center;
+        }
+        .bm-events-page #event-checkin-scan-reader {
+            width: 100%;
+            max-width: 34rem;
+            margin: .75rem auto 0;
+            overflow: hidden;
+            border: 1px solid #bfdbfe;
+            border-radius: .85rem;
+            background: #ffffff;
+        }
+        .bm-events-page #event-checkin-scan-reader video {
+            width: 100% !important;
+            border-radius: .75rem;
+        }
+        @media print {
+            body.bm-print-coupon .bm-ticket-barcode-wrap {
+                border: 0 !important;
+                padding: 2mm !important;
+                margin: 3mm auto !important;
+                background: #ffffff !important;
+                break-inside: avoid !important;
+            }
+            body.bm-print-coupon .bm-ticket-barcode {
+                max-width: 100% !important;
+                min-height: 18mm !important;
+                background: #ffffff !important;
+                print-color-adjust: exact !important;
+                -webkit-print-color-adjust: exact !important;
+            }
+        }
+
         .bm-events-page .bm-ticket-footer {
             display: flex; align-items: center; justify-content: space-between; gap: 1rem;
             padding: .9rem 1.5rem; background: #f8fafc; border-top: 1px dashed #cbd5e1;
@@ -952,6 +1011,21 @@
                     </button>
                 </form>
                 <div id="event-checkin-lookup-results" class="hidden space-y-2" aria-live="polite"></div>
+            </div>
+
+            <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3" aria-labelledby="event-checkin-scan-title">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission barcode</h4>
+                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the Code 128 barcode on a verified BelieversMeet pass. The scan fills the verification field and sends it to the secure check-in service.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="event-checkin-scan-start" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-lg text-xs"> <i class="fas fa-camera mr-1" aria-hidden="true"></i> Scan &amp; Verify</button>
+                        <button type="button" id="event-checkin-scan-stop" class="hidden px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-lg text-xs">Stop camera</button>
+                    </div>
+                </div>
+                <div id="event-checkin-scan-reader" class="hidden" aria-label="Camera barcode scanner"></div>
+                <p id="event-checkin-scan-status" class="text-xs text-sky-800" role="status" aria-live="polite">Camera access is requested only when you press Scan &amp; Verify. Manual verification remains available below.</p>
             </div>
 
             <form id="event-checkin-form" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3">
@@ -1473,6 +1547,11 @@
         if (eventCheckinForm) eventCheckinForm.addEventListener('submit', handleEventCheckin);
         const eventCheckinLookupForm = document.getElementById('event-checkin-lookup-form');
         if (eventCheckinLookupForm) eventCheckinLookupForm.addEventListener('submit', handleEventCheckinLookup);
+        const eventCheckinScanStart = document.getElementById('event-checkin-scan-start');
+        if (eventCheckinScanStart) eventCheckinScanStart.addEventListener('click', startEventCheckinScanner);
+        const eventCheckinScanStop = document.getElementById('event-checkin-scan-stop');
+        if (eventCheckinScanStop) eventCheckinScanStop.addEventListener('click', () => stopEventCheckinScanner('Camera stopped. You can scan again or enter the reference manually.'));
+        window.addEventListener('pagehide', () => { void stopEventCheckinScanner(); });
 
         const pricingTypeSelect = document.getElementById('event-pricing-type');
         const pricingCurrencySelect = document.getElementById('event-currency-code');
@@ -2152,6 +2231,125 @@ async function handleEventCheckinLookup(e) {
             searchButton.disabled = false;
             searchButton.textContent = 'Find Attendee / ID';
         }
+    }
+}
+
+let eventCheckinScanner = null;
+let eventCheckinScanBusy = false;
+
+function showEventCheckinScanStatus(message, isError = false) {
+    const status = document.getElementById('event-checkin-scan-status');
+    if (!status) return;
+    status.textContent = message;
+    status.className = isError ? 'text-xs text-rose-700' : 'text-xs text-sky-800';
+}
+
+async function stopEventCheckinScanner(statusMessage = '') {
+    const reader = document.getElementById('event-checkin-scan-reader');
+    const startButton = document.getElementById('event-checkin-scan-start');
+    const stopButton = document.getElementById('event-checkin-scan-stop');
+    const scanner = eventCheckinScanner;
+    eventCheckinScanner = null;
+    if (scanner) {
+        try {
+            if (scanner.isScanning) await scanner.stop();
+        } catch (error) {
+            console.warn('[events] barcode scanner stop warning:', error);
+        }
+        try {
+            await scanner.clear();
+        } catch (error) {
+            console.warn('[events] barcode scanner cleanup warning:', error);
+        }
+    }
+    if (reader) {
+        reader.classList.add('hidden');
+        reader.replaceChildren();
+    }
+    if (startButton) startButton.classList.remove('hidden');
+    if (stopButton) stopButton.classList.add('hidden');
+    eventCheckinScanBusy = false;
+    if (statusMessage) showEventCheckinScanStatus(statusMessage);
+}
+
+async function startEventCheckinScanner() {
+    const eventId = document.getElementById('admin-event-select')?.value;
+    const reader = document.getElementById('event-checkin-scan-reader');
+    const startButton = document.getElementById('event-checkin-scan-start');
+    const stopButton = document.getElementById('event-checkin-scan-stop');
+    const referenceInput = document.getElementById('event-checkin-reference');
+    const checkinForm = document.getElementById('event-checkin-form');
+
+    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
+        showEventCheckinScanStatus('Only an authorised event manager can scan admission passes.', true);
+        return;
+    }
+    if (!eventId) {
+        showEventCheckinScanStatus('Select the event being checked in before opening the scanner.', true);
+        return;
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        showEventCheckinScanStatus('Camera scanning requires a secure HTTPS browser context with camera support. Use the manual verification field below.', true);
+        return;
+    }
+    if (typeof window.Html5Qrcode !== 'function' ||
+        !window.Html5QrcodeSupportedFormats ||
+        typeof window.Html5QrcodeSupportedFormats.CODE_128 !== 'number') {
+        showEventCheckinScanStatus('The barcode scanning library could not be loaded. Use the manual verification field below.', true);
+        return;
+    }
+    if (eventCheckinScanner) return;
+
+    if (startButton) startButton.classList.add('hidden');
+    if (stopButton) stopButton.classList.remove('hidden');
+    if (reader) reader.classList.remove('hidden');
+    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed barcode.');
+
+    try {
+        const scanner = new Html5Qrcode('event-checkin-scan-reader', {
+            verbose: false,
+            formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128]
+        });
+        eventCheckinScanner = scanner;
+        await scanner.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 300, height: 112 }, aspectRatio: 2 },
+            async decodedText => {
+                if (eventCheckinScanBusy) return;
+                eventCheckinScanBusy = true;
+                const reference = String(decodedText || '').trim().toUpperCase();
+                const acceptedReference = /^(?:BM-TKT-[0-9A-F-]{36}|BM-GUEST-TKT-[0-9A-F-]{36}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
+                await stopEventCheckinScanner(
+                    acceptedReference
+                        ? 'Barcode captured. BelieversMeet is verifying it against the selected event.'
+                        : 'A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
+                );
+                if (!acceptedReference) {
+                    showEventCheckinScanStatus('A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
+                    return;
+                }
+                if (!referenceInput || !checkinForm) {
+                    showEventCheckinScanStatus('The verification form is unavailable. Please enter the reference manually.', true);
+                    return;
+                }
+                referenceInput.value = reference;
+                if (typeof checkinForm.requestSubmit === 'function') checkinForm.requestSubmit();
+                else checkinForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            },
+            () => {}
+        );
+        showEventCheckinScanStatus('Camera ready. Hold the Code 128 barcode steady inside the frame.');
+    } catch (error) {
+        console.error('[events] barcode scanner could not start:', error);
+        await stopEventCheckinScanner();
+        const message = String(error?.message || error || 'Camera could not be started.');
+        const cameraDenied = /permission|denied|notallowed|not allowed/i.test(message);
+        showEventCheckinScanStatus(
+            cameraDenied
+                ? 'Camera permission was not granted. Allow camera access in the browser site settings, or use manual verification.'
+                : 'Camera scanner could not start: ' + message + '. Use manual verification below.',
+            true
+        );
     }
 }
 
