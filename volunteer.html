@@ -418,7 +418,7 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 // 1. Check capacity & prevent overbooking before inserting
                 const { data: targetSlot, error: slotErr } = await db
                 .from('church_volunteer_roster')
-.select('id, title, max_capacity, is_active, is_archived, event_date')
+.select('id, title, max_capacity, is_active, event_date')
 .eq('id', slotId)
 .single();
                 if (slotErr || !targetSlot) {
@@ -427,7 +427,6 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 }
                 if (
                     targetSlot.is_active !== true
-                    || targetSlot.is_archived === true
                     || (targetSlot.event_date && targetSlot.event_date < getKampalaDateKey())
                 ) {
                     alert('This volunteer slot has passed or been archived. Please choose an upcoming slot.');
