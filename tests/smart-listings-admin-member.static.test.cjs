@@ -139,3 +139,119 @@ test('Admin volunteer serving register has search and open/filled filters while 
     assert.match(html, /deleteRosterSlot\('\$\{slot\.id\}'\)/);
     assert.match(html, /viewSlotMembers\('\$\{slot\.id\}'/);
 });
+
+
+test('Admin connection and prayer moderation queues are searchable tables using the existing authorized query paths', () => {
+    const html = read('admin.html');
+    assert.match(html, /id="join-request-search"/);
+    assert.match(html, /data-join-request-row/);
+    assert.match(html, /updateConversionRequestStatus/);
+    assert.match(html, /id="prayer-request-search"/);
+    assert.match(html, /data-prayer-request-row/);
+    assert.match(html, /get_church_prayer_moderation/);
+    assert.match(html, /query\.eq\('church_id', churchId\)/);
+});
+
+test('Admin counseling, document, inbox and bulletin registers support search without widening access', () => {
+    const html = read('admin.html');
+    assert.match(html, /id="counseling-search"/);
+    assert.match(html, /data-counseling-row/);
+    assert.match(html, /profile\?\.role !== 'church_admin'/);
+    assert.match(html, /profile\?\.is_blocked === true/);
+    assert.match(html, /id="admin-documents-search"/);
+    assert.match(html, /data-document-row/);
+    assert.match(html, /createSignedUrl\(doc\.file_path, 600\)/);
+    assert.match(html, /id="leadership-inbox-search"/);
+    assert.match(html, /data-inbox-row/);
+    assert.match(html, /id="announcements-search"/);
+    assert.match(html, /data-announcement-row/);
+});
+
+test('member resource library uses a searchable signed-download table', () => {
+    const html = read('documents.html');
+    assert.match(html, /id="documents-search"/);
+    assert.match(html, /documents-result-count/);
+    assert.match(html, /data-resource-row/);
+    assert.match(html, /createSignedUrl\(doc\.file_path, 600\)/);
+});
+
+test('member programme register preserves per-user RSVP privacy and existing RSVP actions', () => {
+    const html = read('programmes.html');
+    assert.match(html, /id="programme-search"/);
+    assert.match(html, /id="programme-date-filter"/);
+    assert.match(html, /data-programme-row/);
+    assert.match(html, /eq\('user_id', loggedInUser\.id\)/);
+    assert.match(html, /toggleRsvp\(/);
+});
+
+test('member volunteer board uses searchable availability rows and preserves signup/cancel actions', () => {
+    const html = read('volunteer.html');
+    assert.match(html, /id="volunteer-search"/);
+    assert.match(html, /id="volunteer-availability-filter"/);
+    assert.match(html, /data-volunteer-opportunity-row/);
+    assert.match(html, /get_volunteer_slot_summaries/);
+    assert.match(html, /handleVolunteerSignup\(/);
+    assert.match(html, /cancelOrChangeShift\(/);
+    assert.match(html, /getKampalaDateKey/);
+});
+
+test('Leadership Inbox is a paginated role-gated table with request history and approval controls', () => {
+    const html = read('leadership-inbox.html');
+    const js = read('js/leadership-inbox.js');
+    assert.match(html, /id="leadership-inbox-search"/);
+    assert.match(js, /get_my_leadership_inbox_counts/);
+    assert.match(js, /get_my_leadership_inbox/);
+    assert.match(js, /\['pastor', 'deacon'\]/);
+    assert.match(js, /function renderHistory\(row\)/);
+    assert.match(js, /data-counseling-id/);
+    assert.match(js, /data-assignment-id/);
+    assert.match(js, /p_limit: pageSize, p_offset: state\.offset/);
+});
+
+test('Pastoral Care member and Pastor record tables remain isolated to authorized RPCs', () => {
+    const html = read('pastoral-care.html');
+    const js = read('js/pastoral-care.js');
+    assert.match(html, /id="member-care-search"/);
+    assert.match(html, /id="pastor-care-search"/);
+    assert.match(js, /get_my_pastoral_care_requests/);
+    assert.match(js, /get_my_pastoral_care_inbox/);
+    assert.match(js, /withdraw_my_pastoral_care_request/);
+    assert.match(js, /update_my_pastoral_care_assignment_status/);
+    assert.doesNotMatch(js, /from\(['"]pastoral_care_requests['"]\)/);
+});
+
+test('Visitor registers are searchable while assignment, linking and consent workflows remain RPC-backed', () => {
+    const html = read('visitors.html');
+    const js = read('js/visitors.js');
+    assert.match(html, /id="visitor-register-search"/);
+    assert.match(html, /id="visitor-register-filter"/);
+    assert.match(html, /id="visitor-assigned-search"/);
+    assert.match(js, /data-visitor-row/);
+    assert.match(js, /get_church_visitors/);
+    assert.match(js, /assign_church_visitor/);
+    assert.match(js, /link_church_visitor_to_member/);
+    assert.match(js, /withdraw_church_visitor_consent/);
+    assert.match(js, /get_my_assigned_church_visitors/);
+});
+
+test('Pastoral Care administration uses a searchable eligible-Pastor table and existing configuration RPCs', () => {
+    const html = read('pastoral-care-admin.html');
+    const js = read('js/pastoral-care-admin.js');
+    assert.match(html, /id="pastoral-care-pastor-search"/);
+    assert.match(js, /data-pastor-roster-row/);
+    assert.match(js, /get_pastoral_care_route_roster/);
+    assert.match(js, /set_pastoral_care_routes/);
+    assert.match(js, /profile\.role !== 'church_admin'/);
+});
+
+test('all expanded smart-listing JavaScript files parse', () => {
+    for (const file of [
+        'js/attendance.js',
+        'js/visitors.js',
+        'js/leadership-inbox.js',
+        'js/pastoral-care.js',
+        'js/pastoral-care-admin.js'
+    ]) {
+        assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }));
+    }
+});
