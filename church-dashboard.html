@@ -333,6 +333,10 @@
                     <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">👥</span> Members in my Church
                     </h3>
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
+                        <input id="church-members-search" type="search" maxlength="120" placeholder="Search members..." aria-label="Search church members" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                        <select id="church-members-role-filter" aria-label="Filter members by role" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="all">All roles</option><option value="member">Members</option><option value="pastor">Pastors</option><option value="deacon">Deacons</option><option value="finance">Finance</option></select>
+                    </div>
                     <div id="member-list" class="divide-y divide-slate-800">
                         <p class="text-slate-400 py-4">Loading members...</p>
                     </div>
@@ -343,6 +347,9 @@
                     <h3 class="text-lg font-bold text-white mb-4 flex items-center bm-dashboard-card-title">
                         <span class="mr-2">📋</span> Published Programmes
                     </h3>
+                    <div class="mb-3">
+                        <input id="church-programmes-search" type="search" maxlength="120" placeholder="Search programme, day or location..." aria-label="Search church programmes" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    </div>
                     <div id="programme-list" class="divide-y divide-slate-800">
                         <p class="text-slate-400 py-4">Loading programmes...</p>
                     </div>
@@ -746,6 +753,25 @@
             }
         }
 
+
+        function applyChurchDashboardListingFilters() {
+            const memberQuery = (document.getElementById('church-members-search')?.value || '').trim().toLowerCase();
+            const memberRole = document.getElementById('church-members-role-filter')?.value || 'all';
+            document.querySelectorAll('#member-list [data-member-list-row]').forEach(row => {
+                const show = (!memberQuery || (row.dataset.search || '').includes(memberQuery)) &&
+                    (memberRole === 'all' || row.dataset.role === memberRole);
+                row.classList.toggle('hidden', !show);
+            });
+            const programmeQuery = (document.getElementById('church-programmes-search')?.value || '').trim().toLowerCase();
+            document.querySelectorAll('#programme-list [data-programme-list-row]').forEach(row => {
+                row.classList.toggle('hidden', !!programmeQuery && !(row.dataset.search || '').includes(programmeQuery));
+            });
+        }
+
+        document.getElementById('church-members-search')?.addEventListener('input', applyChurchDashboardListingFilters);
+        document.getElementById('church-members-role-filter')?.addEventListener('change', applyChurchDashboardListingFilters);
+        document.getElementById('church-programmes-search')?.addEventListener('input', applyChurchDashboardListingFilters);
+
         async function loadProgrammes() {
             const container = document.getElementById('programme-list');
             const { data: programmes, error } = await window.sbClient
@@ -759,23 +785,20 @@
                 return;
             }
 
-            container.innerHTML = programmes && programmes.length > 0 ? programmes.map(p => {
-                const dayStr = p.day_of_week || '';
-                const timeStr = p.start_time && p.end_time ? `${p.start_time} - ${p.end_time}` : (p.start_time || p.time || '');
-                const scheduleDisplay = p.schedule_text || [dayStr, timeStr].filter(Boolean).join(', ');
-                const locationDisplay = p.location || p.venue || '';
-
-                return `
-                    <div class="py-3 flex items-center justify-between gap-4">
-                        <div class="min-w-0">
-                            <h4 class="text-sm font-semibold text-white">${escapeHTML(p.title)} ${scheduleDisplay ? `<span class="text-xs font-normal text-slate-400 ml-2">(${escapeHTML(scheduleDisplay)})</span>` : ''}</h4>
-                            ${locationDisplay ? `<p class="text-xs text-blue-200 mt-1"><i class="fas fa-location-dot mr-1"></i>${escapeHTML(locationDisplay)}</p>` : ''}
-                            ${p.description ? `<p class="text-xs text-slate-300 mt-0.5">${escapeHTML(p.description)}</p>` : ''}
-                        </div>
-                        <button onclick="deleteProgramme('${p.id}')" class="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded font-medium ml-4 transition">Delete</button>
-                    </div>
-                `;
-            }).join('') : '<p class="text-slate-400 py-3">No programmes published yet.</p>';
+            container.innerHTML = programmes && programmes.length > 0 ? `
+                <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm">
+                    <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Programme</th><th class="py-2 pr-3">Schedule</th><th class="py-2 pr-3">Location</th><th class="py-2 text-right">Action</th></tr></thead>
+                    <tbody>${programmes.map(p => {
+                        const dayStr = p.day_of_week || '';
+                        const timeStr = p.start_time && p.end_time ? `${p.start_time} - ${p.end_time}` : (p.start_time || p.time || '');
+                        const scheduleDisplay = p.schedule_text || [dayStr, timeStr].filter(Boolean).join(', ');
+                        const locationDisplay = p.location || p.venue || '';
+                        return `<tr data-programme-list-row data-search="${escapeHTML([p.title, scheduleDisplay, locationDisplay, p.description].join(' ').toLowerCase())}" class="border-b border-slate-800 last:border-0">
+                            <td class="py-3 pr-3 font-semibold text-white">${escapeHTML(p.title)}</td><td class="py-3 pr-3 text-slate-300">${escapeHTML(scheduleDisplay || 'Not scheduled')}</td>
+                            <td class="py-3 pr-3 text-slate-300">${escapeHTML(locationDisplay || 'Not set')}</td>
+                            <td class="py-3 text-right"><button onclick="deleteProgramme('${p.id}')" class="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-900/40">Delete</button></td></tr>`;
+                    }).join('')}</tbody></table></div>` : '<p class="text-slate-400 py-3">No programmes published yet.</p>';
+            applyChurchDashboardListingFilters();
         }
 
         async function deleteProgramme(id) {
@@ -799,12 +822,16 @@
                 return;
             }
 
-            container.innerHTML = members && members.length > 0 ? members.map(member => `
-                <div class="py-3 flex items-center justify-between">
-                    <span class="text-sm font-medium text-white">${escapeHTML(member.full_name || 'Church member')}</span>
-                    <span class="px-2 py-0.5 text-xs rounded bg-blue-900 text-blue-200 font-medium">${escapeHTML(member.role || 'member')}</span>
-                </div>
-            `).join('') : '<p class="text-slate-400 py-3">No active members are available for your church yet.</p>';
+            container.innerHTML = members && members.length > 0 ? `
+                <div class="overflow-x-auto"><table class="w-full min-w-[420px] text-left text-sm">
+                    <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Member</th><th class="py-2">Role</th></tr></thead>
+                    <tbody>${members.map(member => {
+                        const role = String(member.role || 'member').toLowerCase();
+                        const name = member.full_name || 'Church member';
+                        return `<tr data-member-list-row data-search="${escapeHTML(name.toLowerCase())}" data-role="${escapeHTML(role)}" class="border-b border-slate-800 last:border-0">
+                            <td class="py-3 pr-3 font-medium text-white">${escapeHTML(name)}</td><td class="py-3"><span class="rounded-full bg-blue-900 px-2.5 py-1 text-xs font-semibold text-blue-200">${escapeHTML(role.replace(/_/g, ' '))}</span></td></tr>`;
+                    }).join('')}</tbody></table></div>` : '<p class="text-slate-400 py-3">No active members are available for your church yet.</p>';
+            applyChurchDashboardListingFilters();
         }
 
         async function saveChurchLocation(latitude, longitude, location, address) {
