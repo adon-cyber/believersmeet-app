@@ -43,3 +43,16 @@ test('check-in result clearly displays the attendee name and the reference', () 
   assert.match(eventsHtml, /ticket_reference/);
   assert.match(eventsHtml, /checked_in_at/);
 });
+
+test('organisers can print guest passes only after the guest order is fully issued', () => {
+  assert.match(eventsHtml, /rpc\('search_event_guest_tickets'/);
+  assert.match(eventsHtml, /guest\.payment_status === 'COMPLETED'/);
+  assert.match(eventsHtml, /order\?\.payment_status === 'COMPLETED'/);
+  assert.match(eventsHtml, /order\?\.ticket_status === 'ISSUED'/);
+  assert.match(eventsHtml, /Boolean\(order\?\.ticket_issued_at\)/);
+  assert.match(eventsHtml, /!order\?\.ticket_revoked_at/);
+  assert.match(eventsHtml, /BM-GUEST-TKT-/);
+  assert.match(eventsHtml, /cardId: passId/);
+  assert.match(eventsHtml, /admissionType: 'Approved guest paid ticket'/);
+  assert.match(eventsHtml, /data-event-ticket-barcode/);
+});
