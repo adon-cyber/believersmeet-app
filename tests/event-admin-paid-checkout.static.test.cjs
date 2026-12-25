@@ -13,7 +13,8 @@ test('Admin Events uses responsive searchable listings and loads its invitation 
     assert.match(html, /id="admin-event-registration-search"/);
     assert.match(html, /id="admin-event-registration-status"/);
     assert.match(html, /id="admin-events-selector-tbody"/);
-    assert.match(html, /id="admin-invite-event-search"/);
+    const invitationScript = read('js/admin-events.js');
+    assert.match(invitationScript, /id="admin-invite-event-search"/);
     assert.match(html, /css\/admin-events-listing\.css/);
 });
 
@@ -38,16 +39,34 @@ test('Invite-only access is table-first and keeps invitation RPCs and bounded me
     assert.match(js, /invite_church_to_event/);
 });
 
-test('Paid event checkout uses a top-level Pesapal redirect and verifies before ticket issuance', () => {
+test('Event, donation and subscription checkouts use top-level Pesapal returns', () => {
     const events = read('events.html');
-    const checkout = read('api/pesapal-event-ticket-checkout.js');
-    const verify = read('api/pesapal-event-ticket-verify.js');
-    assert.match(checkout, /redirect_mode: 'TOP_WINDOW'/);
+    const donationPage = read('giving.html');
+    const subscriptionPage = read('js/subscriptions.js');
+    const eventCheckout = read('api/pesapal-event-ticket-checkout.js');
+    const donationCheckout = read('api/pesapal-checkout.js');
+    const subscriptionCheckout = read('api/subscription-checkout.js');
+
+    for (const source of [eventCheckout, donationCheckout, subscriptionCheckout]) {
+        assert.match(source, /redirect_mode: 'TOP_WINDOW'/);
+        assert.doesNotMatch(source, /redirect_mode: 'PARENT_WINDOW'/);
+    }
     assert.match(events, /window\.location\.assign\(redirect\.toString\(\)\)/);
+    assert.match(donationPage, /window\.location\.assign\(data\.redirect_url\)/);
+    assert.match(subscriptionPage, /window\.location\.assign\(paymentUrl\.toString\(\)\)/);
     assert.doesNotMatch(events, /payment-checkout\.html.*flow.*event-ticket/s);
+    assert.doesNotMatch(donationPage, /payment-checkout\.html.*flow.*donation/s);
+    assert.doesNotMatch(subscriptionPage, /payment-checkout\.html/);
     assert.match(events, /Ticket price per attendee/);
-    assert.match(verify, /GetTransactionStatus|COMPLETED|status_code/);
-    assert.match(events, /payment verification|Payment is confirmed|payment_status/);
+    assert.match(read('event-payment-success.html'), /pesapal-event-ticket-verify/);
+    assert.match(read('payment-checkout.html'), /verifySubscriptionCallback/);
+    assert.match(donationPage, /pesapal-verify/);
+});
+
+test('Events manager listing starts automatically without a manual refresh', () => {
+    const listing = read('js/events-admin-listing.js');
+    assert.match(listing, /void refreshAdminEventsListing\(\)/);
+    assert.match(listing, /state\.refreshPromise/);
 });
 
 test('Digest timezone explains local delivery windows and preferences use the account RPCs', () => {
