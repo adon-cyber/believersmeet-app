@@ -419,12 +419,13 @@ test('programme publishers can save a specific optional date without losing recu
         assert.match(html, /id="prog-date"/);
         assert.match(html, /Specific Programme Date \(optional\)/);
         assert.match(html, /function toProgrammeDateTimestamp\(dateValue\)/);
-        assert.match(html, /programme_date: toProgrammeDateTimestamp/);
         assert.match(html, /day_of_week:/);
         assert.match(html, /start_time:/);
         assert.match(html, /end_time:/);
         assert.match(html, /document\.getElementById\('prog-date'\)\.value = ''/);
     }
+    assert.match(admin, /programme_date: toProgrammeDateTimestamp/);
+    assert.match(dashboard, /programme_date: programmeDate/);
 });
 
 test('church programme management registers display the selected programme date', () => {
