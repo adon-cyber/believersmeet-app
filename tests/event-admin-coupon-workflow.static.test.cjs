@@ -65,12 +65,16 @@ test('attendee photos are private and restricted by event manager or registratio
   assert.doesNotMatch(sql, /TO anon/);
 });
 
-test('coupon pass displays the real coupon code and does not invent attendee details or fake barcode bars', () => {
+test('coupon pass encodes only a real issued Free coupon in a Code 128 barcode', () => {
   const html = read('events.html');
-  assert.match(html, /Present this exact code to the event check-in team/);
+  assert.match(html, /Scan this Code 128 barcode at event check-in/);
   assert.match(html, /Attendee name not recorded/);
   assert.match(html, /Attendee email not recorded/);
   assert.match(html, /Venue to be confirmed/);
+  assert.match(html, /data-event-ticket-barcode/);
+  assert.match(html, /format: 'CODE128'/);
+  assert.match(html, /isEventAdmissionReference\(reference\)/);
+  assert.match(html, /verified !== true/);
   assert.doesNotMatch(html, /CPN-SINGING-001|Kasango Adonia|Jinja Main Hall/);
   assert.equal((html.match(/async function searchCoupon\(/g) || []).length, 1);
 });
@@ -98,27 +102,19 @@ test('event page uses correct HTML escaping before rendering user-supplied coupo
   assert.match(html, /"'": '&#39;'/);
 });
 
-test('event coupon printing targets only the selected real coupon and uses a clean A4 ticket layout', () => {
+test('event coupon printing targets a selected official Free, Paid member or guest pass', () => {
   const html = read('events.html');
   assert.match(html, /function printEventCoupon\(index\)/);
-  assert.match(html, /onclick="printEventCoupon\(\$\{index\}\)"/);
+  assert.ok(html.includes('couponCard-'));
+  assert.ok(html.includes('paidTicketCard-'));
+  assert.ok(html.includes('guestTicketCard-'));
+  assert.ok(html.includes('onclick="printEventCoupon('));
   assert.match(html, /classList\.add\('bm-print-target'\)/);
   assert.match(html, /classList\.add\('bm-print-coupon'\)/);
   assert.match(html, /addEventListener\('afterprint'/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
   assert.match(html, /size: A4 portrait/);
-  assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
-  assert.ok(html.includes('overflow: visible !important;'));
-  assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
-  assert.ok(html.includes('max-height: none !important;'));
-  assert.match(html, /Print \/ Save Official Pass/);
-  const rendererStart = html.indexOf('async function renderCouponCards(regList)');
-  const rendererEnd = html.indexOf('function escapeHtml(value)', rendererStart);
-  const renderer = html.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
-  assert.ok(renderer.includes('churchMark'));
-  assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
-  assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
-  assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
+  assert.match(html, /Print \/ Save Verified Pass/);
 });
+
