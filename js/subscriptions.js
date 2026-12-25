@@ -368,11 +368,10 @@
                 paymentUrl.pathname.replace(/\/+$/, '') !== '/pesapaliframe/PesapalIframe3/Index') {
                 throw new Error('The returned payment URL did not pass BelieversMeet security validation.');
             }
-            const checkout = new URL('payment-checkout.html', window.location.href);
-            checkout.searchParams.set('url', paymentUrl.toString());
-            checkout.searchParams.set('flow', 'subscription');
-            checkout.searchParams.set('attempt_id', data.attempt_id);
-            window.location.assign(checkout.toString());
+            // Open Pesapal as a top-level page so its callback can return to the
+            // attempt-specific payment-checkout URL without an embedded-frame handoff.
+            // The return page verifies this saved attempt server-to-server.
+            window.location.assign(paymentUrl.toString());
         } catch (error) {
             showMessage(error?.message || 'Subscription checkout could not be started.', 'error');
         } finally {
