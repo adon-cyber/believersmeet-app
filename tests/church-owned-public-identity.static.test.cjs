@@ -102,15 +102,15 @@ test('event coupon passes use the event church logo and church name, not the Bel
     assert.match(page, /\.select\('id, name, logo_url'\)/);
     assert.match(page, /church_logo_url/);
 
-    const start = page.indexOf('async function renderCouponCards(regList)');
-    const end = page.indexOf('function escapeHtml(value)', start);
+    const start = page.indexOf('function buildVerifiedAdmissionPassMarkup(options = {})');
+    const end = page.indexOf('function printEventCoupon(index)', start);
     assert.ok(start >= 0 && end > start);
-    const renderer = page.slice(start, end);
-    assert.match(renderer, /safeCouponLogoUrl\(evt\.church_logo_url\)/);
-    assert.match(renderer, /churchMark/);
-    assert.match(renderer, /churchName/);
-    assert.match(renderer, /OFFICIAL CHURCH EVENT/);
-    assert.doesNotMatch(renderer, /images\/BELIEVERS\.LOGO\.png|<strong>BelieversMeet<\/strong>/);
+    const builder = page.slice(start, end);
+    assert.match(builder, /safeCouponLogoUrl\(evt\.church_logo_url/);
+    assert.match(builder, /churchMark/);
+    assert.match(builder, /churchName/);
+    assert.match(builder, /OFFICIAL CHURCH EVENT/);
+    assert.doesNotMatch(builder, /images\/BELIEVERS\.LOGO\.png|<strong>BelieversMeet<\/strong>/);
 });
 
 test('modified inline registration, profile and settings JavaScript parses', () => {
