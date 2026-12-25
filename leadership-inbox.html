@@ -59,7 +59,12 @@
             <button type="button" data-inbox-filter="archived" role="tab" aria-selected="false" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:border-blue-200">Archived <span id="inbox-archived-count" class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5">0</span></button>
             <button type="button" data-inbox-filter="all" role="tab" aria-selected="false" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:border-blue-200">All records <span id="inbox-total-count" class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5">0</span></button>
         </div>
-        <div id="leadership-inbox-list" class="space-y-4">
+        <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div><label for="leadership-inbox-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Search assigned records</label>
+                <input id="leadership-inbox-search" type="search" maxlength="120" placeholder="Requester, church, request type or message" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800"></div>
+            <p id="leadership-inbox-search-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Search applies to this page</p>
+        </div>
+        <div id="leadership-inbox-list" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
                 <i class="fas fa-circle-notch fa-spin mr-2 text-blue-600"></i> Loading your assigned requests…
             </div>
