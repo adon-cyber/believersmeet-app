@@ -82,7 +82,12 @@
         <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
             <span>📋</span> My Counseling Requests
         </h2>
-        <div id="user-appointments-container" class="space-y-3">
+        <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+            <div><label for="counseling-history-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">Search requests</label><input id="counseling-history-search" type="search" maxlength="120" placeholder="Reason, date or time" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800"></div>
+            <div><label for="counseling-history-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">Status</label><select id="counseling-history-status" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800"><option value="all">All statuses</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Declined">Declined</option></select></div>
+            <p id="counseling-history-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading requests...</p>
+        </div>
+        <div id="user-appointments-container" class="overflow-x-auto rounded-xl border border-gray-200">
             <div class="text-gray-500 text-sm py-4 text-center">Loading your requests...</div>
         </div>
     </div>
@@ -116,6 +121,7 @@
 <script>
     let loggedInUser = null;
     let loggedInProfile = null;
+    let userAppointmentRows = [];
 
     async function initCounseling() {
         let attempts = 0;
@@ -190,6 +196,8 @@
             if (adminLinkMob) adminLinkMob.classList.remove('hidden');
         }
         document.getElementById('counseling-form').addEventListener('submit', handleFormSubmit);
+        document.getElementById('counseling-history-search').addEventListener('input', renderUserAppointments);
+        document.getElementById('counseling-history-status').addEventListener('change', renderUserAppointments);
         loadUserAppointments();
     }
 
@@ -259,34 +267,43 @@
 
         const { data, error } = await window.sbClient
             .from('counseling_appointments')
-            .select('*')
+            .select('id, appointment_date, appointment_time, reason, status')
             .eq('user_id', loggedInUser.id)
             .order('appointment_date', { ascending: true });
 
         if (error) {
-            container.innerHTML = `<div class="text-red-600 text-sm">Error loading your appointments: ${escapeHtml(error.message)}</div>`;
+            container.innerHTML = '<div class="p-5 text-red-600 text-sm">Error loading your appointments: ' + escapeHtml(error.message) + '</div>';
             return;
         }
+        userAppointmentRows = Array.isArray(data) ? data : [];
+        renderUserAppointments();
+    }
 
-        if (!data || data.length === 0) {
-            container.innerHTML = `<div class="text-gray-500 text-sm py-2">You have not booked any counseling sessions yet.</div>`;
+    function renderUserAppointments() {
+        const container = document.getElementById('user-appointments-container');
+        if (!container) return;
+        if (!userAppointmentRows.length) {
+            container.innerHTML = '<div class="text-gray-500 text-sm p-6 text-center">You have not booked any counseling sessions yet.</div>';
+            document.getElementById('counseling-history-count').textContent = '0 requests';
             return;
         }
-
-        container.innerHTML = data.map(app => {
-            const statusColor = app.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : app.status === 'Declined' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800 font-bold';
-            return `
-                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-gray-900">${escapeHtml(app.reason)}</span>
-                            <span class="text-xs px-2.5 py-1 rounded-full ${statusColor}">${escapeHtml(app.status)}</span>
-                        </div>
-                        <p class="text-xs text-gray-500">📅 Date: ${escapeHtml(app.appointment_date)} at ${escapeHtml(app.appointment_time)}</p>
-                    </div>
-                </div>
-            `;
-        }).join('');
+        const query = (document.getElementById('counseling-history-search')?.value || '').trim().toLowerCase();
+        const filter = document.getElementById('counseling-history-status')?.value || 'all';
+        const rows = userAppointmentRows.filter(app => {
+            const searchable = [app.reason, app.appointment_date, app.appointment_time, app.status].join(' ').toLowerCase();
+            return (!query || searchable.includes(query)) && (filter === 'all' || app.status === filter);
+        });
+        document.getElementById('counseling-history-count').textContent = rows.length + (rows.length === 1 ? ' request' : ' requests');
+        container.innerHTML = '<table class="w-full min-w-[600px] text-left text-sm"><thead><tr class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><th class="p-3">Appointment</th><th class="p-3">Reason / topic</th><th class="p-3">Status</th></tr></thead><tbody>' +
+            rows.map(app => {
+                const status = String(app.status || 'Pending');
+                const statusColor = status === 'Approved' ? 'bg-emerald-100 text-emerald-800'
+                    : status === 'Declined' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800 font-bold';
+                return '<tr class="border-b border-gray-100 last:border-0">' +
+                    '<td class="p-3 whitespace-nowrap text-gray-700">' + escapeHtml(app.appointment_date) + '<span class="mt-1 block text-xs text-gray-500">' + escapeHtml(app.appointment_time) + '</span></td>' +
+                    '<td class="p-3 text-gray-900">' + escapeHtml(app.reason) + '</td>' +
+                    '<td class="p-3"><span class="rounded-full px-2.5 py-1 text-xs ' + statusColor + '">' + escapeHtml(status) + '</span></td></tr>';
+            }).join('') + '</tbody></table>' + (rows.length ? '' : '<div class="p-6 text-center text-sm text-gray-500">No counseling requests match these filters.</div>');
     }
 
     function logoutUser(e) {
