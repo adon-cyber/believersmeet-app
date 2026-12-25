@@ -1,4 +1,15 @@
-export default function handler(req, res) {
+import refundEvidenceHandler from '../lib/event-ticket-refund-evidence-api.js';
+
+export const config = {
+    api: { bodyParser: false },
+    maxDuration: 30
+};
+
+export default async function handler(req, res) {
+    if (String(req.query?.__mode || '') === 'refund-evidence') {
+        return refundEvidenceHandler(req, res);
+    }
+
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');

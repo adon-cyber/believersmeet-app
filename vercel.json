@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": ".",
-  "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in *:work/*) exit 0;; *) exit 1;; esac"
+  "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in *:work/*) exit 0;; *) exit 1;; esac",
+  "rewrites": [
+    {
+      "source": "/api/event-ticket-refund-evidence",
+      "destination": "/api/pesapal-event-ticket-capabilities?__mode=refund-evidence"
+    }
+  ]
 }
