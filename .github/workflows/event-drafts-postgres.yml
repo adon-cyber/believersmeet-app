@@ -5,6 +5,7 @@ on:
     branches:
       - 'work/events-save-draft-workflow-*'
       - 'work/event-capacity-v1-*'
+      - 'work/event-guest-manual-payment-integration-acceptance-*'
   pull_request:
     branches:
       - 'preview/**'
@@ -45,7 +46,7 @@ jobs:
           node --check api/pesapal-event-ticket-checkout.js
           node --check api/pesapal-event-ticket-verify.js
           node --check js/super-admin.js
-          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs tests/event-capacity-v1.static.test.cjs
+          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs tests/event-capacity-v1.static.test.cjs tests/event-guest-manual-payment.static.test.cjs
 
       - name: Apply disposable PostgreSQL fixture, migrations and runtime contracts
         env:
