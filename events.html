@@ -3980,9 +3980,99 @@ async function resolveAttendeePhotoUrl(photoValue) {
     }
 }
 
+
+function isEventAdmissionReference(value) {
+    const reference = String(value || '').trim();
+    return /^(?:BM-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|BM-GUEST-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
+}
+
+function renderEventAdmissionBarcodes(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('svg[data-event-ticket-barcode]').forEach(svg => {
+        const reference = String(svg.dataset.eventTicketBarcode || '').trim();
+        if (!isEventAdmissionReference(reference)) {
+            svg.remove();
+            return;
+        }
+        if (svg.dataset.barcodeRendered === 'true') return;
+        if (typeof window.JsBarcode !== 'function') {
+            const fallback = document.createElement('p');
+            fallback.className = 'bm-ticket-barcode-caption';
+            fallback.textContent = 'Barcode generator unavailable. Use the printed reference above for manual verification.';
+            svg.replaceWith(fallback);
+            return;
+        }
+        try {
+            window.JsBarcode(svg, reference, {
+                format: 'CODE128',
+                lineColor: '#111827',
+                background: '#ffffff',
+                width: 2,
+                height: 62,
+                displayValue: false,
+                margin: 8
+            });
+            svg.dataset.barcodeRendered = 'true';
+            svg.setAttribute('role', 'img');
+            svg.setAttribute('aria-label', 'Code 128 admission barcode for ' + reference);
+        } catch (error) {
+            console.warn('[events] admission barcode rendering failed:', error);
+            const fallback = document.createElement('p');
+            fallback.className = 'bm-ticket-barcode-caption';
+            fallback.textContent = 'Barcode could not be rendered. Use the printed reference above for manual verification.';
+            svg.replaceWith(fallback);
+        }
+    });
+}
+
+function buildVerifiedAdmissionPassMarkup(options = {}) {
+    const {
+        cardId, event, attendeeName, attendeeEmail, attendeePhotoUrl = '',
+        reference, admissionType, amountDisplay, verified = false
+    } = options;
+    const code = String(reference || '').trim().toUpperCase();
+    const safeCardId = String(cardId || '').trim();
+    if (verified !== true || !/^[A-Za-z0-9_-]{4,120}$/.test(safeCardId) || !isEventAdmissionReference(code)) {
+        return '';
+    }
+    const evt = event || {};
+    const eventTitle = evt.title || 'Church Event';
+    const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+    const venue = evt.location || 'Venue to be confirmed';
+    const churchName = String(evt.church_name || evt.churches?.name || 'Church organiser').trim();
+    const churchLogoUrl = safeCouponLogoUrl(evt.church_logo_url || evt.churches?.logo_url);
+    const churchMark = churchLogoUrl
+        ? '<img src="' + escapeHtml(churchLogoUrl) + '" alt="' + escapeHtml(churchName) + ' logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">'
+        : '<span class="bm-ticket-brand-fallback" aria-label="' + escapeHtml(churchName) + '"><i class="fas fa-church" aria-hidden="true"></i></span>';
+    const safePhotoUrl = safeCouponLogoUrl(attendeePhotoUrl);
+    const photo = safePhotoUrl
+        ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="' + escapeHtml(attendeeName || 'Attendee') + '">'
+        : '<span aria-hidden="true"><i class="fas fa-user"></i></span>';
+    const label = String(admissionType || 'Verified admission').trim();
+    return '<article id="' + escapeHtml(safeCardId) + '" class="bm-ticket-coupon is-official-pass" style="--bm-ticket-accent: ' + safeCouponColor(evt.coupon_color) + ';" aria-label="Verified ' + escapeHtml(label) + ' for ' + escapeHtml(eventTitle) + '">' +
+        '<header class="bm-ticket-header"><div class="bm-ticket-brand">' + churchMark +
+            '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong><span>OFFICIAL CHURCH EVENT</span></div></div>' +
+            '<div class="bm-ticket-header-status"><span class="bm-ticket-status is-valid">VERIFIED ENTRY PASS</span><span class="bm-ticket-event-type">' + escapeHtml(label.toUpperCase()) + '</span></div></header>' +
+        '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">EVENT ADMISSION</span><h3>' + escapeHtml(eventTitle) + '</h3></div>' +
+        '<div class="bm-ticket-main"><section class="bm-ticket-attendee" aria-label="Attendee details"><div class="bm-ticket-attendee-photo">' + photo + '</div>' +
+            '<div class="bm-ticket-attendee-copy"><span class="bm-ticket-field-label">ADMITTED ATTENDEE</span><strong>' + escapeHtml(attendeeName || 'Attendee name not recorded') + '</strong><span>' + escapeHtml(attendeeEmail || 'Attendee email not recorded') + '</span></div></section>' +
+            '<div class="bm-ticket-detail-grid"><div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
+            '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
+            '<div class="bm-ticket-detail bm-ticket-detail-wide"><span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> ADMISSION TYPE</span><strong>' + escapeHtml(label) + ' · ' + escapeHtml(amountDisplay || 'Verified admission') + '</strong></div></div>' +
+            '<aside class="bm-ticket-code-panel" aria-label="Verified admission barcode"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">UNIQUE ADMISSION REFERENCE</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
+            '<strong class="bm-ticket-code">' + escapeHtml(code) + '</strong><div class="bm-ticket-barcode-wrap"><svg class="bm-ticket-barcode" data-event-ticket-barcode="' + escapeHtml(code) + '"></svg><span class="bm-ticket-barcode-caption">Scan this Code 128 barcode at event check-in</span></div>' +
+            '<p>This pass is checked against the selected event. A previously used pass cannot be admitted again.</p></aside></div>' +
+        '<footer class="bm-ticket-footer"><div><strong>Please present this pass at the event entrance.</strong><span>Payment and admission status are verified by BelieversMeet when scanned.</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
+        '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(\'' + escapeHtml(safeCardId) + '\')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Verified Pass</button></div></article>';
+}
+
 function printEventCoupon(index) {
-    const card = document.getElementById(`couponCard-${index}`);
-    if (!card || !card.classList.contains('bm-ticket-coupon')) return;
+    const suppliedId = String(index ?? '').trim();
+    const cardId = /^(?:couponCard|paidTicketCard|guestTicketCard)-[A-Za-z0-9_-]+$/.test(suppliedId)
+        ? suppliedId
+        : `couponCard-${suppliedId}`;
+    const card = document.getElementById(cardId);
+    if (!card || !card.classList.contains('bm-ticket-coupon') || !card.classList.contains('is-official-pass')) return;
 
     document.querySelectorAll('.bm-ticket-coupon.bm-print-target').forEach(item => {
         item.classList.remove('bm-print-target');
