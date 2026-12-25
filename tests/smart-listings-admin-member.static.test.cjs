@@ -410,3 +410,56 @@ test('merchant conversation search is available in both Super Admin and Church D
     assert.match(js, /merchant-verification-search/);
     assert.match(js, /renderEmptyDetail\(\)/);
 });
+
+
+test('programme publishers can save a specific optional date without losing recurring day and time settings', () => {
+    const admin = read('admin.html');
+    const dashboard = read('church-dashboard.html');
+    for (const html of [admin, dashboard]) {
+        assert.match(html, /id="prog-date"/);
+        assert.match(html, /Specific Programme Date \(optional\)/);
+        assert.match(html, /function toProgrammeDateTimestamp\(dateValue\)/);
+        assert.match(html, /programme_date: toProgrammeDateTimestamp/);
+        assert.match(html, /day_of_week:/);
+        assert.match(html, /start_time:/);
+        assert.match(html, /end_time:/);
+        assert.match(html, /document\.getElementById\('prog-date'\)\.value = ''/);
+    }
+});
+
+test('church programme management registers display the selected programme date', () => {
+    const admin = read('admin.html');
+    const dashboard = read('church-dashboard.html');
+    assert.match(admin, /const programmeDate = p\.programme_date/);
+    assert.match(admin, /const programmeDetails = \[dateDisplay, scheduleDisplay\]/);
+    assert.match(dashboard, /<th class="py-2 pr-3">Date<\/th>/);
+    assert.match(dashboard, /const programmeDate = p\.programme_date/);
+    assert.match(dashboard, /data-programme-list-row data-search=/);
+});
+
+test('member Events upcoming and archive registers are searchable tables rather than multi-column card grids', () => {
+    const html = read('events.html');
+    assert.match(html, /id="events-search"/);
+    assert.match(html, /id="events-result-count"/);
+    assert.match(html, /function renderFilteredEvents\(\)/);
+    assert.match(html, /data-event-row/);
+    assert.match(html, /function renderArchiveEvents\(pastList\)/);
+    assert.match(html, /data-archived-event-row/);
+    assert.match(html, /min-w-\[1080px\]/);
+    assert.match(html, /min-w-\[940px\]/);
+    assert.doesNotMatch(html, /id="events-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3/);
+    assert.doesNotMatch(html, /id="events-archive-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3/);
+});
+
+test('member Events table preserves category filtering, capacity checks, registration, ticket checkout and church Finance contact', () => {
+    const html = read('events.html');
+    assert.match(html, /function filterCategory\(category, btn\)/);
+    assert.match(html, /get_event_capacity_status/);
+    assert.match(html, /get_event_registration_stats/);
+    assert.match(html, /evt\.is_capacity_full/);
+    assert.match(html, /openFreeEventRegistration\(/);
+    assert.match(html, /toggleRsvp\(/);
+    assert.match(html, /openEventTicketCheckout\(/);
+    assert.match(html, /buildFinanceContactUrl\(/);
+    assert.match(html, /getEventPricingLabel\(/);
+});
