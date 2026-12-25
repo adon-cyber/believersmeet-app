@@ -220,7 +220,7 @@
                 const submitted = formatDate(row.submitted_at);
                 const assigned = formatDate(row.assigned_at);
                 const search = [category,row.requester_name,row.church_name,submitted,status].join(' ').toLowerCase();
-                return '<tr data-pastor-care-row data-search="' + escapeHtml(search) + '" data-status="' + escapeHtml(row.assignment_status || 'assigned') + '" class="border-b border-slate-100 last:border-0 align-top">' +
+                return '<tr data-pastor-care-row data-search="' + escapeHtml(search) + '" data-status="' + escapeHtml(row.request_status || 'submitted') + '" class="border-b border-slate-100 last:border-0 align-top">' +
                     '<td class="p-3 font-semibold text-slate-900">' + escapeHtml(row.requester_name || 'Member') + '</td>' +
                     '<td class="p-3 text-slate-700">' + escapeHtml(category) + '<span class="mt-1 block text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + '</span></td>' +
                     '<td class="p-3 whitespace-nowrap text-xs text-slate-500"><span class="block">Submitted ' + escapeHtml(submitted) + '</span><span class="mt-1 block">Assigned ' + escapeHtml(assigned) + '</span></td>' +
