@@ -27,13 +27,23 @@ test('Legacy Preview bypass variable remains supported', async () => {
     assert.equal(result.searchParams.get('x-vercel-protection-bypass'), 'B'.repeat(32));
 });
 
-test('Production URLs are never decorated with Preview bypass parameters', async () => {
+test('Production URLs remain clean when no Preview bypass secret is configured', async () => {
     const { applyPesapalPreviewProtectionBypass } = await import('../lib/pesapal-preview-url.js');
     const result = applyPesapalPreviewProtectionBypass('https://believersmeet.app/api/pesapal-ipn', {
-        VERCEL_ENV: 'production',
-        VERCEL_AUTOMATION_BYPASS_SECRET: 'C'.repeat(32)
+        VERCEL_ENV: 'production'
     });
     assert.equal(result.search, '');
+});
+
+test('Production rejects a configured Preview-only bypass secret instead of silently ignoring it', async () => {
+    const { applyPesapalPreviewProtectionBypass } = await import('../lib/pesapal-preview-url.js');
+    assert.throws(
+        () => applyPesapalPreviewProtectionBypass('https://believersmeet.app/api/pesapal-ipn', {
+            VERCEL_ENV: 'production',
+            VERCEL_AUTOMATION_BYPASS_SECRET: 'C'.repeat(32)
+        }),
+        /may only be used on Vercel Preview deployments/
+    );
 });
 
 test('Production rejects manually configured Preview protection query parameters', async () => {
