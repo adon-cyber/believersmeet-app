@@ -55,3 +55,31 @@ test('Events UI calls the protected RPC and handles already-used tickets', () =>
   assert.match(eventsHtml, /already_checked_in/);
   assert.match(eventsHtml, /Do not admit this ticket a second time/);
 });
+
+test('event check-in scanner reads Code 128 barcodes and submits them to the same secure verifier', () => {
+  assert.match(eventsHtml, /html5-qrcode@2\.3\.9\/html5-qrcode\.min\.js/);
+  assert.match(eventsHtml, /id="event-checkin-scan-start"/);
+  assert.match(eventsHtml, /id="event-checkin-scan-stop"/);
+  assert.match(eventsHtml, /id="event-checkin-scan-reader"/);
+  assert.match(eventsHtml, /id="event-checkin-scan-status"/);
+  assert.match(eventsHtml, /Html5QrcodeSupportedFormats\.CODE_128/);
+  assert.match(eventsHtml, /facingMode: 'environment'/);
+  assert.match(eventsHtml, /referenceInput\.value = reference/);
+  assert.match(eventsHtml, /checkinForm\.requestSubmit\(\)/);
+  assert.match(eventsHtml, /rpc\('event_ticket_check_in'/);
+  assert.match(eventsHtml, /id="event-checkin-reference"/);
+  assert.match(eventsHtml, /manual verification field below/);
+});
+
+test('guest check-in remains gated by approved manual payment, completed transaction and issued ticket', () => {
+  const guestMigration = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261217180000_add_event_guest_manual_payment_workflow.sql'),
+    'utf8'
+  );
+  assert.match(guestMigration, /BM-GUEST-TKT-/);
+  assert.match(guestMigration, /mp\.status='approved'/);
+  assert.match(guestMigration, /v_guest\.payment_status IS DISTINCT FROM 'COMPLETED'/);
+  assert.match(guestMigration, /v_guest\.ticket_status IS DISTINCT FROM 'ISSUED'/);
+  assert.match(guestMigration, /v_guest\.transaction_status IS DISTINCT FROM 'COMPLETED'/);
+  assert.match(guestMigration, /already_checked_in/);
+});
