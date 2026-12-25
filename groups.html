@@ -912,7 +912,7 @@ async function leaveGroup(groupId) {
             // Secondary panels load after the group cards are already visible.
             groups.forEach(group => {
                 const isGroupAdmin = group.group_admin_user_id === currentUser?.id;
-                const canViewRoster = joinedGroupIds.has(group.id) || canManageChurchGroups || isGroupAdmin;
+                const canViewRoster = joinedGroupIds.has(group.id) || canManageChurchGroups || isGroupAdmin || group.leader_user_id === currentUser?.id;
                 if (canViewRoster) void loadGroupRoster(group.id);
                 if (isGroupAdmin && !canManageChurchGroups) void loadGroupAdminRequestsPanel(group.id);
             });
