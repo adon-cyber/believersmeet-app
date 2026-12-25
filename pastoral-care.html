@@ -90,7 +90,13 @@
                     <div><h2 class="text-xl font-extrabold text-slate-950">My pastoral-care requests</h2><p class="mt-1 text-sm text-slate-500">Only requests submitted from your account appear here.</p></div>
                     <button id="care-refresh-requests" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-200 hover:text-blue-700"><i class="fas fa-rotate mr-1"></i> Refresh</button>
                 </div>
-                <div id="my-pastoral-care-requests" class="space-y-3">
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                    <div><label for="member-care-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Search your requests</label><input id="member-care-search" type="search" maxlength="120" placeholder="Request category or date" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800"></div>
+                    <div><label for="member-care-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Status</label><select id="member-care-status" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800"><option value="all">All statuses</option><option value="submitted">Submitted</option><option value="assigned">Assigned</option><option value="contacted">Contacted</option><option value="closed">Closed</option><option value="withdrawn">Withdrawn</option></select></div>
+                    <p id="member-care-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading requests...</p>
+                </div>
+                <div id="my-pastoral-care-requests" class="overflow-x-auto rounded-xl border border-slate-200">
+
                     <p class="py-5 text-center text-sm text-slate-500">Loading your requests…</p>
                 </div>
             </section>
@@ -105,7 +111,12 @@
                     <div><h2 class="text-xl font-extrabold text-slate-950">My assigned requests</h2><p class="mt-1 text-sm text-slate-500">Only exact assignments within your active church membership are shown.</p></div>
                     <button id="pastor-care-refresh" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-200 hover:text-blue-700"><i class="fas fa-rotate mr-1"></i> Refresh</button>
                 </div>
-                <div id="pastor-pastoral-care-queue" class="space-y-3"><p class="py-5 text-center text-sm text-slate-500">Loading assigned requests…</p></div>
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                    <div><label for="pastor-care-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Search assigned requests</label><input id="pastor-care-search" type="search" maxlength="120" placeholder="Requester or request category" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800"></div>
+                    <div><label for="pastor-care-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Status</label><select id="pastor-care-status" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800"><option value="all">All statuses</option><option value="submitted">Submitted</option><option value="assigned">Assigned</option><option value="contacted">Contacted</option><option value="closed">Closed</option></select></div>
+                    <p id="pastor-care-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading assignments...</p>
+                </div>
+                <div id="pastor-pastoral-care-queue" class="overflow-x-auto rounded-xl border border-slate-200"><p class="py-5 text-center text-sm text-slate-500">Loading assigned requests…</p></div>
             </section>
         </section>
 
