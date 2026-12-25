@@ -4,6 +4,9 @@
     let loading = false;
 
     let latestSubscriptionRows = [];
+    let latestInvoiceRows = [];
+    let latestPaymentRows = [];
+    let latestTrialExtensionRows = [];
     let latestSubscriptionPriceCatalog = [];
     let priceCatalogSavingCurrency = null;
     let trialExtensionRpcAvailable = false;
@@ -210,6 +213,46 @@
         );
     };
 
+
+    function applySuperAdminBillingFilters() {
+        const definitions = [
+            ['billing-subscription-search','billing-subscription-status','billing-subscriptions-tbody','[data-billing-subscription-row]','billing-subscription-count'],
+            ['billing-invoice-search','billing-invoice-status','billing-invoices-tbody','[data-billing-invoice-row]','billing-invoice-count'],
+            ['billing-payment-search','billing-payment-status','billing-payments-tbody','[data-billing-payment-row]','billing-payment-count'],
+            ['billing-trial-search',null,'billing-trial-extensions-tbody','[data-billing-trial-row]','billing-trial-count']
+        ];
+        definitions.forEach(([searchId,statusId,bodyId,selector,countId]) => {
+            const body = getElement(bodyId);
+            if (!body) return;
+            const query = (getElement(searchId)?.value || '').trim().toLowerCase();
+            const status = statusId ? (getElement(statusId)?.value || 'all') : 'all';
+            const rows = Array.from(body.querySelectorAll(selector));
+            let visible = 0;
+            rows.forEach(row => {
+                const show = (!query || (row.dataset.search || '').includes(query)) &&
+                    (status === 'all' || row.dataset.status === status);
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+            const count = getElement(countId);
+            if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' record' : ' records');
+        });
+    }
+
+    function bindSuperAdminBillingFilters() {
+        [
+            'billing-subscription-search','billing-subscription-status',
+            'billing-invoice-search','billing-invoice-status',
+            'billing-payment-search','billing-payment-status','billing-trial-search'
+        ].forEach(id => {
+            const input = getElement(id);
+            if (!input || input.dataset.billingListingBound) return;
+            input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', applySuperAdminBillingFilters);
+            input.dataset.billingListingBound = 'true';
+        });
+        applySuperAdminBillingFilters();
+    }
+
     const renderSubscriptions = (rows) => {
         const body = getElement("billing-subscriptions-tbody");
         if (!body) return;
@@ -247,8 +290,9 @@
                    </button>`
                 : '<span class="text-xs text-gray-400">Not eligible</span>';
 
+            const searchText = [row.church_name,row.church_id,row.plan_name,row.billing_interval,row.currency,row.subscription_status,row.base_fee,row.included_members].join(' ').toLowerCase();
             return `
-                <tr class="hover:bg-gray-50 transition-colors">
+                <tr data-billing-subscription-row data-search="${escapeHTML(searchText)}" data-status="${escapeHTML(String(row.subscription_status || '').toLowerCase())}" class="hover:bg-gray-50 transition-colors">
                     <td class="px-5 py-4">
                         <div class="font-semibold text-gray-900">${escapeHTML(row.church_name)}</div>
                         <div class="text-xs text-gray-400">${escapeHTML(row.church_id)}</div>
@@ -270,8 +314,11 @@
                 </tr>
             `;
         }).join("");
+        bindSuperAdminBillingFilters();
     };
     const renderInvoices = (rows) => {
+        latestInvoiceRows = Array.isArray(rows) ? rows : [];
+        rows = latestInvoiceRows;
         const body = getElement("billing-invoices-tbody");
         if (!body) return;
 
@@ -280,8 +327,10 @@
             return;
         }
 
-        body.innerHTML = rows.map(row => `
-            <tr class="hover:bg-gray-50 transition-colors">
+        body.innerHTML = rows.map(row => {
+            const searchText = [row.invoice_number,row.church_name,row.billing_interval,row.total_amount,row.currency,row.invoice_status,row.discount_percentage].join(' ').toLowerCase();
+            return `
+            <tr data-billing-invoice-row data-search="${escapeHTML(searchText)}" data-status="${escapeHTML(String(row.invoice_status || '').toLowerCase())}" class="hover:bg-gray-50 transition-colors">
                 <td class="px-5 py-4">
                     <div class="font-semibold text-gray-900">${escapeHTML(row.invoice_number)}</div>
                     <div class="text-xs text-gray-400">${escapeHTML(row.church_name)}</div>
@@ -304,10 +353,14 @@
                 </td>
                 <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
-        `).join("");
+        `;
+        }).join("");
+        bindSuperAdminBillingFilters();
     };
 
     const renderPayments = (rows) => {
+        latestPaymentRows = Array.isArray(rows) ? rows : [];
+        rows = latestPaymentRows;
         const body = getElement("billing-payments-tbody");
         if (!body) return;
 
@@ -316,8 +369,10 @@
             return;
         }
 
-        body.innerHTML = rows.map(row => `
-            <tr class="hover:bg-gray-50 transition-colors">
+        body.innerHTML = rows.map(row => {
+            const searchText = [row.church_name,row.invoice_number,row.provider,row.payment_method,row.amount,row.currency,row.payment_status,row.provider_status].join(' ').toLowerCase();
+            return `
+            <tr data-billing-payment-row data-search="${escapeHTML(searchText)}" data-status="${escapeHTML(String(row.payment_status || '').toLowerCase())}" class="hover:bg-gray-50 transition-colors">
                 <td class="px-5 py-4">
                     <div class="font-semibold text-gray-900">${escapeHTML(row.church_name)}</div>
                     <div class="text-xs text-gray-400">${escapeHTML(row.invoice_number)}</div>
@@ -332,7 +387,9 @@
                 </td>
                 <td class="px-5 py-4">${recordTypeBadge(row.is_internal_test)}</td>
             </tr>
-        `).join("");
+        `;
+        }).join("");
+        bindSuperAdminBillingFilters();
     };
 
     const renderCollectionAccount = (rows) => {
@@ -774,6 +831,8 @@
     };
 
     const renderTrialExtensionHistory = (rows) => {
+        latestTrialExtensionRows = Array.isArray(rows) ? rows : [];
+        rows = latestTrialExtensionRows;
         const body = getElement("billing-trial-extensions-tbody");
         if (!body) return;
 
@@ -786,8 +845,10 @@
             return;
         }
 
-        body.innerHTML = rows.map(row => `
-            <tr class="hover:bg-gray-50">
+        body.innerHTML = rows.map(row => {
+            const searchText = [row.church_name,row.church_id,row.reason,row.actor_name,formatDate(row.previous_trial_ends_at),formatDate(row.new_trial_ends_at),formatDate(row.created_at)].join(' ').toLowerCase();
+            return `
+            <tr data-billing-trial-row data-search="${escapeHTML(searchText)}" class="hover:bg-gray-50">
                 <td class="px-5 py-4">
                     <div class="font-semibold text-gray-900">${escapeHTML(row.church_name)}</div>
                     <div class="text-xs text-gray-400">${escapeHTML(row.church_id)}</div>
@@ -800,7 +861,9 @@
                 <td class="px-5 py-4 text-sm text-gray-600">${escapeHTML(row.actor_name)}</td>
                 <td class="px-5 py-4 text-sm text-gray-600">${formatDate(row.created_at)}</td>
             </tr>
-        `).join("");
+        `;
+        }).join("");
+        bindSuperAdminBillingFilters();
     };
 
     const loadTrialExtensionHistory = async (client) => {
@@ -1308,6 +1371,7 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        bindSuperAdminBillingFilters();
         initTrialExtensionUI();
         initSubscriptionPriceCatalogUI();
         window.loadSuperAdminBillingDashboard();
