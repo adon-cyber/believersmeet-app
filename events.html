@@ -1814,6 +1814,8 @@ async function loadEvents() {
 
             if (container) container.innerHTML = empty;
             if (archiveContainer) archiveContainer.innerHTML = empty;
+            const resultCount = document.getElementById('events-result-count');
+            if (resultCount) resultCount.textContent = '0 events';
             return;
         }
 
