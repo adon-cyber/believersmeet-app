@@ -409,6 +409,9 @@ function adminInvitationEventStatus(eventRecord) {
 function renderAdminInvitationListing() {
     const container = document.getElementById('admin-events-list');
     if (!container) return;
+    const searchWasFocused = document.activeElement?.id === 'admin-invite-event-search';
+    const searchSelectionStart = searchWasFocused ? document.getElementById('admin-invite-event-search')?.selectionStart : null;
+    const searchSelectionEnd = searchWasFocused ? document.getElementById('admin-invite-event-search')?.selectionEnd : null;
     const query = adminInvitationSearch.trim().toLowerCase();
     const filtered = adminManagedInvitationEvents.filter(record => {
         const haystack = [
@@ -514,6 +517,12 @@ function renderAdminInvitationListing() {
             adminInvitationStatus = statusSelect.value || 'all';
             renderAdminInvitationListing();
         });
+    }
+    if (searchWasFocused && searchInput) {
+        searchInput.focus();
+        if (typeof searchSelectionStart === 'number' && typeof searchSelectionEnd === 'number') {
+            searchInput.setSelectionRange(searchSelectionStart, searchSelectionEnd);
+        }
     }
 
     const tbody = document.getElementById('admin-invite-events-tbody');
