@@ -117,6 +117,7 @@
             {
                 label: 'Resources', icon: 'fa-folder-open', open: false,
                 items: [
+                    { href: 'system-flow.html', label: 'How It Works & Help', icon: 'fa-book-open' },
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
                     { href: 'edit-profile.html', label: 'Edit Profile', icon: 'fa-user-pen' },
