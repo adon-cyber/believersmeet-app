@@ -292,16 +292,30 @@
 
                 <div class="mb-6">
                     <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Registered accounts</h3><p class="text-xs text-slate-500">Only masked account identifiers are displayed.</p></div><span id="rc-account-count" class="text-xs text-slate-500">—</span></div>
+<div class="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <input id="rc-account-search" type="search" maxlength="120" placeholder="Search account, institution, ledger code or currency" aria-label="Search reconciliation accounts" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100">
+                        <span id="rc-account-filter-count" class="self-center text-xs text-slate-500" role="status">All accounts</span>
+                    </div>
                     <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[760px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Institution</th><th>Ledger account</th><th>Currency</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-account-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading accounts…</td></tr></tbody></table></div>
                 </div>
 
                 <div class="mb-6">
                     <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Imported statements / cash counts</h3><p class="text-xs text-slate-500">Complete or void an import before importing the next statement for that account.</p></div><span id="rc-statement-count" class="text-xs text-slate-500">—</span></div>
+<div class="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                        <input id="rc-statement-search" type="search" maxlength="120" placeholder="Account, statement reference or date" aria-label="Search imported statements" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100">
+                        <select id="rc-statement-status" aria-label="Filter imported statements by status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All statuses</option><option value="imported">Imported</option><option value="reconciled">Reconciled</option><option value="voided">Voided</option></select>
+                        <span id="rc-statement-filter-count" class="self-center text-xs text-slate-500" role="status">All statements</span>
+                    </div>
                     <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[900px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Type</th><th>Reference</th><th>Date range</th><th class="text-right">Closing</th><th>Status</th><th>Action</th></tr></thead><tbody id="rc-statement-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading statements…</td></tr></tbody></table></div>
                 </div>
 
                 <div class="mb-6">
                     <div class="mb-3 flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-white">Reconciliation workflow</h3><p class="text-xs text-slate-500">Preparers, independent approvers and finalizers are recorded separately.</p></div><span id="rc-reconciliation-count" class="text-xs text-slate-500">—</span></div>
+<div class="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                        <input id="rc-reconciliation-search" type="search" maxlength="120" placeholder="Account, statement or preparer date" aria-label="Search reconciliation workflows" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100">
+                        <select id="rc-reconciliation-status" aria-label="Filter reconciliations by status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All statuses</option><option value="draft">Draft</option><option value="returned">Returned</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+                        <span id="rc-reconciliation-filter-count" class="self-center text-xs text-slate-500" role="status">All workflows</span>
+                    </div>
                     <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[1000px] text-sm"><thead class="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="p-3">Account</th><th>Statement</th><th>Prepared</th><th>Status</th><th class="text-right">Statement closing</th><th class="text-right">Ledger closing</th><th>Action</th></tr></thead><tbody id="rc-reconciliation-rows"><tr><td colspan="7" class="p-5 text-center text-slate-400">Loading reconciliations…</td></tr></tbody></table></div>
                 </div>
 
@@ -453,6 +467,29 @@
         if ($('rc-workspace') && !state.selectedReconciliation) $('rc-workspace').hidden = true;
     }
 
+
+    function applyReconciliationRegisterFilters() {
+        const definitions = [
+            { searchId:'rc-account-search', statusId:null, rowSelector:'#rc-account-rows [data-account-register-row]', countId:'rc-account-filter-count' },
+            { searchId:'rc-statement-search', statusId:'rc-statement-status', rowSelector:'#rc-statement-rows [data-statement-register-row]', countId:'rc-statement-filter-count' },
+            { searchId:'rc-reconciliation-search', statusId:'rc-reconciliation-status', rowSelector:'#rc-reconciliation-rows [data-reconciliation-register-row]', countId:'rc-reconciliation-filter-count' }
+        ];
+        definitions.forEach(def => {
+            const query = ($(def.searchId)?.value || '').trim().toLowerCase();
+            const status = def.statusId ? ($(def.statusId)?.value || 'all') : 'all';
+            const rows = Array.from(document.querySelectorAll(def.rowSelector));
+            let visible = 0;
+            rows.forEach(row => {
+                const show = (!query || (row.dataset.search || '').includes(query)) &&
+                    (status === 'all' || row.dataset.status === status);
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+            const count = $(def.countId);
+            if (count) count.textContent = visible + (visible === 1 ? ' record' : ' records');
+        });
+    }
+
     function renderAll() {
         const accountMap = new Map(state.accounts.map((account) => [account.id, account]));
         const ledgerMap = new Map(state.ledgerAccounts.map((account) => [account.id, account]));
@@ -461,7 +498,8 @@
         $('rc-account-rows').innerHTML = state.accounts.length ? state.accounts.map((account) => {
             const ledger = ledgerMap.get(account.ledger_account_id);
             const ledgerLabel = ledger ? `${ledger.account_code} · ${ledger.account_name}` : `${account.ledger_account_code || ''} ${account.ledger_account_name || ''}`.trim() || account.ledger_account_id;
-            return `<tr class="border-t border-slate-800"><td class="p-3 font-semibold text-white">${escapeHtml(account.display_name)}${account.account_identifier_last4 ? `<span class="ml-2 text-xs text-slate-500">•••• ${escapeHtml(account.account_identifier_last4)}</span>` : ''}</td><td class="text-slate-300">${escapeHtml(account.account_kind.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(account.institution_name || '—')}</td><td class="text-slate-400">${escapeHtml(ledgerLabel)}</td><td class="text-slate-300">${escapeHtml(account.currency)}</td><td>${statusMarkup(account.is_active ? 'active' : 'inactive')}</td><td>${canManage() ? `<button type="button" data-action="toggle-account" data-account-id="${escapeHtml(account.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">${account.is_active ? 'Deactivate' : 'Reactivate'}</button>` : '—'}</td></tr>`;
+            const searchText = [account.display_name,account.account_kind,account.institution_name,ledgerLabel,account.currency,account.account_identifier_last4].join(' ').toLowerCase();
+            return `<tr data-account-register-row data-search="${escapeHtml(searchText)}" class="border-t border-slate-800"><td class="p-3 font-semibold text-white">${escapeHtml(account.display_name)}${account.account_identifier_last4 ? `<span class="ml-2 text-xs text-slate-500">•••• ${escapeHtml(account.account_identifier_last4)}</span>` : ''}</td><td class="text-slate-300">${escapeHtml(account.account_kind.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(account.institution_name || '—')}</td><td class="text-slate-400">${escapeHtml(ledgerLabel)}</td><td class="text-slate-300">${escapeHtml(account.currency)}</td><td>${statusMarkup(account.is_active ? 'active' : 'inactive')}</td><td>${canManage() ? `<button type="button" data-action="toggle-account" data-account-id="${escapeHtml(account.id)}" class="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300">${account.is_active ? 'Deactivate' : 'Reactivate'}</button>` : '—'}</td></tr>`;
         }).join('') : '<tr><td colspan="7" class="p-5 text-center text-slate-400">No reconciliation accounts registered yet.</td></tr>';
 
         $('rc-statement-count').textContent = `${state.statements.length} statement(s)`;
@@ -474,7 +512,8 @@
             } else if (relatedRec) {
                 action = `<button type="button" data-action="open-reconciliation" data-reconciliation-id="${escapeHtml(relatedRec.id)}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200">Open workflow</button>`;
             }
-            return `<tr class="border-t border-slate-800"><td class="p-3 text-white">${escapeHtml(account?.display_name || 'Unknown account')}</td><td class="text-slate-300">${escapeHtml(statement.statement_type.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(statement.statement_number)}</td><td class="text-slate-400">${formatDate(statement.statement_start_date)} – ${formatDate(statement.statement_end_date)}</td><td class="text-right tabular-nums text-slate-200">${formatMoney(statement.closing_balance, statement.currency || account?.currency || state.currency)}</td><td>${statusMarkup(statement.status)}</td><td>${action}</td></tr>`;
+            const searchText = [account?.display_name,statement.statement_type,statement.statement_number,statement.statement_start_date,statement.statement_end_date,statement.currency,statement.status].join(' ').toLowerCase();
+            return `<tr data-statement-register-row data-search="${escapeHtml(searchText)}" data-status="${escapeHtml(String(statement.status || '').toLowerCase())}" class="border-t border-slate-800"><td class="p-3 text-white">${escapeHtml(account?.display_name || 'Unknown account')}</td><td class="text-slate-300">${escapeHtml(statement.statement_type.replaceAll('_', ' '))}</td><td class="text-slate-300">${escapeHtml(statement.statement_number)}</td><td class="text-slate-400">${formatDate(statement.statement_start_date)} – ${formatDate(statement.statement_end_date)}</td><td class="text-right tabular-nums text-slate-200">${formatMoney(statement.closing_balance, statement.currency || account?.currency || state.currency)}</td><td>${statusMarkup(statement.status)}</td><td>${action}</td></tr>`;
         }).join('') : '<tr><td colspan="7" class="p-5 text-center text-slate-400">No statements or cash counts imported yet.</td></tr>';
 
         $('rc-reconciliation-count').textContent = `${state.reconciliations.length} workflow(s)`;
@@ -487,8 +526,10 @@
             }
             if (rec.status === 'approved' && rec.prepared_by !== state.userId && (canManage() || (canApprove() && rec.approved_by === state.userId))) actions += `<button type="button" data-action="complete-reconciliation" data-reconciliation-id="${escapeHtml(rec.id)}" class="ml-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Complete</button>`;
             if (['draft', 'returned'].includes(rec.status) && canManage()) actions += `<button type="button" data-action="cancel-reconciliation" data-reconciliation-id="${escapeHtml(rec.id)}" class="ml-1 rounded-lg border border-rose-900 px-3 py-1.5 text-xs text-rose-300">Cancel</button>`;
-            return `<tr class="border-t border-slate-800"><td class="p-3 text-white">${escapeHtml(account?.display_name || 'Unknown account')}</td><td class="text-slate-300">${escapeHtml(statement?.statement_number || rec.statement_id)}</td><td class="text-slate-400">${formatDate(rec.prepared_at?.slice(0, 10))}</td><td>${statusMarkup(rec.status)}</td><td class="text-right tabular-nums text-slate-200">${formatMoney(rec.statement_closing_balance, statement?.currency || account?.currency || state.currency)}</td><td class="text-right tabular-nums text-slate-200">${rec.ledger_closing_balance == null ? '—' : formatMoney(rec.ledger_closing_balance, statement?.currency || account?.currency || state.currency)}</td><td>${actions}</td></tr>`;
+            const searchText = [account?.display_name,statement?.statement_number,rec.status,rec.prepared_at].join(' ').toLowerCase();
+            return `<tr data-reconciliation-register-row data-search="${escapeHtml(searchText)}" data-status="${escapeHtml(String(rec.status || '').toLowerCase())}" class="border-t border-slate-800"><td class="p-3 text-white">${escapeHtml(account?.display_name || 'Unknown account')}</td><td class="text-slate-300">${escapeHtml(statement?.statement_number || rec.statement_id)}</td><td class="text-slate-400">${formatDate(rec.prepared_at?.slice(0, 10))}</td><td>${statusMarkup(rec.status)}</td><td class="text-right tabular-nums text-slate-200">${formatMoney(rec.statement_closing_balance, statement?.currency || account?.currency || state.currency)}</td><td class="text-right tabular-nums text-slate-200">${rec.ledger_closing_balance == null ? '—' : formatMoney(rec.ledger_closing_balance, statement?.currency || account?.currency || state.currency)}</td><td>${actions}</td></tr>`;
         }).join('') : '<tr><td colspan="7" class="p-5 text-center text-slate-400">No reconciliation workflows created yet.</td></tr>';
+        applyReconciliationRegisterFilters();
     }
 
     function parseCsv(text) {
@@ -1071,6 +1112,8 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
 
     function bindEvents() {
         if (state.initialized) return;
+        ['rc-account-search','rc-statement-search','rc-reconciliation-search'].forEach(id => $(id)?.addEventListener('input', applyReconciliationRegisterFilters));
+        ['rc-statement-status','rc-reconciliation-status'].forEach(id => $(id)?.addEventListener('change', applyReconciliationRegisterFilters));
         state.root.addEventListener('click', async (event) => {
             const button = event.target.closest('button[data-action], button[id]');
             if (!button || !state.root.contains(button)) return;
