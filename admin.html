@@ -383,6 +383,10 @@ document.addEventListener('keydown', function (event) {
                             🔄 Refresh List
                         </button>
                     </div>
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
+                        <input id="admin-volunteer-slots-search" type="search" maxlength="120" placeholder="Search serving slots..." aria-label="Search volunteer serving slots" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100">
+                        <select id="admin-volunteer-slots-status" aria-label="Filter volunteer slots by status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All statuses</option><option value="open">Open</option><option value="filled">Filled</option></select>
+                    </div>
                     <div id="admin-roster-container" class="overflow-x-auto">
                         <div class="text-center py-8 text-slate-500 text-sm">Loading serving slots...</div>
                     </div>
@@ -420,6 +424,11 @@ document.addEventListener('keydown', function (event) {
                     <button onclick="loadFinanceTransactions()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5">
                         <i class="fas fa-sync-alt"></i> Refresh Records
                     </button>
+                </div>
+                <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                    <div><label for="finance-transactions-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search transactions</label><input id="finance-transactions-search" type="search" maxlength="120" placeholder="Donor, email, type or amount" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                    <div><label for="finance-transactions-status" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Payment status</label><select id="finance-transactions-status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All statuses</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option></select></div>
+                    <p id="finance-transactions-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading transactions...</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -3402,6 +3411,24 @@ try {
             window.location.replace('login.html');
         }
 
+
+        function applyFinanceTransactionFilters() {
+            const search = (document.getElementById('finance-transactions-search')?.value || '').trim().toLowerCase();
+            const status = document.getElementById('finance-transactions-status')?.value || 'all';
+            const rows = Array.from(document.querySelectorAll('#finance-transactions-tbody tr[data-finance-row]'));
+            let visible = 0;
+            rows.forEach(row => {
+                const show = (!search || (row.dataset.search || '').includes(search)) &&
+                    (status === 'all' || row.dataset.status === status);
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+            const count = document.getElementById('finance-transactions-count');
+            if (count) count.textContent = visible + (visible === 1 ? ' transaction' : ' transactions');
+        }
+        document.getElementById('finance-transactions-search')?.addEventListener('input', applyFinanceTransactionFilters);
+        document.getElementById('finance-transactions-status')?.addEventListener('change', applyFinanceTransactionFilters);
+
         async function loadFinanceTransactions() {
             const tbody = document.getElementById('finance-transactions-tbody');
             if (!tbody) return;
@@ -3522,7 +3549,7 @@ try {
 
                     // Pass only a numeric index through the inline event handler.
                     return `
-                        <tr class="hover:bg-slate-800/50 transition cursor-pointer" onclick="populateAndShowReceipt(window._recentTransactions[${index}])">
+                        <tr data-finance-row data-search="${escapeHTML([donorLabel, txType, amount, tx.currency, tx.payer_email].join(' ').toLowerCase())}" data-status="${['completed', 'success', 'paid'].includes(rawStatus) ? 'completed' : rawStatus === 'pending' ? 'pending' : 'failed'}" class="hover:bg-slate-800/50 transition cursor-pointer" onclick="populateAndShowReceipt(window._recentTransactions[${index}])">
                             <td class="p-3.5 align-middle whitespace-nowrap text-slate-300 text-xs">${escapeHTML(dateStr)}</td>
                             <td class="p-3.5 align-middle font-medium text-white">${escapeHTML(donorLabel)}</td>
                             <td class="p-3.5 align-middle text-slate-300"><span class="px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 text-xs border border-blue-500/20">${escapeHTML(txType)}</span></td>
@@ -3536,6 +3563,7 @@ try {
                         </tr>
                     `;
                 }).join('');
+                applyFinanceTransactionFilters();
 
             } catch (err) {
                 console.error("Error loading finance transactions:", err);
@@ -3831,6 +3859,19 @@ try {
                 showNotification('Failed to update counseling status: ' + error.message, 'error');
             }
         }
+
+        function applyAdminVolunteerSlotFilters() {
+            const search = (document.getElementById('admin-volunteer-slots-search')?.value || '').trim().toLowerCase();
+            const status = document.getElementById('admin-volunteer-slots-status')?.value || 'all';
+            document.querySelectorAll('#admin-roster-container [data-volunteer-slot-row]').forEach(row => {
+                const show = (!search || (row.dataset.search || '').includes(search)) &&
+                    (status === 'all' || row.dataset.status === status);
+                row.classList.toggle('hidden', !show);
+            });
+        }
+        document.getElementById('admin-volunteer-slots-search')?.addEventListener('input', applyAdminVolunteerSlotFilters);
+        document.getElementById('admin-volunteer-slots-status')?.addEventListener('change', applyAdminVolunteerSlotFilters);
+
         async function loadAdminRosterSlots() {
             const container = document.getElementById('admin-roster-container');
             if (!container) return;
@@ -3902,7 +3943,7 @@ if (!isSuperAdmin && !adminChurchId) {
                                     : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg text-xs font-semibold">Status: Open</span>`;
 
                                 return `
-                                    <tr class="hover:bg-slate-800/40 transition">
+                                    <tr data-volunteer-slot-row data-search="${escapeHTML([slot.title || slot.name, slot.description, dateStr].join(' ').toLowerCase())}" data-status="${isAssigned ? 'filled' : 'open'}" class="hover:bg-slate-800/40 transition">
                                         <td class="p-3 align-top">
                                             <div class="font-bold text-slate-100">
                                              <h5 class="text-primary text-decoration-underline" style="cursor: pointer;" onclick="window.viewSlotMembers('${slot.id}', '${slot.title || slot.name}')">${slot.title || slot.name}</h5>
@@ -3926,6 +3967,7 @@ if (!isSuperAdmin && !adminChurchId) {
                         </tbody>
                     </table>
                 `;
+                applyAdminVolunteerSlotFilters();
             } catch (err) {
                 console.error("Error loading roster slots:", err);
                 container.innerHTML = `<div class="text-center py-8 text-red-400 text-sm">Failed to load volunteer slots: ${escapeHTML(err.message)}</div>`;
