@@ -594,6 +594,7 @@ async function loadPlatformAnnouncements() {
         console.error('Platform announcement management could not load:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load platform announcements.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function expirePlatformAnnouncement(announcementId) {
@@ -663,6 +664,7 @@ async function loadPlatformAnnouncementAudit() {
     } catch (error) {
         tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load announcement audit.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function loadSuperAdminModerationAudit() {
@@ -704,6 +706,7 @@ async function loadSuperAdminModerationAudit() {
         console.error('Moderation audit history could not be loaded:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load moderation history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function loadSignupAttributionSummary() {
@@ -777,6 +780,7 @@ async function loadSuperAdminRoleAudit() {
     } catch (error) {
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 async function loadSuperAdminVerificationAudit() {
     const tbody = document.getElementById('super-admin-verification-audit-tbody');
@@ -831,6 +835,7 @@ async function loadSuperAdminVerificationAudit() {
         console.error('Profile verification audit history could not be loaded:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load profile verification history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 function getViolationStatusPresentation(status) {
@@ -978,6 +983,7 @@ async function loadViolationReports() {
             tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-sm font-semibold text-rose-600">Could not load the report register: ${escapeHTML(error?.message || 'Please try again.')}</td></tr>`;
         }
     }
+    applySuperAdminTableFilters();
 }
 
 async function updateViolationStatus(violationId, newStatus) {
@@ -1575,6 +1581,7 @@ function renderPendingChurchesTable(churches) {
             </tr>
         `;
     }).join('');
+    applySuperAdminTableFilters();
 }
 
 async function openChurchReviewModal(churchId) {
