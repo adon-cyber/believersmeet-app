@@ -95,9 +95,9 @@
                     </div>
 
                     <div>
-                        <label for="notification-timezone" class="block text-sm font-semibold text-slate-700 mb-2">Digest time zone</label>
-                        <input id="notification-timezone" type="text" maxlength="80" autocomplete="off" class="bm-form-control" placeholder="e.g. Africa/Kampala" value="UTC">
-                        <p class="mt-2 text-xs text-slate-500">Used to calculate daily and weekly digest windows. Enter a valid IANA time zone.</p>
+                        <label for="notification-timezone" class="block text-sm font-semibold text-slate-700 mb-2">Time zone for email digests</label>
+                        <input id="notification-timezone" type="text" maxlength="80" autocomplete="off" class="bm-form-control" placeholder="Africa/Kampala" value="UTC" aria-describedby="notification-timezone-help">
+                        <p id="notification-timezone-help" class="mt-2 text-xs leading-5 text-slate-600">This does not change your device clock. It tells BelieversMeet what local time to use for scheduled email summaries: daily digests are prepared between 8:00–9:00 AM, and weekly digests on Monday between 8:00–9:00 AM, in the time zone entered here. The current default is UTC (Coordinated Universal Time). In Uganda, enter <strong>Africa/Kampala</strong>.</p>
                     </div>
 
                     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
