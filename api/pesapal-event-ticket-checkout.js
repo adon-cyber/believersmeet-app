@@ -8,6 +8,10 @@ import {
     toMinorUnits
 } from '../lib/event-ticket-currency.js';
 import { getPesapalApiBaseUrl } from '../lib/pesapal-api-client.js';
+import {
+    applyPesapalPreviewProtectionBypass,
+    hasOnlyPesapalPreviewProtectionParams
+} from '../lib/pesapal-preview-url.js';
 
 const ALLOWED_COUNTRIES = new Set([
     'UG', 'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'NL', 'IE',
@@ -236,12 +240,19 @@ function configuredOrDeploymentUrl(value, fallbackPath, variableName) {
 }
 
 function validateEventUrls() {
-    const ipn = configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL');
-    const callback = configuredOrDeploymentUrl(process.env.PESAPAL_EVENT_CALLBACK_URL, '/event-payment-success.html', 'PESAPAL_EVENT_CALLBACK_URL');
-    if (ipn.pathname.replace(/\/+$/, '') !== '/api/pesapal-ipn' || ipn.search ||
-        callback.pathname.replace(/\/+$/, '') !== '/event-payment-success.html' || callback.search ||
-        ipn.origin !== callback.origin) {
-        throw new Error('Event callback and shared IPN must use the same deployment: /event-payment-success.html and /api/pesapal-ipn.');
+    const ipn = applyPesapalPreviewProtectionBypass(
+        configuredOrDeploymentUrl(process.env.PESAPAL_IPN_URL, '/api/pesapal-ipn', 'PESAPAL_IPN_URL')
+    );
+    const callback = applyPesapalPreviewProtectionBypass(
+        configuredOrDeploymentUrl(process.env.PESAPAL_EVENT_CALLBACK_URL, '/event-payment-success.html', 'PESAPAL_EVENT_CALLBACK_URL')
+    );
+    if (ipn.pathname.replace(/\/+$/, '') !== '/api/pesapal-ipn' ||
+        callback.pathname.replace(/\/+$/, '') !== '/event-payment-success.html' ||
+        !hasOnlyPesapalPreviewProtectionParams(ipn) ||
+        !hasOnlyPesapalPreviewProtectionParams(callback) ||
+        ipn.origin !== callback.origin ||
+        ipn.search !== callback.search) {
+        throw new Error('Event callback and shared IPN must use the same deployment and approved Preview protection parameters.');
     }
     return { ipnUrl: ipn.toString(), callbackUrl: callback.toString() };
 }
