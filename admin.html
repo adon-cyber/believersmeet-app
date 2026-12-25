@@ -2935,6 +2935,8 @@ try {
 
             if (!profiles || profiles.length === 0) {
                 container.innerHTML = '<p class="text-slate-500 py-4">No user profiles found in this church.</p>';
+                const count = document.getElementById('admin-members-result-count');
+                if (count) count.textContent = '0 members';
                 return;
             }
 
