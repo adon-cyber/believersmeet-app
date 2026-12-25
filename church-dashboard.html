@@ -806,7 +806,7 @@
             }
 
             container.innerHTML = programmes && programmes.length > 0 ? `
-                <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm">
+                <div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left text-sm">
                     <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Programme</th><th class="py-2 pr-3">Date</th><th class="py-2 pr-3">Schedule</th><th class="py-2 pr-3">Location</th><th class="py-2 text-right">Action</th></tr></thead>
                     <tbody>${programmes.map(p => {
                         const dayStr = p.day_of_week || '';
