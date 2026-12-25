@@ -175,7 +175,7 @@ export default async function handler(req, res) {
             description: ('BelieversMeet Church Subscription - ' + String(claim.invoice_number || '')).slice(0, 100),
             callback_url: callbackUrl,
             cancellation_url: cancellationUrl,
-            redirect_mode: 'PARENT_WINDOW',
+            redirect_mode: 'TOP_WINDOW',
             notification_id: notificationId,
             account_number: String(claim.invoice_number || claim.merchant_reference).slice(0, 50),
             billing_address: {
