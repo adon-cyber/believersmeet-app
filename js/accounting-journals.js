@@ -207,6 +207,11 @@
                     </div>
                     <span id="jm-count" class="text-xs text-slate-500">Loading…</span>
                 </div>
+
+                <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
+                    <div><label for="jm-search" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search journals</label><input id="jm-search" type="search" maxlength="120" placeholder="Journal number, date or description" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></div>
+                    <div><label for="jm-status-filter" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Status</label><select id="jm-status-filter" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="reversed">Reversed</option><option value="voided">Voided</option></select></div>
+                </div>
                 <div class="overflow-x-auto rounded-xl border border-slate-800">
                     <table class="bm-table w-full min-w-[980px] text-sm">
                         <thead><tr><th>Journal</th><th>Date</th><th>Description</th><th>Status</th><th class="text-right">Debits</th><th class="text-right">Credits</th><th>Actions</th></tr></thead>
@@ -382,21 +387,27 @@
     function renderJournals() {
         const target = $('jm-rows');
         if (!target) return;
-        $('jm-count').textContent = `${state.journals.length} journal${state.journals.length === 1 ? '' : 's'}`;
+        const query = ($('jm-search')?.value || '').trim().toLowerCase();
+        const status = $('jm-status-filter')?.value || 'all';
+        const visibleJournals = state.journals.filter(journal => {
+            const searchable = [journal.journal_number,journal.journal_date,journal.description,journal.status].join(' ').toLowerCase();
+            return (!query || searchable.includes(query)) && (status === 'all' || String(journal.status || '').toLowerCase() === status);
+        });
+        $('jm-count').textContent = visibleJournals.length + ' of ' + state.journals.length + ' journals on this page';
         if (!state.journals.length) {
             target.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No journals are visible for this church yet.</td></tr>';
             return;
         }
-        target.innerHTML = state.journals.map((journal) => `
-            <tr data-journal-row="${escapeHtml(journal.id)}">
-                <td class="whitespace-nowrap font-semibold text-white">${escapeHtml(journal.journal_number || '—')}</td>
-                <td class="whitespace-nowrap text-slate-300">${escapeHtml(formatDate(journal.journal_date))}</td>
-                <td class="max-w-[260px] truncate text-slate-300" title="${escapeHtml(journal.description)}">${escapeHtml(journal.description || '—')}</td>
-                <td>${statusMarkup(journal.status)}${journal.approval_required ? '<p class="mt-1 text-[10px] text-amber-300">Approval required</p>' : ''}</td>
-                <td class="whitespace-nowrap text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(journal.total_debits, journal.functional_currency))}</td>
-                <td class="whitespace-nowrap text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(journal.total_credits, journal.functional_currency))}</td>
-                <td class="min-w-[230px]">${actionsFor(journal)}</td>
-            </tr>`).join('');
+        target.innerHTML = visibleJournals.map((journal) =>
+            '<tr data-journal-row="' + escapeHtml(journal.id) + '">' +
+                '<td class="whitespace-nowrap font-semibold text-white">' + escapeHtml(journal.journal_number || '—') + '</td>' +
+                '<td class="whitespace-nowrap text-slate-300">' + escapeHtml(formatDate(journal.journal_date)) + '</td>' +
+                '<td class="max-w-[260px] truncate text-slate-300" title="' + escapeHtml(journal.description) + '">' + escapeHtml(journal.description || '—') + '</td>' +
+                '<td>' + statusMarkup(journal.status) + (journal.approval_required ? '<p class="mt-1 text-[10px] text-amber-300">Approval required</p>' : '') + '</td>' +
+                '<td class="whitespace-nowrap text-right tabular-nums text-slate-300">' + escapeHtml(formatMoney(journal.total_debits, journal.functional_currency)) + '</td>' +
+                '<td class="whitespace-nowrap text-right tabular-nums text-slate-300">' + escapeHtml(formatMoney(journal.total_credits, journal.functional_currency)) + '</td>' +
+                '<td class="min-w-[230px]">' + actionsFor(journal) + '</td></tr>'
+        ).join('') || '<tr><td colspan="7" class="py-8 text-center text-slate-400">No journals match these filters.</td></tr>';
     }
 
     function showForm(show) {
@@ -783,9 +794,11 @@
 
         state.root.addEventListener('input', (event) => {
             if (event.target.matches('[data-field="debit_amount"], [data-field="credit_amount"]')) updateBalancePreview();
+            if (event.target.id === 'jm-search') renderJournals();
         });
 
         state.root.addEventListener('change', (event) => {
+            if (event.target.id === 'jm-status-filter') renderJournals();
             if (event.target.id === 'jm-date') {
                 choosePeriodForDate(event.target.value);
                 state.root.querySelectorAll('.jm-line').forEach((row) => {
