@@ -5,6 +5,7 @@ on:
     branches:
       - 'work/p2-pastoral-care-family-safeguarding-*'
       - 'preview/full-feature-acceptance-*'
+      - 'preview/how-it-works-pastoral-care-*'
   workflow_dispatch:
 
 permissions:
