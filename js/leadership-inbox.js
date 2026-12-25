@@ -11,7 +11,9 @@
     const pageSize = 50;
     const state = {
         client: null, filter: 'open', offset: 0, loading: false,
-        counts: { total_count: 0, open_count: 0, archived_count: 0 }
+        counts: { total_count: 0, open_count: 0, archived_count: 0 },
+        currentRows: [],
+        currentTotal: 0
     };
     const $ = id => document.getElementById(id);
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -130,12 +132,14 @@
         $('inbox-section-title').textContent = title;
         $('inbox-page-caption').textContent = total + ' ' +
             (state.filter === 'open' ? 'open items' : state.filter === 'archived' ? 'archived records' : 'assigned records') +
-            ' · Records remain available for reference';
+            ' · Search filters the current 50-record page';
         $('inbox-count').textContent = total + ' record' + (total === 1 ? '' : 's');
         updateFilterControls();
         renderPagination(total);
+        state.currentRows = Array.isArray(rows) ? rows : [];
+        state.currentTotal = total;
 
-        if (!rows.length) {
+        if (!state.currentRows.length) {
             const heading = state.filter === 'archived' ? 'No archived records yet'
                 : state.filter === 'all' ? 'No assigned records yet' : 'No open assignments';
             const message = state.filter === 'archived'
@@ -143,58 +147,64 @@
                 : state.filter === 'all'
                     ? 'No requests have been assigned to your account yet.'
                     : 'There are no open requests assigned to you.';
-            container.innerHTML = '<div class="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">' +
-                '<span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><i class="fas ' +
+            container.innerHTML = '<div class="p-10 text-center"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><i class="fas ' +
                 (state.filter === 'archived' ? 'fa-box-archive' : 'fa-inbox') + ' text-xl"></i></span>' +
                 '<h3 class="mt-4 font-bold text-slate-900">' + heading + '</h3>' +
                 '<p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">' + message + '</p></div>';
+            const count = $('leadership-inbox-search-count');
+            if (count) count.textContent = '0 records on this page';
             return;
         }
 
-        container.innerHTML = rows.map(row => {
-            const isArchived = archived(row);
-            const isPrivate = row.is_private === true;
-            const typeLabel = labels[row.request_type] || 'Church Request';
-            const submitted = dateLabel(row.created_at);
-            const contact = row.contact_detail
-                ? '<p class="mt-2 text-xs text-slate-500"><i class="fas fa-address-card mr-1"></i>' +
-                    escapeHtml(row.contact_detail) + '</p>' : '';
-            const requestStatus = String(row.request_status || 'pending');
-            const statusText = isArchived ? requestStatus.replace(/_/g, ' ')
-                : String(row.assignment_status || 'assigned').replace(/_/g, ' ');
-            const statusClass = isArchived
-                ? 'border-slate-200 bg-slate-100 text-slate-700'
-                : 'border-blue-100 bg-blue-50 text-blue-800';
-            let actions = '';
-            if (!isArchived && row.request_type === 'counseling' && requestStatus.toLowerCase() === 'pending') {
-                actions = '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
-                    '" data-counseling-decision="Approved" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800">Approve appointment</button>' +
-                    '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
-                    '" data-counseling-decision="Declined" class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50">Decline appointment</button>';
-            } else if (!isArchived) {
-                const nextStatus = row.assignment_status === 'contacted' ? 'closed' : 'contacted';
-                const label = nextStatus === 'closed' ? 'Close & archive' : 'Mark contacted';
-                actions = '<button type="button" data-assignment-id="' + escapeHtml(row.assignment_id) +
-                    '" data-next-status="' + nextStatus +
-                    '" class="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-800">' + label + '</button>';
-            } else {
-                actions = '<span class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500"><i class="fas fa-box-archive"></i> Archived record · retained for reference</span>';
-            }
-            return '<article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">' +
-                '<div class="flex flex-wrap items-start justify-between gap-3"><div>' +
-                '<div class="flex flex-wrap items-center gap-2">' +
-                '<span class="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-700">' + escapeHtml(typeLabel) + '</span>' +
-                (isPrivate ? '<span class="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-700">Private</span>' : '') +
-                (isArchived ? '<span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Archived</span>' : '') +
-                '</div><h3 class="mt-3 text-base font-bold text-slate-900">' + escapeHtml(row.requester_name || 'Church visitor') + '</h3>' +
-                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + ' · Submitted ' + escapeHtml(submitted) + '</p>' +
-                '<p class="mt-1 text-[11px] text-slate-500">Assigned ' + escapeHtml(dateLabel(row.assigned_at)) +
-                ' · Last activity ' + escapeHtml(dateLabel(row.last_activity_at)) + '</p></div>' +
-                '<span class="rounded-full border px-3 py-1 text-xs font-semibold capitalize ' + statusClass + '">' + escapeHtml(statusText) + '</span></div>' +
-                '<p class="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">' +
-                escapeHtml(row.request_summary || 'No additional message supplied.') + '</p>' + contact + renderHistory(row) +
-                '<div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">' + actions + '</div></article>';
-        }).join('');
+        const query = ($('leadership-inbox-search')?.value || '').trim().toLowerCase();
+        const visibleRows = state.currentRows.filter(row => {
+            const searchText = [row.requester_name, row.church_name, labels[row.request_type], row.request_summary, row.contact_detail,
+                row.request_status, row.assignment_status].join(' ').toLowerCase();
+            return !query || searchText.includes(query);
+        });
+        const countLabel = $('leadership-inbox-search-count');
+        if (countLabel) countLabel.textContent = visibleRows.length + ' of ' + state.currentRows.length + ' records on this page';
+
+        container.innerHTML = '<table class="w-full min-w-[980px] text-left text-sm"><thead><tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><th class="p-4">Requester</th><th class="p-4">Request type</th><th class="p-4">Submitted / activity</th><th class="p-4">Status</th><th class="p-4">Request details</th><th class="p-4 text-right">Action</th></tr></thead><tbody>' +
+            visibleRows.map(row => {
+                const isArchived = archived(row);
+                const isPrivate = row.is_private === true;
+                const typeLabel = labels[row.request_type] || 'Church Request';
+                const submitted = dateLabel(row.created_at);
+                const contact = row.contact_detail
+                    ? '<p class="mt-2 text-xs text-slate-500"><i class="fas fa-address-card mr-1"></i>' + escapeHtml(row.contact_detail) + '</p>' : '';
+                const requestStatus = String(row.request_status || 'pending');
+                const statusText = isArchived ? requestStatus.replace(/_/g, ' ')
+                    : String(row.assignment_status || 'assigned').replace(/_/g, ' ');
+                const statusClass = isArchived ? 'border-slate-200 bg-slate-100 text-slate-700' : 'border-blue-100 bg-blue-50 text-blue-800';
+                let actions = '';
+                if (!isArchived && row.request_type === 'counseling' && requestStatus.toLowerCase() === 'pending') {
+                    actions = '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
+                        '" data-counseling-decision="Approved" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Approve</button>' +
+                        '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
+                        '" data-counseling-decision="Declined" class="mt-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Decline</button>';
+                } else if (!isArchived) {
+                    const nextStatus = row.assignment_status === 'contacted' ? 'closed' : 'contacted';
+                    const actionLabelText = nextStatus === 'closed' ? 'Close & archive' : 'Mark contacted';
+                    actions = '<button type="button" data-assignment-id="' + escapeHtml(row.assignment_id) +
+                        '" data-next-status="' + nextStatus +
+                        '" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">' + actionLabelText + '</button>';
+                } else {
+                    actions = '<span class="text-xs text-slate-500">Archived · retained</span>';
+                }
+                const searchText = [row.requester_name, row.church_name, typeLabel, row.request_summary, row.contact_detail].join(' ').toLowerCase();
+                const details = '<details class="max-w-md"><summary class="cursor-pointer text-xs font-bold text-blue-700">View request & activity</summary>' +
+                    '<p class="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">' + escapeHtml(row.request_summary || 'No additional message supplied.') + '</p>' +
+                    contact + renderHistory(row) + '</details>';
+                return '<tr data-leadership-row data-search="' + escapeHtml(searchText) + '" class="border-b border-slate-100 last:border-0 align-top hover:bg-blue-50/30">' +
+                    '<td class="p-4"><strong class="block text-slate-900">' + escapeHtml(row.requester_name || 'Church visitor') + '</strong><span class="mt-1 block text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + '</span>' +
+                    (isPrivate ? '<span class="mt-2 inline-flex rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">Private</span>' : '') + '</td>' +
+                    '<td class="p-4 text-xs font-semibold text-slate-700">' + escapeHtml(typeLabel) + '</td>' +
+                    '<td class="p-4 whitespace-nowrap text-xs text-slate-500"><span class="block">' + escapeHtml(submitted) + '</span><span class="mt-1 block">Assigned ' + escapeHtml(dateLabel(row.assigned_at)) + '</span><span class="mt-1 block">Activity ' + escapeHtml(dateLabel(row.last_activity_at)) + '</span></td>' +
+                    '<td class="p-4"><span class="rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ' + statusClass + '">' + escapeHtml(statusText) + '</span></td>' +
+                    '<td class="p-4">' + details + '</td><td class="p-4 text-right">' + actions + '</td></tr>';
+            }).join('') + '</tbody></table>' +
+            (visibleRows.length ? '' : '<div class="p-8 text-center text-sm text-slate-500">No records on this page match your search.</div>');
 
         container.querySelectorAll('[data-assignment-id]').forEach(button => {
             button.addEventListener('click', () => updateAssignment(button));
@@ -308,6 +318,7 @@
             .catch(error => notice(error.message || 'Next page could not be loaded.', 'error')));
         $('refresh-inbox').addEventListener('click', () => loadInbox(state.filter, state.offset)
             .catch(error => notice(error.message || 'Inbox refresh failed.', 'error')));
+        $('leadership-inbox-search').addEventListener('input', () => renderAssignments(state.currentRows, state.currentTotal));
         loadInbox().catch(error => {
             $('leadership-inbox-list').innerHTML = '';
             notice(error.message || 'Leadership Inbox could not be loaded.', 'error');
