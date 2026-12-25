@@ -139,14 +139,13 @@
                 
                 let { data: slots, error: rosterError } = await window.sbClient
                     .from('church_volunteer_roster')
-                    .select('id, title, description, event_date, church_id, max_capacity, is_active, is_archived, archived_at');
+                    .select('id, title, description, event_date, church_id, max_capacity, is_active');
 
                 if (rosterError) throw rosterError;
 
                 const todayInKampala = getKampalaDateKey();
                 slots = (slots || []).filter(slot =>
                     slot.is_active === true
-                    && slot.is_archived !== true
                     && (!slot.event_date || slot.event_date >= todayInKampala)
                 );
 
