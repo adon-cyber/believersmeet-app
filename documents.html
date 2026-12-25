@@ -60,8 +60,15 @@
             </div>
         </div>
 
-        <!-- Documents Cards Container -->
-        <div id="documents-grid-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Searchable member resource-library listing -->
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <div><label for="documents-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search resources</label>
+                    <input id="documents-search" type="search" maxlength="120" placeholder="Search title or description" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                <p id="documents-result-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading resources...</p>
+            </div>
+        </section>
+        <div id="documents-grid-container" class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70">
             <div class="col-span-full text-center py-16 text-slate-400">
                 <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-500 border-t-transparent mb-4"></div>
                 <p class="text-sm font-medium">Loading resource library documents...</p>
@@ -133,6 +140,23 @@
             loadDocuments();
         }
 
+        function applyDocumentSearch() {
+            const query = (document.getElementById('documents-search')?.value || '').trim().toLowerCase();
+            const rows = Array.from(document.querySelectorAll('#documents-grid-container [data-resource-row]'));
+            let visible = 0;
+            rows.forEach(row => {
+                const show = !query || (row.dataset.search || '').includes(query);
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+            const count = document.getElementById('documents-result-count');
+            if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' resource' : ' resources');
+            const empty = document.getElementById('documents-search-empty');
+            if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+        }
+
+        document.getElementById('documents-search')?.addEventListener('input', applyDocumentSearch);
+
         async function loadDocuments() {
             const container = document.getElementById('documents-grid-container');
             if (!container) return;
@@ -145,16 +169,13 @@
                 if (error) throw error;
 
                 if (!docs || docs.length === 0) {
-                    container.innerHTML = `
-                        <div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-3xl p-12 text-center space-y-3 shadow-xl">
-                            <div class="text-4xl">📄</div>
-                            <h3 class="text-lg font-bold text-slate-200">No Documents Available</h3>
-                            <p class="text-slate-400 text-sm max-w-md mx-auto">There are no important documents published in the resource library yet. Check back later!</p>
-                        </div>`;
+                    container.innerHTML = '<div class="p-12 text-center"><div class="text-4xl">📄</div><h3 class="mt-3 text-lg font-bold text-slate-200">No Documents Available</h3><p class="mt-2 text-sm text-slate-400">There are no important documents published in the resource library yet. Check back later!</p></div>';
+                    const count = document.getElementById('documents-result-count');
+                    if (count) count.textContent = '0 resources';
                     return;
                 }
 
-                const rows = await Promise.all(docs.map(async (doc) => {
+                const rows = await Promise.all(docs.map(async doc => {
                     let signedUrl = '';
                     if (doc.file_path) {
                         const { data, error: signedUrlError } = await window.sbClient.storage
@@ -169,34 +190,24 @@
                     return { doc, signedUrl };
                 }));
 
-                container.innerHTML = rows.map(({ doc, signedUrl }) => {
-                    const dateFormatted = doc.created_at
-                        ? new Date(doc.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-                        : 'N/A';
-                    const fileAction = signedUrl
-                        ? `<a href="${escapeHTML(signedUrl)}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition-all"><i class="fas fa-download"></i> Download / View File</a>`
-                        : '<span class="w-full text-center text-xs text-amber-400">File unavailable</span>';
-                    return `
-                        <div class="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between hover:border-blue-500/50 transition-all group">
-                            <div class="space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                                        <i class="fas fa-file-alt"></i> Document
-                                    </span>
-                                    <span class="text-xs text-slate-400 font-medium">${escapeHTML(dateFormatted)}</span>
-                                </div>
-                                <h3 class="text-lg font-bold text-slate-100 group-hover:text-blue-400 transition-colors">${escapeHTML(doc.title)}</h3>
-                                <p class="text-sm text-slate-400 line-clamp-3">${escapeHTML(doc.description || 'No description provided.')}</p>
-                            </div>
-                            <div class="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">${fileAction}</div>
-                        </div>`;
-                }).join('');
+                container.innerHTML = '<table class="w-full min-w-[680px] text-left text-sm"><thead><tr class="border-b border-slate-700 bg-slate-800/80 text-xs uppercase tracking-wider text-slate-400"><th class="p-4">Resource</th><th class="p-4">Published</th><th class="p-4 text-right">File</th></tr></thead><tbody>' +
+                    rows.map(({ doc, signedUrl }) => {
+                        const dateFormatted = doc.created_at
+                            ? new Date(doc.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                            : 'N/A';
+                        const fileAction = signedUrl
+                            ? '<a href="' + escapeHTML(signedUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white"><i class="fas fa-download"></i> View / Download</a>'
+                            : '<span class="text-xs text-amber-400">File unavailable</span>';
+                        const search = [doc.title, doc.description].join(' ').toLowerCase();
+                        return '<tr data-resource-row data-search="' + escapeHTML(search) + '" class="border-b border-slate-800 last:border-0 hover:bg-slate-800/40">' +
+                            '<td class="p-4"><strong class="block text-slate-100">' + escapeHTML(doc.title || 'Untitled document') + '</strong><span class="mt-1 block max-w-3xl text-xs text-slate-400">' + escapeHTML(doc.description || 'No description provided.') + '</span></td>' +
+                            '<td class="p-4 whitespace-nowrap text-xs text-slate-400">' + escapeHTML(dateFormatted) + '</td>' +
+                            '<td class="p-4 text-right whitespace-nowrap">' + fileAction + '</td></tr>';
+                    }).join('') + '</tbody></table><div id="documents-search-empty" class="hidden p-8 text-center text-sm text-slate-400">No resources match your search.</div>';
+                applyDocumentSearch();
             } catch (err) {
                 console.error('Error loading resource library documents:', err);
-                container.innerHTML = `
-                    <div class="col-span-full bg-red-950/20 border border-red-500/30 rounded-3xl p-8 text-center text-red-400 text-sm">
-                        Failed to load resource library: ${escapeHTML(err.message)}
-                    </div>`;
+                container.innerHTML = '<div class="p-8 text-center text-sm text-red-400">Failed to load resource library: ' + escapeHTML(err.message) + '</div>';
             }
         }
         initPage();
