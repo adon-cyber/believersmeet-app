@@ -102,7 +102,7 @@ test('event page uses correct HTML escaping before rendering user-supplied coupo
   assert.match(html, /"'": '&#39;'/);
 });
 
-test('event coupon printing targets a selected official Free, Paid member or guest pass', () => {
+test('event admission pass printing targets the selected verified Free, Paid member or guest pass', () => {
   const html = read('events.html');
   assert.match(html, /function printEventCoupon\(index\)/);
   assert.ok(html.includes('couponCard-'));
@@ -118,3 +118,33 @@ test('event coupon printing targets a selected official Free, Paid member or gue
   assert.match(html, /Print \/ Save Verified Pass/);
 });
 
+test('shared admission pass builder uses church branding and a real admission reference barcode', () => {
+  const html = read('events.html');
+  const start = html.indexOf('function buildVerifiedAdmissionPassMarkup(options = {})');
+  const end = html.indexOf('function printEventCoupon(index)', start);
+  assert.ok(start >= 0 && end > start);
+  const builder = html.slice(start, end);
+  assert.match(builder, /safeCouponLogoUrl\(evt\.church_logo_url/);
+  assert.match(builder, /churchMark/);
+  assert.match(builder, /OFFICIAL CHURCH EVENT/);
+  assert.match(builder, /VERIFIED ENTRY PASS/);
+  assert.match(builder, /UNIQUE ADMISSION REFERENCE/);
+  assert.match(builder, /data-event-ticket-barcode/);
+  assert.match(builder, /verified !== true/);
+  assert.doesNotMatch(builder, /images\/BELIEVERS\.LOGO\.png/);
+  assert.doesNotMatch(builder, /<strong>BelieversMeet<\/strong>/);
+});
+
+test('all inline JavaScript blocks on the Events page parse successfully', () => {
+  const vm = require('node:vm');
+  const html = read('events.html');
+  const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length > 0, 'expected inline scripts to validate');
+  scripts.forEach((match, index) => {
+    if (!match[1].trim()) return;
+    assert.doesNotThrow(
+      () => new vm.Script(match[1], { filename: `events-inline-${index + 1}.js` }),
+      `inline script ${index + 1} must parse`
+    );
+  });
+});
