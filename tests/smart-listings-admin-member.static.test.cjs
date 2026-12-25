@@ -41,7 +41,7 @@ test('church group management listing is a searchable table with the existing ed
 test('group request approval remains scoped to existing group-admin and church-management RPC permissions', () => {
     const html = read('groups.html');
     assert.match(html, /rpc\('get_pending_group_requests'/);
-    assert.match(html, /rpc\('review_group_membership_request'/);
+    assert.match(html, /rpc\('review_group_membership'/);
     assert.match(html, /canManageChurchGroups/);
     assert.match(html, /isGroupAdmin/);
     assert.match(html, /reviewGroupRequest/);
