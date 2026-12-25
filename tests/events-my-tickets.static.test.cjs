@@ -47,17 +47,23 @@ test('Paid ticket lookup is restricted to the signed-in buyer and reads real iss
   assert.doesNotMatch(loader, /\.from\('transactions'\)/);
 });
 
-test('only completed, issued and non-revoked orders display a Paid ticket reference', () => {
+test('only completed, issued and non-revoked member orders generate a printable BM-TKT admission pass', () => {
   const html = read('events.html');
-  assert.match(html, /paymentStatus === 'COMPLETED'/);
-  assert.match(html, /ticketStatus === 'ISSUED'/);
-  assert.match(html, /Boolean\(order\.ticket_issued_at\)/);
-  assert.match(html, /!order\.ticket_revoked_at/);
-  assert.match(html, /BM-TICKET-/);
-  assert.match(html, /Paid ticket reference/);
-  assert.match(html, /Present this reference to the event check-in team/);
-  assert.match(html, /Barcode scanning is not provided in this view/);
-  assert.doesNotMatch(html, /CPN-PASS|\|\|\| \| \|\|\|\|/);
+  const start = html.indexOf('async function loadUserPaidTickets()');
+  const end = html.indexOf('async function searchCoupon()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = html.slice(start, end);
+  assert.match(loader, /paymentStatus === 'COMPLETED'/);
+  assert.match(loader, /ticketStatus === 'ISSUED'/);
+  assert.match(loader, /Boolean\(order\.ticket_issued_at\)/);
+  assert.match(loader, /!order\.ticket_revoked_at/);
+  assert.match(loader, /\.from\('event_registrations'\)/);
+  assert.match(loader, /event_ticket_order_id/);
+  assert.match(loader, /registration\?\.id/);
+  assert.match(loader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
+  assert.match(loader, /buildVerifiedAdmissionPassMarkup/);
+  assert.match(loader, /renderEventAdmissionBarcodes\(container\)/);
+  assert.doesNotMatch(loader, /data-event-ticket-barcode=.*paymentReference/);
 });
 
 test('pending Paid orders offer only a status check for the same existing Pesapal transaction', () => {
@@ -66,8 +72,8 @@ test('pending Paid orders offer only a status check for the same existing Pesapa
   const end = html.indexOf('async function searchCoupon()', start);
   assert.ok(start >= 0 && end > start);
   const loader = html.slice(start, end);
-  assert.match(loader, /isPending && referenceIsValid/);
-  assert.match(loader, /OrderMerchantReference: reference/);
+  assert.match(loader, /isPending && paymentReferenceIsValid/);
+  assert.match(loader, /OrderMerchantReference: paymentReference/);
   assert.match(loader, /OrderTrackingId: trackingId/);
   assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
   assert.match(loader, /event-payment-success\.html\?/);
