@@ -142,6 +142,7 @@
         byId('attendance-schedule-form')?.addEventListener('submit', createSchedule);
         byId('attendance-refresh-button')?.addEventListener('click', refreshAttendance);
         byId('attendance-sessions-list')?.addEventListener('click', handleSessionListClick);
+        byId('attendance-session-search')?.addEventListener('input', renderSessions);
         byId('attendance-roster-body')?.addEventListener('click', handleRosterClick);
         byId('attendance-visitor-form')?.addEventListener('submit', saveVisitorCount);
         byId('attendance-open-button')?.addEventListener('click', () => setSelectedSessionStatus('open'));
@@ -292,7 +293,6 @@
         if (selectedSession) await loadSessionRoster(selectedSession.session_id);
     }
 
-        byId('attendance-session-search')?.addEventListener('input', renderSessions);
     async function loadSessions() {
         if (!currentChurchId) return;
         const container = byId('attendance-sessions-list');
