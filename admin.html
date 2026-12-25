@@ -646,6 +646,24 @@ document.addEventListener('keydown', function (event) {
         </h3>
     </div>
     <div class="card-body">
+        <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end">
+            <div>
+                <label for="admin-members-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Search members</label>
+                <input id="admin-members-search" type="search" maxlength="120" autocomplete="off" placeholder="Name, email or member ID" class="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+            </div>
+            <div>
+                <label for="admin-members-role-filter" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Role</label>
+                <select id="admin-members-role-filter" class="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100">
+                    <option value="all">All roles</option>
+                    <option value="member">Member</option>
+                    <option value="finance">Finance</option>
+                    <option value="pastor">Pastor</option>
+                    <option value="deacon">Deacon</option>
+                    <option value="church_admin">Church Admin</option>
+                </select>
+            </div>
+            <p id="admin-members-result-count" class="text-xs text-slate-400 sm:pb-3" role="status" aria-live="polite">Loading members...</p>
+        </div>
         <div id="admin-list" class="divide-y divide-slate-700/50">
             <p class="text-slate-400 py-4 text-sm">Loading members...</p>
         </div>
@@ -2843,6 +2861,48 @@ try {
             `).join('') : '<p class="text-slate-500 py-3">Your leadership inbox is currently empty.</p>';
         }
 
+
+        function applyAdminMemberListFilters() {
+            const search = (document.getElementById('admin-members-search')?.value || '').trim().toLowerCase();
+            const role = document.getElementById('admin-members-role-filter')?.value || 'all';
+            const container = document.getElementById('admin-list');
+            const rows = Array.from(container?.querySelectorAll('[data-admin-member-row]') || []);
+            let visible = 0;
+            rows.forEach(row => {
+                const matchesSearch = !search || (row.dataset.search || '').includes(search);
+                const matchesRole = role === 'all' || row.dataset.role === role;
+                const show = matchesSearch && matchesRole;
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+            const count = document.getElementById('admin-members-result-count');
+            if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' member' : ' members');
+            const tbody = container?.querySelector('tbody');
+            if (tbody) {
+                let empty = tbody.querySelector('[data-admin-members-empty]');
+                if (!empty) {
+                    empty = document.createElement('tr');
+                    empty.dataset.adminMembersEmpty = 'true';
+                    empty.innerHTML = '<td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No members match these filters.</td>';
+                    tbody.appendChild(empty);
+                }
+                empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+            }
+        }
+
+        function bindAdminMemberListFilters() {
+            const search = document.getElementById('admin-members-search');
+            const role = document.getElementById('admin-members-role-filter');
+            if (search && !search.dataset.bound) {
+                search.addEventListener('input', applyAdminMemberListFilters);
+                search.dataset.bound = 'true';
+            }
+            if (role && !role.dataset.bound) {
+                role.addEventListener('change', applyAdminMemberListFilters);
+                role.dataset.bound = 'true';
+            }
+        }
+
         // --- USER MANAGEMENT HANDLERS ---
         async function loadAllMembers(churchId, platformAdmin) {
             const container = document.getElementById('admin-list');
@@ -2910,7 +2970,7 @@ try {
                                     ? [...new Set([p.role, ...allowedRoles])]
                                     : [];
                                 return `
-                                    <tr>
+                                    <tr data-admin-member-row data-search="${escapeHTML([p.full_name, p.email, p.id, p.role].join(' ').toLowerCase())}" data-role="${escapeHTML(p.role || 'member')}">
                                         <td class="px-4 py-3 fw-semibold text-dark">
                                             ${escapeHTML(p.full_name || 'Unnamed Member')}
                                         </td>
@@ -2940,6 +3000,8 @@ try {
                     </table>
                 </div>
             `;
+            bindAdminMemberListFilters();
+            applyAdminMemberListFilters();
         }
 
         async function updateUserRole(userId) {
