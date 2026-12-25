@@ -967,6 +967,13 @@ document.addEventListener('keydown', function (event) {
                         <div class="space-y-4">
                             <input type="text" id="prog-title" placeholder="Programme Title" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                             
+                            <!-- Specific programme date (optional for recurring schedules) -->
+                            <div class="mb-3">
+                              <label for="prog-date" class="block text-sm font-medium text-slate-300 mb-1">Specific Programme Date (optional)</label>
+                              <input type="date" id="prog-date" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                              <p class="mt-1 text-xs text-slate-400">Choose the next specific date, or leave blank for a recurring weekly/monthly schedule.</p>
+                            </div>
+
                             <!-- Location -->
                             <div class="mb-3">
                               <label class="block text-sm font-medium text-slate-300 mb-1">Location / Venue</label>
@@ -2416,6 +2423,13 @@ const church = churchDetails?.[0] || null;
             return `${hours}:${minutes} ${ampm}`;
         }
 
+        function toProgrammeDateTimestamp(dateValue) {
+            if (!dateValue) return null;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return null;
+            const selectedDate = new Date(dateValue + 'T12:00:00');
+            return Number.isFinite(selectedDate.getTime()) ? selectedDate.toISOString() : null;
+        }
+
         async function addProgramme() {
             if (!activeDashboardChurchId) {
                 alert("Please select a church first.");
@@ -2425,6 +2439,7 @@ const church = churchDetails?.[0] || null;
 
             const payload = {
                 title: document.getElementById('prog-title')?.value || document.getElementById('p-title')?.value || 'Church Service',
+                programme_date: toProgrammeDateTimestamp(document.getElementById('prog-date')?.value || ''),
                 description: document.getElementById('p-desc')?.value || '',
                 location: document.getElementById('prog-location')?.value || '',
                 day_of_week: document.getElementById('prog-day')?.value || 'Every Sunday',
@@ -2459,6 +2474,7 @@ const church = churchDetails?.[0] || null;
                 if (document.getElementById('prog-title')) document.getElementById('prog-title').value = '';
                 if (document.getElementById('p-title')) document.getElementById('p-title').value = '';
                 if (document.getElementById('prog-location')) document.getElementById('prog-location').value = '';
+                if (document.getElementById('prog-date')) document.getElementById('prog-date').value = '';
                 if (document.getElementById('p-desc')) document.getElementById('p-desc').value = '';
                 loadChurchProgrammes(activeDashboardChurchId || window.adminChurchId);
             }
@@ -2482,11 +2498,16 @@ const church = churchDetails?.[0] || null;
                 const dayStr = p.day_of_week || '';
                 const timeStr = p.start_time && p.end_time ? `${p.start_time} - ${p.end_time}` : (p.start_time || p.time || '');
                 const scheduleDisplay = p.schedule_text || [dayStr, timeStr].filter(Boolean).join(', ');
+                const programmeDate = p.programme_date ? new Date(p.programme_date) : null;
+                const dateDisplay = programmeDate && Number.isFinite(programmeDate.getTime())
+                    ? programmeDate.toLocaleDateString()
+                    : '';
+                const programmeDetails = [dateDisplay, scheduleDisplay].filter(Boolean).join(' · ');
 
                 return `
                     <div class="py-3 flex items-center justify-between">
                         <div>
-                            <h4 class="text-sm font-semibold text-slate-100">${escapeHTML(p.title)} ${scheduleDisplay ? `<span class="text-xs font-normal text-slate-400 ml-2">(${escapeHTML(scheduleDisplay)})</span>` : ''}</h4>
+                            <h4 class="text-sm font-semibold text-slate-100">${escapeHTML(p.title)} ${programmeDetails ? `<span class="text-xs font-normal text-slate-400 ml-2">(${escapeHTML(programmeDetails)})</span>` : ''}</h4>
                             ${p.description ? `<p class="text-xs text-slate-300 mt-0.5">${escapeHTML(p.description)}</p>` : ''}
                         </div>
                         <button onclick="deleteChurchProgramme('${p.id}')" class="text-xs bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 px-3 py-1 rounded-lg font-medium ml-4 transition">Delete</button>
