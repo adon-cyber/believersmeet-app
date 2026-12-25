@@ -334,7 +334,7 @@
         (() => {
             'use strict';
 
-            const state = { user: null, transactions: [], receivingChurchesById: Object.create(null), receivingChurchLogosById: Object.create(null), busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
+            const state = { user: null, transactions: [], filteredTransactions: [], receivingChurchesById: Object.create(null), receivingChurchLogosById: Object.create(null), busyTransactionIds: new Set(), activeRange: { from: '', to: '' } };
             const byId = (id) => document.getElementById(id);
 
             function escapeHtml(value) {
@@ -413,6 +413,7 @@
             }
 
             function renderHistory(rows) {
+                state.filteredTransactions = rows;
                 const list = byId('history-list');
                 const empty = byId('history-empty');
                 list.replaceChildren();
@@ -796,6 +797,8 @@
                 if (event.key === 'Escape') closeGivingReceipt();
             });
 
+            byId('history-search').addEventListener('input', () => renderHistory(state.filteredTransactions));
+            byId('history-status-filter').addEventListener('change', () => renderHistory(state.filteredTransactions));
             byId('refresh-history').addEventListener('click', loadHistory);
             byId('retry-history').addEventListener('click', loadHistory);
             byId('apply-history-range').addEventListener('click', applyHistoryRange);
