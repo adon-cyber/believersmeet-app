@@ -120,3 +120,22 @@ test('church dashboard member and programme lists are searchable tables', () => 
     assert.match(html, /data-programme-list-row/);
     assert.match(html, /get_church_members_for_admin/);
 });
+
+
+test('Admin finance register has donor search and payment-status filtering without changing receipt actions', () => {
+    const html = read('admin.html');
+    assert.match(html, /id="finance-transactions-search"/);
+    assert.match(html, /id="finance-transactions-status"/);
+    assert.match(html, /data-finance-row/);
+    assert.match(html, /populateAndShowReceipt\(window\._recentTransactions/);
+    assert.match(html, /applyFinanceTransactionFilters/);
+});
+
+test('Admin volunteer serving register has search and open/filled filters while retaining slot actions', () => {
+    const html = read('admin.html');
+    assert.match(html, /id="admin-volunteer-slots-search"/);
+    assert.match(html, /id="admin-volunteer-slots-status"/);
+    assert.match(html, /data-volunteer-slot-row/);
+    assert.match(html, /deleteRosterSlot\('\$\{slot\.id\}'\)/);
+    assert.match(html, /viewSlotMembers\('\$\{slot\.id\}'/);
+});
