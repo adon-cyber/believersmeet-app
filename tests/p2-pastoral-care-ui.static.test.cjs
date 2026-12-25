@@ -94,6 +94,9 @@ test('shared sidebar reveals Pastoral Care only after role-specific RPC authoriz
     assert.match(workspaceNav, /role === 'church_admin'[\s\S]*get_pastoral_care_admin_policy/);
     assert.match(workspaceNav, /role === 'pastor'[\s\S]*get_my_pastoral_care_inbox/);
     assert.match(workspaceNav, /role === 'member'[\s\S]*get_pastoral_care_intake_policy/);
+    assert.match(workspaceNav, /get_my_pastoral_care_requests/);
+    assert.match(workspaceNav, /hasOwnRequests/);
+    assert.match(workspaceNav, /intakeEnabled \|\| hasOwnRequests/);
     assert.match(workspaceNav, /policy\?\.is_enabled === true/);
     assert.match(workspaceNav, /canManagePastoralCare = !error/);
     assert.match(workspaceNav, /canAccessPastoralCare = !error/);
@@ -114,4 +117,18 @@ test('member-facing copy clearly excludes emergencies, clinical data, child and 
     assert.match(memberHtml, /not for emergencies, clinical care, children or safeguarding reports/i);
     assert.match(memberHtml, /medical or clinical information, a safeguarding disclosure, a child-related matter/i);
     assert.match(adminHtml, /clinical or medical information, child matters, safeguarding disclosures, emergencies/i);
+});
+
+test('members retain access to their own request history when new Pastoral Care intake is disabled', () => {
+    const memberStart = workspaceNav.indexOf("} else if (role === 'member') {");
+    const memberEnd = workspaceNav.indexOf("\n                            }", memberStart);
+    assert.ok(memberStart >= 0 && memberEnd > memberStart);
+    const memberGate = workspaceNav.slice(memberStart, memberEnd);
+    assert.match(memberGate, /get_pastoral_care_intake_policy/);
+    assert.match(memberGate, /get_my_pastoral_care_requests/);
+    assert.match(memberGate, /policy\?\.is_enabled === true/);
+    assert.match(memberGate, /requestsResult\.data\.length > 0/);
+    assert.match(memberGate, /canAccessPastoralCare = intakeEnabled \|\| hasOwnRequests/);
+    assert.match(memberJs, /if \(!policy\?\.is_enabled\)[\s\S]*formCard\.classList\.add\('hidden'\)/);
+    assert.match(memberJs, /renderMemberRequests\(requestResult\.data \|\| \[\]\)/);
 });
