@@ -35,6 +35,17 @@ test('Production URLs are never decorated with Preview bypass parameters', async
     assert.equal(result.search, '');
 });
 
+test('Production rejects manually configured Preview protection query parameters', async () => {
+    const { applyPesapalPreviewProtectionBypass } = await import('../lib/pesapal-preview-url.js');
+    assert.throws(
+        () => applyPesapalPreviewProtectionBypass(
+            'https://believersmeet.app/giving.html?x-vercel-protection-bypass=' + 'F'.repeat(32),
+            { VERCEL_ENV: 'production' }
+        ),
+        /not permitted outside Preview/
+    );
+});
+
 test('Preview bypass rejects malformed secrets and non-Vercel hosts', async () => {
     const { applyPesapalPreviewProtectionBypass } = await import('../lib/pesapal-preview-url.js');
     assert.throws(
