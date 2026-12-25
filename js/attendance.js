@@ -292,6 +292,7 @@
         if (selectedSession) await loadSessionRoster(selectedSession.session_id);
     }
 
+        byId('attendance-session-search')?.addEventListener('input', renderSessions);
     async function loadSessions() {
         if (!currentChurchId) return;
         const container = byId('attendance-sessions-list');
@@ -325,46 +326,46 @@
     }
 
     function renderSessionCards(sessions) {
-        if (!sessions.length) {
-            return '<div class="bm-attendance-empty">No sessions in this section.</div>';
-        }
-
-        return sessions.map(session => {
-            const active = selectedSession?.session_id === session.session_id;
-            const kind = session.session_type === 'small_group' ? (session.group_name || 'Small group') : 'Church service';
-            const statusAction = session.status === 'open'
-                ? '<button type="button" data-set-session-status="closed" data-session-id="' + escapeHTML(session.session_id) + '" class="bm-attendance-secondary text-[10px]">Close</button>'
-                : session.status === 'scheduled' || session.status === 'closed'
-                    ? '<button type="button" data-set-session-status="open" data-session-id="' + escapeHTML(session.session_id) + '" class="bm-attendance-secondary text-[10px]">Open</button>'
-                    : '';
-            return '<article class="grid gap-2 rounded-xl border border-slate-200 p-3 ' + (active ? 'bg-blue-50' : 'bg-white') + '">' +
-                '<button type="button" data-select-session="' + escapeHTML(session.session_id) + '" aria-pressed="' + (active ? 'true' : 'false') + '" class="bm-attendance-session">' +
-                    '<span class="min-w-0"><strong class="block text-sm font-extrabold text-slate-900">' + escapeHTML(session.title) + '</strong>' +
-                    '<span class="mt-1 block text-[11px] text-slate-500">' + escapeHTML(kind) + ' · ' + escapeHTML(formatDate(session.starts_at)) + '</span>' +
-                    '<span class="mt-1 block text-[10px] text-slate-400">' + escapeHTML(session.location || 'Location not set') + '</span></span>' +
-                    '<span class="shrink-0">' + statusPill(session.status) + '</span>' +
-                '</button>' +
-                '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                    '<span class="text-[10px] text-slate-500">' + Number(session.present_count || 0) + ' present · ' + Number(session.visitor_count || 0) + ' visitors</span>' +
-                    '<span class="flex gap-2">' + statusAction + '</span>' +
-                '</div></article>';
-        }).join('');
+        if (!sessions.length) return '<div class="bm-attendance-empty">No sessions in this section.</div>';
+        return '<div class="bm-attendance-session-table-wrap"><table class="bm-attendance-session-table">' +
+            '<thead><tr><th>Session</th><th>Type / location</th><th>Date</th><th>Attendance</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+            sessions.map(session => {
+                const active = selectedSession?.session_id === session.session_id;
+                const kind = session.session_type === 'small_group' ? (session.group_name || 'Small group') : 'Church service';
+                const statusAction = session.status === 'open'
+                    ? '<button type="button" data-set-session-status="closed" data-session-id="' + escapeHTML(session.session_id) + '" class="bm-attendance-secondary text-[10px]">Close</button>'
+                    : session.status === 'scheduled' || session.status === 'closed'
+                        ? '<button type="button" data-set-session-status="open" data-session-id="' + escapeHTML(session.session_id) + '" class="bm-attendance-secondary text-[10px]">Open</button>'
+                        : '';
+                return '<tr class="' + (active ? 'is-selected' : '') + '">' +
+                    '<td><button type="button" data-select-session="' + escapeHTML(session.session_id) + '" aria-pressed="' + (active ? 'true' : 'false') + '" class="text-left font-extrabold text-blue-900 hover:underline">' + escapeHTML(session.title) + '</button></td>' +
+                    '<td>' + escapeHTML(kind) + '<span class="mt-1 block text-[10px] text-slate-400">' + escapeHTML(session.location || 'Location not set') + '</span></td>' +
+                    '<td class="whitespace-nowrap">' + escapeHTML(formatDate(session.starts_at)) + '</td>' +
+                    '<td class="whitespace-nowrap">' + Number(session.present_count || 0) + ' present · ' + Number(session.visitor_count || 0) + ' visitors</td>' +
+                    '<td>' + statusPill(session.status) + '</td>' +
+                    '<td><span class="flex gap-2">' + statusAction + '</span></td></tr>';
+            }).join('') + '</tbody></table></div>';
     }
 
     function renderSessions() {
         const container = byId('attendance-sessions-list');
         captureSessionDropdownState();
+        const search = (byId('attendance-session-search')?.value || '').trim().toLowerCase();
+        const filteredSessions = currentSessions.filter(session =>
+            !search || [session.title, session.group_name, session.location, formatDate(session.starts_at)]
+                .join(' ').toLowerCase().includes(search)
+        );
+        const count = byId('attendance-session-result-count');
+        if (count) count.textContent = filteredSessions.length + (filteredSessions.length === 1 ? ' session' : ' sessions');
 
         const now = Date.now();
         const upcoming = [];
         const recent = [];
-        currentSessions.forEach(session => {
+        filteredSessions.forEach(session => {
             const startsAt = new Date(session.starts_at).getTime();
             if (Number.isFinite(startsAt) && startsAt >= now) upcoming.push(session);
             else recent.push(session);
         });
-
-        // Upcoming sessions are chronological; recent sessions are newest first.
         upcoming.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
         recent.sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime());
 
@@ -374,32 +375,20 @@
             const countLabel = count + (count === 1 ? ' session' : ' sessions');
             return '<details id="attendance-' + kind + '-sessions-dropdown" class="bm-attendance-session-dropdown"' + open + '>' +
                 '<summary aria-label="' + label + ', ' + countLabel + '">' +
-                    '<span class="flex min-w-0 items-center gap-3">' +
-                        '<span class="min-w-0"><span class="block">' + label + '</span>' +
-                        '<span class="mt-0.5 block text-[10px] font-medium text-slate-500">' + description + '</span></span>' +
-                        '<span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-800">' + count + '</span>' +
-                    '</span>' +
-                    '<i class="bm-attendance-session-chevron fas fa-chevron-down shrink-0" aria-hidden="true"></i>' +
-                '</summary>' +
-                '<div id="attendance-' + kind + '-sessions-list" class="bm-attendance-session-dropdown__items">' +
-                    renderSessionCards(sessions) +
-                '</div>' +
-            '</details>';
+                    '<span class="flex min-w-0 items-center gap-3"><span class="min-w-0"><span class="block">' + label + '</span>' +
+                    '<span class="mt-0.5 block text-[10px] font-medium text-slate-500">' + description + '</span></span>' +
+                    '<span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-800">' + count + '</span></span>' +
+                    '<i class="bm-attendance-session-chevron fas fa-chevron-down shrink-0" aria-hidden="true"></i></summary>' +
+                '<div id="attendance-' + kind + '-sessions-list" class="bm-attendance-session-dropdown__items">' + renderSessionCards(sessions) + '</div></details>';
         };
-
         container.innerHTML = '<div class="grid gap-3">' +
             dropdown('upcoming', 'Upcoming Sessions', upcoming, 'Next scheduled services and group meetings') +
             dropdown('recent', 'Recent Sessions', recent, 'Previous sessions and their recorded totals') +
             '</div>';
-
         const upcomingDetails = byId('attendance-upcoming-sessions-dropdown');
         const recentDetails = byId('attendance-recent-sessions-dropdown');
-        upcomingDetails?.addEventListener('toggle', () => {
-            sessionDropdownState.upcoming = upcomingDetails.open;
-        });
-        recentDetails?.addEventListener('toggle', () => {
-            sessionDropdownState.recent = recentDetails.open;
-        });
+        upcomingDetails?.addEventListener('toggle', () => { sessionDropdownState.upcoming = upcomingDetails.open; });
+        recentDetails?.addEventListener('toggle', () => { sessionDropdownState.recent = recentDetails.open; });
     }
 
     async function handleSessionListClick(event) {
