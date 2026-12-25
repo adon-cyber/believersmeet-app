@@ -118,7 +118,9 @@ test('expired and archived volunteer slots are hidden from member signup and blo
     assert.ok(sql.includes('roster.is_active IS TRUE'));
     assert.ok(sql.includes("AT TIME ZONE 'Africa/Kampala'"));
     assert.ok(page.includes('getKampalaDateKey'));
-    assert.ok(page.includes('slot.is_archived !== true'));
+    assert.ok(page.includes('slot.is_active === true'));
+    assert.doesNotMatch(page, /\\.select\\([^)]*\\bis_archived\\b/);
+    assert.doesNotMatch(page, /slot\\.is_archived|targetSlot\\.is_archived/);
     assert.ok(page.includes('slot.event_date >= todayInKampala'));
     assert.ok(page.includes('This volunteer slot has passed or been archived'));
     assert.ok(page.includes('targetSlot.is_active !== true'));
