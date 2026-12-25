@@ -320,7 +320,7 @@ test('Accounting chart of accounts, funds, source reviews and journals have sear
     assert.match(journals, /id="jm-search"/);
     assert.match(journals, /id="jm-status-filter"/);
     assert.match(journals, /actionsFor\(journal\)/);
-    assert.match(journals, /p_limit: 50/);
+    assert.match(journals, /\.limit\(50\)/);
 });
 
 test('reconciliation registers add filters without replacing statement/reconciliation approval actions', () => {
