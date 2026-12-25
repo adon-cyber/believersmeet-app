@@ -450,6 +450,55 @@
         ]).finally(() => window.clearTimeout(timeoutId));
     }
 
+
+    function applyGroupDirectoryFilters() {
+        const container = document.getElementById('groups-container');
+        const count = document.getElementById('group-directory-result-count');
+        if (!container) return;
+        const search = (document.getElementById('group-directory-search')?.value || '').trim().toLowerCase();
+        const status = document.getElementById('group-directory-membership-filter')?.value || 'all';
+        const cards = Array.from(container.querySelectorAll('[data-group-card]'));
+        let visible = 0;
+        cards.forEach(card => {
+            const matchesSearch = !search || (card.dataset.groupSearch || '').includes(search);
+            const matchesStatus = status === 'all' || card.dataset.memberState === status;
+            const show = matchesSearch && matchesStatus;
+            card.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        let empty = document.getElementById('group-directory-filter-empty');
+        if (!empty && cards.length) {
+            empty = document.createElement('div');
+            empty.id = 'group-directory-filter-empty';
+            empty.className = 'col-span-full hidden rounded-2xl border border-slate-200 bg-white p-7 text-center';
+            empty.innerHTML = '<h3 class="text-sm font-extrabold text-slate-900">No groups match these filters</h3><p class="mt-1 text-sm text-slate-600">Try another search term or membership filter.</p><button type="button" class="bm-btn-secondary mt-3" onclick="resetGroupDirectoryFilters()">Clear filters</button>';
+            container.appendChild(empty);
+        }
+        if (empty) empty.classList.toggle('hidden', visible > 0 || cards.length === 0);
+        if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' group' : ' groups');
+    }
+
+    function resetGroupDirectoryFilters() {
+        const search = document.getElementById('group-directory-search');
+        const status = document.getElementById('group-directory-membership-filter');
+        if (search) search.value = '';
+        if (status) status.value = 'all';
+        applyGroupDirectoryFilters();
+    }
+
+    function bindGroupDirectoryFilters() {
+        const search = document.getElementById('group-directory-search');
+        const status = document.getElementById('group-directory-membership-filter');
+        if (search && !search.dataset.bound) {
+            search.addEventListener('input', applyGroupDirectoryFilters);
+            search.dataset.bound = 'true';
+        }
+        if (status && !status.dataset.bound) {
+            status.addEventListener('change', applyGroupDirectoryFilters);
+            status.dataset.bound = 'true';
+        }
+    }
+
     function renderGroupsLoadError(message) {
         const container = document.getElementById('groups-container');
         if (!container) return;
@@ -505,6 +554,7 @@
             return;
         }
         currentUserProfile = profileResult.data;
+        bindGroupDirectoryFilters();
 
         if (currentUserProfile.role === 'admin' ||
             currentUserProfile.role === 'church_admin' ||
@@ -807,7 +857,7 @@ async function leaveGroup(groupId) {
                     : '';
 
                 return `
-                    <div class="bm-group-card flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+                    <div class="bm-group-card flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6" data-group-card="true" data-group-search="${escapeHtml([group.name, group.location, group.meeting_time, group.leader_name].join(' ')).toLowerCase()}" data-member-state="${isMember ? 'joined' : isPending ? 'pending' : (isGroupAdmin || isGroupLeader) ? 'leadership' : 'available'}">
                         <div class="space-y-4">
                             <div class="bm-group-card-heading">
                                 <span class="bm-group-card-icon" aria-hidden="true"><i class="fas fa-people-group"></i></span>
@@ -829,6 +879,7 @@ async function leaveGroup(groupId) {
                     </div>
                 `;
             }).join('');
+            applyGroupDirectoryFilters();
 
             // Secondary panels load after the group cards are already visible.
             groups.forEach(group => {
