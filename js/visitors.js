@@ -306,7 +306,7 @@
                 const searchText = [v.display_name, v.phone, v.email, v.capture_source, v.linked_profile_name, selectedWorker?.display_name].join(' ').toLowerCase();
                 const assignmentFilter = v.assigned_profile_id && v.assignment_status === 'active' ? 'assigned' : 'unassigned';
                 const linkFilter = v.linked_profile_id ? 'linked' : 'unlinked';
-                return '<tr data-visitor-row data-search="' + esc(searchText) + '" data-assignment="' + assignmentFilter + '" data-link="' + linkFilter + '"><td><strong class="block text-slate-900">' + esc(v.display_name) + '</strong>'
+                return '<tr data-visitor-row data-search="' + esc(searchText) + '" data-assignment="' + assignmentFilter + '" data-link="' + linkFilter + '"><td><strong class="block text-slate-900">' + esc(v.display_name) + '</strong>' +
                     '<span class="mt-1 block text-[10px] text-slate-500">' + esc(String(v.capture_source || '').replace(/_/g, ' ')) +
                     ' · ' + esc(dateText(v.created_at, false)) + '</span></td>' +
                     '<td>' + (phone || email ? phone + email : '<span class="text-slate-400">No contact</span>') + '</td>' +
