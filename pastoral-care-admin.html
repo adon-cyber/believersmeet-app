@@ -90,7 +90,11 @@
                     </div>
                 </div>
                 <div class="space-y-4 p-5 sm:p-7">
-                    <div id="pastoral-care-pastor-roster" class="grid gap-3 sm:grid-cols-2">
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                        <div><label for="pastoral-care-pastor-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Search eligible Pastors</label><input id="pastoral-care-pastor-search" type="search" maxlength="120" placeholder="Search Pastor name" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800"></div>
+                        <p id="pastoral-care-pastor-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading Pastors...</p>
+                    </div>
+                    <div id="pastoral-care-pastor-roster" class="overflow-x-auto rounded-xl border border-slate-200">
                         <p class="text-sm text-slate-500">Loading eligible Pastors…</p>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
