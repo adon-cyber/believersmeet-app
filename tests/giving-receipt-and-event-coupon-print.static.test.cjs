@@ -71,11 +71,12 @@ test('Giving History receipts resolve the church linked to the donation transact
     assert.ok(!openFunction.includes('admin-church-name'));
 });
 
-test('event coupon print action targets a single selected coupon and cleans up after printing', () => {
+test('event admission pass print action targets one selected official pass and cleans up', () => {
     const events = read('events.html');
-
     assert.ok(events.includes('function printEventCoupon(index)'));
-    assert.ok(events.includes('document.getElementById(`couponCard-'));
+    assert.ok(events.includes("couponCard"));
+    assert.ok(events.includes("paidTicketCard"));
+    assert.ok(events.includes("guestTicketCard"));
     assert.ok(events.includes("classList.add('bm-print-target')"));
     assert.ok(events.includes("classList.add('bm-print-coupon')"));
     assert.ok(events.includes("addEventListener('afterprint'"));
@@ -85,40 +86,38 @@ test('event coupon print action targets a single selected coupon and cleans up a
     assert.ok(events.includes('@page { size: A4 portrait; margin: 12mm; }'));
 });
 
-test('printed coupon uses BelieversMeet branding and only real event and admission details', () => {
+test('Free coupons, paid member tickets and approved guest tickets share the same verified barcode pass renderer', () => {
     const events = read('events.html');
-    const start = events.indexOf('async function renderCouponCards(regList)');
-    const end = events.indexOf('function escapeHtml(value)', start);
-    assert.ok(start >= 0 && end > start);
-    const renderer = events.slice(start, end);
+    const couponStart = events.indexOf('async function renderCouponCards(regList)');
+    const couponEnd = events.indexOf('function escapeHtml(value)', couponStart);
+    const renderer = events.slice(couponStart, couponEnd);
+    assert.ok(couponStart >= 0 && couponEnd > couponStart);
+    assert.ok(renderer.includes('buildVerifiedAdmissionPassMarkup'));
+    assert.ok(renderer.includes("reference: couponCode"));
+    assert.ok(renderer.includes('admissionType: \'Free admission coupon\''));
 
-    for (const field of [
-        'safeCouponLogoUrl(evt.church_logo_url)',
-        'churchMark',
-        'OFFICIAL CHURCH EVENT',
-        'const hasFreeCoupon = isFree && couponCode.length > 0',
-        'OFFICIAL ENTRY PASS',
-        'REGISTRATION ONLY',
-        'UNIQUE ADMISSION COUPON',
-        'couponCode',
-        'attendeeName',
-        'attendeeEmail',
-        'eventDate',
-        'venue',
-        'This document is not valid for event entry',
-        'Present this exact code to the event check-in team'
-    ]) {
-        assert.ok(renderer.includes(field), 'coupon renderer must include ' + field);
-    }
+    const builderStart = events.indexOf('function buildVerifiedAdmissionPassMarkup(options = {})');
+    const builderEnd = events.indexOf('function printEventCoupon(index)', builderStart);
+    const builder = events.slice(builderStart, builderEnd);
+    assert.ok(builder.includes('safeCouponLogoUrl(evt.church_logo_url'));
+    assert.ok(builder.includes('churchMark'));
+    assert.ok(builder.includes('VERIFIED ENTRY PASS'));
+    assert.ok(builder.includes('UNIQUE ADMISSION REFERENCE'));
+    assert.ok(builder.includes('data-event-ticket-barcode'));
 
-    assert.ok(!renderer.includes('images/BELIEVERS.LOGO.png'));
-    assert.ok(!renderer.includes('<strong>BelieversMeet</strong>'));
-    assert.ok(renderer.includes('Attendee name not recorded'));
-    assert.ok(renderer.includes('Attendee email not recorded'));
-    assert.ok(renderer.includes('Venue to be confirmed'));
-    assert.ok(!renderer.includes('CPN-SINGING-001'));
-    assert.ok(!renderer.includes('Kasango Adonia'));
-    assert.ok(!renderer.includes('Jinja Main Hall'));
-    assert.ok(!renderer.includes('<canvas'));
-    assert.ok(!renderer.includes('<svg'));
+    const paidStart = events.indexOf('async function loadUserPaidTickets()');
+    const paidEnd = events.indexOf('async function searchCoupon()', paidStart);
+    const paidLoader = events.slice(paidStart, paidEnd);
+    assert.ok(paidLoader.includes("reference: admissionReference"));
+    assert.ok(paidLoader.includes("'BM-TKT-' + String(registration.id).toUpperCase()"));
+    assert.ok(paidLoader.includes('ticketStatus === \'ISSUED\''));
+    assert.ok(paidLoader.includes('ticket_issued_at'));
+    assert.ok(paidLoader.includes('!order.ticket_revoked_at'));
+
+    assert.ok(events.includes("admissionType: 'Approved guest paid ticket'"));
+    assert.ok(events.includes("order?.ticket_status === 'ISSUED'"));
+    assert.ok(events.includes('BM-GUEST-TKT-'));
+    assert.ok(events.includes("format: 'CODE128'"));
+    assert.ok(events.includes("lineColor: '#111827'"));
+    assert.ok(events.includes("background: '#ffffff'"));
 });
