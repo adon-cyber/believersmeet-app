@@ -2158,14 +2158,60 @@ async function handleEventCheckinLookup(e) {
             p_search: query
         });
         if (guestError) throw guestError;
-        const guestMatches = (Array.isArray(guestData) ? guestData : [])
-            .filter(guest => guest.payment_status === 'COMPLETED' && guest.ticket_reference)
-            .map(guest => ({
+        const rawGuestMatches = (Array.isArray(guestData) ? guestData : [])
+            .filter(guest => guest.payment_status === 'COMPLETED' && guest.ticket_reference);
+        const guestOrderIds = [...new Set(rawGuestMatches.map(guest => guest.order_id).filter(Boolean))];
+        const guestOrdersResult = guestOrderIds.length
+            ? await window.sbClient.from('event_ticket_orders')
+                .select('id,event_id,payment_status,ticket_status,ticket_issued_at,ticket_revoked_at,amount,currency_code')
+                .in('id', guestOrderIds)
+            : { data: [], error: null };
+        if (guestOrdersResult.error) {
+            console.warn('[events] guest admission pass status lookup unavailable:', guestOrdersResult.error);
+        }
+        const guestOrdersById = new Map((guestOrdersResult.data || []).map(order => [order.id, order]));
+        const guestEventResult = await window.sbClient
+            .from('events')
+            .select('id,title,event_date,location,coupon_color,church_id')
+            .eq('id', eventId)
+            .maybeSingle();
+        if (guestEventResult.error) {
+            console.warn('[events] guest pass event details unavailable:', guestEventResult.error);
+        }
+        const guestEventRows = guestEventResult.data
+            ? await enrichCouponChurchBranding([{ events: guestEventResult.data }])
+            : [];
+        const guestEvent = guestEventRows[0]?.events || guestEventResult.data || {};
+        const guestMatches = rawGuestMatches.map(guest => {
+            const order = guestOrdersById.get(guest.order_id);
+            const isIssued = order?.payment_status === 'COMPLETED'
+                && order?.ticket_status === 'ISSUED'
+                && Boolean(order?.ticket_issued_at)
+                && !order?.ticket_revoked_at;
+            const passId = 'guestTicketCard-' + String(guest.order_id || '').replace(/[^A-Za-z0-9_-]/g, '');
+            const amount = order
+                ? formatEventCurrency(Number(order.amount), order.currency_code || 'UGX')
+                : 'Payment amount unavailable';
+            const passHtml = isIssued
+                ? buildVerifiedAdmissionPassMarkup({
+                    cardId: passId,
+                    event: guestEvent,
+                    attendeeName: guest.attendee_name || 'Guest attendee',
+                    attendeeEmail: guest.attendee_email || '',
+                    reference: guest.ticket_reference,
+                    admissionType: 'Approved guest paid ticket',
+                    amountDisplay: amount,
+                    verified: true
+                })
+                : '';
+            return {
                 attendeeName: guest.attendee_name || 'Guest attendee',
                 attendeeEmail: guest.attendee_email || '',
                 ticketReference: guest.ticket_reference,
-                admissionLabel: 'Guest paid ticket'
-            }));
+                admissionLabel: isIssued ? 'Verified guest paid ticket' : 'Guest payment recorded — ticket not issued',
+                passHtml
+            };
+        });
         matches.push(...guestMatches);
 
         if (!matches.length) {
@@ -2179,23 +2225,27 @@ async function handleEventCheckinLookup(e) {
         if (lookupResults) {
             lookupResults.className = 'rounded-xl border border-blue-100 bg-white p-3 text-sm text-gray-800 space-y-2';
             lookupResults.innerHTML = matches.slice(0, 10).map((registration, index) => `
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 p-3">
-                    <div class="min-w-0">
-                        <p class="font-bold text-gray-900">${escapeHtml(registration.attendeeName)}</p>
-                        <p class="text-xs text-gray-500 break-all">${escapeHtml(registration.attendeeEmail || 'No attendee email recorded')}</p>
-                        <p class="mt-1 text-xs font-semibold text-blue-800">${escapeHtml(registration.admissionLabel)}</p>
-                        <p class="mt-1 font-mono text-xs sm:text-sm font-bold text-gray-900 break-all">${escapeHtml(registration.ticketReference)}</p>
+                <div class="rounded-lg border border-gray-200 p-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-900">${escapeHtml(registration.attendeeName)}</p>
+                            <p class="text-xs text-gray-500 break-all">${escapeHtml(registration.attendeeEmail || 'No attendee email recorded')}</p>
+                            <p class="mt-1 text-xs font-semibold text-blue-800">${escapeHtml(registration.admissionLabel)}</p>
+                            <p class="mt-1 font-mono text-xs sm:text-sm font-bold text-gray-900 break-all">${escapeHtml(registration.ticketReference)}</p>
+                        </div>
+                        <button type="button" data-use-event-checkin-reference
+                            data-reference="${escapeHtml(registration.ticketReference)}"
+                            data-attendee-name="${escapeHtml(registration.attendeeName)}"
+                            class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg">
+                            Use This ID
+                        </button>
                     </div>
-                    <button type="button" data-use-event-checkin-reference
-                        data-reference="${escapeHtml(registration.ticketReference)}"
-                        data-attendee-name="${escapeHtml(registration.attendeeName)}"
-                        class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg">
-                        Use This ID
-                    </button>
+                    ${registration.passHtml ? '<div class="mt-3">' + registration.passHtml + '</div>' : ''}
                 </div>
             `).join('') + (matches.length > 10
                 ? '<p class="text-xs text-gray-500">Showing the first 10 matches. Refine your search to narrow the list.</p>'
                 : '');
+            renderEventAdmissionBarcodes(lookupResults);
 
             lookupResults.querySelectorAll('[data-use-event-checkin-reference]').forEach(button => {
                 button.addEventListener('click', () => {
