@@ -2389,7 +2389,9 @@ async function handleAdminRegister(event) {
         });
 
         const count = document.getElementById('events-result-count');
-        if (count) count.textContent = eventsToRender.length.toLocaleString() +
+        const archiveWidget = document.getElementById('widget-archive');
+        const archiveIsVisible = archiveWidget && !archiveWidget.classList.contains('hidden');
+        if (count && !archiveIsVisible) count.textContent = eventsToRender.length.toLocaleString() +
             (eventsToRender.length === 1 ? ' event' : ' events');
 
         if (eventsToRender.length === 0) {
@@ -2482,6 +2484,11 @@ async function handleAdminRegister(event) {
             return [evt.title, evt.description, evt.category, evt.location, evt.event_date]
                 .join(' ').toLowerCase().includes(query);
         });
+        const resultCount = document.getElementById('events-result-count');
+        const archiveWidget = document.getElementById('widget-archive');
+        const archiveIsVisible = archiveWidget && !archiveWidget.classList.contains('hidden');
+        if (resultCount && archiveIsVisible) resultCount.textContent = filteredPast.length.toLocaleString() +
+            (filteredPast.length === 1 ? ' archived event' : ' archived events');
 
         if (filteredPast.length === 0) {
             container.innerHTML = '<div class="p-8 text-center text-slate-400">' +
@@ -4735,6 +4742,9 @@ async function renderCouponCards(regList) {
                 }
             }
         });
+
+        if (selected === 'archive') renderArchiveEvents(window.pastEvents || []);
+        else if (selected === 'upcoming' || selected === 'all') renderFilteredEvents();
     };
 
     // Backward compatibility alias
