@@ -37,7 +37,7 @@
         container.replaceChildren();
 
         if (!activeDevices.length) {
-            if (disableButton) disableButton.hidden = true;
+            if (disableButton) disableButton.hidden = !savedPushEnabled;
             return;
         }
         if (disableButton) disableButton.hidden = false;
@@ -174,7 +174,7 @@
     }
 
     async function revokeAllDevices() {
-        if (busy || !activeDevices.length) return;
+        if (busy || (!activeDevices.length && !savedPushEnabled)) return;
         if (!window.confirm('Turn off browser push on all registered devices?')) return;
         busy = true;
         const button = byId('notification-push-disable');
