@@ -1061,10 +1061,21 @@
         </button>
     </div>
 
-    <!-- Events Grid Section -->
+    <!-- Searchable member event directory -->
+    <section class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm mb-6">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div>
+                <label for="events-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">Search events</label>
+                <input id="events-search" type="search" maxlength="120" oninput="renderFilteredEvents(); renderArchiveEvents(window.pastEvents || [])" placeholder="Event, description, category or location" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800">
+            </div>
+            <p id="events-result-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading events...</p>
+        </div>
+    </section>
+
+    <!-- Upcoming events register -->
     <div id="widget-upcoming" class="space-y-6">
-        <div id="events-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-500">Loading events...</div>
+        <div id="events-container" class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <div class="p-8 text-center text-gray-500">Loading events...</div>
         </div>
     </div>
 
@@ -1081,8 +1092,8 @@
                 <span class="text-xs bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg font-medium">Sorted: Most Recent First</span>
             </div>
         </div>
-        <div id="events-archive-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-500">Loading past events archive...</div>
+        <div id="events-archive-container" class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-sm">
+            <div class="p-8 text-center text-slate-400">Loading past events archive...</div>
         </div>
     </div>
 
@@ -1797,7 +1808,7 @@ async function loadEvents() {
             window.pastEvents = [];
 
             const empty = `
-                <div class="col-span-full bg-white p-8 rounded-xl border text-center">
+                <div class="p-8 text-center">
                     <p class="text-gray-500">No community events found.</p>
                 </div>`;
 
@@ -1900,7 +1911,7 @@ async function loadEvents() {
         console.error('Event loading failed:', error);
 
         const message = `
-            <div class="col-span-full bg-white p-8 rounded-xl border text-center text-red-500">
+            <div class="p-8 text-center text-red-500">
                 Error loading events: ${escapeHtml(error.message)}
             </div>`;
 
@@ -2367,85 +2378,84 @@ async function handleAdminRegister(event) {
         const container = document.getElementById('events-container');
         if (!container) return;
 
+        const query = (document.getElementById('events-search')?.value || '').trim().toLowerCase();
         const eventsToRender = (Array.isArray(allEvents) ? allEvents : []).filter(evt => {
-            if (currentCategory === 'All') return true;
-            return (evt.category || 'Fellowship') === currentCategory;
+            if (currentCategory !== 'All' && (evt.category || 'Fellowship') !== currentCategory) return false;
+            if (!query) return true;
+            return [evt.title, evt.description, evt.category, evt.location, evt.event_date]
+                .join(' ').toLowerCase().includes(query);
         });
 
+        const count = document.getElementById('events-result-count');
+        if (count) count.textContent = eventsToRender.length.toLocaleString() +
+            (eventsToRender.length === 1 ? ' event' : ' events');
+
         if (eventsToRender.length === 0) {
-            const message = currentCategory === 'All'
-                ? 'No upcoming events at the moment.'
-                : `No upcoming ${escapeHtml(currentCategory)} events at the moment.`;
-            container.innerHTML = `
-                <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center">
-                    <p class="text-gray-500">${message}</p>
-                </div>`;
+            const message = query || currentCategory !== 'All'
+                ? 'No events match your search or selected category.'
+                : 'No upcoming events at the moment.';
+            container.innerHTML = '<div class="p-8 text-center text-gray-500">' + message + '</div>';
             return;
         }
 
-        container.innerHTML = eventsToRender.map(evt => {
+        const rows = eventsToRender.map(evt => {
             const imageUrl = getEventImageUrl(evt);
             const eventDate = evt.event_date ? new Date(evt.event_date) : null;
             const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
                 ? eventDate.toLocaleString()
                 : 'Date to be announced';
-            const attendeeCount = Array.isArray(evt.event_registrations)
-                ? evt.event_registrations.length
-                : 0;
+            const attendeeCount = Array.isArray(evt.event_registrations) ? evt.event_registrations.length : 0;
             const registered = Boolean(evt.is_user_registered);
             const pricingType = evt.pricing_type || 'legacy_unpriced';
-            // Keep the contact flag local to this event-card render. A paid event
-            // needs a receiving church before its Finance contact route is valid.
             const canContactChurchFinance = pricingType === 'paid' && Boolean(evt.id && evt.church_id);
             const pricingLabel = getEventPricingLabel(evt);
-            const capacityLabel = evt.capacity == null
-                ? ''
-                : (evt.is_capacity_full
-                    ? 'Sold out · ' + Number(evt.capacity).toLocaleString() + ' places'
-                    : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' places remaining · limit ' + Number(evt.capacity).toLocaleString());
+            const capacityLabel = evt.capacity == null ? 'Not limited' : (evt.is_capacity_full
+                ? 'Sold out · ' + Number(evt.capacity).toLocaleString() + ' places'
+                : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' remaining');
             const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
             const eventIdForHandler = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             let registrationButton;
+
             if (registered && pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="optout-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-red-600 text-white hover:bg-red-700">Opt Out</button>`;
+                registrationButton = '<button id="rsvp-btn-' + safeId + '" type="button" onclick="toggleRsvp(\'' + eventIdForHandler + '\')" class="px-3 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">Opt Out</button>';
             } else if (registered) {
-                registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
+                registrationButton = '<span class="inline-flex rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Registration recorded</span>';
             } else if (evt.is_capacity_full) {
-                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed">Sold Out</button>';
+                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">Sold Out</button>';
             } else if (pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" type="button" onclick="openFreeEventRegistration('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
+                registrationButton = '<button id="rsvp-btn-' + safeId + '" type="button" onclick="openFreeEventRegistration(\'' + eventIdForHandler + '\')" class="px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700">Register</button>';
             } else if (pricingType === 'paid') {
                 registrationButton = EVENT_TICKET_CHECKOUT_UI_ENABLED
-                    ? `<button type="button" onclick="openEventTicketCheckout('${eventIdForHandler}')" class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>`
-                    : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout not enabled</button>';
+                    ? '<button type="button" onclick="openEventTicketCheckout(\'' + eventIdForHandler + '\')" class="px-3 py-2 rounded-lg text-xs font-bold bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>'
+                    : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Checkout unavailable</button>';
             } else {
-                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
+                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-lg text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
             }
 
-            return `
-                <article class="event-card bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col" data-event-id="${escapeHtml(evt.id)}">
-                    <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(evt.title || 'Church event')}" class="w-full h-48 object-cover" loading="lazy">
-                    <div class="p-5 flex flex-col flex-1 gap-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full">${escapeHtml(evt.category || 'Fellowship')}</span>
-                            ${registered ? '<span class="text-xs font-semibold text-emerald-700">Registered</span>' : ''}
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
-                        <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
-                        <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
-                        ${capacityLabel ? `<p class="text-xs font-semibold ${evt.is_capacity_full ? 'text-rose-700' : 'text-slate-500'}">${escapeHtml(capacityLabel)}</p>` : ''}
-                        ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
-                        ${evt.description ? `<p class="text-sm text-gray-600 whitespace-pre-line">${escapeHtml(evt.description)}</p>` : ''}
-                        <div class="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
-                            <span id="attendee-count-${safeId}" class="text-xs text-gray-500">👥 ${attendeeCount} ${attendeeCount === 1 ? 'Attendee' : 'Attendees'}</span>
-                            <div class="flex flex-wrap items-center justify-end gap-2">
-                                ${pricingType === 'paid' && canContactChurchFinance ? `<a href="${escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment'))}" class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>` : ''}
-                                ${registrationButton}
-                            </div>
-                        </div>
-                    </div>
-                </article>`;
+            const financeLink = pricingType === 'paid' && canContactChurchFinance
+                ? '<a href="' + escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment')) + '" class="inline-flex items-center px-3 py-2 rounded-lg text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>'
+                : '';
+            const location = evt.location || 'Not specified';
+            const searchText = [evt.title, evt.description, evt.category, evt.location, dateLabel].join(' ').toLowerCase();
+
+            return '<tr data-event-row data-event-id="' + escapeHtml(evt.id) + '" data-search="' + escapeHtml(searchText) + '" class="border-b border-gray-100 last:border-0 hover:bg-blue-50/40">' +
+                '<td class="px-3 py-3"><div class="flex min-w-[250px] items-center gap-3">' +
+                    '<img src="' + escapeHtml(imageUrl) + '" alt="" class="h-14 w-16 shrink-0 rounded-lg object-cover" loading="lazy">' +
+                    '<div><strong class="block text-sm text-gray-900">' + escapeHtml(evt.title || 'Untitled event') + '</strong>' +
+                    (evt.description ? '<span class="mt-1 block max-w-sm text-xs text-gray-500 line-clamp-2">' + escapeHtml(evt.description) + '</span>' : '') +
+                    '</div></div></td>' +
+                '<td class="px-3 py-3 whitespace-nowrap text-sm text-gray-700">' + escapeHtml(dateLabel) + '</td>' +
+                '<td class="px-3 py-3"><span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">' + escapeHtml(evt.category || 'Fellowship') + '</span><span class="mt-1 block max-w-[180px] text-xs text-gray-500">' + escapeHtml(location) + '</span></td>' +
+                '<td class="px-3 py-3 whitespace-nowrap"><strong class="block text-sm ' + (pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700') + '">' + escapeHtml(pricingLabel) + '</strong><span class="mt-1 block text-xs ' + (evt.is_capacity_full ? 'font-semibold text-rose-700' : 'text-gray-500') + '">' + escapeHtml(capacityLabel) + '</span></td>' +
+                '<td class="px-3 py-3 whitespace-nowrap text-xs text-gray-600"><span id="attendee-count-' + safeId + '">👥 ' + attendeeCount + (attendeeCount === 1 ? ' attendee' : ' attendees') + '</span>' +
+                (registered ? '<span class="mt-1 block font-semibold text-emerald-700">Registered</span>' : '') + '</td>' +
+                '<td class="px-3 py-3"><div class="flex min-w-[170px] flex-wrap justify-end gap-2">' + financeLink + registrationButton + '</div></td>' +
+            '</tr>';
         }).join('');
+
+        container.innerHTML = '<table class="w-full min-w-[1080px] text-left text-sm"><thead><tr class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wider text-gray-500">' +
+            '<th class="px-3 py-3">Event</th><th class="px-3 py-3">Date &amp; time</th><th class="px-3 py-3">Category / venue</th><th class="px-3 py-3">Ticket / capacity</th><th class="px-3 py-3">Attendance</th><th class="px-3 py-3 text-right">Action</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
     function filterCategory(category, btn) {
@@ -2464,39 +2474,42 @@ async function handleAdminRegister(event) {
         const container = document.getElementById('events-archive-container');
         if (!container) return;
 
-        if (!pastList || pastList.length === 0) {
-            container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 p-8 rounded-2xl text-center text-slate-400 text-sm">No past events in the archive.</div>`;
+        const query = (document.getElementById('events-search')?.value || '').trim().toLowerCase();
+        const filteredPast = (Array.isArray(pastList) ? pastList : []).filter(evt => {
+            if (!query) return true;
+            return [evt.title, evt.description, evt.category, evt.location, evt.event_date]
+                .join(' ').toLowerCase().includes(query);
+        });
+
+        if (filteredPast.length === 0) {
+            container.innerHTML = '<div class="p-8 text-center text-slate-400">' +
+                (query ? 'No archived events match your search.' : 'No past events in the archive.') +
+                '</div>';
             return;
         }
 
-        container.innerHTML = pastList.map(evt => {
+        const rows = filteredPast.map(evt => {
             const imageUrl = getEventImageUrl(evt);
-            const eventDate = new Date(evt.event_date);
-            const pricingLabel = getEventPricingLabel(evt);
-
-            return `
-                <div class="event-card bg-slate-900 border border-slate-800 rounded-lg overflow-hidden shadow-sm flex flex-col opacity-9rukt" data-event-id="${evt.id}">
-                    <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(evt.title)}" class="w-full h-48 object-cover rounded-t-lg grayscale-[30%]">
-                    <div class="p-4 flex flex-col flex-1 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold px-2.5 py-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full">Archived</span>
-                            <span class="text-xs text-slate-400">${escapeHtml(evt.category || 'Fellowship')}</span>
-                        </div>
-                        <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
-                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
-                        <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
-                        ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
-                        
-                        <!-- ARCHIVED REGISTRATION RESTRICTION NOTICE -->
-                        <div class="mt-auto pt-3 border-t border-slate-800">
-                            <div class="w-full bg-red-950/40 border border-red-800/40 text-red-300 text-center py-2 px-3 rounded-lg text-xs font-medium">
-                                🚫 This event has ended. Registration is closed.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
+            const eventDate = evt.event_date ? new Date(evt.event_date) : null;
+            const dateLabel = eventDate && Number.isFinite(eventDate.getTime())
+                ? eventDate.toLocaleString()
+                : 'Date unavailable';
+            return '<tr data-archived-event-row data-event-id="' + escapeHtml(evt.id) + '" class="border-b border-slate-800 last:border-0">' +
+                '<td class="px-3 py-3"><div class="flex min-w-[250px] items-center gap-3"><img src="' + escapeHtml(imageUrl) + '" alt="" class="h-12 w-14 shrink-0 rounded-lg object-cover grayscale" loading="lazy">' +
+                '<div><strong class="block text-sm text-white">' + escapeHtml(evt.title || 'Untitled event') + '</strong>' +
+                (evt.description ? '<span class="mt-1 block max-w-sm text-xs text-slate-400 line-clamp-2">' + escapeHtml(evt.description) + '</span>' : '') +
+                '</div></div></td>' +
+                '<td class="px-3 py-3 whitespace-nowrap text-sm text-slate-300">' + escapeHtml(dateLabel) + '</td>' +
+                '<td class="px-3 py-3"><span class="inline-flex rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">Archived</span><span class="mt-1 block text-xs text-slate-400">' + escapeHtml(evt.category || 'Fellowship') + '</span></td>' +
+                '<td class="px-3 py-3 whitespace-nowrap text-sm text-slate-200">' + escapeHtml(getEventPricingLabel(evt)) + '</td>' +
+                '<td class="px-3 py-3 text-xs text-slate-400">' + escapeHtml(evt.location || 'Not specified') + '</td>' +
+                '<td class="px-3 py-3"><span class="inline-flex rounded-lg border border-rose-800/50 bg-rose-950/40 px-3 py-2 text-xs font-medium text-rose-300">Registration closed</span></td>' +
+                '</tr>';
         }).join('');
+
+        container.innerHTML = '<table class="w-full min-w-[940px] text-left text-sm"><thead><tr class="border-b border-slate-800 bg-slate-950 text-xs uppercase tracking-wider text-slate-400">' +
+            '<th class="px-3 py-3">Event</th><th class="px-3 py-3">Date &amp; time</th><th class="px-3 py-3">Status / category</th><th class="px-3 py-3">Ticket</th><th class="px-3 py-3">Location</th><th class="px-3 py-3">Availability</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
     async function toggleRsvp(eventId) {
