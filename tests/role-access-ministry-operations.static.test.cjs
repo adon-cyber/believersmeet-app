@@ -71,7 +71,7 @@ test('Volunteer slots are archived in Kampala time and past signups are blocked 
     assert.match(sql, /roster\.event_date >= \([\s\S]*Africa\/Kampala/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_volunteer_slot_summaries/);
     assert.match(ui, /getKampalaDateKey/);
-    assert.match(ui, /slot\\.is_active === true/);
+    assert.ok(ui.includes('slot.is_active === true'));
     assert.ok(!ui.includes('is_archived'));
     assert.ok(!ui.includes('archived_at'));
     assert.match(ui, /This volunteer slot has passed or been archived/);
