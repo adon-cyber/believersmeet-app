@@ -512,7 +512,7 @@ export default async function handler(req, res) {
             amount: Number(order.amount),
             description: `BelieversMeet Event Ticket - ${eventTitle || 'Event'}`.slice(0, 100),
             callback_url: callbackUrl,
-            redirect_mode: 'PARENT_WINDOW',
+            redirect_mode: 'TOP_WINDOW',
             notification_id: ipnId,
             billing_address: {
                 email_address: payerEmail,
