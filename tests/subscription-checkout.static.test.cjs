@@ -126,10 +126,10 @@ test('Church Admin subscription page saves billing frequency and only pays syste
     assert.match(js, /if \(!invoiceId\)/);
     assert.match(js, /invoice_id/);
     assert.match(js, /sessionStorage/);
-    assert.match(js, /payment-checkout\.html/);
-    assert.match(js, /checkout\.searchParams\.set\('flow', 'subscription'\)/);
-    assert.match(js, /window\.location\.assign\(checkout\.toString\(\)\)/);
-    assert.doesNotMatch(js, /window\.location\.assign\(data\.redirect_url\)/);
+    assert.match(js, /window\.location\.assign\(paymentUrl\.toString\(\)\)/);
+    assert.doesNotMatch(js, /new URL\(['"]payment-checkout\.html/);
+    assert.doesNotMatch(js, /checkout\.searchParams\.set\('flow', 'subscription'\)/);
+    assert.doesNotMatch(js, /window\.location\.assign\(checkout\.toString\(\)\)/);
     assert.doesNotMatch(js, /startCheckout\(state\.billingInterval\)/);
 
     assert.match(nav, /active && role === 'church_admin'[\s\S]{0,180}subscriptions\.html/);
