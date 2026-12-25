@@ -289,7 +289,7 @@ This audit is source inspection and documentation only. It does not modify the d
 
 ## 14. Trusted private evidence storage and two-person verification — 24 December 2026
 
-The finalization contract is maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now has a Preview-only server route at `api/event-ticket-refund-evidence.js` and file primitives at `lib/event-ticket-refund-evidence.js`.
+The finalization contract is maintained in `docs/EVENT_TICKET_REFUND_SETTLEMENT_FINALIZATION_CONTRACT_20261224.md`. PR #120 now has a Preview-only server route at the public route `/api/event-ticket-refund-evidence` (rewritten in `vercel.json` to the shared `api/pesapal-event-ticket-capabilities.js` function) and the handler at `lib/event-ticket-refund-evidence-api.js`, with file primitives at `lib/event-ticket-refund-evidence.js`.
 
 - The route requires a verified Bearer session, a Vercel Preview environment and the explicit `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true` feature flag. It is disabled by default.
 - A church-scoped read-only permission preflight rejects requesters, original approvers and users without `accounting.event_ticket_refunds.evidence.record` before the API reads or uploads the file. The authenticated record RPC repeats the checks under transaction locks.
