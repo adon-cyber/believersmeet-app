@@ -248,3 +248,171 @@
     .bm-admin-invite-filter { flex: 1 1 100%; }
     .bm-admin-event-list-filter { flex: 1 1 100%; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Admin Events tables — readable light-workspace treatment.
+   The shared Admin Console uses a light surface; translucent slate table
+   wrappers made transparent cells look dimmed and reduced text contrast.
+   Keep these rules scoped to the two new event-management tables.
+   -------------------------------------------------------------------------- */
+.bm-admin-console .bm-admin-event-table-wrap,
+.bm-admin-console .bm-admin-invite-table-wrap {
+    background: #ffffff !important;
+    border-color: #d9e4e8 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .045);
+    backdrop-filter: none !important;
+}
+
+.bm-admin-console .bm-admin-event-table,
+.bm-admin-console .bm-admin-invite-table {
+    background: #ffffff !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody tr,
+.bm-admin-console .bm-admin-invite-table tbody tr {
+    background: #ffffff !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody tr:nth-child(even),
+.bm-admin-console .bm-admin-invite-table tbody tr:nth-child(even) {
+    background: #f8fafc !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody td,
+.bm-admin-console .bm-admin-invite-table tbody td {
+    color: #334155 !important;
+    background: #ffffff !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody tr:nth-child(even) td,
+.bm-admin-console .bm-admin-invite-table tbody tr:nth-child(even) td {
+    background: #f8fafc !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody tr:hover td,
+.bm-admin-console .bm-admin-invite-table tbody tr:hover td {
+    background: #eef8f6 !important;
+}
+
+.bm-admin-console .bm-admin-event-table tbody tr.is-selected td {
+    background: #eaf2ff !important;
+}
+
+.bm-admin-console .bm-admin-event-table-title,
+.bm-admin-console .bm-admin-invite-event-title {
+    color: #172b36 !important;
+}
+
+.bm-admin-console .bm-admin-event-table-subtitle,
+.bm-admin-console .bm-admin-invite-event-subtitle,
+.bm-admin-console .bm-admin-invite-cell-subtitle {
+    color: #64748b !important;
+}
+
+.bm-admin-console .bm-admin-event-table-primary,
+.bm-admin-console .bm-admin-invite-cell-main {
+    color: #334155 !important;
+}
+
+.bm-admin-console .bm-admin-event-registration-count,
+.bm-admin-console .bm-admin-invite-total {
+    color: #0f172a !important;
+}
+
+.bm-admin-console .bm-admin-event-status-pill.upcoming,
+.bm-admin-console .bm-admin-invite-status.upcoming {
+    color: #1d4ed8 !important;
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+}
+
+.bm-admin-console .bm-admin-event-status-pill.past,
+.bm-admin-console .bm-admin-invite-status.past {
+    color: #475569 !important;
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+}
+
+.bm-admin-console .bm-admin-event-list-search,
+.bm-admin-console .bm-admin-invite-search {
+    color: #64748b !important;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .025);
+}
+
+.bm-admin-console .bm-admin-event-list-search input,
+.bm-admin-console .bm-admin-invite-search input {
+    color: #1f2937 !important;
+    background: transparent !important;
+}
+
+.bm-admin-console .bm-admin-event-list-search input::placeholder,
+.bm-admin-console .bm-admin-invite-search input::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1;
+}
+
+.bm-admin-console .bm-admin-event-list-filter select,
+.bm-admin-console .bm-admin-invite-filter select {
+    color: #1f2937 !important;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
+
+.bm-admin-console .bm-admin-event-list-count,
+.bm-admin-console .bm-admin-invite-count {
+    color: #64748b !important;
+}
+
+.bm-admin-console .bm-admin-invite-secondary {
+    color: #1e40af !important;
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+}
+
+.bm-admin-console .bm-admin-invite-secondary:hover:not(:disabled) {
+    color: #1d4ed8 !important;
+    background: #dbeafe !important;
+    border-color: #93c5fd !important;
+}
+
+.bm-admin-console .bm-admin-invite-detail-row > td {
+    background: #f8fafc !important;
+}
+
+.bm-admin-console .bm-admin-invite-detail-panel {
+    color: #334155 !important;
+    background: #ffffff !important;
+    border-color: #dbe5e9 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .035);
+}
+
+.bm-admin-console .bm-admin-invite-detail-panel h4 {
+    color: #172b36 !important;
+}
+
+.bm-admin-console .bm-admin-invite-chip {
+    color: #334155 !important;
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+}
+
+.bm-admin-console .bm-admin-invite-chip-status {
+    color: #047857 !important;
+}
+
+.bm-admin-console .bm-admin-invite-empty,
+.bm-admin-console .bm-admin-invite-help,
+.bm-admin-console .bm-admin-invite-detail-note,
+.bm-admin-console .bm-admin-invite-member-label {
+    color: #64748b !important;
+}
+
+.bm-admin-console .bm-admin-invite-detail-panel select,
+.bm-admin-console .bm-admin-invite-detail-panel input[type="search"] {
+    color: #1f2937 !important;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
