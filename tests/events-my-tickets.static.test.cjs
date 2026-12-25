@@ -125,10 +125,13 @@ test('pending ticket tracking ID comes from the buyer-only RPC, not direct trans
   assert.match(migration, /REVOKE ALL ON FUNCTION/);
 });
 
-test('paid ticket copy action accepts only a real BM-TICKET reference', () => {
+test('paid ticket copy action copies the Pesapal payment reference for support, not the admission barcode', () => {
   const html = read('events.html');
   assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
-  assert.match(html, /copyEventTicketReference\('\$\{escapeHtml\(reference\)\}'\)/);
+  const loaderStart = html.indexOf('async function loadUserPaidTickets()');
+  const loaderEnd = html.indexOf('async function searchCoupon()', loaderStart);
+  const loader = html.slice(loaderStart, loaderEnd);
+  assert.match(loader, /copyEventTicketReference[\s\S]{0,100}paymentReference/);
   assert.match(html, /navigator\.clipboard\?\.writeText/);
   assert.match(html, /document\.execCommand\('copy'\)/);
 });
