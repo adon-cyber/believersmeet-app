@@ -6,6 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 const handler = read('lib/event-ticket-refund-submit-api.js');
+const submitPolicy = read('lib/event-ticket-refund-submit-policy.js');
 const dispatcher = read('api/pesapal-event-ticket-capabilities.js');
 const vercel = JSON.parse(read('vercel.json'));
 const migration = read('supabase/migrations/20261226180000_event_ticket_refund_v2_ledger.sql');
@@ -23,10 +24,10 @@ test('public refund-submit URL rewrites through the existing API function', () =
 
 test('refund submission is dormant unless all Preview, Accounting and explicit policy gates are open', () => {
   assert.match(handler, /isRefundSubmitEnabled\(process\.env\)/);
-  assert.match(handler, /EVENT_TICKET_REFUNDS_POLICY_APPROVED/);
-  assert.match(handler, /EVENT_TICKET_ACCOUNTING_READY/);
-  assert.match(handler, /EVENT_TICKET_REFUNDS_ENABLED/);
-  assert.match(handler, /VERCEL_ENV/);
+  assert.match(submitPolicy, /EVENT_TICKET_REFUNDS_POLICY_APPROVED/);
+  assert.match(submitPolicy, /EVENT_TICKET_ACCOUNTING_READY/);
+  assert.match(submitPolicy, /EVENT_TICKET_REFUNDS_ENABLED/);
+  assert.match(submitPolicy, /VERCEL_ENV/);
 });
 
 test('identity and refund context come from verified server-side Supabase calls', () => {
