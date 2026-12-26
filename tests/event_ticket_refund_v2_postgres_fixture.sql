@@ -89,6 +89,28 @@ CREATE TABLE public.profiles (
     is_blocked BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- Minimal equivalents of the production Finance role catalogue and
+-- church-scoped assignments used by the V2 service-role claim assertion.
+CREATE TABLE public.church_financial_roles (
+    id UUID PRIMARY KEY,
+    role_code TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE public.church_financial_role_permissions (
+    role_id UUID NOT NULL REFERENCES public.church_financial_roles(id) ON DELETE RESTRICT,
+    permission_key TEXT NOT NULL,
+    PRIMARY KEY (role_id, permission_key)
+);
+
+CREATE TABLE public.church_financial_user_roles (
+    id UUID PRIMARY KEY,
+    church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    role_id UUID NOT NULL REFERENCES public.church_financial_roles(id) ON DELETE RESTRICT,
+    revoked_at TIMESTAMPTZ
+);
+
 CREATE TABLE public.test_church_financial_permissions (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE CASCADE,
