@@ -1285,7 +1285,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000004',
     '80000000-0000-4000-8000-000000000004'
-)->>'attempt_id') AS rejected_attempt_id \\gset
+)->>'attempt_id') AS rejected_attempt_id \gset
 RESET ROLE;
 
 SET LOCAL ROLE service_role;
@@ -1365,7 +1365,7 @@ SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000002',
     '80000000-0000-4000-8000-000000000002'
-)->>'attempt_id') AS unknown_attempt_id \\gset
+)->>'attempt_id') AS unknown_attempt_id \gset
 RESET ROLE;
 
 SET LOCAL ROLE service_role;
