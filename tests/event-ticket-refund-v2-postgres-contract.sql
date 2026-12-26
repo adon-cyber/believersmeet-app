@@ -1327,6 +1327,7 @@ SELECT public.test_expect_sqlstate(
     )$sql$,
     '55000'
 );
+RESET ROLE;
 
 -- A network-ambiguous response is permanently MANUAL_REVIEW; replays only
 -- return the existing claim and never authorize another provider submission.
