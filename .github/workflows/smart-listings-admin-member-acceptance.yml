@@ -1,0 +1,50 @@
+name: Smart listings admin and member acceptance
+
+on:
+  push:
+    branches:
+      - 'work/smart-listings-admin-member-*'
+  pull_request:
+    branches:
+      - 'work/events-listing-workspace-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smart-listings-admin-member-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smart-listings:
+    name: smart-listings-static-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check key listing modules parse
+        run: |
+          node --check js/attendance.js
+          node --check js/visitors.js
+          node --check js/leadership-inbox.js
+          node --check js/pastoral-care.js
+          node --check js/pastoral-care-admin.js
+
+      - name: Run smart listings and event administrator acceptance tests
+        run: >
+          node --test
+          tests/smart-listings-admin-member.static.test.cjs
+          tests/events-admin-listing.static.test.cjs
+          tests/admin-workspace-ui.static.test.cjs
+          tests/super-admin-workspace-ui.static.test.cjs
+          tests/super-admin-billing-ui.static.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
