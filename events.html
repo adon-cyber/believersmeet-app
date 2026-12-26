@@ -812,7 +812,7 @@
         </div>
         <div class="bm-admin-events-utility-actions">
             <button id="admin-events-open-admission-tools" type="button" class="bm-admin-events-action bm-admin-events-action--secondary"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Tickets &amp; check-in</button>
-            <button id="admin-events-open-payments" type="button" class="bm-admin-events-action" hidden><i class="fas fa-receipt" aria-hidden="true"></i> Payments &amp; reconciliation</button>
+            <button id="admin-events-open-payments" type="button" class="bm-admin-events-action" hidden><i class="fas fa-receipt" aria-hidden="true"></i> Guest / Manual Payments</button>
         </div>
         <form id="admin-events-filter-form" class="bm-admin-events-filters" role="search">
             <div class="bm-admin-events-field">
@@ -886,6 +886,9 @@
                 <button type="button" onclick="openCouponModal()" class="bm-events-hero-button bm-events-hero-button--glass">
                     <span aria-hidden="true">🎟️</span> Find / Download Coupon
                 </button>
+                <button type="button" id="event-payment-workspace-shortcut" hidden style="display:none;" aria-controls="section-event-payments" class="bm-events-hero-button bm-events-hero-button--white">
+                    <i class="fas fa-receipt" aria-hidden="true"></i> Guest / Manual Payments
+                </button>
                 <button type="button" onclick="openEventModal()" id="createEventBtn" style="display: none;" class="bm-events-hero-button bm-events-hero-button--white">
                     <span aria-hidden="true">+</span> Host an Event
                 </button>
@@ -906,7 +909,7 @@
                 <option value="archive">📁 Past Events Archive</option>
                 <option value="roster">🤝 Volunteer Roster</option>
                 <option value="admin">⚙️ Admin Coupon Section</option>
-                <option value="payments" id="event-payment-view-option" class="hidden">💳 Payments &amp; Reconciliation</option>
+                <option value="payments" id="event-payment-view-option" class="hidden">💳 Guest / Manual Payments &amp; Reconciliation</option>
             </select>
         </div>
     </div>
@@ -1050,7 +1053,7 @@
 
     <section id="section-event-payments" class="hidden bm-card space-y-5" aria-labelledby="event-payments-title">
       <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 border-b border-gray-100 pb-4">
-        <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Event Payments &amp; Reconciliation</h2>
+        <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Guest / Manual Payments &amp; Reconciliation</h2>
           <p class="mt-1 text-sm text-gray-600">Record venue payments, approve receipts independently, issue tickets and reconcile check-ins. Free coupons remain zero-value admissions and never become transactions.</p></div>
         <div class="flex flex-wrap items-center gap-2"><span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span><button type="button" onclick="switchPageView('listing')" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50">Back to events</button></div>
       </div>
@@ -1090,7 +1093,7 @@
 
       <div id="event-manual-payment-record-panel" class="hidden rounded-2xl border border-slate-200 p-4 space-y-4">
         <div><h3 class="font-bold text-gray-900">Record a venue payment</h3>
-          <p class="mt-1 text-xs text-gray-600">Enter the order ID and receipt details. Amount and currency are read from the saved order and cannot be changed here. The payment remains pending until Finance approval.</p></div>
+          <p class="mt-1 text-xs text-gray-600">The Church Admin creates the unpaid member / guest ticket order first. Paste that order ID and enter the actual receipt details. Amount and currency are read from the saved order and cannot be changed here. The payment stays pending until a different Finance Approver approves it.</p></div>
         <form id="event-manual-payment-form" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <div class="md:col-span-2 xl:col-span-3"><label for="event-manual-payment-order-id" class="bm-form-label">Ticket order ID</label><input id="event-manual-payment-order-id" type="text" required maxlength="36" pattern="[0-9a-fA-F-]{36}" class="bm-input font-mono" placeholder="Paste the UUID returned when the venue order was created"></div>
           <div><label for="event-manual-payment-method" class="bm-form-label">Payment method</label>
@@ -4541,6 +4544,7 @@ async function renderCouponCards(regList) {
         const viewOption = eventPaymentElement('event-payment-view-option');
         const section = eventPaymentElement('section-event-payments');
         const select = eventPaymentElement('event-payment-workspace-event-select');
+        const shortcut = eventPaymentElement('event-payment-workspace-shortcut');
         if (!window.sbClient || !viewOption || !section || !select) return;
 
         try {
@@ -4552,10 +4556,24 @@ async function renderCouponCards(regList) {
             if (!eventPaymentWorkspaceEvents.length) {
                 viewOption.classList.add('hidden');
                 section.classList.add('hidden');
+                if (shortcut) {
+                    shortcut.hidden = true;
+                    shortcut.style.display = 'none';
+                }
                 return;
             }
 
             viewOption.classList.remove('hidden');
+            if (shortcut) {
+                shortcut.hidden = false;
+                shortcut.style.display = 'inline-flex';
+                if (!shortcut.dataset.bound) {
+                    shortcut.addEventListener('click', function () {
+                        if (typeof window.switchPageView === 'function') window.switchPageView('payments');
+                    });
+                    shortcut.dataset.bound = 'true';
+                }
+            }
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
                 const date = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date not set';
                 return '<option value="' + escapeHtml(evt.event_id) + '">' +

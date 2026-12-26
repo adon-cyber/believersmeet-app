@@ -1,0 +1,62 @@
+name: Event ticket member registration visibility
+
+on:
+  push:
+    branches:
+      - 'preview/user-guide-pastoral-care-p2-2-*'
+      - 'preview/workspace-guide-support-enhancements-*'
+  pull_request:
+    branches:
+      - 'preview/user-guide-pastoral-care-p2-2-*'
+      - 'preview/workspace-guide-support-enhancements-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-ticket-registration-visibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event-ticket-registration-visibility:
+    name: event-ticket-registration-visibility-postgres-17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify paid-ticket and Guest / Manual Payments UI contracts
+        run: node --test tests/event-ticket-member-registration-visibility.static.test.cjs tests/events-ticket-pass.static.test.cjs
+
+      - name: Apply registration-read grant and exercise RLS owner/manager boundaries in PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/event-ticket-member-registration-visibility.postgres.sql
