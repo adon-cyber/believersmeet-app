@@ -7,17 +7,19 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('Pastor and Deacon logins route to the assignment-scoped Leadership Inbox', () => {
+test('Pastor and Deacon sign-ins open the role-aware guide before their assignment-scoped Leadership Inbox', () => {
   const login = read('login.html');
   const guard = read('js/auth-guard.js');
+  const guide = read('js/workspace-guide.js');
 
-  assert.match(login, /\.select\('church_id, role, status, is_blocked'\)/);
   assert.match(login, /if \(role === 'pastor' \|\| role === 'deacon'\)/);
-  assert.match(login, /window\.location\.replace\('leadership-inbox\.html'\)/);
+  assert.match(login, /window\.location\.replace\('workspace-guide\.html'\)/);
   assert.match(guard, /\['pastor', 'deacon'\]\.includes\(profileRole\)/);
-  assert.match(guard, /window\.location\.replace\('leadership-inbox\.html'\)/);
+  assert.match(guard, /workspace-guide\.html/);
+  assert.match(guide, /role === 'pastor'/);
+  assert.match(guide, /role === 'deacon'/);
+  assert.match(guide, /leadership-inbox\.html/);
 });
-
 test('Admin prayer moderation uses the installed authorization RPC, not direct table access', () => {
   const admin = read('admin.html');
   const start = admin.indexOf('async function loadPublicPrayerRequests');
