@@ -535,39 +535,47 @@ BEGIN
        AND d.is_published = true
        AND d.is_current = true;
 
-    IF v_document_count <> 6 THEN
-        RAISE EXCEPTION 'Expected exactly six current published Singles Corner 0.3-draft documents for owner-directed approval; found %.', v_document_count;
+    -- Existing Staging installations may already contain the six documents
+    -- approved by the owner. A clean database has no manually seeded document
+    -- content, so there is nothing to approve there. Do not fabricate legal
+    -- documents or owner approval events during a clean schema replay.
+    IF v_document_count = 0 THEN
+        RAISE NOTICE 'No Singles Corner 0.3-draft consent documents exist; skipping owner-directed approval-event seed on this clean database.';
+    ELSIF v_document_count <> 6 THEN
+        RAISE EXCEPTION
+            'Expected either zero or exactly six current published Singles Corner 0.3-draft documents for owner-directed approval; found %.',
+            v_document_count;
+    ELSE
+        INSERT INTO private.singles_consent_document_approval_events (
+            consent_type,
+            document_version,
+            document_sha256,
+            decision,
+            decided_by,
+            decision_source,
+            decision_reason
+        )
+        SELECT
+            d.consent_type,
+            d.document_version,
+            d.document_sha256,
+            'approved',
+            NULL,
+            'owner_directive_chat',
+            'Explicit owner instruction in ChatGPT on 2026-12-04. The owner accepts responsibility for the legal content and compliance. This is an owner-directed operational/database approval, not an independent legal review or legal-compliance certification. The current Privacy Notice still contains unresolved placeholders for its effective date, organisational legal identity/registration/address, DPO details, and multiple retention periods; the owner was informed and explicitly directed approval regardless.'
+        FROM public.singles_consent_documents AS d
+        WHERE d.consent_type IN (
+            'singles_participation',
+            'profile_discovery',
+            'faith_data_processing',
+            'profile_photos_processing',
+            'terms_acceptance',
+            'privacy_notice'
+        )
+          AND d.document_version = '0.3-draft'
+          AND d.is_published = true
+          AND d.is_current = true;
     END IF;
-
-    INSERT INTO private.singles_consent_document_approval_events (
-        consent_type,
-        document_version,
-        document_sha256,
-        decision,
-        decided_by,
-        decision_source,
-        decision_reason
-    )
-    SELECT
-        d.consent_type,
-        d.document_version,
-        d.document_sha256,
-        'approved',
-        NULL,
-        'owner_directive_chat',
-        'Explicit owner instruction in ChatGPT on 2026-12-04. The owner accepts responsibility for the legal content and compliance. This is an owner-directed operational/database approval, not an independent legal review or legal-compliance certification. The current Privacy Notice still contains unresolved placeholders for its effective date, organisational legal identity/registration/address, DPO details, and multiple retention periods; the owner was informed and explicitly directed approval regardless.'
-    FROM public.singles_consent_documents AS d
-    WHERE d.consent_type IN (
-        'singles_participation',
-        'profile_discovery',
-        'faith_data_processing',
-        'profile_photos_processing',
-        'terms_acceptance',
-        'privacy_notice'
-    )
-      AND d.document_version = '0.3-draft'
-      AND d.is_published = true
-      AND d.is_current = true;
 END;
 $seed$;
 
