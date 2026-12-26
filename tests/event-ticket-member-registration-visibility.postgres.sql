@@ -109,7 +109,7 @@ INSERT INTO public.event_registrations(
 ('30000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000003','Member B','b@example.test',NULL),
 ('30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000004','Inactive Member','inactive@example.test',NULL);
 
-\ir ../supabase/migrations/20261226090000_event_ticket_registration_select_access.sql
+\ir ../supabase/migrations/20261226090830_event_ticket_registration_select_access.sql
 
 DO $privileges$
 BEGIN

@@ -26,7 +26,7 @@ test('paid ticket lookup is scoped to the signed-in buyer and follows the order-
 });
 
 test('registration access grant fails closed unless the existing RLS policy is enabled', () => {
-    const sql = read('supabase/migrations/20261226090000_event_ticket_registration_select_access.sql');
+    const sql = read('supabase/migrations/20261226090830_event_ticket_registration_select_access.sql');
     assert.match(sql, /to_regclass\('public\.event_registrations'\)/);
     assert.match(sql, /relrowsecurity/);
     assert.match(sql, /v_rls_enabled IS DISTINCT FROM TRUE/);
@@ -39,7 +39,7 @@ test('registration access grant fails closed unless the existing RLS policy is e
 });
 
 test('only the existing RLS policy controls which registration rows an authenticated user can read', () => {
-    const sql = read('supabase/migrations/20261226090000_event_ticket_registration_select_access.sql');
+    const sql = read('supabase/migrations/20261226090830_event_ticket_registration_select_access.sql');
     assert.doesNotMatch(sql, /CREATE POLICY|DROP POLICY|DISABLE ROW LEVEL SECURITY/i);
     assert.match(sql, /GRANT SELECT ON TABLE public\.event_registrations TO authenticated/);
 });
