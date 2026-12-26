@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readRefundRequestBody } from '../lib/event-ticket-refund-submit-api.js';
+import { readRefundRequestBody } from '../lib/event-ticket-refund-request-body.js';
 
 async function* chunks(...values) {
     for (const value of values) yield Buffer.from(value);
