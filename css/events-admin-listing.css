@@ -1,0 +1,70 @@
+/* BelieversMeet administrator event listing workspace */
+.bm-events-page .bm-admin-events-listing { display:none; background:transparent; border:0; box-shadow:none; padding:0; }
+body.bm-events-admin-workspace .bm-admin-events-listing { display:block; }
+body.bm-events-admin-workspace #events-go-back-wrap,
+body.bm-events-admin-workspace .bm-page-hero--events,
+body.bm-events-admin-workspace .bm-events-filter-panel,
+body.bm-events-admin-workspace .bm-events-category-row { display:none !important; }
+body.bm-events-admin-workspace { background:#f4f6fb !important; }
+body.bm-events-admin-workspace main { max-width:82rem; padding-top:2rem; }
+.bm-admin-events-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1.35rem; }
+.bm-admin-events-eyebrow { margin:0 0 .3rem; color:#64748b; font-size:.68rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.bm-admin-events-title { margin:0; color:#172033; font-size:clamp(1.45rem,2.4vw,1.85rem); font-weight:850; letter-spacing:-.035em; line-height:1.2; }
+.bm-admin-events-subtitle { margin:.35rem 0 0; color:#64748b; font-size:.9rem; }
+.bm-admin-events-actions,.bm-admin-events-utility-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.55rem; }
+.bm-admin-events-utility-actions { justify-content:flex-start; margin:-.35rem 0 1rem; }
+.bm-admin-events-action { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.7rem; padding:.65rem .95rem; border:1px solid #d7deeb; border-radius:.7rem; color:#334155; background:#fff; font-size:.8rem; font-weight:750; line-height:1.2; }
+.bm-admin-events-action:hover { background:#f8faff; border-color:#aab9d4; }
+.bm-admin-events-action--primary { border-color:#3459dc; color:#fff; background:linear-gradient(110deg,#315de8,#5548d9); box-shadow:0 5px 12px rgba(49,93,232,.18); }
+.bm-admin-events-action--primary:hover { border-color:#2749c7; color:#fff; background:linear-gradient(110deg,#274fce,#493cc7); }
+.bm-admin-events-action--secondary { border-color:#d8ddfa; color:#4146b8; background:#f5f6ff; }
+.bm-admin-events-filters { display:grid; grid-template-columns:minmax(14rem,1.6fr) minmax(10rem,.8fr) minmax(10rem,.9fr) auto; gap:.8rem; align-items:end; margin-bottom:1rem; padding:1.1rem 1.2rem; border:1px solid #e5eaf2; border-radius:.9rem; background:#fff; box-shadow:0 2px 8px rgba(15,23,42,.035); }
+.bm-admin-events-field label { display:block; margin-bottom:.4rem; color:#64748b; font-size:.65rem; font-weight:850; letter-spacing:.1em; text-transform:uppercase; }
+.bm-admin-events-field input,.bm-admin-events-field select { width:100%; min-height:2.55rem; padding:.55rem .7rem; border:1px solid #d8dee9; border-radius:.55rem; outline:none; color:#273449; background:#fff; font-size:.82rem; }
+.bm-admin-events-field input:focus,.bm-admin-events-field select:focus { border-color:#6684ee; box-shadow:0 0 0 3px rgba(79,99,220,.12); }
+.bm-admin-events-filter-submit { min-height:2.55rem; min-width:4.2rem; padding:.5rem .9rem; border:1px solid #64748b; border-radius:.55rem; color:#334155; background:#fff; font-size:.8rem; font-weight:750; }
+.bm-admin-events-table-card { overflow:hidden; border:1px solid #e5eaf2; border-radius:.9rem; background:#fff; box-shadow:0 3px 12px rgba(15,23,42,.045); }
+.bm-admin-events-table-meta { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.85rem 1.2rem; border-bottom:1px solid #edf0f5; color:#64748b; font-size:.75rem; }
+.bm-admin-events-table-wrap { overflow-x:auto; }
+.bm-admin-events-table { width:100%; min-width:720px; border-collapse:collapse; }
+.bm-admin-events-table th { padding:.9rem 1.15rem; border-bottom:1px solid #e6eaf1; color:#64748b; background:#fbfcfe; font-size:.64rem; font-weight:850; letter-spacing:.1em; text-align:left; text-transform:uppercase; white-space:nowrap; }
+.bm-admin-events-table td { padding:.9rem 1.15rem; border-bottom:1px solid #edf0f5; color:#475569; font-size:.8rem; vertical-align:middle; }
+.bm-admin-events-table tbody tr:last-child td { border-bottom:0; }
+.bm-admin-events-table tbody tr:hover { background:#fafbff; }
+.bm-admin-events-name { display:block; max-width:28rem; overflow:hidden; color:#3449a7; font-size:.86rem; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.bm-admin-events-location { display:block; max-width:24rem; margin-top:.2rem; overflow:hidden; color:#94a3b8; font-size:.7rem; text-overflow:ellipsis; white-space:nowrap; }
+.bm-admin-events-category { display:inline-flex; align-items:center; padding:.28rem .55rem; border-radius:.3rem; color:#4338a8; background:#efefff; font-size:.63rem; font-weight:850; text-transform:uppercase; white-space:nowrap; }
+.bm-admin-events-date { display:block; color:#475569; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.bm-admin-events-time { display:block; margin-top:.22rem; color:#94a3b8; font-size:.7rem; white-space:nowrap; }
+.bm-admin-events-status { display:inline-flex; align-items:center; padding:.28rem .55rem; border-radius:.35rem; color:#23834b; background:#eaf8ef; font-size:.64rem; font-weight:850; text-transform:uppercase; }
+.bm-admin-events-rsvps { color:#475569; font-size:.8rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.bm-admin-events-manage { display:inline-flex; min-width:2.2rem; min-height:2.1rem; align-items:center; justify-content:center; padding:.35rem .6rem; border:1px solid #cdd5e5; border-radius:.45rem; color:#4756ad; background:#fff; font-size:.72rem; font-weight:800; }
+.bm-admin-events-manage:hover { border-color:#8798db; background:#f5f6ff; }
+.bm-admin-events-empty { padding:2.8rem 1.2rem; color:#64748b; text-align:center; }
+.bm-admin-events-empty strong { display:block; margin-bottom:.35rem; color:#334155; font-size:.9rem; }
+.bm-admin-event-calendar-modal { position:fixed; z-index:120; inset:0; display:flex; align-items:center; justify-content:center; padding:1rem; background:rgba(15,23,42,.56); }
+.bm-admin-event-calendar-modal.hidden { display:none !important; }
+.bm-admin-event-calendar-dialog { width:min(100%,68rem); max-height:92vh; overflow:auto; padding:1.25rem; border:1px solid #e3e8f2; border-radius:1rem; background:#fff; box-shadow:0 24px 70px rgba(15,23,42,.24); }
+.bm-admin-event-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.45rem; }
+.bm-admin-event-calendar-weekday { padding:.5rem .2rem; color:#64748b; font-size:.65rem; font-weight:850; text-align:center; }
+.bm-admin-event-calendar-day { min-height:6.2rem; padding:.45rem; border:1px solid #e8edf5; border-radius:.6rem; background:#fff; }
+.bm-admin-event-calendar-day.is-today { border-color:#7b91eb; background:#f7f8ff; }
+.bm-admin-event-calendar-day-number { margin-bottom:.35rem; color:#475569; font-size:.72rem; font-weight:850; }
+.bm-admin-event-calendar-chip { display:block; width:100%; margin-top:.22rem; padding:.23rem .3rem; overflow:hidden; border:0; border-radius:.3rem; color:#3449a7; background:#eef1ff; font-size:.61rem; font-weight:750; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
+.bm-admin-event-calendar-chip:hover { background:#dfe5ff; }
+.bm-admin-event-calendar-more { display:block; margin-top:.25rem; color:#64748b; font-size:.6rem; }
+@media (max-width:760px) {
+  .bm-admin-events-heading { flex-direction:column; }
+  .bm-admin-events-actions { justify-content:flex-start; width:100%; }
+  .bm-admin-events-filters { grid-template-columns:1fr 1fr; }
+  .bm-admin-events-filter-submit { width:100%; }
+  .bm-admin-event-calendar-day { min-height:4.6rem; padding:.3rem; }
+  .bm-admin-event-calendar-chip { font-size:.55rem; }
+}
+@media (max-width:440px) {
+  .bm-admin-events-filters { grid-template-columns:1fr; }
+  .bm-admin-events-action { flex:1 1 auto; }
+  .bm-admin-event-calendar-dialog { padding:.8rem; }
+  .bm-admin-event-calendar-grid { gap:.2rem; }
+  .bm-admin-event-calendar-day { min-height:3.8rem; }
+}

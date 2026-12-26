@@ -715,7 +715,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
 <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+<link rel="stylesheet" href="css/events-admin-listing.css?v=20261225-events-table-v1">
 <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+<script src="js/events-admin-listing.js?v=20261225-events-table-v1"></script>
 </head>
 <body style="display: none; background-color: #f8f9fa !important;" class="bm-events-page bg-gray-50 min-h-screen flex flex-col">
 
@@ -729,12 +731,89 @@
     <div class="w-full">
       <div class="w-full space-y-6">
     
-        <div class="mb-5">
+        <div id="events-go-back-wrap" class="mb-5">
         <button type="button" onclick="window.goBack()"
             class="inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-200 rounded-xl shadow-sm hover:bg-gray-50 transition text-sm font-semibold">
             <i class="fas fa-arrow-left"></i> Go Back
         </button>
     </div>
+
+    <section id="admin-events-listing" class="hidden bm-admin-events-listing" aria-labelledby="admin-events-listing-title">
+        <div class="bm-admin-events-heading">
+            <div>
+                <p class="bm-admin-events-eyebrow">Church workspace</p>
+                <h1 id="admin-events-listing-title" class="bm-admin-events-title">Events</h1>
+                <p class="bm-admin-events-subtitle">All church events</p>
+            </div>
+            <div class="bm-admin-events-actions">
+                <button id="admin-events-open-calendar" type="button" class="bm-admin-events-action"><i class="far fa-calendar-alt" aria-hidden="true"></i> Calendar</button>
+                <button id="admin-events-open-drafts" type="button" class="bm-admin-events-action bm-admin-events-action--secondary"><i class="far fa-folder-open" aria-hidden="true"></i> My Drafts</button>
+                <button id="admin-events-create-new" type="button" class="bm-admin-events-action bm-admin-events-action--primary"><i class="fas fa-plus" aria-hidden="true"></i> New event</button>
+            </div>
+        </div>
+        <div class="bm-admin-events-utility-actions">
+            <button id="admin-events-open-admission-tools" type="button" class="bm-admin-events-action bm-admin-events-action--secondary"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Tickets &amp; check-in</button>
+            <button id="admin-events-open-payments" type="button" class="bm-admin-events-action" hidden><i class="fas fa-receipt" aria-hidden="true"></i> Payments &amp; reconciliation</button>
+        </div>
+        <form id="admin-events-filter-form" class="bm-admin-events-filters" role="search">
+            <div class="bm-admin-events-field">
+                <label for="admin-events-search">Search</label>
+                <input id="admin-events-search" type="search" maxlength="120" autocomplete="off" placeholder="Search event title or location">
+            </div>
+            <div class="bm-admin-events-field">
+                <label for="admin-events-status-filter">Status</label>
+                <select id="admin-events-status-filter">
+                    <option value="all">All</option>
+                    <option value="published">Published</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="past">Past events</option>
+                </select>
+            </div>
+            <div class="bm-admin-events-field">
+                <label for="admin-events-category-filter">Category</label>
+                <select id="admin-events-category-filter"><option value="all">All categories</option></select>
+            </div>
+            <button type="submit" class="bm-admin-events-filter-submit">Go</button>
+        </form>
+        <div class="bm-admin-events-table-card">
+            <div class="bm-admin-events-table-meta">
+                <span id="admin-events-results-count" role="status" aria-live="polite">Loading managed events...</span>
+                <span class="hidden sm:inline">Select Manage to open event admission tools</span>
+            </div>
+            <div class="bm-admin-events-table-wrap">
+                <table class="bm-admin-events-table">
+                    <thead><tr>
+                        <th scope="col">Title</th><th scope="col">Category</th><th scope="col">When</th>
+                        <th scope="col">Status</th><th scope="col">RSVPs</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr></thead>
+                    <tbody id="admin-events-table-body">
+                        <tr><td colspan="6" class="bm-admin-events-empty">Loading managed events...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <div id="admin-event-calendar-modal" class="bm-admin-event-calendar-modal hidden" aria-hidden="true">
+        <section class="bm-admin-event-calendar-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-event-calendar-title">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 mb-4">
+                <div>
+                    <p class="bm-admin-events-eyebrow">Church workspace</p>
+                    <h2 class="text-xl font-extrabold text-slate-900">Event calendar</h2>
+                    <p class="text-xs text-slate-500 mt-1">Published events you are authorised to manage.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="admin-event-calendar-prev" type="button" class="bm-admin-events-action" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                    <strong id="admin-event-calendar-title" class="min-w-36 text-center text-sm text-slate-800"></strong>
+                    <button id="admin-event-calendar-next" type="button" class="bm-admin-events-action" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                    <button id="admin-event-calendar-close" type="button" class="bm-admin-events-action" aria-label="Close calendar"><i class="fas fa-times" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            <div id="admin-event-calendar-grid" class="bm-admin-event-calendar-grid"></div>
+        </section>
+    </div>
+
 <!-- Banner & Action Header -->
     <section class="bm-page-hero bm-page-hero--events mb-4">
         <div class="bm-page-hero__icon" aria-hidden="true">
@@ -779,7 +858,7 @@
             <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
                 <span>⚙️</span> Admin: Issue Attendee Registration & Coupon
             </h2>
-            <span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span>
+            <div class="flex items-center gap-2"><span class="text-xs bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg">Admin Only</span><button type="button" onclick="switchPageView('listing')" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50">Back to events</button></div>
         </div>
         <p class="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded-lg p-3">
             This panel issues admission coupons only for explicitly Free events. The server reads the event's saved pricing and always records a zero amount for a Free-event coupon. Paid tickets use verified Pesapal checkout or the separately audited venue payment and Finance Approver workflow; a coupon or amount typed here can never prove payment.
@@ -899,7 +978,7 @@
       <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 border-b border-gray-100 pb-4">
         <div><h2 id="event-payments-title" class="text-lg font-bold text-gray-900">Event Payments &amp; Reconciliation</h2>
           <p class="mt-1 text-sm text-gray-600">Record venue payments, approve receipts independently, issue tickets and reconcile check-ins. Free coupons remain zero-value admissions and never become transactions.</p></div>
-        <span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span>
+        <div class="flex flex-wrap items-center gap-2"><span class="inline-flex w-fit items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Church-scoped permissions</span><button type="button" onclick="switchPageView('listing')" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50">Back to events</button></div>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4">
         <div><label for="event-payment-workspace-event-select" class="bm-form-label">Select event</label>
@@ -1363,6 +1442,8 @@
                 if (createEventBtn) createEventBtn.style.display = 'flex';
                 const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
                 if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'inline-flex';
+                document.body.classList.add('bm-events-admin-workspace');
+                if (typeof window.initAdminEventsListing === 'function') window.initAdminEventsListing();
             } else {
                 if (createEventBtn) createEventBtn.style.display = 'none';
                 const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
@@ -1411,6 +1492,7 @@
         loadEvents();
         loadAdminEventsDropdown();
         await loadEventPaymentWorkspace();
+        if (typeof window.syncAdminEventsWorkspaceButtons === 'function') window.syncAdminEventsWorkspaceButtons();
         initRealtimeSync();
     }
 
@@ -1810,6 +1892,9 @@ async function loadEvents() {
 
         renderFilteredEvents();
         renderArchiveEvents(past);
+        if (document.body.classList.contains('bm-events-admin-workspace') && typeof window.refreshAdminEventsListing === 'function') {
+            await window.refreshAdminEventsListing();
+        }
 
     } catch (error) {
         console.error('Event loading failed:', error);
@@ -4595,6 +4680,11 @@ async function renderCouponCards(regList) {
     window.switchPageView = function(selected) {
         const isAdmin = ['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role);
         const hasPaymentWorkspace = Array.isArray(eventPaymentWorkspaceEvents) && eventPaymentWorkspaceEvents.length > 0;
+        if (selected === 'listing' && !isAdmin) {
+            selected = 'upcoming';
+            const selector = document.getElementById('events-view-switcher');
+            if (selector) selector.value = selected;
+        }
         if (selected === 'admin' && !isAdmin) {
             selected = 'upcoming';
             const selector = document.getElementById('events-view-switcher');
@@ -4606,6 +4696,7 @@ async function renderCouponCards(regList) {
             if (selector) selector.value = selected;
         }
         const sections = {
+            'listing': ['admin-events-listing'],
             'all': ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin', ...(hasPaymentWorkspace ? ['section-event-payments'] : [])],
             'upcoming': ['widget-upcoming'],
             'archive': ['widget-archive'],
@@ -4614,7 +4705,7 @@ async function renderCouponCards(regList) {
             'payments': ['section-event-payments']
         };
 
-        const allKeys = ['widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin', 'section-event-payments'];
+        const allKeys = ['admin-events-listing', 'widget-upcoming', 'widget-archive', 'widget-registrations', 'section-admin', 'section-event-payments'];
         const activeKeys = sections[selected] || sections.all;
 
         allKeys.forEach(id => {

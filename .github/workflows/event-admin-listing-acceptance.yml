@@ -1,0 +1,48 @@
+name: Event administrator listing acceptance
+
+on:
+  push:
+    branches:
+      - 'work/events-listing-workspace-*'
+  pull_request:
+    branches:
+      - 'work/event-ticket-confirmation-integration-acceptance-*'
+      - 'work/events-listing-workspace-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-admin-listing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event-admin-listing:
+    name: event-admin-listing-static-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check event administrator listing JavaScript syntax
+        run: node --check js/events-admin-listing.js
+
+      - name: Run event administrator listing and payment regression tests
+        run: >
+          node --test
+          tests/events-admin-listing.static.test.cjs
+          tests/event-drafts.static.test.cjs
+          tests/event-capacity-v1.static.test.cjs
+          tests/event-guest-manual-payment.static.test.cjs
+          tests/event-ticket-confirmation.static.test.cjs
+          tests/event-payment-verification-ux.static.test.cjs
+          tests/giving-receipt-and-event-coupon-print.static.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
