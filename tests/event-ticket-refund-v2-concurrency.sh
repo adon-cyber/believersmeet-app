@@ -4,14 +4,20 @@ set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL must point to the disposable PostgreSQL 17 database}"
 
 BUYER_ID='10000000-0000-4000-8000-000000000001'
+MANAGER_ID='10000000-0000-4000-8000-000000000002'
+EVENT_ID='30000000-0000-4000-8000-000000000001'
 ORDER_A='50000000-0000-4000-8000-000000000001'
 ORDER_B='50000000-0000-4000-8000-000000000002'
 TX_A='40000000-0000-4000-8000-000000000001'
 TX_B='40000000-0000-4000-8000-000000000002'
+ORDER_C='50000000-0000-4000-8000-000000000003'
+TX_C='40000000-0000-4000-8000-000000000003'
+REG_C='60000000-0000-4000-8000-000000000003'
 
 KEY_A1='70000000-0000-4000-8000-000000000001'
 KEY_A2='70000000-0000-4000-8000-000000000002'
 KEY_B='70000000-0000-4000-8000-000000000003'
+KEY_C='70000000-0000-4000-8000-000000000004'
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -58,6 +64,18 @@ run_request() {
                        ${amount}::numeric,
                        '${reason}',
                        '${key}'::uuid
+                   );" >"${output}" 2>&1
+}
+
+run_checkin() {
+    local output="$1"
+    PGAPPNAME='refund-v2-checkin-race' psql "$DATABASE_URL" --no-psqlrc --quiet --set ON_ERROR_STOP=1 \
+        --command "SET ROLE authenticated;
+                   SELECT pg_catalog.set_config('request.jwt.claim.sub','${MANAGER_ID}',FALSE);
+                   SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',FALSE);
+                   SELECT public.event_ticket_check_in(
+                       '${EVENT_ID}'::uuid,
+                       'BM-TKT-${REG_C}'
                    );" >"${output}" 2>&1
 }
 
@@ -155,4 +173,53 @@ grep -h -q '"idempotent_replay": true' "$TMP_DIR/b1.log" "$TMP_DIR/b2.log" || {
 }
 verify_one_active_request "$TX_B" "Concurrent same-key refund request."
 
-echo "EVENT TICKET REFUND REQUEST MULTI-SESSION CONCURRENCY CONTRACT: PASS"
+
+# Race a buyer refund request against event-manager paid check-in on the same
+# original payment. Both operations acquire transaction then order first, so
+# exactly one may win: request-first blocks admission; check-in-first blocks
+# the initial refund request. Both must never commit.
+run_request "$ORDER_C" "125.00" "Concurrent request competing with paid check-in." "$KEY_C" "$TMP_DIR/c_request.log" &
+C_REQUEST_PID=$!
+run_checkin "$TMP_DIR/c_checkin.log" &
+C_CHECKIN_PID=$!
+
+set +e
+wait "$C_REQUEST_PID"; C_REQUEST_STATUS=$?
+wait "$C_CHECKIN_PID"; C_CHECKIN_STATUS=$?
+set -e
+
+if [[ "$C_REQUEST_STATUS" == "0" && "$C_CHECKIN_STATUS" != "0" ]]; then
+    grep -q "active refund request and cannot be checked in" "$TMP_DIR/c_checkin.log" || {
+        echo "FAIL: check-in lost the race for an unexpected reason." >&2
+        cat "$TMP_DIR/c_request.log" "$TMP_DIR/c_checkin.log" >&2
+        exit 1
+    }
+elif [[ "$C_CHECKIN_STATUS" == "0" && "$C_REQUEST_STATUS" != "0" ]]; then
+    grep -q "already checked in is not eligible" "$TMP_DIR/c_request.log" || {
+        echo "FAIL: refund request lost the race for an unexpected reason." >&2
+        cat "$TMP_DIR/c_request.log" "$TMP_DIR/c_checkin.log" >&2
+        exit 1
+    }
+else
+    echo "FAIL: check-in and refund request did not produce exactly one winner." >&2
+    cat "$TMP_DIR/c_request.log" "$TMP_DIR/c_checkin.log" >&2
+    exit 1
+fi
+
+ACTIVE_C="$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command \
+    "SELECT count(*) FROM private.event_ticket_refund_requests WHERE transaction_id='${TX_C}'::uuid AND request_status IN ('requested','approved','provider_pending','provider_accepted','requires_review');")"
+CHECKIN_C="$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command \
+    "SELECT count(*) FROM private.event_checkins WHERE event_ticket_order_id='${ORDER_C}'::uuid;")"
+
+if [[ "$ACTIVE_C" == "1" && "$CHECKIN_C" == "0" ]]; then
+    echo "PASS: refund request won the race; check-in was blocked."
+elif [[ "$ACTIVE_C" == "0" && "$CHECKIN_C" == "1" ]]; then
+    echo "PASS: check-in won the race; refund request was blocked."
+else
+    echo "FAIL: race did not preserve the single-admission/refund invariant (active_refunds=${ACTIVE_C}, checkins=${CHECKIN_C})." >&2
+    cat "$TMP_DIR/c_request.log" "$TMP_DIR/c_checkin.log" >&2
+    exit 1
+fi
+
+echo "EVENT TICKET REFUND REQUEST / CHECK-IN MULTI-SESSION CONTRACT: PASS"
+
