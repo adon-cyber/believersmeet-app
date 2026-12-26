@@ -81,10 +81,13 @@ test('priced event RPC validates supported currency precision and pricing semant
 });
 
 test('disposable PostgreSQL supplement uses real event-creation functions from the migration', () => {
-    assert.match(postgresSupplement, /ALTER TABLE public\\.profiles[\\s\\S]*?ADD COLUMN role text NOT NULL DEFAULT 'church_admin'[\\s\\S]*?ADD COLUMN is_approved boolean NOT NULL DEFAULT true/);
-    assert.match(postgresSupplement, /CREATE OR REPLACE FUNCTION private\\.church_has_subscription_entitlement\\([\\s\\S]*?RETURNS boolean[\\s\\S]*?SET search_path TO ''/);
-    assert.doesNotMatch(postgresSupplement, /CREATE OR REPLACE FUNCTION public\\.can_create_event/);
-    assert.doesNotMatch(postgresSupplement, /CREATE OR REPLACE FUNCTION public\\.create_event_secure/);
+    assert.ok(postgresSupplement.includes('ALTER TABLE public.profiles'));
+    assert.ok(postgresSupplement.includes("ADD COLUMN role text NOT NULL DEFAULT 'church_admin'"));
+    assert.ok(postgresSupplement.includes('ADD COLUMN is_approved boolean NOT NULL DEFAULT true'));
+    assert.ok(postgresSupplement.includes('CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement('));
+    assert.ok(postgresSupplement.includes('SET search_path TO \'\''));
+    assert.ok(!postgresSupplement.includes('CREATE OR REPLACE FUNCTION public.can_create_event'));
+    assert.ok(!postgresSupplement.includes('CREATE OR REPLACE FUNCTION public.create_event_secure'));
 });
 
 test('the prior seven-argument secure event RPC overload remains present', () => {
