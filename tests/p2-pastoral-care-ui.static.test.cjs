@@ -138,6 +138,7 @@ test('P2.2 Pastor queue creates appointment proposals and private note forms onl
     assert.match(memberJs, /data-care-load-notes/);
     assert.match(memberJs, /do not record counselling narratives/i);
     assert.match(memberJs, /update_my_pastoral_care_appointment_status/);
+    assert.match(memberJs, /if \(row\.appointment_status === 'confirmed'\)/);
     assert.doesNotMatch(memberJs, /\.from\(['"]pastoral_care_(appointments|follow_up_notes|appointment_reminders)/i);
 });
 
