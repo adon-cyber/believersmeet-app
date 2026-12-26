@@ -115,7 +115,7 @@ $function$;
 
 \ir ../supabase/migrations/20261226063628_pastoral_care_intake_foundation.sql
 \ir ../supabase/migrations/20261226063641_pastoral_care_retention_scheduler_runner.sql
-\ir ../supabase/migrations/20261226080000_pastoral_care_p2_2_appointments_reminders_notes.sql
+\ir ../supabase/migrations/20261226073500_pastoral_care_p2_2_appointments_reminders_notes.sql
 
 BEGIN;
 
