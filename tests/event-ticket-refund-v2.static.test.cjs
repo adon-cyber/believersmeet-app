@@ -43,6 +43,7 @@ test('V2 uses the existing dedicated Accounting permission namespace without aut
   for (const permission of [
     'accounting.event_ticket_refunds.read',
     'accounting.event_ticket_refunds.approve',
+    'accounting.event_ticket_refunds.submit',
     'accounting.event_ticket_refunds.evidence.record',
     'accounting.event_ticket_refunds.evidence.verify'
   ]) {
@@ -57,6 +58,10 @@ test('V2 preserves the original payment and ticket until a future verified final
   assert.match(sql, /CHECK \(request_source = 'buyer'\)/);
   assert.match(sql, /UNIQUE \(transaction_id\)/);
   assert.match(sql, /submit_provider_again/);
+  assert.match(sql, /submitted_by_user_id UUID NOT NULL/);
+  assert.match(sql, /event_ticket_refund_get_submission_context/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\\.event_ticket_refund_claim_provider_submission\\(UUID,UUID\\)\\s+TO authenticated/i);
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION public\\.event_ticket_refund_claim_provider_submission\\(UUID,UUID\\)\\s+TO service_role/i);
   assert.match(sql, /requires_review/);
   assert.doesNotMatch(sql, /UPDATE\s+public\.transactions/i);
   assert.doesNotMatch(sql, /UPDATE\s+public\.event_ticket_orders/i);
