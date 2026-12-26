@@ -35,6 +35,75 @@ BEGIN
 END;
 $preflight$;
 
+-- A paid ticket that has already admitted an attendee is not eligible for
+-- this first-release refund workflow. Lock transaction -> order before checking
+-- the immutable check-in history so concurrent admission and request creation
+-- serialize on the same rows.
+CREATE FUNCTION private.event_ticket_refund_prevent_checked_in_request()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_transaction_id uuid;
+BEGIN
+    SELECT o.transaction_id
+      INTO v_transaction_id
+      FROM public.event_ticket_orders AS o
+     WHERE o.church_id = NEW.church_id
+       AND o.id = NEW.order_id;
+
+    IF NOT FOUND OR v_transaction_id IS NULL THEN
+        RAISE EXCEPTION 'The refund request does not reference a ticket order with a payment transaction.'
+            USING ERRCODE = '23503';
+    END IF;
+
+    PERFORM 1
+      FROM public.transactions AS t
+     WHERE t.church_id = NEW.church_id
+       AND t.id = v_transaction_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The original ticket payment was not found.'
+            USING ERRCODE = '23503';
+    END IF;
+
+    PERFORM 1
+      FROM public.event_ticket_orders AS o
+     WHERE o.church_id = NEW.church_id
+       AND o.id = NEW.order_id
+       AND o.transaction_id = v_transaction_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The original ticket order changed while the refund request was being created.'
+            USING ERRCODE = '40001';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM private.event_checkins AS checkin
+         WHERE checkin.event_ticket_order_id = NEW.order_id
+    ) THEN
+        RAISE EXCEPTION 'A ticket already checked in is not eligible for the initial refund workflow.'
+            USING ERRCODE = '55000';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_prevent_checked_in_request() OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_prevent_checked_in_request()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER event_ticket_refund_requests_a_checkin_guard_trg
+BEFORE INSERT ON private.event_ticket_refund_requests
+FOR EACH ROW
+EXECUTE FUNCTION private.event_ticket_refund_prevent_checked_in_request();
+
 CREATE OR REPLACE FUNCTION public.event_ticket_check_in(
     p_event_id uuid,
     p_ticket_reference text
@@ -56,6 +125,7 @@ DECLARE
     v_existing record;
     v_checkin_id uuid;
     v_checked_in_at timestamptz;
+    v_paid_locks_acquired boolean := FALSE;
 BEGIN
     IF v_actor IS NULL OR p_event_id IS NULL THEN
         RAISE EXCEPTION 'Authentication and an event are required for check-in.'
@@ -129,6 +199,7 @@ BEGIN
                 RAISE EXCEPTION 'The paid ticket order changed while check-in was being prepared.'
                     USING ERRCODE = '40001';
             END IF;
+            v_paid_locks_acquired := TRUE;
 
             -- Registration is locked only after its payment and order. Re-read
             -- the link under lock so a stale discovery read cannot be admitted.
@@ -188,10 +259,9 @@ BEGIN
     END IF;
 
     IF v_ticket.pricing_type = 'paid' THEN
-        IF v_registration_id IS NULL
-           OR v_ticket.event_ticket_order_id IS NULL
-           OR v_order.id IS NULL
-           OR v_transaction.id IS NULL THEN
+        IF NOT v_paid_locks_acquired
+           OR v_registration_id IS NULL
+           OR v_ticket.event_ticket_order_id IS NULL THEN
             RAISE EXCEPTION 'A paid admission requires its linked transaction and locked ticket order.'
                 USING ERRCODE = '23514';
         END IF;
