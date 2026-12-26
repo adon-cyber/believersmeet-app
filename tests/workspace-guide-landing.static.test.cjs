@@ -14,10 +14,9 @@ const guideJs = read('js/workspace-guide.js');
 const nav = read('js/workspace-nav.js');
 
 test('successful sign-in routes eligible roles to the in-app guide', () => {
-    for (const line of [
-        "window.location.replace('workspace-guide.html');",
-        "window.location.replace('workspace-guide.html?access=expired');"
-    ]) assert.ok(login.includes(line), 'login is missing guide route ' + line);
+    assert.ok(login.includes("window.location.replace('workspace-guide.html');"));
+    assert.ok(login.includes("'workspace-guide.html?access=expired'"));
+    assert.ok(login.includes("window.location.replace(\n        billingRequired"));
     for (const roleRoute of [
         "const role = String(profile.role || '').toLowerCase();",
         "if (role === 'finance')",
