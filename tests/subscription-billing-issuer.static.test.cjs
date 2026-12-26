@@ -91,6 +91,7 @@ test('Expired, past-due or unentitled Church Admins land on the guide with a bil
     assert.match(guide, /entitlement\?\.has_subscription_entitlement !== true/);
     assert.match(guide, /subscription_status/);
 });
+
 test('Terms of Use and How It Works describe the automated church billing responsibility correctly', () => {
     const terms = read('terms-of-use.html');
     const flow = read('system-flow.html');
