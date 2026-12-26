@@ -11,6 +11,7 @@ const eventAccounting = read('supabase/migrations/20261129190000_event_ticket_de
 const ticketMulticurrency = read('supabase/migrations/20261130100000_event_ticket_multicurrency_foundation.sql');
 const capacity = read('supabase/migrations/20261224160000_event_capacity_v1.sql');
 const checkin = read('supabase/migrations/20261208141907_secure_event_ticket_checkin.sql');
+const checkinLockOrder = read('supabase/migrations/20261226190000_event_ticket_checkin_lock_order_v2.sql');
 const attendeeFulfilment = read('supabase/migrations/20261129200000_event_ticket_attendee_registration_integration.sql');
 const refundV2 = read('supabase/migrations/20261226180000_event_ticket_refund_v2_ledger.sql');
 
@@ -81,30 +82,57 @@ test('refund seat release must explicitly acquire the Capacity V1 event lock', (
     assert.match(capacity, /pg_advisory_xact_lock\(/);
 });
 
-test('check-in and payment fulfilment currently have opposite row-lock order and require a reconciled concurrency contract', () => {
+test('paid check-in now follows transaction -> order -> registration lock order and excludes active refunds', () => {
+    const legacyCheckin = functionBody(checkin, 'CREATE OR REPLACE FUNCTION public.event_ticket_check_in(');
+    assert.ok(
+        legacyCheckin.indexOf('FOR UPDATE OF r') < legacyCheckin.indexOf('FOR SHARE OF o, t'),
+        'the earlier check-in RPC had the registration-first lock order'
+    );
+
     const checkinFunction = functionBody(
-        checkin,
+        checkinLockOrder,
         'CREATE OR REPLACE FUNCTION public.event_ticket_check_in('
     );
-    const registrationLock = checkinFunction.indexOf('FOR UPDATE OF r');
-    const ticketPaymentLock = checkinFunction.indexOf('FOR SHARE OF o, t');
+    const transactionRead = checkinFunction.indexOf('FROM public.transactions AS t');
+    const transactionLock = checkinFunction.indexOf('FOR UPDATE;', transactionRead);
+    const orderRead = checkinFunction.indexOf('FROM public.event_ticket_orders AS o', transactionLock);
+    const orderLock = checkinFunction.indexOf('FOR UPDATE;', orderRead);
+    const registrationLock = checkinFunction.indexOf('FOR UPDATE OF r', orderLock);
+    const activeRefundCheck = checkinFunction.indexOf("refund.request_status IN (", registrationLock);
 
-    assert.notEqual(registrationLock, -1);
-    assert.notEqual(ticketPaymentLock, -1);
-    assert.ok(registrationLock < ticketPaymentLock, 'check-in locks registration before linked order and transaction');
+    assert.ok(transactionRead >= 0 && transactionLock > transactionRead);
+    assert.ok(orderRead > transactionLock && orderLock > orderRead);
+    assert.ok(registrationLock > orderLock);
+    assert.ok(activeRefundCheck > registrationLock);
+    assert.match(checkinFunction, /'requested','approved','provider_pending'/);
+    assert.match(checkinFunction, /'provider_accepted','requires_review'/);
+
+    const checkedInGuard = functionBody(
+        checkinLockOrder,
+        'CREATE FUNCTION private.event_ticket_refund_prevent_checked_in_request()'
+    );
+    const guardTransactionRead = checkedInGuard.indexOf('FROM public.transactions AS t');
+    const guardTransactionLock = checkedInGuard.indexOf('FOR UPDATE;', guardTransactionRead);
+    const guardOrderRead = checkedInGuard.indexOf('FROM public.event_ticket_orders AS o', guardTransactionLock);
+    const guardOrderLock = checkedInGuard.indexOf('FOR UPDATE;', guardOrderRead);
+    const existingCheckin = checkedInGuard.indexOf('FROM private.event_checkins AS checkin', guardOrderLock);
+
+    assert.ok(guardTransactionLock > guardTransactionRead);
+    assert.ok(guardOrderRead > guardTransactionLock);
+    assert.ok(guardOrderLock > guardOrderRead);
+    assert.ok(existingCheckin > guardOrderLock);
+    assert.match(checkedInGuard, /A ticket already checked in is not eligible/);
 
     const fulfilmentFunction = functionBody(
         attendeeFulfilment,
         'CREATE OR REPLACE FUNCTION public.event_ticket_process_verified_transaction('
     );
-    const transactionLock = fulfilmentFunction.indexOf('FROM public.transactions t');
-    const orderLock = fulfilmentFunction.indexOf('FROM public.event_ticket_orders o');
+    const fulfilmentTransactionLock = fulfilmentFunction.indexOf('FROM public.transactions t');
+    const fulfilmentOrderLock = fulfilmentFunction.indexOf('FROM public.event_ticket_orders o');
     const syncRegistration = fulfilmentFunction.indexOf('public.event_ticket_sync_registration(v_order.id)');
 
-    assert.notEqual(transactionLock, -1);
-    assert.notEqual(orderLock, -1);
-    assert.notEqual(syncRegistration, -1);
-    assert.ok(transactionLock < orderLock && orderLock < syncRegistration,
+    assert.ok(fulfilmentTransactionLock >= 0 && fulfilmentOrderLock > fulfilmentTransactionLock);
+    assert.ok(syncRegistration > fulfilmentOrderLock,
         'fulfilment locks transaction and order before registration synchronization');
 });
 
