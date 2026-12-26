@@ -210,10 +210,10 @@ test('the database-owned retention runner grants a temporary service claim only 
 
 
 test('the Staging retention scheduler is a tracked six-hour database-owned Cron job', () => {
-    assert.match(cronMigration, /cron\\.schedule\\(/);
-    assert.match(cronMigration, /believersmeet-pastoral-care-retention/);
-    assert.match(cronMigration, /'0 \\*\\/6 \\* \\* \\*'/);
-    assert.match(cronMigration, /public\\.run_pastoral_care_retention_job\\(\\)/);
+    assert.ok(cronMigration.includes('cron.schedule('));
+    assert.ok(cronMigration.includes('believersmeet-pastoral-care-retention'));
+    assert.ok(cronMigration.includes("'0 */6 * * *'"));
+    assert.ok(cronMigration.includes('public.run_pastoral_care_retention_job()'));
 });
 
 test('PostgreSQL runtime fixture covers two-church isolation, role denials, withdrawal and retention', () => {
