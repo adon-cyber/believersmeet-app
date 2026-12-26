@@ -17,7 +17,10 @@ const refundV2 = read('supabase/migrations/20261226180000_event_ticket_refund_v2
 function functionBody(source, declaration) {
     const start = source.indexOf(declaration);
     assert.notEqual(start, -1, 'missing function declaration: ' + declaration);
-    const end = source.indexOf('$function
+    const end = source.indexOf('$function$', start + declaration.length);
+    assert.notEqual(end, -1, 'missing function body terminator for: ' + declaration);
+    return source.slice(start, end + '$function$'.length);
+}
 
 test('refund Accounting source event and journal types require a dedicated V2 extension', () => {
     assert.match(eventAccounting, /CHECK \(event_type IN \([\s\S]*?'ticket_payment_completed'[\s\S]*?'ticket_payment_reversed'[\s\S]*?'ticket_revenue_recognized'[\s\S]*?\)\) NOT VALID/);
