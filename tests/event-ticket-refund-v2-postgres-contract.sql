@@ -648,10 +648,63 @@ SELECT public.test_expect_sqlstate(
 );
 RESET ROLE;
 
--- The backend passes the user ID from its verified Supabase auth.getUser()
--- result into the service-role-only claim; browsers cannot invoke this RPC.
+-- The trusted claim independently enforces maker/checker and rechecks
+-- current role state. The context lookup above is not treated as authority
+-- to submit later if the role or assignment changes in between.
 SET LOCAL ROLE service_role;
 SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_expect_sqlstate(
+    'requester cannot claim provider submission even via trusted server',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000021',
+        '10000000-0000-4000-8000-000000000001'
+    )$sql$,
+    '42501'
+);
+SELECT public.test_expect_sqlstate(
+    'original approver cannot claim provider submission even via trusted server',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000022',
+        '10000000-0000-4000-8000-000000000002'
+    )$sql$,
+    '42501'
+);
+SELECT public.test_expect_sqlstate(
+    'same-church Finance user without submit permission cannot claim',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000023',
+        '10000000-0000-4000-8000-000000000005'
+    )$sql$,
+    '42501'
+);
+
+DELETE FROM public.church_financial_user_roles
+ WHERE user_id = '10000000-0000-4000-8000-000000000009'
+   AND church_id = '20000000-0000-4000-8000-000000000001';
+SELECT public.test_expect_sqlstate(
+    'submit permission revoked after context lookup blocks the final claim',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000024',
+        '10000000-0000-4000-8000-000000000009'
+    )$sql$,
+    '42501'
+);
+INSERT INTO public.church_financial_user_roles(
+    id,church_id,user_id,role_id,revoked_at
+) VALUES (
+    '91000000-0000-4000-8000-000000000008',
+    '20000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000009',
+    '90000000-0000-4000-8000-000000000001',
+    NULL
+);
+
+-- The backend passes the user ID from its verified Supabase auth.getUser()
+-- result into the service-role-only claim; browsers cannot invoke this RPC.
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000001',
     '80000000-0000-4000-8000-000000000001',
