@@ -103,6 +103,7 @@ window.addEventListener('hashchange', handleUrlHashOnLoad);
 
     const isTrialPage = currentPath.includes('trial');
 const isSubscriptionPage = currentPath.endsWith('subscriptions.html');
+const isWorkspaceGuidePage = currentPath.endsWith('workspace-guide.html');
 const isPublicPage =
     currentPath.endsWith('index.html') ||
     currentPath.endsWith('login.html') ||
@@ -167,19 +168,19 @@ const isAuthEntryPage =
             // Route legacy Finance profiles to accounting. The accounting page
             // verifies active financial-role permissions through the database.
             if (isFinanceAccount) {
-                window.location.replace('accounting.html');
+                window.location.replace('workspace-guide.html');
                 return;
             }
 
             if (isLeadershipAccount) {
-                window.location.replace('leadership-inbox.html');
+                window.location.replace('workspace-guide.html');
                 return;
             }
 
             // Platform ownership, church billing and member routing are separate.
             if (isPlatformAdmin) {
                 if (!currentPath.endsWith('super-admin.html')) {
-                    window.location.replace('super-admin.html');
+                    window.location.replace('workspace-guide.html');
                     return;
                 }
             } else if (isAdmin) {
@@ -205,8 +206,8 @@ const isAuthEntryPage =
                         status === 'past_due';
 
                     const destination = billingRequired
-                        ? 'subscriptions.html?access=expired'
-                        : 'admin.html';
+                        ? 'workspace-guide.html?access=expired'
+                        : 'workspace-guide.html';
                     if (!currentPath.endsWith(billingRequired ? 'subscriptions.html' : 'admin.html')) {
                         window.location.replace(destination);
                         return;
@@ -217,9 +218,9 @@ const isAuthEntryPage =
                     return;
                 }
             } else {
-                window.location.replace('feed.html');
+                window.location.replace('workspace-guide.html');
             }
-        } else if (isAdmin && !isPlatformAdmin && profile?.church_id && !isSubscriptionPage) {
+        } else if (isAdmin && !isPlatformAdmin && profile?.church_id && !isSubscriptionPage && !isWorkspaceGuidePage) {
             // The billing page is the one permitted destination when a church
             // subscription is due, past due or no longer entitled.
             try {
