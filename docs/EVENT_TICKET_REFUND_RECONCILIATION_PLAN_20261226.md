@@ -349,3 +349,26 @@ Specific incompatibilities:
 Therefore, adapt no V1 SQL settlement function directly. Rebuild the finalizer on the V2 private ledger and trusted service/Finance authorization boundary only after refund account/fee/FX mapping, partial-refund admission behavior, checked-in-ticket policy, and maker-checker limits are approved.
 
 The integrated V2 finalizer acceptance must include, at minimum: exact verified settlement-to-request binding; posted balanced refund journal before order/attendee/capacity effects; atomic rollback when any Accounting/admission/capacity step fails; immutable original payment and posted receipt/revenue journals; idempotent duplicate settlement delivery; no double capacity release; concurrent check-in versus refund; completed-payment IPN replay cannot reissue a revoked ticket; and preserved registration/check-in history.
+
+## 16. Check-in/refund serialization V2 — implemented and PostgreSQL-verified (26 December 2026)
+
+The first-release rule for checked-in paid tickets is now explicit: **a ticket with an immutable `private.event_checkins` record is ineligible for the initial V2 refund request workflow**. No exception path is enabled. Registration and check-in history remain preserved.
+
+New additive candidate migration: `20261226190000_event_ticket_checkin_lock_order_v2.sql`.
+
+- Paid check-in now performs a non-locking registration discovery read, then locks the payment transaction, ticket order and registration in that order. The locked registration is re-read and its order link is validated before admission.
+- This aligns the check-in lock order with `event_ticket_process_verified_transaction` and the V2 refund request/claim/evidence paths. It removes the prior registration-first versus transaction/order-first inversion.
+- A paid ticket is not checked in while its refund request is in `requested`, `approved`, `provider_pending`, `provider_accepted` or `requires_review`.
+- A new BEFORE INSERT trigger on the private refund request ledger takes transaction then order locks and rejects a request when the ticket already has a check-in record. It runs before the existing immutable-request guard and uses the same lock order.
+- The request/check-in race is therefore serialized: request-first blocks admission; check-in-first blocks refund request creation.
+- Free coupon admission remains available through its original path. Paid check-in history is retained; no transaction, registration or check-in row is deleted or rewritten.
+
+Disposable PostgreSQL 17 acceptance now replays the original secure check-in foundation, the V2 lock-order migration and `tests/event-ticket-refund-checkin-lock-order-postgres-contract.sql`. The multi-session shell harness additionally races a real buyer refund request against an event-manager check-in for the same ticket and asserts exactly one winner.
+
+Exact code head at the time of the completed run: `5785e96c2115daad3870fb86ab4d590b6f33ea62`.
+
+- Refund V2 PostgreSQL 17 workflow: [#51989963541](https://github.com/adon-cyber/believersmeet-app/actions/runs/51989963541) — **success**.
+- The integrated run passed the V2 ledger lifecycle/security/guest exclusion contract, the check-in lock-order PostgreSQL contract, the check-in/refund race and the existing two-session refund-request idempotency/concurrency checks.
+- The PR remains Draft. This is a disposable CI replay, not a Staging migration or a provider refund call.
+
+The check-in race and checked-in-ticket eligibility rule are now implemented. The settlement finalizer is still blocked on the separate financial policy: refund payout account, fee treatment, partial-refund admission effect, FX basis/rounding and final Finance posting permissions. No financial entry is inferred from the original payment mapping.
