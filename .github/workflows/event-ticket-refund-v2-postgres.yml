@@ -1,0 +1,69 @@
+name: Event ticket refund V2 PostgreSQL 17 contract
+
+on:
+  push:
+    branches:
+      - 'work/event-ticket-refund-reconciliation-*'
+  pull_request:
+    branches:
+      - 'preview/**'
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-ticket-refund-v2-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refund-v2-contract:
+    name: event-ticket-refund-v2-postgres-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test V2 migration safety and security contract
+        run: node --test tests/event-ticket-refund-v2.static.test.cjs tests/event-ticket-refund-submit.static.test.cjs tests/event-ticket-refund-submit-policy.test.js tests/event-ticket-refund-submit-body.test.js tests/pesapal-event-ticket-tender.test.js tests/event-ticket-refund-evidence-file.test.js tests/event-ticket-refund-v2-evidence.static.test.cjs tests/event-ticket-refund-v2-finalizer-integration.static.test.cjs
+
+      - name: Apply disposable PostgreSQL 17 fixture, migration and contract
+        env:
+          PGPASSWORD: postgres
+        shell: bash
+        run: |
+          docker run --rm --network host \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            bash -ceu '
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_ticket_refund_v2_postgres_fixture.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261226180000_event_ticket_refund_v2_ledger.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-ticket-refund-v2-postgres-contract.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261208141907_secure_event_ticket_checkin.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261226190000_event_ticket_checkin_lock_order_v2.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-ticket-refund-checkin-lock-order-postgres-contract.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event_ticket_refund_v2_concurrency_setup.sql
+              DATABASE_URL="postgresql://postgres@127.0.0.1:5432/believersmeet_test" bash tests/event-ticket-refund-v2-concurrency.sh
+            '
