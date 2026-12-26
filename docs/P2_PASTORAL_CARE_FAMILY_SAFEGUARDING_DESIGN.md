@@ -4,7 +4,7 @@
 **Repository:** `adon-cyber/believersmeet-app`  
 **Review branch:** `work/p2-pastoral-care-family-safeguarding-20261217`  
 **Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
-**Status:** P2.1 database foundation and trusted retention scheduler installed on BelieversMeet-Staging only. The source branch and regression suite are being reconciled to the exact Staging migration versions. All church intake policies remain disabled; no case data has been collected; Production is untouched.
+**Status:** P2.1 database foundation and trusted retention scheduler are installed on BelieversMeet-Staging only. P2.2 appointment, reminder and restricted-note implementation plus the signed-in role-aware guide are under exact-HEAD PostgreSQL 17, security and regression testing on `preview/user-guide-pastoral-care-p2-2-20261226`. The P2.2 migration has not yet been applied to Staging. All church intake policies remain disabled; no case data has been collected; Production is untouched.
 
 > This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. The Staging rollout does not authorize a Production migration or sensitive-data collection. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
 
@@ -124,16 +124,20 @@ The member/Pastor and Church Admin pages continue to use only the dedicated RPCs
 
 The runtime fixture creates disposable churches and profiles in PostgreSQL 17 and verifies enabled/disabled intake, consent-version matching and snapshots, same-church route constraints, Church Admin-only policy/roster access, Super Admin denial, requester isolation, Pastor-only assignment access, Deacon denial, role/membership revocation, withdrawal, closure, per-request consent/retention snapshots, required consent-version change when policy terms change, automatic intake shutdown when the final Pastor is lost, stale scheduler recovery and explicit Admin re-enable, direct-table privilege revocation and service-role retention purge. CI also checks page JavaScript syntax and member/Pastor/Admin UI boundaries. Passing these checks validates the source candidate against the isolated fixture only; it is not live Staging or browser acceptance.
 
-## 4. P2B — Restricted notes, appointments and follow-up
+## 4. P2.2 — Appointments, reminders and restricted operational notes
 
-Only after P2A authorization is proven:
+The P2.2 candidate is implemented on the feature branch; Staging application remains a separate release gate.
 
-- Add appointment scheduling and reminders using church-local time and the existing notification centre.
-- Keep appointment details separate from confidential case notes.
-- Introduce confidential notes only after the authorized professional/role model, access audit, retention and correction process are approved.
-- Provide explicit access revocation when assignment, role, active status, church membership or account status changes.
-- Use generic notification text; never include case subject, sensitive category, narrative or child information in push/email previews.
-- Do not present the feature as clinical diagnosis, emergency response or a substitute for local professional services.
+- Only a currently assigned, active, unblocked Pastor in the same approved church can propose or manage an appointment for that exact open request. A Pastor cannot schedule against another Pastor's assignment, and overlapping proposed/confirmed appointments for the same Pastor are rejected.
+- A member can view only their own appointment, and can confirm or decline a proposed time before it starts. A proposed appointment is not treated as confirmed until the member responds.
+- A confirmed appointment can be completed only at/after its scheduled start, marked no-show only after the defined 15-minute grace period, or cancelled by the currently assigned Pastor. Closing the request or assignment cancels open appointments and skips queued reminders.
+- The reminder worker is database-owner-only and scheduled every 15 minutes. It creates generic in-app notifications for the active requester and currently assigned Pastor only, and only for eligible confirmed future appointments. The 24-hour and 1-hour offsets are skipped when the appointment was created too late for that reminder to be useful. Optional email/browser push is delegated to the existing notification pipeline and each recipient's notification preferences.
+- Notifications never include the request category, appointment notes, request narrative, contact details or child/medical/safeguarding information. Reminder copy only tells the recipient that a Pastoral Care appointment is coming up and asks them to sign in to review details.
+- Follow-up notes are limited to operational types (contact attempt, visit outcome, next step) and 10–2,000 characters. Only the currently assigned active Pastor can add or read them. The requester, Deacon, Church Admin, platform Super Admin and unassigned Pastors have no note-read/write RPC. Notes are append-only; there is deliberately no edit/delete RPC.
+- Appointment, reminder and note content are children of the parent request and follow its saved retention expiry. Deleting/purging the parent request cascades its child operational content. A separate metadata-only audit records event identifiers and timestamps without storing note text, request category or narrative.
+- Role, church, membership, account status, block or assignment changes continue to revoke access. Keep the workflow separate from confidential counselling notes, Prayer Wall and visitor follow-up. It is not a clinical, emergency, child-safeguarding or benevolence-disbursement service.
+
+The disposable PostgreSQL 17 fixture must prove same-church and cross-church isolation; member owner-only appointment visibility and response; assigned Pastor-only schedule and note access; Deacon, Church Admin, platform Super Admin and unassigned Pastor denial; overlap prevention; proposed/confirmed/completed/no-show time rules; generic reminders to eligible recipients only; stale-assignment and short-notice reminder suppression; metadata-only audit; child-record retention cascade; and direct-table/worker grant denial. These are code-candidate checks only until the matching migration is applied to Staging and the authenticated Preview pages pass browser/mobile acceptance.
 
 ## 5. P2C — Welfare / benevolence
 
@@ -208,11 +212,11 @@ For every slice: source migration provenance must be checked against the actual 
 
 This source package does **not**:
 
-- Apply these P2.1 migrations to Production, enable any church intake policy, configure Pastor routes or collect case data. The Staging-only schema and Cron registration are already installed.
+- Apply any P2.1 or P2.2 migration to Production, enable a church intake policy, configure Pastor routes or collect case data. Only the P2.1 schema and retention Cron job are currently installed in Staging; the P2.2 candidate still requires exact-HEAD runtime acceptance and a Staging-only migration.
 - Deploy Edge Functions or configure Supabase/Vercel environment variables.
 - Enable any pastoral, welfare, family, child or safeguarding intake.
 - Add profile roles or change assignments.
 - Create child profiles, collect sensitive data or issue pickup credentials.
 - Change Staging, Production, payment state, existing appointments or prayer requests.
 
-The next P2.1 gate is exact-HEAD Preview deployment plus browser/mobile acceptance of the matching branch. The Staging database and recurring retention job are installed, but church intake remains disabled, and Production rollout is not authorized by this Staging approval.
+The next gates are: pass exact-HEAD P2.1/P2.2 PostgreSQL and full-regression CI; apply the reviewed P2.2 migration to Staging only; verify its grants, tables, triggers and 15-minute reminder job; deploy the final role-aware guide/appointment UI Preview; and complete authenticated Member/Pastor/Church Admin browser acceptance. Church intake must stay disabled until a Church Admin explicitly configures that church's consent, retention and Pastor routing. Production rollout is not authorized.
