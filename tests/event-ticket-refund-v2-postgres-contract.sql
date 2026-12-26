@@ -698,6 +698,7 @@ SELECT public.test_expect_sqlstate(
     )$sql$,
     '42501'
 );
+RESET ROLE;
 INSERT INTO public.church_financial_user_roles(
     id,church_id,user_id,role_id,revoked_at
 ) VALUES (
