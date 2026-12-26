@@ -84,8 +84,8 @@ AS $function$
     );
 $function$;
 
-\ir ../supabase/migrations/20261217120000_pastoral_care_intake_foundation.sql
-\ir ../supabase/migrations/20261225130000_pastoral_care_retention_scheduler_runner.sql
+\ir ../supabase/migrations/20261226063628_pastoral_care_intake_foundation.sql
+\ir ../supabase/migrations/20261226063641_pastoral_care_retention_scheduler_runner.sql
 
 BEGIN;
 
