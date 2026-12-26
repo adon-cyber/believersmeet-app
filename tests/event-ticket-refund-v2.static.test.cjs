@@ -75,6 +75,20 @@ test('V2 preserves the original payment and ticket until a future verified final
   assert.doesNotMatch(sql, /UPDATE\s+public\.event_registrations/i);
 });
 
+test('V2 excludes private Guest/Manual attendee orders from the buyer Pesapal refund path', () => {
+  assert.match(sql, /to_regclass\('private\.event_ticket_guest_attendees'\) IS NULL/);
+  const requestStart = sql.indexOf('CREATE FUNCTION public.event_ticket_refund_request(');
+  const requestEnd = sql.indexOf('ALTER FUNCTION public.event_ticket_refund_request', requestStart);
+  const contextStart = sql.indexOf('CREATE FUNCTION public.event_ticket_refund_get_submission_context(');
+  const contextEnd = sql.indexOf('ALTER FUNCTION public.event_ticket_refund_get_submission_context', contextStart);
+  const claimStart = sql.indexOf('CREATE FUNCTION public.event_ticket_refund_claim_provider_submission(');
+  const claimEnd = sql.indexOf('ALTER FUNCTION public.event_ticket_refund_claim_provider_submission', claimStart);
+  assert.ok(sql.slice(requestStart, requestEnd).includes('private.event_ticket_guest_attendees'));
+  assert.ok(sql.slice(contextStart, contextEnd).includes('private.event_ticket_guest_attendees'));
+  assert.ok(sql.slice(claimStart, claimEnd).includes('private.event_ticket_guest_attendees'));
+  assert.match(sql, /A paid ticket order owned by this account was not found/);
+});
+
 test('all public security-definer RPCs pin an empty search_path', () => {
   const functions = [...sql.matchAll(/CREATE FUNCTION public\.([a-z0-9_]+)\([\s\S]*?AS \$function\$[\s\S]*?\$function\$;/gi)];
   assert.ok(functions.length >= 10, 'expected the V2 public RPC set');
