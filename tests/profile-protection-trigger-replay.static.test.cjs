@@ -10,6 +10,10 @@ const migration = fs.readFileSync(
     path.join(root, 'supabase/migrations/20261226195000_attach_profile_protection_trigger.sql'),
     'utf8'
 );
+const foundation = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261105180000_foundation_v4.sql'),
+    'utf8'
+);
 
 test('clean V4 replay attaches the canonical profile protection trigger exactly once', () => {
     assert.match(migration, /to_regprocedure\('public\.prevent_admin_role_change\(\)'\)/);
@@ -23,8 +27,10 @@ test('clean V4 replay attaches the canonical profile protection trigger exactly 
 });
 
 test('profile protection migration preserves the V4 authorization workflow', () => {
+    assert.match(foundation, /CREATE TABLE "private"\."profile_church_link_authorizations"/);
+    assert.match(foundation, /CREATE TABLE "private"\."profile_role_authorizations"/);
+    assert.match(foundation, /FROM private\.profile_church_link_authorizations a/);
+    assert.match(foundation, /FROM private\.profile_role_authorizations a/);
     assert.match(migration, /transaction-scoped one-use authorization records/);
-    assert.match(migration, /private\.profile_church_link_authorizations/);
-    assert.match(migration, /private\.profile_role_authorizations/);
     assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.prevent_admin_role_change/);
 });
