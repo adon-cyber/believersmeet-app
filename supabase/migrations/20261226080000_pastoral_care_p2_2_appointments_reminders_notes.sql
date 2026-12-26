@@ -436,7 +436,7 @@ BEGIN
             USING ERRCODE = '42501';
     END IF;
 
-    IF v_status NOT IN ('proposed', 'confirmed') THEN
+    IF NOT FOUND OR v_status NOT IN ('proposed', 'confirmed') THEN
         RAISE EXCEPTION 'This appointment is already closed.'
             USING ERRCODE = '55000';
     END IF;
@@ -591,7 +591,7 @@ BEGIN
        AND assignment.recipient_profile_id = v_actor_id
        AND assignment.assignment_status IN ('assigned', 'contacted')
        AND request_row.status IN ('assigned', 'contacted')
-     FOR KEY SHARE OF assignment, request_row;
+     FOR SHARE OF assignment, request_row;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Only the currently assigned Pastor may read follow-up notes for this request.'
@@ -830,6 +830,8 @@ BEGIN
             appointment.status IN ('declined', 'cancelled', 'completed', 'no_show')
             OR appointment.starts_at <= pg_catalog.clock_timestamp()
             OR request_row.status IN ('closed', 'withdrawn')
+            OR (reminder.reminder_minutes = 1440
+                AND appointment.starts_at <= pg_catalog.clock_timestamp() + interval '2 hours')
             OR NOT EXISTS (
                 SELECT 1
                   FROM public.profiles AS recipient
