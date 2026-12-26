@@ -14,6 +14,14 @@ test('refund-submit parser handles already parsed JSON, Buffer and raw UTF-8 str
     assert.deepEqual(await readRefundRequestBody({ body: JSON.stringify(object) }), object);
 });
 
+test('refund-submit parser enforces the same byte limit on pre-parsed objects', async () => {
+    const body = { refund_request_id: 'x'.repeat(20) };
+    await assert.rejects(
+        readRefundRequestBody({ body }, 10),
+        { code: 'REFUND_REQUEST_TOO_LARGE', statusCode: 413 }
+    );
+});
+
 test('refund-submit parser reads the streamed request used by the shared Vercel handler', async () => {
     const json = JSON.stringify({ refund_request_id: '60000000-0000-4000-8000-000000000001' });
     assert.deepEqual(
