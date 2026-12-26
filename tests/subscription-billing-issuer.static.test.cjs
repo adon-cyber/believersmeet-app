@@ -73,24 +73,24 @@ test('Checkout receives the church billing identity from the protected claim RPC
     assert.doesNotMatch(api, /\.from\('churches'\)/);
 });
 
-test('Expired, past-due or unentitled Church Admins are routed to billing after login and cannot open the admin workspace', () => {
+test('Expired, past-due or unentitled Church Admins land on the guide with a billing action and cannot open Admin', () => {
     const login = read('login.html');
     const guard = read('js/auth-guard.js');
+    const guide = read('js/workspace-guide.js');
     const admin = read('admin.html');
     assert.match(login, /get_my_subscription_entitlement/);
-    assert.match(login, /subscriptions\.html\?access=expired/);
+    assert.match(login, /workspace-guide\.html\?access=expired/);
+    assert.match(login, /billingRequired/);
     assert.match(guard, /get_my_subscription_entitlement/);
     assert.match(guard, /subscriptions\.html\?access=expired/);
+    assert.match(guard, /!isWorkspaceGuidePage/);
     assert.match(admin, /js\/auth-guard\.js/);
     assert.match(admin, /get_my_subscription_entitlement/);
-    assert.match(login, /entitlement\?\.has_subscription_entitlement !== true/);
-    assert.match(guard, /entitlement\?\.has_subscription_entitlement !== true/);
-    assert.match(login, /subscriptionStatus === 'past_due'/);
-    assert.match(guard, /status === 'past_due'/);
-    assert.doesNotMatch(login, /\['past_due', 'suspended', 'cancelled'\]/);
-    assert.doesNotMatch(guard, /\['past_due', 'suspended', 'cancelled'\]/);
+    assert.match(guide, /subscriptions\.html\?access=expired/);
+    assert.match(guide, /Review church billing/);
+    assert.match(guide, /entitlement\?\.has_subscription_entitlement !== true/);
+    assert.match(guide, /subscription_status/);
 });
-
 test('Terms of Use and How It Works describe the automated church billing responsibility correctly', () => {
     const terms = read('terms-of-use.html');
     const flow = read('system-flow.html');
