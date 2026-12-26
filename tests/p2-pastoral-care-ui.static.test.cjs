@@ -143,7 +143,7 @@ test('P2.2 Pastor queue creates appointment proposals and private note forms onl
 });
 
 test('P2.2 in-app reminder messages stay generic and optional delivery remains preference controlled', () => {
-    const migration = read('supabase/migrations/20261226080000_pastoral_care_p2_2_appointments_reminders_notes.sql');
+    const migration = read('supabase/migrations/20261226073500_pastoral_care_p2_2_appointments_reminders_notes.sql');
     assert.match(migration, /Pastoral Care appointment reminder/);
     assert.match(migration, /You have a Pastoral Care appointment coming up\. Sign in to review the time and details\./);
     assert.doesNotMatch(migration.match(/FUNCTION public\.run_pastoral_care_appointment_reminder_job\(\)[\s\S]*?\$function\$;/)[0], /request_row\.category|note_text|contact_detail|medical_history/i);
