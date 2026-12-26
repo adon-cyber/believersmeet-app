@@ -59,6 +59,7 @@ test('members can confirm or decline only their own proposed appointments', () =
     assert.ok(respond.includes("a.status = 'proposed'"));
     assert.ok(respond.includes("p_response NOT IN ('confirm', 'decline')"));
     assert.ok(respond.includes('v_starts_at <= pg_catalog.clock_timestamp()'));
+    assert.ok(respond.includes('FOR UPDATE OF a, r'));
 });
 
 test('only the current assigned Pastor may complete, cancel or mark an appointment no-show', () => {
