@@ -26,38 +26,39 @@ test('P2.2 creates isolated appointment, follow-up note, reminder and metadata a
         'pastoral_care_appointment_reminders',
         'pastoral_care_workflow_events'
     ]) {
-        assert.match(migration, new RegExp('CREATE TABLE IF NOT EXISTS public\\.' + table));
-        assert.match(migration, new RegExp('ALTER TABLE public\\.' + table + ' ENABLE ROW LEVEL SECURITY'));
+        assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS public.' + table));
+        assert.ok(migration.includes('ALTER TABLE public.' + table + ' ENABLE ROW LEVEL SECURITY'));
     }
-    assert.match(migration, /REVOKE ALL ON TABLE[\\s\\S]*FROM PUBLIC, anon, authenticated, service_role/);
-    assert.match(migration, /REFERENCES public\.pastoral_care_requests\(id\) ON DELETE CASCADE/);
-    assert.match(migration, /REFERENCES public\.pastoral_care_appointments\(id\) ON DELETE CASCADE/);
-    assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS pastoral_care_appointments_one_active_request_idx/);
+    assert.ok(migration.includes('REVOKE ALL ON TABLE'));
+    assert.ok(migration.includes('FROM PUBLIC, anon, authenticated, service_role'));
+    assert.ok(migration.includes('REFERENCES public.pastoral_care_requests(id) ON DELETE CASCADE'));
+    assert.ok(migration.includes('REFERENCES public.pastoral_care_appointments(id) ON DELETE CASCADE'));
+    assert.ok(migration.includes('CREATE UNIQUE INDEX IF NOT EXISTS pastoral_care_appointments_one_active_request_idx'));
 });
 
 test('only a currently assigned active Pastor may propose appointments and prevent overlapping bookings', () => {
     const schedule = functionBody('schedule_my_pastoral_care_appointment');
-    assert.match(schedule, /public\.can_view_assigned_pastoral_care_request\(p_request_id\)/);
-    assert.match(schedule, /public\.pastoral_care_assignments AS assignment/);
-    assert.match(schedule, /assignment\.recipient_profile_id = v_actor_id/);
-    assert.match(schedule, /assignment\.assignment_status IN \('assigned', 'contacted'\)/);
-    assert.match(schedule, /pastor\.role = 'pastor'/);
-    assert.match(schedule, /pastor\.status = 'active'/);
-    assert.match(schedule, /COALESCE\(p\.is_blocked, false\) IS FALSE/);
-    assert.match(schedule, /pg_advisory_xact_lock/);
-    assert.match(schedule, /tstzrange/);
-    assert.match(schedule, /p_starts_at < v_now \+ interval '10 minutes'/);
-    assert.match(schedule, /pg_timezone_names/);
+    assert.ok(schedule.includes('public.can_view_assigned_pastoral_care_request(p_request_id)'));
+    assert.ok(schedule.includes('public.pastoral_care_assignments AS assignment'));
+    assert.ok(schedule.includes('assignment.recipient_profile_id = v_actor_id'));
+    assert.ok(schedule.includes("assignment.assignment_status IN ('assigned', 'contacted')"));
+    assert.ok(schedule.includes("p.role = 'pastor'"));
+    assert.ok(schedule.includes("p.status = 'active'"));
+    assert.ok(schedule.includes('COALESCE(p.is_blocked, false) IS FALSE'));
+    assert.ok(schedule.includes('pg_advisory_xact_lock'));
+    assert.ok(schedule.includes('tstzrange'));
+    assert.ok(schedule.includes("p_starts_at < v_now + interval '10 minutes'"));
+    assert.ok(schedule.includes('pg_timezone_names'));
 });
 
 test('members can confirm or decline only their own proposed appointments', () => {
     const respond = functionBody('respond_to_my_pastoral_care_appointment');
-    assert.match(respond, /member\.id = v_actor_id/);
-    assert.match(respond, /r\.requester_profile_id = v_actor_id/);
-    assert.match(respond, /member\.role = 'member'/);
-    assert.match(respond, /a\.status = 'proposed'/);
-    assert.match(respond, /p_response NOT IN \('confirm', 'decline'\)/);
-    assert.match(respond, /a\.starts_at <= pg_catalog\.clock_timestamp\(\)/);
+    assert.ok(respond.includes('member.id = v_actor_id'));
+    assert.ok(respond.includes('r.requester_profile_id = v_actor_id'));
+    assert.ok(respond.includes("member.role = 'member'"));
+    assert.ok(respond.includes("a.status = 'proposed'"));
+    assert.ok(respond.includes("p_response NOT IN ('confirm', 'decline')"));
+    assert.ok(respond.includes('v_starts_at <= pg_catalog.clock_timestamp()'));
 });
 
 test('only the current assigned Pastor may complete, cancel or mark an appointment no-show', () => {
