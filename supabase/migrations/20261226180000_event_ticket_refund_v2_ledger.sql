@@ -97,6 +97,7 @@ BEGIN
        OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_get_submission_context(uuid)') IS NOT NULL
+       OR to_regprocedure('private.event_ticket_refund_assert_submitter_permission(uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_request(uuid,numeric,text,uuid)') IS NOT NULL
