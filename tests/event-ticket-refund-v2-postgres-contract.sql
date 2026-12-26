@@ -334,6 +334,17 @@ SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT public.test_expect_sqlstate(
+    'a memberless guest ticket cannot enter the buyer refund request workflow',
+    $sql$SELECT public.event_ticket_refund_request(
+        '50000000-0000-4000-8000-000000000007',
+        25000,
+        'Guest tickets must use their separate manual workflow.',
+        '70000000-0000-4000-8000-000000000031'
+    )$sql$,
+    'P0002'
+);
+
+SELECT public.test_expect_sqlstate(
     'ticket purchaser cannot request a refund for another buyer order',
     $sql$SELECT public.event_ticket_refund_request(
         '50000000-0000-4000-8000-000000000005',
@@ -732,6 +743,57 @@ INSERT INTO public.church_financial_user_roles(
     '90000000-0000-4000-8000-000000000001',
     NULL
 );
+
+-- A malformed/legacy buyer-labelled refund row must not turn a private
+-- memberless guest order into a Pesapal refund, even if Finance approves it.
+INSERT INTO private.event_ticket_refund_requests(
+    id,church_id,event_id,order_id,transaction_id,buyer_user_id,
+    requested_by_user_id,request_source,request_idempotency_key,
+    original_amount,requested_amount,currency_code,currency_minor_unit_exponent,reason
+) VALUES (
+    '60000000-0000-4000-8000-000000000007',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000002',
+    '50000000-0000-4000-8000-000000000007',
+    '40000000-0000-4000-8000-000000000007',
+    '10000000-0000-4000-8000-000000000005',
+    '10000000-0000-4000-8000-000000000005',
+    'buyer','70000000-0000-4000-8000-000000000031',
+    25000,25000,'UGX',0,'Legacy guest-linked refund must be rejected.'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.event_ticket_refund_decide(
+    '60000000-0000-4000-8000-000000000007',
+    'approved',
+    'Fixture-only legacy guest request for fail-closed contract.'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SELECT public.test_expect_sqlstate(
+    'Finance submission context rejects a memberless guest order',
+    $sql$SELECT public.event_ticket_refund_get_submission_context('60000000-0000-4000-8000-000000000007')$sql$,
+    '55000'
+);
+RESET ROLE;
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_expect_sqlstate(
+    'trusted Pesapal provider claim rejects a memberless guest order',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000007',
+        '80000000-0000-4000-8000-000000000031',
+        '10000000-0000-4000-8000-000000000009'
+    )$sql$,
+    '55000'
+);
+RESET ROLE;
 
 SET LOCAL ROLE service_role;
 SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
