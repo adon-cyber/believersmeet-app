@@ -283,3 +283,42 @@ The final Finance claim contract was strengthened so the trusted database claim 
 No provider call is made unless the four Preview/Accounting/refund/policy gates are set. The feature remains disabled in this source branch. The evidence service also requires the same core gates and a separate `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true` flag; a missing or mismatched private bucket fails closed and is not auto-created.
 
 This section is documentation-only; its commit changes the branch head and requires CI to rerun on the new exact head before validation is claimed.
+
+## 14. Guest identity exclusion and settlement-finalizer audit — 26 December 2026
+
+### Guest/Manual separation
+
+The Guest/Manual foundation creates venue orders with `event_ticket_orders.buyer_user_id IS NULL` and stores guest identity in `private.event_ticket_guest_attendees`. The V2 migration now requires that private identity table to exist and explicitly excludes its rows in all three member-only layers:
+
+- Buyer request lookup and locked eligibility check.
+- Finance submission-context eligibility check.
+- Final trusted service-role provider-claim eligibility check.
+
+The disposable PostgreSQL 17 fixture now includes a completed, issued, memberless guest order. Tests prove the normal buyer request RPC denies it, and that even a deliberately malformed legacy buyer-labelled refund row for that guest order is rejected by submission context and the trusted provider claim. The request guard is re-enabled before approval and provider checks; only the disposable test transaction disables it momentarily to construct the legacy-row scenario. Guest/manual/offline reimbursement remains a separate future workflow.
+
+### Capacity and admission-history constraints
+
+The existing Capacity V1 function counts qualifying ticket orders as seats and excludes orders whose `ticket_status = 'REVOKED'`. Linked paid member registrations do not create a second seat; free registrations without a linked ticket order are counted separately.
+
+The ticket-order capacity trigger returns early when an order no longer occupies a seat. Therefore a refund finalizer cannot rely on that trigger to serialize seat release: it must explicitly take the event capacity advisory lock while holding the ticket order row lock, following the established transaction/order lock discipline. The exact lock order must be verified against the payment fulfilment and accounting recognition paths in the integrated finalizer contract.
+
+Paid registration deletion is guarded; the existing guard only permits it when the order is both `payment_status = 'REVERSED'` and `ticket_status = 'REVOKED'`. A Pesapal refund is not permission to rewrite the original payment transaction to a reversal. Private check-in rows reference the registration with `ON DELETE RESTRICT`, and check-in validates that the paid ticket remains `ISSUED`. The intended finalizer must therefore preserve the original transaction, registration and check-in history, revoke the ticket order only after the refund journal is properly posted, and block future admissions through the revoked ticket state. Any active-roster projection change needs a separate, explicit contract; no attendee/check-in row deletion is part of this tranche.
+
+### Accounting finalizer is blocked on explicit treatment decisions
+
+The existing event-ticket Accounting mapping stores clearing, deferred-revenue and ticket-income accounts plus fund/department dimensions. The immutable payment snapshot captures the original mapping/version and currency/FX context. It does **not** define an explicit refund payout/settlement account or a refund-specific FX/fee mapping.
+
+The event-ticket source-journal helper currently recognizes only `event_ticket_payment` and `event_ticket_revenue` source types. Its journals flow through the existing submit/approve/post controls: journal totals and each fund must balance, accounts/dimensions must remain active, the accounting period must be open, and threshold-based journals require independent approval. Revenue recognition is separately gated by explicit event delivery confirmation and the posted original receipt journal.
+
+The refund finalizer must not post a guessed entry. A refund before revenue recognition may reduce deferred revenue; a refund after recognition needs a revenue reduction/contra-revenue treatment. The balancing credit depends on where the merchant actually pays the refund from (unsettled Pesapal clearing versus a settled bank/wallet/payout balance). Currency differences and provider fees may also affect the journal. Those are not determined by the current event-ticket mapping.
+
+The following controls must be decided before building or enabling the finalizer:
+
+1. Whether card partial refunds remain valid tickets or revoke admission; the one-provider-attempt rule means the remaining ticket lifecycle must be explicit.
+2. Refunds requested after check-in: block automatically, or allow only a separately approved exception?
+3. Which ledger accounts represent Pesapal clearing, merchant payout/bank, deferred revenue and contra-ticket-income, including account mapping effective dates.
+4. Refund fee treatment and actual payout evidence; distinguish Pesapal acceptance/merchant approval from confirmed settlement to the recipient.
+5. Refund currency/FX basis, rounding and realised FX gain/loss when original transaction and actual refund settlement differ.
+6. Finance submission/approval/posting permissions and amount thresholds, preserving maker-checker across refund request, provider submission, evidence verification and journal approval/posting.
+
+The recommended implementation boundary is to create a distinct refund Accounting source event and immutable refund snapshot, then make ticket revocation/capacity release atomic with the successful posting of that refund journal (or an equivalently transactionally coupled posting operation). It must never rewrite the original payment transaction or posted receipt/revenue journal. No finalizer, refund journal mapping, Staging migration or role/flag change is included in this PR.
