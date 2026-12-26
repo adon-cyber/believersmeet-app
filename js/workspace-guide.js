@@ -153,6 +153,94 @@
         })[role] || 'BelieversMeet account';
     }
 
+
+    function initializeGuideEnhancements(role) {
+        const search = $('guide-search');
+        const searchStatus = $('guide-search-status');
+        const searchEmpty = $('guide-search-empty');
+        const taskCards = $('guide-workspace-cards');
+        const faqList = $('guide-faq-list');
+
+        if (search) {
+            const updateSearch = () => {
+                const query = search.value.trim().toLowerCase();
+                const items = [
+                    ...Array.from(taskCards?.querySelectorAll(':scope > article') || []),
+                    ...Array.from(faqList?.querySelectorAll('[data-guide-help]') || [])
+                ];
+                let visible = 0;
+                items.forEach(item => {
+                    const matches = !query || item.textContent.toLowerCase().includes(query);
+                    item.hidden = !matches;
+                    if (matches) visible += 1;
+                });
+                if (searchStatus) {
+                    searchStatus.textContent = query
+                        ? visible + ' matching task or help topic' + (visible === 1 ? '' : 's') + '.'
+                        : 'Showing all available tasks and help topics.';
+                }
+                if (searchEmpty) searchEmpty.classList.toggle('hidden', visible > 0);
+            };
+            search.addEventListener('input', updateSearch);
+        }
+
+        const checklistHost = $('guide-checklist');
+        if (!checklistHost || !state.user?.id) return;
+        const destinationLabel = state.destination && state.destination.includes('accounting')
+            ? 'Open your Accounting workspace'
+            : state.destination && state.destination.includes('super-admin')
+                ? 'Open the platform control centre'
+                : state.destination && state.destination.includes('subscriptions')
+                    ? 'Review your church billing'
+                    : role === 'pastor' || role === 'deacon'
+                        ? 'Open your Leadership Inbox'
+                        : 'Open your main workspace';
+        const tasks = [
+            { id: 'profile', label: 'Review your profile information', href: 'profile.html' },
+            { id: 'notifications', label: 'Review your notification preferences', href: 'settings.html' },
+            { id: 'workspace', label: destinationLabel, href: state.destination || 'workspace-guide.html' },
+            { id: 'handbook', label: 'Read the user handbook', href: 'system-flow.html' }
+        ];
+        const storageKey = 'believersmeet:guide-checklist:v1:' + state.user.id;
+        let completed = [];
+        try {
+            const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+            if (Array.isArray(stored)) completed = stored.filter(id => tasks.some(task => task.id === id));
+        } catch (error) {
+            showStatus('Checklist progress could not be loaded in this browser. You can still use every guide link.', 'warning');
+        }
+
+        checklistHost.innerHTML = tasks.map(task => {
+            const checked = completed.includes(task.id);
+            return '<label class="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm transition hover:border-blue-200">' +
+                '<input type="checkbox" data-guide-check="' + task.id + '"' + (checked ? ' checked' : '') +
+                    ' class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500">' +
+                '<span class="min-w-0 flex-1"><span class="block font-semibold text-slate-800">' + escapeHtml(task.label) + '</span>' +
+                '<a href="' + escapeHtml(task.href) + '" class="mt-1 inline-flex text-xs font-semibold text-blue-700 hover:underline">Open <i class="fas fa-arrow-right ml-1 mt-0.5"></i></a></span></label>';
+        }).join('');
+
+        const progress = $('guide-progress');
+        const progressLabel = $('guide-progress-label');
+        const progressBar = $('guide-progress-bar');
+        const updateProgress = () => {
+            const selected = Array.from(checklistHost.querySelectorAll('[data-guide-check]:checked'))
+                .map(input => input.getAttribute('data-guide-check'));
+            const percent = Math.round((selected.length / tasks.length) * 100);
+            if (progressLabel) progressLabel.textContent = selected.length + ' of ' + tasks.length + ' completed';
+            if (progress) progress.setAttribute('aria-valuenow', String(selected.length));
+            if (progressBar) progressBar.style.width = percent + '%';
+            try {
+                window.localStorage.setItem(storageKey, JSON.stringify(selected));
+            } catch (error) {
+                showStatus('This browser could not save checklist progress. You can still use the checklist.', 'warning');
+            }
+        };
+        checklistHost.addEventListener('change', event => {
+            if (event.target?.matches('[data-guide-check]')) updateProgress();
+        });
+        updateProgress();
+    }
+
     async function initialize() {
         try {
             state.client = await waitForClient();
@@ -227,6 +315,7 @@
                 : 'Continue to my workspace <i class="fas fa-arrow-right"></i>';
 
             $('guide-workspace-cards').innerHTML = roleCards(role).join('');
+            initializeGuideEnhancements(role);
         } catch (error) {
             showStatus(error?.message || 'Your guide could not be loaded. Refresh and try again.', 'error');
             $('guide-workspace-cards').innerHTML =
