@@ -1,7 +1,7 @@
 # Event Ticket Refunds — Reconciled V2 Architecture and Acceptance Plan
 
 **Date:** 26 December 2026 (Africa/Kampala)  
-**Status:** Draft architecture reconciliation; no runtime implementation, migration application, Staging write, deployment or merge in this tranche  
+**Status:** V2 private ledger core implemented in source; exact-head PostgreSQL 17 and Node 24 contracts passed; no Staging migration application, deployment or merge  
 **Working branch:** `work/event-ticket-refund-reconciliation-20261226`  
 **Base:** `preview/user-guide-pastoral-care-p2-2-20261226`  
 **Production:** untouched
@@ -200,3 +200,35 @@ All SQL fixtures must run against disposable PostgreSQL 17 databases and roll ba
 - Do not perform Staging writes/migrations, Vercel deployment/alias changes, Production actions or PR merges as part of this plan.
 - Before a future Staging migration, perform a read-only inventory and preflight, confirm a unique migration version against both Git source and Staging history, show the exact migration order and request explicit authorization.
 - Production remains untouched.
+
+
+## 11. V2 implementation tranche — 26 December 2026
+
+The first V2 runtime-source tranche is now present on this reconciliation branch:
+
+- `supabase/migrations/20261226180000_event_ticket_refund_v2_ledger.sql` — the single V2 migration version. It carries the private ledger foundation, purchaser-only request/list RPCs, independent Finance decision RPC, one-time service-role provider claim/outcome RPCs, and private settlement evidence/verification/attestation RPCs. It does not create the conflicting `20261224180000` migration version.
+- Eight private ledger tables retain RLS + Force-RLS and deny direct API-role table access: requests, decisions, provider attempts, provider events, settlement evidence, settlement verifications, evidence-file attestations and one-use attestation consumption.
+- Refund authorization uses only the existing `accounting.event_ticket_refunds.*` namespace. This migration does not seed any church Finance role assignment.
+- The provider attempt remains unique per original transaction. A same-request replay cannot authorize a second Pesapal call; rejected and ambiguous outcomes preserve the one-attempt restriction.
+- Evidence record and verification remain distinct authenticated actions, with server-created one-use byte attestations. Evidence alone does not finalize a refund.
+- The original transaction, ticket order, attendee rows and Accounting source events are not mutated by this tranche.
+
+### Exact-head validation
+
+Exact head: `bd08842c4a0f4632e9da53185033f131b17855d0`.
+
+- Dedicated V2 GitHub Actions PostgreSQL 17 contract: **passed** (push run #51981989369).
+- Node 24 migration safety/security static tests: **passed** in that same workflow.
+- Disposable PostgreSQL 17 migration replay, request/decision/provider/evidence runtime contract, RLS/grants checks and two-session request-concurrency harness: **passed** in that same workflow.
+- Existing PR acceptance workflows for Event Drafts, Guest/Manual Payment, Pesapal confirmation persistence and repository JavaScript syntax: passed on the exact PR head. The backup-helper workflow was still running at the time this status was written and must be checked again before claiming all PR checks complete.
+- Vercel Preview is not claimed. The existing Vercel check is handled by the repository's ignored-build rule for this `work/*` branch.
+- This is a disposable-fixture test, not a complete Staging schema replay. It does not establish real Supabase Storage browser upload/download acceptance.
+
+### Still deliberately not implemented
+
+- No live Pesapal RefundRequest adapter or provider call.
+- No refund finalization RPC, Accounting refund source event/journal, ticket revocation, attendee projection mutation or capacity release.
+- No Guest/Manual refund or offline reimbursement lane.
+- No role mapping, feature-flag change, Storage bucket creation/configuration, Staging migration, Production change, Vercel deployment, alias change or PR merge.
+
+The next implementation tranche must add an authenticated, church-scoped submit-context RPC with an explicit `accounting.event_ticket_refunds.submit` permission (without assigning it to any role), then the Preview-only server adapter using PR #118's private confirmation/tender retrieval. Before enabling provider submission, the control owner must approve full/partial refund, tender, fee and merchant-finality policy. The finalizer is a later gated package: independent settlement evidence/verification, balanced Accounting treatment, safe attendee history and atomic capacity release must be implemented and tested together.
