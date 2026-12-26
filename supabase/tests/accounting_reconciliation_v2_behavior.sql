@@ -18,7 +18,7 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM auth.users
         WHERE id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                     AND '30000000-0000-4000-8000-000000000105'::uuid
+                     AND '30000000-0000-4000-8000-000000000106'::uuid
     ) OR EXISTS (
         SELECT 1 FROM public.churches
         WHERE id IN (
@@ -56,7 +56,10 @@ INSERT INTO auth.users (
      '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Independent Approver"}'::jsonb),
     (NULL,'30000000-0000-4000-8000-000000000105','authenticated','authenticated',
      'recon-v2-blocked-admin@example.invalid','',pg_catalog.now(),
-     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb);
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Blocked Finance Admin"}'::jsonb),
+    (NULL,'30000000-0000-4000-8000-000000000106','authenticated','authenticated',
+     'recon-v2-fixture-platform-admin@example.invalid','',pg_catalog.now(),
+     '{"provider":"email","providers":["email"]}'::jsonb,'{"full_name":"Reconciliation V2 Fixture Platform Admin"}'::jsonb);
 
 DO $auth_profile_check$
 BEGIN
@@ -65,7 +68,7 @@ BEGIN
         FROM auth.users u
         LEFT JOIN public.profiles p ON p.id=u.id
         WHERE u.id BETWEEN '30000000-0000-4000-8000-000000000101'::uuid
-                        AND '30000000-0000-4000-8000-000000000105'::uuid
+                        AND '30000000-0000-4000-8000-000000000106'::uuid
           AND (p.id IS NULL OR p.role IS DISTINCT FROM 'member'
                OR p.status IS DISTINCT FROM 'active' OR p.is_blocked IS DISTINCT FROM false)
     ) THEN
@@ -157,20 +160,38 @@ SELECT
 FROM public.church_financial_roles r
 WHERE r.role_code='finance_administrator' AND r.is_active IS TRUE;
 
--- This is privileged fixture setup, not an application-user workflow. The
--- protected profile trigger intentionally permits the trusted service role.
--- Clear the ordinary user's identity before the one-off fixture block update.
-SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
-SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
-SELECT pg_catalog.set_config('request.jwt.claims','{"role":"service_role"}',true);
+-- Create a temporary allowlisted platform administrator using the same
+-- transaction-scoped one-use role authorization required by the V4 profile guard.
+INSERT INTO private.platform_admins (user_id)
+VALUES ('30000000-0000-4000-8000-000000000106'::uuid);
 
+INSERT INTO private.profile_role_authorizations (
+    backend_pid,transaction_id,actor_id,target_profile_id,new_role
+) VALUES (
+    pg_catalog.pg_backend_pid(),
+    pg_catalog.txid_current(),
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    'super_admin'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 UPDATE public.profiles
-SET is_blocked=true
-WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
+   SET role='super_admin'
+ WHERE id='30000000-0000-4000-8000-000000000106'::uuid;
+RESET ROLE;
 
--- Do not leak the fixture's privileged identity into later test operations.
-SELECT pg_catalog.set_config('request.jwt.claim.role','',true);
-SELECT pg_catalog.set_config('request.jwt.claims','',true);
+-- Use the temporary allowlisted admin to set the blocked fixture state.
+-- The application profile guard remains enabled and evaluates real admin access.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+UPDATE public.profiles
+   SET is_blocked=true
+ WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
+RESET ROLE;
 
 DO $permission_fixture_check$
 DECLARE
