@@ -184,7 +184,7 @@
                 }
 
                 if (isPlatformAdmin === true) {
-                    window.location.replace('super-admin.html');
+                    window.location.replace('workspace-guide.html');
                     return;
                 }
 // Load the signed-in user's profile.
@@ -234,8 +234,8 @@ if (role === 'church_admin' || role === 'admin') {
 
     window.location.replace(
         billingRequired
-            ? 'subscriptions.html?access=expired'
-            : 'admin.html'
+            ? 'workspace-guide.html?access=expired'
+            : 'workspace-guide.html'
     );
     return;
 }
@@ -245,7 +245,7 @@ if (role === 'finance') {
     if (!churchId) {
         throw new Error('Your Finance account is not linked to a church. Please contact your church administrator.');
     }
-    window.location.replace('accounting.html');
+    window.location.replace('workspace-guide.html');
     return;
 }
 
@@ -255,7 +255,7 @@ if (role === 'pastor' || role === 'deacon') {
     if (profile.status !== 'active' || profile.is_blocked === true) {
         throw new Error('Your Pastor/Deacon appointment is not active. Please contact your Church Admin.');
     }
-    window.location.replace('leadership-inbox.html');
+    window.location.replace('workspace-guide.html');
     return;
 }
 
@@ -318,7 +318,7 @@ if (role === 'member' && churchId) {
     }
 
     // Regular members with an active church membership go to the feed.
-    window.location.replace('feed.html');
+    window.location.replace('workspace-guide.html');
     return;
 }
 
