@@ -619,6 +619,7 @@ SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000001',
     '80000000-0000-4000-8000-000000000001'
 )->>'attempt_id') AS main_attempt_id \gset
+RESET ROLE;
 SELECT public.test_assert(
     (SELECT submitted_by_user_id = '10000000-0000-4000-8000-000000000009'::UUID
        FROM private.event_ticket_refund_provider_attempts
@@ -626,6 +627,9 @@ SELECT public.test_assert(
     'provider attempt stores the authenticated Finance submitter identity'
 );
 
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT public.test_expect_sqlstate(
     'authenticated Finance submitter cannot record a provider outcome directly',
     pg_catalog.format(
