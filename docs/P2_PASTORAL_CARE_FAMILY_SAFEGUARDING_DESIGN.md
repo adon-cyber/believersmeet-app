@@ -1,10 +1,10 @@
 # P2 — Pastoral Care, Family & Safeguarding: Design and Security Contract
 
-**Date:** 17 December 2026 (Africa/Kampala)  
+**Date:** 26 December 2026 (Africa/Kampala)  
 **Repository:** `adon-cyber/believersmeet-app`  
 **Review branch:** `work/p2-pastoral-care-family-safeguarding-20261217`  
 **Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
-**Status:** P2.0 design contract plus P2.1 source-only database and UI candidates. Backend migration, member/Pastor page, Church Admin setup page and isolated PostgreSQL tests are committed on the work branch; no migration has been applied to Supabase or enabled for any church.
+**Status:** P2.1 database foundation and trusted retention scheduler installed on BelieversMeet-Staging only. The source branch and regression suite are being reconciled to the exact Staging migration versions. All church intake policies remain disabled; no case data has been collected; Production is untouched.
 
 > This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. It is not approval to apply a migration or collect new sensitive data. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
 
@@ -102,9 +102,9 @@ Do not place sensitive narrative in notifications, Realtime payloads, search ind
 This is a default least-privilege design target. Before implementation, confirm the exact coordinator, Pastor and any care-worker roles with the product owner. Do not silently add a new profile role or rely only on hidden UI controls.
 
 
-### P2.1 source implementation candidate — not deployed
+### P2.1 Staging implementation — intake remains disabled
 
-The isolated work branch now contains `20261217120000_pastoral_care_intake_foundation.sql`, a PostgreSQL 17 runtime fixture, `pastoral-care.html` with `js/pastoral-care.js`, and `pastoral-care-admin.html` with `js/pastoral-care-admin.js`. The migration defines separate intake-policy, request, Pastor-route, assignment, route-audit and metadata-event tables. It does not modify Prayer Wall, counselling appointments or the shared Leadership Inbox tables.
+The implementation branch contains the member/Pastor page (`pastoral-care.html` with `js/pastoral-care.js`), the Church Admin setup page (`pastoral-care-admin.html` with `js/pastoral-care-admin.js`), and the PostgreSQL 17 runtime fixture. Staging now has the versioned foundation migration `20261226063628_pastoral_care_intake_foundation.sql`, the restricted scheduler runner `20261226063641_pastoral_care_retention_scheduler_runner.sql`, and the recurring Cron registration `20261226063704_pastoral_care_retention_cron_job.sql`. These create seven RLS-enabled tables, twenty Pastoral Care functions and four triggers. They do not modify Prayer Wall, counselling appointments or the shared Leadership Inbox tables.
 
 The candidate deliberately narrows the initial workflow:
 
@@ -113,12 +113,14 @@ The candidate deliberately narrows the initial workflow:
 - Only the active, unblocked Church Admin appointed to the same approved church can enable intake and manage routes; the generic platform Super Admin bypass is deliberately not inherited. Only active, unblocked same-church Pastors can be configured as recipients. Deacons, volunteers, unassigned Pastors and other-church users do not receive this case queue.
 - A request records the exact consent version, notice text snapshot, accepted retention-days value and timestamp. Changing the notice or retention period requires a new consent version; closure, withdrawal, membership loss and account deletion use that request's stored retention snapshot rather than a later church policy edit. Intake is off by default; a Church Admin must explicitly configure consent text/version and a retention period before enabling it. The database refuses enablement without at least one active same-church Pastor route, and automatically disables intake if the last eligible Pastor route is lost.
 - Intake also requires a trusted scheduled retention purge to be configured by a service-role-only RPC and to have completed successfully within the preceding 48 hours. Every successful purge, including an empty batch, refreshes the heartbeat. A stale heartbeat masks intake as disabled and blocks submissions. The first successful purge after a missing/stale heartbeat also disables all previously enabled church policies, requiring each Church Admin to opt in again after recovery. Disabling the scheduler immediately disables all church intake.
-- This PR does **not** install a scheduler or call the service-role configuration RPC. No clinic/church can enable P2.1 intake from this source-only candidate. A later approved rollout must install and verify the scheduled purge first, then mark the scheduler configured using a trusted server process.
+- The Staging database-owned Cron job is named `believersmeet-pastoral-care-retention`, runs every six hours in UTC as `postgres`, and invokes only the database-owner-only runner. The runner temporarily supplies a transaction-local service-role claim for the scheduler attestation and bounded purge, restores the previous claims, and has no EXECUTE grant for `PUBLIC`, `anon`, `authenticated` or `service_role`. No service-role key is stored in a browser, URL or GitHub secret.
 - Requesters can view and withdraw only their own open requests. Assigned Pastors see only their exact current assignments and can mark them contacted or closed. Requester membership loss or deletion closes active requests; deletion anonymizes the requester reference and starts the configured retention period.
 - Notifications are generic and contain no case category, request narrative or personal details. Role, church, status or block changes deactivate routes and close assignments.
 - Closed/withdrawn requests receive a retention expiry. A bounded purge RPC is executable only by `service_role`; metadata-only purge events remain for audit.
 
-The migration and UI are **candidate source changes only**. No Staging or Production schema has been changed; no route has been configured and no church intake is active. No member or pastoral data has been collected. The member/Pastor and Church Admin pages use the secured RPCs and never read/write the private case tables directly, and are linked from the shared workspace sidebar only after role-specific RPC authorization succeeds: members see the link when intake is enabled and the retention heartbeat is healthy, or when they have their own existing requests to review/withdraw after intake is disabled; active Pastors see their queue when the Pastor inbox RPC is available, and the same-church Church Admin sees setup only when the Church Admin-only policy RPC authorizes them. Deacons and platform Super Admin accounts do not receive these Pastoral Care links. They must not be treated as live until the migration is separately authorized/applied and browser acceptance is completed. No scheduled retention job is configured in this slice. The migration therefore initializes scheduler readiness to false, and server-side enablement is blocked until a separately approved, trusted service process registers the real scheduler and refreshes the success heartbeat.
+The P2.1 database and scheduler have been applied to **BelieversMeet-Staging only**. The scheduler was registered as an active `pg_cron` job owned by `postgres` and scheduled as `0 */6 * * *` (00:00, 06:00, 12:00 and 18:00 UTC). Its initial run returned zero expired requests and produced a fresh heartbeat at 2026-12-26 06:37:11 UTC; the readiness function now returns true. There are currently **zero enabled church intake policies**, no configured Pastor routes and no pastoral-care case records. Production has not been changed.
+
+The member/Pastor and Church Admin pages continue to use only the dedicated RPCs and never read or write the restricted case tables directly. Member navigation remains available when intake is enabled and the heartbeat is healthy, or when the member has their own existing requests to review/withdraw after intake has been disabled. The Pastor inbox remains assignment-scoped, and the same-church Church Admin setup remains governed by its dedicated authorization RPC. Deacons and platform Super Admin accounts do not receive these Pastoral Care links. The exact branch Preview is still required for browser/mobile acceptance; the feature must not be described as operational for members until that UI acceptance passes and an authorized Church Admin deliberately configures consent, retention and Pastor routing.
 
 The runtime fixture creates disposable churches and profiles in PostgreSQL 17 and verifies enabled/disabled intake, consent-version matching and snapshots, same-church route constraints, Church Admin-only policy/roster access, Super Admin denial, requester isolation, Pastor-only assignment access, Deacon denial, role/membership revocation, withdrawal, closure, per-request consent/retention snapshots, required consent-version change when policy terms change, automatic intake shutdown when the final Pastor is lost, stale scheduler recovery and explicit Admin re-enable, direct-table privilege revocation and service-role retention purge. CI also checks page JavaScript syntax and member/Pastor/Admin UI boundaries. Passing these checks validates the source candidate against the isolated fixture only; it is not live Staging or browser acceptance.
 
@@ -206,11 +208,11 @@ For every slice: source migration provenance must be checked against the actual 
 
 This source package does **not**:
 
-- Apply the candidate migration or change any Staging/Production tables, RLS policies, grants, RPCs, triggers or migration history.
+- Apply these P2.1 migrations to Production, enable any church intake policy, configure Pastor routes or collect case data. The Staging-only schema and Cron registration are already installed.
 - Deploy Edge Functions or configure Supabase/Vercel environment variables.
 - Enable any pastoral, welfare, family, child or safeguarding intake.
 - Add profile roles or change assignments.
 - Create child profiles, collect sensitive data or issue pickup credentials.
 - Change Staging, Production, payment state, existing appointments or prayer requests.
 
-The next P2.1 gate is exact-head PostgreSQL 17 runtime acceptance, migration provenance review and Staging release authorization. UI activation, retention scheduling and any Supabase rollout remain separate gates.
+The next P2.1 gate is exact-HEAD Preview deployment plus browser/mobile acceptance of the matching branch. The Staging database and recurring retention job are installed, but church intake remains disabled, and Production rollout is not authorized by this Staging approval.
