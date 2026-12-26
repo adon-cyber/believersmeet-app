@@ -111,15 +111,20 @@ test('shared sidebar reveals Pastoral Care only after role-specific RPC authoriz
 });
 
 
-test('P2.2 member appointment view exposes only own appointment details and response controls', () => {
-    assert.match(memberHtml, /id="member-appointment-card"/);
-    assert.match(memberHtml, /id="my-pastoral-care-appointments"/);
+test('P2.2 member view shows only own appointments and confirmation controls', () => {
+    const memberSection = memberHtml.slice(
+        memberHtml.indexOf('<section id="member-care-view"'),
+        memberHtml.indexOf('<section id="pastor-care-view"')
+    );
+    assert.match(memberSection, /id="member-appointment-card"/);
+    assert.match(memberSection, /id="my-pastoral-care-appointments"/);
     assert.match(memberJs, /get_my_pastoral_care_appointments/);
     assert.match(memberJs, /respond_to_my_pastoral_care_appointment/);
     assert.match(memberJs, /can_respond === true/);
     assert.match(memberJs, /data-care-appointment-response/);
-    assert.doesNotMatch(memberJs, /rpc\('get_my_pastoral_care_follow_up_notes'/);
-    assert.doesNotMatch(memberJs, /rpc\('add_my_pastoral_care_follow_up_note'/);
+    assert.doesNotMatch(memberSection, /data-care-note-form|Follow-up notes are restricted records/i);
+    assert.match(memberJs, /else if \(state\.profile\.role === 'pastor'\)[\s\S]*loadPastorQueue\(\)/);
+    assert.match(memberJs, /else if \(state\.profile\.role === 'member'\)[\s\S]*initializeMemberView\(\)/);
 });
 
 test('P2.2 Pastor queue creates appointment proposals and private note forms only for assigned requests', () => {
