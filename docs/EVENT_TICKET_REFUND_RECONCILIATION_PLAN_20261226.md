@@ -228,11 +228,11 @@ Exact head: `bd08842c4a0f4632e9da53185033f131b17855d0`.
 
 - The Preview-only Pesapal RefundRequest adapter is implemented in source, but is not enabled. No live or Sandbox RefundRequest call has been made by this work.
 - No refund finalization RPC, Accounting refund source event/journal, ticket revocation, attendee projection mutation or capacity release is implemented.
-- The V2 database contains the private evidence/verification and one-use attestation foundation. The private Storage upload/download/hash API from PR #120 has not yet been integrated into this V2 branch, and no real Storage bucket or browser evidence workflow has been tested.
+- The private Storage upload/download/hash API from PR #120 is integrated into this V2 branch through the existing shared Vercel API function. It uses a pre-provisioned private bucket, verified user session, server re-download/hash and one-use attestation. No real Storage bucket or authenticated browser evidence workflow has been tested.
 - No Guest/Manual refund or offline reimbursement lane exists.
 - No Finance role mapping, feature flag, Storage bucket, credentials, Staging migration, Production change, Vercel deployment, alias change or PR merge has been performed.
 
-The next implementation package is the private evidence upload/independent verification service on the existing shared API function, followed by the finalization contract. A finalizer must not be implemented as a partial one-step status update: it must atomically coordinate independently verified merchant settlement, balanced Accounting treatment, the original transaction and ticket evidence, attendee/check-in history, and capacity release. The already-checked-in ticket policy and Finance role/amount-limit matrix still require explicit product/control-owner approval.
+The next implementation package is the atomic settlement finalizer and its integrated PostgreSQL 17 contract. A finalizer must not be implemented as a partial one-step status update: it must atomically coordinate independently verified merchant settlement, balanced Accounting treatment, the original transaction and ticket evidence, attendee/check-in history, and capacity release. The already-checked-in ticket policy and Finance role/amount-limit matrix still require explicit product/control-owner approval.
 
 
 
@@ -274,3 +274,12 @@ Exact tested code head: `1f4eb3568c3ca3749b367628686cbbd67b2210e3`.
 
 This documentation edit creates a new branch head; require the checks to rerun on that exact new head before treating it as fully validated.
 
+## 13. Shared API raw-body integration and final claim hardening — 26 December 2026
+
+The submit and evidence endpoints share `api/pesapal-event-ticket-capabilities.js`, whose Vercel config disables automatic body parsing so private evidence uploads can be streamed as raw bytes. The refund-submit endpoint now uses a separate dependency-free bounded JSON reader, `lib/event-ticket-refund-request-body.js`, to parse the same raw request stream safely. It enforces a 64 KiB limit for streamed, buffered, string and pre-parsed bodies and rejects malformed/non-object JSON.
+
+The final Finance claim contract was strengthened so the trusted database claim independently rejects the refund requester and original approver, rejects a same-church user with no submit permission, and rechecks the current active, unblocked, non-revoked assignment at claim time. The PostgreSQL 17 fixture tests a permission revoked after the authenticated submission-context lookup but before the service-role claim.
+
+No provider call is made unless the four Preview/Accounting/refund/policy gates are set. The feature remains disabled in this source branch. The evidence service also requires the same core gates and a separate `EVENT_TICKET_EVIDENCE_STORAGE_ENABLED=true` flag; a missing or mismatched private bucket fails closed and is not auto-created.
+
+This section is documentation-only; its commit changes the branch head and requires CI to rerun on the new exact head before validation is claimed.
