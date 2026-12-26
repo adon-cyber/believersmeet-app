@@ -40,6 +40,6 @@ test('recovered helpers preserve the secure maker boundary and invoice-level pas
 test('invoice grace snapshots are nullable and no historical grace period is fabricated', () => {
     assert.match(recovery, /ADD COLUMN IF NOT EXISTS grace_period_days_snapshot integer/i);
     assert.match(recovery, /ADD COLUMN IF NOT EXISTS grace_expires_at timestamptz/i);
-    assert.match(recovery, /Existing invoices are not backfilled with invented grace dates/);
+    assert.match(recovery, /Existing\\s+invoices are not backfilled with invented grace dates/);
     assert.doesNotMatch(recovery, /UPDATE public\.church_invoices/i);
 });
