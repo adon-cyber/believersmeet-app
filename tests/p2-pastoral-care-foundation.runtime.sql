@@ -39,6 +39,35 @@ AS $function$
     SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.role', true), '');
 $function$;
 
+-- Lightweight pg_cron stub for the disposable runtime fixture.
+CREATE SCHEMA cron;
+CREATE TABLE cron.job (
+    jobid bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    jobname text NOT NULL UNIQUE,
+    schedule text NOT NULL,
+    command text NOT NULL
+);
+CREATE OR REPLACE FUNCTION cron.schedule(
+    p_job_name text,
+    p_schedule text,
+    p_command text
+)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_job_id bigint;
+BEGIN
+    INSERT INTO cron.job(jobname, schedule, command)
+    VALUES (p_job_name, p_schedule, p_command)
+    ON CONFLICT (jobname) DO UPDATE
+       SET schedule = EXCLUDED.schedule,
+           command = EXCLUDED.command
+    RETURNING jobid INTO v_job_id;
+    RETURN v_job_id;
+END;
+$function$;
+
 CREATE TABLE public.churches (
     id uuid PRIMARY KEY,
     name text NOT NULL,
@@ -86,6 +115,7 @@ $function$;
 
 \ir ../supabase/migrations/20261226063628_pastoral_care_intake_foundation.sql
 \ir ../supabase/migrations/20261226063641_pastoral_care_retention_scheduler_runner.sql
+\ir ../supabase/migrations/20261226080000_pastoral_care_p2_2_appointments_reminders_notes.sql
 
 BEGIN;
 
@@ -118,6 +148,11 @@ DECLARE
     v_retention timestamptz;
     v_retention_days integer;
     v_requester uuid;
+    v_appointment_id uuid;
+    v_note_id uuid;
+    v_note_count integer;
+    v_appointment_count integer;
+    v_reminders_sent integer;
     v_policy record;
 BEGIN
     -- No policy row means no intake; no caller-supplied church scope is accepted.
@@ -388,8 +423,215 @@ BEGIN
         NULL;
     END;
 
-    -- A member may not withdraw a different member's request.
+    -- P2.2: only the assigned active Pastor can schedule an appointment or
+    -- create/read restricted follow-up notes for this member's active request.
     v_request_two := public.submit_pastoral_care_request('bereavement_support', 'p2a-v1');
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
+    v_appointment_id := public.schedule_my_pastoral_care_appointment(
+        v_request_two,
+        pg_catalog.clock_timestamp() + interval '70 minutes',
+        30,
+        'Africa/Kampala'
+    );
+    SELECT count(*) INTO v_appointment_count
+      FROM public.get_my_pastoral_care_appointments()
+     WHERE appointment_id = v_appointment_id
+       AND can_update_status IS TRUE
+       AND appointment_status = 'proposed';
+    IF v_appointment_count <> 1 THEN
+        RAISE EXCEPTION 'Assigned Pastor did not receive their proposed appointment';
+    END IF;
+
+    v_note_id := public.add_my_pastoral_care_follow_up_note(
+        v_request_two,
+        'next_step',
+        'Call the member again after the Sunday service to confirm the visit plan.',
+        v_appointment_id
+    );
+    SELECT count(*) INTO v_note_count
+      FROM public.get_my_pastoral_care_follow_up_notes(v_request_two)
+     WHERE note_id = v_note_id
+       AND note_text LIKE 'Call the member again%';
+    IF v_note_count <> 1 THEN
+        RAISE EXCEPTION 'Assigned Pastor could not read their restricted follow-up note';
+    END IF;
+
+    -- A different Pastor in the same church is not assigned and cannot schedule or read notes.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', false);
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(v_request_two);
+        RAISE EXCEPTION 'Expected unassigned Pastor note access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        PERFORM public.schedule_my_pastoral_care_appointment(
+            v_request_two, pg_catalog.clock_timestamp() + interval '3 hours', 30, 'Africa/Kampala'
+        );
+        RAISE EXCEPTION 'Expected unassigned Pastor appointment scheduling to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    -- Deacons, Church Admins and platform Super Admins cannot read private follow-up notes.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000006', false);
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_appointments();
+        RAISE EXCEPTION 'Expected Deacon appointment access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(v_request_two);
+        RAISE EXCEPTION 'Expected Deacon note access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(v_request_two);
+        RAISE EXCEPTION 'Expected Church Admin note access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000011', false);
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(v_request_two);
+        RAISE EXCEPTION 'Expected platform Super Admin note access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+
+    -- Another member in the same church or a member in a foreign church cannot
+    -- enumerate or respond to this appointment.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', false);
+    SELECT count(*) INTO v_appointment_count
+      FROM public.get_my_pastoral_care_appointments()
+     WHERE appointment_id = v_appointment_id;
+    IF v_appointment_count <> 0 THEN
+        RAISE EXCEPTION 'Another member in the same church saw a private appointment';
+    END IF;
+    BEGIN
+        PERFORM public.respond_to_my_pastoral_care_appointment(v_appointment_id, 'confirm');
+        RAISE EXCEPTION 'Expected another member appointment response to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000009', false);
+    SELECT count(*) INTO v_appointment_count
+      FROM public.get_my_pastoral_care_appointments();
+    IF v_appointment_count <> 0 THEN
+        RAISE EXCEPTION 'Foreign-church member saw an appointment';
+    END IF;
+
+    -- Requester can see only their own proposed time and can confirm or decline it.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', false);
+    SELECT count(*) INTO v_appointment_count
+      FROM public.get_my_pastoral_care_appointments()
+     WHERE appointment_id = v_appointment_id
+       AND can_respond IS TRUE
+       AND appointment_status = 'proposed';
+    IF v_appointment_count <> 1 THEN
+        RAISE EXCEPTION 'Requester could not review their proposed appointment';
+    END IF;
+    BEGIN
+        PERFORM * FROM public.get_my_pastoral_care_follow_up_notes(v_request_two);
+        RAISE EXCEPTION 'Expected requester note access to be denied';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    PERFORM public.respond_to_my_pastoral_care_appointment(v_appointment_id, 'confirm');
+
+    -- A confirmed appointment can be completed only after its scheduled time.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
+    BEGIN
+        PERFORM public.update_my_pastoral_care_appointment_status(v_appointment_id, 'completed');
+        RAISE EXCEPTION 'Expected early appointment completion to be denied';
+    EXCEPTION WHEN SQLSTATE '22023' THEN
+        NULL;
+    END;
+
+    -- Force only the one-hour reminders due in this disposable fixture; the
+    -- 24-hour reminders are skipped because the appointment was booked at short notice.
+    UPDATE public.pastoral_care_appointment_reminders
+       SET due_at = pg_catalog.clock_timestamp() - interval '1 second'
+     WHERE appointment_id = v_appointment_id
+       AND reminder_minutes = 60
+       AND status = 'queued';
+    SELECT public.run_pastoral_care_appointment_reminder_job() INTO v_reminders_sent;
+    IF v_reminders_sent <> 2 THEN
+        RAISE EXCEPTION 'Expected exactly two generic one-hour reminders to be sent, got %', v_reminders_sent;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.pastoral_care_appointment_reminders
+         WHERE appointment_id = v_appointment_id
+           AND reminder_minutes = 1440
+           AND status <> 'skipped'
+    ) THEN
+        RAISE EXCEPTION 'A late 24-hour reminder was not skipped for a short-notice appointment';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.notifications
+         WHERE church_id = '00000000-0000-0000-0000-000000000001'
+           AND type = 'pastoral_care'
+           AND (message ILIKE '%follow-up note%' OR message ILIKE '%Call the member again%' OR message ILIKE '%home_visit%')
+    ) THEN
+        RAISE EXCEPTION 'Pastoral Care notification exposed request category or private note text';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.notifications
+         WHERE user_id = '10000000-0000-0000-0000-000000000002'
+           AND title = 'Pastoral Care appointment reminder'
+           AND message = 'You have a Pastoral Care appointment coming up. Sign in to review the time and details.'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.notifications
+         WHERE user_id = '10000000-0000-0000-0000-000000000004'
+           AND title = 'Pastoral Care appointment reminder'
+    ) THEN
+        RAISE EXCEPTION 'The reminder worker did not notify both authorized appointment participants';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.pastoral_care_workflow_events
+         WHERE request_id = v_request_two
+           AND appointment_id = v_appointment_id
+           AND event_type = 'note_added'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.pastoral_care_workflow_events
+         WHERE request_id = v_request_two
+           AND appointment_id = v_appointment_id
+           AND event_type = 'reminder_sent'
+    ) THEN
+        RAISE EXCEPTION 'P2.2 metadata-only appointment or note audit events are missing';
+    END IF;
+
+    -- No application API role can access the private tables or execute the
+    -- database-owner-only reminder worker directly.
+    IF has_table_privilege('authenticated', 'public.pastoral_care_appointments', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.pastoral_care_follow_up_notes', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.pastoral_care_appointment_reminders', 'SELECT')
+       OR has_table_privilege('service_role', 'public.pastoral_care_follow_up_notes', 'SELECT')
+       OR has_function_privilege('authenticated', 'public.run_pastoral_care_appointment_reminder_job()', 'EXECUTE')
+       OR has_function_privilege('service_role', 'public.run_pastoral_care_appointment_reminder_job()', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.schedule_my_pastoral_care_appointment(uuid,timestamptz,integer,text)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.schedule_my_pastoral_care_appointment(uuid,timestamptz,integer,text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'P2.2 direct-table or RPC grants are not narrowly scoped';
+    END IF;
+    IF pg_get_userbyid((SELECT proowner FROM pg_proc WHERE oid='public.run_pastoral_care_appointment_reminder_job()'::regprocedure)) <> 'postgres' THEN
+        RAISE EXCEPTION 'P2.2 reminder worker is not owned by postgres';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM cron.job
+         WHERE jobname = 'believersmeet-pastoral-care-appointment-reminders'
+           AND schedule = '*/15 * * * *'
+    ) THEN
+        RAISE EXCEPTION 'P2.2 15-minute appointment reminder Cron job was not registered';
+    END IF;
+    IF (SELECT count(*) FROM public.pastoral_care_appointments WHERE request_id = v_request_two) <> 1
+       OR (SELECT count(*) FROM public.pastoral_care_follow_up_notes WHERE request_id = v_request_two) <> 1 THEN
+        RAISE EXCEPTION 'P2.2 parent case did not retain its child appointment and follow-up note';
+    END IF;
+
+    -- A member may not withdraw a different member's request.
     PERFORM pg_catalog.set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', false);
     BEGIN
         PERFORM public.withdraw_my_pastoral_care_request(v_request_two);
