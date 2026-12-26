@@ -44,6 +44,6 @@ BEGIN
 
     RETURN NEW;
 END;
-$function$
+$function$;
 
 ALTER FUNCTION private.validate_message_reply_scope() OWNER TO postgres;
