@@ -6,6 +6,7 @@ on:
       - 'work/p2-pastoral-care-family-safeguarding-*'
       - 'preview/full-feature-acceptance-*'
       - 'preview/how-it-works-pastoral-care-*'
+      - 'preview/user-guide-pastoral-care-p2-2-*'
   workflow_dispatch:
 
 permissions:
@@ -54,14 +55,15 @@ jobs:
           node --check js/pastoral-care.js
           node --check js/pastoral-care-admin.js
           node --check js/workspace-nav.js
+          node --check js/workspace-guide.js
 
       - name: Verify member, Pastor and Church Admin UI boundaries
-        run: node --test tests/p2-pastoral-care-ui.static.test.cjs
+        run: node --test tests/p2-pastoral-care-ui.static.test.cjs tests/p2-pastoral-care-p2-2.static.test.cjs tests/workspace-guide-landing.static.test.cjs
 
       - name: Run the complete repository Node regression suite
         run: node --test
 
-      - name: Apply P2.1 candidate and exercise two-church PostgreSQL 17 authorization
+      - name: Apply P2.1 and P2.2 candidates and exercise two-church PostgreSQL 17 authorization
         env:
           PGPASSWORD: postgres
         run: |
