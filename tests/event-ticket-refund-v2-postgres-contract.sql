@@ -746,6 +746,10 @@ INSERT INTO public.church_financial_user_roles(
 
 -- A malformed/legacy buyer-labelled refund row must not turn a private
 -- memberless guest order into a Pesapal refund, even if Finance approves it.
+-- Disable only the request identity trigger in this disposable fixture to
+-- emulate a pre-existing corrupt/legacy row; production never disables it.
+ALTER TABLE private.event_ticket_refund_requests
+    DISABLE TRIGGER event_ticket_refund_requests_guard_trg;
 INSERT INTO private.event_ticket_refund_requests(
     id,church_id,event_id,order_id,transaction_id,buyer_user_id,
     requested_by_user_id,request_source,request_idempotency_key,
@@ -761,6 +765,8 @@ INSERT INTO private.event_ticket_refund_requests(
     'buyer','70000000-0000-4000-8000-000000000031',
     25000,25000,'UGX',0,'Legacy guest-linked refund must be rejected.'
 );
+ALTER TABLE private.event_ticket_refund_requests
+    ENABLE TRIGGER event_ticket_refund_requests_guard_trg;
 
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',TRUE);
