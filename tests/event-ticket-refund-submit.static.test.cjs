@@ -6,6 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 const handler = read('lib/event-ticket-refund-submit-api.js');
+const bodyTests = read('tests/event-ticket-refund-submit-body.test.js');
 const submitPolicy = read('lib/event-ticket-refund-submit-policy.js');
 const dispatcher = read('api/pesapal-event-ticket-capabilities.js');
 const vercel = JSON.parse(read('vercel.json'));
