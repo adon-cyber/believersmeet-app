@@ -84,6 +84,16 @@ test('disposable PostgreSQL supplement uses real event-creation functions from t
     assert.ok(postgresSupplement.includes('ALTER TABLE public.profiles'));
     assert.ok(postgresSupplement.includes("ADD COLUMN role text NOT NULL DEFAULT 'church_admin'"));
     assert.ok(postgresSupplement.includes('ADD COLUMN is_approved boolean NOT NULL DEFAULT true'));
+    for (const column of [
+        'ADD COLUMN description text',
+        'ADD COLUMN location text',
+        'ADD COLUMN created_by uuid',
+        'ADD COLUMN category text',
+        'ADD COLUMN image_url text',
+        'ADD COLUMN invited_church_ids uuid[]',
+        'ADD COLUMN coupon_color text',
+        'ADD COLUMN user_id uuid'
+    ]) assert.ok(postgresSupplement.includes(column), 'missing event fixture column: ' + column);
     assert.ok(postgresSupplement.includes('CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement('));
     assert.ok(postgresSupplement.includes('SET search_path TO \'\''));
     assert.ok(!postgresSupplement.includes('CREATE OR REPLACE FUNCTION public.can_create_event'));
