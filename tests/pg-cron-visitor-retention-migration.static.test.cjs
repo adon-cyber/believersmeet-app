@@ -24,8 +24,12 @@ test('Supabase Cron is enabled and verified before Visitor Management schedules 
     const executableSql = cronMigration
         .replace(/--.*$/gm, '')
         .replace(/'(?:[^']|'')*'/g, "''");
-    assert.doesNotMatch(executableSql, /DROP\\s+EXTENSION|cron\\.schedule\\s*\\(|cron\\.unschedule\\s*\\(/i,
-        'the prerequisite must not delete or create any jobs');
+    assert.doesNotMatch(executableSql, /DROP EXTENSION/i,
+        'the prerequisite must not disable pg_cron');
+    assert.equal(executableSql.toLowerCase().includes('cron.schedule('), false,
+        'the prerequisite must not create cron jobs');
+    assert.equal(executableSql.toLowerCase().includes('cron.unschedule('), false,
+        'the prerequisite must not delete cron jobs');
 
     assert.match(visitorMigration, /cron\.schedule\s*\(/i);
     assert.match(visitorMigration, /FROM cron\.job/i);
