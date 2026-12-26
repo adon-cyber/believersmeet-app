@@ -252,6 +252,7 @@ BEGIN
     IF to_regnamespace('private') IS NULL
        OR to_regprocedure('auth.uid()') IS NULL
        OR to_regprocedure('public.is_super_admin()') IS NULL
+       OR to_regprocedure('public.can_manage_church_content(uuid)') IS NULL
        OR to_regprocedure('public.can_create_event(uuid,uuid,uuid,uuid)') IS NULL
        OR to_regprocedure('public.create_event_secure(text,text,timestamp with time zone,text,text,text,text,text,numeric,text)') IS NULL
        OR to_regclass('public.profiles') IS NULL
