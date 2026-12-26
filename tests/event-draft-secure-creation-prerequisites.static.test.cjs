@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const migration = read('supabase/migrations/20261222091102_event_drafts_workflow.sql');
 const legacyCreation = read('supabase/migrations/20261128150000_secure_event_creation_rpc.sql');
+const postgresSupplement = read('tests/event-drafts-postgres-supplement.sql');
 
 const contentGateStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.can_manage_church_content');
 const creationGateStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.can_create_event');
@@ -77,6 +78,13 @@ test('priced event RPC validates supported currency precision and pricing semant
     assert.ok(rpc.includes('ALTER FUNCTION public.create_event_secure('));
     assert.ok(rpc.includes('FROM PUBLIC, anon, authenticated, service_role'));
     assert.ok(rpc.includes('TO authenticated'));
+});
+
+test('disposable PostgreSQL supplement uses real event-creation functions from the migration', () => {
+    assert.match(postgresSupplement, /ALTER TABLE public\\.profiles[\\s\\S]*?ADD COLUMN role text NOT NULL DEFAULT 'church_admin'[\\s\\S]*?ADD COLUMN is_approved boolean NOT NULL DEFAULT true/);
+    assert.match(postgresSupplement, /CREATE OR REPLACE FUNCTION private\\.church_has_subscription_entitlement\\([\\s\\S]*?RETURNS boolean[\\s\\S]*?SET search_path TO ''/);
+    assert.doesNotMatch(postgresSupplement, /CREATE OR REPLACE FUNCTION public\\.can_create_event/);
+    assert.doesNotMatch(postgresSupplement, /CREATE OR REPLACE FUNCTION public\\.create_event_secure/);
 });
 
 test('the prior seven-argument secure event RPC overload remains present', () => {
