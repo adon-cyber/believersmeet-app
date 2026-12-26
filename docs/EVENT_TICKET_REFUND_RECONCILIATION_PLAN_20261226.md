@@ -322,3 +322,14 @@ The following controls must be decided before building or enabling the finalizer
 6. Finance submission/approval/posting permissions and amount thresholds, preserving maker-checker across refund request, provider submission, evidence verification and journal approval/posting.
 
 The recommended implementation boundary is to create a distinct refund Accounting source event and immutable refund snapshot, then make ticket revocation/capacity release atomic with the successful posting of that refund journal (or an equivalently transactionally coupled posting operation). It must never rewrite the original payment transaction or posted receipt/revenue journal. No finalizer, refund journal mapping, Staging migration or role/flag change is included in this PR.
+
+### Exact-head validation immediately before this documentation update
+
+Code head: `c3661b2d8f647705aa9af5f3f278c85efe0394d5`.
+
+- All 7 applicable PR workflows passed.
+- V2 refund PostgreSQL 17 contract: [PR run #51987249519](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249519) and [push run #51987244743](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987244743); **48 Node tests passed, 0 failed**, PostgreSQL 17 migration/lifecycle/security contract passed, and two-session request concurrency passed.
+- Guest/Manual PostgreSQL 17 [#51987249489](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249489), Event Drafts PostgreSQL 17 [#51987249487](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249487), Pesapal confirmation persistence PostgreSQL 17 [#51987249787](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249787), JavaScript syntax [#51987249547](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249547), and backup-helper validation [#51987249514](https://github.com/adon-cyber/believersmeet-app/actions/runs/51987249514) all passed.
+- The guest-specific request/context/claim denials passed in that V2 PostgreSQL contract.
+- This documentation commit changes the branch head and requires the checks to rerun on the resulting exact head before it is treated as fully validated.
+
