@@ -681,9 +681,14 @@ SELECT public.test_expect_sqlstate(
     '42501'
 );
 
+RESET ROLE;
+
+-- Fixture owner simulates role revocation between context and provider claim.
 DELETE FROM public.church_financial_user_roles
  WHERE user_id = '10000000-0000-4000-8000-000000000009'
    AND church_id = '20000000-0000-4000-8000-000000000001';
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT public.test_expect_sqlstate(
     'submit permission revoked after context lookup blocks the final claim',
     $sql$SELECT public.event_ticket_refund_claim_provider_submission(
@@ -702,6 +707,9 @@ INSERT INTO public.church_financial_user_roles(
     '90000000-0000-4000-8000-000000000001',
     NULL
 );
+
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 
 -- The backend passes the user ID from its verified Supabase auth.getUser()
 -- result into the service-role-only claim; browsers cannot invoke this RPC.
