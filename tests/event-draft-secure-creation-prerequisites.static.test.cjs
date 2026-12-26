@@ -84,6 +84,7 @@ test('disposable PostgreSQL supplement uses real event-creation functions from t
     assert.ok(postgresSupplement.includes('ALTER TABLE public.profiles'));
     assert.ok(postgresSupplement.includes("ADD COLUMN role text NOT NULL DEFAULT 'church_admin'"));
     assert.ok(postgresSupplement.includes('ADD COLUMN is_approved boolean NOT NULL DEFAULT true'));
+    assert.ok(postgresSupplement.includes('ALTER COLUMN id SET DEFAULT gen_random_uuid()'));
     for (const column of [
         'ADD COLUMN description text',
         'ADD COLUMN location text',
