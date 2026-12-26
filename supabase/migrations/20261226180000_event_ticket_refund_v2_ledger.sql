@@ -93,6 +93,7 @@ BEGIN
        OR to_regprocedure('public.event_ticket_refund_record_settlement_evidence(uuid,text,text,uuid,numeric,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_get_submission_context(uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_request(uuid,numeric,text,uuid)') IS NOT NULL
@@ -220,6 +221,7 @@ CREATE TABLE private.event_ticket_refund_provider_attempts (
     church_id UUID NOT NULL,
     refund_request_id UUID NOT NULL,
     transaction_id UUID NOT NULL,
+    submitted_by_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
     idempotency_key UUID NOT NULL,
     attempt_status TEXT NOT NULL DEFAULT 'claimed',
     provider_status_code TEXT,
@@ -679,6 +681,7 @@ BEGIN
        OR NEW.church_id IS DISTINCT FROM OLD.church_id
        OR NEW.refund_request_id IS DISTINCT FROM OLD.refund_request_id
        OR NEW.transaction_id IS DISTINCT FROM OLD.transaction_id
+       OR NEW.submitted_by_user_id IS DISTINCT FROM OLD.submitted_by_user_id
        OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
        OR NEW.claimed_at IS DISTINCT FROM OLD.claimed_at
        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
@@ -1359,6 +1362,103 @@ ALTER FUNCTION public.event_ticket_refund_decide(UUID,TEXT,TEXT) OWNER TO postgr
 REVOKE ALL ON FUNCTION public.event_ticket_refund_decide(UUID,TEXT,TEXT) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.event_ticket_refund_decide(UUID,TEXT,TEXT) TO authenticated;
 
+CREATE FUNCTION public.event_ticket_refund_get_submission_context(
+    p_refund_request_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_actor UUID := auth.uid();
+    v_request RECORD;
+    v_username TEXT;
+BEGIN
+    IF v_actor IS NULL OR p_refund_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and a refund request are required.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT r.id, r.church_id, r.order_id, r.transaction_id,
+           r.requested_by_user_id, r.requested_amount, r.currency_code,
+           r.currency_minor_unit_exponent, r.reason, r.request_status,
+           d.actor_user_id AS approver_user_id
+      INTO v_request
+      FROM private.event_ticket_refund_requests r
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
+     WHERE r.id = p_refund_request_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'An independently approved refund request was not found.' USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM public.assert_church_accounting_permission(
+        v_request.church_id,
+        'accounting.event_ticket_refunds.submit'
+    );
+
+    IF v_request.request_status IS DISTINCT FROM 'approved'
+       OR v_actor IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
+        RAISE EXCEPTION 'The requester and original approver cannot submit this refund.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM 1
+      FROM public.transactions t
+      JOIN public.event_ticket_orders o
+        ON o.church_id = t.church_id
+       AND o.transaction_id = t.id
+     WHERE t.church_id = v_request.church_id
+       AND t.id = v_request.transaction_id
+       AND o.id = v_request.order_id
+       AND o.buyer_user_id = v_request.requested_by_user_id
+       AND t.user_id = o.buyer_user_id
+       AND t.merchant_reference = o.merchant_reference
+       AND t.amount = o.amount
+       AND pg_catalog.upper(t.currency) = pg_catalog.upper(o.currency_code)
+       AND t.payment_type = 'event_ticket'
+       AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
+       AND t.status = 'COMPLETED'
+       AND o.payment_status = 'COMPLETED'
+       AND o.ticket_status = 'ISSUED';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The original completed Pesapal payment and issued ticket are no longer eligible.' USING ERRCODE = '55000';
+    END IF;
+
+    SELECT pg_catalog.left(pg_catalog.btrim(COALESCE(p.full_name,'')),80)
+      INTO v_username
+      FROM public.profiles p
+     WHERE p.id = v_actor
+       AND p.church_id = v_request.church_id
+       AND p.status = 'active'
+       AND p.is_blocked IS FALSE;
+
+    IF v_username IS NULL OR v_username = '' THEN
+        RAISE EXCEPTION 'The authorized Finance operator profile is unavailable.' USING ERRCODE = '42501';
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'refund_request_id', v_request.id,
+        'church_id', v_request.church_id,
+        'transaction_id', v_request.transaction_id,
+        'amount', v_request.requested_amount,
+        'currency_code', v_request.currency_code,
+        'currency_minor_unit_exponent', v_request.currency_minor_unit_exponent,
+        'request_reason', v_request.reason,
+        'username', v_username
+    );
+END;
+$function$;
+
+ALTER FUNCTION public.event_ticket_refund_get_submission_context(UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_get_submission_context(UUID)
+    FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_get_submission_context(UUID)
+    TO authenticated;
+
 CREATE FUNCTION public.event_ticket_refund_claim_provider_submission(
     p_refund_request_id UUID,
     p_idempotency_key UUID
@@ -1369,13 +1469,13 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
-    v_role TEXT := COALESCE(auth.role(), pg_catalog.current_setting('request.jwt.claim.role', TRUE), '');
+    v_actor UUID := auth.uid();
     v_request RECORD;
     v_existing RECORD;
     v_attempt_id UUID;
 BEGIN
-    IF v_role IS DISTINCT FROM 'service_role' THEN
-        RAISE EXCEPTION 'Only the trusted server may claim a Pesapal refund submission.' USING ERRCODE = '42501';
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to claim a refund provider submission.' USING ERRCODE = '42501';
     END IF;
 
     IF p_refund_request_id IS NULL OR p_idempotency_key IS NULL THEN
@@ -1384,16 +1484,29 @@ BEGIN
 
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
            r.request_status, r.requested_by_user_id,
-           r.requested_amount, r.currency_code
+           d.actor_user_id AS approver_user_id
       INTO v_request
       FROM private.event_ticket_refund_requests r
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
      WHERE r.id = p_refund_request_id;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
+        RAISE EXCEPTION 'An independently approved refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    -- Follow the payment-processing lock order: transaction, order, request.
+    PERFORM public.assert_church_accounting_permission(
+        v_request.church_id,
+        'accounting.event_ticket_refunds.submit'
+    );
+
+    IF v_actor IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
+        RAISE EXCEPTION 'The requester and original approver cannot submit this refund.' USING ERRCODE = '42501';
+    END IF;
+
+    -- Preserve the payment-processing lock order: transaction, order, request.
     PERFORM 1
       FROM public.transactions t
      WHERE t.church_id = v_request.church_id
@@ -1417,47 +1530,48 @@ BEGIN
 
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
            r.request_status, r.requested_by_user_id,
-           r.requested_amount, r.currency_code
+           d.actor_user_id AS approver_user_id
       INTO v_request
       FROM private.event_ticket_refund_requests r
+      JOIN private.event_ticket_refund_decisions d
+        ON d.church_id = r.church_id
+       AND d.refund_request_id = r.id
+       AND d.decision = 'approved'
      WHERE r.id = p_refund_request_id
-     FOR UPDATE;
+     FOR UPDATE OF r;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Refund request was not found.' USING ERRCODE = 'P0002';
+        RAISE EXCEPTION 'The approved refund decision is no longer available.' USING ERRCODE = '55000';
     END IF;
 
-    SELECT a.id, a.refund_request_id, a.attempt_status, a.idempotency_key
+    IF v_actor IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
+        RAISE EXCEPTION 'The requester and original approver cannot submit this refund.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT a.id, a.refund_request_id, a.submitted_by_user_id,
+           a.attempt_status, a.idempotency_key
       INTO v_existing
       FROM private.event_ticket_refund_provider_attempts a
      WHERE a.transaction_id = v_request.transaction_id
      FOR UPDATE;
 
     IF FOUND THEN
-        IF v_existing.refund_request_id IS DISTINCT FROM v_request.id THEN
-            RAISE EXCEPTION 'A Pesapal refund submission has already been claimed for this payment.' USING ERRCODE = '55000';
+        IF v_existing.refund_request_id = v_request.id
+           AND v_existing.submitted_by_user_id = v_actor
+           AND v_existing.idempotency_key = p_idempotency_key THEN
+            RETURN pg_catalog.jsonb_build_object(
+                'attempt_id', v_existing.id,
+                'attempt_status', v_existing.attempt_status,
+                'idempotent_replay', TRUE,
+                'submit_provider_again', FALSE
+            );
         END IF;
 
-        RETURN pg_catalog.jsonb_build_object(
-            'attempt_id', v_existing.id,
-            'attempt_status', v_existing.attempt_status,
-            'idempotent_replay', TRUE,
-            'submit_provider_again', FALSE
-        );
+        RAISE EXCEPTION 'A provider refund submission has already been claimed for this payment. Do not retry it.' USING ERRCODE = '55000';
     END IF;
 
-    IF v_request.request_status IS DISTINCT FROM 'approved'
-       OR NOT EXISTS (
-            SELECT 1
-              FROM private.event_ticket_refund_decisions d
-             WHERE d.church_id = v_request.church_id
-               AND d.refund_request_id = v_request.id
-               AND d.decision = 'approved'
-               AND d.actor_user_id <> v_request.requested_by_user_id
-               AND d.amount_snapshot = v_request.requested_amount
-               AND d.currency_snapshot = v_request.currency_code
-       ) THEN
-        RAISE EXCEPTION 'Only a request with a recorded independent Finance approval can be submitted to Pesapal.' USING ERRCODE = '42501';
+    IF v_request.request_status IS DISTINCT FROM 'approved' THEN
+        RAISE EXCEPTION 'The refund request is no longer approved for provider submission.' USING ERRCODE = '55000';
     END IF;
 
     PERFORM 1
@@ -1468,6 +1582,11 @@ BEGIN
      WHERE t.church_id = v_request.church_id
        AND t.id = v_request.transaction_id
        AND o.id = v_request.order_id
+       AND o.buyer_user_id = v_request.requested_by_user_id
+       AND t.user_id = o.buyer_user_id
+       AND t.merchant_reference = o.merchant_reference
+       AND t.amount = o.amount
+       AND pg_catalog.upper(t.currency) = pg_catalog.upper(o.currency_code)
        AND t.status = 'COMPLETED'
        AND t.payment_type = 'event_ticket'
        AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
@@ -1476,14 +1595,17 @@ BEGIN
      FOR UPDATE OF t, o;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'The original payment is no longer a completed Pesapal payment with an issued ticket.' USING ERRCODE = '55000';
+        RAISE EXCEPTION 'The original payment is no longer a matching completed Pesapal payment with an issued ticket.' USING ERRCODE = '55000';
     END IF;
 
     INSERT INTO private.event_ticket_refund_provider_attempts (
-        church_id, refund_request_id, transaction_id, idempotency_key
+        church_id, refund_request_id, transaction_id,
+        submitted_by_user_id, idempotency_key
     ) VALUES (
-        v_request.church_id, v_request.id, v_request.transaction_id, p_idempotency_key
-    ) RETURNING id INTO v_attempt_id;
+        v_request.church_id, v_request.id, v_request.transaction_id,
+        v_actor, p_idempotency_key
+    )
+    RETURNING id INTO v_attempt_id;
 
     INSERT INTO private.event_ticket_refund_provider_events (
         church_id, provider_attempt_id, event_type
@@ -1505,8 +1627,10 @@ END;
 $function$;
 
 ALTER FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID)
+    FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID)
+    TO authenticated;
 
 CREATE FUNCTION public.event_ticket_refund_record_provider_outcome(
     p_attempt_id UUID,
@@ -2324,9 +2448,12 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE') THEN
