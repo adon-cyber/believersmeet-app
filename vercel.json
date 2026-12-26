@@ -7,6 +7,10 @@
     {
       "source": "/api/event-ticket-refund-submit",
       "destination": "/api/pesapal-event-ticket-capabilities?__mode=refund-submit"
+    },
+    {
+      "source": "/api/event-ticket-refund-evidence",
+      "destination": "/api/pesapal-event-ticket-capabilities?__mode=refund-evidence"
     }
   ]
 }
