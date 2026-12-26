@@ -220,6 +220,11 @@ BEGIN
     SELECT r.church_id, r.requester_profile_id
       INTO v_church_id, v_requester_id
       FROM public.pastoral_care_requests AS r
+      JOIN public.pastoral_care_assignments AS assignment
+        ON assignment.request_id = r.id
+       AND assignment.church_id = r.church_id
+       AND assignment.recipient_profile_id = v_actor_id
+       AND assignment.assignment_status IN ('assigned', 'contacted')
       JOIN public.profiles AS p
         ON p.id = v_actor_id
        AND p.church_id = r.church_id
@@ -231,7 +236,7 @@ BEGIN
      WHERE r.id = p_request_id
        AND r.status IN ('assigned', 'contacted')
        AND r.requester_profile_id IS NOT NULL
-     FOR UPDATE OF r;
+     FOR UPDATE OF r, assignment;
 
     IF NOT FOUND OR v_requester_id IS NULL THEN
         RAISE EXCEPTION 'This request is no longer eligible for an appointment.'
@@ -324,7 +329,7 @@ DECLARE
     v_status text;
 BEGIN
     IF v_actor_id IS NULL OR p_appointment_id IS NULL
-       OR p_response NOT IN ('confirm', 'decline') THEN
+       OR p_response IS NULL OR p_response NOT IN ('confirm', 'decline') THEN
         RAISE EXCEPTION 'Choose a valid appointment and confirm or decline response.'
             USING ERRCODE = '22023';
     END IF;
@@ -397,28 +402,39 @@ DECLARE
     v_status text;
 BEGIN
     IF v_actor_id IS NULL OR p_appointment_id IS NULL
-       OR p_new_status NOT IN ('completed', 'cancelled', 'no_show') THEN
+       OR p_new_status IS NULL OR p_new_status NOT IN ('completed', 'cancelled', 'no_show') THEN
         RAISE EXCEPTION 'Choose a valid appointment status.'
             USING ERRCODE = '22023';
-    END IF;
-
-    IF NOT EXISTS (
-        SELECT 1
-          FROM public.pastoral_care_appointments AS a
-         WHERE a.id = p_appointment_id
-           AND a.pastor_profile_id = v_actor_id
-           AND a.status IN ('proposed', 'confirmed')
-           AND public.can_view_assigned_pastoral_care_request(a.request_id)
-    ) THEN
-        RAISE EXCEPTION 'Only the currently assigned Pastor may update this appointment.'
-            USING ERRCODE = '42501';
     END IF;
 
     SELECT a.request_id, a.requester_profile_id, a.church_id, a.starts_at, a.status
       INTO v_request_id, v_requester_id, v_church_id, v_starts_at, v_status
       FROM public.pastoral_care_appointments AS a
+      JOIN public.pastoral_care_requests AS r
+        ON r.id = a.request_id AND r.church_id = a.church_id
+      JOIN public.pastoral_care_assignments AS assignment
+        ON assignment.request_id = r.id
+       AND assignment.church_id = r.church_id
+       AND assignment.recipient_profile_id = v_actor_id
+       AND assignment.assignment_status IN ('assigned', 'contacted')
+      JOIN public.profiles AS pastor
+        ON pastor.id = v_actor_id
+       AND pastor.church_id = r.church_id
+       AND pastor.role = 'pastor'
+       AND pastor.status = 'active'
+       AND COALESCE(pastor.is_blocked, false) IS FALSE
+      JOIN public.churches AS church
+        ON church.id = r.church_id AND church.status = 'approved'
      WHERE a.id = p_appointment_id
-     FOR UPDATE;
+       AND a.pastor_profile_id = v_actor_id
+       AND a.status IN ('proposed', 'confirmed')
+       AND r.status IN ('assigned', 'contacted')
+     FOR UPDATE OF a, r, assignment;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Only the currently assigned Pastor may update this appointment.'
+            USING ERRCODE = '42501';
+    END IF;
 
     IF v_status NOT IN ('proposed', 'confirmed') THEN
         RAISE EXCEPTION 'This appointment is already closed.'
@@ -480,22 +496,31 @@ BEGIN
         RAISE EXCEPTION 'Authentication and request are required.'
             USING ERRCODE = '42501';
     END IF;
-    IF p_note_type NOT IN ('contact_attempt', 'visit_outcome', 'next_step')
+    IF p_note_type IS NULL OR p_note_type NOT IN ('contact_attempt', 'visit_outcome', 'next_step')
        OR p_note_text IS NULL
        OR pg_catalog.length(pg_catalog.btrim(p_note_text)) NOT BETWEEN 10 AND 2000 THEN
         RAISE EXCEPTION 'Choose a note type and enter 10 to 2,000 characters of operational follow-up only.'
             USING ERRCODE = '22023';
     END IF;
-    IF NOT public.can_view_assigned_pastoral_care_request(p_request_id) THEN
-        RAISE EXCEPTION 'Only the currently assigned Pastor may add a follow-up note.'
-            USING ERRCODE = '42501';
-    END IF;
-
     SELECT r.church_id
       INTO v_church_id
       FROM public.pastoral_care_requests AS r
+      JOIN public.pastoral_care_assignments AS assignment
+        ON assignment.request_id = r.id
+       AND assignment.church_id = r.church_id
+       AND assignment.recipient_profile_id = v_actor_id
+       AND assignment.assignment_status IN ('assigned', 'contacted')
+      JOIN public.profiles AS pastor
+        ON pastor.id = v_actor_id
+       AND pastor.church_id = r.church_id
+       AND pastor.role = 'pastor'
+       AND pastor.status = 'active'
+       AND COALESCE(pastor.is_blocked, false) IS FALSE
+      JOIN public.churches AS church
+        ON church.id = r.church_id AND church.status = 'approved'
      WHERE r.id = p_request_id
-       AND r.status IN ('assigned', 'contacted');
+       AND r.status IN ('assigned', 'contacted')
+     FOR UPDATE OF r, assignment;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'This request is no longer open.'
@@ -542,8 +567,33 @@ AS $function$
 DECLARE
     v_actor_id uuid := auth.uid();
 BEGIN
-    IF v_actor_id IS NULL OR p_request_id IS NULL
-       OR NOT public.can_view_assigned_pastoral_care_request(p_request_id) THEN
+    IF v_actor_id IS NULL OR p_request_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication and request are required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- Lock the exact active assignment while returning notes so revocation cannot
+    -- race the authorization check and expose a stale Pastor's note history.
+    PERFORM assignment.id
+      FROM public.pastoral_care_assignments AS assignment
+      JOIN public.pastoral_care_requests AS request_row
+        ON request_row.id = assignment.request_id
+       AND request_row.church_id = assignment.church_id
+      JOIN public.profiles AS pastor
+        ON pastor.id = v_actor_id
+       AND pastor.church_id = request_row.church_id
+       AND pastor.role = 'pastor'
+       AND pastor.status = 'active'
+       AND COALESCE(pastor.is_blocked, false) IS FALSE
+      JOIN public.churches AS church
+        ON church.id = request_row.church_id AND church.status = 'approved'
+     WHERE assignment.request_id = p_request_id
+       AND assignment.recipient_profile_id = v_actor_id
+       AND assignment.assignment_status IN ('assigned', 'contacted')
+       AND request_row.status IN ('assigned', 'contacted')
+     FOR KEY SHARE OF assignment, request_row;
+
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Only the currently assigned Pastor may read follow-up notes for this request.'
             USING ERRCODE = '42501';
     END IF;
