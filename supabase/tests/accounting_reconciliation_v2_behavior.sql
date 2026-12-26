@@ -175,23 +175,23 @@ INSERT INTO private.profile_role_authorizations (
     'super_admin'
 );
 
-SET LOCAL ROLE authenticated;
+-- The fixture runs as database owner (CURRENT_USER=postgres) so RLS does
+-- not affect fixture construction. auth.uid() is still set to the synthetic
+-- allowlisted actor, and the real BEFORE UPDATE guard must authorize both writes.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 UPDATE public.profiles
    SET role='super_admin'
  WHERE id='30000000-0000-4000-8000-000000000106'::uuid;
-RESET ROLE;
 
--- Use the temporary allowlisted admin to set the blocked fixture state.
--- The application profile guard remains enabled and evaluates real admin access.
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
-SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+-- Use the newly allowlisted profile to set the blocked Finance fixture state.
 UPDATE public.profiles
    SET is_blocked=true
  WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
-RESET ROLE;
+
+-- Clear the synthetic actor before the subsequent assertions and RPC cases.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
+SELECT pg_catalog.set_config('request.jwt.claims','',true);
 
 DO $permission_fixture_check$
 DECLARE
