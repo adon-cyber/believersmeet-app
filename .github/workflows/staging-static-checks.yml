@@ -83,15 +83,36 @@ jobs:
 
           total_count=0
           replay_count=0
+          legacy_excluded_count=0
+          staging_rollout_excluded_count=0
+          staging_only_rollout="20261218083549_p1_visitor_attendance_reporting_forward_rollout.sql"
+
           while IFS= read -r migration; do
             total_count=$((total_count + 1))
             filename="${migration##*/}"
             version="${filename%%_*}"
 
-            if [[ "$version" =~ ^[0-9]{14}$ ]] && [[ "$version" -ge "$baseline_version" ]]; then
-              cp "$migration" "$replay_migrations/"
-              replay_count=$((replay_count + 1))
+            if [[ ! "$version" =~ ^[0-9]{14}$ ]]; then
+              continue
             fi
+
+            if [[ "$version" -lt "$baseline_version" ]]; then
+              legacy_excluded_count=$((legacy_excluded_count + 1))
+              continue
+            fi
+
+            # This consolidated P1 rollout was applied only to shared Staging.
+            # Its constituent source migrations are replayed individually above
+            # this timestamp. Replaying the forward-only bundle on a clean DB
+            # would apply those tables/functions a second time.
+            if [[ "$filename" == "$staging_only_rollout" ]]; then
+              staging_rollout_excluded_count=$((staging_rollout_excluded_count + 1))
+              echo "Excluding Staging-only consolidated rollout; replaying its source migrations individually: $filename"
+              continue
+            fi
+
+            cp "$migration" "$replay_migrations/"
+            replay_count=$((replay_count + 1))
           done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
 
           if [[ "$replay_count" -eq 0 ]]; then
@@ -99,9 +120,15 @@ jobs:
             exit 1
           fi
 
+          if [[ "$staging_rollout_excluded_count" -ne 1 ]]; then
+            echo "::error::Expected exactly one known Staging-only forward rollout, found $staging_rollout_excluded_count."
+            exit 1
+          fi
+
           echo "Repository migration files found: $total_count"
           echo "Canonical V4-and-later migrations selected: $replay_count"
-          echo "Legacy pre-V4 migration files excluded: $((total_count - replay_count))"
+          echo "Legacy pre-V4 migration files excluded: $legacy_excluded_count"
+          echo "Staging-only consolidated forward rollouts excluded: $staging_rollout_excluded_count"
           echo "SUPABASE_REPLAY_ROOT=$replay_root" >> "$GITHUB_ENV"
 
       - name: Start isolated local Supabase services
