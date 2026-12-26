@@ -45,7 +45,7 @@ jobs:
           node-version: "24"
 
       - name: Test V2 migration safety and security contract
-        run: node --test tests/event-ticket-refund-v2.static.test.cjs tests/event-ticket-refund-submit.static.test.cjs tests/event-ticket-refund-submit-policy.test.js tests/pesapal-event-ticket-tender.test.js tests/event-ticket-refund-evidence-file.test.js tests/event-ticket-refund-v2-evidence.static.test.cjs
+        run: node --test tests/event-ticket-refund-v2.static.test.cjs tests/event-ticket-refund-submit.static.test.cjs tests/event-ticket-refund-submit-policy.test.js tests/event-ticket-refund-submit-body.test.js tests/pesapal-event-ticket-tender.test.js tests/event-ticket-refund-evidence-file.test.js tests/event-ticket-refund-v2-evidence.static.test.cjs
 
       - name: Apply disposable PostgreSQL 17 fixture, migration and contract
         env:
