@@ -50,7 +50,9 @@ CREATE TABLE public.churches (
 
 CREATE TABLE public.events (
     id UUID PRIMARY KEY,
-    church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT
+    church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
+    host_church_id UUID,
+    pricing_type TEXT NOT NULL DEFAULT 'paid'
 );
 
 CREATE TABLE public.transactions (
@@ -89,6 +91,33 @@ CREATE TABLE private.event_ticket_guest_attendees (
     attendee_name TEXT NOT NULL,
     created_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT
 );
+
+CREATE TABLE public.event_registrations (
+    id UUID PRIMARY KEY,
+    event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE RESTRICT,
+    profile_id UUID REFERENCES auth.users(id) ON DELETE RESTRICT,
+    registered_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    amount_paid NUMERIC(20,4) NOT NULL DEFAULT 0,
+    coupon_number TEXT,
+    is_free BOOLEAN NOT NULL DEFAULT FALSE,
+    attendee_name TEXT NOT NULL,
+    attendee_email TEXT NOT NULL DEFAULT '',
+    photo_url TEXT,
+    user_id UUID REFERENCES auth.users(id) ON DELETE RESTRICT,
+    event_ticket_order_id UUID REFERENCES public.event_ticket_orders(id) ON DELETE RESTRICT
+);
+
+CREATE FUNCTION public.can_manage_event(p_event_id UUID)
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT auth.uid() IS NOT NULL
+       AND EXISTS (SELECT 1 FROM public.events e WHERE e.id = p_event_id);
+$function$;
+
 
 CREATE TABLE public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
