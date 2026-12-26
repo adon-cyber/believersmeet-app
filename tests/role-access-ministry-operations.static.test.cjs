@@ -73,7 +73,8 @@ test('Volunteer slots are archived in Kampala time and past signups are blocked 
     assert.match(ui, /getKampalaDateKey/);
     assert.match(ui, /\.select\('id, title, description, event_date, church_id, max_capacity, is_active'\)/);
     assert.match(ui, /slot\.is_active === true/);
-    assert.match(ui, /slot\.event_date >= getKampalaDateKey\(\)/);
+    assert.match(ui, /const todayInKampala = getKampalaDateKey\(\)/);
+    assert.match(ui, /slot\.event_date >= todayInKampala/);
     assert.match(ui, /This volunteer slot has passed or been archived/);
     assert.doesNotMatch(ui, /is_archived|archived_at/, 'member UI uses only safe roster-view columns');
 });
