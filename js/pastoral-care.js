@@ -186,9 +186,11 @@
                 actions = '<button type="button" data-care-appointment-response="' + escapeHtml(row.appointment_id) + '" data-care-response="confirm" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">Confirm</button>' +
                     '<button type="button" data-care-appointment-response="' + escapeHtml(row.appointment_id) + '" data-care-response="decline" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-rose-200 hover:text-rose-700">Decline</button>';
             } else if (role === 'pastor' && row.can_update_status === true) {
-                actions = '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="completed" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">Complete</button>' +
-                    '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="cancelled" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-slate-400">Cancel</button>' +
-                    '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="no_show" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">Mark no-show</button>';
+                actions = '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="cancelled" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-slate-400">Cancel</button>';
+                if (row.appointment_status === 'confirmed') {
+                    actions += '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="completed" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">Complete</button>' +
+                        '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="no_show" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">Mark no-show</button>';
+                }
             }
             return '<article class="rounded-xl border border-slate-200 p-4">' +
                 '<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">' +
