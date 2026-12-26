@@ -1384,7 +1384,7 @@ BEGIN
     END IF;
 
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
-           r.requested_by_user_id, r.requested_amount, r.currency_code,
+           r.requested_by_user_id, r.original_amount, r.requested_amount, r.currency_code,
            r.currency_minor_unit_exponent, r.reason, r.request_status,
            d.actor_user_id AS approver_user_id
       INTO v_request
@@ -1448,6 +1448,7 @@ BEGIN
         'refund_request_id', v_request.id,
         'church_id', v_request.church_id,
         'transaction_id', v_request.transaction_id,
+        'original_amount', v_request.original_amount,
         'amount', v_request.requested_amount,
         'currency_code', v_request.currency_code,
         'currency_minor_unit_exponent', v_request.currency_minor_unit_exponent,
