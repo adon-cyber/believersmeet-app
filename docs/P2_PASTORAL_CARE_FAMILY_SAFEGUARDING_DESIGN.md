@@ -6,7 +6,7 @@
 **Base:** Preview integration commit `7c94dcd0fc3b8ed41b591c67df36117330aee05e`  
 **Status:** P2.1 database foundation and trusted retention scheduler installed on BelieversMeet-Staging only. The source branch and regression suite are being reconciled to the exact Staging migration versions. All church intake policies remain disabled; no case data has been collected; Production is untouched.
 
-> This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. It is not approval to apply a migration or collect new sensitive data. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
+> This package extends existing Prayer Wall, Counselling, Leadership Inbox, Volunteer and Accounting workflows. The Staging rollout does not authorize a Production migration or sensitive-data collection. Safeguarding, counselling confidentiality, consent and retention must be approved before the corresponding workflow is activated.
 
 ## 1. Product outcome
 
@@ -74,7 +74,7 @@ The exact choices and user-facing consent wording must be confirmed by the churc
 
 ### Data boundary
 
-The P2.1 candidate uses a separate restricted case store rather than extending `church_request_assignments`. This avoids broadening the existing Pastor/Deacon inbox contract. The candidate migration and complete dependency chain still require PostgreSQL runtime review and Staging provenance review before any database rollout.
+The P2.1 implementation uses a separate restricted case store rather than extending `church_request_assignments`. This avoids broadening the existing Pastor/Deacon inbox contract. The applied Staging migration chain has passed the disposable PostgreSQL 17 runtime fixture and was checked against the live Staging dependencies and migration ledger.
 
 The first slice should use only:
 
