@@ -70,7 +70,7 @@ CREATE TABLE public.event_ticket_orders (
     id UUID PRIMARY KEY,
     church_id UUID NOT NULL REFERENCES public.churches(id) ON DELETE RESTRICT,
     event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE RESTRICT,
-    buyer_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    buyer_user_id UUID REFERENCES auth.users(id) ON DELETE RESTRICT,
     merchant_reference TEXT NOT NULL,
     transaction_id UUID NOT NULL UNIQUE REFERENCES public.transactions(id) ON DELETE RESTRICT,
     amount NUMERIC(20,4) NOT NULL,
@@ -79,6 +79,15 @@ CREATE TABLE public.event_ticket_orders (
     payment_status TEXT NOT NULL,
     ticket_status TEXT NOT NULL,
     CONSTRAINT event_ticket_orders_church_id_id_uk UNIQUE (church_id,id)
+);
+
+-- The production Guest/Manual foundation keeps guest identities in a private
+-- memberless-order table; they never get a profiles/auth buyer identity.
+CREATE TABLE private.event_ticket_guest_attendees (
+    order_id UUID PRIMARY KEY REFERENCES public.event_ticket_orders(id) ON DELETE RESTRICT,
+    event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE RESTRICT,
+    attendee_name TEXT NOT NULL,
+    created_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE public.profiles (
