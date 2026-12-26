@@ -1,53 +1,75 @@
 # Pastoral Care retention scheduler — Staging runbook
 
-## Purpose
+## Scope and current state
 
-P2.1 intake is fail-closed until a trusted, recurring retention purge is installed and producing a successful heartbeat. The scheduler entry point is public.run_pastoral_care_retention_job().
+This runbook applies to **BelieversMeet-Staging** only. Production has not been changed.
 
-The entry point is owned by postgres and has no EXECUTE grant to PUBLIC, anon, authenticated or service_role. It temporarily sets a transaction-local service-role claim only while it invokes the two service-role-only retention RPCs, then restores the caller's previous claims. The Supabase pg_cron job must run as postgres. No service-role key is copied into SQL, a URL, a browser or a GitHub secret.
+The database-owned retention runner is `public.run_pastoral_care_retention_job()`. Its EXECUTE permission is revoked from `PUBLIC`, `anon`, `authenticated` and `service_role`; it is owned by `postgres`. The runner temporarily supplies the service-role claim only for the two internal retention RPCs, restores the request claims before returning, and performs a bounded purge of up to 2,000 expired requests.
+
+No service-role key is stored in frontend code, SQL text, a URL, or a GitHub secret.
+
+## Applied, versioned migrations
+
+| Version | Migration |
+|---|---|
+| `20261226063628` | `pastoral_care_intake_foundation` |
+| `20261226063641` | `pastoral_care_retention_scheduler_runner` |
+| `20261226063704` | `pastoral_care_retention_cron_job` |
+
+These filenames must remain aligned with the versions in `supabase_migrations.schema_migrations`. The Cron job is already registered by the third migration. Do not manually call `cron.schedule` again in Staging; the job name is case-sensitive and duplicate registration can replace the existing schedule.
 
 ## Staging schedule
 
-The approved schedule is every six hours, at 00:00, 06:00, 12:00 and 18:00 UTC:
+- Job: `believersmeet-pastoral-care-retention`
+- Schedule: `0 */6 * * *` — 00:00, 06:00, 12:00 and 18:00 UTC.
+- Database timezone: GMT/UTC.
+- Job role: `postgres`.
+- Job state at rollout: active.
 
-```sql
-SELECT cron.schedule(
-    'believersmeet-pastoral-care-retention',
-    '0 */6 * * *',
-    'SELECT public.run_pastoral_care_retention_job();'
-);
-```
+The job calls `public.run_pastoral_care_retention_job()`. The runner uses row locking with `SKIP LOCKED`; each run is bounded to 2,000 records and can continue with the next batch in the following six-hour window.
 
-Create the job only after the P2.1 foundation migration and scheduler-runner migration have both applied. Run the schedule creation from the Staging SQL Editor as postgres. Confirm in cron.job that the job is active and owned by postgres; do not select or expose cron command text in routine status reports.
+## Initial heartbeat verification
 
-## Initial heartbeat and verification
+The first manual invocation of the trusted runner completed successfully and returned `0` expired requests purged. It attested the scheduler and refreshed the readiness heartbeat at **2026-12-26 06:37:11 UTC**. The database readiness check is true and the count of enabled church intake policies is zero.
 
-After the job is installed and its ownership/schedule verified, invoke the entry point once from the Staging SQL Editor:
-
-```sql
-SELECT public.run_pastoral_care_retention_job() AS expired_requests_purged;
-```
-
-Then verify the state without exposing case data:
+To verify readiness without selecting case data:
 
 ```sql
 SELECT is_configured, last_successful_run_at,
-       last_successful_run_at >= statement_timestamp() - interval '48 hours' AS heartbeat_fresh
+       last_successful_run_at >= statement_timestamp() - interval '48 hours' AS heartbeat_fresh,
+       public.is_pastoral_care_retention_ready() AS retention_ready
 FROM public.pastoral_care_retention_scheduler_state
 WHERE id = 1;
 
 SELECT jobname, schedule, username, active
 FROM cron.job
 WHERE jobname = 'believersmeet-pastoral-care-retention';
+
+SELECT d.status, d.start_time, d.end_time
+FROM cron.job j
+JOIN cron.job_run_details d ON d.jobid = j.jobid
+WHERE j.jobname = 'believersmeet-pastoral-care-retention'
+ORDER BY d.start_time DESC
+LIMIT 5;
+
+SELECT count(*) AS enabled_church_intake_policies
+FROM public.pastoral_care_intake_policies
+WHERE is_enabled IS TRUE;
 ```
 
-The heartbeat is refreshed only after the bounded purge completes successfully. The job processes at most 2,000 expired requests per run. Its SQL function uses row locking with SKIP LOCKED, so it does not hold up concurrent work. Each six-hour execution can process the next batch.
+The initial direct invocation verifies the database-owned runner and heartbeat. The recurring job's own first scheduled execution should also be checked in `cron.job_run_details` after its next schedule boundary; do not report an automatic Cron run as successful until that row shows `succeeded`.
+
+## Church intake activation
+
+A fresh scheduler heartbeat only satisfies the technical readiness gate; it does **not** enable member intake. Each church remains disabled until its own authorized Church Admin has reviewed the consent text, retention period and active same-church Pastor recipients, then explicitly enables the policy. Do not enable a church as a deployment smoke test.
+
+The initial Staging rollout has no configured Pastor routes and no pastoral-care case data. Browser/mobile acceptance of the matching Preview branch is also still required before calling the member workflow ready.
 
 ## Fail-closed behaviour
 
-- No job or stale heartbeat: member intake is unavailable and the server rejects new submissions.
-- A successful run after a missing/stale heartbeat: all previously enabled church intake policies are forced off. Each Church Admin must review routes, consent and retention and explicitly enable intake again.
-- Scheduler disablement: clears readiness and disables every church's Pastoral Care intake.
-- A failed purge: does not refresh the heartbeat; the 48-hour readiness gate eventually closes intake.
+- Missing job or heartbeat older than 48 hours: member intake is masked as disabled and the server rejects new submissions.
+- First successful run after a missing/stale heartbeat: all previously enabled church policies are forced off; each Church Admin must explicitly re-enable after reviewing the policy and routes.
+- Scheduler disablement: clears readiness and disables all church intake policies.
+- Failed purge: does not refresh the heartbeat; readiness closes when the last successful run becomes older than 48 hours.
 
-Do not enable any church's intake until the scheduler ownership, active schedule and successful heartbeat have all been verified. Do not use test case data in Staging to prove purge behaviour; the disposable PostgreSQL 17 runtime fixture covers deletion and audit semantics.
+Do not test purge deletion using real Staging pastoral-care data. The disposable PostgreSQL 17 runtime fixture covers deletion eligibility, per-request retention snapshots, metadata-only audit and role isolation.
