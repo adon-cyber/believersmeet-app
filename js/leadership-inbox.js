@@ -180,9 +180,9 @@
                 let actions = '';
                 if (!isArchived && row.request_type === 'counseling' && requestStatus.toLowerCase() === 'pending') {
                     actions = '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
-                        '" data-counseling-decision="Approved" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Approve</button>' +
+                        '" data-counseling-decision="Approved" aria-label="Approve appointment" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Approve</button>' +
                         '<button type="button" data-counseling-id="' + escapeHtml(row.request_id) +
-                        '" data-counseling-decision="Declined" class="mt-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Decline</button>';
+                        '" data-counseling-decision="Declined" aria-label="Decline appointment" class="mt-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Decline</button>';
                 } else if (!isArchived) {
                     const nextStatus = row.assignment_status === 'contacted' ? 'closed' : 'contacted';
                     const actionLabelText = nextStatus === 'closed' ? 'Close & archive' : 'Mark contacted';
@@ -190,7 +190,7 @@
                         '" data-next-status="' + nextStatus +
                         '" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">' + actionLabelText + '</button>';
                 } else {
-                    actions = '<span class="text-xs text-slate-500">Archived · retained</span>';
+                    actions = '<span class="text-xs text-slate-500">Archived record · retained for reference</span>';
                 }
                 const searchText = [row.requester_name, row.church_name, typeLabel, row.request_summary, row.contact_detail].join(' ').toLowerCase();
                 const details = '<details class="max-w-md"><summary class="cursor-pointer text-xs font-bold text-blue-700">View request & activity</summary>' +

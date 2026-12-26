@@ -71,8 +71,11 @@ test('Volunteer slots are archived in Kampala time and past signups are blocked 
     assert.match(sql, /roster\.event_date >= \([\s\S]*Africa\/Kampala/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_volunteer_slot_summaries/);
     assert.match(ui, /getKampalaDateKey/);
-    assert.match(ui, /slot\.is_archived !== true/);
+    assert.match(ui, /\.select\('id, title, description, event_date, church_id, max_capacity, is_active'\)/);
+    assert.match(ui, /slot\.is_active === true/);
+    assert.match(ui, /slot\.event_date >= getKampalaDateKey\(\)/);
     assert.match(ui, /This volunteer slot has passed or been archived/);
+    assert.doesNotMatch(ui, /is_archived|archived_at/, 'member UI uses only safe roster-view columns');
 });
 
 test('Static and runtime PostgreSQL contracts are wired into the feature', () => {
