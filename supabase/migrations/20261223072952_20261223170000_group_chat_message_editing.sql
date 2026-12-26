@@ -11,7 +11,11 @@ CREATE OR REPLACE FUNCTION public.edit_my_message(
     p_message_id uuid,
     p_new_content text
 )
-RETURNS timestamptz
+RETURNS TABLE(
+    id uuid,
+    content text,
+    edited_at timestamptz
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
@@ -20,7 +24,6 @@ DECLARE
     v_actor_id uuid := auth.uid();
     v_new_content text := NULLIF(pg_catalog.btrim(COALESCE(p_new_content,'')),'');
     v_message public.messages%ROWTYPE;
-    v_edited_at timestamptz;
 BEGIN
     IF v_actor_id IS NULL THEN
         RAISE EXCEPTION 'Authentication is required to edit a message.'
@@ -109,13 +112,12 @@ BEGIN
         END IF;
     END IF;
 
-    UPDATE public.messages
+    RETURN QUERY
+    UPDATE public.messages AS message
        SET content=v_new_content,
            edited_at=pg_catalog.clock_timestamp()
-     WHERE id=p_message_id
-     RETURNING edited_at INTO v_edited_at;
-
-    RETURN v_edited_at;
+     WHERE message.id=p_message_id
+     RETURNING message.id, message.content, message.edited_at;
 END;
 $function$;
 
