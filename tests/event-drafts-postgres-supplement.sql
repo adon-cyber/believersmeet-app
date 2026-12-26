@@ -12,6 +12,7 @@ ALTER TABLE public.profiles
 
 -- Match the event columns used by the production secure priced-event RPC.
 ALTER TABLE public.events
+    ALTER COLUMN id SET DEFAULT gen_random_uuid(),
     ADD COLUMN description text,
     ADD COLUMN location text,
     ADD COLUMN created_at timestamptz NOT NULL DEFAULT timezone('utc'::text, now()),
