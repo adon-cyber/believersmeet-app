@@ -76,6 +76,7 @@
             {
                 label: 'Workspace', icon: 'fa-compass', open: true,
                 items: [
+                    { href: 'workspace-guide.html', label: 'My Guide', icon: 'fa-compass' },
                     { href: 'feed.html', label: 'Launchpad', icon: 'fa-house' },
                     ...(canSeeChurchDashboard ? [{ href: 'church-dashboard.html', label: 'Dashboard', icon: 'fa-chart-line' }] : [])
                 ]
