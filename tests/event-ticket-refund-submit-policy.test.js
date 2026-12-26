@@ -79,6 +79,15 @@ test('amount above original, zero, malformed and over-precision values are rejec
     }), { code: 'INVALID_REFUND_PRECISION' });
 });
 
+test('large numeric amounts are rejected when JSON numeric round-trip changes minor units', () => {
+    assert.throws(() => validateRefundAmountRules({
+        originalAmount: '90071992547409.91',
+        requestedAmount: '90071992547409.91',
+        currencyMinorUnitExponent: 2,
+        providerRefundAmountRule: 'partial_or_full'
+    }), { code: 'REFUND_AMOUNT_PRECISION_UNSAFE' });
+});
+
 test('unknown or absent tender rules fail closed', () => {
     assert.throws(() => validateRefundAmountRules({
         originalAmount: '100', requestedAmount: '100',
@@ -91,7 +100,7 @@ test('a refund claim idempotency key is stable, deterministic and UUID-shaped', 
     const a = createRefundClaimIdempotencyKey(requestId);
     const b = createRefundClaimIdempotencyKey(requestId.toUpperCase());
     assert.equal(a, b);
-    assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.notEqual(a, createRefundClaimIdempotencyKey('60000000-0000-4000-8000-000000000002'));
     assert.throws(() => createRefundClaimIdempotencyKey('not-a-uuid'), { code: 'INVALID_REFUND_REQUEST_ID' });
 });
