@@ -24,6 +24,9 @@ BEGIN
        OR to_regclass('public.events') IS NULL
        OR to_regclass('public.transactions') IS NULL
        OR to_regclass('public.event_ticket_orders') IS NULL
+       OR to_regclass('public.church_financial_roles') IS NULL
+       OR to_regclass('public.church_financial_role_permissions') IS NULL
+       OR to_regclass('public.church_financial_user_roles') IS NULL
        OR to_regclass('auth.users') IS NULL THEN
         RAISE EXCEPTION 'Refund ledger prerequisites are missing.';
     END IF;
@@ -94,7 +97,7 @@ BEGIN
        OR to_regprocedure('public.event_ticket_refund_verify_settlement_evidence(uuid,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_decide(uuid,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_get_submission_context(uuid)') IS NOT NULL
-       OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid)') IS NOT NULL
+       OR to_regprocedure('public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_request(uuid,numeric,text,uuid)') IS NOT NULL
        OR to_regprocedure('public.event_ticket_refund_list(uuid,integer,timestamp with time zone,uuid)') IS NOT NULL THEN
@@ -1459,9 +1462,58 @@ REVOKE ALL ON FUNCTION public.event_ticket_refund_get_submission_context(UUID)
 GRANT EXECUTE ON FUNCTION public.event_ticket_refund_get_submission_context(UUID)
     TO authenticated;
 
+-- Validate the verified submitter independently inside the trusted-server
+-- claim RPC. The public/authenticated context RPC is a useful preflight, but
+-- only the trusted server may reserve a provider attempt.
+CREATE FUNCTION private.event_ticket_refund_assert_submitter_permission(
+    p_user_id UUID,
+    p_church_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF p_user_id IS NULL OR p_church_id IS NULL THEN
+        RAISE EXCEPTION 'A Finance submitter and church are required.' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM 1
+      FROM public.profiles p
+      JOIN public.churches c
+        ON c.id = p.church_id
+      JOIN public.church_financial_user_roles ur
+        ON ur.church_id = p.church_id
+       AND ur.user_id = p.id
+      JOIN public.church_financial_roles r
+        ON r.id = ur.role_id
+      JOIN public.church_financial_role_permissions rp
+        ON rp.role_id = r.id
+     WHERE p.id = p_user_id
+       AND p.church_id = p_church_id
+       AND p.status = 'active'
+       AND p.is_blocked IS FALSE
+       AND c.status = 'approved'
+       AND ur.revoked_at IS NULL
+       AND r.is_active IS TRUE
+       AND rp.permission_key = 'accounting.event_ticket_refunds.submit'
+     FOR SHARE OF p, c, ur, r, rp;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The verified Finance submitter is no longer active or lacks the dedicated refund-submit permission.' USING ERRCODE = '42501';
+    END IF;
+END;
+$function$;
+
+ALTER FUNCTION private.event_ticket_refund_assert_submitter_permission(UUID,UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION private.event_ticket_refund_assert_submitter_permission(UUID,UUID)
+    FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE FUNCTION public.event_ticket_refund_claim_provider_submission(
     p_refund_request_id UUID,
-    p_idempotency_key UUID
+    p_idempotency_key UUID,
+    p_submitter_user_id UUID
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -1469,17 +1521,12 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
-    v_actor UUID := auth.uid();
     v_request RECORD;
     v_existing RECORD;
     v_attempt_id UUID;
 BEGIN
-    IF v_actor IS NULL THEN
-        RAISE EXCEPTION 'Authentication is required to claim a refund provider submission.' USING ERRCODE = '42501';
-    END IF;
-
-    IF p_refund_request_id IS NULL OR p_idempotency_key IS NULL THEN
-        RAISE EXCEPTION 'A refund request and provider claim idempotency key are required.' USING ERRCODE = '22023';
+    IF p_refund_request_id IS NULL OR p_idempotency_key IS NULL OR p_submitter_user_id IS NULL THEN
+        RAISE EXCEPTION 'A refund request, idempotency key and verified submitter are required.' USING ERRCODE = '22023';
     END IF;
 
     SELECT r.id, r.church_id, r.order_id, r.transaction_id,
@@ -1497,12 +1544,12 @@ BEGIN
         RAISE EXCEPTION 'An independently approved refund request was not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    PERFORM public.assert_church_accounting_permission(
-        v_request.church_id,
-        'accounting.event_ticket_refunds.submit'
+    PERFORM private.event_ticket_refund_assert_submitter_permission(
+        p_submitter_user_id,
+        v_request.church_id
     );
 
-    IF v_actor IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
+    IF p_submitter_user_id IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
         RAISE EXCEPTION 'The requester and original approver cannot submit this refund.' USING ERRCODE = '42501';
     END IF;
 
@@ -1544,7 +1591,14 @@ BEGIN
         RAISE EXCEPTION 'The approved refund decision is no longer available.' USING ERRCODE = '55000';
     END IF;
 
-    IF v_actor IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
+    -- Re-read the current assignment and permission while holding the
+    -- eligible profile/church/assignment/role locks.
+    PERFORM private.event_ticket_refund_assert_submitter_permission(
+        p_submitter_user_id,
+        v_request.church_id
+    );
+
+    IF p_submitter_user_id IN (v_request.requested_by_user_id, v_request.approver_user_id) THEN
         RAISE EXCEPTION 'The requester and original approver cannot submit this refund.' USING ERRCODE = '42501';
     END IF;
 
@@ -1557,7 +1611,7 @@ BEGIN
 
     IF FOUND THEN
         IF v_existing.refund_request_id = v_request.id
-           AND v_existing.submitted_by_user_id = v_actor
+           AND v_existing.submitted_by_user_id = p_submitter_user_id
            AND v_existing.idempotency_key = p_idempotency_key THEN
             RETURN pg_catalog.jsonb_build_object(
                 'attempt_id', v_existing.id,
@@ -1603,7 +1657,7 @@ BEGIN
         submitted_by_user_id, idempotency_key
     ) VALUES (
         v_request.church_id, v_request.id, v_request.transaction_id,
-        v_actor, p_idempotency_key
+        p_submitter_user_id, p_idempotency_key
     )
     RETURNING id INTO v_attempt_id;
 
@@ -1626,11 +1680,11 @@ BEGIN
 END;
 $function$;
 
-ALTER FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID)
-    FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID)
-    TO authenticated;
+ALTER FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID,UUID) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID,UUID)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID,UUID)
+    TO service_role;
 
 CREATE FUNCTION public.event_ticket_refund_record_provider_outcome(
     p_attempt_id UUID,
@@ -2451,9 +2505,9 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
-       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE') THEN
