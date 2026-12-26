@@ -20,6 +20,14 @@
         closed: 'Closed',
         withdrawn: 'Withdrawn'
     };
+    const appointmentStatusLabels = {
+        proposed: 'Awaiting your response',
+        confirmed: 'Confirmed',
+        declined: 'Declined',
+        completed: 'Completed',
+        cancelled: 'Cancelled',
+        no_show: 'No show'
+    };
 
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -144,6 +152,87 @@
         }
 
         renderMemberRequests(requestResult.data || []);
+        await loadMyAppointments();
+    }
+
+    function formatAppointmentTime(row) {
+        if (!row?.starts_at) return 'Time unavailable';
+        const parsed = new Date(row.starts_at);
+        if (Number.isNaN(parsed.getTime())) return 'Time unavailable';
+        const timeZone = String(row.timezone_name || 'Africa/Kampala');
+        try {
+            return new Intl.DateTimeFormat(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone
+            }).format(parsed) + ' (' + timeZone + ')';
+        } catch (_) {
+            return parsed.toLocaleString();
+        }
+    }
+
+    function renderAppointments(rows, role) {
+        const host = $(role === 'pastor' ? 'pastor-pastoral-care-appointments' : 'my-pastoral-care-appointments');
+        if (!host) return;
+        if (!Array.isArray(rows) || rows.length === 0) {
+            host.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 px-4 py-7 text-center text-sm text-slate-500">No appointments have been scheduled.</div>';
+            return;
+        }
+
+        host.innerHTML = rows.map(row => {
+            const status = appointmentStatusLabels[row.appointment_status] || 'Status unavailable';
+            let actions = '';
+            if (role === 'member' && row.can_respond === true) {
+                actions = '<button type="button" data-care-appointment-response="' + escapeHtml(row.appointment_id) + '" data-care-response="confirm" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">Confirm</button>' +
+                    '<button type="button" data-care-appointment-response="' + escapeHtml(row.appointment_id) + '" data-care-response="decline" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-rose-200 hover:text-rose-700">Decline</button>';
+            } else if (role === 'pastor' && row.can_update_status === true) {
+                actions = '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="completed" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">Complete</button>' +
+                    '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="cancelled" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-slate-400">Cancel</button>' +
+                    '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="no_show" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">Mark no-show</button>';
+            }
+            return '<article class="rounded-xl border border-slate-200 p-4">' +
+                '<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">' +
+                '<div><p class="font-semibold text-slate-900">' + escapeHtml(role === 'member' ? 'With ' + (row.counterpart_name || 'appointed Pastor') : 'With ' + (row.counterpart_name || 'member')) + '</p>' +
+                '<p class="mt-1 text-sm text-slate-600">' + escapeHtml(formatAppointmentTime(row)) + '</p>' +
+                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(String(row.duration_minutes)) + ' minutes · ' + escapeHtml(row.category || 'Pastoral Care') + '</p></div>' +
+                '<span class="inline-flex w-fit rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">' + escapeHtml(status) + '</span></div>' +
+                (actions ? '<div class="mt-4 flex flex-wrap gap-2">' + actions + '</div>' : '') +
+                '</article>';
+        }).join('');
+    }
+
+    async function loadMyAppointments() {
+        const { data, error } = await state.client.rpc('get_my_pastoral_care_appointments');
+        if (error) {
+            if (isUnavailableRpc(error)) {
+                notice('Appointments are not available in this environment yet. Your existing Pastoral Care access is unchanged.', 'info');
+                return;
+            }
+            throw error;
+        }
+        renderAppointments(data || [], state.profile.role);
+    }
+
+    async function renderFollowUpNotes(requestId, host) {
+        host.innerHTML = '<p class="text-xs text-slate-500">Loading restricted notes…</p>';
+        const { data, error } = await state.client.rpc('get_my_pastoral_care_follow_up_notes', {
+            p_request_id: requestId
+        });
+        if (error) {
+            host.textContent = 'Notes could not be loaded for this assignment.';
+            notice(error.message || 'Follow-up notes could not be loaded.', 'error');
+            return;
+        }
+        if (!Array.isArray(data) || data.length === 0) {
+            host.innerHTML = '<p class="text-xs text-slate-500">No follow-up notes have been recorded for this assignment.</p>';
+            return;
+        }
+        host.innerHTML = data.map(note =>
+            '<article class="rounded-lg border border-slate-200 bg-slate-50 p-3">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold uppercase tracking-wide text-slate-600">' + escapeHtml(String(note.note_type).replace(/_/g, ' ')) + '</span>' +
+            '<span class="text-xs text-slate-500">' + escapeHtml(formatDate(note.created_at)) + '</span></div>' +
+            '<p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">' + escapeHtml(note.note_text) + '</p></article>'
+        ).join('');
     }
 
     function renderMemberRequests(rows) {
@@ -179,6 +268,7 @@
             throw error;
         }
         renderPastorQueue(data || []);
+        await loadMyAppointments();
     }
 
     function renderPastorQueue(rows) {
@@ -202,7 +292,26 @@
                 '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + ' · Submitted ' + escapeHtml(formatDate(row.submitted_at)) + '</p>' +
                 '<p class="mt-1 text-xs text-slate-500">Assigned ' + escapeHtml(formatDate(row.assigned_at)) + '</p></div>' +
                 '<span class="inline-flex w-fit rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span></div>' +
-                '<div class="mt-4 flex flex-wrap gap-2">' + markContacted + close + '</div></article>';
+                '<div class="mt-4 flex flex-wrap gap-2">' + markContacted + close + '</div>' +
+                '<div class="mt-4 grid gap-4 border-t border-slate-100 pt-4 lg:grid-cols-2">' +
+                    '<form data-care-schedule-form="' + escapeHtml(row.request_id) + '" class="space-y-3 rounded-xl bg-slate-50 p-3">' +
+                        '<h3 class="text-sm font-bold text-slate-800">Propose an appointment</h3>' +
+                        '<label class="block text-xs font-semibold text-slate-600">Date and time' +
+                            '<input type="datetime-local" data-care-start class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required></label>' +
+                        '<div class="grid grid-cols-2 gap-2"><label class="block text-xs font-semibold text-slate-600">Duration' +
+                            '<select data-care-duration class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option></select></label>' +
+                            '<div class="self-end text-xs leading-5 text-slate-500">Your device time zone will be saved with the appointment.</div></div>' +
+                        '<button type="submit" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">Send proposed time</button>' +
+                    '</form>' +
+                    '<form data-care-note-form="' + escapeHtml(row.request_id) + '" class="space-y-3 rounded-xl bg-slate-50 p-3">' +
+                        '<h3 class="text-sm font-bold text-slate-800">Restricted follow-up note</h3>' +
+                        '<label class="block text-xs font-semibold text-slate-600">Note type<select data-care-note-type class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="contact_attempt">Contact attempt</option><option value="visit_outcome">Visit outcome</option><option value="next_step">Next step</option></select></label>' +
+                        '<label class="block text-xs font-semibold text-slate-600">Operational note<textarea data-care-note-text rows="3" maxlength="2000" minlength="10" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Record only an appropriate operational outcome or next step." required></textarea></label>' +
+                        '<p class="text-xs leading-5 text-amber-800">Do not record counselling narratives, medical, child or safeguarding details.</p>' +
+                        '<button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-800">Save private note</button>' +
+                    '</form></div>' +
+                '<div class="mt-3"><button type="button" data-care-load-notes="' + escapeHtml(row.request_id) + '" class="text-xs font-semibold text-blue-700 hover:text-blue-900">View restricted follow-up notes</button>' +
+                    '<div data-care-notes-for="' + escapeHtml(row.request_id) + '" class="mt-2 hidden space-y-2"></div></div></article>';
         }).join('');
     }
 
@@ -248,6 +357,108 @@
         }
     }
 
+    async function scheduleAppointment(form) {
+        const requestId = form.dataset.careScheduleForm;
+        const startValue = form.querySelector('[data-care-start]')?.value;
+        const duration = Number(form.querySelector('[data-care-duration]')?.value || 30);
+        if (!requestId || !startValue) {
+            notice('Choose an appointment date and time first.', 'error');
+            return;
+        }
+        const start = new Date(startValue);
+        if (Number.isNaN(start.getTime())) {
+            notice('The appointment date and time is invalid.', 'error');
+            return;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+        try {
+            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Kampala';
+            const { error } = await state.client.rpc('schedule_my_pastoral_care_appointment', {
+                p_request_id: requestId,
+                p_starts_at: start.toISOString(),
+                p_duration_minutes: duration,
+                p_timezone_name: timeZone
+            });
+            if (error) throw error;
+            form.reset();
+            notice('The proposed appointment was sent to the member. They must confirm or decline it.', 'success');
+            await Promise.all([loadPastorQueue(), loadMyAppointments()]);
+        } catch (error) {
+            notice(error?.message || 'The appointment could not be scheduled.', 'error');
+        } finally {
+            if (button) button.disabled = false;
+        }
+    }
+
+    async function saveFollowUpNote(form) {
+        const requestId = form.dataset.careNoteForm;
+        const noteType = form.querySelector('[data-care-note-type]')?.value;
+        const noteText = form.querySelector('[data-care-note-text]')?.value?.trim();
+        if (!requestId || !noteType || !noteText || noteText.length < 10) {
+            notice('Choose a note type and enter at least 10 characters.', 'error');
+            return;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+        try {
+            const { error } = await state.client.rpc('add_my_pastoral_care_follow_up_note', {
+                p_request_id: requestId,
+                p_note_type: noteType,
+                p_note_text: noteText,
+                p_appointment_id: null
+            });
+            if (error) throw error;
+            form.reset();
+            notice('The private follow-up note was saved to this assigned request.', 'success');
+            const host = $('pastor-pastoral-care-queue').querySelector('[data-care-notes-for="' + CSS.escape(requestId) + '"]');
+            if (host) {
+                host.classList.remove('hidden');
+                await renderFollowUpNotes(requestId, host);
+            }
+        } catch (error) {
+            notice(error?.message || 'The follow-up note could not be saved.', 'error');
+        } finally {
+            if (button) button.disabled = false;
+        }
+    }
+
+    async function respondToAppointment(appointmentId, response) {
+        if (!appointmentId || !['confirm', 'decline'].includes(response)) return;
+        const question = response === 'confirm'
+            ? 'Confirm this proposed Pastoral Care appointment?'
+            : 'Decline this proposed Pastoral Care appointment?';
+        if (!window.confirm(question)) return;
+        try {
+            const { error } = await state.client.rpc('respond_to_my_pastoral_care_appointment', {
+                p_appointment_id: appointmentId,
+                p_response: response
+            });
+            if (error) throw error;
+            notice(response === 'confirm' ? 'The appointment has been confirmed.' : 'The proposed appointment was declined.', 'success');
+            await loadMyAppointments();
+        } catch (error) {
+            notice(error?.message || 'Your appointment response could not be saved.', 'error');
+        }
+    }
+
+    async function updateAppointmentStatus(appointmentId, newStatus) {
+        if (!appointmentId || !['completed', 'cancelled', 'no_show'].includes(newStatus)) return;
+        const labels = { completed: 'complete', cancelled: 'cancel', no_show: 'mark as no-show' };
+        if (!window.confirm('Are you sure you want to ' + labels[newStatus] + ' this appointment?')) return;
+        try {
+            const { error } = await state.client.rpc('update_my_pastoral_care_appointment_status', {
+                p_appointment_id: appointmentId,
+                p_new_status: newStatus
+            });
+            if (error) throw error;
+            notice('The appointment status was updated.', 'success');
+            await loadMyAppointments();
+        } catch (error) {
+            notice(error?.message || 'The appointment status could not be updated.', 'error');
+        }
+    }
+
     async function updateAssignment(assignmentId, nextStatus) {
         if (!assignmentId || !['contacted', 'closed'].includes(nextStatus)) return;
         const confirmText = nextStatus === 'closed'
@@ -277,8 +488,36 @@
             if (button) withdrawRequest(button.dataset.careWithdraw);
         });
         $('pastor-pastoral-care-queue').addEventListener('click', event => {
-            const button = event.target.closest('[data-care-assignment]');
-            if (button) updateAssignment(button.dataset.careAssignment, button.dataset.careStatus);
+            const statusButton = event.target.closest('[data-care-assignment]');
+            if (statusButton) updateAssignment(statusButton.dataset.careAssignment, statusButton.dataset.careStatus);
+            const notesButton = event.target.closest('[data-care-load-notes]');
+            if (notesButton) {
+                const host = $('pastor-pastoral-care-queue').querySelector('[data-care-notes-for="' + CSS.escape(notesButton.dataset.careLoadNotes) + '"]');
+                if (host) {
+                    host.classList.toggle('hidden');
+                    if (!host.classList.contains('hidden')) renderFollowUpNotes(notesButton.dataset.careLoadNotes, host);
+                }
+            }
+        });
+        $('pastor-pastoral-care-queue').addEventListener('submit', event => {
+            const scheduleForm = event.target.closest('[data-care-schedule-form]');
+            if (scheduleForm) {
+                event.preventDefault();
+                scheduleAppointment(scheduleForm);
+            }
+            const noteForm = event.target.closest('[data-care-note-form]');
+            if (noteForm) {
+                event.preventDefault();
+                saveFollowUpNote(noteForm);
+            }
+        });
+        $('my-pastoral-care-appointments').addEventListener('click', event => {
+            const button = event.target.closest('[data-care-appointment-response]');
+            if (button) respondToAppointment(button.dataset.careAppointmentResponse, button.dataset.careResponse);
+        });
+        $('pastor-pastoral-care-appointments').addEventListener('click', event => {
+            const button = event.target.closest('[data-care-appointment-status]');
+            if (button) updateAppointmentStatus(button.dataset.careAppointmentStatus, button.dataset.careNewStatus);
         });
     }
 
