@@ -20,6 +20,11 @@ test('public refund-submit URL rewrites through the existing API function', () =
   ));
   assert.match(dispatcher, /req\.query\?\.__mode === 'refund-submit'/);
   assert.match(dispatcher, /refundSubmitHandler\(req, res\)/);
+  assert.match(handler, /await readRefundRequestBody\(req\)/);
+  assert.match(handler, /from '\.\/event-ticket-refund-request-body\.js'/);
+  assert.match(requestBody, /export async function readRefundRequestBody/);
+  assert.match(bodyTests, /reads the streamed request used by the shared Vercel handler/);
+  assert.match(requestBody, /REFUND_REQUEST_TOO_LARGE/);
   const apiFiles = fs.readdirSync(path.join(root, 'api')).filter((name) => name.endsWith('.js'));
   assert.equal(apiFiles.length, 12, 'do not exceed the existing Vercel Hobby function budget');
 });
