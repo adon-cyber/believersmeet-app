@@ -126,7 +126,7 @@ The runtime fixture creates disposable churches and profiles in PostgreSQL 17 an
 
 ## 4. P2.2 — Appointments, reminders and restricted operational notes
 
-The P2.2 candidate is implemented on the feature branch; Staging application remains a separate release gate.
+The P2.2 migration `20261226073500_pastoral_care_p2_2_appointments_reminders_notes.sql` has been applied to BelieversMeet-Staging. Its exact migration version is recorded in the Staging ledger. The role-aware guide and appointment UI remain a Preview/browser acceptance gate; no church intake policy has been enabled.
 
 - Only a currently assigned, active, unblocked Pastor in the same approved church can propose or manage an appointment for that exact open request. A Pastor cannot schedule against another Pastor's assignment, and overlapping proposed/confirmed appointments for the same Pastor are rejected.
 - A member can view only their own appointment, and can confirm or decline a proposed time before it starts. A proposed appointment is not treated as confirmed until the member responds.
