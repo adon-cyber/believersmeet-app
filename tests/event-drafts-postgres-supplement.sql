@@ -10,6 +10,19 @@ ALTER TABLE public.profiles
     ADD COLUMN role text NOT NULL DEFAULT 'church_admin',
     ADD COLUMN is_approved boolean NOT NULL DEFAULT true;
 
+-- Match the event columns used by the production secure priced-event RPC.
+ALTER TABLE public.events
+    ADD COLUMN description text,
+    ADD COLUMN location text,
+    ADD COLUMN created_at timestamptz NOT NULL DEFAULT timezone('utc'::text, now()),
+    ADD COLUMN created_by uuid,
+    ADD COLUMN bible_link text,
+    ADD COLUMN category text,
+    ADD COLUMN image_url text,
+    ADD COLUMN invited_church_ids uuid[] DEFAULT '{}'::uuid[],
+    ADD COLUMN coupon_color text DEFAULT '#2563eb',
+    ADD COLUMN user_id uuid DEFAULT auth.uid();
+
 CREATE OR REPLACE FUNCTION private.church_has_subscription_entitlement(
     p_church_id uuid,
     p_as_of timestamptz DEFAULT pg_catalog.statement_timestamp()
