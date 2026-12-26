@@ -62,3 +62,22 @@ test('shared footer and Terms of Use use the same developer contact numbers', ()
     }
     assert.doesNotMatch(footer, /256777778443|256751522766/);
 });
+
+test('all public and authenticated support surfaces use both updated developer contacts', () => {
+    const pages = [
+        'admin.html', 'change-password.html', 'church-dashboard.html', 'counseling.html',
+        'directory.html', 'documents.html', 'events.html', 'feed.html', 'forgot-password.html',
+        'gallery.html', 'giving-history.html', 'giving.html', 'groups.html', 'join-church.html',
+        'member-menu.html', 'prayer-wall.html', 'profile.html', 'public-profile.html',
+        'reset-password.html', 'sermons.html', 'subscription-expired.html', 'super-admin.html',
+        'testimonies.html', 'volunteer.html', 'member-profile.html', 'index.html', 'signup.html',
+        'login.html', 'register-church.html', 'church-status.html', 'privacy-notice.html',
+        'public-church.html'
+    ];
+    for (const page of pages) {
+        const content = read(page);
+        assert.match(content, /256777778843/, page + ' must publish the first updated number');
+        assert.match(content, /256774288710/, page + ' must publish the second updated number');
+        assert.doesNotMatch(content, /256777778443|256751522766|\+256 777 778 443|\+256 751 522 766/, page + ' contains an obsolete support number');
+    }
+});
