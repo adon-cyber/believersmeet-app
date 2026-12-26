@@ -1,7 +1,7 @@
 # Event Ticket Refunds — Reconciled V2 Architecture and Acceptance Plan
 
 **Date:** 26 December 2026 (Africa/Kampala)  
-**Status:** V2 private ledger core implemented in source; exact-head PostgreSQL 17 and Node 24 contracts passed; no Staging migration application, deployment or merge  
+**Status:** V2 private ledger and gated Preview/Sandbox provider-submit adapter implemented in source; exact-head CI passed before this documentation update; no Staging migration application, provider call, deployment or merge  
 **Working branch:** `work/event-ticket-refund-reconciliation-20261226`  
 **Base:** `preview/user-guide-pastoral-care-p2-2-20261226`  
 **Production:** untouched
@@ -224,11 +224,53 @@ Exact head: `bd08842c4a0f4632e9da53185033f131b17855d0`.
 - Vercel Preview is not claimed. The existing Vercel check is handled by the repository's ignored-build rule for this `work/*` branch.
 - This is a disposable-fixture test, not a complete Staging schema replay. It does not establish real Supabase Storage browser upload/download acceptance.
 
-### Still deliberately not implemented
+### Current release boundary and outstanding work
 
-- No live Pesapal RefundRequest adapter or provider call.
-- No refund finalization RPC, Accounting refund source event/journal, ticket revocation, attendee projection mutation or capacity release.
-- No Guest/Manual refund or offline reimbursement lane.
-- No role mapping, feature-flag change, Storage bucket creation/configuration, Staging migration, Production change, Vercel deployment, alias change or PR merge.
+- The Preview-only Pesapal RefundRequest adapter is implemented in source, but is not enabled. No live or Sandbox RefundRequest call has been made by this work.
+- No refund finalization RPC, Accounting refund source event/journal, ticket revocation, attendee projection mutation or capacity release is implemented.
+- The V2 database contains the private evidence/verification and one-use attestation foundation. The private Storage upload/download/hash API from PR #120 has not yet been integrated into this V2 branch, and no real Storage bucket or browser evidence workflow has been tested.
+- No Guest/Manual refund or offline reimbursement lane exists.
+- No Finance role mapping, feature flag, Storage bucket, credentials, Staging migration, Production change, Vercel deployment, alias change or PR merge has been performed.
 
-The next implementation tranche must add an authenticated, church-scoped submit-context RPC with an explicit `accounting.event_ticket_refunds.submit` permission (without assigning it to any role), then the Preview-only server adapter using PR #118's private confirmation/tender retrieval. Before enabling provider submission, the control owner must approve full/partial refund, tender, fee and merchant-finality policy. The finalizer is a later gated package: independent settlement evidence/verification, balanced Accounting treatment, safe attendee history and atomic capacity release must be implemented and tested together.
+The next implementation package is the private evidence upload/independent verification service on the existing shared API function, followed by the finalization contract. A finalizer must not be implemented as a partial one-step status update: it must atomically coordinate independently verified merchant settlement, balanced Accounting treatment, the original transaction and ticket evidence, attendee/check-in history, and capacity release. The already-checked-in ticket policy and Finance role/amount-limit matrix still require explicit product/control-owner approval.
+
+
+
+## 12. Preview/Sandbox provider-submit adapter — 26 December 2026
+
+The second source tranche adds a dormant server-side provider-submit path against the V2 ledger:
+
+- `lib/event-ticket-refund-submit-api.js` implements the handler exposed as `POST /api/event-ticket-refund-submit`.
+- `vercel.json` rewrites that public path to the existing `api/pesapal-event-ticket-capabilities.js` entry point. The Vercel API directory remains at the 12-function Hobby limit; no thirteenth function was added.
+- The route accepts only a refund-request UUID. It verifies the caller's bearer session with `admin.auth.getUser()`, reads the submission context through the authenticated user-scoped client, and gets the submitter identity from the verified Auth response.
+- The database claim remains service-role-only. The server passes the verified user ID into the claim RPC; the database rechecks the current active/unblocked profile, approved church, non-revoked church Finance role and `accounting.event_ticket_refunds.submit` permission under row locks. Requester and original approver are excluded. The claim records the submitter and remains unique per original transaction.
+- The private Pesapal confirmation code and original provider payment method are read only through PR #118's service-role-only refund-details RPC. The browser cannot supply the amount, currency, confirmation code or tender.
+- A versioned, fail-closed allowlist classifies recognized card aliases as card and recognized mobile-money aliases as full-refund-only. Unknown or malformed values are routed to Finance manual review.
+- Refund amount snapshots are returned as exact decimal text. The helper validates the saved minor-unit exponent and checks that conversion to the JSON number expected by Pesapal round-trips to the exact same minor units; unsafe values are rejected.
+- Preview is hard-pinned to the Pesapal Sandbox base URL and the receiving church's own merchant credentials. Authentication uses a 12-second timeout; RefundRequest uses an 18-second timeout.
+- The handler claims the provider attempt only after local validation and Pesapal authentication. A repeated claim does not make a second provider call. Accepted, rejected and ambiguous responses are persisted via the trusted service-role outcome RPC. An accepted response is explicitly pending merchant approval, not a settled refund; an unknown result is held for reconciliation and is never automatically resubmitted.
+
+### Hard-off release gates
+
+The submit handler returns disabled unless all four conditions are true:
+
+1. `VERCEL_ENV=preview`
+2. `EVENT_TICKET_REFUNDS_ENABLED=true`
+3. `EVENT_TICKET_ACCOUNTING_READY=true`
+4. `EVENT_TICKET_REFUNDS_POLICY_APPROVED=true`
+
+No such feature flag was changed by this work. The control owner must approve the refund amount policy, fee treatment, refund-after-check-in treatment, actor matrix and the evidence that proves final merchant settlement before these gates can be enabled.
+
+### Exact-head validation before this documentation update
+
+Exact tested code head: `1f4eb3568c3ca3749b367628686cbbd67b2210e3`.
+
+- All 7 applicable GitHub Actions PR workflows passed.
+- V2 PostgreSQL 17 contract: **passed** on PR run [#51984709892](https://github.com/adon-cyber/believersmeet-app/actions/runs/51984709892) and push run [#51984705092](https://github.com/adon-cyber/believersmeet-app/actions/runs/51984705092).
+- The V2 workflow ran **26 Node tests, 0 failed**, then replayed the V2 migration and PostgreSQL 17 lifecycle/security contract.
+- The two-session refund-request concurrency harness passed: `EVENT TICKET REFUND REQUEST MULTI-SESSION CONCURRENCY CONTRACT: PASS`.
+- Event Drafts PostgreSQL 17 [#51984709854], Guest/Manual PostgreSQL 17 [#51984709848], Pesapal confirmation persistence PostgreSQL 17 [#51984709972], JavaScript syntax [#51984709932] and backup-helper static validation [#51984709838] all passed.
+- These are disposable CI tests, not a complete Staging schema replay, live provider request or real Supabase Storage/browser acceptance. Vercel Preview is not claimed; the `work/*` branch remains skipped by the existing Ignore Build Step.
+
+This documentation edit creates a new branch head; require the checks to rerun on that exact new head before treating it as fully validated.
+
