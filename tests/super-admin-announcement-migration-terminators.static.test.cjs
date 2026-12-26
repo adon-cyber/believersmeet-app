@@ -15,30 +15,6 @@ const announcementMigration = fs.readFileSync(
     'utf8'
 );
 
-function nextSqlCharacterAfterComments(source, start) {
-    let index = start;
-
-    while (index < source.length) {
-        while (/\s/.test(source[index] || '')) index += 1;
-
-        if (source.startsWith('--', index)) {
-            const newline = source.indexOf('\n', index + 2);
-            index = newline === -1 ? source.length : newline + 1;
-            continue;
-        }
-
-        if (source.startsWith('/*', index)) {
-            const end = source.indexOf('*/', index + 2);
-            index = end === -1 ? source.length : end + 2;
-            continue;
-        }
-
-        return source[index] || null;
-    }
-
-    return null;
-}
-
 test('platform-announcement functions terminate before their ALTER FUNCTION statements', () => {
     const functionClosures = [...announcementMigration.matchAll(/\$function\$/g)];
     const alterStatements = [...announcementMigration.matchAll(/\bALTER FUNCTION public\.super_admin_/g)];
@@ -53,31 +29,41 @@ test('platform-announcement functions terminate before their ALTER FUNCTION stat
     );
 });
 
-test('all timestamped migrations terminate every PL/pgSQL function statement', () => {
+test('all tracked migrations terminate every PL/pgSQL function statement', () => {
     const migrationFiles = fs.readdirSync(migrationDirectory)
         .filter((file) => /^\d{14}_.+\.sql$/i.test(file));
 
     assert.ok(migrationFiles.length > 0, 'Tracked SQL migration files must be present');
 
     const invalidClosures = [];
+    const delimiter = '$function$';
 
     for (const file of migrationFiles) {
         const source = fs.readFileSync(path.join(migrationDirectory, file), 'utf8');
-        const delimiters = [...source.matchAll(/\$function\$/g)];
+        const positions = [];
+        let offset = 0;
 
-        if (delimiters.length % 2 !== 0) {
-            invalidClosures.push(file + ':unpaired-$function$-delimiter');
-            continue;
+        while ((offset = source.indexOf(delimiter, offset)) !== -1) {
+            positions.push(offset);
+            offset += delimiter.length;
         }
 
-        // Function delimiters occur in opening/closing pairs. Inspect only each
-        // closing delimiter, never the opening delimiter before SELECT/DECLARE.
-        for (let index = 1; index < delimiters.length; index += 2) {
-            const closing = delimiters[index];
-            const after = closing.index + '$function$'.length;
+        assert.equal(
+            positions.length % 2,
+            0,
+            file + ' contains an unmatched $function$ delimiter'
+        );
 
-            if (nextSqlCharacterAfterComments(source, after) !== ';') {
-                const line = source.slice(0, closing.index).split('\n').length;
+        for (let i = 0; i < positions.length; i += 2) {
+            const closingPosition = positions[i + 1];
+            let next = closingPosition + delimiter.length;
+
+            while (next < source.length && /\s/.test(source[next])) {
+                next += 1;
+            }
+
+            if (source[next] !== ';') {
+                const line = source.slice(0, closingPosition).split('\n').length;
                 invalidClosures.push(file + ':' + line);
             }
         }
@@ -86,6 +72,6 @@ test('all timestamped migrations terminate every PL/pgSQL function statement', (
     assert.deepEqual(
         invalidClosures,
         [],
-        'Unterminated PL/pgSQL function statements: ' + invalidClosures.join(', ')
+        'PL/pgSQL function statements without a terminating semicolon: ' + invalidClosures.join(', ')
     );
 });
