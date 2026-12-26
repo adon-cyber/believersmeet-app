@@ -12,6 +12,8 @@ const memberJs = read('js/pastoral-care.js');
 const adminHtml = read('pastoral-care-admin.html');
 const adminJs = read('js/pastoral-care-admin.js');
 const workspaceNav = read('js/workspace-nav.js');
+const guide = read('workspace-guide.html');
+const guideJs = read('js/workspace-guide.js');
 
 test('member Pastoral Care UI offers only the four approved fixed categories', () => {
     for (const [value, label] of [
@@ -106,6 +108,48 @@ test('shared sidebar reveals Pastoral Care only after role-specific RPC authoriz
     assert.match(workspaceNav, /pastoral-care-admin\.html/);
     assert.match(workspaceNav, /Pastoral Care navigation check failed closed/);
     assert.doesNotMatch(workspaceNav, /role === 'deacon'[\s\S]{0,180}canAccessPastoralCare/);
+});
+
+
+test('P2.2 member appointment view exposes only own appointment details and response controls', () => {
+    assert.match(memberHtml, /id="member-appointment-card"/);
+    assert.match(memberHtml, /id="my-pastoral-care-appointments"/);
+    assert.match(memberJs, /get_my_pastoral_care_appointments/);
+    assert.match(memberJs, /respond_to_my_pastoral_care_appointment/);
+    assert.match(memberJs, /can_respond === true/);
+    assert.match(memberJs, /data-care-appointment-response/);
+    assert.doesNotMatch(memberJs, /rpc\('get_my_pastoral_care_follow_up_notes'/);
+    assert.doesNotMatch(memberJs, /rpc\('add_my_pastoral_care_follow_up_note'/);
+});
+
+test('P2.2 Pastor queue creates appointment proposals and private note forms only for assigned requests', () => {
+    assert.match(memberHtml, /id="pastor-pastoral-care-appointments"/);
+    assert.match(memberHtml, /Follow-up notes are restricted records/);
+    assert.match(memberJs, /schedule_my_pastoral_care_appointment/);
+    assert.match(memberJs, /add_my_pastoral_care_follow_up_note/);
+    assert.match(memberJs, /get_my_pastoral_care_follow_up_notes/);
+    assert.match(memberJs, /data-care-schedule-form/);
+    assert.match(memberJs, /data-care-note-form/);
+    assert.match(memberJs, /data-care-load-notes/);
+    assert.match(memberJs, /do not record counselling narratives/i);
+    assert.match(memberJs, /update_my_pastoral_care_appointment_status/);
+    assert.doesNotMatch(memberJs, /\.from\(['"]pastoral_care_(appointments|follow_up_notes|appointment_reminders)/i);
+});
+
+test('P2.2 in-app reminder messages stay generic and optional delivery remains preference controlled', () => {
+    const migration = read('supabase/migrations/20261226080000_pastoral_care_p2_2_appointments_reminders_notes.sql');
+    assert.match(migration, /Pastoral Care appointment reminder/);
+    assert.match(migration, /You have a Pastoral Care appointment coming up\. Sign in to review the time and details\./);
+    assert.doesNotMatch(migration.match(/FUNCTION public\.run_pastoral_care_appointment_reminder_job\(\)[\s\S]*?\$function\$;/)[0], /request_row\.category|note_text|contact_detail|medical_history/i);
+    assert.match(migration, /notification preferences explicitly permit those channels/);
+});
+
+test('signed-in workspace guide includes the shared app shell and complete handbook link', () => {
+    assert.match(guide, /js\/auth-guard\.js/);
+    assert.match(guide, /js\/workspace-nav\.js/);
+    assert.match(guide, /href="system-flow\.html"/);
+    assert.match(guideJs, /roleCards\(role\)/);
+    assert.match(guideJs, /get_my_subscription_entitlement/);
 });
 
 test('Church Admins are routed to setup and non-admin users are not offered an admin link', () => {
