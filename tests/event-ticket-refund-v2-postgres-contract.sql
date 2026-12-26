@@ -632,6 +632,11 @@ SELECT public.test_assert(
     public.event_ticket_refund_get_submission_context('60000000-0000-4000-8000-000000000001')->>'username' = 'Finance Submitter',
     'different active same-church Finance submitter can read the approved submission context'
 );
+SELECT public.test_assert(
+    (public.event_ticket_refund_get_submission_context('60000000-0000-4000-8000-000000000001')->>'original_amount')::NUMERIC = 125.00
+    AND (public.event_ticket_refund_get_submission_context('60000000-0000-4000-8000-000000000001')->>'amount')::NUMERIC = 125.00,
+    'submission context returns exact original and requested amount snapshots as decimal text'
+);
 SELECT public.test_expect_sqlstate(
     'browser cannot claim the one-time Pesapal attempt directly',
     $sql$SELECT public.event_ticket_refund_claim_provider_submission(
