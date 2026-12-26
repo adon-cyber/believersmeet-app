@@ -24,6 +24,7 @@ BEGIN
        OR to_regclass('public.events') IS NULL
        OR to_regclass('public.transactions') IS NULL
        OR to_regclass('public.event_ticket_orders') IS NULL
+       OR to_regclass('private.event_ticket_guest_attendees') IS NULL
        OR to_regclass('public.church_financial_roles') IS NULL
        OR to_regclass('public.church_financial_role_permissions') IS NULL
        OR to_regclass('public.church_financial_user_roles') IS NULL
@@ -1018,7 +1019,12 @@ BEGIN
       INTO v_order_snapshot
       FROM public.event_ticket_orders o
      WHERE o.id = p_order_id
-       AND o.buyer_user_id = v_actor;
+       AND o.buyer_user_id = v_actor
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.event_ticket_guest_attendees guest
+             WHERE guest.order_id = o.id
+       );
 
     IF NOT FOUND OR v_order_snapshot.transaction_id IS NULL THEN
         RAISE EXCEPTION 'A paid ticket order owned by this account was not found.' USING ERRCODE = 'P0002';
@@ -1044,6 +1050,11 @@ BEGIN
      WHERE o.church_id = v_order_snapshot.church_id
        AND o.id = p_order_id
        AND o.buyer_user_id = v_actor
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.event_ticket_guest_attendees guest
+             WHERE guest.order_id = o.id
+       )
      FOR UPDATE;
 
     IF NOT FOUND
@@ -1071,6 +1082,11 @@ BEGIN
        OR v_transaction.status IS DISTINCT FROM 'COMPLETED'
        OR v_order.payment_status IS DISTINCT FROM 'COMPLETED'
        OR v_order.ticket_status IS DISTINCT FROM 'ISSUED'
+       OR EXISTS (
+            SELECT 1
+              FROM private.event_ticket_guest_attendees guest
+             WHERE guest.order_id = p_order_id
+       )
        OR NOT EXISTS (
             SELECT 1
               FROM public.events e
@@ -1426,7 +1442,12 @@ BEGIN
        AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
        AND t.status = 'COMPLETED'
        AND o.payment_status = 'COMPLETED'
-       AND o.ticket_status = 'ISSUED';
+       AND o.ticket_status = 'ISSUED'
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.event_ticket_guest_attendees guest
+             WHERE guest.order_id = o.id
+       );
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'The original completed Pesapal payment and issued ticket are no longer eligible.' USING ERRCODE = '55000';
@@ -1648,6 +1669,11 @@ BEGIN
        AND pg_catalog.lower(COALESCE(t.payment_method,'')) = 'pesapal'
        AND o.payment_status = 'COMPLETED'
        AND o.ticket_status = 'ISSUED'
+       AND NOT EXISTS (
+            SELECT 1
+              FROM private.event_ticket_guest_attendees guest
+             WHERE guest.order_id = o.id
+       )
      FOR UPDATE OF t, o;
 
     IF NOT FOUND THEN
