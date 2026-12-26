@@ -1,10 +1,16 @@
 import refundSubmitHandler from '../lib/event-ticket-refund-submit-api.js';
+import refundEvidenceHandler from '../lib/event-ticket-refund-evidence-api.js';
+
+export const config = { api: { bodyParser: false } };
 
 export default async function handler(req, res) {
     // The public refund-submit URL is rewritten to this existing API function.
     // Keep the deployment at the established 12-function Vercel Hobby limit.
     if (req.query?.__mode === 'refund-submit') {
         return refundSubmitHandler(req, res);
+    }
+    if (req.query?.__mode === 'refund-evidence') {
+        return refundEvidenceHandler(req, res);
     }
 
     res.setHeader('Cache-Control', 'no-store');
