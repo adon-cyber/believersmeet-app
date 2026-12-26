@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Your BelieversMeet starting point, with a guide to the tools available to your role.">
+    <title>My Guide | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <script src="js/auth-guard.js?v=20261226-workspace-guide-v1"></script>
+    <style>
+        .bm-guide-card { border:1px solid #e2e8f0; background:#fff; border-radius:1.1rem; box-shadow:0 5px 18px rgba(15,23,42,.045); }
+        .bm-guide-icon { display:flex; width:2.8rem; height:2.8rem; align-items:center; justify-content:center; border-radius:.9rem; background:#eff6ff; color:#1d4ed8; }
+        .bm-guide-link { display:inline-flex; align-items:center; gap:.4rem; color:#1d4ed8; font-weight:650; font-size:.875rem; }
+        .bm-guide-link:hover { color:#1e40af; text-decoration:underline; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900" style="display:none">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261226-workspace-guide-v1"></script>
+
+    <main class="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+        <section class="mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 p-6 text-white shadow-lg sm:p-8">
+            <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div class="max-w-3xl">
+                    <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-200">Your BelieversMeet starting point</p>
+                    <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Welcome, <span id="guide-user-name">Church family</span></h1>
+                    <p id="guide-intro" class="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">Use this guide to find your workspace, understand your responsibilities and get help whenever you need it.</p>
+                    <div class="mt-5 flex flex-wrap gap-3">
+                        <a id="guide-continue" href="feed.html" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-900 shadow-sm transition hover:bg-blue-50">
+                            Continue to my workspace <i class="fas fa-arrow-right"></i>
+                        </a>
+                        <a href="system-flow.html" class="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15">
+                            <i class="fas fa-book-open"></i> Complete user handbook
+                        </a>
+                    </div>
+                </div>
+                <div class="hidden shrink-0 rounded-2xl border border-white/15 bg-white/10 p-5 lg:block">
+                    <i class="fas fa-compass text-5xl text-blue-100"></i>
+                    <p id="guide-role-label" class="mt-3 text-sm font-semibold text-blue-100">Your workspace</p>
+                </div>
+            </div>
+        </section>
+
+        <div id="guide-status" class="mb-6 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <section class="mb-7">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Start here</p>
+                    <h2 class="mt-1 text-xl font-bold text-slate-950">Your workspaces and everyday tasks</h2>
+                    <p id="guide-role-summary" class="mt-1 text-sm text-slate-600">The links below open the areas available to your account.</p>
+                </div>
+                <a href="system-flow.html#task-walkthroughs" class="bm-guide-link">Step-by-step walkthroughs <i class="fas fa-arrow-right"></i></a>
+            </div>
+            <div id="guide-workspace-cards" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <article class="bm-guide-card p-5"><p class="text-sm text-slate-500">Loading your role and available workspace…</p></article>
+            </div>
+        </section>
+
+        <section class="mb-7 grid gap-4 lg:grid-cols-3">
+            <article class="bm-guide-card p-5">
+                <div class="bm-guide-icon"><i class="fas fa-circle-play"></i></div>
+                <h3 class="mt-4 font-bold text-slate-900">Learn the whole platform</h3>
+                <p class="mt-2 text-sm leading-6 text-slate-600">The handbook explains church setup, members, ministry, events, visitors, giving, finance and administration in more detail.</p>
+                <a class="bm-guide-link mt-4" href="system-flow.html">Open How It Works <i class="fas fa-arrow-right"></i></a>
+            </article>
+            <article class="bm-guide-card p-5">
+                <div class="bm-guide-icon"><i class="fas fa-bell"></i></div>
+                <h3 class="mt-4 font-bold text-slate-900">Notifications and reminders</h3>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Use the notification bell for account activity and relevant appointment reminders. Optional email or browser alerts depend on your own notification settings.</p>
+                <a class="bm-guide-link mt-4" href="settings.html">Review account settings <i class="fas fa-arrow-right"></i></a>
+            </article>
+            <article class="bm-guide-card p-5">
+                <div class="bm-guide-icon"><i class="fas fa-life-ring"></i></div>
+                <h3 class="mt-4 font-bold text-slate-900">Need help?</h3>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Use the detailed walkthroughs or ask BelieversMeet AI about features that your account is allowed to use.</p>
+                <a class="bm-guide-link mt-4" href="believersmeet-ai.html">Ask BelieversMeet AI <i class="fas fa-arrow-right"></i></a>
+            </article>
+        </section>
+
+        <section class="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <div class="flex items-start gap-3">
+                <i class="fas fa-shield-heart mt-1 text-amber-800"></i>
+                <div>
+                    <h2 class="font-bold text-amber-950">Privacy and access reminder</h2>
+                    <p class="mt-1 text-sm leading-6 text-amber-900">A link in this guide does not grant permission. Each workspace checks your current account, role, church membership and server-side permissions before showing or changing information. Pastoral Care follow-up notes are restricted to the currently assigned Pastor; they are not a counselling, clinical, child-safeguarding or emergency record.</p>
+                </div>
+            </div>
+        </section>
+
+        <footer class="flex flex-col gap-3 border-t border-slate-200 py-6 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>BelieversMeet · Your church workspace, guided step by step.</p>
+            <div class="flex flex-wrap gap-4">
+                <a class="bm-guide-link" href="profile.html">My profile</a>
+                <a class="bm-guide-link" href="settings.html">Settings</a>
+                <a class="bm-guide-link" href="system-flow.html">Full handbook</a>
+            </div>
+        </footer>
+    </main>
+    <script src="js/workspace-guide.js?v=20261226-guide-role-cards-v1"></script>
+</body>
+</html>
