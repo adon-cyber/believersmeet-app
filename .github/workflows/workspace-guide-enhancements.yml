@@ -1,0 +1,40 @@
+name: Workspace guide and developer contact regression
+
+on:
+  push:
+    branches:
+      - 'preview/workspace-guide-support-enhancements-*'
+  pull_request:
+    branches:
+      - 'preview/user-guide-pastoral-care-p2-2-20261226'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workspace-guide-enhancements-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guide-regression:
+    name: searchable-guide-checklist-and-support-contacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check updated guide JavaScript syntax
+        run: node --check js/workspace-guide.js
+
+      - name: Run guide and contact regression tests
+        run: node --test tests/workspace-guide-landing.static.test.cjs tests/workspace-guide-enhancements.static.test.cjs
+
+      - name: Run full repository regression suite
+        run: node --test

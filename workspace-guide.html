@@ -61,6 +61,17 @@
                 </div>
                 <a href="system-flow.html#task-walkthroughs" class="bm-guide-link">Step-by-step walkthroughs <i class="fas fa-arrow-right"></i></a>
             </div>
+            <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <label for="guide-search" class="sr-only">Search workspaces and help topics</label>
+                <div class="relative w-full sm:max-w-xl">
+                    <i class="fas fa-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input id="guide-search" type="search" autocomplete="off"
+                        placeholder="Find a workspace, task or answer…"
+                        class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 shadow-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
+                </div>
+                <p id="guide-search-status" class="text-xs text-slate-500" aria-live="polite">Showing all available tasks and help topics.</p>
+            </div>
+            <p id="guide-search-empty" class="mb-4 hidden rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500">No matching task or help topic. Try another search or open the full handbook.</p>
             <div id="guide-workspace-cards" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <article class="bm-guide-card p-5"><p class="text-sm text-slate-500">Loading your role and available workspace…</p></article>
             </div>
@@ -87,6 +98,87 @@
             </article>
         </section>
 
+
+        <section class="mb-7 grid gap-4 lg:grid-cols-[1.2fr_.8fr]" aria-labelledby="guide-quick-start-title">
+            <article class="bm-guide-card p-5 sm:p-6">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Your first steps</p>
+                        <h2 id="guide-quick-start-title" class="mt-1 text-xl font-bold text-slate-950">Quick-start checklist</h2>
+                        <p class="mt-1 text-sm text-slate-600">Tick off these useful setup tasks as you get familiar with BelieversMeet.</p>
+                    </div>
+                    <span id="guide-progress-label" class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">0 of 4 completed</span>
+                </div>
+                <div class="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Quick-start progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="guide-progress">
+                    <div id="guide-progress-bar" class="h-full rounded-full bg-blue-600 transition-all" style="width:0%"></div>
+                </div>
+                <div id="guide-checklist" class="mt-4 grid gap-3">
+                    <p class="text-sm text-slate-500">Your checklist will appear after your account is verified.</p>
+                </div>
+                <p class="mt-3 text-xs text-slate-400">Your checklist progress is saved only in this browser for your account. It does not store church or member records.</p>
+            </article>
+            <article class="bm-guide-card p-5 sm:p-6">
+                <div class="bm-guide-icon"><i class="fas fa-wand-magic-sparkles"></i></div>
+                <h2 class="mt-4 text-lg font-bold text-slate-950">Useful shortcuts</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Jump straight to common account and learning tasks.</p>
+                <div class="mt-4 grid gap-3">
+                    <a class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50" href="profile.html"><span><i class="fas fa-user mr-2 text-blue-700"></i>Update my profile</span><i class="fas fa-arrow-right text-xs"></i></a>
+                    <a class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50" href="settings.html"><span><i class="fas fa-bell mr-2 text-blue-700"></i>Notification preferences</span><i class="fas fa-arrow-right text-xs"></i></a>
+                    <a class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50" href="believersmeet-ai.html"><span><i class="fas fa-robot mr-2 text-blue-700"></i>Ask BelieversMeet AI</span><i class="fas fa-arrow-right text-xs"></i></a>
+                    <a class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50" href="system-flow.html"><span><i class="fas fa-book-open mr-2 text-blue-700"></i>Open the full handbook</span><i class="fas fa-arrow-right text-xs"></i></a>
+                </div>
+            </article>
+        </section>
+
+        <section class="mb-7" aria-labelledby="guide-faq-title">
+            <div class="mb-4">
+                <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Help centre</p>
+                <h2 id="guide-faq-title" class="mt-1 text-xl font-bold text-slate-950">Quick answers to common questions</h2>
+                <p class="mt-1 text-sm text-slate-600">Use the search above to find an answer, or expand a topic below.</p>
+            </div>
+            <div id="guide-faq-list" class="grid gap-3 md:grid-cols-2">
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-lock mr-2 text-blue-700"></i>Why can’t I open a workspace?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">Each workspace checks your current account status, church membership and assigned permissions. Church Admin pages can also depend on the church subscription. Contact your Church Admin if you believe your role or church link is incorrect.</p>
+                </details>
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-credit-card mr-2 text-blue-700"></i>What should I do when a payment is pending?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">Do not submit another payment while the first attempt is pending or under review. Return to the relevant Giving History or Subscriptions &amp; Billing page and use the available payment-status check, or contact support with the transaction reference.</p>
+                </details>
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-bell mr-2 text-blue-700"></i>Where do I find notifications and reminders?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">Open the notification bell in the workspace header. Review your channel preferences in Settings. Pastoral Care appointment reminders use generic wording and are sent only to eligible appointment participants.</p>
+                </details>
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-calendar-check mr-2 text-blue-700"></i>How do Pastoral Care appointments work?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">This service is available only where a church has enabled it. An assigned Pastor proposes a time; the member can confirm or decline. Follow-up notes are restricted to the currently assigned Pastor. Do not use this service for emergencies, clinical care, child-related matters or safeguarding reports.</p>
+                </details>
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-users mr-2 text-blue-700"></i>How do I join a group or register for an event?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">Open Groups or Events from your workspace navigation, review the details and use the action shown for that activity. Registration, payment, capacity and membership rules are checked by the relevant workflow.</p>
+                </details>
+                <details data-guide-help class="bm-guide-card p-4">
+                    <summary class="cursor-pointer list-none font-semibold text-slate-900"><i class="fas fa-hand-holding-heart mr-2 text-blue-700"></i>Where can I view my giving history?</summary>
+                    <p class="mt-3 text-sm leading-6 text-slate-600">Members can open My Giving History to review their own donation records and available receipts. A payment still marked pending should not be treated as a completed donation.</p>
+                    <a href="giving-history.html" class="bm-guide-link mt-3">Open My Giving History <i class="fas fa-arrow-right text-xs"></i></a>
+                </details>
+            </div>
+        </section>
+
+        <section class="mb-7 rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6" aria-labelledby="guide-support-title">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Direct assistance</p>
+                    <h2 id="guide-support-title" class="mt-1 text-lg font-bold text-slate-950">Need help from the BelieversMeet developer?</h2>
+                    <p class="mt-1 text-sm leading-6 text-slate-600">For technical support or product feedback, use either published phone contact or the developer profile.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-blue-800 shadow-sm" href="tel:+256777778843"><i class="fas fa-phone"></i> +256 777 778 843</a>
+                    <a class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-blue-800 shadow-sm" href="tel:+256774288710"><i class="fas fa-phone"></i> +256 774 288 710</a>
+                    <a class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm" href="about-developer.html"><i class="fas fa-address-card"></i> Developer contacts</a>
+                </div>
+            </div>
+        </section>
         <section class="mb-7 rounded-2xl border border-amber-200 bg-amber-50 p-5">
             <div class="flex items-start gap-3">
                 <i class="fas fa-shield-heart mt-1 text-amber-800"></i>
@@ -106,6 +198,6 @@
             </div>
         </footer>
     </main>
-    <script src="js/workspace-guide.js?v=20261226-guide-role-cards-v1"></script>
+    <script src="js/workspace-guide.js?v=20261226-guide-enhancements-v1"></script>
 </body>
 </html>
