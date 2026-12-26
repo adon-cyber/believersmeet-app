@@ -60,9 +60,13 @@ test('V2 preserves the original payment and ticket until a future verified final
   assert.match(sql, /submit_provider_again/);
   assert.match(sql, /submitted_by_user_id UUID NOT NULL/);
   assert.match(sql, /event_ticket_refund_get_submission_context/);
-  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID)'));
-  assert.ok(sql.includes('TO authenticated;'));
-  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_claim_provider_submission\(UUID,UUID\)[\s\S]{0,100}TO service_role/i);
+  assert.ok(sql.includes('CREATE FUNCTION public.event_ticket_refund_claim_provider_submission('));
+  assert.ok(sql.includes('p_submitter_user_id UUID'));
+  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.event_ticket_refund_claim_provider_submission(UUID,UUID,UUID)'));
+  assert.ok(sql.includes('TO service_role;'));
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION public\.event_ticket_refund_claim_provider_submission\(UUID,UUID,UUID\)[\s\S]{0,120}TO authenticated/i);
+  assert.match(sql, /CREATE FUNCTION private\.event_ticket_refund_assert_submitter_permission/);
+  assert.match(sql, /accounting\.event_ticket_refunds\.submit/);
   assert.match(sql, /requires_review/);
   assert.doesNotMatch(sql, /UPDATE\s+public\.transactions/i);
   assert.doesNotMatch(sql, /UPDATE\s+public\.event_ticket_orders/i);
