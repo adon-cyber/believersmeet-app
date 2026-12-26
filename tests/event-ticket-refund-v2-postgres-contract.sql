@@ -608,9 +608,9 @@ BEGIN
 END;
 $approved$;
 
--- Finance submission authority is checked by the database context and
--- atomically rechecked by the one-time claim RPC. The browser cannot record
--- provider outcomes; those remain a trusted server-only action.
+-- Finance submission authority is checked through the authenticated
+-- context RPC, then the trusted server revalidates the exact current role
+-- assignment and permission before it can claim the only provider attempt.
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',TRUE);
@@ -632,18 +632,92 @@ SELECT public.test_assert(
     public.event_ticket_refund_get_submission_context('60000000-0000-4000-8000-000000000001')->>'username' = 'Finance Submitter',
     'different active same-church Finance submitter can read the approved submission context'
 );
+SELECT public.test_expect_sqlstate(
+    'browser cannot claim the one-time Pesapal attempt directly',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000009'
+    )$sql$,
+    '42501'
+);
+RESET ROLE;
+
+-- The backend passes the user ID from its verified Supabase auth.getUser()
+-- result into the service-role-only claim; browsers cannot invoke this RPC.
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000001',
-    '80000000-0000-4000-8000-000000000001'
+    '80000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000009'
 )->>'attempt_id') AS main_attempt_id \gset
 RESET ROLE;
+
 SELECT public.test_assert(
     (SELECT submitted_by_user_id = '10000000-0000-4000-8000-000000000009'::UUID
        FROM private.event_ticket_refund_provider_attempts
       WHERE id = :'main_attempt_id'::UUID),
-    'provider attempt stores the authenticated Finance submitter identity'
+    'provider attempt stores the verified Finance submitter identity'
 );
 
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
+SELECT public.test_expect_sqlstate(
+    'second authorized submitter cannot claim an already claimed original payment',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000009',
+        '10000000-0000-4000-8000-000000000006'
+    )$sql$,
+    '55000'
+);
+SELECT public.test_expect_sqlstate(
+    'inactive submitter cannot claim with a stale role assignment',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000010',
+        '10000000-0000-4000-8000-000000000007'
+    )$sql$,
+    '42501'
+);
+SELECT public.test_expect_sqlstate(
+    'blocked submitter cannot claim with a stale role assignment',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000011',
+        '10000000-0000-4000-8000-000000000008'
+    )$sql$,
+    '42501'
+);
+SELECT public.test_expect_sqlstate(
+    'cross-church submitter cannot claim another church refund',
+    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000012',
+        '10000000-0000-4000-8000-000000000003'
+    )$sql$,
+    '42501'
+);
+SELECT public.test_assert(
+    (public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000009'
+    )->>'idempotent_replay')::BOOLEAN IS TRUE,
+    'same Finance submitter and idempotency key returns existing provider attempt'
+);
+SELECT public.test_assert(
+    (public.event_ticket_refund_claim_provider_submission(
+        '60000000-0000-4000-8000-000000000001',
+        '80000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000009'
+    )->>'submit_provider_again')::BOOLEAN IS FALSE,
+    'claim replay never authorizes a second provider submission'
+);
+RESET ROLE;
+
+-- Browser actions cannot persist provider outcomes; only the trusted server can.
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
@@ -658,38 +732,6 @@ SELECT public.test_expect_sqlstate(
         'accepted'
     ),
     '42501'
-);
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',TRUE);
-SELECT public.test_expect_sqlstate(
-    'second authorized submitter cannot claim an already claimed original payment',
-    $sql$SELECT public.event_ticket_refund_claim_provider_submission(
-        '60000000-0000-4000-8000-000000000001',
-        '80000000-0000-4000-8000-000000000009'
-    )$sql$,
-    '55000'
-);
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
-SELECT public.test_assert(
-    (public.event_ticket_refund_claim_provider_submission(
-        '60000000-0000-4000-8000-000000000001',
-        '80000000-0000-4000-8000-000000000001'
-    )->>'idempotent_replay')::BOOLEAN IS TRUE,
-    'same Finance submitter and idempotency key returns existing provider attempt'
-);
-SELECT public.test_assert(
-    (public.event_ticket_refund_claim_provider_submission(
-        '60000000-0000-4000-8000-000000000001',
-        '80000000-0000-4000-8000-000000000001'
-    )->>'submit_provider_again')::BOOLEAN IS FALSE,
-    'claim replay never authorizes a second provider submission'
 );
 RESET ROLE;
 
