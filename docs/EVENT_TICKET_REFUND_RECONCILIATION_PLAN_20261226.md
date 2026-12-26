@@ -1,0 +1,202 @@
+# Event Ticket Refunds — Reconciled V2 Architecture and Acceptance Plan
+
+**Date:** 26 December 2026 (Africa/Kampala)  
+**Status:** Draft architecture reconciliation; no runtime implementation, migration application, Staging write, deployment or merge in this tranche  
+**Working branch:** `work/event-ticket-refund-reconciliation-20261226`  
+**Base:** `preview/user-guide-pastoral-care-p2-2-20261226`  
+**Production:** untouched
+
+## 1. Executive decision
+
+Do not merge or apply PR #119 and PR #120 together, and do not choose either as-is.
+
+Both branches create `private.event_ticket_refund_requests` and `private.event_ticket_refund_provider_events` using migration version `20261224180000`, but their table definitions, RPC names, permissions and lifecycle models differ. They are mutually exclusive schema alternatives.
+
+The reconciled implementation should use **PR #120 as the architectural foundation** for the private ledger, immutable evidence, trusted file attestation and independent evidence verification. It should selectively adapt the provider-submission and finalization behavior from **PR #119**, but only after rewriting those transitions to use the PR #120 ledger and the approved accounting, admission and capacity contracts.
+
+This is a new V2 implementation line. The existing PRs #117–#120 and their branches remain untouched, Draft and unmerged.
+
+## 2. Source audit and what each branch contributes
+
+### PR #119 — full Pesapal refund lifecycle
+
+Useful behavior to carry forward after adaptation:
+
+- Buyer-only request for an eligible completed Pesapal member ticket.
+- Independent Finance approve/reject decision with reason and maker-checker separation.
+- A single provider-submission claim per original transaction before the external request.
+- Safe classification of accepted, rejected and unknown provider outcomes. An accepted response remains pending; an unknown result is held for reconciliation and is not automatically resubmitted.
+- The original payment transaction remains completed.
+- An eventual settlement action is intended to update the ticket order and create a distinct Accounting source event.
+- Check-in is serialized against an active refund request.
+
+Do not carry forward its duplicate request/provider-event schema, the `events.refunds.*` permission namespace, or its automatic Finance permission seeding. Its settlement reference/evidence-note fields are not a substitute for the trusted evidence-file attestation and independent verification model.
+
+### PR #120 — private refund ledger and evidence controls
+
+Use as the foundation for:
+
+- Private refund request and decision history.
+- Dedicated church-scoped `accounting.event_ticket_refunds.*` permissions, checked through the existing Finance authorization helper.
+- No direct API-role table access; RLS and Force-RLS on private ledger/evidence data.
+- Immutable, append-only decision, provider, evidence and verification history.
+- Buyer-only request creation and buyer/authorized-Finance listing.
+- One logical provider attempt per original payment and durable idempotency claims.
+- Preview-only, feature-flagged private evidence upload; server-generated object key, download-after-upload, SHA-256 over retained bytes and one-use service-role attestation.
+- A second authenticated actor independently downloads and re-hashes the same private object before consuming a separate verification attestation.
+- No public or signed Storage URL and no browser-supplied object path or digest.
+- Fail-closed authorization with no automatic Finance role mappings.
+
+PR #120 deliberately does not yet implement Pesapal RefundRequest execution, final settlement finalization, refund accounting posting, ticket revocation, attendee mutation or capacity release. Those are separate V2 work packages.
+
+## 3. Canonical V2 invariants
+
+1. **One schema and state machine.** There must be one refund-request table, one provider-attempt model, one evidence model and one set of RPCs. Do not layer the two `20261224180000` migrations.
+2. **One permission namespace.** Retain `accounting.event_ticket_refunds.*` from PR #120. Do not broaden the central permission-key constraint merely to support `events.refunds.*`.
+3. **Fail closed by default.** Do not seed read, approve, submit, evidence-record, evidence-verify or posting permissions to any Finance role until the control owner approves a role matrix and any amount limits.
+4. **Server-derived identity and snapshots.** The browser cannot choose or override church, buyer, order, event, transaction, merchant, original amount, currency, currency exponent, provider confirmation code, provider attempt, settlement state, evidence path or digest.
+5. **Preserve original payment evidence.** Never rewrite the original `transactions.status` or original payment journal to say the later merchant refund occurred.
+6. **No premature admission or capacity effects.** A request, approval, provider claim, provider acceptance or evidence upload alone must not revoke a ticket, mutate an attendee projection or release a place.
+7. **No automatic second provider request.** Claim once before the external call. A timeout, malformed response or ambiguous result remains in a reconciliation state; it is not permission to submit again.
+8. **Guest/manual lane is separate.** Do not send cash, bank transfer, manual mobile money, POS, cheque or guest/manual orders to Pesapal's RefundRequest API. That lane requires a separate reimbursement design.
+9. **Production stays untouched.** This branch is source/design only until the user explicitly approves later Staging operations. No merge or deployment is included.
+
+## 4. Proposed lifecycle contract
+
+The exact database enum/check constraints must be derived from the reconciled migration, not copied blindly from either branch. The logical stages are:
+
+| Stage | Required control | Payment, ticket and capacity effect |
+|---|---|---|
+| Request | Authenticated purchaser; server verifies own completed Pesapal member ticket and matching immutable snapshots | Original transaction remains COMPLETED; issued ticket and capacity unchanged |
+| Finance decision | Dedicated church-scoped approval permission; requester cannot decide own request; reason and amount/currency snapshot recorded | No payment, ticket, attendee or capacity mutation |
+| Provider claim | Trusted server only; approved request; unique claim/idempotency key per original payment | No mutation; at most one provider submission |
+| Provider accepted | Strict response classification and bounded/redacted result persistence | Pending merchant/provider processing; no refund finality |
+| Provider rejected | Append provider outcome and preserve all source evidence | No ticket or capacity mutation; Finance can review |
+| Provider unknown | Record ambiguity and require reconciliation | No retry and no ticket or capacity mutation |
+| Evidence recorded | Trusted Preview service uploads to private Storage, re-downloads and hashes retained bytes, then obtains one-use attestation | Evidence only; no finality |
+| Evidence independently verified | A different eligible actor re-downloads and re-hashes; requester and original approver are excluded | Evidence only; no finality |
+| Settlement finalized | All accounting, currency, admission and capacity gates pass; one trusted database transaction commits all effects | New refund accounting event/journal; exact order becomes REFUNDED/REVOKED; approved attendee projection is updated; one seat is released |
+| Any unresolved condition | Hold for Finance reconciliation | Ticket remains held and historical evidence remains intact |
+
+Evidence recording and verification should be append-only evidence events, not a shortcut that marks the request settled. Only the finalizer can establish the terminal settled state.
+
+## 5. Eligibility and product decisions
+
+The source branches do not establish final product policy. Keep these decisions explicit and fail closed until approved:
+
+- Full refund only versus partial refunds, including tender-specific Pesapal constraints.
+- Refund eligibility window and accepted reasons.
+- Processing, merchant and platform fee treatment.
+- Organizer cancellation/postponement rules.
+- Treatment of a ticket already checked in or otherwise admitted.
+- Whether a purchaser can repurchase after a settled refund.
+- Whether a historical member registration remains on the roster as a revoked record.
+- Who may read, approve, submit, record evidence, independently verify and post the accounting outcome; whether any role has amount limits.
+- Which Pesapal merchant-account artifact or report conclusively proves that funds were actually returned.
+- Accounting treatment before and after revenue recognition, refund/disbursement account mapping, accounting period, functional currency and FX basis.
+
+Until the already-checked-in policy is approved, the finalizer must fail closed for successful admission evidence. It must never delete or rewrite check-in history to make a refund succeed.
+
+Until the full/partial and fee policy is approved, do not enable the provider submit action. The server must validate the requested amount using the original order's immutable currency code and minor-unit exponent, not browser values or a current catalogue setting.
+
+## 6. Accounting finalization contract
+
+A merchant refund is not a provider reversal and must not reuse the provider-reversal processor or source type.
+
+The finalizer must:
+
+- Create a distinct refund-settlement source event linked idempotently to the refund request, original transaction, order, provider attempt and verified settlement evidence.
+- Use a distinct, balanced journal source type and an approved refund/disbursement account mapping.
+- Preserve the original ticket-payment source event, receipt journal, mapping snapshot and original completed transaction.
+- Inspect whether the original receipt journal exists and is posted, whether revenue remains deferred, and whether a revenue-recognition journal is draft or posted.
+- Prevent an unposted revenue-recognition journal from posting after refund finalization; use the established approved reversal/contra-revenue workflow for already-posted recognition. Never mutate posted journals.
+- Check active mappings, open accounting period, functional currency precision and the approved FX basis. Missing mappings, missing FX, closed periods, missing/unposted original receipt evidence or any accounting mismatch must stop finalization and route the case to review.
+
+Refund settlement, the refund source event, required journal state, order transition, attendee projection and capacity release must either commit together or leave the original admission/payment state unchanged for reconciliation.
+
+## 7. Ticket, attendee and capacity contract
+
+- Lock and revalidate the original transaction and exact ticket order using the established event-ticket/payment lock order.
+- Coordinate with the event-capacity admission lock when Capacity V1 is part of the integrated schema.
+- Set only the exact ticket order to `REFUNDED/REVOKED` after independently verified final settlement and successful accounting.
+- Keep the original transaction `COMPLETED`.
+- Preserve member registration history, guest check-in evidence and every existing check-in row.
+- Make repeated original COMPLETED IPN/verification callbacks a safe no-op for a refund-finalized order; they must not reissue its ticket.
+- Deny subsequent check-in for a refunded/revoked ticket.
+- Release one place exactly once, in the same database transaction as the settled refund/order/attendee effects. A duplicate finalizer call must not decrement capacity twice.
+- If accounting, attendee or capacity work fails, roll back all finalization effects. The seat remains occupied.
+
+The combined lock order must be tested against the exact integrated event-ticket, Accounting, Guest/Manual and Capacity source. Do not assume separately passing feature fixtures prove cross-feature deadlock safety.
+
+## 8. Dependencies and integration order
+
+Do not treat the presence of a Draft PR or a Staging migration-ledger row as proof that a matching source branch is already integrated or safe to deploy.
+
+Before implementing provider/finalizer code, verify exact source and schema compatibility for:
+
+1. Event-ticket order, payment, registration and check-in foundations.
+2. Private Pesapal confirmation/tender persistence from PR #118. The current P2.2 base contains the source migration, but the final V2 branch must verify the matching writer/reader RPC signatures and API behavior at its exact head.
+3. Guest / Manual Payment foundation from PR #105, solely for integrated attendee/finance fixture compatibility; manual refunds remain excluded.
+4. Event Capacity V1 from PR #116, including its event advisory lock and seat-count semantics.
+5. The current Accounting source-event, journal posting, revenue recognition, period and FX contracts.
+6. The current Preview feature-flag and shared API route/function-count constraints.
+
+Integration order for acceptance: first reconcile exact source and migrations; next run disposable PostgreSQL 17 replay against the complete dependency set; then run the full permission, provider, evidence, Accounting, admission and capacity contracts; only then deploy the exact integrated head to Preview for authenticated browser and real private-Storage acceptance.
+
+## 9. Required PostgreSQL 17 and Node 24 acceptance
+
+### Schema, permissions and privacy
+
+- Exactly one refund migration version and one set of private refund tables/RPCs.
+- Migration replay succeeds after the verified dependency migrations and fails closed when a prerequisite is missing or an incompatible refund object already exists.
+- RLS and Force-RLS are enabled on private request, decision, attempt, provider-event, settlement, evidence, verification and attestation records.
+- No direct anon/authenticated/service-role table mutation or read bypasses the approved RPC boundary.
+- Anonymous, cross-church, inactive, blocked, revoked and unassigned actors are denied.
+- No Finance role gains a refund permission unless its mapping is explicitly approved and independently tested.
+
+### Request, decision and provider
+
+- Pending, failed, reversed, unpaid, free, non-Pesapal, guest/manual, already-refunded, past-event, checked-in or mismatched tickets cannot enter an ineligible request/provider path.
+- Buyer ownership, church, event, order, transaction, merchant reference, amount, currency and saved exponent are verified against locked server-side records.
+- Same-key request replay is idempotent; competing requests for one original payment yield at most one active request.
+- Requester cannot approve; requester and original approver cannot submit or verify evidence where prohibited.
+- Provider claim is unique per original transaction; only the trusted server can claim/record provider outcome.
+- Duplicate request, approval, provider response or submit retry cannot create a second provider call.
+- Accepted, rejected, malformed, timed-out and unknown provider responses have separate tests. Accepted is not settlement. Unknown never auto-retries.
+- Provider logs and browser responses contain no confirmation code, secrets or raw sensitive payload.
+
+### Evidence and settlement
+
+- Only genuine supported file signatures within the configured byte limit are accepted.
+- Upload uses a generated private object key, no overwrite, private bucket and no public/signed URLs.
+- The server re-downloads retained bytes and computes the digest; browser-supplied paths/digests are ignored or rejected.
+- The database consumes actor/request/object/hash/MIME/length attestations exactly once.
+- Independent verifier downloads and re-hashes the same object with a separate one-use attestation.
+- Requester, original approver, recorder and verifier separation is enforced according to the approved policy.
+- Evidence and verification rows are append-only.
+- Evidence upload or verification alone never changes the original payment, order, attendee or capacity.
+
+### Accounting, admission and capacity
+
+- Refund source event and journal are distinct from payment/reversal, idempotent and balanced.
+- Deferred revenue and already-recognized revenue paths are tested against approved account mappings.
+- Missing receipt journal/snapshot, pending recognition journal, posted recognition journal, closed period, missing mapping and missing FX each route to the expected safe review/reversal path.
+- Failure in Accounting rolls back ticket revocation, attendee mutation and seat release.
+- Original payment transaction and payment journal remain unchanged.
+- Previously checked-in tickets are denied or routed by the approved policy without deleting check-in history.
+- Repeated completed-payment callbacks cannot reissue a settled-refund ticket.
+- Member and guest admission projections are both preserved; guest/manual reimbursement remains excluded.
+- Concurrent final settlement and registration for the last place cannot oversell; only one admission obtains the released place.
+- Duplicate settlement delivery/finalizer replay releases no more than one place.
+
+All SQL fixtures must run against disposable PostgreSQL 17 databases and roll back their data. Node tests must run under the repository's Node 24 CI contract.
+
+## 10. Release controls
+
+- This reconciliation branch is documentation-only at this stage.
+- PRs #117, #118, #119 and #120 remain separate and untouched.
+- Do not apply either conflicting `20261224180000` migration.
+- Do not change role assignments, feature flags, Storage buckets or provider credentials without explicit approval.
+- Do not perform Staging writes/migrations, Vercel deployment/alias changes, Production actions or PR merges as part of this plan.
+- Before a future Staging migration, perform a read-only inventory and preflight, confirm a unique migration version against both Git source and Staging history, show the exact migration order and request explicit authorization.
+- Production remains untouched.
