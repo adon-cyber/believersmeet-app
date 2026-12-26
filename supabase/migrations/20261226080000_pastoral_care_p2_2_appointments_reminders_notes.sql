@@ -273,10 +273,17 @@ BEGIN
     RETURNING id INTO v_appointment_id;
 
     INSERT INTO public.pastoral_care_appointment_reminders (
-        appointment_id, recipient_profile_id, reminder_minutes, due_at
+        appointment_id, recipient_profile_id, reminder_minutes, due_at, status
     )
     SELECT v_appointment_id, recipients.profile_id, reminders.offset_minutes,
-           p_starts_at - pg_catalog.make_interval(mins => reminders.offset_minutes)
+           p_starts_at - pg_catalog.make_interval(mins => reminders.offset_minutes),
+           CASE
+               WHEN reminders.offset_minutes = 1440
+                    AND p_starts_at <= v_now + interval '24 hours' THEN 'skipped'
+               WHEN reminders.offset_minutes = 60
+                    AND p_starts_at <= v_now + interval '60 minutes' THEN 'skipped'
+               ELSE 'queued'
+           END
       FROM (VALUES (v_requester_id), (v_actor_id)) AS recipients(profile_id)
       CROSS JOIN (VALUES (1440), (60)) AS reminders(offset_minutes)
     ON CONFLICT (appointment_id, recipient_profile_id, reminder_minutes) DO NOTHING;
@@ -417,8 +424,15 @@ BEGIN
         RAISE EXCEPTION 'This appointment is already closed.'
             USING ERRCODE = '55000';
     END IF;
-    IF p_new_status IN ('completed', 'no_show') AND v_starts_at > pg_catalog.clock_timestamp() + interval '10 minutes' THEN
-        RAISE EXCEPTION 'An appointment can be completed or marked no-show only at its scheduled time.'
+    IF p_new_status = 'completed'
+       AND (v_status IS DISTINCT FROM 'confirmed' OR v_starts_at > pg_catalog.clock_timestamp()) THEN
+        RAISE EXCEPTION 'Only a confirmed appointment can be completed at or after its scheduled start.'
+            USING ERRCODE = '22023';
+    END IF;
+    IF p_new_status = 'no_show'
+       AND (v_status IS DISTINCT FROM 'confirmed'
+            OR v_starts_at + interval '15 minutes' > pg_catalog.clock_timestamp()) THEN
+        RAISE EXCEPTION 'A confirmed appointment can be marked no-show only 15 minutes after its scheduled start.'
             USING ERRCODE = '22023';
     END IF;
 
@@ -766,6 +780,30 @@ BEGIN
             appointment.status IN ('declined', 'cancelled', 'completed', 'no_show')
             OR appointment.starts_at <= pg_catalog.clock_timestamp()
             OR request_row.status IN ('closed', 'withdrawn')
+            OR NOT EXISTS (
+                SELECT 1
+                  FROM public.profiles AS recipient
+                 WHERE recipient.id = reminder.recipient_profile_id
+                   AND recipient.church_id = appointment.church_id
+                   AND recipient.status = 'active'
+                   AND COALESCE(recipient.is_blocked, false) IS FALSE
+                   AND (
+                        (recipient.role = 'member'
+                            AND recipient.id = appointment.requester_profile_id
+                            AND request_row.requester_profile_id = recipient.id)
+                        OR
+                        (recipient.role = 'pastor'
+                            AND recipient.id = appointment.pastor_profile_id
+                            AND EXISTS (
+                                SELECT 1
+                                  FROM public.pastoral_care_assignments AS assignment
+                                 WHERE assignment.request_id = appointment.request_id
+                                   AND assignment.church_id = appointment.church_id
+                                   AND assignment.recipient_profile_id = recipient.id
+                                   AND assignment.assignment_status IN ('assigned', 'contacted')
+                            ))
+                   )
+            )
        );
 
     RETURN v_processed;
@@ -775,30 +813,15 @@ $function$;
 -- Appointment reminders are in-app notifications first. The existing notification
 -- enqueue trigger may deliver the same generic message through email/push only where
 -- the user's notification preferences explicitly permit those channels.
-CREATE OR REPLACE FUNCTION public.cancel_pastoral_care_appointments_on_assignment_close()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-BEGIN
-    IF NEW.assignment_status = 'closed'
-       AND OLD.assignment_status IN ('assigned', 'contacted') THEN
-        UPDATE public.pastoral_care_appointments AS appointment
-           SET status = 'cancelled',
-               closed_at = pg_catalog.clock_timestamp(),
-               updated_at = pg_catalog.clock_timestamp()
-         WHERE appointment.request_id = NEW.request_id
-           AND appointment.pastor_profile_id = NEW.recipient_profile_id
-           AND appointment.status IN ('proposed', 'confirmed');
-    END IF;
-    RETURN NEW;
-END;
-$function$;
 
-DROP TRIGGER IF EXISTS trg_pastoral_care_appointment_audit ON public.pastoral_care_appointments;
-CREATE TRIGGER trg_pastoral_care_appointment_audit
-AFTER INSERT OR UPDATE OF status ON public.pastoral_care_appointments
+DROP TRIGGER IF EXISTS trg_pastoral_care_appointment_audit_insert ON public.pastoral_care_appointments;
+CREATE TRIGGER trg_pastoral_care_appointment_audit_insert
+AFTER INSERT ON public.pastoral_care_appointments
+FOR EACH ROW EXECUTE FUNCTION public.audit_pastoral_care_appointment_change();
+
+DROP TRIGGER IF EXISTS trg_pastoral_care_appointment_audit_status ON public.pastoral_care_appointments;
+CREATE TRIGGER trg_pastoral_care_appointment_audit_status
+AFTER UPDATE OF status ON public.pastoral_care_appointments
 FOR EACH ROW EXECUTE FUNCTION public.audit_pastoral_care_appointment_change();
 
 DROP TRIGGER IF EXISTS trg_pastoral_care_appointment_reminder_cleanup ON public.pastoral_care_appointments;
