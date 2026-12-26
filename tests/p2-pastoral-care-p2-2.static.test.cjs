@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const migration = read('supabase/migrations/20261226080000_pastoral_care_p2_2_appointments_reminders_notes.sql');
+const migration = read('supabase/migrations/20261226073500_pastoral_care_p2_2_appointments_reminders_notes.sql');
 
 function functionBody(functionName) {
     const match = migration.match(new RegExp(
