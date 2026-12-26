@@ -352,7 +352,7 @@ BEGIN
        AND r.requester_profile_id = v_actor_id
        AND r.status IN ('assigned', 'contacted')
        AND a.status = 'proposed'
-     FOR UPDATE OF a;
+     FOR UPDATE OF a, r;
 
     IF NOT FOUND OR v_starts_at <= pg_catalog.clock_timestamp() THEN
         RAISE EXCEPTION 'This appointment is unavailable or no longer awaiting your response.'
@@ -560,7 +560,7 @@ RETURNS TABLE (
     author_name text
 )
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
