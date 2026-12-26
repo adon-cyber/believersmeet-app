@@ -285,6 +285,11 @@
                 </div>
                 <button id="finance-role-refresh" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Refresh</button>
             </div>
+            <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                <div><label for="finance-role-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-400">Search assignments</label><input id="finance-role-search" type="search" maxlength="120" placeholder="Member, financial role or reason" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"></div>
+                <div><label for="finance-role-filter" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-400">Financial role</label><select id="finance-role-filter" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100"><option value="all">All roles</option></select></div>
+                <p id="finance-role-result-count" class="pb-2 text-xs text-slate-400" role="status" aria-live="polite">Loading assignments...</p>
+            </div>
             <div id="finance-role-assignments" class="overflow-x-auto">
                 <p class="py-5 text-sm text-slate-500">Loading role assignments…</p>
             </div>
@@ -359,15 +364,17 @@
 
     function renderRoleCatalogue() {
         const container = $('finance-role-catalogue');
-        container.innerHTML = state.roles.map((role) => `
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                <h3 class="text-sm font-bold text-blue-200">${escapeHtml(role.display_name)}</h3>
-                <p class="mt-1 text-xs leading-5 text-slate-400">${escapeHtml(role.description)}</p>
-            </article>
-        `).join('');
+        container.innerHTML = state.roles.map(role =>
+            '<article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">' +
+            '<h3 class="text-sm font-bold text-blue-200">' + escapeHtml(role.display_name) + '</h3>' +
+            '<p class="mt-1 text-xs leading-5 text-slate-400">' + escapeHtml(role.description) + '</p></article>'
+        ).join('');
 
-        $('finance-role-code').innerHTML = '<option value="">Select a role…</option>' + state.roles.map((role) =>
-            `<option value="${escapeHtml(role.role_code)}">${escapeHtml(role.display_name)}</option>`
+        $('finance-role-code').innerHTML = '<option value="">Select a role…</option>' + state.roles.map(role =>
+            '<option value="' + escapeHtml(role.role_code) + '">' + escapeHtml(role.display_name) + '</option>'
+        ).join('');
+        $('finance-role-filter').innerHTML = '<option value="all">All roles</option>' + state.roles.map(role =>
+            '<option value="' + escapeHtml(role.role_code) + '">' + escapeHtml(role.display_name) + '</option>'
         ).join('');
     }
 
@@ -380,53 +387,60 @@
 
     function renderRoster(rows) {
         const byMember = new Map();
-        rows.forEach((row) => {
+        rows.forEach(row => {
             if (!byMember.has(row.profile_id)) {
                 byMember.set(row.profile_id, {
-                    id: row.profile_id,
-                    fullName: row.full_name || 'Unnamed member',
-                    profileRole: row.profile_role,
-                    assignments: []
+                    id: row.profile_id, fullName: row.full_name || 'Unnamed member',
+                    profileRole: row.profile_role, assignments: []
                 });
             }
-            if (row.assignment_id) {
-                byMember.get(row.profile_id).assignments.push(row);
-            }
+            if (row.assignment_id) byMember.get(row.profile_id).assignments.push(row);
         });
-        state.members = Array.from(byMember.values()).sort((a, b) => a.fullName.localeCompare(b.fullName));
+        state.members = Array.from(byMember.values()).sort((a,b) => a.fullName.localeCompare(b.fullName));
 
         const memberSelect = $('finance-role-member');
-        const assignable = state.members.filter((member) => member.id !== state.user.id);
+        const assignable = state.members.filter(member => member.id !== state.user.id);
         memberSelect.innerHTML = assignable.length
-            ? '<option value="">Select a church member…</option>' + assignable.map((member) =>
-                `<option value="${escapeHtml(member.id)}">${escapeHtml(member.fullName)}</option>`
-            ).join('')
+            ? '<option value="">Select a church member…</option>' + assignable.map(member =>
+                '<option value="' + escapeHtml(member.id) + '">' + escapeHtml(member.fullName) + '</option>'
+              ).join('')
             : '<option value="">No other active members are available</option>';
         memberSelect.disabled = assignable.length === 0;
 
-        const assignments = state.members.flatMap((member) => member.assignments.map((assignment) => ({ member, assignment })));
+        const assignments = state.members.flatMap(member => member.assignments.map(assignment => ({member,assignment})));
         const container = $('finance-role-assignments');
         if (!assignments.length) {
             container.innerHTML = '<p class="py-6 text-sm text-slate-400">No financial roles have been assigned yet. Choose an active member above to begin.</p>';
+            $('finance-role-result-count').textContent = '0 assignments';
             return;
         }
+        container.innerHTML = '<table class="w-full min-w-[760px] text-left text-sm"><thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wide text-slate-400">' +
+            '<th class="px-3 py-3">Member</th><th class="px-3 py-3">Financial role</th><th class="px-3 py-3">Assigned</th><th class="px-3 py-3">Grant reason</th><th class="px-3 py-3 text-right">Action</th></tr></thead><tbody>' +
+            assignments.map(pair => {
+                const member = pair.member, assignment = pair.assignment;
+                const search = [member.fullName, assignment.financial_role_name, assignment.financial_role_code, assignment.grant_reason, formatDate(assignment.granted_at)].join(' ').toLowerCase();
+                return '<tr data-finance-team-row data-search="' + escapeHtml(search) + '" data-role="' + escapeHtml(assignment.financial_role_code) + '" class="border-b border-slate-800/80 align-top">' +
+                    '<td class="px-3 py-4 font-semibold text-slate-100">' + escapeHtml(member.fullName) + '</td>' +
+                    '<td class="px-3 py-4"><span class="inline-flex rounded-full border border-blue-800 bg-blue-950/60 px-2.5 py-1 text-xs font-semibold text-blue-200">' + escapeHtml(assignment.financial_role_name) + '</span></td>' +
+                    '<td class="px-3 py-4 whitespace-nowrap text-slate-300">' + escapeHtml(formatDate(assignment.granted_at)) + '</td>' +
+                    '<td class="max-w-xs px-3 py-4 text-xs leading-5 text-slate-400">' + escapeHtml(assignment.grant_reason) + '</td>' +
+                    '<td class="px-3 py-4 text-right"><button type="button" data-revoke-assignment="' + escapeHtml(assignment.assignment_id) + '" class="rounded-lg border border-rose-800/80 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-950/50">Remove role</button></td></tr>';
+            }).join('') + '</tbody></table><p id="finance-role-filter-empty" class="hidden py-5 text-center text-sm text-slate-400">No assignments match these filters.</p>';
+        applyFinanceRoleFilters();
+    }
 
-        container.innerHTML = `
-            <table class="w-full min-w-[760px] text-left text-sm">
-                <thead><tr class="border-b border-slate-700 text-xs uppercase tracking-wide text-slate-400">
-                    <th class="px-3 py-3">Member</th><th class="px-3 py-3">Financial role</th><th class="px-3 py-3">Assigned</th><th class="px-3 py-3">Grant reason</th><th class="px-3 py-3 text-right">Action</th>
-                </tr></thead>
-                <tbody>${assignments.map(({ member, assignment }) => `
-                    <tr class="border-b border-slate-800/80 align-top">
-                        <td class="px-3 py-4 font-semibold text-slate-100">${escapeHtml(member.fullName)}</td>
-                        <td class="px-3 py-4"><span class="inline-flex rounded-full border border-blue-800 bg-blue-950/60 px-2.5 py-1 text-xs font-semibold text-blue-200">${escapeHtml(assignment.financial_role_name)}</span></td>
-                        <td class="px-3 py-4 whitespace-nowrap text-slate-300">${escapeHtml(formatDate(assignment.granted_at))}</td>
-                        <td class="max-w-xs px-3 py-4 text-xs leading-5 text-slate-400">${escapeHtml(assignment.grant_reason)}</td>
-                        <td class="px-3 py-4 text-right"><button type="button" data-revoke-assignment="${escapeHtml(assignment.assignment_id)}" class="rounded-lg border border-rose-800/80 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-950/50">Remove role</button></td>
-                    </tr>
-                `).join('')}</tbody>
-            </table>
-        `;
+    function applyFinanceRoleFilters() {
+        const query = ($('finance-role-search')?.value || '').trim().toLowerCase();
+        const role = $('finance-role-filter')?.value || 'all';
+        const rows = Array.from(document.querySelectorAll('#finance-role-assignments [data-finance-team-row]'));
+        let visible = 0;
+        rows.forEach(row => {
+            const show = (!query || (row.dataset.search || '').includes(query)) && (role === 'all' || row.dataset.role === role);
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        $('finance-role-result-count').textContent = visible + (visible === 1 ? ' assignment' : ' assignments');
+        $('finance-role-filter-empty')?.classList.toggle('hidden', visible > 0 || rows.length === 0);
     }
 
     async function refreshRoster() {
@@ -550,6 +564,8 @@
             await loadRoleData();
             $('finance-role-assign-form').addEventListener('submit', handleAssign);
             $('finance-role-code').addEventListener('change', updateSelectedRoleDescription);
+            $('finance-role-search').addEventListener('input', applyFinanceRoleFilters);
+            $('finance-role-filter').addEventListener('change', applyFinanceRoleFilters);
             $('finance-role-assignments').addEventListener('click', handleRevoke);
             $('finance-role-refresh').addEventListener('click', async () => {
                 try { await refreshRoster(); setMessage('Financial role roster refreshed.', 'success'); }

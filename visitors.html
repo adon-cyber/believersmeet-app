@@ -184,6 +184,11 @@
                         <p class="mt-1 text-[11px] leading-5 text-blue-800">Do not store prayer details, counselling notes, medical information or safeguarding reports in this workspace.</p>
                     </div>
                 </div>
+                <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                    <div><label for="visitor-register-search" class="bm-visitor-label">Search visitor register</label><input id="visitor-register-search" type="search" maxlength="120" placeholder="Name, phone, email or member link" class="bm-visitor-input"></div>
+                    <div><label for="visitor-register-filter" class="bm-visitor-label">Record status</label><select id="visitor-register-filter" class="bm-visitor-input"><option value="all">All records</option><option value="assigned">Assigned follow-up</option><option value="unassigned">Unassigned</option><option value="linked">Linked to member</option><option value="unlinked">Not linked</option></select></div>
+                    <p id="visitor-register-count" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading visitors...</p>
+                </div>
                 <div id="visitor-register-list" class="mt-4">
                     <div class="bm-visitor-empty">Loading visitors…</div>
                 </div>
@@ -196,6 +201,7 @@
                 <h2 class="mt-1 text-lg font-extrabold text-slate-900">Your welcome follow-ups</h2>
                 <p class="mt-1 text-xs leading-5 text-slate-500">You can view only the visitors specifically assigned to you. Do not record counselling, safeguarding or welfare notes here.</p>
             </section>
+            <div class="mb-3"><label for="visitor-assigned-search" class="bm-visitor-label">Search your assignments</label><input id="visitor-assigned-search" type="search" maxlength="120" placeholder="Search by visitor name or contact" class="bm-visitor-input"></div>
             <div id="visitor-assigned-list" class="grid gap-4">
                 <div class="bm-visitor-empty">Loading your assigned follow-ups…</div>
             </div>

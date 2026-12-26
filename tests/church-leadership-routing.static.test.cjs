@@ -110,8 +110,8 @@ test('assigned Pastors can approve or decline their own counseling appointments'
   assert.match(migration, /v_is_assigned_pastor := public\.can_view_assigned_church_request/);
   assert.match(migration, /Only this church''s Church Admin or the Pastor assigned to this appointment may respond/);
   assert.match(migration, /AND ca\.status = 'Pending'/);
-  assert.match(controller, /Approve appointment/);
-  assert.match(controller, /Decline appointment/);
+  assert.match(controller, /aria-label="Approve appointment"/);
+  assert.match(controller, /aria-label="Decline appointment"/);
   assert.match(controller, /update_counseling_appointment_status/);
 });
 

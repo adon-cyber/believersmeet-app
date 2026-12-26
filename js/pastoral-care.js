@@ -146,25 +146,46 @@
         renderMemberRequests(requestResult.data || []);
     }
 
+    function applyPastoralQueueFilters(searchId, statusId, hostId, rowSelector, countId) {
+        const query = ($(searchId)?.value || '').trim().toLowerCase();
+        const status = $(statusId)?.value || 'all';
+        const rows = Array.from($(hostId)?.querySelectorAll(rowSelector) || []);
+        let visible = 0;
+        rows.forEach(row => {
+            const show = (!query || (row.dataset.search || '').includes(query)) &&
+                (status === 'all' || row.dataset.status === status);
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = $(countId);
+        if (count) count.textContent = visible + (visible === 1 ? ' record' : ' records');
+        const empty = $(hostId)?.querySelector('[data-care-empty-filter]');
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+    }
+
     function renderMemberRequests(rows) {
         const host = $('my-pastoral-care-requests');
         if (!Array.isArray(rows) || rows.length === 0) {
-            host.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">You have not submitted a pastoral-care request.</div>';
+            host.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">You have not submitted a pastoral-care request.</div>';
+            $('member-care-count').textContent = '0 records';
             return;
         }
-
-        host.innerHTML = rows.map(row => {
-            const status = statusLabels[row.request_status] || 'Status unavailable';
-            const category = categories[row.category] || 'Pastoral-care request';
-            const withdraw = row.can_withdraw === true
-                ? '<button type="button" data-care-withdraw="' + escapeHtml(row.request_id) + '" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:text-rose-700">Withdraw request</button>'
-                : '';
-            return '<article class="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">' +
-                '<div class="min-w-0"><p class="font-semibold text-slate-900">' + escapeHtml(category) + '</p>' +
-                '<p class="mt-1 text-xs text-slate-500">Submitted ' + escapeHtml(formatDate(row.submitted_at)) + '</p></div>' +
-                '<div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span>' +
-                withdraw + '</div></article>';
-        }).join('');
+        host.innerHTML = '<table class="w-full min-w-[560px] text-left text-sm"><thead><tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th class="p-3">Request</th><th class="p-3">Submitted</th><th class="p-3">Status</th><th class="p-3 text-right">Action</th></tr></thead><tbody>' +
+            rows.map(row => {
+                const status = statusLabels[row.request_status] || 'Status unavailable';
+                const category = categories[row.category] || 'Pastoral-care request';
+                const withdraw = row.can_withdraw === true
+                    ? '<button type="button" data-care-withdraw="' + escapeHtml(row.request_id) + '" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:text-rose-700">Withdraw</button>'
+                    : '<span class="text-xs text-slate-400">No action</span>';
+                const submitted = formatDate(row.submitted_at);
+                const search = [category, submitted, status].join(' ').toLowerCase();
+                return '<tr data-member-care-row data-search="' + escapeHtml(search) + '" data-status="' + escapeHtml(row.request_status || 'submitted') + '" class="border-b border-slate-100 last:border-0">' +
+                    '<td class="p-3 font-semibold text-slate-900">' + escapeHtml(category) + '</td>' +
+                    '<td class="p-3 whitespace-nowrap text-xs text-slate-500">' + escapeHtml(submitted) + '</td>' +
+                    '<td class="p-3"><span class="rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span></td>' +
+                    '<td class="p-3 text-right">' + withdraw + '</td></tr>';
+            }).join('') + '</tbody></table><div data-care-empty-filter class="hidden p-5 text-center text-sm text-slate-500">No requests match these filters.</div>';
+        applyPastoralQueueFilters('member-care-search','member-care-status','my-pastoral-care-requests','[data-member-care-row]','member-care-count');
     }
 
     async function loadPastorQueue() {
@@ -184,26 +205,29 @@
     function renderPastorQueue(rows) {
         const host = $('pastor-pastoral-care-queue');
         if (!Array.isArray(rows) || rows.length === 0) {
-            host.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center"><p class="font-semibold text-slate-700">No open pastoral-care assignments</p><p class="mt-1 text-sm text-slate-500">New requests assigned to you will appear here.</p></div>';
+            host.innerHTML = '<div class="p-8 text-center"><p class="font-semibold text-slate-700">No open pastoral-care assignments</p><p class="mt-1 text-sm text-slate-500">New requests assigned to you will appear here.</p></div>';
+            $('pastor-care-count').textContent = '0 records';
             return;
         }
-
-        host.innerHTML = rows.map(row => {
-            const category = categories[row.category] || 'Pastoral-care request';
-            const status = statusLabels[row.request_status] || 'Open';
-            const markContacted = row.assignment_status === 'assigned'
-                ? '<button type="button" data-care-assignment="' + escapeHtml(row.assignment_id) + '" data-care-status="contacted" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100">Mark contacted</button>'
-                : '';
-            const close = '<button type="button" data-care-assignment="' + escapeHtml(row.assignment_id) + '" data-care-status="closed" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-slate-400">Close request</button>';
-            return '<article class="rounded-xl border border-slate-200 p-4">' +
-                '<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">' +
-                '<div class="min-w-0"><p class="font-semibold text-slate-900">' + escapeHtml(category) + '</p>' +
-                '<p class="mt-1 text-sm text-slate-600">Requester: ' + escapeHtml(row.requester_name || 'Member') + '</p>' +
-                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + ' · Submitted ' + escapeHtml(formatDate(row.submitted_at)) + '</p>' +
-                '<p class="mt-1 text-xs text-slate-500">Assigned ' + escapeHtml(formatDate(row.assigned_at)) + '</p></div>' +
-                '<span class="inline-flex w-fit rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span></div>' +
-                '<div class="mt-4 flex flex-wrap gap-2">' + markContacted + close + '</div></article>';
-        }).join('');
+        host.innerHTML = '<table class="w-full min-w-[760px] text-left text-sm"><thead><tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th class="p-3">Requester</th><th class="p-3">Request</th><th class="p-3">Submitted / assigned</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>' +
+            rows.map(row => {
+                const category = categories[row.category] || 'Pastoral-care request';
+                const status = statusLabels[row.request_status] || 'Open';
+                const markContacted = row.assignment_status === 'assigned'
+                    ? '<button type="button" data-care-assignment="' + escapeHtml(row.assignment_id) + '" data-care-status="contacted" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100">Mark contacted</button>'
+                    : '';
+                const close = '<button type="button" data-care-assignment="' + escapeHtml(row.assignment_id) + '" data-care-status="closed" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-slate-400">Close request</button>';
+                const submitted = formatDate(row.submitted_at);
+                const assigned = formatDate(row.assigned_at);
+                const search = [category,row.requester_name,row.church_name,submitted,status].join(' ').toLowerCase();
+                return '<tr data-pastor-care-row data-search="' + escapeHtml(search) + '" data-status="' + escapeHtml(row.request_status || 'submitted') + '" class="border-b border-slate-100 last:border-0 align-top">' +
+                    '<td class="p-3 font-semibold text-slate-900">' + escapeHtml(row.requester_name || 'Member') + '</td>' +
+                    '<td class="p-3 text-slate-700">' + escapeHtml(category) + '<span class="mt-1 block text-xs text-slate-500">' + escapeHtml(row.church_name || 'Your church') + '</span></td>' +
+                    '<td class="p-3 whitespace-nowrap text-xs text-slate-500"><span class="block">Submitted ' + escapeHtml(submitted) + '</span><span class="mt-1 block">Assigned ' + escapeHtml(assigned) + '</span></td>' +
+                    '<td class="p-3"><span class="inline-flex rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span></td>' +
+                    '<td class="p-3 text-right whitespace-nowrap"><div class="flex flex-col items-end gap-1">' + markContacted + close + '</div></td></tr>';
+            }).join('') + '</tbody></table><div data-care-empty-filter class="hidden p-5 text-center text-sm text-slate-500">No assigned requests match these filters.</div>';
+        applyPastoralQueueFilters('pastor-care-search','pastor-care-status','pastor-pastoral-care-queue','[data-pastor-care-row]','pastor-care-count');
     }
 
     async function submitRequest(event) {
@@ -280,6 +304,10 @@
             const button = event.target.closest('[data-care-assignment]');
             if (button) updateAssignment(button.dataset.careAssignment, button.dataset.careStatus);
         });
+        $('member-care-search').addEventListener('input', () => applyPastoralQueueFilters('member-care-search','member-care-status','my-pastoral-care-requests','[data-member-care-row]','member-care-count'));
+        $('member-care-status').addEventListener('change', () => applyPastoralQueueFilters('member-care-search','member-care-status','my-pastoral-care-requests','[data-member-care-row]','member-care-count'));
+        $('pastor-care-search').addEventListener('input', () => applyPastoralQueueFilters('pastor-care-search','pastor-care-status','pastor-pastoral-care-queue','[data-pastor-care-row]','pastor-care-count'));
+        $('pastor-care-status').addEventListener('change', () => applyPastoralQueueFilters('pastor-care-search','pastor-care-status','pastor-pastoral-care-queue','[data-pastor-care-row]','pastor-care-count'));
     }
 
     async function initialize() {

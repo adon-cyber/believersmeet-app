@@ -44,7 +44,13 @@ test('Community group cards render before membership, roster and Group Admin det
     const loadEnd = page.indexOf('async function refreshGroupMemberships()', loadStart);
     const loader = page.slice(loadStart, loadEnd);
     assert.match(loader, /withTimeout\(query, 'The community groups request'\)/);
-    assert.match(loader, /container\.innerHTML = groups\.map\(group =>/);
+    assert.match(loader, /container\.innerHTML = `/);
+    assert.match(loader, /<table class="bm-member-group-list">/);
+    assert.match(loader, /groups\.map\(group => \{/);
+    assert.match(loader, /data-group-card="true"/);
+    const tableRender = loader.indexOf('container.innerHTML = `');
+    const secondaryLoads = loader.indexOf('groups.forEach(group =>', tableRender);
+    assert.ok(tableRender >= 0 && secondaryLoads > tableRender, 'group table renders before secondary roster/request panels');
     assert.match(loader, /void loadGroupRoster\(group\.id\)/);
     assert.match(loader, /void loadGroupAdminRequestsPanel\(group\.id\)/);
     assert.doesNotMatch(loader, /await window\.sbClient\.rpc\('get_group_member_roster'/);

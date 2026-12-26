@@ -131,8 +131,14 @@
                         <p class="bm-kicker">Ledger workflow</p>
                         <h2 class="mt-1 text-lg font-bold text-white">Recent journals</h2>
                     </div>
-                    <span class="text-xs text-slate-500">Latest 8 visible entries</span>
+                    <span id="journal-list-count" class="text-xs text-slate-500">Latest 8 visible entries</span>
                 </div>
+                
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="journal-list-search" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search journals</label><input id="journal-list-search" type="search" maxlength="120" placeholder="Number, date, description" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></div>
+                        <div><label for="journal-list-status" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Status</label><select id="journal-list-status" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All statuses</option><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="posted">Posted</option><option value="reversed">Reversed</option><option value="voided">Voided</option></select></div>
+                        <p id="journal-list-results" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading records...</p>
+                    </div>
                 <div class="bm-scroll overflow-x-auto">
                     <table class="bm-table w-full min-w-[720px] text-sm">
                         <thead><tr><th>Journal</th><th>Date</th><th>Description</th><th>Status</th><th class="text-right">Debits</th><th class="text-right">Credits</th></tr></thead>
@@ -147,7 +153,12 @@
                         <p class="bm-kicker">Ledger structure</p>
                         <h2 class="mt-1 text-lg font-bold text-white">Chart of accounts</h2>
                     </div>
-                    <div id="account-list" class="divide-y divide-slate-800/80 px-5">Loading accounts…</div>
+
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="account-list-search" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search accounts</label><input id="account-list-search" type="search" maxlength="120" placeholder="Code, name, type or currency" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></div>
+                        <div><label for="account-list-type" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Account type</label><select id="account-list-type" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All types</option><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></div>
+                        <p id="account-list-results" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading records...</p>
+                    </div>                    <div id="account-list" class="overflow-x-auto px-0">Loading accounts…</div>
                 </article>
 
                 <article id="funds" class="bm-card overflow-hidden rounded-2xl">
@@ -155,7 +166,12 @@
                         <p class="bm-kicker">Fund accounting</p>
                         <h2 class="mt-1 text-lg font-bold text-white">Active funds</h2>
                     </div>
-                    <div id="fund-list" class="divide-y divide-slate-800/80 px-5">Loading funds…</div>
+
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="fund-list-search" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search funds</label><input id="fund-list-search" type="search" maxlength="120" placeholder="Code, name or fund type" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></div>
+                        <div><label for="fund-list-type" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Fund type</label><select id="fund-list-type" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"><option value="all">All types</option><option value="general">General</option><option value="restricted">Restricted</option><option value="designated">Designated</option><option value="endowment">Endowment</option></select></div>
+                        <p id="fund-list-results" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading records...</p>
+                    </div>                    <div id="fund-list" class="overflow-x-auto px-0">Loading funds…</div>
                 </article>
             </section>
 
@@ -165,7 +181,12 @@
                         <p class="bm-kicker">Reconciliation attention</p>
                         <h2 class="mt-1 text-lg font-bold text-white">Source events needing review</h2>
                     </div>
-                    <div id="review-list" class="divide-y divide-slate-800/80 px-5">Loading review queue…</div>
+
+                    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="review-list-search" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search review queue</label><input id="review-list-search" type="search" maxlength="120" placeholder="Reference, event type or error message" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"></div>
+                        <div></div>
+                        <p id="review-list-results" class="pb-2 text-xs text-slate-500" role="status" aria-live="polite">Loading records...</p>
+                    </div>                    <div id="review-list" class="overflow-x-auto px-0">Loading review queue…</div>
                 </article>
 
                 <article id="budget-workspace" class="bm-card rounded-2xl p-5">

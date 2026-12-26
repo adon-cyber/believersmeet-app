@@ -121,6 +121,9 @@ async function initSuperAdmin() {
             filterAndRenderUsers(e.target.value);
         });
     }
+    const roleFilter = document.getElementById('super-admin-user-role-filter');
+    if (roleFilter) roleFilter.addEventListener('change', () => filterAndRenderUsers(searchInput?.value || ''));
+    bindSuperAdminTableFilters();
 }
 
 function toggleChurchSelect(value) {
@@ -498,6 +501,61 @@ function editPlatformAnnouncement(announcementId) {
     document.getElementById('broadcast-title')?.focus();
 }
 
+
+function applySuperAdminTableFilters() {
+    const definitions = [
+        ['platform-announcement-search','platform-announcement-status','platform-announcements-tbody','[data-platform-announcement-row]','platform-announcement-count'],
+        ['super-admin-church-search','super-admin-church-status','super-admin-churches-tbody','[data-super-admin-church-row]','super-admin-church-count'],
+        ['super-admin-violation-search','super-admin-violation-status','violations-table-tbody','[data-super-admin-violation-row]','super-admin-violation-count'],
+        ['super-admin-role-audit-search',null,'super-admin-role-audit-tbody','[data-super-admin-role-audit-row]','super-admin-role-audit-count'],
+        ['super-admin-verification-audit-search',null,'super-admin-verification-audit-tbody','[data-super-admin-verification-audit-row]','super-admin-verification-audit-count'],
+        ['platform-announcement-audit-search',null,'platform-announcement-audit-tbody','[data-platform-announcement-audit-row]','platform-announcement-audit-count'],
+        ['super-admin-moderation-audit-search',null,'super-admin-moderation-audit-tbody','[data-super-admin-moderation-audit-row]','super-admin-moderation-audit-count']
+    ];
+    definitions.forEach(([searchId,statusId,bodyId,rowSelector,countId]) => {
+        const query = (document.getElementById(searchId)?.value || '').trim().toLowerCase();
+        const status = statusId ? (document.getElementById(statusId)?.value || 'all') : 'all';
+        const body = document.getElementById(bodyId);
+        if (!body) return;
+        const rows = Array.from(body.querySelectorAll(rowSelector));
+        let visible = 0;
+        rows.forEach(row => {
+            const matchesSearch = !query || (row.dataset.search || '').includes(query);
+            const matchesStatus = status === 'all' || row.dataset.status === status;
+            const show = matchesSearch && matchesStatus;
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = document.getElementById(countId);
+        if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' record' : ' records');
+        let empty = body.querySelector('[data-super-admin-filter-empty]');
+        if (rows.length > 0 && !empty) {
+            empty = document.createElement('tr');
+            empty.dataset.superAdminFilterEmpty = 'true';
+            const span = Math.max(1, body.closest('table')?.querySelectorAll('thead th').length || 1);
+            empty.innerHTML = '<td colspan="' + span + '" class="px-5 py-7 text-center text-sm text-slate-500">No records match these filters.</td>';
+            body.appendChild(empty);
+        }
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+    });
+}
+
+function bindSuperAdminTableFilters() {
+    [
+        'platform-announcement-search','platform-announcement-status',
+        'super-admin-church-search','super-admin-church-status',
+        'super-admin-violation-search','super-admin-violation-status',
+        'super-admin-role-audit-search','super-admin-verification-audit-search',
+        'platform-announcement-audit-search','super-admin-moderation-audit-search'
+    ].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input || input.dataset.smartListingBound) return;
+        input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', applySuperAdminTableFilters);
+        input.dataset.smartListingBound = 'true';
+    });
+    applySuperAdminTableFilters();
+}
+
 async function loadPlatformAnnouncements() {
     const tbody = document.getElementById('platform-announcements-tbody');
     if (!tbody) return;
@@ -518,7 +576,7 @@ async function loadPlatformAnnouncements() {
             const expiry = formatSuperAdminDateTime(row.expires_at);
             const canExpire = status !== 'Expired';
             return `
-                <tr class="align-top hover:bg-slate-50">
+                <tr data-platform-announcement-row data-search="${escapeHTML([row.title,row.content,platformAudienceLabel(row)].join(' ').toLowerCase())}" data-status="${status}" class="align-top hover:bg-slate-50">
                     <td class="px-4 py-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="text-sm font-bold text-slate-900">${escapeHTML(row.title || 'Untitled')}</span>
@@ -545,6 +603,7 @@ async function loadPlatformAnnouncements() {
         console.error('Platform announcement management could not load:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load platform announcements.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function expirePlatformAnnouncement(announcementId) {
@@ -600,7 +659,7 @@ async function loadPlatformAnnouncementAudit() {
             return;
         }
         tbody.innerHTML = data.map(row => `
-            <tr class="align-top hover:bg-slate-50">
+            <tr data-platform-announcement-audit-row data-search="${escapeHTML([row.action,row.announcement_title,row.actor_name,row.reason].join(' ').toLowerCase())}" class="align-top hover:bg-slate-50">
                 <td class="px-4 py-3">
                     <span class="block text-xs font-bold uppercase text-slate-700">${escapeHTML(row.action)}</span>
                     <span class="mt-1 block text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</span>
@@ -614,6 +673,7 @@ async function loadPlatformAnnouncementAudit() {
     } catch (error) {
         tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load announcement audit.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function loadSuperAdminModerationAudit() {
@@ -637,7 +697,7 @@ async function loadSuperAdminModerationAudit() {
         }[action] || action || 'Moderation action');
 
         tbody.innerHTML = data.map(row => `
-            <tr class="align-top hover:bg-slate-50">
+            <tr data-super-admin-moderation-audit-row data-search="${escapeHTML([row.action_type,row.actor_name,row.target_name,row.violation_id,row.previous_value,row.new_value].join(' ').toLowerCase())}" class="align-top hover:bg-slate-50">
                 <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</td>
                 <td class="px-4 py-3">
                     <span class="block text-xs font-bold text-slate-800">${escapeHTML(actionLabel(row.action_type))}</span>
@@ -655,6 +715,7 @@ async function loadSuperAdminModerationAudit() {
         console.error('Moderation audit history could not be loaded:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load moderation history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 async function loadSignupAttributionSummary() {
@@ -712,7 +773,7 @@ async function loadSuperAdminRoleAudit() {
             return;
         }
         tbody.innerHTML = data.map(row => `
-            <tr class="align-top hover:bg-slate-50">
+            <tr data-super-admin-role-audit-row data-search="${escapeHTML([row.actor_name,row.target_name,row.old_role,row.new_role,row.church_name].join(' ').toLowerCase())}" class="align-top hover:bg-slate-50">
                 <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.changed_at))}</td>
                 <td class="px-4 py-3">
                     <span class="block text-xs font-semibold text-slate-800">${escapeHTML(row.actor_name || 'Platform Admin')}</span>
@@ -728,6 +789,7 @@ async function loadSuperAdminRoleAudit() {
     } catch (error) {
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load role-change history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 async function loadSuperAdminVerificationAudit() {
     const tbody = document.getElementById('super-admin-verification-audit-tbody');
@@ -763,7 +825,7 @@ async function loadSuperAdminVerificationAudit() {
             const previousState = row.previous_is_verified ? 'Verified' : 'Not verified';
             const nextState = row.new_is_verified ? 'Verified' : 'Not verified';
             return `
-                <tr class="align-top hover:bg-slate-50">
+                <tr data-super-admin-verification-audit-row data-search="${escapeHTML([row.target_name,row.target_email,row.church_name,row.actor_name,row.action,row.reason,row.previous_verification_type,row.new_verification_type].join(' ').toLowerCase())}" class="align-top hover:bg-slate-50">
                     <td class="px-4 py-3 text-[10px] text-slate-500">${escapeHTML(formatSuperAdminDateTime(row.created_at))}</td>
                     <td class="px-4 py-3">
                         <span class="block text-xs font-bold text-slate-900">${escapeHTML(row.target_name || 'Unknown account')}</span>
@@ -782,6 +844,7 @@ async function loadSuperAdminVerificationAudit() {
         console.error('Profile verification audit history could not be loaded:', error);
         tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-sm text-rose-600">${escapeHTML(error?.message || 'Could not load profile verification history.')}</td></tr>`;
     }
+    applySuperAdminTableFilters();
 }
 
 function getViolationStatusPresentation(status) {
@@ -895,7 +958,7 @@ async function loadViolationReports() {
                         : '<span class="text-xs text-slate-400">Account unavailable</span>';
 
                     return `
-                        <tr id="violation-row-${id}" class="bm-violation-table-row">
+                        <tr id="violation-row-${id}" data-super-admin-violation-row data-search="${escapeHTML([reporterName,reportedName,item.reason,item.details,item.id].join(' ').toLowerCase())}" data-status="${escapeHTML(statusValue)}" class="bm-violation-table-row">
                             <td class="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">${escapeHTML(formatSuperAdminDateTime(item.created_at))}</td>
                             <td class="px-5 py-4 text-sm font-medium text-slate-800">${escapeHTML(reporterName)}</td>
                             <td class="px-5 py-4 text-sm font-semibold text-slate-900">${escapeHTML(reportedName)}</td>
@@ -929,6 +992,7 @@ async function loadViolationReports() {
             tableTbody.innerHTML = `<tr><td colspan="7" class="px-6 py-6 text-center text-sm font-semibold text-rose-600">Could not load the report register: ${escapeHTML(error?.message || 'Please try again.')}</td></tr>`;
         }
     }
+    applySuperAdminTableFilters();
 }
 
 async function updateViolationStatus(violationId, newStatus) {
@@ -1167,7 +1231,7 @@ function renderUsersTable(users) {
         const deletionState = `<button type="button" disabled aria-label="Account deletion unavailable" title="Account deletion is disabled until a secure Auth-user deletion workflow with audit logging is implemented" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed"><i class="fas fa-lock" aria-hidden="true"></i><span>Unavailable</span></button>`;
 
         return `
-            <tr class="hover:bg-gray-50 transition-colors">
+            <tr data-super-admin-user-row data-role="${escapeHTML(user.role || 'user')}" data-search="${escapeHTML([user.full_name,user.email,user.role,user.id,churchName].join(' ').toLowerCase())}" class="hover:bg-gray-50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                         <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-sm flex-shrink-0">
@@ -1263,17 +1327,34 @@ async function extendChurchTrial(churchId) {
 
     return window.openSuperAdminTrialExtension(churchId);
 }
+
+function syncSuperAdminUserRoleOptions() {
+    const select = document.getElementById('super-admin-user-role-filter');
+    if (!select) return;
+    const roles = Array.from(new Set(allUsersData.map(user => String(user.role || 'user').trim().toLowerCase()).filter(Boolean)))
+        .sort((left,right) => left.localeCompare(right));
+    const key = roles.join('|');
+    if (select.dataset.roleOptionsKey === key) return;
+    const previous = select.value || 'all';
+    select.innerHTML = '<option value="all">All roles</option>' + roles.map(role =>
+        '<option value="' + escapeHTML(role) + '">' +
+        escapeHTML(role.replace(/_/g,' ').replace(/\b\w/g,letter => letter.toUpperCase())) +
+        '</option>'
+    ).join('');
+    select.dataset.roleOptionsKey = key;
+    select.value = roles.includes(previous) ? previous : 'all';
+}
+
 function filterAndRenderUsers(query) {
-    if (!query || query.trim() === '') {
-        renderUsersTable(allUsersData);
-        return;
-    }
-    const q = query.toLowerCase();
-    const filtered = allUsersData.filter(u => 
-        (u.full_name && u.full_name.toLowerCase().includes(q)) ||
-        (u.email && u.email.toLowerCase().includes(q)) ||
-        (u.role && u.role.toLowerCase().includes(q))
-    );
+    syncSuperAdminUserRoleOptions();
+    const q = String(query || '').trim().toLowerCase();
+    const role = document.getElementById('super-admin-user-role-filter')?.value || 'all';
+    const filtered = allUsersData.filter(user => {
+        const churchName = user.church_id ? (allChurchesMap[user.church_id]?.name || '') : '';
+        const matchesSearch = !q || [user.full_name,user.email,user.role,user.id,churchName].join(' ').toLowerCase().includes(q);
+        const matchesRole = role === 'all' || String(user.role || 'user').toLowerCase() === role;
+        return matchesSearch && matchesRole;
+    });
     renderUsersTable(filtered);
 }
 
@@ -1486,7 +1567,7 @@ function renderPendingChurchesTable(churches) {
             : church.applicant_profile_status || 'Status unavailable';
 
         return `
-            <tr class="hover:bg-gray-50 transition-colors">
+            <tr data-super-admin-church-row data-search="${escapeHTML([church.name,church.location,church.address,applicantName,applicantEmail,applicantPhone,church.country_code,church.billing_currency].join(' ').toLowerCase())}" data-status="${escapeHTML(String(church.status || 'pending').replace(/ /g,'_'))}" class="hover:bg-gray-50 transition-colors">
                 <td class="px-6 py-4">
                     <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center text-base flex-shrink-0">
@@ -1528,6 +1609,7 @@ function renderPendingChurchesTable(churches) {
             </tr>
         `;
     }).join('');
+    applySuperAdminTableFilters();
 }
 
 async function openChurchReviewModal(churchId) {

@@ -315,6 +315,7 @@
                             <h5 class="text-sm font-extrabold text-slate-900">Verification conversations</h5>
                             <p class="mt-1 text-xs text-slate-500">Private messages, evidence attachments, unread counts and review decisions.</p>
                         </div>
+                        <input id="merchant-verification-search" type="search" maxlength="120" placeholder="Search church, subject or currency" aria-label="Search merchant verification conversations" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:w-64">
                         <select id="merchant-verification-status-filter" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold sm:w-auto">
                             <option value="all">All conversations</option>
                             <option value="awaiting_church">Awaiting Church Admin</option>
@@ -410,7 +411,12 @@
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="billing-subscription-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search subscriptions</label><input id="billing-subscription-search" type="search" maxlength="120" placeholder="Church, plan, currency or ID" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="billing-subscription-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Subscription status</label><select id="billing-subscription-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="trial">Trial</option><option value="active">Active</option><option value="past_due">Past due</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
+                        <p id="billing-subscription-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
@@ -447,7 +453,12 @@
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="billing-trial-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search trial extensions</label><input id="billing-trial-search" type="search" maxlength="120" placeholder="Church, reason, administrator or date" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div></div>
+                        <p id="billing-trial-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
@@ -482,7 +493,12 @@
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="billing-invoice-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search invoices</label><input id="billing-invoice-search" type="search" maxlength="120" placeholder="Invoice, church, total or period" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="billing-invoice-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Invoice status</label><select id="billing-invoice-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="issued">Issued</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select></div>
+                        <p id="billing-invoice-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
@@ -519,7 +535,12 @@
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="billing-payment-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search payments</label><input id="billing-payment-search" type="search" maxlength="120" placeholder="Church, invoice, provider, method or amount" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="billing-payment-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Payment status</label><select id="billing-payment-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="refunded">Refunded</option></select></div>
+                        <p id="billing-payment-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
@@ -561,7 +582,12 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="super-admin-church-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search applications</label><input id="super-admin-church-search" type="search" maxlength="120" placeholder="Church, location, applicant or email" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="super-admin-church-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Application status</label><select id="super-admin-church-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="changes_requested">Changes requested</option></select></div>
+                        <p id="super-admin-church-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -600,6 +626,7 @@
                             <i class="fas fa-search"></i>
                         </span>
                         <input type="text" id="user-search-input" placeholder="Search by name or email..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                         <select id="super-admin-user-role-filter" aria-label="Filter platform users by role" class="w-full sm:w-36 border border-gray-300 rounded-xl text-sm px-3 py-2 bg-white"><option value="all">All roles</option></select>
                     </div>
                     <button onclick="loadAllUsersAndChurches()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-2.5 rounded-xl transition-colors" title="Refresh User List">
                         <i class="fas fa-sync-alt"></i>
@@ -607,7 +634,12 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="platform-announcement-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search platform announcements</label><input id="platform-announcement-search" type="search" maxlength="120" placeholder="Title, audience or content" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="platform-announcement-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Status</label><select id="platform-announcement-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="Active">Active</option><option value="Scheduled">Scheduled</option><option value="Expired">Expired</option></select></div>
+                        <p id="platform-announcement-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -755,7 +787,12 @@
                     <i class="fas fa-sync-alt"></i>
                 </button>
             </div>
-            <div class="overflow-x-auto">
+            
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="super-admin-violation-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search violation reports</label><input id="super-admin-violation-search" type="search" maxlength="120" placeholder="Reporter, target, reason or report ID" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div><label for="super-admin-violation-status" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Moderation status</label><select id="super-admin-violation-status" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"><option value="all">All statuses</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="actioned">Actioned</option><option value="dismissed">Dismissed</option></select></div>
+                        <p id="super-admin-violation-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
@@ -818,7 +855,12 @@
                     </div>
                     <button type="button" onclick="loadSuperAdminRoleAudit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-sync-alt mr-1"></i> Refresh</button>
                 </div>
-                <div class="overflow-x-auto">
+                
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="super-admin-role-audit-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search role audit</label><input id="super-admin-role-audit-search" type="search" maxlength="120" placeholder="Actor, member, church or role" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div></div>
+                        <p id="super-admin-role-audit-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50"><tr>
                             <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Date</th>
@@ -840,7 +882,12 @@
                     </div>
                     <button type="button" onclick="loadSuperAdminVerificationAudit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-sync-alt mr-1"></i> Refresh</button>
                 </div>
-                <div class="overflow-x-auto">
+                
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="super-admin-verification-audit-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search verification audit</label><input id="super-admin-verification-audit-search" type="search" maxlength="120" placeholder="Actor, profile, decision or reason" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div></div>
+                        <p id="super-admin-verification-audit-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50"><tr>
                             <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Date</th>
@@ -862,7 +909,12 @@
                     </div>
                     <button type="button" onclick="loadPlatformAnnouncementAudit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-sync-alt mr-1"></i> Refresh</button>
                 </div>
-                <div class="overflow-x-auto">
+                
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="platform-announcement-audit-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search announcement audit</label><input id="platform-announcement-audit-search" type="search" maxlength="120" placeholder="Action, announcement, actor or reason" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div></div>
+                        <p id="platform-announcement-audit-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50"><tr>
                             <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Date / Action</th>
@@ -883,7 +935,12 @@
                     </div>
                     <button type="button" onclick="loadSuperAdminModerationAudit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-sync-alt mr-1"></i> Refresh</button>
                 </div>
-                <div class="overflow-x-auto">
+                
+                    <div class="grid grid-cols-1 gap-2 border-b border-gray-100 bg-gray-50/70 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
+                        <div><label for="super-admin-moderation-audit-search" class="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Search moderation audit</label><input id="super-admin-moderation-audit-search" type="search" maxlength="120" placeholder="Action, account or report ID" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800"></div>
+                        <div></div>
+                        <p id="super-admin-moderation-audit-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading records...</p>
+                    </div><div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50"><tr>
                             <th class="px-4 py-3 text-left text-[10px] font-bold uppercase text-slate-500">Date</th>

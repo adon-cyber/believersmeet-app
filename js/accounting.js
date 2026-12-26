@@ -543,83 +543,129 @@
         return `<span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${color}">${escapeHtml(value.replaceAll('_', ' '))}</span>`;
     }
 
+
+    function applyAccountingListingFilters(config) {
+        const query = ($(config.search)?.value || '').trim().toLowerCase();
+        const selected = config.filter ? ($(config.filter)?.value || 'all') : 'all';
+        const rows = Array.from(document.querySelectorAll(config.selector));
+        let visible = 0;
+        rows.forEach(row => {
+            const searchMatch = !query || (row.dataset.search || '').includes(query);
+            const filterMatch = selected === 'all' || row.dataset.filter === selected;
+            const show = searchMatch && filterMatch;
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = $(config.count);
+        if (count) count.textContent = visible + (visible === 1 ? ' record' : ' records');
+        const empty = $(config.empty);
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+    }
+
+    function bindAccountingListingFilters() {
+        const groups = [
+            { search:'journal-list-search', filter:'journal-list-status', selector:'#journal-rows [data-journal-summary-row]', count:'journal-list-results', empty:'journal-summary-empty' },
+            { search:'account-list-search', filter:'account-list-type', selector:'#account-list [data-account-summary-row]', count:'account-list-results', empty:'account-summary-empty' },
+            { search:'fund-list-search', filter:'fund-list-type', selector:'#fund-list [data-fund-summary-row]', count:'fund-list-results', empty:'fund-summary-empty' },
+            { search:'review-list-search', filter:null, selector:'#review-list [data-review-summary-row]', count:'review-list-results', empty:'review-summary-empty' }
+        ];
+        groups.forEach(config => {
+            const apply = () => applyAccountingListingFilters(config);
+            const search = $(config.search);
+            const filter = config.filter ? $(config.filter) : null;
+            if (search && !search.dataset.listingBound) {
+                search.addEventListener('input', apply);
+                search.dataset.listingBound = 'true';
+            }
+            if (filter && !filter.dataset.listingBound) {
+                filter.addEventListener('change', apply);
+                filter.dataset.listingBound = 'true';
+            }
+            apply();
+        });
+    }
+
     function renderJournals(rows, currency) {
         const target = $('journal-rows');
         if (!rows.length) {
             target.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No recent journals are visible for this church.</td></tr>';
+            $('journal-list-results').textContent = '0 records';
             return;
         }
-        target.innerHTML = rows.map((journal) => `
-            <tr>
-                <td class="font-semibold text-white">${escapeHtml(journal.journal_number || '—')}</td>
-                <td class="text-slate-300">${escapeHtml(formatDate(journal.journal_date))}</td>
-                <td class="max-w-[260px] truncate text-slate-300" title="${escapeHtml(journal.description || '')}">${escapeHtml(journal.description || '—')}</td>
-                <td>${statusBadge(journal.status)}</td>
-                <td class="text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(journal.total_debits, currency))}</td>
-                <td class="text-right tabular-nums text-slate-300">${escapeHtml(formatMoney(journal.total_credits, currency))}</td>
-            </tr>
-        `).join('');
+        target.innerHTML = rows.map(journal => {
+            const search = [journal.journal_number,journal.journal_date,journal.description,journal.status].join(' ').toLowerCase();
+            return '<tr data-journal-summary-row data-search="' + escapeHtml(search) + '" data-filter="' + escapeHtml(String(journal.status || '').toLowerCase()) + '">' +
+                '<td class="font-semibold text-white">' + escapeHtml(journal.journal_number || '—') + '</td>' +
+                '<td class="text-slate-300">' + escapeHtml(formatDate(journal.journal_date)) + '</td>' +
+                '<td class="max-w-[260px] truncate text-slate-300" title="' + escapeHtml(journal.description || '') + '">' + escapeHtml(journal.description || '—') + '</td>' +
+                '<td>' + statusBadge(journal.status) + '</td>' +
+                '<td class="text-right tabular-nums text-slate-300">' + escapeHtml(formatMoney(journal.total_debits,currency)) + '</td>' +
+                '<td class="text-right tabular-nums text-slate-300">' + escapeHtml(formatMoney(journal.total_credits,currency)) + '</td></tr>';
+        }).join('');
+        target.insertAdjacentHTML('beforeend','<tr id="journal-summary-empty" class="hidden"><td colspan="6" class="py-5 text-center text-slate-400">No journals match these filters.</td></tr>');
+        bindAccountingListingFilters();
     }
 
     function renderAccounts(rows) {
         const target = $('account-list');
         if (!rows.length) {
             target.innerHTML = '<p class="py-6 text-sm text-slate-400">No active accounts are visible. Check your accounting.accounts.read permission or complete accounting setup.</p>';
+            $('account-list-results').textContent = '0 records';
             return;
         }
-        target.innerHTML = rows.slice(0, 12).map((account) => `
-            <div class="flex items-center justify-between gap-3 py-3">
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-slate-100">${escapeHtml(account.account_name)}</p>
-                    <p class="mt-0.5 text-xs text-slate-500">${escapeHtml(account.account_code)} · ${escapeHtml(account.account_type)} · ${escapeHtml(account.currency_code || 'currency unavailable')}${account.is_monetary_account ? ` · ${escapeHtml(account.monetary_account_kind || 'monetary')}` : ''}</p>
-                </div>
-                <span class="shrink-0 text-xs text-slate-500">${escapeHtml(account.normal_balance)} normal</span>
-            </div>
-        `).join('');
-        if (rows.length > 12) {
-            target.insertAdjacentHTML('beforeend', `<p class="py-3 text-xs text-slate-500">Showing 12 of ${rows.length} active accounts.</p>`);
-        }
+        target.innerHTML = '<table class="bm-table w-full min-w-[620px] text-sm"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Currency</th><th>Normal balance</th></tr></thead><tbody>' +
+            rows.map(account => {
+                const monetary = account.is_monetary_account ? ' · ' + (account.monetary_account_kind || 'monetary') : '';
+                const search = [account.account_code,account.account_name,account.account_type,account.currency_code,account.normal_balance,monetary].join(' ').toLowerCase();
+                return '<tr data-account-summary-row data-search="' + escapeHtml(search) + '" data-filter="' + escapeHtml(String(account.account_type || '').toLowerCase()) + '">' +
+                    '<td class="whitespace-nowrap font-mono text-xs text-slate-300">' + escapeHtml(account.account_code) + '</td>' +
+                    '<td class="font-semibold text-slate-100">' + escapeHtml(account.account_name) + '</td>' +
+                    '<td class="text-slate-300">' + escapeHtml(account.account_type) + '</td>' +
+                    '<td class="text-slate-300">' + escapeHtml(account.currency_code || '—') + '</td>' +
+                    '<td class="text-xs text-slate-400">' + escapeHtml(account.normal_balance) + '</td></tr>';
+            }).join('') + '</tbody></table><p id="account-summary-empty" class="hidden py-5 text-center text-sm text-slate-400">No accounts match these filters.</p>';
+        bindAccountingListingFilters();
     }
 
     function renderFunds(rows) {
         const target = $('fund-list');
         if (!rows.length) {
             target.innerHTML = '<p class="py-6 text-sm text-slate-400">No active funds are visible. Check your accounting.funds.read permission or complete accounting setup.</p>';
+            $('fund-list-results').textContent = '0 records';
             return;
         }
-        target.innerHTML = rows.slice(0, 10).map((fund) => `
-            <div class="flex items-center justify-between gap-3 py-3">
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-slate-100">${escapeHtml(fund.fund_name)}</p>
-                    <p class="mt-0.5 text-xs text-slate-500">${escapeHtml(fund.fund_code)} · ${escapeHtml(fund.fund_type)}</p>
-                </div>
-                ${fund.is_default ? '<span class="shrink-0 rounded-full border border-blue-800 px-2 py-1 text-xs text-blue-300">Default</span>' : ''}
-            </div>
-        `).join('');
+        target.innerHTML = '<table class="bm-table w-full min-w-[520px] text-sm"><thead><tr><th>Code</th><th>Fund</th><th>Type</th><th>Default</th></tr></thead><tbody>' +
+            rows.map(fund => {
+                const search = [fund.fund_code,fund.fund_name,fund.fund_type,fund.is_default ? 'default' : ''].join(' ').toLowerCase();
+                return '<tr data-fund-summary-row data-search="' + escapeHtml(search) + '" data-filter="' + escapeHtml(String(fund.fund_type || '').toLowerCase()) + '">' +
+                    '<td class="font-mono text-xs text-slate-300">' + escapeHtml(fund.fund_code) + '</td>' +
+                    '<td class="font-semibold text-slate-100">' + escapeHtml(fund.fund_name) + '</td>' +
+                    '<td class="text-slate-300">' + escapeHtml(fund.fund_type) + '</td>' +
+                    '<td>' + (fund.is_default ? '<span class="rounded-full border border-blue-800 px-2 py-1 text-xs text-blue-300">Default</span>' : '<span class="text-xs text-slate-500">—</span>') + '</td></tr>';
+            }).join('') + '</tbody></table><p id="fund-summary-empty" class="hidden py-5 text-center text-sm text-slate-400">No funds match these filters.</p>';
+        bindAccountingListingFilters();
     }
 
     function renderReviews(rows, currency) {
         const target = $('review-list');
         if (!rows.length) {
             target.innerHTML = '<p class="py-6 text-sm text-slate-400">No source events requiring review are visible.</p>';
+            $('review-list-results').textContent = '0 records';
             return;
         }
-        target.innerHTML = rows.map((event) => `
-            <div class="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                    <p class="text-sm font-semibold text-slate-100">${escapeHtml(event.source_reference || event.event_type || 'Accounting source event')}</p>
-                    <p class="mt-1 text-xs text-slate-500">${escapeHtml(event.event_type || '—')} · ${escapeHtml(formatDate(event.created_at))}</p>
-                    ${event.error_message ? `<p class="mt-2 text-xs leading-5 text-amber-200/80">${escapeHtml(event.error_message)}</p>` : ''}
-                </div>
-                <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
-                    <div class="text-right">
-                        <span class="block text-sm font-semibold tabular-nums text-slate-200">Functional: ${escapeHtml(event.functional_amount == null ? 'Not calculated' : formatMoney(event.functional_amount, event.functional_currency || currency))}</span>
-                        ${event.source_amount != null ? `<span class="mt-1 block text-[10px] tabular-nums text-slate-500">Source: ${escapeHtml(formatMoney(event.source_amount, event.source_currency || ''))}</span>` : ''}
-                    </div>
-                    ${statusBadge(event.status)}
-                </div>
-            </div>
-        `).join('');
+        target.innerHTML = '<table class="bm-table w-full min-w-[780px] text-sm"><thead><tr><th>Source reference</th><th>Type</th><th>Date</th><th>Amount</th><th>Status</th><th>Issue</th></tr></thead><tbody>' +
+            rows.map(event => {
+                const amount = event.functional_amount == null ? 'Not calculated' : formatMoney(event.functional_amount,event.functional_currency || currency);
+                const search = [event.source_reference,event.event_type,event.created_at,event.error_message,event.status,event.source_currency,event.functional_currency].join(' ').toLowerCase();
+                return '<tr data-review-summary-row data-search="' + escapeHtml(search) + '">' +
+                    '<td class="font-semibold text-slate-100">' + escapeHtml(event.source_reference || '—') + '</td>' +
+                    '<td class="text-slate-300">' + escapeHtml(event.event_type || '—') + '</td>' +
+                    '<td class="whitespace-nowrap text-xs text-slate-400">' + escapeHtml(formatDate(event.created_at)) + '</td>' +
+                    '<td class="text-right tabular-nums text-slate-300">' + escapeHtml(amount) + '</td>' +
+                    '<td>' + statusBadge(event.status) + '</td>' +
+                    '<td class="max-w-xs text-xs leading-5 text-amber-200">' + escapeHtml(event.error_message || '—') + '</td></tr>';
+            }).join('') + '</tbody></table><p id="review-summary-empty" class="hidden py-5 text-center text-sm text-slate-400">No review events match this search.</p>';
+        bindAccountingListingFilters();
     }
 
     function renderCurrentPeriod(periods) {
@@ -847,6 +893,7 @@
     async function init() {
         $('logout-button')?.addEventListener('click', logout);
         $('refresh-button')?.addEventListener('click', loadDashboard);
+        bindAccountingListingFilters();
 
         try {
             const authorized = await authorizePage();

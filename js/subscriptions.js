@@ -8,7 +8,9 @@
         supportedBillingIntervals: ['monthly', 'annual'],
         busy: false,
         pendingInvoiceId: null,
-        savingPreference: false
+        savingPreference: false,
+        invoices: [],
+        payments: []
     };
     const REQUEST_PREFIX = 'bm-subscription-checkout-request:v1:';
     const BILLING_TERMS = [
@@ -253,49 +255,65 @@
         renderPrice();
     }
     function renderInvoices(invoices) {
+        state.invoices = Array.isArray(invoices) ? invoices : [];
         const body = $('subscription-invoices-body');
-        if (!Array.isArray(invoices) || !invoices.length) {
+        if (!state.invoices.length) {
             body.innerHTML = '<tr><td colspan="5" class="px-5 py-9 text-center text-sm text-slate-500">No invoice is due yet. BelieversMeet will issue the next subscription invoice automatically on the scheduled billing date.</td></tr>';
+            $('subscription-invoice-count').textContent = '0 invoices';
             return;
         }
-        body.innerHTML = invoices.map(invoice => {
+        const query = ($('subscription-invoice-search')?.value || '').trim().toLowerCase();
+        const statusFilter = $('subscription-invoice-status')?.value || 'all';
+        const visibleInvoices = state.invoices.filter(invoice => {
+            const status = String(invoice.status || 'unknown').toLowerCase();
+            const searchText = [invoice.invoice_number,invoice.billing_period_start,invoice.billing_period_end,invoice.billing_interval,invoice.total_amount,invoice.currency,invoice.member_count].join(' ').toLowerCase();
+            return (!query || searchText.includes(query)) && (statusFilter === 'all' || status === statusFilter);
+        });
+        $('subscription-invoice-count').textContent = visibleInvoices.length + (visibleInvoices.length === 1 ? ' invoice' : ' invoices');
+        body.innerHTML = visibleInvoices.map(invoice => {
             const status = String(invoice.status || 'unknown').toLowerCase();
             const payable = ['issued', 'overdue'].includes(status);
             const period = formatDate(invoice.billing_period_start) + ' – ' + formatDate(invoice.billing_period_end);
-            return '<tr class="align-top hover:bg-slate-50">' +
-                '<td class="px-5 py-4"><span class="block text-sm font-bold text-slate-900">' + escapeHtml(invoice.invoice_number) + '</span>' +
-                    '<span class="mt-1 block text-[10px] text-slate-500">' + escapeHtml(billingTerm(String(invoice.billing_interval || 'monthly').toLowerCase()).label.toUpperCase()) + ' · ' + Number(invoice.member_count || 0) + ' members</span></td>' +
+            return '<tr data-subscription-invoice-row data-search="' + escapeHtml([invoice.invoice_number,period,invoice.billing_interval,invoice.total_amount,invoice.currency].join(' ').toLowerCase()) + '" data-status="' + escapeHtml(status) + '" class="align-top hover:bg-slate-50">' +
+                '<td class="px-5 py-4"><span class="block text-sm font-bold text-slate-900">' + escapeHtml(invoice.invoice_number) + '</span><span class="mt-1 block text-[10px] text-slate-500">' + escapeHtml(billingTerm(String(invoice.billing_interval || 'monthly').toLowerCase()).label.toUpperCase()) + ' · ' + Number(invoice.member_count || 0) + ' members</span></td>' +
                 '<td class="px-5 py-4 text-xs text-slate-600">' + escapeHtml(period) + '</td>' +
-                '<td class="px-5 py-4 text-right text-sm font-extrabold text-slate-900">' + escapeHtml(formatMoney(invoice.total_amount, invoice.currency)) +
-                    (Number(invoice.discount_percentage || 0) > 0 ? '<span class="mt-1 block text-[10px] font-semibold text-emerald-700">20% annual discount</span>' : '') + '</td>' +
+                '<td class="px-5 py-4 text-right text-sm font-extrabold text-slate-900">' + escapeHtml(formatMoney(invoice.total_amount, invoice.currency)) + (Number(invoice.discount_percentage || 0) > 0 ? '<span class="mt-1 block text-[10px] font-semibold text-emerald-700">20% annual discount</span>' : '') + '</td>' +
                 '<td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + statusClass(status) + '">' + escapeHtml(status.replace(/_/g, ' ')) + '</span></td>' +
-                '<td class="px-5 py-4 text-right">' + (payable
-                    ? '<button type="button" data-pay-invoice="' + escapeHtml(invoice.id) + '" class="rounded-lg bg-blue-800 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">Pay invoice</button>'
-                    : '<span class="text-[10px] font-semibold text-slate-400">' + (status === 'paid' ? 'Settled' : '—') + '</span>') + '</td>' +
-                '</tr>';
-        }).join('');
+                '<td class="px-5 py-4 text-right">' + (payable ? '<button type="button" data-pay-invoice="' + escapeHtml(invoice.id) + '" class="rounded-lg bg-blue-800 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">Pay invoice</button>' : '<span class="text-[10px] font-semibold text-slate-400">' + (status === 'paid' ? 'Settled' : '—') + '</span>') + '</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">No invoices match these filters.</td></tr>';
         body.querySelectorAll('[data-pay-invoice]').forEach(button => {
             button.addEventListener('click', () => {
-                const invoice = invoices.find(row => row.id === button.dataset.payInvoice);
+                const invoice = state.invoices.find(row => row.id === button.dataset.payInvoice);
                 if (invoice) startCheckout(invoice.billing_interval || 'monthly', invoice.id);
             });
         });
     }
+
     function renderPayments(payments) {
+        state.payments = Array.isArray(payments) ? payments : [];
         const body = $('subscription-payments-body');
-        if (!Array.isArray(payments) || !payments.length) {
+        if (!state.payments.length) {
             body.innerHTML = '<tr><td colspan="4" class="px-5 py-9 text-center text-sm text-slate-500">No subscription payments have been recorded yet.</td></tr>';
+            $('subscription-payment-count').textContent = '0 payments';
             return;
         }
-        body.innerHTML = payments.map(payment =>
-            '<tr class="hover:bg-slate-50">' +
+        const query = ($('subscription-payment-search')?.value || '').trim().toLowerCase();
+        const statusFilter = $('subscription-payment-status')?.value || 'all';
+        const visiblePayments = state.payments.filter(payment => {
+            const status = String(payment.status || '').toLowerCase();
+            const searchText = [payment.created_at,payment.invoice_number,payment.amount,payment.currency,payment.provider_status].join(' ').toLowerCase();
+            return (!query || searchText.includes(query)) && (statusFilter === 'all' || status === statusFilter);
+        });
+        $('subscription-payment-count').textContent = visiblePayments.length + (visiblePayments.length === 1 ? ' payment' : ' payments');
+        body.innerHTML = visiblePayments.map(payment =>
+            '<tr data-subscription-payment-row data-search="' + escapeHtml([payment.created_at,payment.invoice_number,payment.amount,payment.currency,payment.provider_status].join(' ').toLowerCase()) + '" data-status="' + escapeHtml(String(payment.status || '').toLowerCase()) + '" class="hover:bg-slate-50">' +
             '<td class="px-5 py-4 text-xs text-slate-600">' + escapeHtml(formatDate(payment.created_at, true)) + '</td>' +
             '<td class="px-5 py-4 text-xs font-semibold text-slate-700">' + escapeHtml(payment.invoice_number || '—') + '</td>' +
             '<td class="px-5 py-4 text-right text-sm font-extrabold text-slate-900">' + escapeHtml(formatMoney(payment.amount, payment.currency)) + '</td>' +
             '<td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + statusClass(payment.status) + '">' + escapeHtml(String(payment.status || '').replace(/_/g, ' ')) + '</span>' +
                 (payment.provider_status ? '<span class="mt-1 block text-[10px] text-slate-500">Pesapal: ' + escapeHtml(payment.provider_status) + '</span>' : '') +
             '</td></tr>'
-        ).join('');
+        ).join('') || '<tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-500">No payments match these filters.</td></tr>';
     }
     function uuid() {
         if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -418,6 +436,10 @@
     });
     $('subscription-save-billing-preference').addEventListener('click', saveBillingPreference);
     $('subscription-refresh').addEventListener('click', loadOverview);
+    $('subscription-invoice-search').addEventListener('input', () => renderInvoices(state.invoices));
+    $('subscription-invoice-status').addEventListener('change', () => renderInvoices(state.invoices));
+    $('subscription-payment-search').addEventListener('input', () => renderPayments(state.payments));
+    $('subscription-payment-status').addEventListener('change', () => renderPayments(state.payments));
 
     loadOverviewWithSession();
 })();

@@ -33,8 +33,17 @@
         </div>
     </div>
 
-    <!-- Programmes Grid -->
-    <div id="programme-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <!-- Searchable programme directory -->
+    <section class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+            <div><label for="programme-search" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">Search programmes</label>
+                <input id="programme-search" type="search" maxlength="120" placeholder="Title, description, day or location" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800"></div>
+            <div><label for="programme-date-filter" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">Date</label>
+                <select id="programme-date-filter" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800"><option value="all">All dates</option><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="unscheduled">Date to be announced</option></select></div>
+            <p id="programme-result-count" class="pb-2 text-xs text-gray-500" role="status" aria-live="polite">Loading programmes...</p>
+        </div>
+    </section>
+    <div id="programme-list" class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-500">Loading programmes...</div>
     </div>
 </main>
@@ -101,6 +110,27 @@
             .subscribe();
     }
 
+    function applyProgrammeFilters() {
+        const query = (document.getElementById('programme-search')?.value || '').trim().toLowerCase();
+        const dateFilter = document.getElementById('programme-date-filter')?.value || 'all';
+        const rows = Array.from(document.querySelectorAll('#programme-list [data-programme-row]'));
+        let visible = 0;
+        rows.forEach(row => {
+            const searchMatch = !query || (row.dataset.search || '').includes(query);
+            const dateMatch = dateFilter === 'all' || row.dataset.dateState === dateFilter;
+            const show = searchMatch && dateMatch;
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const count = document.getElementById('programme-result-count');
+        if (count) count.textContent = visible.toLocaleString() + (visible === 1 ? ' programme' : ' programmes');
+        const empty = document.getElementById('programme-search-empty');
+        if (empty) empty.classList.toggle('hidden', visible > 0 || rows.length === 0);
+    }
+
+    document.getElementById('programme-search')?.addEventListener('input', applyProgrammeFilters);
+    document.getElementById('programme-date-filter')?.addEventListener('change', applyProgrammeFilters);
+
     async function loadProgrammes() {
         const list = document.getElementById('programme-list');
         if (!list) return;
@@ -111,105 +141,64 @@
             .order('programme_date', { ascending: true });
 
         if (error) {
-            list.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-red-500">Error loading programmes: ${escapeHtml(error.message)}</div>`;
+            list.innerHTML = '<div class="p-8 text-center text-red-500">Error loading programmes: ' + escapeHtml(error.message) + '</div>';
             return;
         }
-
         if (!programmes || programmes.length === 0) {
-            list.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center"><p class="text-gray-500">No upcoming programmes at this time.</p></div>`;
+            list.innerHTML = '<div class="p-8 text-center text-gray-500">No upcoming programmes at this time.</div>';
+            const count = document.getElementById('programme-result-count');
+            if (count) count.textContent = '0 programmes';
             return;
         }
 
-        // Retrieve only this signed-in user's RSVP records.
-        // Never request other attendees' user IDs.
+        // Retrieve only this signed-in user's RSVP records. Never request other attendees' user IDs.
         const programmeIds = programmes.map(p => p.id);
-
-        const { data: ownRsvps, error: rsvpReadError } = programmeIds.length
-            ? await window.sbClient
-                .from('rsvps')
-                .select('programme_id')
-                .eq('user_id', loggedInUser.id)
-                .in('programme_id', programmeIds)
+        const rsvpResult = programmeIds.length
+            ? await window.sbClient.from('rsvps').select('programme_id').eq('user_id', loggedInUser.id).in('programme_id', programmeIds)
             : { data: [], error: null };
+        const ownRsvps = rsvpResult.data;
+        const rsvpReadError = rsvpResult.error;
+        if (rsvpReadError) console.error('Unable to load your RSVP status:', rsvpReadError.message);
+        const ownRsvpIds = new Set((ownRsvps || []).map(rsvp => rsvp.programme_id));
+        const now = Date.now();
 
-        if (rsvpReadError) {
-            console.error('Unable to load your RSVP status:', rsvpReadError.message);
-        }
-
-        const ownRsvpIds = new Set(
-            (ownRsvps || []).map(rsvp => rsvp.programme_id)
-        );
-
-        const fallbackImage = 'https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=600&q=80';
-
-        list.innerHTML = programmes.map(p => {
-            const hasRsvp = ownRsvpIds.has(p.id);
-            const parsedEventDate = p.programme_date ? new Date(p.programme_date) : null;
-            const eventDate = parsedEventDate && Number.isFinite(parsedEventDate.getTime())
-                ? parsedEventDate
-                : null;
-
-            const monthStr = eventDate
-                ? eventDate.toLocaleString('default', { month: 'short' }).toUpperCase()
-                : '';
-
-            const dayStr = eventDate
-                ? eventDate.getDate()
-                : '';
-
-            const dateBadgeMarkup = eventDate
-                ? '<div class="absolute top-3 left-3 rounded-xl bg-white/95 px-3 py-1 text-center shadow backdrop-blur">' +
-                    '<span class="block text-xs font-bold text-blue-700 uppercase">' + monthStr + '</span>' +
-                    '<span class="block text-lg font-extrabold text-blue-950">' + dayStr + '</span></div>'
-                : '';
-
-            const dateLabel = eventDate
-                ? eventDate.toLocaleString()
-                : 'Date to be announced';
-
-            const timeLabel = p.start_time
-                ? `${p.start_time}${p.end_time ? ` - ${p.end_time}` : ''}`
-                : '';
-
-            const scheduleLabel = p.schedule_text ||
-                [p.day_of_week, timeLabel].filter(Boolean).join(' - ');
-            const programmeLocation = String(p.location || p.venue || '').trim();
-            const programmeIsRemote = /\b(online|virtual|zoom|google meet|microsoft teams|teams|livestream|live stream)\b/i.test(programmeLocation);
-            const programmeLocationMarkup = !programmeLocation
-                ? ''
-                : programmeIsRemote
-                    ? '<p><i class="fas fa-video text-blue-600 mr-1"></i>' + escapeHtml(programmeLocation) + '</p>'
-                    : '<p><i class="fas fa-location-dot text-blue-600 mr-1"></i><a class="font-semibold text-blue-700 underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(programmeLocation) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(programmeLocation) + ' · Directions</a></p>';
-
-            const buttonHtml = rsvpReadError
-                ? `<button type="button" disabled class="px-4 py-2 rounded-xl text-sm font-bold bg-gray-200 text-gray-500 cursor-not-allowed">RSVP unavailable</button>`
-                : `<button type="button" onclick="toggleRsvp('${p.id}', ${hasRsvp})" class="px-4 py-2 rounded-xl text-sm font-bold transition shadow-sm ${hasRsvp ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300' : 'bg-blue-600 text-white hover:bg-blue-700'}">${hasRsvp ? 'RSVP confirmed - Cancel' : 'RSVP Attending'}</button>`;
-
-            return `
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col justify-between transition hover:shadow-md">
-                    <div>
-                        <div class="relative h-48 bg-gray-100 overflow-hidden">
-                            <img src="${fallbackImage}" alt="${escapeHtml(p.title)}" class="w-full h-full object-cover">
-${dateBadgeMarkup}
-                        </div>
-                        <div class="p-5 space-y-3">
-                            <h3 class="text-lg font-bold text-gray-900 line-clamp-1">${escapeHtml(p.title)}</h3>
-                            <div class="text-sm text-gray-600 space-y-1">
-                                <p>${escapeHtml(dateLabel)}</p>
-                                ${scheduleLabel ? `<p>${escapeHtml(scheduleLabel)}</p>` : ''}
-${programmeLocationMarkup}
-                            </div>
-                            <p class="text-gray-700 text-sm line-clamp-3">${escapeHtml(p.description || '')}</p>
-                        </div>
-                    </div>
-                    <div class="p-5 pt-0 flex items-center justify-between border-t border-gray-100 mt-4">
-                        <span class="text-xs font-semibold text-gray-500">${hasRsvp ? 'You are attending' : 'Your RSVP'}</span>
-                        ${buttonHtml}
-                    </div>
-                </div>
-            `;
-        }).join('');
+        list.innerHTML = '<table class="w-full min-w-[820px] text-left text-sm"><thead><tr class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wider text-gray-500"><th class="p-4">Programme</th><th class="p-4">When</th><th class="p-4">Location</th><th class="p-4">Your RSVP</th><th class="p-4 text-right">Action</th></tr></thead><tbody>' +
+            programmes.map(p => {
+                const hasRsvp = ownRsvpIds.has(p.id);
+                const parsedDate = p.programme_date ? new Date(p.programme_date) : null;
+                const eventDate = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate : null;
+                const dateLabel = eventDate ? eventDate.toLocaleDateString(undefined, {year:'numeric',month:'short',day:'numeric'}) : 'Date to be announced';
+                const dateState = !eventDate ? 'unscheduled' : eventDate.getTime() >= now ? 'upcoming' : 'past';
+                const timeLabel = p.start_time ? p.start_time + (p.end_time ? ' - ' + p.end_time : '') : '';
+                const scheduleLabel = p.schedule_text || [p.day_of_week, timeLabel].filter(Boolean).join(' - ');
+                const location = String(p.location || p.venue || '').trim();
+                const programmeIsRemote = /\b(online|virtual|zoom|google meet|microsoft teams|teams|livestream|live stream)\b/i.test(location);
+                let programmeLocationMarkup = '<span class="text-slate-400">Not specified</span>';
+                if (programmeIsRemote) {
+                    programmeLocationMarkup = '<span class="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800"><i class="fas fa-video" aria-hidden="true"></i><span>Online · ' + escapeHtml(location) + '</span></span>';
+                } else if (location) {
+                    programmeLocationMarkup = '<a class="font-semibold text-blue-700 underline underline-offset-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(location) + ' · Directions</a>';
+                }
+                const dateBadgeMarkup = eventDate
+                    ? '<span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">' + escapeHtml(dateLabel) + '</span>'
+                    : '<span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Date to be announced</span>';
+                let buttonHtml;
+                if (rsvpReadError) {
+                    buttonHtml = '<button type="button" disabled class="rounded-lg bg-gray-200 px-3 py-2 text-xs font-bold text-gray-500">RSVP unavailable</button>';
+                } else {
+                    buttonHtml = '<button type="button" onclick="toggleRsvp(\'' + escapeHtml(p.id) + '\', ' + (hasRsvp ? 'true' : 'false') + ')" class="rounded-lg px-3 py-2 text-xs font-bold transition ' + (hasRsvp ? 'border border-gray-300 bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-blue-600 text-white hover:bg-blue-700') + '">' + (hasRsvp ? 'RSVP confirmed · Cancel' : 'RSVP attending') + '</button>';
+                }
+                const search = [p.title, p.description, p.day_of_week, scheduleLabel, location].join(' ').toLowerCase();
+                return '<tr data-programme-row data-search="' + escapeHtml(search) + '" data-date-state="' + dateState + '" class="border-b border-gray-100 last:border-0 hover:bg-blue-50/40">' +
+                    '<td class="p-4"><strong class="block text-gray-900">' + escapeHtml(p.title) + '</strong><span class="mt-1 block max-w-xl text-xs text-gray-500">' + escapeHtml(p.description || '') + '</span></td>' +
+                    '<td class="p-4 whitespace-nowrap text-gray-700">' + dateBadgeMarkup + (scheduleLabel ? '<span class="mt-1 block text-xs text-gray-500">' + escapeHtml(scheduleLabel) + '</span>' : '') + '</td>' +
+                    '<td class="p-4 text-gray-700">' + programmeLocationMarkup + '</td>' +
+                    '<td class="p-4 whitespace-nowrap text-xs ' + (hasRsvp ? 'font-bold text-emerald-700' : 'text-gray-500') + '">' + (hasRsvp ? 'You are attending' : 'Not attending') + '</td>' +
+                    '<td class="p-4 text-right">' + buttonHtml + '</td></tr>';
+            }).join('') + '</tbody></table><div id="programme-search-empty" class="hidden p-8 text-center text-sm text-gray-500">No programmes match these filters.</div>';
+        applyProgrammeFilters();
     }
+
     async function toggleRsvp(programmeId, hasRsvp) {
         if (hasRsvp) {
             const { error } = await window.sbClient

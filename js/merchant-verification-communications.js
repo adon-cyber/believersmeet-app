@@ -150,7 +150,14 @@
             return;
         }
 
-        host.innerHTML = state.threads.map(thread => {
+        const query = ($('merchant-verification-search')?.value || '').trim().toLowerCase();
+        const visibleThreads = state.threads.filter(thread =>
+            !query || [thread.subject,thread.church_name,thread.currency_code,thread.status].join(' ').toLowerCase().includes(query)
+        );
+        if (query && state.selectedThreadId && !visibleThreads.some(thread => thread.thread_id === state.selectedThreadId)) {
+            renderEmptyDetail();
+        }
+        host.innerHTML = visibleThreads.length ? visibleThreads.map(thread => {
             const selected = thread.thread_id === state.selectedThreadId;
             const unread = Number(thread.unread_count || 0);
             const tone = thread.status === 'evidence_accepted'
@@ -169,7 +176,7 @@
                 escapeHtml(thread.currency_code) + ' · ' + escapeHtml(formatDate(thread.last_message_at)) +
                 '</p><span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ' + tone + '">' +
                 escapeHtml(STATUS_LABELS[thread.status] || thread.status) + '</span></button>';
-        }).join('');
+        }).join('') : '<div class="rounded-xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm text-slate-500">No conversations match your search.</div>';
     }
 
     function renderEmptyDetail() {
@@ -522,6 +529,7 @@
             state.selectedThreadId = null;
             void loadThreads();
         });
+        $('merchant-verification-search')?.addEventListener('input', renderThreads);
 
         root.addEventListener('change', event => {
             if (event.target?.id === 'merchant-verification-files') {
