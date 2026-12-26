@@ -7,8 +7,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const migration = read('supabase/migrations/20261217120000_pastoral_care_intake_foundation.sql');
-const runnerMigration = read('supabase/migrations/20261225130000_pastoral_care_retention_scheduler_runner.sql');
+const migration = read('supabase/migrations/20261226063628_pastoral_care_intake_foundation.sql');
+const runnerMigration = read('supabase/migrations/20261226063641_pastoral_care_retention_scheduler_runner.sql');
+const cronMigration = read('supabase/migrations/20261226063704_pastoral_care_retention_cron_job.sql');
 
 function functionBody(functionName) {
     const match = migration.match(new RegExp(
@@ -207,6 +208,13 @@ test('the database-owned retention runner grants a temporary service claim only 
     assert.doesNotMatch(runnerMigration, /GRANT EXECUTE ON FUNCTION public\.run_pastoral_care_retention_job/);
 });
 
+
+test('the Staging retention scheduler is a tracked six-hour database-owned Cron job', () => {
+    assert.match(cronMigration, /cron\\.schedule\\(/);
+    assert.match(cronMigration, /believersmeet-pastoral-care-retention/);
+    assert.match(cronMigration, /'0 \\*\\/6 \\* \\* \\*'/);
+    assert.match(cronMigration, /public\\.run_pastoral_care_retention_job\\(\\)/);
+});
 
 test('PostgreSQL runtime fixture covers two-church isolation, role denials, withdrawal and retention', () => {
     const runtime = read('tests/p2-pastoral-care-foundation.runtime.sql');
