@@ -84,6 +84,7 @@ CREATE TABLE public.event_ticket_orders (
 CREATE TABLE public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     church_id UUID REFERENCES public.churches(id) ON DELETE SET NULL,
+    full_name TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'active',
     is_blocked BOOLEAN NOT NULL DEFAULT FALSE
 );
