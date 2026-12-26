@@ -157,9 +157,20 @@ SELECT
 FROM public.church_financial_roles r
 WHERE r.role_code='finance_administrator' AND r.is_active IS TRUE;
 
+-- This is privileged fixture setup, not an application-user workflow. The
+-- protected profile trigger intentionally permits the trusted service role.
+-- Clear the ordinary user's identity before the one-off fixture block update.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"role":"service_role"}',true);
+
 UPDATE public.profiles
 SET is_blocked=true
 WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
+
+-- Do not leak the fixture's privileged identity into later test operations.
+SELECT pg_catalog.set_config('request.jwt.claim.role','',true);
+SELECT pg_catalog.set_config('request.jwt.claims','',true);
 
 DO $permission_fixture_check$
 DECLARE
