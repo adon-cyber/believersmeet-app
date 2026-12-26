@@ -333,3 +333,19 @@ Code head: `c3661b2d8f647705aa9af5f3f278c85efe0394d5`.
 - The guest-specific request/context/claim denials passed in that V2 PostgreSQL contract.
 - This documentation commit changes the branch head and requires the checks to rerun on the resulting exact head before it is treated as fully validated.
 
+## 15. Legacy V1 settlement-finalizer audit — do not port unchanged
+
+The V1 branch `work/event-ticket-refund-v1-20261224`, migration `20261224180000_event_ticket_refund_workflow_v1.sql`, was inspected against the V2 ledger and the current Capacity V1 / ticket Accounting contracts. Its `public.confirm_event_ticket_refund_settlement(...)` function is useful as a lifecycle reference only; it is **not** a safe V2 finalizer implementation.
+
+Specific incompatibilities:
+
+- V1 updates the order to `payment_status='REFUNDED'` and `ticket_status='REVOKED'`, then changes `public.event_attendees.status` to `revoked`, before creating an Accounting source event whose status is only `requires_review`. It does not create, balance, submit, approve or post a distinct refund journal in the same transaction. That ordering releases admission before Accounting has accepted the refund.
+- V1 records a settlement reference and free-text evidence note. V2 instead requires the independently verified, immutable file-byte evidence and one-use attestation flow. A note is not a substitute for that evidence contract.
+- V1 checks whether a private check-in exists but still revokes an already-used ticket, adding only a fulfillment warning. The checked-in refund policy is still unapproved; V2 must reject or route such cases according to an explicit policy and must preserve every check-in row.
+- V1's settlement function does not call `private.lock_event_capacity(event_id)`. Capacity V1 excludes `REVOKED` orders from occupied seats, while its order trigger can return early for an order that no longer occupies a seat. A V2 finalizer must explicitly coordinate on the Capacity V1 event advisory lock under the integrated lock order, and prove exactly-once seat release under concurrent admission.
+- V1 seeds `events.refunds.*` role permissions. V2 deliberately uses only `accounting.event_ticket_refunds.*` and makes no role assignment. Do not carry the V1 permission seed or broaden the permission namespace.
+- V1's full-refund-only amount contract cannot silently define V2's partial-card behavior. The partial-refund admission rule remains an explicit policy decision.
+
+Therefore, adapt no V1 SQL settlement function directly. Rebuild the finalizer on the V2 private ledger and trusted service/Finance authorization boundary only after refund account/fee/FX mapping, partial-refund admission behavior, checked-in-ticket policy, and maker-checker limits are approved.
+
+The integrated V2 finalizer acceptance must include, at minimum: exact verified settlement-to-request binding; posted balanced refund journal before order/attendee/capacity effects; atomic rollback when any Accounting/admission/capacity step fails; immutable original payment and posted receipt/revenue journals; idempotent duplicate settlement delivery; no double capacity release; concurrent check-in versus refund; completed-payment IPN replay cannot reissue a revoked ticket; and preserved registration/check-in history.
