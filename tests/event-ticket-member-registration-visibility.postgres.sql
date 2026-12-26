@@ -152,8 +152,8 @@ DO $member_b$
 DECLARE v_count integer;
 BEGIN
     SELECT count(*) INTO v_count FROM public.event_registrations;
-    IF v_count <> 1 THEN
-        RAISE EXCEPTION 'Member B should see only their own registration; found %',v_count;
+    IF v_count <> 2 THEN
+        RAISE EXCEPTION 'Member B should see their two own registrations and no other member registrations; found %',v_count;
     END IF;
     IF EXISTS (
         SELECT 1 FROM public.event_registrations
