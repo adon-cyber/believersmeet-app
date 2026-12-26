@@ -1338,12 +1338,12 @@ SELECT public.event_ticket_refund_decide(
 );
 RESET ROLE;
 
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000004',
-    '80000000-0000-4000-8000-000000000004'
+    '80000000-0000-4000-8000-000000000004',
+    '10000000-0000-4000-8000-000000000009'
 )->>'attempt_id') AS rejected_attempt_id \gset
 RESET ROLE;
 
@@ -1379,14 +1379,14 @@ SELECT public.event_ticket_refund_decide(
 );
 RESET ROLE;
 
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT public.test_expect_sqlstate(
     'provider cannot submit twice for one original payment after rejection',
     $sql$SELECT public.event_ticket_refund_claim_provider_submission(
         '60000000-0000-4000-8000-000000000005',
-        '80000000-0000-4000-8000-000000000005'
+        '80000000-0000-4000-8000-000000000005',
+        '10000000-0000-4000-8000-000000000009'
     )$sql$,
     '55000'
 );
@@ -1418,12 +1418,12 @@ SELECT public.event_ticket_refund_decide(
 );
 RESET ROLE;
 
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT (public.event_ticket_refund_claim_provider_submission(
     '60000000-0000-4000-8000-000000000002',
-    '80000000-0000-4000-8000-000000000002'
+    '80000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000009'
 )->>'attempt_id') AS unknown_attempt_id \gset
 RESET ROLE;
 
@@ -1441,13 +1441,13 @@ SELECT public.test_assert(
       WHERE id = '60000000-0000-4000-8000-000000000002'),
     'ambiguous provider outcome enters manual review'
 );
-SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000009',TRUE);
-SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',TRUE);
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',TRUE);
 SELECT public.test_assert(
     (public.event_ticket_refund_claim_provider_submission(
         '60000000-0000-4000-8000-000000000002',
-        '80000000-0000-4000-8000-000000000002'
+        '80000000-0000-4000-8000-000000000002',
+        '10000000-0000-4000-8000-000000000009'
     )->>'submit_provider_again')::BOOLEAN IS FALSE,
     'ambiguous provider retry never triggers a second submission'
 );
@@ -1509,9 +1509,9 @@ BEGIN
        OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_get_submission_context(uuid)','EXECUTE')
-       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
-       OR pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('anon','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
+       OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_claim_provider_submission(uuid,uuid,uuid)','EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role','public.event_ticket_refund_record_provider_outcome(uuid,text,text,text,text)','EXECUTE') THEN
         RAISE EXCEPTION 'Refund RPC grants do not match the authorization contract.';
