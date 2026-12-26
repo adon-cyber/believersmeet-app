@@ -23,15 +23,16 @@ function functionBody(sql, functionName) {
     return match[1];
 }
 
-test('P2 design extends existing modules instead of creating overlapping prayer or counselling records', () => {
+test('P2 design extends existing modules and the Staging rollout keeps intake disabled', () => {
     assert.ok(p2Design.includes('Do not turn a prayer request into a welfare, counselling, medical or safeguarding case.'));
     assert.ok(p2Design.includes('Do not copy counselling narratives into a new general-purpose care table.'));
     assert.ok(p2Design.includes('separate restricted case store rather than extending `church_request_assignments`'));
-    assert.ok(p2Design.includes('The migration and UI are **candidate source changes only**.'));
-    assert.ok(p2Design.includes('linked from the shared workspace sidebar only after role-specific RPC authorization succeeds'));
-    assert.ok(p2Design.includes('member/Pastor and Church Admin pages use the secured RPCs'));
-    assert.ok(p2Design.includes('No Staging or Production schema has been changed'));
-    assert.ok(p2Design.includes('No scheduled retention job is configured in this slice'));
+    assert.ok(p2Design.includes('The P2.1 database and scheduler have been applied to **BelieversMeet-Staging only**.'));
+    assert.ok(p2Design.includes('member navigation remains available when intake is enabled and the heartbeat is healthy'));
+    assert.ok(p2Design.includes('member/Pastor and Church Admin pages continue to use only the dedicated RPCs'));
+    assert.ok(p2Design.includes('There are currently **zero enabled church intake policies**'));
+    assert.ok(p2Design.includes('Production has not been changed.'));
+    assert.ok(p2Design.includes('believersmeet-pastoral-care-retention'));
 });
 
 test('assigned leadership authorization is same-church, active, unblocked and exact-request scoped', () => {
