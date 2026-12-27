@@ -732,13 +732,17 @@
         .bm-events-page .bm-ticket-footer strong { color: #334155; font-size: .76rem; font-weight: 850; }
         .bm-events-page .bm-ticket-footer span { color: #64748b; font-size: .65rem; }
         .bm-events-page .bm-ticket-footer .bm-ticket-footer-brand { color: #1e40af; flex: 0 0 auto; font-size: .62rem; font-weight: 950; letter-spacing: .12em; }
-        .bm-events-page .bm-ticket-print-actions { display: flex; justify-content: flex-end; padding: .8rem 1.5rem 1.1rem; }
+        .bm-events-page .bm-ticket-print-actions { display: flex; justify-content: flex-end; gap: .6rem; padding: .8rem 1.5rem 1.1rem; }
         .bm-events-page .bm-ticket-print-actions button {
             display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 42px;
             padding: .65rem 1rem; color: #ffffff; background: #1d4ed8; border: 1px solid #1d4ed8;
             border-radius: .7rem; font-size: .78rem; font-weight: 800;
         }
         .bm-events-page .bm-ticket-print-actions button:hover { background: #1e40af; }
+        .bm-events-page .bm-ticket-print-actions button.bm-ticket-copy-action {
+            color: #1e40af; background: #ffffff; border-color: #bfdbfe;
+        }
+        .bm-events-page .bm-ticket-print-actions button.bm-ticket-copy-action:hover { background: #eff6ff; }
         @media (max-width: 640px) {
             .bm-events-page .bm-ticket-header { align-items: flex-start; flex-direction: column; padding: 1rem; }
             .bm-events-page .bm-ticket-header-status { justify-items: start; text-align: left; }
@@ -748,7 +752,7 @@
             .bm-events-page .bm-ticket-detail-grid { grid-template-columns: minmax(0,1fr); }
             .bm-events-page .bm-ticket-detail-wide { grid-column: auto; }
             .bm-events-page .bm-ticket-footer { align-items: flex-start; flex-direction: column; padding: .9rem 1rem; }
-            .bm-events-page .bm-ticket-print-actions { padding: .8rem 1rem 1rem; }
+            .bm-events-page .bm-ticket-print-actions { flex-direction: column; padding: .8rem 1rem 1rem; }
             .bm-events-page .bm-ticket-print-actions button { width: 100%; }
         }
 
@@ -3775,7 +3779,7 @@ async function handleCreateEvent(e) {
                         '</aside>' +
                     '</div>' +
                     '<footer class="bm-ticket-footer"><div><strong>Please present this pass at check-in.</strong><span>Issued after payment verification by ' + escapeHtml(churchName) + '.</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
-                    '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventPaidTicket(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Ticket</button></div>' +
+                    '<div class="bm-ticket-print-actions no-print"><button type="button" class="bm-ticket-copy-action" onclick="copyEventTicketReference(\'' + escapeHtml(ticketReference) + '\')"><i class="fas fa-copy" aria-hidden="true"></i> Copy admission reference</button><button type="button" onclick="printEventPaidTicket(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Ticket</button></div>' +
                 '</article>';
             } else if (isIssued) {
                 credential = '<div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your payment is verified, but the admission pass is still being prepared. No further payment is needed. Please contact the receiving church Finance team.</div>';
