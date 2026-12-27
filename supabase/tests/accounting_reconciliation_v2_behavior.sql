@@ -1617,4 +1617,577 @@ BEGIN
 END;
 $fx_valuation_full_lifecycle_postcondition$;
 
+
+-- Complete event-ticket deferred-revenue and delivery-recognition lifecycle.
+-- The test creates a valid paid-event/order/verified-payment identity, captures
+-- the payment through the service-role processor, and posts both journals
+-- through the ordinary independent Finance approval/posting RPCs.
+CREATE TEMP TABLE bm_event_ticket_accounting_state (
+    event_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    current_period_id uuid,
+    receipt_event_id uuid,
+    receipt_journal_id uuid,
+    revenue_event_id uuid,
+    revenue_journal_id uuid,
+    delivery_confirmation_id uuid
+) ON COMMIT DROP;
+GRANT SELECT, INSERT, UPDATE ON pg_temp.bm_event_ticket_accounting_state TO authenticated, service_role;
+
+DO $event_ticket_fixture_preflight$
+DECLARE
+    v_timezone text;
+    v_local_date date;
+    v_period_count integer;
+    v_period_id uuid;
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.events WHERE id='30000000-0000-4000-8000-000000000801'::uuid)
+       OR EXISTS (SELECT 1 FROM public.event_ticket_orders WHERE id='30000000-0000-4000-8000-000000000802'::uuid)
+       OR EXISTS (SELECT 1 FROM public.transactions WHERE id='30000000-0000-4000-8000-000000000803'::uuid)
+       OR EXISTS (SELECT 1 FROM public.accounting_accounts WHERE id BETWEEN
+            '30000000-0000-4000-8000-000000000416'::uuid AND
+            '30000000-0000-4000-8000-000000000418'::uuid)
+       OR EXISTS (SELECT 1 FROM public.accounting_event_ticket_mappings
+                  WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid) THEN
+        RAISE EXCEPTION 'Event-ticket accounting fixture identifiers or mapping already exist; refusing to overwrite data';
+    END IF;
+
+    SELECT timezone_name INTO v_timezone
+      FROM public.accounting_settings
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND setup_completed_at IS NOT NULL;
+
+    IF NOT FOUND OR v_timezone IS NULL THEN
+        RAISE EXCEPTION 'Event-ticket acceptance requires completed church Accounting settings and timezone';
+    END IF;
+
+    v_local_date:=pg_catalog.timezone(v_timezone,pg_catalog.clock_timestamp())::date;
+
+    SELECT pg_catalog.count(*)::integer,pg_catalog.min(id)
+      INTO v_period_count,v_period_id
+      FROM public.accounting_periods
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND status='open'
+       AND start_date<=v_local_date
+       AND end_date>=v_local_date;
+
+    IF v_period_count>1 THEN
+        RAISE EXCEPTION 'Event-ticket delivery date is covered by more than one open Accounting period';
+    ELSIF v_period_count=0 THEN
+        IF EXISTS (SELECT 1 FROM public.accounting_periods
+                    WHERE id='30000000-0000-4000-8000-000000000504'::uuid) THEN
+            RAISE EXCEPTION 'Disposable event-ticket delivery period identifier already exists';
+        END IF;
+
+        INSERT INTO public.accounting_periods (
+            id,church_id,period_code,period_name,period_type,start_date,end_date,status
+        ) VALUES (
+            '30000000-0000-4000-8000-000000000504'::uuid,
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            'EVT-DELIVERY-'||pg_catalog.to_char(v_local_date,'YYYYMMDD'),
+            'Disposable Event Ticket Delivery Recognition Period',
+            'monthly',
+            pg_catalog.date_trunc('month',v_local_date::timestamp)::date,
+            (pg_catalog.date_trunc('month',v_local_date::timestamp)+INTERVAL '1 month'-INTERVAL '1 day')::date,
+            'open'
+        );
+        v_period_id:='30000000-0000-4000-8000-000000000504'::uuid;
+    END IF;
+
+    INSERT INTO pg_temp.bm_event_ticket_accounting_state (
+        event_id,order_id,transaction_id,current_period_id
+    ) VALUES (
+        '30000000-0000-4000-8000-000000000801'::uuid,
+        '30000000-0000-4000-8000-000000000802'::uuid,
+        '30000000-0000-4000-8000-000000000803'::uuid,
+        v_period_id
+    );
+END;
+$event_ticket_fixture_preflight$;
+
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES
+    ('30000000-0000-4000-8000-000000000416','30000000-0000-4000-8000-000000000201',
+     'ETKT-CLR','Disposable Event Ticket Clearing','asset','debit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000417','30000000-0000-4000-8000-000000000201',
+     'ETKT-DEF','Disposable Deferred Ticket Revenue','liability','credit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000418','30000000-0000-4000-8000-000000000201',
+     'ETKT-INC','Disposable Recognized Ticket Income','income','credit',
+     'UGX',FALSE,NULL,TRUE,TRUE);
+
+-- Configure the immutable clearing/deferred/income snapshot through the actual
+-- Accounting RPC. The 10,000 UGX ticket exceeds the fixture's 1,000 UGX
+-- approval threshold, so both accounting journals require independent review.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $event_ticket_mapping_setup$
+DECLARE
+    v_result jsonb;
+BEGIN
+    v_result:=public.accounting_set_event_ticket_mapping(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000416'::uuid,
+        '30000000-0000-4000-8000-000000000417'::uuid,
+        '30000000-0000-4000-8000-000000000418'::uuid,
+        '30000000-0000-4000-8000-000000000301'::uuid,
+        NULL
+    );
+
+    IF v_result->>'action' IS DISTINCT FROM 'created'
+       OR (v_result->>'mapping_version')::integer IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'Event-ticket deferred-revenue mapping was not created as version 1: %',v_result;
+    END IF;
+END;
+$event_ticket_mapping_setup$;
+RESET ROLE;
+
+-- The test event is dated with the payment so the receipt journal lands in the
+-- already-open 2025 test period. Delivery confirmation happens on the current
+-- local date and uses the dedicated current open period created above if needed.
+INSERT INTO public.events (
+    id,title,description,event_date,location,church_id,created_by,
+    category,host_church_id,coupon_color,user_id,pricing_type,ticket_price,currency_code,capacity
+) VALUES (
+    '30000000-0000-4000-8000-000000000801'::uuid,
+    'Disposable Event Ticket Accounting Acceptance',
+    'Rollback-only paid event used to verify deferred-revenue and recognition journals.',
+    TIMESTAMPTZ '2025-12-31 15:00:00+00',
+    'Disposable CI venue',
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    'Conference',
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '#2563eb',
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    'paid',
+    10000,
+    'UGX',
+    NULL
+);
+
+INSERT INTO public.transactions (
+    id,user_id,merchant_reference,amount,currency,payment_type,payment_method,status,
+    payer_name,payer_email,description,church_id,pesapal_completed_at
+) VALUES (
+    '30000000-0000-4000-8000-000000000803'::uuid,
+    '30000000-0000-4000-8000-000000000102'::uuid,
+    'BM-TICKET-30000000-0000-4000-8000-000000000803',
+    10000,'UGX','event_ticket','pesapal','COMPLETED',
+    'Disposable Event Ticket Buyer','event-ticket-buyer@example.invalid',
+    'Rollback-only verified Pesapal event ticket payment',
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    TIMESTAMPTZ '2025-12-31 10:00:00+00'
+);
+
+INSERT INTO public.event_ticket_orders (
+    id,church_id,event_id,buyer_user_id,merchant_reference,transaction_id,
+    amount,currency_code,currency_minor_unit_exponent,payment_status,ticket_status,
+    payment_completed_at,ticket_issued_at
+) VALUES (
+    '30000000-0000-4000-8000-000000000802'::uuid,
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000801'::uuid,
+    '30000000-0000-4000-8000-000000000102'::uuid,
+    'BM-TICKET-30000000-0000-4000-8000-000000000803',
+    '30000000-0000-4000-8000-000000000803'::uuid,
+    10000,'UGX',0,'COMPLETED','ISSUED',
+    TIMESTAMPTZ '2025-12-31 10:00:00+00',
+    pg_catalog.clock_timestamp()
+);
+
+-- Only the trusted service-role processor can capture Pesapal ticket payment
+-- accounting. A second invocation must reuse the same source/snapshot/journal.
+SET LOCAL ROLE service_role;
+SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"role":"service_role"}',true);
+DO $event_ticket_payment_capture$
+DECLARE
+    v_transaction uuid;
+    v_result jsonb;
+    v_replay jsonb;
+    v_event uuid;
+    v_journal uuid;
+BEGIN
+    SELECT transaction_id INTO v_transaction
+      FROM pg_temp.bm_event_ticket_accounting_state;
+
+    v_result:=public.accounting_process_event_ticket_transaction(v_transaction);
+    IF v_result->>'status' IS DISTINCT FROM 'journal_created'
+       OR v_result->>'accounting_treatment' IS DISTINCT FROM 'deferred_ticket_revenue' THEN
+        RAISE EXCEPTION 'Verified event-ticket payment did not create its deferred-revenue journal: %',v_result;
+    END IF;
+
+    v_event:=(v_result->>'event_id')::uuid;
+    v_journal:=(v_result->>'journal_id')::uuid;
+
+    IF v_event IS NULL OR v_journal IS NULL THEN
+        RAISE EXCEPTION 'Deferred event-ticket capture did not return both source event and receipt journal identifiers';
+    END IF;
+
+    UPDATE pg_temp.bm_event_ticket_accounting_state
+       SET receipt_event_id=v_event,receipt_journal_id=v_journal;
+
+    v_replay:=public.accounting_process_event_ticket_transaction(v_transaction);
+    IF v_replay->>'idempotent_replay' IS DISTINCT FROM 'true'
+       OR v_replay->>'event_id' IS DISTINCT FROM v_event::text
+       OR v_replay->>'journal_id' IS DISTINCT FROM v_journal::text THEN
+        RAISE EXCEPTION 'Repeated event-ticket payment capture did not reuse its immutable source event and receipt journal: %',v_replay;
+    END IF;
+END;
+$event_ticket_payment_capture$;
+RESET ROLE;
+
+-- A normal member and a Finance-only user cannot confirm an event they do not
+-- manage. The platform Super Admin fixture is used for the authorized event
+-- management lane so this test does not alter any real church profile role.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+DO $event_ticket_delivery_scope_denial$
+DECLARE
+    v_denied boolean:=FALSE;
+BEGIN
+    BEGIN
+        PERFORM public.accounting_confirm_event_ticket_delivery(
+            '30000000-0000-4000-8000-000000000801'::uuid,
+            'Unauthorized attempt to confirm paid ticket delivery'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied:=TRUE;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Ordinary event-ticket buyer unexpectedly confirmed delivery for the event';
+    END IF;
+END;
+$event_ticket_delivery_scope_denial$;
+RESET ROLE;
+
+-- Confirming delivery before the deferred receipt journal is posted records
+-- the immutable delivery decision but must not release ticket revenue early.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $event_ticket_delivery_waits_for_receipt$
+DECLARE
+    v_event uuid;
+    v_result jsonb;
+    v_confirmation uuid;
+    v_waiting integer;
+BEGIN
+    SELECT event_id INTO v_event FROM pg_temp.bm_event_ticket_accounting_state;
+    v_result:=public.accounting_confirm_event_ticket_delivery(
+        v_event,'Disposable event ticket delivery confirmed after all tickets were issued'
+    );
+
+    v_confirmation:=(v_result->>'confirmation_id')::uuid;
+    v_waiting:=COALESCE((v_result->>'waiting_for_receipt_posting_or_capture')::integer,0);
+
+    IF v_result->>'idempotent_confirmation' IS DISTINCT FROM 'false'
+       OR COALESCE((v_result->>'recognition_journals_created')::integer,0)<>0
+       OR v_waiting<>1
+       OR COALESCE((v_result->>'requires_review')::integer,0)<>0 THEN
+        RAISE EXCEPTION 'Delivery confirmation did not wait safely for the receipt journal to post: %',v_result;
+    END IF;
+
+    UPDATE pg_temp.bm_event_ticket_accounting_state
+       SET delivery_confirmation_id=v_confirmation;
+END;
+$event_ticket_delivery_waits_for_receipt$;
+RESET ROLE;
+
+DO $event_ticket_no_early_revenue$
+DECLARE
+    v_event uuid;
+    v_count integer;
+    v_status text;
+BEGIN
+    SELECT event_id INTO v_event FROM pg_temp.bm_event_ticket_accounting_state;
+
+    SELECT pg_catalog.count(*)::integer INTO v_count
+      FROM public.accounting_source_events
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND source_transaction_id='30000000-0000-4000-8000-000000000803'::uuid
+       AND event_type='ticket_revenue_recognized';
+
+    SELECT status INTO v_status
+      FROM public.accounting_journals
+     WHERE source_event_id IN (
+         SELECT id FROM public.accounting_source_events
+          WHERE source_transaction_id='30000000-0000-4000-8000-000000000803'::uuid
+            AND event_type='ticket_revenue_recognized'
+     );
+
+    IF v_count<>0 OR v_status IS NOT NULL THEN
+        RAISE EXCEPTION 'Ticket revenue was recognized before the deferred receipt journal posted';
+    END IF;
+END;
+$event_ticket_no_early_revenue$;
+
+-- Independent Financial Approver approves the receipt; Finance Administrator
+-- posts it. The receipt-posted trigger should then create the recognition journal
+-- because the event delivery confirmation is already recorded.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $event_ticket_receipt_independent_approval$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT receipt_journal_id INTO v_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+    PERFORM public.accounting_approve_journal(v_journal);
+END;
+$event_ticket_receipt_independent_approval$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $event_ticket_receipt_posting$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT receipt_journal_id INTO v_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+    PERFORM public.accounting_post_journal(v_journal);
+END;
+$event_ticket_receipt_posting$;
+RESET ROLE;
+
+DO $event_ticket_recognition_created$
+DECLARE
+    v_transaction uuid;
+    v_receipt_event uuid;
+    v_receipt_journal uuid;
+    v_revenue_event uuid;
+    v_revenue_journal uuid;
+    v_receipt_status text;
+    v_revenue_status text;
+    v_approval_required boolean;
+BEGIN
+    SELECT transaction_id,receipt_event_id,receipt_journal_id
+      INTO v_transaction,v_receipt_event,v_receipt_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+
+    SELECT status INTO v_receipt_status
+      FROM public.accounting_source_events WHERE id=v_receipt_event;
+
+    SELECT status INTO v_revenue_status
+      FROM public.accounting_source_events
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND source_transaction_id=v_transaction
+       AND event_type='ticket_revenue_recognized';
+
+    SELECT j.id,j.approval_required INTO v_revenue_journal,v_approval_required
+      FROM public.accounting_journals j
+     WHERE j.church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND j.source_type='event_ticket_revenue'
+       AND j.source_event_id=v_revenue_event;
+
+    IF v_receipt_status IS DISTINCT FROM 'journal_posted'
+       OR v_revenue_status IS DISTINCT FROM 'journal_created'
+       OR v_revenue_journal IS NULL
+       OR v_approval_required IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Posting the deferred receipt did not create a separately submitted, approval-required ticket-revenue journal';
+    END IF;
+
+    UPDATE pg_temp.bm_event_ticket_accounting_state
+       SET revenue_event_id=(
+           SELECT id FROM public.accounting_source_events
+            WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+              AND source_transaction_id=v_transaction
+              AND event_type='ticket_revenue_recognized'
+       ),
+           revenue_journal_id=v_revenue_journal;
+END;
+$event_ticket_recognition_created$;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $event_ticket_revenue_independent_approval$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT revenue_journal_id INTO v_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+    PERFORM public.accounting_approve_journal(v_journal);
+END;
+$event_ticket_revenue_independent_approval$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $event_ticket_revenue_posting$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT revenue_journal_id INTO v_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+    PERFORM public.accounting_post_journal(v_journal);
+END;
+$event_ticket_revenue_posting$;
+RESET ROLE;
+
+-- Repeating the delivery confirmation is idempotent: the original decision
+-- remains authoritative and no duplicate ticket-revenue source event/journal is
+-- created after the first recognition journal has posted.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
+DO $event_ticket_delivery_idempotency$
+DECLARE
+    v_event uuid;
+    v_result jsonb;
+BEGIN
+    SELECT event_id INTO v_event FROM pg_temp.bm_event_ticket_accounting_state;
+    v_result:=public.accounting_confirm_event_ticket_delivery(
+        v_event,'Repeated delivery confirmation must retain the first decision'
+    );
+
+    IF v_result->>'idempotent_confirmation' IS DISTINCT FROM 'true'
+       OR COALESCE((v_result->>'recognition_journals_created')::integer,0)<>0 THEN
+        RAISE EXCEPTION 'Repeated delivery confirmation was not idempotent: %',v_result;
+    END IF;
+END;
+$event_ticket_delivery_idempotency$;
+RESET ROLE;
+
+DO $event_ticket_accounting_final_postconditions$
+DECLARE
+    v_transaction uuid;
+    v_order uuid;
+    v_event uuid;
+    v_receipt_event uuid;
+    v_receipt_journal uuid;
+    v_revenue_event uuid;
+    v_revenue_journal uuid;
+    v_order_payment_status text;
+    v_order_ticket_status text;
+    v_receipt_source_status text;
+    v_revenue_source_status text;
+    v_receipt_journal_status text;
+    v_revenue_journal_status text;
+    v_snapshot_count integer;
+    v_confirmation_count integer;
+    v_receipt_event_count integer;
+    v_revenue_event_count integer;
+    v_ticket_journal_count integer;
+    v_clearing_debit numeric(20,4);
+    v_deferred_receipt_credit numeric(20,4);
+    v_deferred_revenue_debit numeric(20,4);
+    v_ticket_income_credit numeric(20,4);
+    v_confirmation_actor uuid;
+    v_mapping_version integer;
+BEGIN
+    SELECT transaction_id,order_id,event_id,receipt_event_id,receipt_journal_id,
+           revenue_event_id,revenue_journal_id
+      INTO v_transaction,v_order,v_event,v_receipt_event,v_receipt_journal,
+           v_revenue_event,v_revenue_journal
+      FROM pg_temp.bm_event_ticket_accounting_state;
+
+    SELECT payment_status,ticket_status INTO v_order_payment_status,v_order_ticket_status
+      FROM public.event_ticket_orders WHERE id=v_order;
+
+    SELECT status INTO v_receipt_source_status FROM public.accounting_source_events WHERE id=v_receipt_event;
+    SELECT status INTO v_revenue_source_status FROM public.accounting_source_events WHERE id=v_revenue_event;
+    SELECT status INTO v_receipt_journal_status FROM public.accounting_journals WHERE id=v_receipt_journal;
+    SELECT status INTO v_revenue_journal_status FROM public.accounting_journals WHERE id=v_revenue_journal;
+
+    SELECT pg_catalog.count(*)::integer INTO v_snapshot_count
+      FROM public.accounting_event_ticket_accounting_snapshots
+     WHERE transaction_id=v_transaction
+       AND church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND order_id=v_order
+       AND source_amount=10000 AND source_currency='UGX'
+       AND functional_currency='UGX' AND exchange_rate=1
+       AND functional_amount=10000
+       AND mapping_version=1;
+
+    SELECT pg_catalog.count(*)::integer INTO v_confirmation_count
+      FROM public.event_ticket_delivery_confirmations
+     WHERE event_id=v_event
+       AND church_id='30000000-0000-4000-8000-000000000201'::uuid;
+
+    SELECT confirmed_by INTO v_confirmation_actor
+      FROM public.event_ticket_delivery_confirmations
+     WHERE event_id=v_event;
+
+    SELECT pg_catalog.count(*)::integer INTO v_receipt_event_count
+      FROM public.accounting_source_events
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND source_transaction_id=v_transaction
+       AND event_type='ticket_payment_completed';
+
+    SELECT pg_catalog.count(*)::integer INTO v_revenue_event_count
+      FROM public.accounting_source_events
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND source_transaction_id=v_transaction
+       AND event_type='ticket_revenue_recognized';
+
+    SELECT pg_catalog.count(*)::integer INTO v_ticket_journal_count
+      FROM public.accounting_journals
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND source_event_id IN (v_receipt_event,v_revenue_event)
+       AND source_type IN ('event_ticket_payment','event_ticket_revenue');
+
+    SELECT COALESCE(pg_catalog.sum(debit_amount),0)::numeric(20,4) INTO v_clearing_debit
+      FROM public.accounting_journal_lines
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND journal_id=v_receipt_journal
+       AND account_id='30000000-0000-4000-8000-000000000416'::uuid;
+
+    SELECT COALESCE(pg_catalog.sum(credit_amount),0)::numeric(20,4) INTO v_deferred_receipt_credit
+      FROM public.accounting_journal_lines
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND journal_id=v_receipt_journal
+       AND account_id='30000000-0000-4000-8000-000000000417'::uuid;
+
+    SELECT COALESCE(pg_catalog.sum(debit_amount),0)::numeric(20,4) INTO v_deferred_revenue_debit
+      FROM public.accounting_journal_lines
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND journal_id=v_revenue_journal
+       AND account_id='30000000-0000-4000-8000-000000000417'::uuid;
+
+    SELECT COALESCE(pg_catalog.sum(credit_amount),0)::numeric(20,4) INTO v_ticket_income_credit
+      FROM public.accounting_journal_lines
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND journal_id=v_revenue_journal
+       AND account_id='30000000-0000-4000-8000-000000000418'::uuid;
+
+    SELECT mapping_version INTO v_mapping_version
+      FROM public.accounting_event_ticket_accounting_snapshots
+     WHERE transaction_id=v_transaction;
+
+    IF v_order_payment_status IS DISTINCT FROM 'COMPLETED'
+       OR v_order_ticket_status IS DISTINCT FROM 'ISSUED'
+       OR v_receipt_source_status IS DISTINCT FROM 'journal_posted'
+       OR v_revenue_source_status IS DISTINCT FROM 'journal_posted'
+       OR v_receipt_journal_status IS DISTINCT FROM 'posted'
+       OR v_revenue_journal_status IS DISTINCT FROM 'posted'
+       OR v_snapshot_count<>1
+       OR v_mapping_version<>1
+       OR v_confirmation_count<>1
+       OR v_confirmation_actor IS DISTINCT FROM '30000000-0000-4000-8000-000000000106'::uuid
+       OR v_receipt_event_count<>1
+       OR v_revenue_event_count<>1
+       OR v_ticket_journal_count<>2
+       OR v_clearing_debit IS DISTINCT FROM 10000::numeric
+       OR v_deferred_receipt_credit IS DISTINCT FROM 10000::numeric
+       OR v_deferred_revenue_debit IS DISTINCT FROM 10000::numeric
+       OR v_ticket_income_credit IS DISTINCT FROM 10000::numeric THEN
+        RAISE EXCEPTION 'Event-ticket deferred receipt, delivery recognition, ledger posting, snapshot or idempotency postconditions failed';
+    END IF;
+END;
+$event_ticket_accounting_final_postconditions$;
+
 ROLLBACK;
