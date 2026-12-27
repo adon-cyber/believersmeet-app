@@ -39,6 +39,41 @@ test('guest admission references are returned only for completed, issued and non
         "o.ticket_status = 'ISSUED'",
         'o.ticket_issued_at IS NOT NULL',
         'o.ticket_revoked_at IS NULL',
+        "t.status = 'COMPLETED'",
+        "t.payment_type = 'event_ticket'",
+        "t.user_id IS NULL",
+        "mp.status = 'approved'",
+        "o.church_id IS NOT DISTINCT FROM e.church_id",
+        "e.host_church_id IS NULL OR e.host_church_id IS NOT DISTINCT FROM o.church_id",
+        "o.merchant_reference ~* '^BM-TICKET-[0-9a-f-]{36}
+    ]) {
+        assert.ok(referenceCase.includes(condition), 'ticket reference gate should include ' + condition);
+    }
+});
+
+test('event manager lookup consumes the guarded guest-pass RPC and prints the selected guest ticket only', () => {
+    const start = events.indexOf('async function handleEventCheckinLookup(e)');
+    const end = events.indexOf('async function handleEventCheckin(e)', start);
+    assert.ok(start >= 0 && end > start);
+    const lookup = events.slice(start, end);
+    assert.ok(lookup.includes("rpc('search_event_guest_ticket_passes'"));
+    assert.ok(lookup.includes('renderGuestEventTicketLookupCard'));
+    assert.ok(events.includes('id="guestTicketCard-\' + index'));
+    assert.ok(events.includes('function printEventGuestTicket(index)'));
+    assert.ok(events.includes('data-bm-ticket-qr='));
+    assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
+});
+
+test('unissued, pending and revoked guest orders never receive a visible QR or print action', () => {
+    const start = events.indexOf('function renderGuestEventTicketLookupCard(');
+    const end = events.indexOf('async function handleEventCheckinLookup(', start);
+    const renderer = events.slice(start, end);
+    assert.ok(renderer.includes('if (!hasReadyPass)'));
+    assert.ok(renderer.includes('Ticket revoked or payment reversed'));
+    assert.ok(renderer.includes('No QR code or admission reference has been issued'));
+    assert.ok(renderer.indexOf('if (!hasReadyPass)') < renderer.indexOf('data-bm-ticket-qr='));
+});
+",
         'ELSE NULL'
     ]) {
         assert.ok(referenceCase.includes(condition), 'ticket reference gate should include ' + condition);
