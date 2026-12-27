@@ -10,6 +10,7 @@ on:
     branches:
       - 'work/event-ticket-confirmation-integration-acceptance-*'
       - 'work/events-listing-workspace-*'
+      - 'work/events-ticket-qr-print-polish-*'
 
 permissions:
   contents: read
