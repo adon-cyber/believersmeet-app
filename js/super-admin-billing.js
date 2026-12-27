@@ -1119,7 +1119,7 @@
                 closeTrialExtensionDialog();
 
                 notifyTrialExtension(
-                    `${churchName} trial successfully extended to ${formatDate(result.new_trial_ends_at)}.`,
+                    `The free trial for ${churchName} has been extended until ${formatDate(result.new_trial_ends_at)}.`,
                     "success"
                 );
 
