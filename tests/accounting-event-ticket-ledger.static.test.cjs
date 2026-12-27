@@ -22,7 +22,11 @@ const runtime = fs.readFileSync(
 );
 
 function functionBody(source, name) {
-    const start = source.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
+    const escapedName = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    const start = source.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
+    assert.notEqual(start, -1, 'Missing SQL function ' + name);');
+    const declaration = new RegExp('CREATE(?: OR REPLACE)? FUNCTION public\\\\.' + escapedName + '\\\\s*\\\\(', 'i');
+    const match = declaration.exec(source);
+    const start = match ? match.index : -1;
     assert.notEqual(start, -1, 'Missing SQL function ' + name);
     const bodyStart = source.indexOf('$function$', start);
     const bodyEnd = source.indexOf('$function$', bodyStart + '$function$'.length);
