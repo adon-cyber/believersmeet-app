@@ -731,7 +731,7 @@
             '<li class="border-l-2 border-slate-200 pl-3 pb-3"><div class="text-sm font-semibold text-slate-800">' +
             escapeHtml(decision.action.charAt(0).toUpperCase() + decision.action.slice(1)) +
             '</div><div class="mt-1 text-xs text-slate-500">' + dateTimeLabel(decision.created_at) +
-            ' · ' + escapeHtml(decision.actor_user_id) + '</div>' +
+            ' · Finance team member</div>' +
             (decision.reason ? '<p class="mt-1 text-sm text-slate-700">' + escapeHtml(decision.reason) + '</p>' : '') +
             '</li>'
         ).join('');
