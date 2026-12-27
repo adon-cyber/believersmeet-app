@@ -446,6 +446,7 @@
         event.preventDefault();
         if (!hasPermission('accounting.bills.manage')) return;
         clearMessage();
+        const wasEditing = Boolean(state.editingSupplierId);
         const fields = {
             p_supplier_name: $('supplier-name').value.trim(),
             p_legal_name: $('supplier-legal-name').value.trim() || null,
@@ -475,7 +476,7 @@
             await loadSuppliers();
             renderSuppliers();
             renderSupplierOptions($('supplier-bill-supplier').value);
-            showMessage(state.editingSupplierId
+            showMessage(wasEditing
                 ? 'Supplier details saved.'
                 : 'Supplier saved. You can now record invoices for this supplier.', 'success');
         } catch (error) {
@@ -549,6 +550,7 @@
             return;
         }
 
+        const wasEditing = Boolean(state.editingBillId);
         const args = {
             p_supplier_id: $('supplier-bill-supplier').value,
             p_supplier_invoice_number: $('supplier-invoice-number').value.trim(),
@@ -576,7 +578,7 @@
             closeBillForm();
             await loadBills();
             renderBills();
-            showMessage(state.editingBillId
+            showMessage(wasEditing
                 ? 'Supplier bill saved as a draft. Submit it again for independent review.'
                 : 'Supplier bill saved as a draft. Submit it when the invoice details and allocations are ready.', 'success');
         } catch (error) {
