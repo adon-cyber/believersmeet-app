@@ -148,7 +148,7 @@ test('Supplier bill audit extension preserves all prior Accounting and Expense a
 });
 
 test('V1 approval does not create payment, settlement, reimbursement or journal capability', () => {
-  assert.match(migration, /Approval never makes it paid or post a journal/);
+  assert.match(migration, /An approved bill is not paid and does not create a ledger journal or settlement/);
   assert.doesNotMatch(migration, /INSERT\s+INTO\s+public\.accounting_journals/i);
   assert.doesNotMatch(migration, /INSERT\s+INTO\s+public\.(?:transactions|accounting_supplier_bill_payments|accounting_payments)/i);
   assert.doesNotMatch(migration, /CREATE TABLE public\.accounting_supplier_bill_payments/i);
