@@ -699,4 +699,288 @@ BEGIN
 END;
 $reconciliation_completion_postcondition$;
 
+
+-- A separate zero-activity fiscal year exercises the complete period-close
+-- sequence without inventing balances or requiring a closing journal.
+CREATE TEMP TABLE bm_fiscal_year_test_state (
+    close_run_id uuid NOT NULL,
+    final_period_id uuid NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT, INSERT ON pg_temp.bm_fiscal_year_test_state TO authenticated;
+
+DO $fiscal_year_fixture_safety$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.accounting_periods
+         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND period_code LIKE 'RCNV2-FY24-%'
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_fiscal_year_close_runs
+         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND fiscal_year_start=DATE '2024-01-01'
+    ) THEN
+        RAISE EXCEPTION 'Fiscal-year close fixture identifiers already exist; refusing to overwrite data';
+    END IF;
+END;
+$fiscal_year_fixture_safety$;
+
+-- The independent finalizer receives the Finance Administrator role, while
+-- the existing preparer remains the user who owns the reconciliation fixture.
+INSERT INTO public.church_financial_user_roles (
+    church_id,user_id,role_id,granted_by,grant_reason
+)
+SELECT
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    '30000000-0000-4000-8000-000000000104'::uuid,
+    r.id,
+    '30000000-0000-4000-8000-000000000101'::uuid,
+    'Disposable independent fiscal-year finalizer fixture'
+FROM public.church_financial_roles r
+WHERE r.role_code='finance_administrator'
+  AND r.is_active IS TRUE
+  AND NOT EXISTS (
+      SELECT 1 FROM public.church_financial_user_roles existing
+       WHERE existing.church_id='30000000-0000-4000-8000-000000000201'::uuid
+         AND existing.user_id='30000000-0000-4000-8000-000000000104'::uuid
+         AND existing.role_id=r.id
+         AND existing.revoked_at IS NULL
+  );
+
+-- Deactivate the completed bank reconciliation account so the isolated year
+-- has no active cash/bank account whose statement would need to cover 2024-12-31.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $deactivate_completed_reconciliation_account$
+DECLARE
+    v_account uuid;
+BEGIN
+    SELECT r.reconciliation_account_id INTO v_account
+      FROM public.accounting_reconciliations r
+      JOIN pg_temp.bm_reconciliation_v2_test_state st
+        ON st.reconciliation_id=r.id;
+
+    IF v_account IS NULL THEN
+        RAISE EXCEPTION 'Completed reconciliation account fixture was not found';
+    END IF;
+
+    PERFORM public.accounting_update_reconciliation_account_v2(
+        v_account,'Test Operating Bank','Disposable Test Bank','1234',FALSE,
+        'Deactivate disposable account for fiscal-year close acceptance'
+    );
+END;
+$deactivate_completed_reconciliation_account$;
+RESET ROLE;
+
+-- Build the 12 monthly periods for a completed historical fiscal year.
+-- The supported close RPC will close the first 11; December remains open for
+-- the controlled fiscal-year finalization transition.
+INSERT INTO public.accounting_periods (
+    id,church_id,period_code,period_name,period_type,start_date,end_date,status
+)
+SELECT
+    ('40000000-0000-4000-8000-' || pg_catalog.lpad((1001+gs.month_offset)::text,12,'0'))::uuid,
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    'RCNV2-FY24-' || pg_catalog.lpad((gs.month_offset+1)::text,2,'0'),
+    'Reconciliation V2 FY2024 Month ' || pg_catalog.lpad((gs.month_offset+1)::text,2,'0'),
+    'monthly',
+    (DATE '2024-01-01' + pg_catalog.make_interval(months => gs.month_offset))::date,
+    ((DATE '2024-01-01' + pg_catalog.make_interval(months => gs.month_offset))
+        + INTERVAL '1 month' - INTERVAL '1 day')::date,
+    'open'
+FROM pg_catalog.generate_series(0,11) AS gs(month_offset);
+
+CREATE TEMP TABLE bm_fiscal_year_test_periods (
+    period_id uuid NOT NULL,
+    month_offset integer NOT NULL
+) ON COMMIT DROP;
+GRANT SELECT, INSERT ON pg_temp.bm_fiscal_year_test_periods TO authenticated;
+INSERT INTO pg_temp.bm_fiscal_year_test_periods(period_id,month_offset)
+SELECT id, row_number() OVER (ORDER BY start_date)::integer-1
+  FROM public.accounting_periods
+ WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+   AND period_code LIKE 'RCNV2-FY24-%';
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fiscal_year_close_acceptance$
+DECLARE
+    v_period record;
+    v_final_period uuid;
+    v_run uuid;
+    v_denied boolean:=false;
+BEGIN
+    -- Close January through November through the public period-close RPC.
+    FOR v_period IN
+        SELECT period_id,month_offset
+          FROM pg_temp.bm_fiscal_year_test_periods
+         WHERE month_offset<11
+         ORDER BY month_offset
+    LOOP
+        PERFORM public.accounting_close_period(
+            v_period.period_id,
+            'Disposable fiscal-year acceptance monthly close'
+        );
+    END LOOP;
+
+    SELECT period_id INTO v_final_period
+      FROM pg_temp.bm_fiscal_year_test_periods
+     WHERE month_offset=11;
+
+    v_run:=public.accounting_prepare_fiscal_year_close(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        DATE '2024-01-01',
+        'Disposable zero-activity FY2024 close acceptance'
+    );
+
+    INSERT INTO pg_temp.bm_fiscal_year_test_state(close_run_id,final_period_id)
+    VALUES(v_run,v_final_period);
+
+    -- The final period belongs to the prepared close and cannot bypass it.
+    BEGIN
+        PERFORM public.accounting_close_period(
+            v_final_period,
+            'Attempt to bypass prepared fiscal-year close'
+        );
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Prepared fiscal-year final period was closed outside the fiscal-year workflow';
+    END IF;
+
+    -- Preparation and finalization must be performed by different people.
+    v_denied:=false;
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_run,'Attempt by the fiscal-year preparer'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Fiscal-year preparer unexpectedly finalized their own close';
+    END IF;
+END;
+$fiscal_year_close_acceptance$;
+RESET ROLE;
+
+DO $fiscal_year_prepared_state_check$
+DECLARE
+    v_run uuid;
+    v_final_period uuid;
+    v_status text;
+    v_journal_id uuid;
+    v_period_status text;
+BEGIN
+    SELECT close_run_id,final_period_id
+      INTO v_run,v_final_period
+      FROM pg_temp.bm_fiscal_year_test_state;
+
+    SELECT status,journal_id INTO v_status,v_journal_id
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE id=v_run;
+
+    SELECT status INTO v_period_status
+      FROM public.accounting_periods
+     WHERE id=v_final_period;
+
+    IF v_status IS DISTINCT FROM 'prepared'
+       OR v_journal_id IS NOT NULL
+       OR v_period_status IS DISTINCT FROM 'open' THEN
+        RAISE EXCEPTION 'Fiscal-year preparation did not preserve the expected prepared/no-journal/open-final-period state';
+    END IF;
+
+    IF (SELECT count(*) FROM public.accounting_periods
+         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND period_code LIKE 'RCNV2-FY24-%' AND status='closed')<>11 THEN
+        RAISE EXCEPTION 'Fiscal-year preparation did not retain the first 11 closed monthly periods';
+    END IF;
+END;
+$fiscal_year_prepared_state_check$;
+
+-- An independent Finance Administrator finalizes the prepared year. A
+-- repeated finalization must not create a second close or duplicate audit.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fiscal_year_independent_finalization$
+DECLARE
+    v_run uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT close_run_id INTO v_run FROM pg_temp.bm_fiscal_year_test_state;
+    PERFORM public.accounting_finalize_fiscal_year_close(
+        v_run,'Independent disposable fiscal-year finalization'
+    );
+
+    BEGIN
+        PERFORM public.accounting_finalize_fiscal_year_close(
+            v_run,'Duplicate disposable fiscal-year finalization'
+        );
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'A closed fiscal year was finalized a second time';
+    END IF;
+END;
+$fiscal_year_independent_finalization$;
+RESET ROLE;
+
+DO $fiscal_year_final_state_check$
+DECLARE
+    v_run uuid;
+    v_final_period uuid;
+    v_run_status text;
+    v_closed_by uuid;
+    v_closed_at timestamptz;
+    v_period_status text;
+    v_period_closed_by uuid;
+    v_run_audit_count integer;
+    v_period_audit_count integer;
+BEGIN
+    SELECT close_run_id,final_period_id
+      INTO v_run,v_final_period
+      FROM pg_temp.bm_fiscal_year_test_state;
+
+    SELECT status,closed_by,closed_at
+      INTO v_run_status,v_closed_by,v_closed_at
+      FROM public.accounting_fiscal_year_close_runs
+     WHERE id=v_run;
+
+    SELECT status,closed_by INTO v_period_status,v_period_closed_by
+      FROM public.accounting_periods
+     WHERE id=v_final_period;
+
+    SELECT pg_catalog.count(*)::integer INTO v_run_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_run AND action='fiscal_year_closed'
+       AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid;
+
+    SELECT pg_catalog.count(*)::integer INTO v_period_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_final_period AND action='accounting_period_closed'
+       AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid;
+
+    IF v_run_status IS DISTINCT FROM 'closed'
+       OR v_closed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_closed_at IS NULL
+       OR v_period_status IS DISTINCT FROM 'closed'
+       OR v_period_closed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid THEN
+        RAISE EXCEPTION 'Independent fiscal-year finalizer did not close both the run and final monthly period';
+    END IF;
+
+    IF v_run_audit_count<>1 OR v_period_audit_count<>1 THEN
+        RAISE EXCEPTION 'Fiscal-year finalization did not create exactly one audit record per closed entity';
+    END IF;
+END;
+$fiscal_year_final_state_check$;
+
 ROLLBACK;
