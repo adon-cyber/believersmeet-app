@@ -133,3 +133,45 @@ test('metadata audit stores event types and identifiers but never note bodies', 
     assert.match(noteAudit, /'note_added'/);
     assert.doesNotMatch(noteAudit, /note_text|NEW\.note_text/);
 });
+
+
+test('Pastor appointment entry uses a clear local-time minimum and server-compatible durations', () => {
+    const page = read('pastoral-care.html');
+    const ui = read('js/pastoral-care.js');
+    const css = read('css/pastoral-care.css');
+
+    assert.match(page, /css\/pastoral-care\.css\?v=20261227-p2-2-care-forms-v1/);
+    assert.match(ui, /function getDeviceTimeZone\(\)/);
+    assert.match(ui, /function toDateTimeLocalValue\(value\)/);
+    assert.match(ui, /Date\.now\(\) \+ 11 \* 60 \* 1000/);
+    assert.match(ui, /Choose an appointment time at least 10 minutes from now/);
+    assert.match(ui, /p_starts_at: start\.toISOString\(\)/);
+    assert.match(ui, /<option value="15">15 minutes<\/option>/);
+    assert.match(ui, /<option value="180">3 hours<\/option>/);
+    assert.match(ui, /p_duration_minutes: duration/);
+    assert.match(ui, /Your device time zone \(' \+ escapeHtml\(getDeviceTimeZone\(\)\)/);
+    assert.match(css, /\.bm-care-control:focus-visible/);
+});
+
+test('restricted follow-up note entry explains limits and keeps a live local character count', () => {
+    const ui = read('js/pastoral-care.js');
+    const css = read('css/pastoral-care.css');
+
+    assert.match(ui, /aria-describedby="care-note-help-/);
+    assert.match(ui, /maxlength="2000" minlength="10"/);
+    assert.match(ui, /data-care-note-count aria-live="polite"/);
+    assert.match(ui, /function updateNoteCharacterCount\(form\)/);
+    assert.match(ui, /count\.toLocaleString\(\) \+ ' \/ 2,000 characters'/);
+    assert.match(ui, /noteText\.length > 2000/);
+    assert.match(ui, /Do not record counselling narratives, diagnoses, medical information, child matters, safeguarding disclosures or emergency details/);
+    assert.match(css, /\.bm-care-note-count--near-limit/);
+});
+
+test('Pastoral Care scoped styles provide responsive, reduced-motion and invalid-field states', () => {
+    const css = read('css/pastoral-care.css');
+    assert.match(css, /\.bm-care-form\s*\{/);
+    assert.match(css, /\.bm-care-control\[aria-invalid="true"\]/);
+    assert.match(css, /@media \(max-width: 640px\)/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+    assert.match(css, /\.dark \.bm-care-form/);
+});

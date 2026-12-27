@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'work/p2-pastoral-care-family-safeguarding-*'
+      - 'work/p2-pastoral-care-p2-2-*'
       - 'preview/full-feature-acceptance-*'
       - 'preview/how-it-works-pastoral-care-*'
       - 'preview/user-guide-pastoral-care-p2-2-*'
