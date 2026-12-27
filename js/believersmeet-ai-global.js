@@ -67,7 +67,7 @@
                 });
             } catch (error) { /* A missing guide page must not disable the curated help catalogue. */ }
         }));
-        if (additions.length) window.BELIEVERSMEET_HELP_CONTENT = [...window.BELIEVERSMEET_HELP_CONTENT, ...additions];
+        if (additions.length) { const curated = Array.isArray(window.BELIEVERSMEET_HELP_CONTENT) ? window.BELIEVERSMEET_HELP_CONTENT : []; window.BELIEVERSMEET_HELP_CONTENT = [...curated, ...additions]; }
     }
 
     function currentPageContext() {
@@ -368,6 +368,7 @@
                 if (!assistantSessionActive || error?.name === 'AbortError') return;
                 await ensureGuideIndex();
                 if (!assistantSessionActive) return;
+                appendLocalHelpResults(thread, cleanQuestion);
                 const localEntry = findLocalHelp(cleanQuestion);
                 answerText = localEntry?.answer || error?.message || 'BelieversMeet AI is temporarily unavailable.';
                 appendMessage(thread, 'assistant', answerText);
