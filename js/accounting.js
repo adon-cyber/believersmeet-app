@@ -152,6 +152,10 @@
         'accounting.budgets.manage',
         'accounting.budgets.submit',
         'accounting.budgets.approve',
+        'accounting.expenses.read',
+        'accounting.expenses.create',
+        'accounting.expenses.submit',
+        'accounting.expenses.approve',
         'accounting.departments.read',
         'accounting.departments.manage',
         'accounting.audit.read'
