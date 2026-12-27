@@ -517,13 +517,13 @@ async function renderVolunteerSlotsWithState(slots, container) {
                 // 5. Success feedback & reload counts
                 const modalMessage = document.getElementById('success-modal-message');
                 if (modalMessage) {
-                    modalMessage.textContent = `You have successfully switched/signed up for "${slotTitle}". Only this slot remains active for you!`;
+                    modalMessage.textContent = `You’re signed up for "${slotTitle}". Your other sign-ups have been cleared.`;
                 }
                 const modalEl = document.getElementById('success-modal');
                 if (modalEl) {
                     modalEl.classList.remove('hidden');
                 } else {
-                    alert(`Successfully signed up for "${slotTitle}"!`);
+                    alert(`You’re signed up for "${slotTitle}".`);
                 }
 
                 await loadVolunteerSlots();
@@ -562,7 +562,7 @@ async function renderVolunteerSlotsWithState(slots, container) {
                     );
                 }
 
-                alert("Your shift sign-up has been cancelled successfully.");
+                alert('Your volunteer shift sign-up has been cancelled.');
                 await loadVolunteerSlots();
             } catch (err) {
                 console.error("Cancel shift error:", err);

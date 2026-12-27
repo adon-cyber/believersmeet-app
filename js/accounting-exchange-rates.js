@@ -269,7 +269,7 @@
         });
         if (error) throw new Error(error.message);
         await loadMonetaryAccounts();
-        setMessage(`Account ${account.account_code} was configured as ${kind.replaceAll('_', ' ')} in ${currency}. Reload this page to refresh journal and reconciliation account selectors.`, 'success');
+        setMessage(`${account.account_name} is now set up as a ${kind.replaceAll('_', ' ')} account in ${currency}. Refresh the page to use it in journals and reconciliations.`, 'success');
     }
 
     async function refreshCurrencySetup() {
@@ -292,7 +292,7 @@
             });
             if (error) throw new Error(error.message);
             await refreshCurrencySetup();
-            setMessage(`${code} is now enabled for this church. This does not enable provider payments in that currency. Reload this browser page to refresh currency metadata in the journal, budget and reconciliation workspaces.`, 'success');
+            setMessage(`${code} is now available for your church's accounting. This does not enable payments in that currency. Refresh the page to use it in the accounting workspaces.`, 'success');
         } else if (action === 'disable-currency') {
             if (!hasPermission('accounting.currencies.manage')) throw new Error('You do not have permission to disable church currencies.');
             const code = String(button.dataset.currencyCode || '').toUpperCase();
@@ -305,7 +305,7 @@
             });
             if (error) throw new Error(error.message);
             await refreshCurrencySetup();
-            setMessage(`${code} has been disabled for new church accounting activity. Reload this browser page to refresh currency metadata in the journal, budget and reconciliation workspaces.`, 'success');
+            setMessage(`${code} is no longer available for new accounting activity at your church. Existing records remain unchanged. Refresh the page to update the currency choices.`, 'success');
         } else if (action === 'save-reporting-currency') {
             if (!hasPermission('accounting.settings.manage')) throw new Error('You do not have permission to change reporting-currency settings.');
             const code = String(root()?.querySelector('#rate-reporting-currency')?.value || '').toUpperCase() || null;
@@ -320,7 +320,7 @@
             if (error) throw new Error(error.message);
             state.reportingCurrency = code;
             renderCurrencySetup();
-            setMessage(`Reporting currency ${code || 'cleared'}. This setting does not alter functional ledger or budget values. Reload this browser page to refresh accounting settings.`, 'success');
+            setMessage(code ? `Your reporting currency is now ${code}. Your accounting records and budget amounts have not been changed.` : 'Your reporting currency has been cleared. Your accounting records and budget amounts have not been changed.', 'success');
         }
     }
 
@@ -411,7 +411,7 @@
                 p_notes: notes
             });
             if (error) throw new Error(error.message);
-            setMessage('Exchange-rate draft created. A different authorized approver must approve it before it can be used.', 'success');
+            setMessage('Your exchange rate has been saved as a draft. A different authorised approver must review it before it can be used.', 'success');
         } else if (mode === 'edit') {
             const { error } = await state.client.rpc('accounting_update_draft_exchange_rate', {
                 p_rate_id: state.selected.id,
@@ -421,7 +421,7 @@
                 p_notes: notes
             });
             if (error) throw new Error(error.message);
-            setMessage('Your draft exchange rate was updated. Its pair, effective date and type remain unchanged.', 'success');
+            setMessage('Your exchange-rate draft has been updated. Its currencies, effective date and rate type have been kept unchanged.', 'success');
         } else if (mode === 'correct') {
             const reason = String(formData.get('reason') || '').trim();
             if (reason.length < 10 || reason.length > 500) throw new Error('Correction reason must contain 10–500 characters.');
@@ -434,7 +434,7 @@
                 p_notes: notes
             });
             if (error) throw new Error(error.message);
-            setMessage('A correction draft was appended. The approved parent remains unchanged; independent approval is required.', 'success');
+            setMessage('A correction has been added as a new draft. The approved rate remains unchanged until the correction is independently approved.', 'success');
         } else {
             throw new Error('Unknown exchange-rate form operation.');
         }
@@ -448,7 +448,7 @@
         if (!window.confirm(`Approve ${row.base_currency} → ${row.quote_currency} at ${rateText(row.rate_value)} effective ${row.effective_date}?`)) return;
         const { error } = await state.client.rpc('accounting_approve_exchange_rate', { p_rate_id: id });
         if (error) throw new Error(error.message);
-        setMessage('Exchange rate approved. Approved rates are immutable and can only be corrected by appending a new revision.', 'success');
+        setMessage('The exchange rate has been approved and is ready for use. Any future correction will be recorded as a separate version.', 'success');
         await loadRates();
     }
 

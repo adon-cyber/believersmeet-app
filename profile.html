@@ -513,7 +513,7 @@ document.addEventListener('keydown', function (event) {
                 }
                 if (photoInput) photoInput.value = '';
                 showSuccessToast('Your group-chat identity has been saved. Your church profile and logo are unchanged.');
-                setChatIdentityStatus('Saved. Your personal name and photo will appear inside groups you are approved to join.', 'success');
+                setChatIdentityStatus('Your group name and photo have been saved. They will appear in groups you are approved to join.', 'success');
             } catch (error) {
                 if (uploadedPath) {
                     await window.sbClient.storage.from('chat-identity-photos').remove([uploadedPath]);
@@ -775,7 +775,7 @@ document.addEventListener('keydown', function (event) {
 
                     loggedInUserProfile.avatar_url = publicUrl;
                     previewSelectedAvatar(null);
-                    showSuccessToast('Profile photo updated successfully.');
+                    showSuccessToast('Your profile photo has been updated.');
                 }
 
                 if (fileInput) fileInput.value = '';
@@ -1028,7 +1028,7 @@ document.addEventListener('keydown', function (event) {
                     if (bioInput) bioInput.value = refreshedProfile.bio || '';
                 }
 
-                showSuccessToast('Your profile details have been saved successfully.');
+                showSuccessToast('Your profile details have been saved.');
                 await fetchDirectoryRecords();
             } catch (error) {
                 console.error('Profile update failed:', error);
@@ -1120,7 +1120,7 @@ document.addEventListener('keydown', function (event) {
 
                 if (error) throw error;
 
-                alert("Violation report submitted successfully to Super Administrators.");
+                alert('Your report has been sent to the BelieversMeet team. Thank you for letting us know.');
                 document.getElementById('dir-report-modal').remove();
             } catch (err) {
                 alert("Failed to submit violation report: " + err.message);

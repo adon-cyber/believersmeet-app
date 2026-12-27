@@ -273,7 +273,7 @@
                 const { error } = await window.sbClient.from('profiles').update(updatePayload).eq('id', user.id);
                 if (error) throw error;
 
-                alert('Profile updated successfully!');
+                alert('Your profile has been updated.');
                 await loadProfile();
             } catch (error) {
                 alert('Error updating profile: ' + (error?.message || 'Please try again.'));
@@ -296,7 +296,7 @@
                     const result = await window.BelieversMeetChurchProfile.uploadChurchLogo(file);
                     document.getElementById('avatar-preview').src = result.publicUrl;
                     window.BelieversMeetChurchBranding?.refresh?.(result.churchId);
-                    alert('Church logo updated. Your church profile and event passes will use this logo.');
+                    alert('Your church logo has been updated. It will appear on your church profile and event passes.');
                 } else {
                     const { data: { user } } = await window.sbClient.auth.getUser();
                     if (!user) throw new Error('Please sign in again.');
@@ -316,7 +316,7 @@
                         throw dbError;
                     }
                     document.getElementById('avatar-preview').src = data.publicUrl;
-                    alert('Profile picture updated successfully!');
+                    alert('Your profile photo has been updated.');
                 }
                 document.getElementById('image-upload').value = '';
             } catch (error) {

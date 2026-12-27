@@ -372,7 +372,7 @@ async function enforceLoginAndLoad() {
                         church_id: currentUserProfile.church_id
                     }]);
                     if (!error) {
-                        alert("Inquiry successfully delivered to leadership dashboards!");
+                        alert('Your message has been sent to the church leadership team.');
                         textInput.value = '';
                     } else {
                         alert("Error sending message: " + error.message);
@@ -541,7 +541,7 @@ async function handleAdminGalleryUpload(e) {
 
         if (insertError) throw insertError;
 
-        alert("Gallery media successfully uploaded and published!");
+        alert('Your photos have been added to the church gallery.');
         if (fileInput) fileInput.value = '';
         if (captionInput) captionInput.value = '';
 
@@ -1337,7 +1337,7 @@ async function updateChurchPrayerRequestStatus(requestId, newStatus) {
         if (error) throw error;
 
         if (typeof showNotification === 'function') {
-            showNotification('Prayer request status updated successfully!', 'success');
+            showNotification('The prayer request has been updated.', 'success');
         }
 
         await fetchMinistryRequests();
@@ -1356,7 +1356,7 @@ async function updateMinistryRequestStatus(tableName, recordId, newStatus) {
         if (error) throw error;
 
         if (typeof showNotification === 'function') {
-            showNotification('Request status updated successfully!', 'success');
+            showNotification('The request has been updated.', 'success');
         }
         fetchMinistryRequests();
     } catch (err) {
@@ -1429,9 +1429,9 @@ async function handleAdminLeadershipUpload(e) {
         if (insertError) throw insertError;
 
         if (typeof showNotification === 'function') {
-            showNotification('Church leader successfully added!', 'success');
+            showNotification('The church leader has been added.', 'success');
         } else {
-            alert('Church leader successfully added!');
+            alert('The church leader has been added.');
         }
 
         if (nameInput) nameInput.value = '';
@@ -1523,9 +1523,9 @@ async function removeChurchLeader(leaderId) {
         if (error) throw error;
 
         if (typeof showNotification === 'function') {
-            showNotification('Church leader removed successfully.', 'success');
+            showNotification('The church leader has been removed.', 'success');
         } else {
-            alert('Church leader removed successfully.');
+            alert('The church leader has been removed.');
         }
 
         if (currentUserProfile && currentUserProfile.church_id) {
@@ -1690,7 +1690,7 @@ window.optOutEvent = async function(eventId) {
 
         if (error) throw error;
 
-        alert("You have successfully opted out.");
+        alert('You have cancelled your registration for this event.');
 
         if (typeof loadEvents === 'function') {
             loadEvents();
@@ -1832,9 +1832,9 @@ async function saveReflection() {
 
         // Show quick success toast message
         if (typeof showNotification === 'function') {
-            showNotification('✍️ Reflection successfully saved to your journal!', 'success');
+            showNotification('Your reflection has been saved to your journal.', 'success');
         } else {
-            alert('✍️ Reflection successfully saved to your journal!');
+            alert('Your reflection has been saved to your journal.');
         }
 
         // Reload past entries
@@ -2098,9 +2098,9 @@ async function submitCommunityNeed(event) {
         document.getElementById('communityNeedForm').reset();
 
         if (typeof showNotification === 'function') {
-            showNotification('🤝 Community need successfully published!', 'success');
+            showNotification('Your community need has been shared with the church.', 'success');
         } else {
-            alert('🤝 Community need successfully published!');
+            alert('Your community need has been shared with the church.');
         }
 
         await loadCommunityNeeds('All');
@@ -2131,9 +2131,9 @@ async function markCommunityNeedFulfilled(needId) {
         if (error) throw error;
 
         if (typeof showNotification === 'function') {
-            showNotification('Request marked as fulfilled!', 'success');
+            showNotification('This community need has been marked as fulfilled.', 'success');
         } else {
-            alert('Request marked as fulfilled!');
+            alert('This community need has been marked as fulfilled.');
         }
 
         await loadCommunityNeeds('All');

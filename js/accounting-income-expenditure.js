@@ -266,7 +266,7 @@
             } else if (state.isBalanced === false) {
                 setMessage('Statement calculated, but the underlying Trial Balance is out of balance. Review the ledger before relying on this report.', 'error');
             } else {
-                setMessage('Income & Expenditure Statement loaded successfully.', 'success');
+                setMessage('Your income and expenditure report is ready.', 'success');
             }
         } catch (error) {
             state.rows = [];

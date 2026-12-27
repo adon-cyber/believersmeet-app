@@ -419,7 +419,7 @@
                 }
                 throw result.error;
             }
-            notice('Your reply has been sent securely.', 'success');
+            notice('Your reply has been sent.', 'success');
             await openThread(state.selectedThreadId, true, true);
         } catch (error) {
             notice(error?.message || 'Your reply could not be sent.', 'error');
@@ -449,7 +449,7 @@
             if (result.error) throw result.error;
             $('merchant-verification-subject').value = '';
             $('merchant-verification-initial-message').value = '';
-            notice('Merchant verification request created. The Church Admin has been notified.', 'success');
+            notice('Your merchant verification request has been sent. The Church Admin has been notified.', 'success');
             state.selectedThreadId = result.data;
             await loadThreads();
             await openThread(result.data, true, true);

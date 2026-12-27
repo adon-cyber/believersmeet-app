@@ -560,7 +560,7 @@ async function expirePlatformAnnouncement(announcementId) {
             p_reason: reason.trim()
         });
         if (error) throw error;
-        showNotification('Announcement expired. It will no longer appear in recipient feeds.', 'success');
+        showNotification('The announcement has expired and is no longer visible to recipients.', 'success');
         await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
     } catch (error) {
         showNotification('Could not expire announcement: ' + (error?.message || 'Please try again.'), 'error');
@@ -582,7 +582,7 @@ async function deletePlatformAnnouncement(announcementId) {
         });
         if (error) throw error;
         if (document.getElementById('broadcast-announcement-id')?.value === announcementId) resetBroadcastEditor();
-        showNotification('Platform announcement deleted and audited.', 'success');
+        showNotification('The platform announcement has been removed.', 'success');
         await Promise.all([loadPlatformAnnouncements(), loadPlatformAnnouncementAudit()]);
     } catch (error) {
         showNotification('Could not delete announcement: ' + (error?.message || 'Please try again.'), 'error');
@@ -943,7 +943,7 @@ async function updateViolationStatus(violationId, newStatus) {
             { p_violation_id: violationId, p_new_status: newStatus }
         );
         if (error) throw error;
-        showNotification(`Violation report marked ${getViolationStatusPresentation(newStatus).label.toLowerCase()}.`, 'success');
+        showNotification(`The report has been marked as ${getViolationStatusPresentation(newStatus).label.toLowerCase()}.`, 'success');
         await loadViolationReports();
         await loadSuperAdminModerationAudit();
     } catch (err) {
@@ -962,7 +962,7 @@ async function toggleBlockUser(targetUserId, blockStatus) {
             { p_target_user_id: targetUserId, p_is_blocked: blockStatus }
         );
         if (error) throw error;
-        showNotification(`User account successfully ${blockStatus ? 'blocked' : 'unblocked'}.`, "success");
+        showNotification(blockStatus ? 'This user account has been blocked.' : 'This user account has been unblocked.', "success");
         await loadAllUsersAndChurches();
         await loadViolationReports();
     } catch (err) {
@@ -1242,7 +1242,7 @@ async function updateUserProfileVerification(profileId, shouldVerify) {
             }
         );
         if (error) throw error;
-        showNotification(data?.message || (shouldVerify ? 'Profile verification saved.' : 'Profile verification revoked.'), 'success');
+        showNotification(shouldVerify ? 'This profile has been verified.' : 'Profile verification has been removed.', 'success');
         await loadAllUsersAndChurches();
     } catch (error) {
         console.error('Super Admin profile verification failed:', error);
@@ -1677,7 +1677,7 @@ async function approveChurchApplication(churchId) {
 
         if (error) throw error;
 
-        showNotification("Church approved. The applicant has been notified and the 60-day trial and first Church Admin access are active.", "success");
+        showNotification("The church has been approved. The applicant has been notified, the 60-day free trial has started, and the first Church Admin can now sign in.", "success");
         await loadPendingChurches();
         await loadAllUsersAndChurches();
     } catch (err) {
@@ -1701,7 +1701,7 @@ async function rejectChurchApplication(churchId) {
 
         if (error) throw error;
 
-        showNotification("Church application rejected successfully.", "success");
+        showNotification("The church application has been declined.", "success");
         await loadPendingChurches();
         await loadAllUsersAndChurches();
     } catch (err) {
@@ -1725,7 +1725,7 @@ async function requestChangesChurchApplication(churchId) {
 
         if (error) throw error;
 
-        showNotification("Changes requested. An in-app notification has been sent to the applicant.", "success");
+        showNotification("Your requested changes have been sent to the applicant.", "success");
         await loadPendingChurches();
         await loadAllUsersAndChurches();
     } catch (err) {

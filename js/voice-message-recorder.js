@@ -397,7 +397,7 @@
                 await onComplete(recording.blob, recording.mime, recording.duration, recording.context);
                 busy = false;
                 clearPreview();
-                setStatus('Voice message sent.', 'success');
+                setStatus('Your voice message has been sent.', 'success');
                 window.setTimeout(() => setStatus('', 'info', false), 2200);
             } catch (error) {
                 busy = false;
@@ -465,7 +465,7 @@
             previewElement.replaceChildren(card);
             previewElement.classList.remove('hidden');
             setRecordingUi(false);
-            setStatus('Listen to the recording. Send it when ready, or discard it and record again.', 'success');
+            setStatus('Your recording is ready. Listen before sending it, or discard it and record again.', 'success');
         }
 
         async function startRecording() {

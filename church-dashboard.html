@@ -598,11 +598,11 @@
                 document.getElementById('pesapal-secret').value = '';
                 const status = document.getElementById('pesapal-secret-status');
                 if (status) {
-                    status.textContent = 'Credentials saved securely. The secret is never returned to the browser; leave blank to keep it.';
+                    status.textContent = 'Your Pesapal credentials have been saved securely. Leave the secret field blank next time to keep the current secret.';
                 }
 
                 setPesapalHealth(`Credentials verified and the ${result.environment} IPN is registered. This church is ready for Sandbox/Live checkout according to the deployment environment.`, 'success');
-                alert('Pesapal credentials were verified and the notification endpoint is configured successfully.');
+                alert('Your Pesapal connection is working and payment notifications are set up.');
 
             } catch (error) {
                 console.error('Pesapal settings save failed:', error);
@@ -738,7 +738,7 @@
             if (error) {
                 alert("Error publishing programme: " + error.message);
             } else {
-                alert("Programme added successfully!");
+                alert("Your programme has been added.");
                 document.getElementById('p-title').value = '';
                 document.getElementById('prog-location').value = '';
                 document.getElementById('p-desc').value = '';
@@ -868,8 +868,8 @@
             try {
                 await saveChurchLocation(latitude, longitude, location, address);
                 const status = document.getElementById('gps-status');
-                if (status) status.innerText = 'Church address and map location saved.';
-                alert('Church location details updated successfully!');
+                if (status) status.innerText = 'Your church location has been saved.';
+                alert('Your church location has been updated.');
             } catch (error) {
                 console.error('Church location update failed:', error);
                 alert('Error updating location: ' + error.message);
@@ -893,7 +893,7 @@
                         await saveChurchLocation(latitude, longitude, location, address);
                         document.getElementById('lat').value = latitude;
                         document.getElementById('lng').value = longitude;
-                        status.innerText = 'GPS coordinates saved successfully.';
+                        status.innerText = 'Your church location has been saved.';
                     } catch (error) {
                         console.error('GPS location save failed:', error);
                         status.innerText = 'Error saving GPS location.';

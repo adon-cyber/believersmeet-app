@@ -105,7 +105,7 @@
                 showDevices([]);
                 setPushStatus('Browser push registration is not available in this build yet. Your in-app notification bell remains available; email preferences can still be saved below.');
             }
-            setStatus('Notification preferences loaded.', 'success');
+            setStatus('Your notification preferences are up to date.', 'success');
         } catch (error) {
             setStatus(error?.message || 'Notification preferences could not be loaded.', 'error');
             setPushStatus('Browser push setup is not available until notification preferences are connected.');
@@ -143,7 +143,7 @@
                 savedPushEnabled = saved.push_enabled === true;
                 byId('notification-timezone').value = saved.timezone_name || timeZone;
             }
-            setStatus('Notification preferences saved.', 'success');
+            setStatus('Your notification preferences have been saved.', 'success');
         } catch (error) {
             console.error('[notification-preferences] save failed:', error);
             setStatus(error?.message || 'Preferences could not be saved. Please try again.', 'error');
@@ -195,7 +195,7 @@
             savedPushEnabled = false;
             showDevices([]);
             setPushStatus('Browser push is turned off for this account. The in-app notification bell remains available.');
-            setStatus('Browser push was turned off on all registered devices.', 'success');
+            setStatus('Browser notifications have been turned off on all your registered devices.', 'success');
         } catch (error) {
             setStatus(error?.message || 'Some browser devices could not be removed. Check the list and try again.', 'error');
             await loadPreferences();

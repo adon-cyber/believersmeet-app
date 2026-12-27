@@ -144,7 +144,7 @@
         } else renderRegister();
 
         updateStats();
-        if (results.every(r => r.status === 'fulfilled')) feedback('Visitor workspace refreshed.', 'success');
+        if (results.every(r => r.status === 'fulfilled')) feedback('Your visitor records are up to date.', 'success');
     }
 
     function renderSettings() {
@@ -220,7 +220,7 @@
                 p_consent_text: text,
                 p_retention_days: retention
             });
-            feedback(enabled ? 'Visitor intake enabled. Share the church-specific welcome link.' : 'Public intake disabled. Existing records remain available to authorised church staff. New contact capture remains blocked if the daily retention heartbeat is stale.', 'success');
+            feedback(enabled ? 'Visitor registration is now open. Share your church’s welcome link with visitors.' : 'Public visitor registration is turned off. Existing records remain available to authorised church staff.', 'success');
             await loadAdmin();
         } catch (e) {
             feedback(e?.message || 'Could not save intake settings.', 'error');
@@ -253,7 +253,7 @@
             });
             event.target.reset();
             el('visitor-staff-preference').value = 'phone';
-            feedback('Visitor saved. Assign a follow-up worker from the register.', 'success');
+            feedback('The visitor has been added. You can assign a follow-up worker from the register.', 'success');
             await loadAdmin();
         } catch (e) {
             feedback(e?.message || 'Could not save visitor.', 'error');
@@ -352,7 +352,7 @@
                 p_profile_id: profileId,
                 p_reason: reason
             });
-            feedback('Visitor linked to the verified member. The original visitor and visit history is preserved.', 'success');
+            feedback('This visitor record is now linked to the verified member. The original visit history has been kept.', 'success');
             await loadAdmin();
         } catch (e) {
             feedback(e?.message || 'Could not link the visitor to the member.', 'error');
@@ -375,7 +375,7 @@
                 p_assigned_profile_id: workerId,
                 p_due_at: toIso(form.elements.dueAt.value)
             });
-            feedback('Visitor follow-up assignment saved.', 'success');
+            feedback('A follow-up worker has been assigned to this visitor.', 'success');
             await loadAdmin();
         } catch (e) {
             feedback(e?.message || 'Could not assign visitor follow-up.', 'error');
@@ -391,14 +391,14 @@
             if (button.dataset.action === 'withdraw') {
                 if (!confirm('Withdraw this visitor’s follow-up consent and clear their contact details?')) return;
                 await rpc('withdraw_church_visitor_consent', { p_visitor_id: visitorId });
-                feedback('Consent withdrawn. Contact details cleared and active assignments revoked.', 'success');
+                feedback('The visitor’s follow-up consent has been withdrawn and their contact details have been cleared.', 'success');
             } else if (button.dataset.action === 'visit-other') {
                 await rpc('record_church_visitor_visit', {
                     p_visitor_id: visitorId, p_visit_type: 'other',
                     p_attendance_session_id: null, p_source_event_id: null,
                     p_visited_at: new Date().toISOString()
                 });
-                feedback('Return visit recorded.', 'success');
+                feedback('The visitor’s return visit has been added to their history.', 'success');
             } else if (button.dataset.action === 'visit-service') {
                 const sessionId = el('visitor-service-session').value;
                 if (!sessionId) throw new Error('Choose a service session first.');
@@ -407,7 +407,7 @@
                     p_attendance_session_id: sessionId, p_source_event_id: null,
                     p_visited_at: new Date().toISOString()
                 });
-                feedback('Service return visit recorded. Duplicate session visits are protected.', 'success');
+                feedback('The visitor’s return visit to this service has been recorded.', 'success');
             }
             await loadAdmin();
         } catch (e) {
@@ -476,7 +476,7 @@
                 p_outcome: form.elements.outcome.value || null,
                 p_operational_note: form.elements.note.value.trim() || null
             });
-            feedback('Follow-up activity saved.', 'success');
+            feedback('Your follow-up update has been saved.', 'success');
             await loadAssigned();
         } catch (e) {
             feedback(e?.message || 'Could not save follow-up activity.', 'error');
@@ -490,7 +490,7 @@
         try {
             if (!confirm('Process this visitor’s request to stop follow-up and clear contact details?')) return;
             await rpc('withdraw_church_visitor_consent', { p_visitor_id: button.dataset.visitorId });
-            feedback('Consent withdrawal processed and follow-up assignment revoked.', 'success');
+            feedback('The visitor’s consent has been withdrawn and their follow-up assignment has ended.', 'success');
             await loadAssigned();
         } catch (e) {
             feedback(e?.message || 'Could not process consent withdrawal.', 'error');
@@ -502,7 +502,7 @@
         if (!input?.value) return;
         try {
             await navigator.clipboard.writeText(input.value);
-            feedback('Church welcome link copied.', 'success');
+            feedback('Your church’s welcome link has been copied. You can now share it with visitors.', 'success');
         } catch (_) {
             input.focus();
             input.select();

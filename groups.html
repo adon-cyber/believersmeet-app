@@ -589,7 +589,7 @@
         } else if (membershipStatus === 'pending') {
             joinedGroupIds.delete(groupId);
             pendingGroupIds.add(groupId);
-            alert('Your membership request has been sent for approval.');
+            alert('Your request to join this group has been sent to its leaders for approval.');
         } else {
             alert('Unexpected response from the membership service.');
             return;
@@ -1001,7 +1001,7 @@ async function leaveGroup(groupId) {
                 }).eq('id', currentUserProfile.church_id);
 
                 if (error) throw error;
-                alert("Church settings & sub-groups info saved successfully!");
+                alert('Your church settings and group details have been saved.');
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
@@ -1123,7 +1123,7 @@ async function leaveGroup(groupId) {
         if (error) {
             alert('Failed to remove group: ' + error.message);
         } else {
-            alert('Group removed successfully!');
+            alert('The group has been removed.');
             await Promise.all([
                 loadChurchGroups(currentUserProfile ? currentUserProfile.church_id : null),
                 loadGroups()
@@ -1204,7 +1204,7 @@ async function leaveGroup(groupId) {
 
             if (error) throw error;
 
-            alert('Group updated successfully!');
+            alert('Your group details have been updated.');
             closeEditGroupModal();
             loadGroups();
             if (currentUserProfile && currentUserProfile.church_id) {

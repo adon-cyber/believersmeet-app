@@ -773,13 +773,13 @@
         const form = event.target;
         if (form.id === 'accounting-department-create-form') {
             event.preventDefault();
-            withBusy(() => createDepartment(form), 'Department created.');
+            withBusy(() => createDepartment(form), 'The department has been created.');
         } else if (form.id === 'budget-create-form') {
             event.preventDefault();
-            withBusy(() => createBudget(form), 'Budget created.');
+            withBusy(() => createBudget(form), 'Your budget has been created.');
         } else if (form.id === 'budget-new-line-form') {
             event.preventDefault();
-            withBusy(() => saveLine(form), 'Budget line saved.');
+            withBusy(() => saveLine(form), 'Your budget line has been saved.');
         } else if (form.matches('[data-line-form]')) {
             event.preventDefault();
             withBusy(() => saveLine(form, form.getAttribute('data-line-form')), 'Budget line updated.');
@@ -793,7 +793,7 @@
         if (action === 'refresh-budgets') {
             withBusy(refreshSelected, 'Budget list refreshed.');
         } else if (action === 'save-allocation') {
-            withBusy(() => saveAllocation(button.dataset.lineId, button.dataset.periodId), 'Monthly allocation saved.');
+            withBusy(() => saveAllocation(button.dataset.lineId, button.dataset.periodId), 'The monthly budget amount has been saved.');
         } else if (action === 'delete-line') {
             if (!window.confirm('Delete this budget line? This is only possible while the budget is editable.')) return;
             withBusy(async () => {

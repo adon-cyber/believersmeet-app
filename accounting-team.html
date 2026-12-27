@@ -479,7 +479,7 @@
             $('finance-role-code').value = '';
             updateSelectedRoleDescription();
             await refreshRoster();
-            setMessage('Financial role assigned successfully. The assignment has been recorded in the audit history.', 'success');
+            setMessage('The Finance role has been assigned. The change has been recorded securely.', 'success');
         } catch (error) {
             console.error('Financial role assignment failed:', error);
             setMessage(error.message || 'The financial role could not be assigned.', 'error');
@@ -509,7 +509,7 @@
             });
             if (error) throw error;
             await refreshRoster();
-            setMessage('Financial role removed. The revocation has been recorded in the audit history.', 'success');
+            setMessage('The Finance role has been removed. The change has been recorded securely.', 'success');
         } catch (error) {
             console.error('Financial role revocation failed:', error);
             setMessage(error.message || 'The financial role could not be removed.', 'error');
@@ -552,7 +552,7 @@
             $('finance-role-code').addEventListener('change', updateSelectedRoleDescription);
             $('finance-role-assignments').addEventListener('click', handleRevoke);
             $('finance-role-refresh').addEventListener('click', async () => {
-                try { await refreshRoster(); setMessage('Financial role roster refreshed.', 'success'); }
+                try { await refreshRoster(); setMessage('The Finance team list is up to date.', 'success'); }
                 catch (error) { setMessage(error.message || 'Could not refresh the roster.', 'error'); }
             });
         } catch (error) {
