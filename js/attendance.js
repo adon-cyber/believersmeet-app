@@ -419,7 +419,7 @@
                 p_new_status: status,
                 p_reason: null
             });
-            showPageFeedback(status === 'open' ? 'Session check-in opened.' : 'Session closed.', 'success');
+            showPageFeedback(status === 'open' ? 'Check-in is now open for this session.' : 'This attendance session has been closed.', 'success');
             await loadSessions();
             if (selectedSession?.session_id === sessionId) await loadSessionRoster(sessionId);
         } catch (error) {
@@ -516,7 +516,7 @@
                     targetProfileId: profileId,
                     attendanceStatus: next
                 });
-                button.textContent = 'Saved locally';
+                button.textContent = 'Saved on this device';
                 showPageFeedback('Saved on this device — not synced. This mark is not yet part of church attendance records.', 'success');
                 await window.BMOfflineAttendanceQueue.refresh();
             } catch (error) {
