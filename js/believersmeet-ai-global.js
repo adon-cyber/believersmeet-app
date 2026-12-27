@@ -41,6 +41,35 @@
         });
     }
 
+    async function ensureGuideIndex() {
+        await ensureKnowledge();
+        if (window.BM_GUIDE_INDEX_READY === true) return;
+        window.BM_GUIDE_INDEX_READY = true;
+        const routes = ['system-flow.html', 'workspace-guide.html'];
+        const additions = [];
+        await Promise.all(routes.map(async route => {
+            try {
+                const response = await fetch(route, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+                if (!response.ok) return;
+                const html = await response.text();
+                const parsed = new DOMParser().parseFromString(html, 'text/html');
+                parsed.querySelectorAll('script,style,nav,footer,form,button,header').forEach(node => node.remove());
+                parsed.querySelectorAll('h1,h2,h3,h4').forEach((heading, index) => {
+                    if (additions.length >= 100) return;
+                    const title = String(heading.textContent || '').replace(/\\s+/g, ' ').trim();
+                    if (title.length < 4 || title.length > 140) return;
+                    const section = heading.closest('section,article') || heading.parentElement;
+                    const answer = String(section?.textContent || heading.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 1200);
+                    if (answer.length < 24) return;
+                    const links = Array.from(section?.querySelectorAll('a[href]') || []).slice(0, 3).map(link => ({ label: String(link.textContent || 'Open guide').trim().slice(0, 80), href: link.getAttribute('href') })).filter(link => safeRoute(link.href));
+                    if (!links.length) links.push({ label: 'Open full guide', href: route });
+                    additions.push({ id: 'guide-doc-' + route.replace(/[^a-z0-9]/gi, '-') + '-' + index, title, questions: ['How do I use ' + title + '?', 'Where can I find the guide for ' + title + '?'], keywords: normalizeHelpText(title).split(/\\s+/), answer, links, availability: 'available' });
+                });
+            } catch (error) { /* A missing guide page must not disable the curated help catalogue. */ }
+        }));
+        if (additions.length) window.BELIEVERSMEET_HELP_CONTENT = [...window.BELIEVERSMEET_HELP_CONTENT, ...additions];
+    }
+
     function currentPageContext() {
         const path = (window.location.pathname.split('/').pop() || 'feed.html').replace(/[?#].*$/, '').slice(0, 80);
         const title = String(document.title || 'BelieversMeet Workspace')
@@ -254,7 +283,7 @@
             panel.style.left=Math.max(14,Math.min(window.innerWidth-width-14,rect.right-width))+'px';
             panel.style.top=Math.max(14,Math.min(window.innerHeight-height-14,rect.top-height-12))+'px'; panel.style.right='auto'; panel.style.bottom='auto';
         }
-        function setOpen(open) { panel.hidden=!open; launcher.setAttribute('aria-expanded',open?'true':'false'); if(open){positionPanel();input.focus();void ensureKnowledge();} }
+        function setOpen(open) { panel.hidden=!open; launcher.setAttribute('aria-expanded',open?'true':'false'); if(open){positionPanel();input.focus();void ensureGuideIndex();} }
         const savedPosition=readLauncherPosition(user.id);
         if(savedPosition){ launcher.style.left=Math.max(8,Math.min(window.innerWidth-64,savedPosition.left))+'px'; launcher.style.top=Math.max(8,Math.min(window.innerHeight-64,savedPosition.top))+'px'; launcher.style.right='auto'; launcher.style.bottom='auto'; }
         let dragState=null;
@@ -267,9 +296,11 @@
         close.addEventListener('click',()=>setOpen(false));
         const handleDocumentKeydown=event=>{if(event.key==='Escape'&&!panel.hidden)setOpen(false);};
         document.addEventListener('keydown',handleDocumentKeydown);
-        const authSubscription=client.auth.onAuthStateChange((event,session)=>{
+        let authSubscription = null;
+        authSubscription=client.auth.onAuthStateChange((event,session)=>{
             const nextUserId=session?.user?.id||'';
-            if(event==='SIGNED_OUT'||(nextUserId&&nextUserId!==user.id)){ assistantSessionActive=false; activeRequestController?.abort(); clearSavedHistory(historyKey); history.length=0; input.value=''; send.disabled=true; thread.replaceChildren(); document.removeEventListener('keydown',handleDocumentKeydown); root.remove(); if(nextUserId&&nextUserId!==user.id){authSubscription?.data?.subscription?.unsubscribe();window.setTimeout(()=>{void mount();},0);} }
+            if(event==='SIGNED_OUT'||(nextUserId&&nextUserId!==user.id)){ assistantSessionActive=false; activeRequestController?.abort(); clearSavedHistory(historyKey); history.length=0; input.value=''; send.disabled=true; thread.replaceChildren(); document.removeEventListener('keydown',handleDocumentKeydown); root.remove(); if(nextUserId&&nextUserId!==user.id){authSubscription?.data?.subscription?.unsubscribe();window.setTimeout(()=>{void mount();},0);} return; }
+            if(event==='SIGNED_IN'&&!assistantSessionActive){ authSubscription?.data?.subscription?.unsubscribe(); window.setTimeout(()=>{void mount();},0); }
         });
         async function getAccessToken() {
             const { data, error } = await client.auth.getSession();
