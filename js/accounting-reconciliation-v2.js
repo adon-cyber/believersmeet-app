@@ -605,7 +605,7 @@
         const { data, error } = await state.client.rpc('accounting_create_reconciliation_account_v2', payload);
         if (error) throw error;
         closePanels();
-        showMessage(`Reconciliation account registered (${String(data).slice(0, 8)}…) in ${currency}.`, 'success');
+        showMessage(`Your reconciliation account has been added in ${currency}.`, 'success');
         await loadData();
     }
 
@@ -690,7 +690,7 @@
         const { data, error } = await state.client.rpc('accounting_import_reconciliation_statement_v2', payload);
         if (error) throw error;
         closePanels();
-        showMessage(`Statement imported in ${currency} (${String(data).slice(0, 8)}…). Create its reconciliation draft next.`, 'success');
+        showMessage(`Your statement has been imported in ${currency}. Create a reconciliation draft to start matching it with your account records.`, 'success');
         await loadData();
     }
 
@@ -719,7 +719,7 @@
         });
         if (error) throw error;
         closePanels();
-        showMessage('Reconciliation draft created. Open it to match statement lines.', 'success');
+        showMessage('Your reconciliation draft is ready. Open it to match the statement lines with the corresponding entries in your accounts.', 'success');
         await loadData();
         await openReconciliation(data);
     }
@@ -978,7 +978,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                     p_reason: reason ? String(reason).trim() : null
                 });
                 if (error) throw error;
-                showMessage(nextActive ? 'Reconciliation account reactivated.' : 'Reconciliation account deactivated.', 'success');
+                showMessage(nextActive ? 'This reconciliation account is active again.' : 'This reconciliation account has been deactivated.', 'success');
                 await loadData();
                 return;
             }
@@ -989,7 +989,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                     p_statement_id: button.dataset.statementId, p_reason: reason.trim()
                 });
                 if (error) throw error;
-                showMessage('Imported statement voided.', 'success');
+                showMessage('The imported statement has been cancelled. Its history is still available.', 'success');
                 await loadData();
                 return;
             }
@@ -1008,20 +1008,20 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 });
                 if (error) throw error;
                 await openReconciliation(state.selectedReconciliation);
-                showMessage('Statement line matched to the posted ledger entry.', 'success');
+                showMessage('The statement line has been matched to the corresponding accounting entry.', 'success');
                 return;
             }
             if (action === 'unmatch') {
                 const { error } = await state.client.rpc('accounting_unmatch_reconciliation_line_v2', { p_match_id: button.dataset.matchId });
                 if (error) throw error;
                 await openReconciliation(state.selectedReconciliation);
-                showMessage('Match removed.', 'success');
+                showMessage('The match has been removed. Both records remain unchanged.', 'success');
                 return;
             }
             if (action === 'submit-reconciliation') {
                 const { error } = await state.client.rpc('accounting_submit_reconciliation_v2', { p_reconciliation_id: id });
                 if (error) throw error;
-                showMessage('Reconciliation submitted for independent approval.', 'success');
+                showMessage('Your reconciliation has been sent to another authorised Finance user for approval.', 'success');
                 await loadData(); await openReconciliation(id);
                 return;
             }
@@ -1029,7 +1029,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 if (!window.confirm('Approve this reconciliation? The action will be recorded in the audit log.')) return;
                 const { error } = await state.client.rpc('accounting_approve_reconciliation_v2', { p_reconciliation_id: id });
                 if (error) throw error;
-                showMessage('Reconciliation approved.', 'success');
+                showMessage('The reconciliation has been approved. It still needs final completion.', 'success');
                 await loadData(); await openReconciliation(id);
                 return;
             }
@@ -1040,7 +1040,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                     p_reconciliation_id: id, p_reason: reason.trim()
                 });
                 if (error) throw error;
-                showMessage('Reconciliation returned to its preparer.', 'success');
+                showMessage('The reconciliation has been returned to its preparer for changes.', 'success');
                 await loadData(); await openReconciliation(id);
                 return;
             }
@@ -1048,7 +1048,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                 if (!window.confirm('Finalize this approved reconciliation?')) return;
                 const { error } = await state.client.rpc('accounting_complete_reconciliation_v2', { p_reconciliation_id: id });
                 if (error) throw error;
-                showMessage('Reconciliation completed and locked.', 'success');
+                showMessage('The reconciliation is complete and can no longer be changed.', 'success');
                 await loadData(); await openReconciliation(id);
                 return;
             }
@@ -1059,7 +1059,7 @@ ${cashCountNotes ? `<p class="mt-3 text-sm text-slate-400">Count notes: ${escape
                     p_reconciliation_id: id, p_reason: reason.trim()
                 });
                 if (error) throw error;
-                showMessage('Reconciliation cancelled; its statement has been voided.', 'success');
+                showMessage('The reconciliation has been cancelled. The imported statement is marked as cancelled, and its history is still available.', 'success');
                 await loadData();
                 if (state.selectedReconciliation === id) { state.selectedReconciliation = null; $('rc-workspace').hidden = true; }
                 return;
