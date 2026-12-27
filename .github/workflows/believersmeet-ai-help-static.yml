@@ -17,6 +17,8 @@ on:
       - 'video-call.html'
       - 'join-church.html'
       - 'public-church.html'
+      - 'system-flow.html'
+      - 'workspace-guide.html'
       - 'subscription-expired.html'
       - 'js/workspace-nav.js'
       - 'tests/believersmeet-ai-help.static.test.cjs'
