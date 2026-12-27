@@ -98,9 +98,9 @@ test('Supplier bill decisions are append-only and all lifecycle functions are RP
     'accounting_return_supplier_bill',
     'accounting_reject_supplier_bill'
   ]) {
-    assert.match(migration, new RegExp('CREATE FUNCTION public\\\\.' + fn + '\\\\('));
-    assert.match(migration, new RegExp('GRANT EXECUTE ON FUNCTION public\\\\.' + fn + '\\\\('));
-    assert.match(migration, new RegExp('REVOKE ALL ON FUNCTION public\\\\.' + fn + '\\\\('));
+    assert.ok(migration.includes('CREATE FUNCTION public.' + fn + '('), 'Missing function definition ' + fn);
+    assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.' + fn + '('), 'Missing authenticated execute grant ' + fn);
+    assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.' + fn + '('), 'Missing execution privilege revocation ' + fn);
   }
   assert.match(migration, /SECURITY DEFINER\s+SET search_path TO ''/);
 });
@@ -189,7 +189,40 @@ test('PostgreSQL 17 acceptance covers tenant isolation, duplicate invoices, make
     'case differences',
     'Cross-church supplier reference was accepted',
     'Cross-church expense account was accepted',
-    'creator and submitter cannot',
+    '$creator_cannot_review
+    'stale approved-FX snapshot was approved',
+    'Financial Viewer unexpectedly',
+    'Other church approver read church A',
+    'Supplier bill approval changed the church journal count',
+    'Supplier bill decision history unexpectedly allowed mutation'
+  ]) assert.ok(runtime.includes(marker), 'Missing supplier-bill runtime marker: ' + marker);
+  assert.match(runtime, /ROLLBACK;\s*$/);
+});
+
+test('Canonical V4 Accounting workflow runs Supplier Bills PostgreSQL runtime acceptance', () => {
+  assert.match(
+    workflow,
+    /--file supabase\/tests\/accounting_supplier_bills_behavior\.sql/
+  );
+});
+,
+    '$submitter_cannot_review
+    'stale approved-FX snapshot was approved',
+    'Financial Viewer unexpectedly',
+    'Other church approver read church A',
+    'Supplier bill approval changed the church journal count',
+    'Supplier bill decision history unexpectedly allowed mutation'
+  ]) assert.ok(runtime.includes(marker), 'Missing supplier-bill runtime marker: ' + marker);
+  assert.match(runtime, /ROLLBACK;\s*$/);
+});
+
+test('Canonical V4 Accounting workflow runs Supplier Bills PostgreSQL runtime acceptance', () => {
+  assert.match(
+    workflow,
+    /--file supabase\/tests\/accounting_supplier_bills_behavior\.sql/
+  );
+});
+,
     'stale approved-FX snapshot was approved',
     'Financial Viewer unexpectedly',
     'Other church approver read church A',
