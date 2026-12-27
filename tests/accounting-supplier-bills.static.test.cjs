@@ -208,18 +208,7 @@ test('Canonical V4 Accounting workflow runs Supplier Bills PostgreSQL runtime ac
     /--file supabase\/tests\/accounting_supplier_bills_behavior\.sql/
   );
 });
-,
-    '$submitter_cannot_review
-    'stale approved-FX snapshot was approved',
-    'Financial Viewer unexpectedly',
-    'Other church approver read church A',
-    'Supplier bill approval changed the church journal count',
-    'Supplier bill decision history unexpectedly allowed mutation'
-  ]) assert.ok(runtime.includes(marker), 'Missing supplier-bill runtime marker: ' + marker);
-  assert.match(runtime, /ROLLBACK;\s*$/);
-});
 
-test('Canonical V4 Accounting workflow runs Supplier Bills PostgreSQL runtime acceptance', () => {
   assert.match(
     workflow,
     /--file supabase\/tests\/accounting_supplier_bills_behavior\.sql/
