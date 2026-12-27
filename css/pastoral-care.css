@@ -100,6 +100,11 @@ textarea.bm-care-control {
   font-variant-numeric: tabular-nums;
 }
 
+.bm-care-note-count--near-limit {
+  color: #b45309;
+  font-weight: 750;
+}
+
 .bm-care-form__actions {
   display: flex;
   flex-wrap: wrap;
