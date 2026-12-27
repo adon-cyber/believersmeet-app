@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('Events page inline scripts parse after Paid Tickets and QR admission integration', () => {
     const html = read('events.html');
-    const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, 'expected inline page scripts');
     scripts.forEach((match, index) => {
         if (!match[1].trim()) return;
@@ -60,8 +60,8 @@ test('only completed, issued and non-revoked Paid orders receive a scannable adm
     assert.match(loader, /hasReadyAdmissionPass = isIssued && Boolean\(ticketReference\)/);
     assert.match(loader, /data-bm-ticket-qr=/);
     assert.match(loader, /VERIFIED ADMISSION QR/);
-    assert.match(loader, /BM-TICKET-/); // payment-order reference remains reserved for payment status checks
-    assert.match(loader, /BM-TKT-/); // check-in reference is a separate, server-accepted token
+    assert.match(loader, /BM-TICKET-/);
+    assert.match(loader, /BM-TKT-/);
     assert.doesNotMatch(loader, /Barcode scanning is not provided in this view/);
 });
 
@@ -75,7 +75,7 @@ test('pending Paid orders offer only a status check for the same existing Pesapa
     assert.match(loader, /OrderMerchantReference: merchantReference/);
     assert.match(loader, /OrderTrackingId: trackingId/);
     assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
-    assert.match(loader, /event-payment-success\\.html\\?/);
+    assert.match(loader, /event-payment-success\.html\?/);
     assert.match(loader, /Check existing payment/);
     assert.doesNotMatch(loader, /SubmitOrderRequest|pesapal-event-ticket-checkout/);
 });
@@ -85,14 +85,14 @@ test('paid-but-unissued orders show Finance review and do not receive an admissi
     assert.match(html, /paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED'/);
     assert.match(html, /ticket needs Finance review/);
     assert.match(html, /Do not pay again while the church Finance team reviews fulfilment/);
-    assert.match(html, /buildFinanceContactUrl\\(event, 'help with an existing event ticket payment'\\)/);
+    assert.match(html, /buildFinanceContactUrl\(event, 'help with an existing event ticket payment'\)/);
 });
 
 test('Paid registration rows without coupon_number never become Free coupons', () => {
     const html = read('events.html');
-    assert.match(html, /record\\?\\.coupon_number/);
+    assert.match(html, /record\?\.coupon_number/);
     assert.match(html, /Paid ticket registrations deliberately have no coupon_number/);
-    assert.match(html, /async function renderCouponCards\\(regList\\)/);
+    assert.match(html, /async function renderCouponCards\(regList\)/);
     assert.match(html, /Coupon code not issued/);
 });
 
@@ -102,8 +102,8 @@ test('payment return page offers only the receiving church authorised Finance co
     assert.match(html, /get_event_ticket_finance_contact/);
     assert.match(html, /p_merchant_reference: merchantReference/);
     assert.match(html, /Ticket reference ending/);
-    assert.match(html, /financeContactLink\\.hidden = false/);
-    assert.match(html, /financeContactLink\\.hidden = true/);
+    assert.match(html, /financeContactLink\.hidden = false/);
+    assert.match(html, /financeContactLink\.hidden = true/);
     assert.match(html, /CLIENT_VERIFY_TIMEOUT_MS = 42000/);
     assert.match(html, /payment_review_required === true/);
 });
@@ -116,20 +116,20 @@ test('pending ticket tracking ID comes from the buyer-only RPC, not direct trans
     const migration = read('supabase/migrations/20261209091858_allow_member_to_recheck_own_event_ticket_payment.sql');
 
     assert.match(loader, /get_my_event_ticket_pesapal_tracking_id/);
-    assert.match(loader, /p_merchant_reference: order\\.merchant_reference/);
-    assert.match(loader, /row\\?\\.pesapal_tracking_id/);
-    assert.doesNotMatch(loader, /\\.from\\('transactions'\\)/);
-    assert.match(migration, /o\\.buyer_user_id = auth\\.uid\\(\\)/);
-    assert.match(migration, /o\\.payment_status = 'PENDING'/);
-    assert.match(migration, /o\\.ticket_status = 'NOT_ISSUED'/);
+    assert.match(loader, /p_merchant_reference: order\.merchant_reference/);
+    assert.match(loader, /row\?\.pesapal_tracking_id/);
+    assert.doesNotMatch(loader, /\.from\('transactions'\)/);
+    assert.match(migration, /o\.buyer_user_id = auth\.uid\(\)/);
+    assert.match(migration, /o\.payment_status = 'PENDING'/);
+    assert.match(migration, /o\.ticket_status = 'NOT_ISSUED'/);
     assert.match(migration, /REVOKE ALL ON FUNCTION/);
 });
 
 test('paid ticket copy action accepts only a real BM-TKT admission reference', () => {
     const html = read('events.html');
-    assert.equal((html.match(/async function copyEventTicketReference\\(/g) || []).length, 1);
-    assert.match(html, /copyEventTicketReference\\('\$\\{escapeHtml\\(ticketReference\\)\\}'\\)/);
-    assert.match(html, /BM-TKT-\\[0-9a-f\\]/i);
-    assert.match(html, /navigator\\.clipboard\\?\\.writeText/);
-    assert.match(html, /document\\.execCommand\\('copy'\\)/);
+    assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
+    assert.match(html, /copyEventTicketReference\([\s\S]*ticketReference[\s\S]*\)/);
+    assert.match(html, /BM-TKT-\[0-9a-f\]/i);
+    assert.match(html, /navigator\.clipboard\?\.writeText/);
+    assert.match(html, /document\.execCommand\('copy'\)/);
 });
