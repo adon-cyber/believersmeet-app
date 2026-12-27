@@ -2062,7 +2062,7 @@ function generateCouponCode() {
         window.crypto.getRandomValues(bytes);
         const token = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
         input.value = `CPN-${token}`;
-        setAdminCouponFeedback('A secure coupon code has been generated. Check it before issuing the pass.', 'success');
+        setAdminCouponFeedback('Your coupon code is ready. Check the details before issuing the pass.', 'success');
     }
 
     function toggleFreeEvent() {
@@ -3020,7 +3020,7 @@ async function handleAdminRegister(event) {
 
             if (result?.already_issued === true) {
                 closeEventTicketCheckout();
-                showSuccessToast('Your payment is already confirmed and your event ticket has been issued.');
+                showSuccessToast('Your payment is confirmed and your event ticket is ready.');
                 await loadEvents();
                 return;
             }
@@ -3249,7 +3249,7 @@ async function deleteEventDraft(draftId) {
             if (storageError) console.warn('[events] deleted draft banner could not be removed:', storageError);
         }
         if (currentEventDraftId === draftId) resetEventFormForNew();
-        showSuccessToast('Event draft deleted.');
+        showSuccessToast('Your saved event draft has been removed.');
         await loadEventDrafts();
     } catch (error) {
         console.error('[events] draft deletion failed:', error);
@@ -3290,7 +3290,7 @@ async function saveEventDraft() {
 
         closeEventModal();
         resetEventFormForNew();
-        showSuccessToast('Event draft saved privately. You can continue editing it from My Drafts.');
+        showSuccessToast('Your draft has been saved privately. You can find it under My Drafts and continue editing it there.');
         if (!document.getElementById('event-drafts-modal')?.classList.contains('hidden')) await loadEventDrafts();
     } catch (error) {
         console.error('[events] saving event draft failed:', error);
@@ -3401,7 +3401,7 @@ async function handleCreateEvent(e) {
 
         closeEventModal();
         resetEventFormForNew();
-        showSuccessToast('Event published successfully.');
+        showSuccessToast('Your event is now published and visible to attendees.');
         await Promise.all([loadEvents(), loadAdminEventsDropdown(), loadEventDrafts()]);
     } catch (error) {
         console.error('Event publication failed:', error);
@@ -3682,7 +3682,7 @@ async function handleCreateEvent(e) {
           throw insertError;
         }
 
-        alert(`Successfully signed up for "${slotTitle}"!`);
+        alert(`You’re signed up for "${slotTitle}".`);
         if (typeof loadVolunteerRoster === 'function') {
           loadVolunteerRoster();
         } else {
@@ -3741,9 +3741,9 @@ async function handleCreateEvent(e) {
             }
 
             if (typeof showSuccessToast === 'function') {
-                showSuccessToast(`Cancelled sign-up for ${slotTitle || 'the slot'}.`);
+                showSuccessToast(`Your sign-up for ${slotTitle || 'this slot'} has been cancelled.`);
             } else {
-                alert(`Successfully opted out of ${slotTitle || 'the slot'}.`);
+                alert(`Your sign-up for ${slotTitle || 'this slot'} has been cancelled.`);
             }
 
             if (typeof loadVolunteerRoster === 'function') {
@@ -3820,7 +3820,7 @@ async function handleCreateEvent(e) {
                 input.remove();
                 if (!copied) throw new Error('Clipboard copy was unavailable.');
             }
-            showSuccessToast('Paid ticket reference copied.');
+            showSuccessToast('The ticket reference has been copied. You can paste it into a message or record.');
         } catch (error) {
             console.error('[events] ticket reference copy failed:', error);
             showSuccessToast('Copy was unavailable. Select the ticket reference and copy it manually.', true);
@@ -4406,7 +4406,7 @@ async function renderCouponCards(regList) {
 
             if (error) throw error;
 
-            alert("Event violation report submitted successfully to Super Administrators.");
+            alert('Your report has been sent to the BelieversMeet team. Thank you for letting us know.');
             document.getElementById('event-report-modal').remove();
         } catch (err) {
             alert("Failed to submit event violation: " + err.message);
@@ -4472,7 +4472,7 @@ async function renderCouponCards(regList) {
             if (desiredStatus === 'registered') {
                 if (regBtn) regBtn.classList.add('hidden');
                 if (optBtn) optBtn.classList.remove('hidden');
-                alert("Successfully registered!");
+                alert("You’re registered for this event.");
             } else {
                 if (regBtn) regBtn.classList.remove('hidden');
                 if (optBtn) optBtn.classList.add('hidden');
@@ -4710,7 +4710,7 @@ async function renderCouponCards(regList) {
                             (selectedVenueTicketMember.email ? ' • ' + selectedVenueTicketMember.email : '');
                         selected.className = 'rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900';
                     }
-                    setEventPaymentFeedback('Member selected. Creating an order does not issue a ticket; Finance approval is still required.', 'success');
+                    setEventPaymentFeedback('The attendee is selected. Creating an order does not issue a ticket; Finance must review the payment first.', 'success');
                 });
             });
         } catch (error) {
@@ -4773,7 +4773,7 @@ async function renderCouponCards(regList) {
                 result.querySelector('#event-venue-copy-order-id')?.addEventListener('click', async function () {
                     try {
                         await navigator.clipboard.writeText(String(data.order_id));
-                        setEventPaymentFeedback('Order ID copied.', 'success');
+                        setEventPaymentFeedback('The order number has been copied.', 'success');
                     } catch (_) {
                         setEventPaymentFeedback('Copy was unavailable. Select the order ID above and copy it manually.', 'warning');
                     }
@@ -4781,7 +4781,7 @@ async function renderCouponCards(regList) {
             }
             const paymentOrder = eventPaymentElement('event-manual-payment-order-id');
             if (paymentOrder && evt.can_record_payment === true) paymentOrder.value = data.order_id;
-            setEventPaymentFeedback('Order created. Record the actual receipt separately; admission is locked until independent Finance approval.', 'success');
+            setEventPaymentFeedback('Your unpaid ticket order has been created. Record the payment receipt separately. The attendee will receive a ticket only after Finance approval.', 'success');
             form.reset();
             selectedVenueTicketMember = null;
             updateVenueAttendeeType();
@@ -4940,9 +4940,10 @@ async function renderCouponCards(regList) {
             if (error) throw error;
             setEventPaymentFeedback(
                 decision === 'approve'
-                    ? 'Payment approved. Ticket status: ' + (data.ticket_status || 'ISSUED') +
-                        '. Share reference ' + (data.ticket_reference || '') + ' with the attendee.'
-                    : 'Payment rejected. No paid ticket was issued.',
+                    ? (data?.ticket_status === 'ISSUED'
+                        ? 'The payment has been approved and the ticket has been issued. Share the ticket reference ' + (data.ticket_reference || 'shown in the ticket list') + ' with the attendee.'
+                        : 'The payment has been approved, but a ticket was not issued automatically. Check the ticket record before allowing admission.')
+                    : 'This payment was not approved. No event ticket was issued.',
                 decision === 'approve' ? 'success' : 'warning'
             );
             await Promise.all([refreshEventPaymentInbox(), refreshEventPaymentSummary()]);
