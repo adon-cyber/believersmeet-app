@@ -264,7 +264,7 @@
                 p_starts_on: startsOn,
                 p_ends_on: endsOn
             });
-            showPageFeedback('Recurring schedule created. Its upcoming sessions have been generated.', 'success');
+            showPageFeedback('Your recurring attendance schedule has been created. Upcoming sessions are ready.', 'success');
             byId('attendance-schedule-form').reset();
             byId('attendance-start-date').value = localDateString();
             byId('attendance-time-zone').value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -517,7 +517,7 @@
                     attendanceStatus: next
                 });
                 button.textContent = 'Saved on this device';
-                showPageFeedback('Saved on this device — not synced. This mark is not yet part of church attendance records.', 'success');
+                showPageFeedback('This attendance mark is saved on this device only. It has not yet been added to your church’s attendance records.', 'success');
                 await window.BMOfflineAttendanceQueue.refresh();
             } catch (error) {
                 showPageFeedback(error?.message || 'This device could not safely save the offline attendance mark.', 'error');
@@ -543,7 +543,7 @@
                 p_status: next,
                 p_reason: reason
             });
-            showPageFeedback('Attendance saved.', 'success');
+            showPageFeedback('Attendance has been recorded for this session.', 'success');
             await loadSessions();
             await loadSessionRoster(selectedSession.session_id);
         } catch (error) {
@@ -568,7 +568,7 @@
                 p_reason: reason
             });
             byId('attendance-visitor-reason').value = '';
-            showPageFeedback('Anonymous visitor count saved.', 'success');
+            showPageFeedback('The visitor count has been recorded for this session.', 'success');
             await loadSessions();
             await loadSessionRoster(selectedSession.session_id);
         } catch (error) {
@@ -608,7 +608,7 @@
             byId('attendance-qr-expiry').textContent = 'Expires ' + formatDate(row.expires_at);
             byId('attendance-qr-fallback').textContent = 'Check-in code: ' + row.checkin_code;
             panel.classList.remove('hidden');
-            showPageFeedback('A new check-in code has been issued. Older codes for this session are no longer valid.', 'success');
+            showPageFeedback('A new check-in code is ready. Any previous code for this session will no longer work.', 'success');
         } catch (error) {
             showPageFeedback(error?.message || 'Could not issue a check-in code.', 'error');
         }
@@ -618,7 +618,7 @@
         if (!latestCheckinUrl) return;
         try {
             await navigator.clipboard.writeText(latestCheckinUrl);
-            showPageFeedback('Check-in link copied.', 'success');
+            showPageFeedback('The check-in link has been copied. You can share it with attendees.', 'success');
         } catch (_) {
             showPageFeedback('Copy is unavailable here. Share the displayed QR code or copy the address from the browser.', 'error');
         }
