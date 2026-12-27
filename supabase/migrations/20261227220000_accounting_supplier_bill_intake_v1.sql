@@ -1224,6 +1224,8 @@ DECLARE
     v_actor uuid:=auth.uid();
     v_church_id uuid;
     v_bill record;
+    v_lines jsonb;
+    v_snapshot record;
     v_action text;
     v_audit_action text;
 BEGIN
@@ -1263,6 +1265,38 @@ BEGIN
     IF v_actor=v_bill.created_by OR v_actor=v_bill.submitted_by THEN
         RAISE EXCEPTION 'The original creator and submitter cannot review their own supplier bill.'
             USING ERRCODE='42501';
+    END IF;
+
+    -- Re-resolve the submitted native-currency lines against the latest
+    -- approved spot rate. A revised rate invalidates the submitted snapshot:
+    -- the reviewer must return the bill so the creator can correct/resubmit.
+    IF p_to_status='approved' THEN
+        SELECT pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+                'description',l.description,
+                'expense_account_id',l.expense_account_id,
+                'fund_id',l.fund_id,
+                'department_id',l.department_id,
+                'amount',l.native_amount
+            ) ORDER BY l.line_number
+        ) INTO v_lines
+          FROM public.accounting_supplier_bill_lines l
+         WHERE l.church_id=v_church_id AND l.supplier_bill_id=p_supplier_bill_id;
+
+        SELECT * INTO v_snapshot
+          FROM public.accounting_supplier_bill_resolve_snapshot(
+              v_church_id,v_bill.supplier_id,v_bill.invoice_date,v_bill.currency_code,v_lines
+          );
+
+        IF v_bill.functional_currency IS DISTINCT FROM v_snapshot.functional_currency
+           OR v_bill.exchange_rate_id IS DISTINCT FROM v_snapshot.exchange_rate_id
+           OR v_bill.exchange_rate IS DISTINCT FROM v_snapshot.exchange_rate
+           OR v_bill.exchange_rate_effective_date IS DISTINCT FROM v_snapshot.exchange_rate_effective_date
+           OR v_bill.total_amount IS DISTINCT FROM v_snapshot.total_amount
+           OR v_bill.functional_amount IS DISTINCT FROM v_snapshot.functional_amount THEN
+            RAISE EXCEPTION 'The supplier bill exchange-rate snapshot has changed. Return the bill for correction and resubmission before approving.'
+                USING ERRCODE='55000';
+        END IF;
     END IF;
 
     UPDATE public.accounting_supplier_bills
