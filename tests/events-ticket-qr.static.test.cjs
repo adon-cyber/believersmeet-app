@@ -40,17 +40,17 @@ test('authorised guest lookup renders official QR passes only for completed, iss
     const end = events.indexOf('async function handleEventCheckinLookup(', start);
     assert.ok(start >= 0 && end > start);
     const renderer = events.slice(start, end);
-    assert.match(events, /rpc\\('search_event_guest_ticket_passes'/);
-    assert.match(renderer, /paymentStatus === 'COMPLETED'/);
-    assert.match(renderer, /ticketStatus === 'ISSUED'/);
-    assert.match(renderer, /Boolean\\(guest\\?\\.ticket_issued_at\\)/);
-    assert.match(renderer, /!guest\\?\\.ticket_revoked_at/);
-    assert.match(renderer, /BM-GUEST-TKT-/);
-    assert.match(renderer, /data-bm-ticket-qr=/);
-    assert.match(renderer, /Ticket revoked or payment reversed/);
-    assert.match(renderer, /ticket needs Finance review/);
-    assert.match(events, /window\\.BelieversMeetEventTicketQR\\?\\.render\\(lookupResults\\)/);
-    assert.match(events, /function printEventGuestTicket\\(index\\)/);
+    assert.ok(events.includes("rpc('search_event_guest_ticket_passes'"));
+    assert.ok(renderer.includes("paymentStatus === 'COMPLETED'"));
+    assert.ok(renderer.includes("ticketStatus === 'ISSUED'"));
+    assert.ok(renderer.includes('Boolean(guest?.ticket_issued_at)'));
+    assert.ok(renderer.includes('!guest?.ticket_revoked_at'));
+    assert.ok(renderer.includes('BM-GUEST-TKT-'));
+    assert.ok(renderer.includes('data-bm-ticket-qr='));
+    assert.ok(renderer.includes('Ticket revoked or payment reversed'));
+    assert.ok(renderer.includes('ticket needs Finance review'));
+    assert.ok(events.includes('window.BelieversMeetEventTicketQR?.render(lookupResults)'));
+    assert.ok(events.includes('function printEventGuestTicket(index)'));
 });
 
 test('camera scanning requires an explicit click and fills the manual verification form without auto-check-in', () => {
