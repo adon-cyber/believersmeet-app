@@ -52,9 +52,8 @@ test('Every active application page loads the current shared BelieversMeet desig
         const links = html.match(/believersmeet-brand\.css/g) || [];
         assert.equal(links.length, 1, `${file} should load the shared stylesheet exactly once`);
         assert.ok(
-            html.includes('css/believersmeet-brand.css?v=20261211-ui-polish-v1') ||
-            html.includes('css/believersmeet-brand.css?v=20261211-church-owned-brand-v2'),
-            `${file} must use a current shared-brand cache key`
+            html.includes('css/believersmeet-brand.css?v=20261227-form-fields-v1'),
+            `${file} must use the current shared-brand cache key`
         );
     }
 
