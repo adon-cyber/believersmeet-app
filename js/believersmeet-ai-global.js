@@ -115,7 +115,7 @@
     }
 
     function normalizeHelpText(value) {
-        return String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+        return String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     }
 
     function rankLocalHelp(question) {
@@ -123,10 +123,10 @@
         if (!Array.isArray(entries)) return [];
         const stop = new Set(['the','and','for','with','from','what','where','when','how','can','does','this','that','your','you','are','is','to','of','in','on','my','a','an','do','i','it','be','or','if','me','please','help']);
         const aliases = { pass:['ticket','admission','entry','coupon'], ticket:['pass','admission','coupon'], coupon:['ticket','pass','admission','redeem'], expired:['expiry','validity','event date'], redeem:['use','check in','admission'], used:['redeemed','checked in','reuse'], budget:['accounting','finance'], pastor:['pastoral care'], offering:['giving','donation','tithe'], tithe:['giving','donation','offering'], otp:['verification','code'], qr:['ticket','coupon','check in'] };
-        const terms = normalizeHelpText(question).split(/\\s+/).filter(term => term.length > 1 && !stop.has(term));
+        const terms = normalizeHelpText(question).split(/\s+/).filter(term => term.length > 1 && !stop.has(term));
         if (!terms.length) return [];
         const expanded = new Set(terms);
-        terms.forEach(term => (aliases[term] || []).forEach(alias => normalizeHelpText(alias).split(/\\s+/).forEach(word => expanded.add(word))));
+        terms.forEach(term => (aliases[term] || []).forEach(alias => normalizeHelpText(alias).split(/\s+/).forEach(word => expanded.add(word))));
         const query = normalizeHelpText(question);
         return entries.map(entry => {
             const title = normalizeHelpText(entry.title);
@@ -169,7 +169,7 @@
             kind.textContent = availability === 'planned' ? 'Planned guide' : availability === 'preview' ? 'Preview guide' : 'Reviewed guide';
             const title = document.createElement('strong'); title.className = 'bm-ai-global-result-title'; title.textContent = String(entry.title || 'BelieversMeet guide').slice(0,160);
             item.append(kind,title);
-            if (entry.answer) { const summary=document.createElement('p'); summary.className='bm-ai-global-result-summary'; summary.textContent=String(entry.answer).replace(/\\s+/g,' ').slice(0,220); item.appendChild(summary); }
+            if (entry.answer) { const summary=document.createElement('p'); summary.className='bm-ai-global-result-summary'; summary.textContent=String(entry.answer).replace(/\s+/g,' ').slice(0,220); item.appendChild(summary); }
             (Array.isArray(entry.links) ? entry.links : []).slice(0,3).forEach(linkData => { const href=safeRoute(linkData && linkData.href); if(!href)return; const link=document.createElement('a'); link.className='bm-ai-global-result-link'; link.href=href; link.textContent=String(linkData.label || 'Open guide').slice(0,80); item.appendChild(link); });
             section.appendChild(item);
         });
@@ -344,7 +344,7 @@
                 history.push({ role: 'user', content: cleanQuestion });
                 history.push({ role: 'assistant', content: answerText });
                 if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
-                saveHistory(history);
+                saveHistory(history, historyKey);
             } finally {
                 if (assistantSessionActive) { activeRequestController=null; send.disabled=false; input.focus(); }
             }
