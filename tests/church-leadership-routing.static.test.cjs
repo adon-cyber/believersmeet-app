@@ -117,7 +117,7 @@ test('assigned Pastors can approve or decline their own counseling appointments'
 
 test('counseling submission confirmation describes the pastoral and Admin recipients', () => {
   const page = read('counseling.html');
-  assert.match(page, /assigned pastoral team and Church Admin will receive it/i);
+  assert.match(page, /appointment request has been sent to the pastoral care team\. Your Church Admin can also see it/i);
 });
 
 test('routing changes are audited and newly assigned users receive a minimal notification', () => {
