@@ -983,4 +983,179 @@ BEGIN
 END;
 $fiscal_year_final_state_check$;
 
+
+-- FX safety acceptance: exchange rates retain independent approval, while
+-- new FX valuation preparation remains blocked until the explicit feature gate
+-- is enabled by a separately governed rollout.
+CREATE TEMP TABLE bm_fx_rate_test_state (
+    currency_code text NOT NULL,
+    rate_id uuid
+) ON COMMIT DROP;
+GRANT SELECT, INSERT, UPDATE ON pg_temp.bm_fx_rate_test_state TO authenticated;
+
+INSERT INTO pg_temp.bm_fx_rate_test_state(currency_code)
+SELECT c.currency_code
+  FROM public.accounting_currency_catalog c
+ WHERE c.is_current IS TRUE
+   AND c.is_platform_supported IS TRUE
+   AND c.currency_code<>'UGX'
+ ORDER BY CASE WHEN c.currency_code='USD' THEN 0 ELSE 1 END,c.currency_code
+ LIMIT 1;
+
+DO $fx_currency_fixture_preflight$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_temp.bm_fx_rate_test_state) THEN
+        RAISE EXCEPTION 'FX runtime fixture requires at least one non-functional current supported currency';
+    END IF;
+END;
+$fx_currency_fixture_preflight$;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_rate_maker_checker_acceptance$
+DECLARE
+    v_currency text;
+    v_rate_id uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT currency_code INTO v_currency FROM pg_temp.bm_fx_rate_test_state;
+
+    PERFORM public.accounting_enable_church_currency(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        v_currency,
+        'Disposable FX rate approval fixture'
+    );
+
+    v_rate_id:=public.accounting_create_exchange_rate(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        v_currency,
+        'UGX',
+        DATE '2025-12-31',
+        'closing',
+        3700.000000000000,
+        'runtime-test',
+        'RCNV2-FX-RATE-001',
+        'Disposable exchange-rate maker-checker acceptance'
+    );
+
+    BEGIN
+        PERFORM public.accounting_approve_exchange_rate(v_rate_id);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'Exchange-rate creator unexpectedly approved their own rate';
+    END IF;
+
+    UPDATE pg_temp.bm_fx_rate_test_state SET rate_id=v_rate_id;
+END;
+$fx_rate_maker_checker_acceptance$;
+RESET ROLE;
+
+DO $fx_rate_creator_denial_postcondition$
+DECLARE
+    v_rate_id uuid;
+    v_status text;
+    v_approved_by uuid;
+BEGIN
+    SELECT rate_id INTO v_rate_id FROM pg_temp.bm_fx_rate_test_state;
+    SELECT status,approved_by INTO v_status,v_approved_by
+      FROM public.accounting_exchange_rates
+     WHERE id=v_rate_id;
+
+    IF v_status IS DISTINCT FROM 'draft' OR v_approved_by IS NOT NULL THEN
+        RAISE EXCEPTION 'Denied self-approval changed the FX exchange-rate state';
+    END IF;
+END;
+$fx_rate_creator_denial_postcondition$;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fx_rate_independent_approval$
+DECLARE
+    v_rate_id uuid;
+BEGIN
+    SELECT rate_id INTO v_rate_id FROM pg_temp.bm_fx_rate_test_state;
+    PERFORM public.accounting_approve_exchange_rate(v_rate_id);
+END;
+$fx_rate_independent_approval$;
+RESET ROLE;
+
+DO $fx_rate_approval_postcondition$
+DECLARE
+    v_rate_id uuid;
+    v_status text;
+    v_approved_by uuid;
+    v_audit_count integer;
+BEGIN
+    SELECT rate_id INTO v_rate_id FROM pg_temp.bm_fx_rate_test_state;
+    SELECT status,approved_by INTO v_status,v_approved_by
+      FROM public.accounting_exchange_rates
+     WHERE id=v_rate_id;
+
+    SELECT pg_catalog.count(*)::integer INTO v_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_rate_id AND action='exchange_rate_approved'
+       AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid;
+
+    IF v_status IS DISTINCT FROM 'approved'
+       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_audit_count<>1 THEN
+        RAISE EXCEPTION 'Independent Financial Approver did not approve and audit the FX rate correctly';
+    END IF;
+END;
+$fx_rate_approval_postcondition$;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_valuation_gate_denial$
+DECLARE
+    v_denied boolean:=false;
+    v_error text;
+BEGIN
+    BEGIN
+        PERFORM public.accounting_prepare_fx_valuation(
+            '30000000-0000-4000-8000-000000000201'::uuid,
+            '30000000-0000-4000-8000-000000000501'::uuid,
+            'Disposable attempt while native multicurrency gate is disabled'
+        );
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied
+       OR v_error IS DISTINCT FROM 'New FX valuation preparation is disabled until the church native multicurrency feature gate is enabled.' THEN
+        RAISE EXCEPTION 'FX valuation preparation did not fail closed on the disabled native multicurrency gate: %',v_error;
+    END IF;
+END;
+$fx_valuation_gate_denial$;
+RESET ROLE;
+
+DO $fx_valuation_gate_postcondition$
+DECLARE
+    v_count integer;
+BEGIN
+    IF (SELECT native_multicurrency_journals_enabled
+          FROM public.accounting_settings
+         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid) IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'FX runtime test unexpectedly enabled the church native multicurrency feature gate';
+    END IF;
+
+    SELECT pg_catalog.count(*)::integer INTO v_count
+      FROM public.accounting_fx_valuation_runs
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND accounting_period_id='30000000-0000-4000-8000-000000000501'::uuid;
+
+    IF v_count<>0 THEN
+        RAISE EXCEPTION 'Disabled FX feature gate created a valuation run unexpectedly';
+    END IF;
+END;
+$fx_valuation_gate_postcondition$;
+
 ROLLBACK;
