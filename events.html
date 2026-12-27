@@ -494,7 +494,7 @@
             }
         }
 
-        /* Only the coupon whose Print button was pressed is sent to the printer. */
+        /* Only the selected admission pass is moved to the print root and sent to the printer. */
         @media print {
             @page { size: A4 portrait; margin: 12mm; }
 
@@ -3964,17 +3964,32 @@ async function resolveAttendeePhotoUrl(photoValue) {
 }
 
 function printEventTicketCard(card) {
-    if (!card || !card.classList.contains('bm-ticket-coupon')) return;
+    if (!card || !card.classList.contains('bm-ticket-coupon') || !card.parentNode) return;
 
     document.querySelectorAll('.bm-ticket-coupon.bm-print-target').forEach(item => {
         item.classList.remove('bm-print-target');
     });
 
+    const originalParent = card.parentNode;
+    const placeholder = document.createComment('event-ticket-print-position');
+    originalParent.insertBefore(placeholder, card);
+
     card.classList.add('bm-print-target');
     document.body.classList.add('bm-print-coupon');
+    document.body.appendChild(card);
 
+    let cleanedUp = false;
     const cleanup = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+
         card.classList.remove('bm-print-target');
+        if (placeholder.parentNode) {
+            placeholder.parentNode.insertBefore(card, placeholder);
+            placeholder.remove();
+        } else if (originalParent.isConnected) {
+            originalParent.appendChild(card);
+        }
         document.body.classList.remove('bm-print-coupon');
     };
 
@@ -3985,7 +4000,7 @@ function printEventTicketCard(card) {
         window.removeEventListener('afterprint', cleanup);
         cleanup();
         console.error('Unable to print event ticket:', error);
-        showSuccessToast('Unable to open the print dialog. Please try again.', 'error');
+        showSuccessToast('Unable to open the print dialog. Please try again.', true);
     }
 }
 
