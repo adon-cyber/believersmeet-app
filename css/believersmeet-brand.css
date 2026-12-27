@@ -1324,3 +1324,234 @@ header img[src*="images/BELIEVERS.LOGO.png"]:not(.bm-site-footer__logo):not(#chu
   width: 42px;
   height: 42px;
 }
+
+
+/* =====================================================================
+   BelieversMeet Form Field Refinement v1.0
+   Adds clear validation, accessible choice controls, file-upload polish,
+   and reusable field grouping without changing form data or behaviour.
+   ===================================================================== */
+
+:root {
+  --bm-control-danger: #b91c1c;
+  --bm-control-danger-ring: rgba(220, 38, 38, 0.14);
+  --bm-control-disabled-bg: #f1f5f9;
+  --bm-control-disabled-text: #64748b;
+  --bm-control-choice: #2563eb;
+}
+
+/* Keep option controls native and accessible while aligning their brand tint. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--bm-control-choice);
+  vertical-align: middle;
+}
+
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+/* File inputs retain native operation, with a clearer upload action. */
+input[type="file"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  color: var(--bm-control-text);
+  font-family: var(--bm-font-family);
+  font-size: 0.875rem;
+}
+
+input[type="file"]::file-selector-button {
+  min-height: 2.5rem;
+  margin-right: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  color: var(--bm-color-primary-deep);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.65rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+/* Native and custom fields can expose the same clear invalid state using
+   the standard aria-invalid attribute set by their existing validators. */
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"],
+.bm-form-control[aria-invalid="true"],
+.bm-input[aria-invalid="true"],
+.bm-select[aria-invalid="true"],
+.bm-textarea[aria-invalid="true"] {
+  border-color: var(--bm-control-danger);
+  box-shadow: 0 0 0 1px var(--bm-control-danger-ring);
+}
+
+input[aria-invalid="true"]:focus,
+select[aria-invalid="true"]:focus,
+textarea[aria-invalid="true"]:focus,
+.bm-form-control[aria-invalid="true"]:focus,
+.bm-input[aria-invalid="true"]:focus,
+.bm-select[aria-invalid="true"]:focus,
+.bm-textarea[aria-invalid="true"]:focus {
+  border-color: var(--bm-control-danger);
+  box-shadow: 0 0 0 3px var(--bm-control-danger-ring);
+}
+
+/* Required markers are opt-in so existing forms keep their current labels. */
+.bm-field--required .bm-field-label::after,
+.bm-field--required .bm-form-label::after {
+  content: " *";
+  color: var(--bm-control-danger);
+  font-weight: 800;
+}
+
+.bm-field-optional {
+  margin-left: 0.35rem;
+  color: var(--bm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Reusable prefix/suffix grouping for amounts, currencies and references. */
+.bm-input-group {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.bm-input-group > input,
+.bm-input-group > select,
+.bm-input-group > textarea,
+.bm-input-group > .bm-form-control,
+.bm-input-group > .bm-input,
+.bm-input-group > .bm-select {
+  flex: 1 1 auto;
+  width: 1%;
+  min-width: 0;
+  border-radius: 0;
+}
+
+.bm-input-group > :first-child {
+  border-top-left-radius: var(--bm-control-radius);
+  border-bottom-left-radius: var(--bm-control-radius);
+}
+
+.bm-input-group > :last-child {
+  border-top-right-radius: var(--bm-control-radius);
+  border-bottom-right-radius: var(--bm-control-radius);
+}
+
+.bm-input-addon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid var(--bm-control-border);
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.bm-input-group > * + * {
+  margin-left: -1px;
+}
+
+.bm-form-grid > *,
+.bm-form-field,
+.bm-field {
+  min-width: 0;
+}
+
+.bm-form-section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.bm-form-section + .bm-form-section {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--bm-color-border);
+}
+
+.bm-form-section-title {
+  margin: 0;
+  color: var(--bm-color-text-main);
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.bm-form-section-description {
+  margin: -0.55rem 0 0;
+  color: var(--bm-color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+/* Keep validation and upload controls readable in dark workspaces. */
+.dark input[type="file"] {
+  color: #e5e7eb;
+}
+
+.dark input[type="file"]::file-selector-button {
+  color: #dbeafe;
+  background: #1e3a8a;
+  border-color: #3b82f6;
+}
+
+.dark input[type="file"]::file-selector-button:hover {
+  background: #1d4ed8;
+  border-color: #60a5fa;
+}
+
+.dark input[aria-invalid="true"],
+.dark select[aria-invalid="true"],
+.dark textarea[aria-invalid="true"],
+.dark .bm-form-control[aria-invalid="true"],
+.dark .bm-input[aria-invalid="true"],
+.dark .bm-select[aria-invalid="true"],
+.dark .bm-textarea[aria-invalid="true"] {
+  border-color: #f87171;
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.2);
+}
+
+.dark .bm-input-addon {
+  color: #e5e7eb;
+  background: #1f2937;
+  border-color: #4b5563;
+}
+
+@media (max-width: 640px) {
+  .bm-input-addon {
+    min-height: 2.9rem;
+    padding-right: 0.7rem;
+    padding-left: 0.7rem;
+    font-size: 0.8125rem;
+  }
+
+  .bm-form-section {
+    gap: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="file"]::file-selector-button {
+    transition: none;
+  }
+}
+
+/* === End BelieversMeet Form Field Refinement v1.0 === */
