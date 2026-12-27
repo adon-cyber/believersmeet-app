@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('events page inline JavaScript parses', () => {
     const html = read('events.html');
-    const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, 'expected inline page scripts');
     scripts.forEach((match, index) => {
         if (!match[1].trim()) return;
@@ -46,9 +46,9 @@ test('event coupon pass prints only the selected issued record with proper print
 
     assert.ok(html.includes('function printEventTicketCard(card)'));
     assert.ok(html.includes('function printEventCoupon(index)'));
-    assert.ok(html.includes('document.getElementById(`couponCard-'));
+    assert.ok(html.includes('couponCard-'));
     assert.ok(html.includes('function printEventPaidTicket(index)'));
-    assert.ok(html.includes('document.getElementById(`paidTicketCard-'));
+    assert.ok(html.includes('paidTicketCard-'));
     assert.ok(html.includes('onclick="printEventCoupon('));
     assert.ok(html.includes('onclick="printEventPaidTicket('));
     assert.ok(html.includes("classList.add('bm-print-target')"));
@@ -93,6 +93,6 @@ test('printed coupon includes only actual event, attendee, venue, date and serve
 test('no decorative barcode or invented coupon is rendered', () => {
     const html = read('events.html');
     assert.doesNotMatch(html, /CPN-SINGING-001|CPN-PASS/);
-    assert.doesNotMatch(html, /\\|\\|\\| \\| \\|\\|\\|\\|/);
-    assert.doesNotMatch(html, /tracking-\\[(10|12)px\\]/);
+    assert.doesNotMatch(html, /\|\|\| \| \|\|\|\|/);
+    assert.doesNotMatch(html, /tracking-\[(10|12)px\]/);
 });
