@@ -162,7 +162,7 @@ BEGIN
                     v_expected_message, v_target_status;
             END IF;
 
-            IF pg_catalog.position(v_expected_message IN pg_catalog.lower(v_message)) = 0 THEN
+            IF pg_catalog.strpos(pg_catalog.lower(v_message), v_expected_message) = 0 THEN
                 RAISE EXCEPTION 'Unexpected denial for % -> %: %',
                     v_expected_message, v_target_status, v_message;
             END IF;
