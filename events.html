@@ -4245,8 +4245,8 @@ async function renderCouponCards(regList) {
                 </footer>
 
                 ${couponExpired || couponRedeemed
-                    ? '<p class="bm-ticket-expired-notice no-print">' + (couponExpired ? 'Expired coupons cannot be printed or used for admission.' : 'Redeemed coupons cannot be printed or used again.') + '</p>'
-                    : '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i>' + (hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation') + '</button></div>'}
+                    ? `<p class="bm-ticket-expired-notice no-print">${couponExpired ? 'Expired coupons cannot be printed or used for admission.' : 'Redeemed coupons cannot be printed or used again.'}</p>`
+                    : `<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(${index})"><i class="fas fa-print" aria-hidden="true"></i>${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}</button></div>`}
             </article>
         `;
     }).join('');
