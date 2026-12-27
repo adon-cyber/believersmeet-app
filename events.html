@@ -636,6 +636,8 @@
         .bm-events-page .bm-ticket-brand-copy strong { color: #ffffff; font-size: .98rem; font-weight: 900; letter-spacing: -.02em; }
         .bm-events-page .bm-ticket-brand-copy span { color: #dbeafe; font-size: .65rem; font-weight: 600; letter-spacing: .06em; }
         .bm-events-page .bm-ticket-header-status { display: grid; justify-items: end; gap: .35rem; flex: 0 0 auto; text-align: right; }
+        .bm-events-page .bm-ticket-status.is-expired,.bm-events-page .bm-ticket-status.is-redeemed { color:#991b1b; background:#fee2e2; border-color:#fecaca; }
+        .bm-events-page .bm-ticket-expired-notice { margin:0; padding:.8rem 1.5rem 1rem; color:#991b1b; background:#fff7f7; font-size:.75rem; font-weight:800; text-align:right; }
         .bm-events-page .bm-ticket-status {
             display: inline-flex; align-items: center; min-height: 26px; padding: .35rem .65rem;
             border: 1px solid rgba(255,255,255,.42); border-radius: 999px; color: #ffffff;
@@ -4103,6 +4105,18 @@ async function enrichCouponChurchBranding(registrations) {
     });
 }
 
+function isEventCouponExpired(eventDateValue) {
+    if (!eventDateValue) return true;
+    const eventDate = new Date(eventDateValue);
+    if (!Number.isFinite(eventDate.getTime())) return true;
+    const expiresAtUtc = Date.UTC(
+        eventDate.getUTCFullYear(),
+        eventDate.getUTCMonth(),
+        eventDate.getUTCDate() + 1
+    );
+    return Date.now() >= expiresAtUtc;
+}
+
 async function renderCouponCards(regList) {
     const container = document.getElementById('coupon-result-container');
     if (!container) return;
@@ -4125,11 +4139,18 @@ async function renderCouponCards(regList) {
         // A registration is not admission. Only an explicitly Free event with
         // a persisted, server-issued coupon receives an official admission pass.
         const hasFreeCoupon = isFree && couponCode.length > 0;
-        const ticketTypeLabel = hasFreeCoupon
+        const couponExpired = hasFreeCoupon && isEventCouponExpired(evt.event_date);
+        const couponRedeemed = hasFreeCoupon && evt.coupon_redeemed === true;
+        const activeFreeCoupon = hasFreeCoupon && !couponExpired && !couponRedeemed;
+        const ticketTypeLabel = activeFreeCoupon
             ? 'Free admission — coupon issued'
-            : pricingType === 'paid'
-                ? 'Paid event — use the separate verified Paid Tickets section'
-                : 'Registration confirmation — coupon not issued';
+            : couponExpired
+                ? 'Free admission — coupon expired'
+                : couponRedeemed
+                    ? 'Free admission — already redeemed'
+                    : pricingType === 'paid'
+                        ? 'Paid event — use the separate verified Paid Tickets section'
+                        : 'Registration confirmation — coupon not issued';
         const attendeeName = reg.attendee_name || 'Attendee name not recorded';
         const attendeeEmail = reg.attendee_email || 'Attendee email not recorded';
         const venue = evt.location || 'Venue to be confirmed';
@@ -4144,7 +4165,7 @@ async function renderCouponCards(regList) {
                 id="couponCard-${index}"
                 class="bm-ticket-coupon ${hasFreeCoupon ? 'is-official-pass' : 'is-registration-confirmation'}"
                 style="--bm-ticket-accent: ${couponBgColor};"
-                aria-label="${hasFreeCoupon ? 'Official event admission pass' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
+                aria-label="${activeFreeCoupon ? 'Official event admission pass' : couponExpired ? 'Expired event admission coupon' : couponRedeemed ? 'Redeemed event admission coupon' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
             >
                 <header class="bm-ticket-header">
                     <div class="bm-ticket-brand">
@@ -4155,10 +4176,10 @@ async function renderCouponCards(regList) {
                         </div>
                     </div>
                     <div class="bm-ticket-header-status">
-                        <span class="bm-ticket-status ${hasFreeCoupon ? 'is-valid' : 'is-confirmation'}">
-                            ${hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'}
+                        <span class="bm-ticket-status ${activeFreeCoupon ? 'is-valid' : couponExpired ? 'is-expired' : couponRedeemed ? 'is-redeemed' : 'is-confirmation'}">
+                            ${activeFreeCoupon ? 'OFFICIAL ENTRY PASS' : couponExpired ? 'EXPIRED COUPON' : couponRedeemed ? 'ALREADY REDEEMED' : 'REGISTRATION ONLY'}
                         </span>
-                        <span class="bm-ticket-event-type">${hasFreeCoupon ? 'FREE ADMISSION' : 'NOT AN ADMISSION PASS'}</span>
+                        <span class="bm-ticket-event-type">${activeFreeCoupon ? 'FREE ADMISSION' : couponExpired ? 'NOT VALID FOR ENTRY' : couponRedeemed ? 'ALREADY CHECKED IN' : 'NOT AN ADMISSION PASS'}</span>
                     </div>
                 </header>
 
@@ -4199,32 +4220,33 @@ async function renderCouponCards(regList) {
                     <aside class="bm-ticket-code-panel" aria-label="Event coupon code">
                         <div class="bm-ticket-code-heading">
                             <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
-                            <span class="bm-ticket-code-flag">${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
+                            <span class="bm-ticket-code-flag">${activeFreeCoupon ? 'ISSUED' : couponExpired ? 'EXPIRED' : couponRedeemed ? 'REDEEMED' : 'NOT ISSUED'}</span>
                         </div>
-                        ${hasFreeCoupon ? `<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="${escapeHtml(couponCode)}">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>` : ''}
+                        ${activeFreeCoupon ? `<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="${escapeHtml(couponCode)}">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>` : ''}
                         <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon code not issued')}</strong>
-                        <p>${hasFreeCoupon
-                            ? 'Present this exact code to the event check-in team. It will be verified against your registration.'
-                            : pricingType === 'paid'
-                                ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
-                                : 'Your registration is recorded, but this document does not grant entry until a coupon is issued.'}</p>
+                        <p>${activeFreeCoupon
+                            ? 'Present this exact code to the event check-in team. It is valid only through the event date and can be redeemed once.'
+                            : couponExpired
+                                ? 'This coupon expired when the event date ended. It cannot be used for admission.'
+                                : couponRedeemed
+                                    ? 'This coupon has already been redeemed at check-in and cannot be used again.'
+                                    : pricingType === 'paid'
+                                        ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
+                                        : 'Your registration is recorded, but this document does not grant entry until a coupon is issued.'}</p>
                     </aside>
                 </div>
 
                 <footer class="bm-ticket-footer">
                     <div>
-                        <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
-                        <span>${hasFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : 'This document is not valid for event entry.'}</span>
+                        <strong>${activeFreeCoupon ? 'Please present this pass at check-in.' : couponExpired ? 'This coupon has expired.' : couponRedeemed ? 'This coupon has already been used.' : 'Registration confirmation only.'}</strong>
+                        <span>${activeFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : couponExpired || couponRedeemed ? 'It cannot be used for another admission.' : 'This document is not valid for event entry.'}</span>
                     </div>
                     <span class="bm-ticket-footer-brand">${escapeHtml(churchName)}</span>
                 </footer>
 
-                <div class="bm-ticket-print-actions no-print">
-                    <button type="button" onclick="printEventCoupon(${index})">
-                        <i class="fas fa-print" aria-hidden="true"></i>
-                        ${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}
-                    </button>
-                </div>
+                ${couponExpired || couponRedeemed
+                    ? '<p class="bm-ticket-expired-notice no-print">' + (couponExpired ? 'Expired coupons cannot be printed or used for admission.' : 'Redeemed coupons cannot be printed or used again.') + '</p>'
+                    : '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i>' + (hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation') + '</button></div>'}
             </article>
         `;
     }).join('');
