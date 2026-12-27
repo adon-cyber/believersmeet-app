@@ -105,6 +105,8 @@ test('runtime fixture covers deferred receipt, early-recognition denial, deliver
     assert.match(runtime, /accounting_approve_journal/);
     assert.match(runtime, /accounting_post_journal/);
     assert.match(runtime, /ticket_revenue_recognized/);
+    assert.match(runtime, /SELECT id,status INTO v_revenue_event,v_revenue_status/);
+    assert.match(runtime, /j\.source_event_id=v_revenue_event/);
     assert.match(runtime, /v_clearing_debit IS DISTINCT FROM 10000/i);
     assert.match(runtime, /v_deferred_receipt_credit IS DISTINCT FROM 10000/i);
     assert.match(runtime, /v_deferred_revenue_debit IS DISTINCT FROM 10000/i);
