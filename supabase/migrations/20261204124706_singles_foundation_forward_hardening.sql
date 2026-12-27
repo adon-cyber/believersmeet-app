@@ -405,7 +405,7 @@ BEGIN
                         ),
                         false
                     );
-                $function$
+                $function$;
             $create_target$;
         ELSE
             RAISE EXCEPTION 'can_view_singles_photo(uuid) differs from both the verified Staging definition and the exact committed-foundation predecessor; refusing to overwrite it.';
@@ -446,7 +446,7 @@ BEGIN
                     ),
                     false
                 );
-            $function$
+            $function$;
         $create_target$;
     END IF;
 

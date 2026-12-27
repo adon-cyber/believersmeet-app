@@ -143,7 +143,6 @@ BEGIN
         '/church-status.html'
     );
 END;
-$function$
-
+$function$;
 
 COMMIT;
