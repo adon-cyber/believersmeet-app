@@ -191,10 +191,18 @@ test('PostgreSQL runtime contract covers distinct actors, USD conversion, RLS an
 });
 
 test('Current Accounting PostgreSQL 17 workflow replays Expense Requests and runs its behavior contract', () => {
-  assert.match(workflow, /20261224123000_harden_reconciliation_statement_intake\.sql/);
-  assert.match(workflow, /20261224124500_allow_period_close_audit_actions\.sql/);
-  assert.match(workflow, /20261224130000_accounting_expense_request_permissions\.sql/);
-  assert.match(workflow, /20261224140000_accounting_expense_requests_workflow\.sql/);
+  for (const migration of [
+    '20261224123000_harden_reconciliation_statement_intake.sql',
+    '20261224124500_allow_period_close_audit_actions.sql',
+    '20261224130000_accounting_expense_request_permissions.sql',
+    '20261224140000_accounting_expense_requests_workflow.sql'
+  ]) {
+    assert.ok(
+      fs.existsSync(path.join(root, 'supabase/migrations', migration)),
+      'Missing Expense Requests replay dependency: ' + migration
+    );
+  }
+  assert.match(workflow, /find supabase\/migrations -maxdepth 1/);
   assert.match(workflow, /supabase\/tests\/accounting_expense_requests_behavior\.sql/);
   assert.match(workflow, /node --test tests\/\*\.test\.cjs/);
 });
