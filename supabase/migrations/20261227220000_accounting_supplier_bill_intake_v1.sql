@@ -136,7 +136,7 @@ BEGIN
           AND description NOT IN (
             'Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings and periods. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.',
             'Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings, native account currencies and FX accounts, church-enabled currencies, exchange-rate drafts, FX valuation preparation and submission, fiscal-year configuration and close preparation/finalization, reconciliation management, and reopening eligible closed accounting periods with an audited reason. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.',
-            'Leads church Finance operations and oversees supplier records and supplier bills, including independent review where authorized. This V1 release does not authorize, prepare or release supplier payments and does not post journals from bill approval.'
+            'Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings, native account currencies and FX accounts, church-enabled currencies, exchange-rate drafts, FX valuation preparation and submission, fiscal-year configuration and close preparation/finalization, reconciliation management, and reopening eligible closed accounting periods with an audited reason. Oversees supplier records and bills, including independent bill review where authorized. This V1 supplier-bill release does not authorize, prepare or release supplier payments and does not post journals from bill approval. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.'
           )
     ) THEN
         RAISE EXCEPTION 'Finance Administrator role description differs from the reviewed release boundaries.';
@@ -1614,15 +1614,15 @@ UPDATE public.church_financial_role_permissions rp
    AND rp.permission_description='Create and manage supplier bills and bill payments.';
 
 UPDATE public.church_financial_roles
-   SET description='Leads church Finance operations and oversees supplier records and supplier bills, including independent review where authorized. This V1 release does not authorize, prepare or release supplier payments and does not post journals from bill approval.'
+   SET description='Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings, native account currencies and FX accounts, church-enabled currencies, exchange-rate drafts, FX valuation preparation and submission, fiscal-year configuration and close preparation/finalization, reconciliation management, and reopening eligible closed accounting periods with an audited reason. Oversees supplier records and bills, including independent bill review where authorized. This V1 supplier-bill release does not authorize, prepare or release supplier payments and does not post journals from bill approval. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.'
  WHERE role_code='finance_administrator';
 
 UPDATE public.church_financial_roles
-   SET description='Maintains accounting records, prepares journals and performs authorized posting. Creates supplier records and prepares supplier bills for independent review. Does not authorize its own bills or prepare/release payments.'
+   SET description='Maintains accounting records, prepares and posts authorized journals, manages the chart of accounts, prepares and submits FX valuation runs, generates approved FX valuation journals, and prepares fiscal-year close runs and draft closing journals. Creates supplier records and prepares supplier bills for independent review. Does not authorize its own bills or prepare/release payments; supplier settlement is a separate release.'
  WHERE role_code='accountant';
 
 UPDATE public.church_financial_roles
-   SET description='Oversees treasury activity, cash and bank reconciliation, and independently reviews eligible submitted supplier bills within delegated controls. Cannot create bills or prepare/release payments; supplier settlement is a separate release.'
+   SET description='Oversees treasury activity and bank/cash reconciliation, prepares and submits FX valuation runs, generates approved FX valuation journals, approves submitted budgets within delegated controls, and independently reviews eligible submitted supplier bills. Cannot create bills or prepare/release payments; supplier settlement is a separate release.'
  WHERE role_code='treasurer';
 
 COMMIT;
