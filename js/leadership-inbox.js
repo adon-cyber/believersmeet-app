@@ -266,8 +266,7 @@
                 p_appointment_id: button.dataset.counselingId, p_new_status: decision
             });
             if (result.error) throw result.error;
-            notice('Counseling appointment ' + decision.toLowerCase() +
-                ' successfully. The decision has been archived and the requester has been notified.', 'success');
+            notice('The counselling appointment has been ' + decision.toLowerCase() + '. The requester has been notified.', 'success');
             await loadInbox(state.filter, state.offset);
         } catch (error) {
             notice(error.message || 'The counseling response could not be saved.', 'error');
@@ -287,8 +286,8 @@
             });
             if (result.error) throw result.error;
             notice(nextStatus === 'closed'
-                ? 'Assignment closed and archived. It remains available under Archived and All records.'
-                : 'Request marked as contacted. This action has been added to its activity history.', 'success');
+                ? 'This follow-up assignment has been closed. You can still find it under Archived or All records.'
+                : 'The request has been marked as contacted.', 'success');
             await loadInbox(state.filter, state.offset);
         } catch (error) {
             notice(error.message || 'The assignment could not be updated.', 'error');
