@@ -4838,8 +4838,7 @@ async function renderCouponCards(regList) {
             });
             if (error) throw error;
             setEventPaymentFeedback(
-                'Payment recorded as ' + (data.payment_status || 'awaiting_approval') +
-                '. No admission ticket is valid until the independent Finance Approver approves it.',
+                'Your payment details have been recorded. An authorised Finance Approver must review them before a ticket can be issued.',
                 'success'
             );
             form.reset();
