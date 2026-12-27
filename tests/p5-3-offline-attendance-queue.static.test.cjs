@@ -61,7 +61,7 @@ test('enqueuing an operation and its duplicate-target lock share one read/write 
     assert.match(queue, /await runTransaction\(\[OPS_STORE, LOCKS_STORE\], 'readwrite'/);
     assert.match(queue, /await render\(\);\s*return operation;/);
     assert.match(attendance, /await window\.BMOfflineAttendanceQueue\.enqueue\(/);
-    assert.match(attendance, /Saved on this device — not synced/);
+    assert.match(queue, /Saved on this device — not synced/);
 });
 
 test('offline marks are limited to first-time manual attendance and never corrections', () => {
@@ -138,7 +138,7 @@ test('a replayed original conflict or rejection is never reported as synced', ()
 test('account-scoped discard verifies ownership and releases only that item lock', () => {
     assert.match(queue, /async function discard\(operationId\)/);
     assert.match(queue, /state\.onDiscard\(operation\)/);
-    assert.match(attendance, /button\.textContent = 'Saved locally'/);
+    assert.match(attendance, /button\.textContent = 'Saved on this device'/);
     assert.match(attendance, /button\.textContent = 'Save'/);
     assert.match(queue, /operation\.ownerUserId !== state\.ownerUserId/);
     assert.match(queue, /operations\.delete\(operationId\)/);
@@ -150,7 +150,7 @@ test('visible UI distinguishes local pending marks from server-confirmed records
     assert.match(queue, /Saved on this device — not synced/);
     assert.match(queue, /Synced to church records/);
     assert.match(queue, /Needs attention — not recorded/);
-    assert.match(attendance, /not yet part of church attendance records/);
+    assert.match(attendance, /not yet been added to your church/);
     assert.match(page, /all financial actions remain online-only/);
 });
 
