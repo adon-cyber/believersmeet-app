@@ -2041,6 +2041,92 @@ function generateCouponCode() {
     }
 }
 
+function renderGuestEventTicketLookupCard(guest, index) {
+    const paymentStatus = String(guest?.payment_status || '').toUpperCase();
+    const ticketStatus = String(guest?.ticket_status || '').toUpperCase();
+    const ticketReference = String(guest?.ticket_reference || '').trim();
+    const isRevoked = paymentStatus === 'REVERSED'
+        || ticketStatus === 'REVOKED'
+        || Boolean(guest?.ticket_revoked_at);
+    const referenceIsValid = /^BM-GUEST-TKT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ticketReference);
+    const hasReadyPass = paymentStatus === 'COMPLETED'
+        && ticketStatus === 'ISSUED'
+        && Boolean(guest?.ticket_issued_at)
+        && !guest?.ticket_revoked_at
+        && referenceIsValid;
+    const attendeeName = String(guest?.attendee_name || 'Guest attendee');
+    const attendeeEmail = String(guest?.attendee_email || 'No attendee email recorded');
+
+    if (!hasReadyPass) {
+        const statusLabel = isRevoked
+            ? 'Ticket revoked or payment reversed'
+            : paymentStatus === 'PENDING'
+                ? 'Payment still pending — no pass issued'
+                : paymentStatus === 'COMPLETED' && ticketStatus === 'FULFILLMENT_FAILED'
+                    ? 'Payment received — ticket needs Finance review'
+                    : paymentStatus === 'COMPLETED'
+                        ? 'Ticket not issued — no pass available'
+                        : 'No active admission pass is available';
+        const guidance = isRevoked
+            ? 'Do not admit this attendee using this order. Ask the event Finance team to review the ticket record.'
+            : paymentStatus === 'COMPLETED'
+                ? 'No QR code or admission reference has been issued for this order. Do not admit until the church confirms ticket issuance.'
+                : 'No admission pass is available yet. Confirm the existing payment status with the event Finance team; do not start another payment.';
+        return '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">' +
+            '<div class="flex flex-wrap items-start justify-between gap-2"><div class="min-w-0">' +
+            '<p class="font-bold">' + escapeHtml(attendeeName) + '</p>' +
+            '<p class="mt-1 text-xs text-amber-900 break-all">' + escapeHtml(attendeeEmail) + '</p></div>' +
+            '<span class="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold">' + escapeHtml(statusLabel) + '</span></div>' +
+            '<p class="mt-2 text-xs text-amber-900">' + escapeHtml(guidance) + '</p></div>';
+    }
+
+    const eventTitle = String(guest.event_title || 'Church event');
+    const eventDateValue = guest.event_date ? new Date(guest.event_date) : null;
+    const eventDate = eventDateValue && !Number.isNaN(eventDateValue.getTime())
+        ? eventDateValue.toLocaleString()
+        : 'Date to be announced';
+    const venue = String(guest.event_location || 'Venue to be confirmed');
+    const churchName = String(guest.church_name || '').trim() || 'Church organiser';
+    const churchLogoUrl = safeCouponLogoUrl(guest.church_logo_url);
+    const churchMark = churchLogoUrl
+        ? '<img src="' + escapeHtml(churchLogoUrl) + '" alt="' + escapeHtml(churchName) + ' logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">'
+        : '<span class="bm-ticket-brand-fallback" aria-label="' + escapeHtml(churchName) + '"><i class="fas fa-church" aria-hidden="true"></i></span>';
+    const amount = formatEventCurrency(Number(guest.amount), guest.currency_code || 'UGX');
+    const checkedInAt = guest.checked_in_at ? new Date(guest.checked_in_at).toLocaleString() : '';
+    const alreadyCheckedIn = Boolean(guest.checked_in_at);
+    const statusText = alreadyCheckedIn ? 'ALREADY CHECKED IN' : 'OFFICIAL ENTRY PASS';
+    const statusFlag = alreadyCheckedIn ? 'USED' : 'ISSUED';
+    const useThisIdButton = alreadyCheckedIn
+        ? '<span class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Already checked in</span>'
+        : '<button type="button" data-use-event-checkin-reference data-reference="' + escapeHtml(ticketReference) +
+            '" data-attendee-name="' + escapeHtml(attendeeName) +
+            '" class="shrink-0 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800">Use This ID</button>';
+
+    return '<article id="guestTicketCard-' + index + '" class="bm-ticket-coupon is-official-pass is-paid-ticket is-guest-ticket" style="--bm-ticket-accent: ' + safeCouponColor(guest.coupon_color) + ';" aria-label="Official paid guest event admission pass for ' + escapeHtml(eventTitle) + '">' +
+        '<header class="bm-ticket-header">' +
+            '<div class="bm-ticket-brand">' + churchMark + '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong><span>OFFICIAL CHURCH EVENT</span></div></div>' +
+            '<div class="bm-ticket-header-status"><span class="bm-ticket-status is-valid">' + statusText + '</span><span class="bm-ticket-event-type">GUEST PAID ADMISSION · VERIFIED</span></div>' +
+        '</header>' +
+        '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">GUEST EVENT ADMISSION</span><h3>' + escapeHtml(eventTitle) + '</h3></div>' +
+        '<div class="bm-ticket-main">' +
+            '<section class="bm-ticket-attendee" aria-label="Guest attendee details"><div class="bm-ticket-attendee-photo"><span aria-hidden="true"><i class="fas fa-user"></i></span></div><div class="bm-ticket-attendee-copy"><span class="bm-ticket-field-label">ADMITTED GUEST</span><strong>' + escapeHtml(attendeeName) + '</strong><span>' + escapeHtml(attendeeEmail) + '</span></div></section>' +
+            '<div class="bm-ticket-detail-grid">' +
+                '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
+                '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
+                '<div class="bm-ticket-detail bm-ticket-detail-wide"><span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> PAYMENT</span><strong>' + escapeHtml(amount) + ' · Payment verified</strong></div>' +
+            '</div>' +
+            '<aside class="bm-ticket-code-panel" aria-label="Guest paid ticket QR code"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">VERIFIED ADMISSION QR</span><span class="bm-ticket-code-flag">' + statusFlag + '</span></div>' +
+                '<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="' + escapeHtml(ticketReference) + '">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>' +
+                '<strong class="bm-ticket-code">' + escapeHtml(ticketReference) + '</strong><p>Present this pass at event check-in. The QR contains only the admission reference, not the guest’s personal details.</p>' +
+            '</aside>' +
+        '</div>' +
+        '<footer class="bm-ticket-footer"><div><strong>' + (alreadyCheckedIn ? 'This ticket has already been used.' : 'Please present this pass at check-in.') + '</strong><span>' + (alreadyCheckedIn ? 'Checked in on ' + escapeHtml(checkedInAt) + '. A second admission is not permitted.' : 'Issued after payment verification by ' + escapeHtml(churchName) + '.') + '</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
+        '<div class="bm-ticket-print-actions no-print">' + useThisIdButton +
+            '<button type="button" class="bm-ticket-copy-action" onclick="copyEventTicketReference(\'' + escapeHtml(ticketReference) + '\')"><i class="fas fa-copy" aria-hidden="true"></i> Copy admission reference</button>' +
+            '<button type="button" onclick="printEventGuestTicket(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Ticket</button></div>' +
+    '</article>';
+}
+
 async function handleEventCheckinLookup(e) {
     e.preventDefault();
 
@@ -2107,19 +2193,19 @@ async function handleEventCheckinLookup(e) {
             })
             .filter(registration => registration.ticketReference);
 
-        const { data: guestData, error: guestError } = await window.sbClient.rpc('search_event_guest_tickets', {
+        const { data: guestData, error: guestError } = await window.sbClient.rpc('search_event_guest_ticket_passes', {
             p_event_id: eventId,
             p_search: query
         });
         if (guestError) throw guestError;
-        const guestMatches = (Array.isArray(guestData) ? guestData : [])
-            .filter(guest => guest.payment_status === 'COMPLETED' && guest.ticket_reference)
-            .map(guest => ({
-                attendeeName: guest.attendee_name || 'Guest attendee',
-                attendeeEmail: guest.attendee_email || '',
-                ticketReference: guest.ticket_reference,
-                admissionLabel: 'Guest paid ticket'
-            }));
+        const guestMatches = (Array.isArray(guestData) ? guestData : []).map(guest => ({
+            kind: 'guest_ticket',
+            guest,
+            attendeeName: guest.attendee_name || 'Guest attendee',
+            attendeeEmail: guest.attendee_email || '',
+            ticketReference: guest.ticket_reference || '',
+            admissionLabel: 'Guest paid ticket'
+        }));
         matches.push(...guestMatches);
 
         if (!matches.length) {
@@ -2132,22 +2218,27 @@ async function handleEventCheckinLookup(e) {
 
         if (lookupResults) {
             lookupResults.className = 'rounded-xl border border-blue-100 bg-white p-3 text-sm text-gray-800 space-y-2';
-            lookupResults.innerHTML = matches.slice(0, 10).map((registration, index) => `
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 p-3">
-                    <div class="min-w-0">
-                        <p class="font-bold text-gray-900">${escapeHtml(registration.attendeeName)}</p>
-                        <p class="text-xs text-gray-500 break-all">${escapeHtml(registration.attendeeEmail || 'No attendee email recorded')}</p>
-                        <p class="mt-1 text-xs font-semibold text-blue-800">${escapeHtml(registration.admissionLabel)}</p>
-                        <p class="mt-1 font-mono text-xs sm:text-sm font-bold text-gray-900 break-all">${escapeHtml(registration.ticketReference)}</p>
+            lookupResults.innerHTML = matches.slice(0, 10).map((registration, index) => {
+                if (registration.kind === 'guest_ticket') {
+                    return renderGuestEventTicketLookupCard(registration.guest, index);
+                }
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 p-3">
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-900">${escapeHtml(registration.attendeeName)}</p>
+                            <p class="text-xs text-gray-500 break-all">${escapeHtml(registration.attendeeEmail || 'No attendee email recorded')}</p>
+                            <p class="mt-1 text-xs font-semibold text-blue-800">${escapeHtml(registration.admissionLabel)}</p>
+                            <p class="mt-1 font-mono text-xs sm:text-sm font-bold text-gray-900 break-all">${escapeHtml(registration.ticketReference)}</p>
+                        </div>
+                        <button type="button" data-use-event-checkin-reference
+                            data-reference="${escapeHtml(registration.ticketReference)}"
+                            data-attendee-name="${escapeHtml(registration.attendeeName)}"
+                            class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg">
+                            Use This ID
+                        </button>
                     </div>
-                    <button type="button" data-use-event-checkin-reference
-                        data-reference="${escapeHtml(registration.ticketReference)}"
-                        data-attendee-name="${escapeHtml(registration.attendeeName)}"
-                        class="shrink-0 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg">
-                        Use This ID
-                    </button>
-                </div>
-            `).join('') + (matches.length > 10
+                `;
+            }).join('') + (matches.length > 10
                 ? '<p class="text-xs text-gray-500">Showing the first 10 matches. Refine your search to narrow the list.</p>'
                 : '');
 
@@ -2173,6 +2264,7 @@ async function handleEventCheckinLookup(e) {
                     }
                 });
             });
+            window.BelieversMeetEventTicketQR?.render(lookupResults);
         }
     } catch (err) {
         console.error('Event attendee reference search failed:', err);
@@ -3590,7 +3682,7 @@ async function handleCreateEvent(e) {
 
     async function copyEventTicketReference(reference) {
         const value = String(reference || '').trim();
-        if (!/^BM-TKT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return;
+        if (!/^(?:BM-TKT|BM-GUEST-TKT)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return;
         try {
             if (navigator.clipboard?.writeText) {
                 await navigator.clipboard.writeText(value);
@@ -3904,6 +3996,11 @@ function printEventCoupon(index) {
 
 function printEventPaidTicket(index) {
     const card = document.getElementById(`paidTicketCard-${index}`);
+    return printEventTicketCard(card);
+}
+
+function printEventGuestTicket(index) {
+    const card = document.getElementById(`guestTicketCard-${index}`);
     return printEventTicketCard(card);
 }
 
