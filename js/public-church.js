@@ -735,7 +735,7 @@ if (conversionForm) {
             conversionForm.classList.add('hidden');
 
             if (typeof showNotification === 'function') {
-                showNotification('Spiritual connection request submitted successfully!', 'success');
+                showNotification('Your request has been sent to the church. A church leader will contact you soon.', 'success');
             }
         } catch (err) {
             console.error("Submission error:", err);
@@ -781,9 +781,9 @@ const { error } = await publicSupabase.from('prayer_requests').insert({
             if (error) throw error;
 
             if (typeof showNotification === 'function') {
-                showNotification('Prayer request successfully submitted!', 'success');
+                showNotification('Your prayer request has been sent to the church.', 'success');
             } else {
-                alert('Prayer request successfully submitted!');
+                alert('Your prayer request has been sent to the church.');
             }
 
             document.getElementById('prayer-success-message').classList.remove('hidden');
