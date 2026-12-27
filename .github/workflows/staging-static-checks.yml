@@ -188,6 +188,12 @@ jobs:
           PGPASSWORD: postgres
         run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_budget_creator_checker_behavior.sql
 
+      - name: Run Expense Requests PostgreSQL 17 runtime acceptance
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_expense_requests_behavior.sql
+
       - name: Stop local Supabase stack
         if: always()
         run: |
