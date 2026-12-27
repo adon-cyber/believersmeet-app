@@ -256,7 +256,7 @@
                     if (error) throw error;
                     saveBlob(createCsvBlob('Attendance summary', churchName, period, definitions, latest),
                         'believersmeet-attendance-' + period.from + '-to-' + period.to + '.csv');
-                    setFeedback('attendance-report-feedback', 'Aggregate CSV downloaded. The export was recorded in the church audit log.');
+                    setFeedback('attendance-report-feedback', 'Your attendance report has been downloaded.');
                 } catch (error) {
                     setFeedback('attendance-report-feedback', error?.message || 'The export could not be audited; no file was downloaded.', true);
                 } finally { button.disabled = false; }
@@ -318,7 +318,7 @@
                     if (error) throw error;
                     saveBlob(createCsvBlob(title, churchName, period, definitions, latest),
                         'believersmeet-' + reportType.replace(/_/g, '-') + '-' + period.from + '-to-' + period.to + '.csv');
-                    setFeedback('visitor-report-feedback', 'Aggregate CSV downloaded. The export was recorded without storing visitor contact details.');
+                    setFeedback('visitor-report-feedback', 'Your visitor report has been downloaded. Visitor contact details were not included.');
                 } catch (error) {
                     setFeedback('visitor-report-feedback', error?.message || 'The export could not be audited; no file was downloaded.', true);
                 } finally { button.disabled = false; }
