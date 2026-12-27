@@ -32,7 +32,7 @@ BEGIN
         RAISE EXCEPTION 'Event not found.' USING ERRCODE = 'P0002';
     END IF;
 
-    IF pg_catalog.clock_timestamp() >= (pg_catalog.date_trunc('day', v_event_date) + interval '1 day') THEN
+    IF pg_catalog.clock_timestamp() >= (((v_event_date AT TIME ZONE 'Africa/Kampala')::date + 1)::timestamp AT TIME ZONE 'Africa/Kampala') THEN
         RAISE EXCEPTION 'This event has expired. New coupons can no longer be issued.'
             USING ERRCODE = '55000';
     END IF;
@@ -302,7 +302,7 @@ BEGIN
 
     ELSIF v_ticket.pricing_type = 'free' THEN
         IF v_ticket.event_date IS NULL
-           OR pg_catalog.clock_timestamp() >= (pg_catalog.date_trunc('day', v_ticket.event_date) + interval '1 day') THEN
+           OR pg_catalog.clock_timestamp() >= (((v_ticket.event_date AT TIME ZONE 'Africa/Kampala')::date + 1)::timestamp AT TIME ZONE 'Africa/Kampala') THEN
             RAISE EXCEPTION 'This event has expired. Its free admission coupons are no longer valid.'
                 USING ERRCODE = '55000';
         END IF;
