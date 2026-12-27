@@ -35,6 +35,24 @@ test('QR payloads are limited to references accepted by the existing check-in se
     assert.doesNotMatch(qr, /attendee_name|attendee_email|phone|email/i);
 });
 
+test('authorised guest lookup renders official QR passes only for completed, issued and non-revoked orders', () => {
+    const start = events.indexOf('function renderGuestEventTicketLookupCard(');
+    const end = events.indexOf('async function handleEventCheckinLookup(', start);
+    assert.ok(start >= 0 && end > start);
+    const renderer = events.slice(start, end);
+    assert.match(events, /rpc\\('search_event_guest_ticket_passes'/);
+    assert.match(renderer, /paymentStatus === 'COMPLETED'/);
+    assert.match(renderer, /ticketStatus === 'ISSUED'/);
+    assert.match(renderer, /Boolean\\(guest\\?\\.ticket_issued_at\\)/);
+    assert.match(renderer, /!guest\\?\\.ticket_revoked_at/);
+    assert.match(renderer, /BM-GUEST-TKT-/);
+    assert.match(renderer, /data-bm-ticket-qr=/);
+    assert.match(renderer, /Ticket revoked or payment reversed/);
+    assert.match(renderer, /ticket needs Finance review/);
+    assert.match(events, /window\\.BelieversMeetEventTicketQR\\?\\.render\\(lookupResults\\)/);
+    assert.match(events, /function printEventGuestTicket\\(index\\)/);
+});
+
 test('camera scanning requires an explicit click and fills the manual verification form without auto-check-in', () => {
     assert.match(qr, /event-checkin-qr-start[\s\S]*addEventListener\('click', startQrScanner\)/);
     assert.match(qr, /input\.value = reference/);
