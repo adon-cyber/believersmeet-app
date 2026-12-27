@@ -1499,8 +1499,8 @@ BEGIN
         RAISE EXCEPTION 'Denied FX valuation self-approval changed the submitted run state';
     END IF;
 
-    INSERT INTO pg_temp.bm_fx_valuation_lifecycle_state(valuation_run_id)
-    VALUES(v_run);
+    UPDATE pg_temp.bm_fx_valuation_lifecycle_state
+       SET valuation_run_id=v_run;
 END;
 $fx_valuation_prepare_calculate_submit$;
 RESET ROLE;
