@@ -20,7 +20,7 @@ test('venue order UI supports a member or event-only guest without account creat
   assert.match(page,/p_buyer_user_id: type === 'member'/);
   assert.match(page,/p_guest_name: type === 'guest'/);
   assert.match(page,/Guests receive an event-only identity; BelieversMeet will not create a member account/);
-  assert.match(page,/No admission ticket has been issued/);
+  assert.match(page,/Your ticket order has been created\. This is not an admission ticket yet/);
 });
 
 test('manual payment UI sends the immutable order reference and supported payment method details',()=>{
@@ -31,7 +31,7 @@ test('manual payment UI sends the immutable order reference and supported paymen
   for(const key of ['p_order_id','p_payment_method','p_payment_reference','p_payment_date','p_payer_name','p_payer_email','p_payer_phone','p_method_description','p_notes']){
     assert.ok(page.includes(key),'missing RPC argument '+key);
   }
-  assert.match(page,/No admission ticket is valid until the independent Finance Approver approves it/);
+  assert.match(page,/no admission ticket is valid until an independent Finance Approver approves the payment/);
 });
 
 test('Finance inbox only presents decision controls to users with approval capability',()=>{
