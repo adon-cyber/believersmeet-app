@@ -56,14 +56,14 @@
                 parsed.querySelectorAll('script,style,nav,footer,form,button,header').forEach(node => node.remove());
                 parsed.querySelectorAll('h1,h2,h3,h4').forEach((heading, index) => {
                     if (additions.length >= 100) return;
-                    const title = String(heading.textContent || '').replace(/\\s+/g, ' ').trim();
+                    const title = String(heading.textContent || '').replace(/\s+/g, ' ').trim();
                     if (title.length < 4 || title.length > 140) return;
                     const section = heading.closest('section,article') || heading.parentElement;
-                    const answer = String(section?.textContent || heading.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 1200);
+                    const answer = String(section?.textContent || heading.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
                     if (answer.length < 24) return;
                     const links = Array.from(section?.querySelectorAll('a[href]') || []).slice(0, 3).map(link => ({ label: String(link.textContent || 'Open guide').trim().slice(0, 80), href: link.getAttribute('href') })).filter(link => safeRoute(link.href));
                     if (!links.length) links.push({ label: 'Open full guide', href: route });
-                    additions.push({ id: 'guide-doc-' + route.replace(/[^a-z0-9]/gi, '-') + '-' + index, title, questions: ['How do I use ' + title + '?', 'Where can I find the guide for ' + title + '?'], keywords: normalizeHelpText(title).split(/\\s+/), answer, links, availability: 'available' });
+                    additions.push({ id: 'guide-doc-' + route.replace(/[^a-z0-9]/gi, '-') + '-' + index, title, questions: ['How do I use ' + title + '?', 'Where can I find the guide for ' + title + '?'], keywords: normalizeHelpText(title).split(/\s+/), answer, links, availability: 'available' });
                 });
             } catch (error) { /* A missing guide page must not disable the curated help catalogue. */ }
         }));
@@ -332,7 +332,7 @@
                 const payload = await response.json().catch(() => ({}));
                 if (!assistantSessionActive) return;
                 appendSearchResults(thread, payload.results);
-                await ensureKnowledge();
+                await ensureGuideIndex();
                 if (!assistantSessionActive) return;
                 appendLocalHelpResults(thread, cleanQuestion);
                 resultCount = Array.isArray(payload.results) ? payload.results.length : 0;
@@ -366,7 +366,7 @@
                 }
             } catch (error) {
                 if (!assistantSessionActive || error?.name === 'AbortError') return;
-                await ensureKnowledge();
+                await ensureGuideIndex();
                 if (!assistantSessionActive) return;
                 const localEntry = findLocalHelp(cleanQuestion);
                 answerText = localEntry?.answer || error?.message || 'BelieversMeet AI is temporarily unavailable.';
