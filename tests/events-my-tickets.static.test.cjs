@@ -125,11 +125,11 @@ test('pending ticket tracking ID comes from the buyer-only RPC, not direct trans
     assert.match(migration, /REVOKE ALL ON FUNCTION/);
 });
 
-test('paid ticket copy action accepts only a real BM-TKT admission reference', () => {
+test('member and guest ticket copy actions accept only valid opaque admission references', () => {
     const html = read('events.html');
     assert.equal((html.match(/async function copyEventTicketReference\(/g) || []).length, 1);
     assert.match(html, /copyEventTicketReference\([\s\S]*ticketReference[\s\S]*\)/);
-    assert.match(html, /BM-TKT-\[0-9a-f\]/i);
+    assert.match(html, /BM-TKT\|BM-GUEST-TKT/);
     assert.match(html, /navigator\.clipboard\?\.writeText/);
     assert.match(html, /document\.execCommand\('copy'\)/);
 });
