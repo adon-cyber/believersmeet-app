@@ -1158,4 +1158,463 @@ BEGIN
 END;
 $fx_valuation_gate_postcondition$;
 
+
+-- Full FX valuation lifecycle: the church gate is enabled only inside this
+-- disposable transaction. A native-currency receipt is posted at an approved
+-- spot rate, then revalued at a separate approved closing rate.
+CREATE TEMP TABLE bm_fx_valuation_lifecycle_state (
+    currency_code text NOT NULL,
+    spot_rate_id uuid,
+    initial_journal_id uuid NOT NULL,
+    valuation_run_id uuid,
+    valuation_journal_id uuid
+) ON COMMIT DROP;
+GRANT SELECT, INSERT, UPDATE ON pg_temp.bm_fx_valuation_lifecycle_state TO authenticated;
+
+INSERT INTO pg_temp.bm_fx_valuation_lifecycle_state (
+    currency_code,initial_journal_id
+)
+SELECT currency_code,'30000000-0000-4000-8000-000000000611'::uuid
+  FROM pg_temp.bm_fx_rate_test_state;
+
+DO $fx_valuation_fixture_preflight$
+DECLARE
+    v_closing_rate uuid;
+    v_closing_status text;
+    v_currency text;
+BEGIN
+    SELECT currency_code,rate_id
+      INTO v_currency,v_closing_rate
+      FROM pg_temp.bm_fx_rate_test_state;
+
+    SELECT status INTO v_closing_status
+      FROM public.accounting_exchange_rates
+     WHERE id=v_closing_rate
+       AND church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND base_currency=v_currency
+       AND quote_currency='UGX'
+       AND effective_date=DATE '2025-12-31'
+       AND rate_type='closing'
+       AND rate_value=3700;
+
+    IF v_closing_status IS DISTINCT FROM 'approved' THEN
+        RAISE EXCEPTION 'Full FX valuation fixture requires its independently approved 2025-12-31 closing rate';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.accounting_funds
+         WHERE id='30000000-0000-4000-8000-000000000301'::uuid
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_accounts
+         WHERE id BETWEEN '30000000-0000-4000-8000-000000000410'::uuid
+                      AND '30000000-0000-4000-8000-000000000415'::uuid
+    ) OR EXISTS (
+        SELECT 1 FROM public.accounting_journals
+         WHERE id='30000000-0000-4000-8000-000000000611'::uuid
+    ) THEN
+        RAISE EXCEPTION 'FX valuation fixture identifiers already exist; refusing to overwrite data';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_periods
+         WHERE id='30000000-0000-4000-8000-000000000501'::uuid
+           AND church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND start_date=DATE '2025-01-01'
+           AND end_date=DATE '2025-12-31'
+           AND status='open'
+    ) THEN
+        RAISE EXCEPTION 'FX valuation fixture requires the existing open 2025 annual period';
+    END IF;
+END;
+$fx_valuation_fixture_preflight$;
+
+INSERT INTO public.accounting_funds (
+    id,church_id,fund_code,fund_name,fund_type,is_default
+) VALUES (
+    '30000000-0000-4000-8000-000000000301',
+    '30000000-0000-4000-8000-000000000201',
+    'FX-TEST','Disposable FX Valuation Fund','unrestricted',FALSE
+);
+
+INSERT INTO public.accounting_accounts (
+    id,church_id,account_code,account_name,account_type,normal_balance,
+    currency_code,is_monetary_account,monetary_account_kind,
+    allow_direct_posting,is_active
+) VALUES
+    ('30000000-0000-4000-8000-000000000410','30000000-0000-4000-8000-000000000201',
+     'FX-TST-BANK','Disposable Foreign Currency Bank','asset','debit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000411','30000000-0000-4000-8000-000000000201',
+     'FX-TST-RG','Disposable Realized FX Gain','income','credit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000412','30000000-0000-4000-8000-000000000201',
+     'FX-TST-RL','Disposable Realized FX Loss','expense','debit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000413','30000000-0000-4000-8000-000000000201',
+     'FX-TST-UG','Disposable Unrealized FX Gain','income','credit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000414','30000000-0000-4000-8000-000000000201',
+     'FX-TST-UL','Disposable Unrealized FX Loss','expense','debit',
+     'UGX',FALSE,NULL,TRUE,TRUE),
+    ('30000000-0000-4000-8000-000000000415','30000000-0000-4000-8000-000000000201',
+     'FX-TST-INC','Disposable FX Test Receipt Income','income','credit',
+     'UGX',FALSE,NULL,TRUE,TRUE);
+
+-- The test turns this feature gate on only for the disposable CI church inside
+-- the outer transaction; ROLLBACK restores the original disabled state.
+UPDATE public.accounting_settings
+   SET native_multicurrency_journals_enabled=TRUE
+ WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_spot_rate_and_mapping_setup$
+DECLARE
+    v_currency text;
+    v_rate_id uuid;
+BEGIN
+    SELECT currency_code INTO v_currency
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+
+    PERFORM public.accounting_configure_monetary_account(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000410'::uuid,
+        v_currency,
+        'bank',
+        'Configure disposable foreign currency bank for FX acceptance'
+    );
+
+    PERFORM public.accounting_upsert_fx_account_config(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000301'::uuid,
+        '30000000-0000-4000-8000-000000000411'::uuid,
+        '30000000-0000-4000-8000-000000000412'::uuid,
+        '30000000-0000-4000-8000-000000000413'::uuid,
+        '30000000-0000-4000-8000-000000000414'::uuid,
+        'Disposable realized and unrealized FX mapping acceptance'
+    );
+
+    v_rate_id:=public.accounting_create_exchange_rate(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        v_currency,
+        'UGX',
+        DATE '2025-12-31',
+        'spot',
+        3600.000000000000,
+        'runtime-test',
+        'RCNV2-FX-SPOT-001',
+        'Disposable 2025-12-31 spot rate for native currency position'
+    );
+
+    UPDATE pg_temp.bm_fx_valuation_lifecycle_state
+       SET spot_rate_id=v_rate_id;
+END;
+$fx_spot_rate_and_mapping_setup$;
+RESET ROLE;
+
+-- The spot-rate creator cannot approve it. A distinct Financial Approver does.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fx_spot_rate_independent_approval$
+DECLARE
+    v_rate_id uuid;
+BEGIN
+    SELECT spot_rate_id INTO v_rate_id
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+    PERFORM public.accounting_approve_exchange_rate(v_rate_id);
+END;
+$fx_spot_rate_independent_approval$;
+RESET ROLE;
+
+-- Create the manual journal header as disposable fixture data; line construction,
+-- submission, approval and posting all go through the secured application RPCs.
+INSERT INTO public.accounting_journals (
+    id,church_id,journal_number,period_id,journal_date,description,
+    functional_currency,status,total_debits,total_credits,approval_required,created_by
+) VALUES (
+    '30000000-0000-4000-8000-000000000611',
+    '30000000-0000-4000-8000-000000000201',
+    'FX-RT-2025-001',
+    '30000000-0000-4000-8000-000000000501',
+    DATE '2025-12-31',
+    'Disposable native foreign currency receipt before period-end valuation',
+    'UGX','draft',0,0,FALSE,
+    '30000000-0000-4000-8000-000000000101'
+);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_native_receipt_journal_workflow$
+DECLARE
+    v_journal uuid;
+    v_lines jsonb;
+BEGIN
+    SELECT initial_journal_id INTO v_journal
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+
+    v_lines:=pg_catalog.jsonb_build_array(
+        pg_catalog.jsonb_build_object(
+            'account_id','30000000-0000-4000-8000-000000000410',
+            'fund_id','30000000-0000-4000-8000-000000000301',
+            'description','USD bank receipt at approved spot rate',
+            'debit_amount',0,
+            'credit_amount',0,
+            'account_debit_amount',10,
+            'account_credit_amount',0,
+            'transaction_reference','RCNV2-FX-NATIVE-RECEIPT-001'
+        ),
+        pg_catalog.jsonb_build_object(
+            'account_id','30000000-0000-4000-8000-000000000415',
+            'fund_id','30000000-0000-4000-8000-000000000301',
+            'description','Disposable native currency receipt source',
+            'debit_amount',0,
+            'credit_amount',36000
+        )
+    );
+
+    PERFORM public.accounting_update_draft_journal(
+        v_journal,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        DATE '2025-12-31',
+        'Disposable 10-unit native currency receipt',
+        v_lines
+    );
+    PERFORM public.accounting_submit_journal(v_journal);
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_journals
+         WHERE id=v_journal AND status='submitted' AND approval_required IS TRUE
+           AND total_debits=36000 AND total_credits=36000
+    ) THEN
+        RAISE EXCEPTION 'Native-currency receipt journal did not submit with its server-calculated functional amount and approval requirement';
+    END IF;
+END;
+$fx_native_receipt_journal_workflow$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fx_native_receipt_journal_approval$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT initial_journal_id INTO v_journal
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+    PERFORM public.accounting_approve_journal(v_journal);
+END;
+$fx_native_receipt_journal_approval$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_native_receipt_journal_posting$
+DECLARE
+    v_journal uuid;
+BEGIN
+    SELECT initial_journal_id INTO v_journal
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+    PERFORM public.accounting_post_journal(v_journal);
+END;
+$fx_native_receipt_journal_posting$;
+RESET ROLE;
+
+DO $fx_native_position_postcondition$
+DECLARE
+    v_currency text;
+    v_native numeric(20,4);
+    v_carrying numeric(20,4);
+    v_status text;
+    v_spot_rate uuid;
+BEGIN
+    SELECT currency_code,spot_rate_id
+      INTO v_currency,v_spot_rate
+      FROM pg_temp.bm_fx_valuation_lifecycle_state;
+
+    SELECT native_balance,functional_carrying_amount
+      INTO v_native,v_carrying
+      FROM public.accounting_fx_account_fund_positions
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND ledger_account_id='30000000-0000-4000-8000-000000000410'::uuid
+       AND fund_id='30000000-0000-4000-8000-000000000301'::uuid
+       AND currency_code=v_currency;
+
+    SELECT status INTO v_status
+      FROM public.accounting_exchange_rates
+     WHERE id=v_spot_rate;
+
+    IF v_native IS DISTINCT FROM 10::numeric
+       OR v_carrying IS DISTINCT FROM 36000::numeric
+       OR v_status IS DISTINCT FROM 'approved' THEN
+        RAISE EXCEPTION 'Posted native receipt did not establish the expected 10-unit position at the approved spot carrying value';
+    END IF;
+END;
+$fx_native_position_postcondition$;
+
+-- Prepare, calculate and submit as the original preparer. The preparer is also
+-- assigned the approver role, so the database maker-checker rule is tested
+-- against accumulated multi-role membership.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_valuation_prepare_calculate_submit$
+DECLARE
+    v_run uuid;
+    v_item_count integer;
+    v_denied boolean:=FALSE;
+    v_error text;
+BEGIN
+    v_run:=public.accounting_prepare_fx_valuation(
+        '30000000-0000-4000-8000-000000000201'::uuid,
+        '30000000-0000-4000-8000-000000000501'::uuid,
+        'Disposable 2025 period-end foreign currency revaluation'
+    );
+    v_item_count:=public.accounting_calculate_fx_valuation(v_run);
+
+    IF v_item_count<>1 THEN
+        RAISE EXCEPTION 'Expected exactly one foreign monetary FX valuation item, found %',v_item_count;
+    END IF;
+
+    PERFORM public.accounting_submit_fx_valuation(v_run);
+
+    BEGIN
+        PERFORM public.accounting_approve_fx_valuation(v_run);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied:=TRUE;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'FX valuation preparer unexpectedly approved their own submitted run';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.accounting_fx_valuation_runs
+         WHERE id=v_run AND status='submitted' AND prepared_by=auth.uid()
+           AND approved_by IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Denied FX valuation self-approval changed the submitted run state';
+    END IF;
+
+    INSERT INTO pg_temp.bm_fx_valuation_lifecycle_state(valuation_run_id)
+    VALUES(v_run);
+END;
+$fx_valuation_prepare_calculate_submit$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $fx_valuation_independent_approval$
+DECLARE
+    v_run uuid;
+BEGIN
+    SELECT valuation_run_id INTO v_run
+      FROM pg_temp.bm_fx_valuation_lifecycle_state
+     WHERE valuation_run_id IS NOT NULL;
+    PERFORM public.accounting_approve_fx_valuation(v_run);
+END;
+$fx_valuation_independent_approval$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $fx_valuation_generate_and_post$
+DECLARE
+    v_run uuid;
+    v_journal uuid;
+BEGIN
+    SELECT valuation_run_id INTO v_run
+      FROM pg_temp.bm_fx_valuation_lifecycle_state
+     WHERE valuation_run_id IS NOT NULL;
+
+    v_journal:=public.accounting_create_fx_valuation_journal(v_run);
+    UPDATE pg_temp.bm_fx_valuation_lifecycle_state
+       SET valuation_journal_id=v_journal
+     WHERE valuation_run_id=v_run;
+
+    PERFORM public.accounting_post_journal(v_journal);
+END;
+$fx_valuation_generate_and_post$;
+RESET ROLE;
+
+DO $fx_valuation_full_lifecycle_postcondition$
+DECLARE
+    v_currency text;
+    v_run uuid;
+    v_journal uuid;
+    v_run_status text;
+    v_journal_status text;
+    v_prepared_by uuid;
+    v_submitted_by uuid;
+    v_approved_by uuid;
+    v_native numeric(20,4);
+    v_carrying numeric(20,4);
+    v_adjustment numeric(20,4);
+    v_target numeric(20,4);
+    v_valuation_audit_count integer;
+    v_posted_audit_count integer;
+BEGIN
+    SELECT currency_code,valuation_run_id,valuation_journal_id
+      INTO v_currency,v_run,v_journal
+      FROM pg_temp.bm_fx_valuation_lifecycle_state
+     WHERE valuation_run_id IS NOT NULL;
+
+    SELECT status,prepared_by,submitted_by,approved_by
+      INTO v_run_status,v_prepared_by,v_submitted_by,v_approved_by
+      FROM public.accounting_fx_valuation_runs
+     WHERE id=v_run;
+
+    SELECT status INTO v_journal_status
+      FROM public.accounting_journals
+     WHERE id=v_journal AND fx_valuation_run_id=v_run;
+
+    SELECT native_balance,functional_carrying_amount
+      INTO v_native,v_carrying
+      FROM public.accounting_fx_account_fund_positions
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND ledger_account_id='30000000-0000-4000-8000-000000000410'::uuid
+       AND fund_id='30000000-0000-4000-8000-000000000301'::uuid
+       AND currency_code=v_currency;
+
+    SELECT adjustment_amount,target_functional_amount
+      INTO v_adjustment,v_target
+      FROM public.accounting_fx_valuation_items
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND valuation_run_id=v_run;
+
+    SELECT pg_catalog.count(*)::integer INTO v_valuation_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_run AND action='fx_valuation_posted'
+       AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid;
+
+    SELECT pg_catalog.count(*)::integer INTO v_posted_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_journal AND action='journal_posted'
+       AND actor_user_id='30000000-0000-4000-8000-000000000101'::uuid;
+
+    IF v_run_status IS DISTINCT FROM 'posted'
+       OR v_prepared_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_submitted_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000101'::uuid
+       OR v_approved_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_journal_status IS DISTINCT FROM 'posted'
+       OR v_native IS DISTINCT FROM 10::numeric
+       OR v_carrying IS DISTINCT FROM 37000::numeric
+       OR v_target IS DISTINCT FROM 37000::numeric
+       OR v_adjustment IS DISTINCT FROM 1000::numeric THEN
+        RAISE EXCEPTION 'FX valuation did not complete independent approval, journal posting and the expected 1,000 UGX carrying-value adjustment';
+    END IF;
+
+    IF v_valuation_audit_count<>1 OR v_posted_audit_count<>1 THEN
+        RAISE EXCEPTION 'FX valuation/journal posting did not create exactly one audit record for each completed transition';
+    END IF;
+END;
+$fx_valuation_full_lifecycle_postcondition$;
+
 ROLLBACK;
