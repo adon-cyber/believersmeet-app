@@ -110,7 +110,8 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.match(html, /size: A4 portrait/);
   assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
   assert.ok(html.includes('overflow: visible !important;'));
-  assert.ok(html.includes('body.bm-print-coupon #coupon-result-container {'));
+  assert.ok(html.includes('body.bm-print-coupon #coupon-result-container,'));
+  assert.ok(html.includes('body.bm-print-coupon #paid-ticket-result-container {'));
   assert.ok(html.includes('max-height: none !important;'));
   assert.match(html, /Print \/ Save Official Pass/);
   const rendererStart = html.indexOf('async function renderCouponCards(regList)');
