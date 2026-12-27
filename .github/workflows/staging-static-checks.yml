@@ -182,6 +182,12 @@ jobs:
           PGPASSWORD: postgres
         run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_advanced_role_permissions_contract.sql
 
+      - name: Run budget maker-checker PostgreSQL runtime contract
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_budget_creator_checker_behavior.sql
+
       - name: Stop local Supabase stack
         if: always()
         run: |
