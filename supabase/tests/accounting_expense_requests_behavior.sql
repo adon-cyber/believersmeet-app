@@ -227,9 +227,39 @@ SELECT
 FROM public.church_financial_roles r
 WHERE r.role_code='finance_administrator' AND r.is_active IS TRUE;
 
+-- Use the same transaction-scoped one-use platform-admin authorization
+-- required by the V4 profile protection trigger. This synthetic actor is the
+-- disposable Budget Manager fixture (106); the Finance-role assignment remains
+-- available for the later permission checks after this guarded profile update.
+INSERT INTO private.platform_admins (user_id)
+VALUES ('30000000-0000-4000-8000-000000000106'::uuid);
+
+INSERT INTO private.profile_role_authorizations (
+    backend_pid,transaction_id,actor_id,target_profile_id,new_role
+) VALUES (
+    pg_catalog.pg_backend_pid(),
+    pg_catalog.txid_current(),
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    '30000000-0000-4000-8000-000000000106'::uuid,
+    'super_admin'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000106',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000106","role":"authenticated"}',true);
 UPDATE public.profiles
-SET is_blocked=true
-WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
+   SET role='super_admin'
+ WHERE id='30000000-0000-4000-8000-000000000106'::uuid;
+
+UPDATE public.profiles
+   SET role='church_admin'
+ WHERE id='30000000-0000-4000-8000-000000000101'::uuid;
+
+UPDATE public.profiles
+   SET is_blocked=true
+ WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
+SELECT pg_catalog.set_config('request.jwt.claims','',true);
 
 DO $permission_fixture_check$
 DECLARE
