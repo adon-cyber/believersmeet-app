@@ -46,6 +46,7 @@ test('invoice grace snapshots are nullable and no historical grace period is fab
 
 
 
+
 const feedAccessName = '20261107160000_restore_feed_church_access_helper.sql';
 const documentAuthorizationName = '20261118130000_restore_important_document_authorization_helper.sql';
 const feedAccess = readMigration(feedAccessName);
@@ -55,17 +56,17 @@ const reconciliationBehavior = fs.readFileSync(
     'utf8'
 );
 
-test('restored feed and important-document helpers use the canonical private entitlement function', () => {
-    assert.match(
-        feedAccess,
-        /private\.church_has_subscription_entitlement\(\s*p\.church_id,\s*pg_catalog\.statement_timestamp\(\)\s*\)/i
-    );
-    assert.doesNotMatch(feedAccess, /public\.has_valid_church_subscription/i);
-    assert.match(
-        documentAuthorization,
-        /private\.church_has_subscription_entitlement\(\s*c\.id,\s*pg_catalog\.statement_timestamp\(\)\s*\)/i
-    );
-    assert.doesNotMatch(documentAuthorization, /public\.has_valid_church_subscription/i);
+test('restored feed and important-document helpers defer the private entitlement call safely', () => {
+    for (const source of [feedAccess, documentAuthorization]) {
+        assert.match(source, /LANGUAGE plpgsql[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path TO ''/i);
+        assert.match(
+            source,
+            /EXECUTE\s+'SELECT private\.church_has_subscription_entitlement\(\$1, \$2\)'[\s\S]*?USING v_church_id, v_as_of/i
+        );
+        assert.doesNotMatch(source, /public\.has_valid_church_subscription/i);
+    }
+    assert.match(feedAccess, /p\.church_id::text = p_church_id/);
+    assert.match(documentAuthorization, /p\.role = 'church_admin'/);
 });
 
 test('PostgreSQL runtime fixture exercises entitlement, member and no-subscription outcomes', () => {
