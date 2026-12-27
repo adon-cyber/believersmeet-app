@@ -186,15 +186,17 @@ test('PostgreSQL 17 acceptance covers tenant isolation, duplicate invoices, make
     'join_church_by_code',
     'accounting_create_supplier',
     'accounting_create_supplier_bill',
-    'case differences',
-    'Cross-church supplier reference was accepted',
-    'Cross-church expense account was accepted',
-    '$creator_cannot_review
-    'stale approved-FX snapshot was approved',
-    'Financial Viewer unexpectedly',
-    'Other church approver read church A',
-    'Supplier bill approval changed the church journal count',
-    'Supplier bill decision history unexpectedly allowed mutation'
+    'Duplicate supplier invoice case-insensitive check',
+    'Cross-church supplier reference was accepted.',
+    'Cross-church expense account was accepted.',
+    'DO $creator_cannot_review$',
+    'DO $submitter_cannot_review$',
+    'The original creator and submitter cannot review their own supplier bill.',
+    'The supplier bill exchange-rate snapshot has changed.',
+    'Financial Viewer unexpectedly created a supplier.',
+    'Other church approver read church A supplier rows.',
+    'Supplier bill approval changed the church journal count.',
+    'Supplier bill decision history unexpectedly allowed mutation.'
   ]) assert.ok(runtime.includes(marker), 'Missing supplier-bill runtime marker: ' + marker);
   assert.match(runtime, /ROLLBACK;\s*$/);
 });
