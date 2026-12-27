@@ -95,7 +95,7 @@ test('Saved chat media is never deleted because a post-insert UI refresh fails',
     assert.match(directAttachment, /let messageSaved = false/);
     assert.match(directAttachment, /messageSaved = true/);
     assert.match(directAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
-    assert.match(directAttachment, /Attachment sent\. Refresh the conversation if it does not appear/);
+    assert.match(directAttachment, /Your attachment has been sent\. Refresh the conversation if it does not appear/);
 
     const groupVoiceStart = group.indexOf('async function sendGroupVoiceMessage(');
     const groupVoiceEnd = group.indexOf('function setupGroupVoiceRecorder(', groupVoiceStart);
@@ -111,7 +111,7 @@ test('Saved chat media is never deleted because a post-insert UI refresh fails',
     const groupAttachment = group.slice(groupAttachmentStart, groupAttachmentEnd);
     assert.match(groupAttachment, /messageSaved = true/);
     assert.match(groupAttachment, /if \(!messageSaved && uploaded\?\.path\)/);
-    assert.match(groupAttachment, /Attachment sent\. Refresh the group if it does not appear/);
+    assert.match(groupAttachment, /Your attachment has been sent\. Refresh the group if it does not appear/);
 });
 
 test('Shared workspace shell loads and anchors the notification bell in its top bar', () => {
