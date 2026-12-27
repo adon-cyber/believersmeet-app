@@ -583,4 +583,120 @@ BEGIN
 END;
 $final_fixture_integrity$;
 
+
+-- Exercise the separate completion transition after independent approval.
+-- The preparer must remain barred, while the independent approver may complete.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+DO $preparer_completion_denial$
+DECLARE
+    v_reconciliation uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    BEGIN
+        PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'The reconciliation preparer unexpectedly completed their own approved reconciliation';
+    END IF;
+END;
+$preparer_completion_denial$;
+RESET ROLE;
+
+DO $preparer_completion_state_check$
+DECLARE
+    v_reconciliation uuid;
+    v_status text;
+    v_completed_by uuid;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+    SELECT status,completed_by INTO v_status,v_completed_by
+      FROM public.accounting_reconciliations
+     WHERE id=v_reconciliation;
+
+    IF v_status IS DISTINCT FROM 'approved' OR v_completed_by IS NOT NULL THEN
+        RAISE EXCEPTION 'Denied preparer completion changed the approved reconciliation state';
+    END IF;
+END;
+$preparer_completion_state_check$;
+
+-- The same independent Financial Approver who approved may complete; completion
+-- remains a distinct, audited state transition rather than part of approval.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000104',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000104","role":"authenticated"}',true);
+DO $reconciliation_completion_acceptance$
+DECLARE
+    v_reconciliation uuid;
+    v_denied boolean:=false;
+BEGIN
+    SELECT reconciliation_id INTO v_reconciliation
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
+
+    BEGIN
+        PERFORM public.accounting_complete_reconciliation_v2(v_reconciliation);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        v_denied:=true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION 'A completed reconciliation was completed a second time';
+    END IF;
+END;
+$reconciliation_completion_acceptance$;
+RESET ROLE;
+
+DO $reconciliation_completion_postcondition$
+DECLARE
+    v_reconciliation uuid;
+    v_statement uuid;
+    v_status text;
+    v_completed_by uuid;
+    v_completed_at timestamptz;
+    v_statement_status text;
+    v_audit_count integer;
+BEGIN
+    SELECT reconciliation_id,statement_id
+      INTO v_reconciliation,v_statement
+      FROM pg_temp.bm_reconciliation_v2_test_state;
+
+    SELECT status,completed_by,completed_at
+      INTO v_status,v_completed_by,v_completed_at
+      FROM public.accounting_reconciliations
+     WHERE id=v_reconciliation;
+
+    SELECT status INTO v_statement_status
+      FROM public.accounting_reconciliation_statements
+     WHERE id=v_statement;
+
+    SELECT pg_catalog.count(*)::integer INTO v_audit_count
+      FROM public.accounting_audit_log
+     WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+       AND entity_id=v_reconciliation
+       AND action='reconciliation_completed'
+       AND actor_user_id='30000000-0000-4000-8000-000000000104'::uuid;
+
+    IF v_status IS DISTINCT FROM 'completed'
+       OR v_completed_by IS DISTINCT FROM '30000000-0000-4000-8000-000000000104'::uuid
+       OR v_completed_at IS NULL
+       OR v_statement_status IS DISTINCT FROM 'reconciled' THEN
+        RAISE EXCEPTION 'Independent approver did not complete and lock the reconciliation correctly';
+    END IF;
+
+    IF v_audit_count<>1 THEN
+        RAISE EXCEPTION 'Expected exactly one reconciliation completion audit record, got %',v_audit_count;
+    END IF;
+END;
+$reconciliation_completion_postcondition$;
+
 ROLLBACK;
