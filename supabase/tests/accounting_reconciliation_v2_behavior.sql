@@ -1664,13 +1664,23 @@ BEGIN
 
     v_local_date:=pg_catalog.timezone(v_timezone,pg_catalog.clock_timestamp())::date;
 
-    SELECT pg_catalog.count(*)::integer,pg_catalog.min(id)
-      INTO v_period_count,v_period_id
+    SELECT pg_catalog.count(*)::integer
+      INTO v_period_count
       FROM public.accounting_periods
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
        AND status='open'
        AND start_date<=v_local_date
        AND end_date>=v_local_date;
+
+    IF v_period_count=1 THEN
+        SELECT id INTO v_period_id
+          FROM public.accounting_periods
+         WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
+           AND status='open'
+           AND start_date<=v_local_date
+           AND end_date>=v_local_date
+         LIMIT 1;
+    END IF;
 
     IF v_period_count>1 THEN
         RAISE EXCEPTION 'Event-ticket delivery date is covered by more than one open Accounting period';
