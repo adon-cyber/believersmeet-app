@@ -46,6 +46,7 @@ jobs:
           tests/event-ticket-confirmation.static.test.cjs
           tests/event-payment-verification-ux.static.test.cjs
           tests/giving-receipt-and-event-coupon-print.static.test.cjs
+          tests/events-guest-ticket-pass.static.test.cjs
 
       - name: Run full repository Node regression suite
         run: node --test tests/*.test.cjs
