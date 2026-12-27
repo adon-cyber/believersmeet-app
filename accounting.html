@@ -253,6 +253,202 @@
                 </div>
             </section>
 
+            <section id="supplier-bills-workspace" class="bm-card hidden overflow-hidden rounded-2xl" aria-label="Supplier Registry and Bills">
+                <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-5">
+                    <div class="max-w-3xl">
+                        <p class="bm-kicker">Accounts payable · V1</p>
+                        <h2 class="mt-1 text-xl font-bold text-slate-900">Supplier Registry &amp; Bills</h2>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Capture supplier invoices, allocate each line to an expense account and fund, and send bills for independent review.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="supplier-bill-count" class="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600">Loading bills…</span>
+                        <button id="supplier-bills-refresh" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Refresh</button>
+                        <button id="supplier-new-button" type="button" class="hidden rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">New supplier</button>
+                        <button id="supplier-bill-new-button" type="button" class="hidden rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">New bill</button>
+                    </div>
+                </div>
+                <div class="space-y-5 p-5">
+                    <div id="supplier-bills-message" role="status" aria-live="polite" class="hidden rounded-xl border px-4 py-3 text-sm"></div>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950">
+                        <strong>Approval is not payment.</strong> This release records supplier details and invoice approvals only. An approved bill is not paid and no journal is posted. Payment preparation, payment authorization, invoice file attachments and ledger recognition are separate releases.
+                    </div>
+
+                    <section id="supplier-form-panel" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-label="Supplier form">
+                        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-blue-800">Supplier directory</p>
+                                <h3 id="supplier-form-title" class="mt-1 text-lg font-bold text-slate-900">Add supplier</h3>
+                            </div>
+                            <button id="supplier-form-cancel" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-white">Close</button>
+                        </div>
+                        <form id="supplier-form" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <label class="block text-sm font-semibold text-slate-700">Supplier name
+                                <input id="supplier-name" maxlength="160" minlength="2" required placeholder="Registered or trading name" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">Legal name <span class="font-normal text-slate-500">(optional)</span>
+                                <input id="supplier-legal-name" maxlength="180" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">Tax identifier <span class="font-normal text-slate-500">(optional)</span>
+                                <input id="supplier-tax-id" maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">Contact person
+                                <input id="supplier-contact" maxlength="160" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">Email
+                                <input id="supplier-email" type="email" maxlength="254" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">Phone
+                                <input id="supplier-phone" type="tel" maxlength="40" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700 md:col-span-2 xl:col-span-3">Business address
+                                <textarea id="supplier-address" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900"></textarea>
+                            </label>
+                            <label id="supplier-active-wrap" class="hidden flex items-center gap-2 text-sm font-medium text-slate-700">
+                                <input id="supplier-active" type="checkbox" checked class="rounded border-slate-300">
+                                Supplier is active and can be used for new bills
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-3">
+                                <button id="supplier-save-button" type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Save supplier</button>
+                                <p class="text-xs leading-5 text-slate-500">Supplier payout and bank details are not collected in this intake-only release.</p>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section id="supplier-bill-form-panel" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-label="Supplier bill form">
+                        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-blue-800">Invoice capture</p>
+                                <h3 id="supplier-bill-form-title" class="mt-1 text-lg font-bold text-slate-900">New supplier bill</h3>
+                            </div>
+                            <button id="supplier-bill-form-cancel" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-white">Close</button>
+                        </div>
+                        <form id="supplier-bill-form" class="space-y-5">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                <label class="block text-sm font-semibold text-slate-700">Supplier
+                                    <select id="supplier-bill-supplier" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900"></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-slate-700">Supplier invoice number
+                                    <input id="supplier-invoice-number" maxlength="120" required placeholder="Exactly as shown on the invoice" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                                </label>
+                                <label class="block text-sm font-semibold text-slate-700">Invoice date
+                                    <input id="supplier-invoice-date" type="date" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                                </label>
+                                <label class="block text-sm font-semibold text-slate-700">Due date <span class="font-normal text-slate-500">(optional)</span>
+                                    <input id="supplier-due-date" type="date" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                                </label>
+                                <label class="block text-sm font-semibold text-slate-700">Invoice currency
+                                    <select id="supplier-bill-currency" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900"></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-slate-700">Bill description
+                                    <input id="supplier-bill-description" minlength="3" maxlength="1000" required placeholder="Brief purpose of this invoice" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900">
+                                </label>
+                            </div>
+                            <div class="rounded-xl border border-slate-200 bg-white p-4">
+                                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h4 class="text-sm font-bold text-slate-900">Invoice line allocations</h4>
+                                        <p class="mt-1 text-xs text-slate-500">Each line must use an active expense account and fund. The server calculates the functional-currency amounts.</p>
+                                    </div>
+                                    <button id="supplier-bill-add-line" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Add line</button>
+                                </div>
+                                <div id="supplier-bill-lines" class="space-y-3"></div>
+                                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                                    <span class="text-sm font-semibold text-slate-700">Native invoice total</span>
+                                    <strong id="supplier-bill-total-preview" class="text-lg tabular-nums text-slate-900">—</strong>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="supplier-bill-save-button" type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Save draft</button>
+                                <p class="text-xs leading-5 text-slate-500">Saving creates a draft only. Submit it separately when invoice details and allocations are ready.</p>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="overflow-hidden rounded-xl border border-slate-200" aria-label="Supplier directory">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Suppliers</h3>
+                                <p class="mt-1 text-xs text-slate-500">Church-scoped supplier records. Inactive suppliers remain visible for historical invoices.</p>
+                            </div>
+                            <span id="supplier-directory-count" class="text-xs font-semibold text-slate-500">—</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full min-w-[760px] text-sm">
+                                <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                                    <tr>
+                                        <th class="px-3 py-3">Supplier</th>
+                                        <th class="px-3 py-3">Supplier code</th>
+                                        <th class="px-3 py-3">Tax identifier</th>
+                                        <th class="px-3 py-3">Contact</th>
+                                        <th class="px-3 py-3">Status</th>
+                                        <th class="px-3 py-3">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="supplier-directory-rows">
+                                    <tr><td colspan="6" class="px-4 py-7 text-center text-sm text-slate-500">Loading suppliers…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="overflow-hidden rounded-xl border border-slate-200" aria-label="Supplier bills">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Supplier bills</h3>
+                                <p class="mt-1 text-xs text-slate-500">Track draft, submitted, returned, approved and rejected invoices.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input id="supplier-bill-search" type="search" placeholder="Search invoice or supplier" aria-label="Search supplier bills" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900">
+                                <select id="supplier-bill-status-filter" aria-label="Filter supplier bill status" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900">
+                                    <option value="all">All statuses</option>
+                                    <option value="draft">Draft</option>
+                                    <option value="submitted">Submitted</option>
+                                    <option value="returned">Returned</option>
+                                    <option value="approved">Approved · unpaid</option>
+                                    <option value="rejected">Rejected</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full min-w-[1120px] text-sm">
+                                <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                                    <tr>
+                                        <th class="px-3 py-3">Bill / invoice</th>
+                                        <th class="px-3 py-3">Supplier</th>
+                                        <th class="px-3 py-3">Invoice / due date</th>
+                                        <th class="px-3 py-3 text-right">Native amount</th>
+                                        <th class="px-3 py-3 text-right">Functional amount</th>
+                                        <th class="px-3 py-3">Status</th>
+                                        <th class="px-3 py-3">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="supplier-bill-rows">
+                                    <tr><td colspan="7" class="px-4 py-7 text-center text-sm text-slate-500">Loading supplier bills…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section id="supplier-bill-review-panel" class="hidden rounded-xl border border-indigo-200 bg-indigo-50 p-4" aria-label="Supplier bill review">
+                        <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h3 id="supplier-bill-review-title" class="text-sm font-bold text-indigo-950">Review supplier bill</h3>
+                                <p class="mt-1 text-xs leading-5 text-indigo-900">Review decisions are recorded in the immutable bill history. Only a reviewer who did not create or submit the bill can decide.</p>
+                            </div>
+                            <button id="supplier-bill-review-cancel" type="button" class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-900">Close</button>
+                        </div>
+                        <label class="block text-sm font-semibold text-indigo-950">Reason <span class="font-normal text-indigo-800">(10–500 characters for return or rejection)</span>
+                            <textarea id="supplier-bill-review-reason" rows="3" maxlength="500" placeholder="Explain what needs attention or why this invoice is being rejected." class="mt-1 w-full rounded-lg border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900"></textarea>
+                        </label>
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <button id="supplier-bill-review-confirm" type="button" class="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Confirm decision</button>
+                        </div>
+                    </section>
+
+                    <section id="supplier-bill-details" class="hidden rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Selected supplier bill details"></section>
+                </div>
+            </section>
+
             <section id="trial-balance-workspace" class="bm-card hidden overflow-hidden rounded-2xl">
             <div class="border-b border-slate-800 px-5 py-4">
                 <p class="bm-kicker">Financial reporting</p>
@@ -500,6 +696,7 @@
     <script src="js/accounting-journals.js"></script>
     <script src="js/accounting-budgets.js"></script>
     <script src="js/accounting-expense-requests.js"></script>
+    <script src="js/accounting-supplier-bills.js"></script>
     <script src="js/accounting-reconciliation-v2.js"></script>
     <script src="js/accounting-exchange-rates.js"></script>
     <script src="js/accounting-fx-valuation.js"></script>
