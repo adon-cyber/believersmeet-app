@@ -163,7 +163,7 @@ test('BelieversMeet AI uses an authenticated same-origin API without exposing pr
     assert.doesNotMatch(client, /OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|api\.openai\.com/i);
 });
 
-test('Help Preview is reachable from the shared authenticated workspace navigation', () => {
+test('BelieversMeet AI remains global but is removed from the workspace sidebar', () => {
     const html = read('believersmeet-ai.html');
     const nav = read('js/workspace-nav.js');
     assert.match(html, /id="navbar"/);
