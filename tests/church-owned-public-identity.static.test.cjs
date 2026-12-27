@@ -63,7 +63,7 @@ test('Settings and Edit Profile show church identity rather than personal name a
         assert.match(page, /nameInput\.readOnly = isChurchAdmin/);
         assert.match(page, /Church Profile Name/);
         assert.match(page, /uploadChurchLogo\(file\)/);
-        assert.match(page, /Church logo updated/);
+        assert.match(page, /Your church logo has been updated/);
         assert.match(page, /profile-bio-field/);
         assert.match(page, /profile-picture-label|profile-picture-heading/);
     }
