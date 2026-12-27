@@ -4762,20 +4762,20 @@ async function renderCouponCards(regList) {
             const result = eventPaymentElement('event-venue-order-result');
             if (result) {
                 result.className = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950';
-                result.innerHTML = '<p class="font-bold">Unpaid ticket order created. No admission ticket has been issued.</p>' +
+                result.innerHTML = '<p class="font-bold">Your ticket order has been created. This is not an admission ticket yet.</p>' +
                     '<p class="mt-2">Attendee: ' + escapeHtml(type === 'member' ? selectedVenueTicketMember.name : guestName) + '</p>' +
                     '<p>Amount: ' + escapeHtml(formatEventPaymentMoney(data.amount, data.currency_code)) + '</p>' +
-                    '<p>Order ID: <code class="font-mono break-all">' + escapeHtml(data.order_id) + '</code></p>' +
+                    '<p>Order number: <code class="font-mono break-all">' + escapeHtml(data.order_id) + '</code></p>' +
                     (data.ticket_reference
-                        ? '<p>Guest reference (not valid until approval): <code class="font-mono break-all">' + escapeHtml(data.ticket_reference) + '</code></p>'
+                        ? '<p>Guest reference (not valid for entry until approval): <code class="font-mono break-all">' + escapeHtml(data.ticket_reference) + '</code></p>'
                         : '') +
-                    '<button type="button" id="event-venue-copy-order-id" class="mt-3 px-3 py-2 rounded-lg bg-white border border-amber-300 font-semibold">Copy order ID</button>';
+                    '<button type="button" id="event-venue-copy-order-id" class="mt-3 px-3 py-2 rounded-lg bg-white border border-amber-300 font-semibold">Copy order number</button>';
                 result.querySelector('#event-venue-copy-order-id')?.addEventListener('click', async function () {
                     try {
                         await navigator.clipboard.writeText(String(data.order_id));
                         setEventPaymentFeedback('The order number has been copied.', 'success');
                     } catch (_) {
-                        setEventPaymentFeedback('Copy was unavailable. Select the order ID above and copy it manually.', 'warning');
+                        setEventPaymentFeedback('Copy is unavailable. Select the order number above and copy it manually.', 'warning');
                     }
                 });
             }
@@ -4791,7 +4791,7 @@ async function renderCouponCards(regList) {
         } finally {
             if (button) {
                 button.disabled = false;
-                button.textContent = 'Create unpaid ticket order';
+                button.textContent = 'Create ticket order';
             }
         }
     }
