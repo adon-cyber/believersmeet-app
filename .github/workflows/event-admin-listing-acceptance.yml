@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - 'work/events-listing-workspace-*'
+      - 'work/events-ticket-qr-print-polish-*'
+      - 'work/event-coupon-event-date-expiry-*'
   pull_request:
     branches:
       - 'work/event-ticket-confirmation-integration-acceptance-*'
@@ -47,6 +49,7 @@ jobs:
           tests/event-payment-verification-ux.static.test.cjs
           tests/giving-receipt-and-event-coupon-print.static.test.cjs
           tests/events-guest-ticket-pass.static.test.cjs
+          tests/event-coupon-event-date-expiry.static.test.cjs
 
       - name: Run full repository Node regression suite
         run: node --test tests/*.test.cjs
