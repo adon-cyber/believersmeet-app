@@ -353,7 +353,7 @@
                         '<div class="bm-care-field">' +
                             '<label for="care-note-text-' + requestKey + '" class="bm-care-field__label">Operational note</label>' +
                             '<textarea id="care-note-text-' + requestKey + '" name="note_text" data-care-note-text rows="4" maxlength="2000" minlength="10" class="bm-care-control" aria-describedby="care-note-help-' + requestKey + ' care-note-count-' + requestKey + '" placeholder="Record a brief operational outcome or next step." required></textarea>' +
-                            '<p id="care-note-help-' + requestKey + '" class="bm-care-help bm-care-help--safety">Enter 10–2,000 characters. Do not include counselling narratives, diagnoses, medical information, child matters, safeguarding disclosures or emergency details.</p>' +
+                            '<p id="care-note-help-' + requestKey + '" class="bm-care-help bm-care-help--safety">Enter 10–2,000 characters. Do not record counselling narratives, diagnoses, medical information, child matters, safeguarding disclosures or emergency details.</p>' +
                             '<p id="care-note-count-' + requestKey + '" class="bm-care-note-count" data-care-note-count aria-live="polite">0 / 2,000 characters</p>' +
                         '</div>' +
                         '<div class="bm-care-form__actions"><button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-800">Save private note</button></div>' +
