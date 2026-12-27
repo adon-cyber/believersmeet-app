@@ -2,10 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const events = read('events.html');
 const qr = read('js/event-ticket-qr.js');
+
+test('QR ticket scanner module parses as browser JavaScript', () => {
+    assert.doesNotThrow(() => new vm.Script(qr, { filename: 'event-ticket-qr.js' }));
+});
 
 test('ticket rendering and QR-only camera scanner are loaded on the Events page', () => {
     assert.match(events, /qrcanvas@3\.1\.2/);
