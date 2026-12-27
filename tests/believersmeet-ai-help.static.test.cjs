@@ -167,8 +167,10 @@ test('BelieversMeet AI remains global but is removed from the workspace sidebar'
     const html = read('believersmeet-ai.html');
     const nav = read('js/workspace-nav.js');
     assert.match(html, /id="navbar"/);
-    assert.match(html, /js\/auth-guard\.js/);
-    assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+    assert.match(html, /js\\/auth-guard\\.js/);
+    assert.doesNotMatch(nav, /href: 'believersmeet-ai\\.html', label: 'Ask BelieversMeet AI'/);
+    assert.match(nav, /BelieversMeetAIGlobal\\?\\.mount/);
+    assert.match(nav, /script\\.src = 'js\\/believersmeet-ai-global\\.js/);
 });
 
 test('weak generic wording does not trigger an unrelated help answer', async () => {
