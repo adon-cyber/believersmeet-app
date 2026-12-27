@@ -156,6 +156,9 @@
         'accounting.expenses.create',
         'accounting.expenses.submit',
         'accounting.expenses.approve',
+        'accounting.bills.read',
+        'accounting.bills.manage',
+        'accounting.bills.approve',
         'accounting.departments.read',
         'accounting.departments.manage',
         'accounting.audit.read'
@@ -262,7 +265,8 @@
             ['financial-position-workspace', 'accounting.reports.read'],
             ['journals', 'accounting.journals.read'],
             ['accounts', 'accounting.accounts.read'],
-            ['funds', 'accounting.funds.read']
+            ['funds', 'accounting.funds.read'],
+            ['supplier-bills-workspace', 'accounting.bills.read']
         ];
 
         sectionRules.forEach(([elementId, permissionKey]) => {
