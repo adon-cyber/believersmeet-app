@@ -1989,7 +1989,7 @@ BEGIN
     SELECT status INTO v_receipt_status
       FROM public.accounting_source_events WHERE id=v_receipt_event;
 
-    SELECT status INTO v_revenue_status
+    SELECT id,status INTO v_revenue_event,v_revenue_status
       FROM public.accounting_source_events
      WHERE church_id='30000000-0000-4000-8000-000000000201'::uuid
        AND source_transaction_id=v_transaction
