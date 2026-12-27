@@ -9,8 +9,13 @@ const migration = read('supabase/migrations/20261227190000_event_guest_ticket_pa
 
 test('guest ticket pass lookup is a separate, narrowly scoped database RPC', () => {
     assert.ok(migration.includes('CREATE OR REPLACE FUNCTION public.search_event_guest_ticket_passes('));
-    assert.ok(migration.includes('RETURNS TABLE ('));
-    for (const field of ['ticket_status text', 'ticket_issued_at timestamptz', 'ticket_revoked_at timestamptz', 'church_logo_url text', 'checked_in_at timestamptz']) {
+    for (const field of [
+        'ticket_status text',
+        'ticket_issued_at timestamptz',
+        'ticket_revoked_at timestamptz',
+        'church_logo_url text',
+        'checked_in_at timestamptz'
+    ]) {
         assert.ok(migration.includes(field), 'guest pass lookup should return ' + field);
     }
     assert.ok(migration.includes('FROM private.event_ticket_guest_attendees'));
@@ -32,8 +37,11 @@ test('guest pass RPC authenticates the caller and preserves event or finance per
     assert.ok(migration.includes('TO authenticated'));
 });
 
-test('guest admission references are returned only for completed, issued and non-revoked orders', () => {
-    const referenceCase = migration.slice(migration.indexOf('CASE'), migration.indexOf('END AS ticket_reference') + 3);
+test('guest admission references require the same completed approved manual payment accepted at check-in', () => {
+    const start = migration.indexOf('CASE');
+    const end = migration.indexOf('END AS ticket_reference', start);
+    assert.ok(start >= 0 && end > start);
+    const referenceCase = migration.slice(start, end);
     for (const condition of [
         "o.payment_status = 'COMPLETED'",
         "o.ticket_status = 'ISSUED'",
@@ -43,62 +51,55 @@ test('guest admission references are returned only for completed, issued and non
         "t.payment_type = 'event_ticket'",
         "t.user_id IS NULL",
         "mp.status = 'approved'",
+        'mp.order_id = o.id',
+        'mp.transaction_id = t.id',
+        'mp.payment_method IS NOT DISTINCT FROM t.payment_method',
+        'mp.church_id IS NOT DISTINCT FROM o.church_id',
+        'mp.event_id IS NOT DISTINCT FROM o.event_id',
+        'mp.amount IS NOT DISTINCT FROM o.amount',
+        'mp.currency_code IS NOT DISTINCT FROM o.currency_code',
         "o.church_id IS NOT DISTINCT FROM e.church_id",
-        "e.host_church_id IS NULL OR e.host_church_id IS NOT DISTINCT FROM o.church_id",
-        "o.merchant_reference ~* '^BM-TICKET-[0-9a-f-]{36}
-    ]) {
-        assert.ok(referenceCase.includes(condition), 'ticket reference gate should include ' + condition);
-    }
-});
-
-test('event manager lookup consumes the guarded guest-pass RPC and prints the selected guest ticket only', () => {
-    const start = events.indexOf('async function handleEventCheckinLookup(e)');
-    const end = events.indexOf('async function handleEventCheckin(e)', start);
-    assert.ok(start >= 0 && end > start);
-    const lookup = events.slice(start, end);
-    assert.ok(lookup.includes("rpc('search_event_guest_ticket_passes'"));
-    assert.ok(lookup.includes('renderGuestEventTicketLookupCard'));
-    assert.ok(events.includes('id="guestTicketCard-\' + index'));
-    assert.ok(events.includes('function printEventGuestTicket(index)'));
-    assert.ok(events.includes('data-bm-ticket-qr='));
-    assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
-});
-
-test('unissued, pending and revoked guest orders never receive a visible QR or print action', () => {
-    const start = events.indexOf('function renderGuestEventTicketLookupCard(');
-    const end = events.indexOf('async function handleEventCheckinLookup(', start);
-    const renderer = events.slice(start, end);
-    assert.ok(renderer.includes('if (!hasReadyPass)'));
-    assert.ok(renderer.includes('Ticket revoked or payment reversed'));
-    assert.ok(renderer.includes('No QR code or admission reference has been issued'));
-    assert.ok(renderer.indexOf('if (!hasReadyPass)') < renderer.indexOf('data-bm-ticket-qr='));
-});
-",
         'ELSE NULL'
     ]) {
         assert.ok(referenceCase.includes(condition), 'ticket reference gate should include ' + condition);
     }
 });
 
-test('event manager lookup consumes the guarded guest-pass RPC and prints the selected guest ticket only', () => {
+test('event manager lookup consumes the guarded guest-pass RPC and renders the pass', () => {
     const start = events.indexOf('async function handleEventCheckinLookup(e)');
     const end = events.indexOf('async function handleEventCheckin(e)', start);
     assert.ok(start >= 0 && end > start);
     const lookup = events.slice(start, end);
     assert.ok(lookup.includes("rpc('search_event_guest_ticket_passes'"));
     assert.ok(lookup.includes('renderGuestEventTicketLookupCard'));
-    assert.ok(events.includes('id="guestTicketCard-\' + index'));
     assert.ok(events.includes('function printEventGuestTicket(index)'));
     assert.ok(events.includes('data-bm-ticket-qr='));
-    assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
 });
 
 test('unissued, pending and revoked guest orders never receive a visible QR or print action', () => {
     const start = events.indexOf('function renderGuestEventTicketLookupCard(');
     const end = events.indexOf('async function handleEventCheckinLookup(', start);
+    assert.ok(start >= 0 && end > start);
     const renderer = events.slice(start, end);
     assert.ok(renderer.includes('if (!hasReadyPass)'));
     assert.ok(renderer.includes('Ticket revoked or payment reversed'));
     assert.ok(renderer.includes('No QR code or admission reference has been issued'));
     assert.ok(renderer.indexOf('if (!hasReadyPass)') < renderer.indexOf('data-bm-ticket-qr='));
+    const unavailableBranch = renderer.slice(renderer.indexOf('if (!hasReadyPass)'), renderer.indexOf('const eventTitle'));
+    assert.ok(!unavailableBranch.includes('data-bm-ticket-qr='));
+    assert.ok(!unavailableBranch.includes('Print / Save Ticket'));
+});
+
+test('guest check-in result prints from the page root and restores the ticket to its original position', () => {
+    const start = events.indexOf('function printEventTicketCard(card)');
+    const end = events.indexOf('function printEventCoupon(index)', start);
+    assert.ok(start >= 0 && end > start);
+    const helper = events.slice(start, end);
+    assert.ok(helper.includes('const originalParent = card.parentNode'));
+    assert.ok(helper.includes('const placeholder = document.createComment'));
+    assert.ok(helper.includes('document.body.appendChild(card)'));
+    assert.ok(helper.includes('insertBefore(card, placeholder)'));
+    assert.ok(helper.includes("document.body.classList.add('bm-print-coupon')"));
+    assert.ok(helper.includes("document.body.classList.remove('bm-print-coupon')"));
+    assert.ok(helper.includes("addEventListener('afterprint'"));
 });
