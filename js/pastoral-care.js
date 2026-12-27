@@ -454,7 +454,7 @@
                 p_new_status: newStatus
             });
             if (error) throw error;
-            notice('The appointment status was updated.', 'success');
+            notice(newStatus === 'completed' ? 'The appointment has been marked as complete.' : newStatus === 'cancelled' ? 'The appointment has been cancelled.' : 'The appointment has been marked as a missed visit.', 'success');
             await loadMyAppointments();
         } catch (error) {
             notice(error?.message || 'The appointment status could not be updated.', 'error');
@@ -474,7 +474,7 @@
                 p_new_status: nextStatus
             });
             if (error) throw error;
-            notice(nextStatus === 'closed' ? 'The request was closed.' : 'The request was marked contacted.', 'success');
+            notice(nextStatus === 'closed' ? 'This pastoral-care request has been closed.' : 'The pastoral-care team has been marked as having contacted this person.', 'success');
             await loadPastorQueue();
         } catch (error) {
             notice(error?.message || 'The assigned request could not be updated.', 'error');
