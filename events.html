@@ -4109,12 +4109,28 @@ function isEventCouponExpired(eventDateValue) {
     if (!eventDateValue) return true;
     const eventDate = new Date(eventDateValue);
     if (!Number.isFinite(eventDate.getTime())) return true;
-    const expiresAtUtc = Date.UTC(
-        eventDate.getUTCFullYear(),
-        eventDate.getUTCMonth(),
-        eventDate.getUTCDate() + 1
-    );
-    return Date.now() >= expiresAtUtc;
+
+    // BelieversMeet's currently enabled event market is Uganda (Africa/Kampala).
+    // Match the database expiry boundary so attendee UI and QR check-in agree.
+    const timeZone = 'Africa/Kampala';
+    const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+    });
+    const eventParts = Object.fromEntries(formatter.formatToParts(eventDate).map(part => [part.type, Number(part.value)]));
+    const nextLocalMidnightAsUtc = new Date(Date.UTC(eventParts.year, eventParts.month - 1, eventParts.day + 1));
+    const expiryParts = Object.fromEntries(formatter.formatToParts(nextLocalMidnightAsUtc).map(part => [part.type, Number(part.value)]));
+    const offsetAtExpiry = Date.UTC(
+        expiryParts.year, expiryParts.month - 1, expiryParts.day,
+        expiryParts.hour, expiryParts.minute, expiryParts.second
+    ) - nextLocalMidnightAsUtc.getTime();
+    return Date.now() >= nextLocalMidnightAsUtc.getTime() - offsetAtExpiry;
 }
 
 async function renderCouponCards(regList) {
