@@ -162,7 +162,7 @@ test('restricted follow-up note entry explains limits and keeps a live local cha
     assert.match(ui, /data-care-note-count aria-live="polite"/);
     assert.match(ui, /function updateNoteCharacterCount\(form\)/);
     assert.match(ui, /count\.toLocaleString\(\) \+ ' \/ 2,000 characters'/);
-    assert.match(ui, /noteText\\.length > 2000/);
+    assert.match(ui, /noteText\.length > 2000/);
     assert.match(ui, /Do not record counselling narratives, diagnoses, medical information, child matters, safeguarding disclosures or emergency details/);
     assert.match(css, /\.bm-care-note-count--near-limit/);
 });
