@@ -33,6 +33,9 @@ jobs:
       - name: Check event administrator listing JavaScript syntax
         run: node --check js/events-admin-listing.js
 
+      - name: Check event ticket QR and camera JavaScript syntax
+        run: node --check js/event-ticket-qr.js
+
       - name: Run event administrator listing and payment regression tests
         run: >
           node --test
