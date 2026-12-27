@@ -60,6 +60,36 @@
         return Number.isNaN(parsed.getTime()) ? 'Date unavailable' : parsed.toLocaleString();
     }
 
+    function getDeviceTimeZone() {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Kampala';
+        } catch (_) {
+            return 'Africa/Kampala';
+        }
+    }
+
+    function toDateTimeLocalValue(value) {
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return localDate.toISOString().slice(0, 16);
+    }
+
+    function minimumAppointmentStartValue() {
+        // The database requires a 10-minute lead time. Keep a one-minute
+        // client-side buffer for the network round trip.
+        return toDateTimeLocalValue(new Date(Date.now() + 11 * 60 * 1000));
+    }
+
+    function updateNoteCharacterCount(form) {
+        const textarea = form?.querySelector('[data-care-note-text]');
+        const counter = form?.querySelector('[data-care-note-count]');
+        if (!textarea || !counter) return;
+        const count = textarea.value.trim().length;
+        counter.textContent = count.toLocaleString() + ' / 2,000 characters';
+        counter.classList.toggle('bm-care-note-count--near-limit', count >= 1900);
+    }
+
     function statusClass(status) {
         if (status === 'closed' || status === 'withdrawn') {
             return 'bg-slate-100 text-slate-700';
@@ -180,6 +210,7 @@
         }
 
         host.innerHTML = rows.map(row => {
+            const requestKey = escapeHtml(row.request_id);
             const status = appointmentStatusLabels[row.appointment_status] || 'Status unavailable';
             let actions = '';
             if (role === 'member' && row.can_respond === true) {
@@ -192,7 +223,7 @@
                         '<button type="button" data-care-appointment-status="' + escapeHtml(row.appointment_id) + '" data-care-new-status="no_show" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">Mark no-show</button>';
                 }
             }
-            return '<article class="rounded-xl border border-slate-200 p-4">' +
+            return '<article class="bm-care-appointment-card">' +
                 '<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">' +
                 '<div><p class="font-semibold text-slate-900">' + escapeHtml(role === 'member' ? 'With ' + (row.counterpart_name || 'appointed Pastor') : 'With ' + (row.counterpart_name || 'member')) + '</p>' +
                 '<p class="mt-1 text-sm text-slate-600">' + escapeHtml(formatAppointmentTime(row)) + '</p>' +
@@ -296,21 +327,36 @@
                 '<span class="inline-flex w-fit rounded-full px-3 py-1 text-xs font-bold ' + statusClass(row.request_status) + '">' + escapeHtml(status) + '</span></div>' +
                 '<div class="mt-4 flex flex-wrap gap-2">' + markContacted + close + '</div>' +
                 '<div class="mt-4 grid gap-4 border-t border-slate-100 pt-4 lg:grid-cols-2">' +
-                    '<form data-care-schedule-form="' + escapeHtml(row.request_id) + '" class="space-y-3 rounded-xl bg-slate-50 p-3">' +
-                        '<h3 class="text-sm font-bold text-slate-800">Propose an appointment</h3>' +
-                        '<label class="block text-xs font-semibold text-slate-600">Date and time' +
-                            '<input type="datetime-local" data-care-start class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required></label>' +
-                        '<div class="grid grid-cols-2 gap-2"><label class="block text-xs font-semibold text-slate-600">Duration' +
-                            '<select data-care-duration class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option></select></label>' +
-                            '<div class="self-end text-xs leading-5 text-slate-500">Your device time zone will be saved with the appointment.</div></div>' +
-                        '<button type="submit" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">Send proposed time</button>' +
+                    '<form data-care-schedule-form="' + requestKey + '" class="bm-care-form">' +
+                        '<h3 class="bm-care-form__title">Propose an appointment</h3>' +
+                        '<div class="bm-care-field">' +
+                            '<label for="care-start-' + requestKey + '" class="bm-care-field__label">Date and time</label>' +
+                            '<input id="care-start-' + requestKey + '" type="datetime-local" name="appointment_start" data-care-start min="' + escapeHtml(minimumAppointmentStartValue()) + '" class="bm-care-control" aria-describedby="care-start-help-' + requestKey + '" required>' +
+                            '<p id="care-start-help-' + requestKey + '" class="bm-care-help">Choose a time at least 10 minutes from now. Your device time zone (' + escapeHtml(getDeviceTimeZone()) + ') will be saved with the appointment.</p>' +
+                        '</div>' +
+                        '<div class="bm-care-field">' +
+                            '<label for="care-duration-' + requestKey + '" class="bm-care-field__label">Appointment duration</label>' +
+                            '<select id="care-duration-' + requestKey + '" name="duration_minutes" data-care-duration class="bm-care-control">' +
+                                '<option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="75">75 minutes</option><option value="90">90 minutes</option><option value="120">2 hours</option><option value="180">3 hours</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="bm-care-form__actions"><button type="submit" class="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800">Send proposed time</button></div>' +
                     '</form>' +
-                    '<form data-care-note-form="' + escapeHtml(row.request_id) + '" class="space-y-3 rounded-xl bg-slate-50 p-3">' +
-                        '<h3 class="text-sm font-bold text-slate-800">Restricted follow-up note</h3>' +
-                        '<label class="block text-xs font-semibold text-slate-600">Note type<select data-care-note-type class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="contact_attempt">Contact attempt</option><option value="visit_outcome">Visit outcome</option><option value="next_step">Next step</option></select></label>' +
-                        '<label class="block text-xs font-semibold text-slate-600">Operational note<textarea data-care-note-text rows="3" maxlength="2000" minlength="10" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Record only an appropriate operational outcome or next step." required></textarea></label>' +
-                        '<p class="text-xs leading-5 text-amber-800">Do not record counselling narratives, medical, child or safeguarding details.</p>' +
-                        '<button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-800">Save private note</button>' +
+                    '<form data-care-note-form="' + requestKey + '" class="bm-care-form">' +
+                        '<h3 class="bm-care-form__title">Restricted follow-up note</h3>' +
+                        '<div class="bm-care-field">' +
+                            '<label for="care-note-type-' + requestKey + '" class="bm-care-field__label">Note type</label>' +
+                            '<select id="care-note-type-' + requestKey + '" name="note_type" data-care-note-type class="bm-care-control">' +
+                                '<option value="contact_attempt">Contact attempt</option><option value="visit_outcome">Visit outcome</option><option value="next_step">Next step</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="bm-care-field">' +
+                            '<label for="care-note-text-' + requestKey + '" class="bm-care-field__label">Operational note</label>' +
+                            '<textarea id="care-note-text-' + requestKey + '" name="note_text" data-care-note-text rows="4" maxlength="2000" minlength="10" class="bm-care-control" aria-describedby="care-note-help-' + requestKey + ' care-note-count-' + requestKey + '" placeholder="Record a brief operational outcome or next step." required></textarea>' +
+                            '<p id="care-note-help-' + requestKey + '" class="bm-care-help bm-care-help--safety">Enter 10–2,000 characters. Do not include counselling narratives, diagnoses, medical information, child matters, safeguarding disclosures or emergency details.</p>' +
+                            '<p id="care-note-count-' + requestKey + '" class="bm-care-note-count" data-care-note-count aria-live="polite">0 / 2,000 characters</p>' +
+                        '</div>' +
+                        '<div class="bm-care-form__actions"><button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-800">Save private note</button></div>' +
                     '</form></div>' +
                 '<div class="mt-3"><button type="button" data-care-load-notes="' + escapeHtml(row.request_id) + '" class="text-xs font-semibold text-blue-700 hover:text-blue-900">View restricted follow-up notes</button>' +
                     '<div data-care-notes-for="' + escapeHtml(row.request_id) + '" class="mt-2 hidden space-y-2"></div></div></article>';
@@ -361,10 +407,21 @@
 
     async function scheduleAppointment(form) {
         const requestId = form.dataset.careScheduleForm;
-        const startValue = form.querySelector('[data-care-start]')?.value;
+        const startInput = form.querySelector('[data-care-start]');
+        const startValue = startInput?.value;
+        const minimumStart = minimumAppointmentStartValue();
         const duration = Number(form.querySelector('[data-care-duration]')?.value || 30);
+        if (startInput) startInput.min = minimumStart;
         if (!requestId || !startValue) {
             notice('Choose an appointment date and time first.', 'error');
+            startInput?.focus();
+            return;
+        }
+        if (startValue < minimumStart) {
+            startInput.setCustomValidity('Choose a time at least 10 minutes from now.');
+            startInput.reportValidity();
+            startInput.setCustomValidity('');
+            notice('Choose an appointment time at least 10 minutes from now.', 'error');
             return;
         }
         const start = new Date(startValue);
@@ -375,7 +432,7 @@
         const button = form.querySelector('button[type="submit"]');
         if (button) button.disabled = true;
         try {
-            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Kampala';
+            const timeZone = getDeviceTimeZone();
             const { error } = await state.client.rpc('schedule_my_pastoral_care_appointment', {
                 p_request_id: requestId,
                 p_starts_at: start.toISOString(),
@@ -397,8 +454,9 @@
         const requestId = form.dataset.careNoteForm;
         const noteType = form.querySelector('[data-care-note-type]')?.value;
         const noteText = form.querySelector('[data-care-note-text]')?.value?.trim();
-        if (!requestId || !noteType || !noteText || noteText.length < 10) {
-            notice('Choose a note type and enter at least 10 characters.', 'error');
+        if (!requestId || !noteType || !noteText || noteText.length < 10 || noteText.length > 2000) {
+            notice('Choose a note type and enter between 10 and 2,000 characters.', 'error');
+            form.querySelector('[data-care-note-text]')?.focus();
             return;
         }
         const button = form.querySelector('button[type="submit"]');
@@ -412,6 +470,7 @@
             });
             if (error) throw error;
             form.reset();
+            updateNoteCharacterCount(form);
             notice('The private follow-up note was saved to this assigned request.', 'success');
             const host = $('pastor-pastoral-care-queue').querySelector('[data-care-notes-for="' + CSS.escape(requestId) + '"]');
             if (host) {
@@ -500,6 +559,14 @@
                     if (!host.classList.contains('hidden')) renderFollowUpNotes(notesButton.dataset.careLoadNotes, host);
                 }
             }
+        });
+        $('pastor-pastoral-care-queue').addEventListener('input', event => {
+            const textarea = event.target.closest('[data-care-note-text]');
+            if (textarea) updateNoteCharacterCount(textarea.closest('[data-care-note-form]'));
+        });
+        $('pastor-pastoral-care-queue').addEventListener('focusin', event => {
+            const startInput = event.target.closest('[data-care-start]');
+            if (startInput) startInput.min = minimumAppointmentStartValue();
         });
         $('pastor-pastoral-care-queue').addEventListener('submit', event => {
             const scheduleForm = event.target.closest('[data-care-schedule-form]');
