@@ -865,10 +865,18 @@ BEGIN
      WHERE church_id='40000000-0000-4000-8000-000000000201'::uuid AND supplier_bill_id=v_bill;
     IF v_count<3 THEN RAISE EXCEPTION 'Financial Viewer could not read immutable decision history.'; END IF;
 
-    IF has_table_privilege('authenticated','public.accounting_suppliers','INSERT,UPDATE,DELETE')
-       OR has_table_privilege('authenticated','public.accounting_supplier_bills','INSERT,UPDATE,DELETE')
-       OR has_table_privilege('authenticated','public.accounting_supplier_bill_lines','INSERT,UPDATE,DELETE')
-       OR has_table_privilege('authenticated','public.accounting_supplier_bill_decisions','INSERT,UPDATE,DELETE') THEN
+    IF has_table_privilege('authenticated','public.accounting_suppliers','INSERT')
+       OR has_table_privilege('authenticated','public.accounting_suppliers','UPDATE')
+       OR has_table_privilege('authenticated','public.accounting_suppliers','DELETE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bills','INSERT')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bills','UPDATE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bills','DELETE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_lines','INSERT')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_lines','UPDATE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_lines','DELETE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_decisions','INSERT')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_decisions','UPDATE')
+       OR has_table_privilege('authenticated','public.accounting_supplier_bill_decisions','DELETE') THEN
         RAISE EXCEPTION 'Authenticated role unexpectedly received direct supplier bill table writes.';
     END IF;
 
