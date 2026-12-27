@@ -8,31 +8,41 @@ const events = read('events.html');
 const migration = read('supabase/migrations/20261227190000_event_guest_ticket_pass_lookup.sql');
 
 test('guest ticket pass lookup is a separate, narrowly scoped database RPC', () => {
-    assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.search_event_guest_ticket_passes\\(/);
-    assert.match(migration, /RETURNS TABLE\\s*\\([\\s\\S]*ticket_status text[\\s\\S]*ticket_issued_at timestamptz[\\s\\S]*ticket_revoked_at timestamptz[\\s\\S]*church_logo_url text[\\s\\S]*checked_in_at timestamptz/);
-    assert.match(migration, /FROM private\\.event_ticket_guest_attendees/);
-    assert.match(migration, /JOIN public\\.event_ticket_orders/);
-    assert.match(migration, /o\\.buyer_user_id IS NULL/);
-    assert.match(migration, /g\\.event_id = p_event_id/);
+    assert.ok(migration.includes('CREATE OR REPLACE FUNCTION public.search_event_guest_ticket_passes('));
+    assert.ok(migration.includes('RETURNS TABLE ('));
+    for (const field of ['ticket_status text', 'ticket_issued_at timestamptz', 'ticket_revoked_at timestamptz', 'church_logo_url text', 'checked_in_at timestamptz']) {
+        assert.ok(migration.includes(field), 'guest pass lookup should return ' + field);
+    }
+    assert.ok(migration.includes('FROM private.event_ticket_guest_attendees'));
+    assert.ok(migration.includes('JOIN public.event_ticket_orders'));
+    assert.ok(migration.includes('o.buyer_user_id IS NULL'));
+    assert.ok(migration.includes('g.event_id = p_event_id'));
 });
 
 test('guest pass RPC authenticates the caller and preserves event or finance permission checks', () => {
-    assert.match(migration, /SECURITY DEFINER[\\s\\S]*SET search_path TO ''/);
-    assert.match(migration, /IF auth\\.uid\\(\\) IS NULL OR p_event_id IS NULL/);
-    assert.match(migration, /public\\.can_manage_event\\(p_event_id\\)/);
-    assert.match(migration, /public\\.has_church_financial_permission\\(v_church_id, 'events\\.payments\\.read'\\)/);
-    assert.match(migration, /public\\.has_church_financial_permission\\(v_church_id, 'events\\.payments\\.approve'\\)/);
-    assert.match(migration, /REVOKE ALL ON FUNCTION public\\.search_event_guest_ticket_passes\\(uuid, text\\)[\\s\\S]*FROM PUBLIC, anon, authenticated/);
-    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.search_event_guest_ticket_passes\\(uuid, text\\)[\\s\\S]*TO authenticated/);
+    assert.ok(migration.includes('SECURITY DEFINER'));
+    assert.ok(migration.includes("SET search_path TO ''"));
+    assert.ok(migration.includes('IF auth.uid() IS NULL OR p_event_id IS NULL'));
+    assert.ok(migration.includes('public.can_manage_event(p_event_id)'));
+    assert.ok(migration.includes("public.has_church_financial_permission(v_church_id, 'events.payments.read')"));
+    assert.ok(migration.includes("public.has_church_financial_permission(v_church_id, 'events.payments.approve')"));
+    assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.search_event_guest_ticket_passes(uuid, text)'));
+    assert.ok(migration.includes('FROM PUBLIC, anon, authenticated'));
+    assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.search_event_guest_ticket_passes(uuid, text)'));
+    assert.ok(migration.includes('TO authenticated'));
 });
 
 test('guest admission references are returned only for completed, issued and non-revoked orders', () => {
     const referenceCase = migration.slice(migration.indexOf('CASE'), migration.indexOf('END AS ticket_reference') + 3);
-    assert.match(referenceCase, /o\\.payment_status = 'COMPLETED'/);
-    assert.match(referenceCase, /o\\.ticket_status = 'ISSUED'/);
-    assert.match(referenceCase, /o\\.ticket_issued_at IS NOT NULL/);
-    assert.match(referenceCase, /o\\.ticket_revoked_at IS NULL/);
-    assert.match(referenceCase, /ELSE NULL/);
+    for (const condition of [
+        "o.payment_status = 'COMPLETED'",
+        "o.ticket_status = 'ISSUED'",
+        'o.ticket_issued_at IS NOT NULL',
+        'o.ticket_revoked_at IS NULL',
+        'ELSE NULL'
+    ]) {
+        assert.ok(referenceCase.includes(condition), 'ticket reference gate should include ' + condition);
+    }
 });
 
 test('event manager lookup consumes the guarded guest-pass RPC and prints the selected guest ticket only', () => {
@@ -40,21 +50,20 @@ test('event manager lookup consumes the guarded guest-pass RPC and prints the se
     const end = events.indexOf('async function handleEventCheckin(e)', start);
     assert.ok(start >= 0 && end > start);
     const lookup = events.slice(start, end);
-    assert.match(lookup, /search_event_guest_ticket_passes/);
-    assert.match(lookup, /renderGuestEventTicketLookupCard/);
-    assert.match(events, /id="guestTicketCard-\' \+ index/);
-    assert.match(events, /function printEventGuestTicket\\(index\\)/);
-    assert.match(events, /data-bm-ticket-qr=/);
-    assert.match(events, /body\\.bm-print-coupon \\.bm-ticket-coupon\\.bm-print-target/);
+    assert.ok(lookup.includes("rpc('search_event_guest_ticket_passes'"));
+    assert.ok(lookup.includes('renderGuestEventTicketLookupCard'));
+    assert.ok(events.includes('id="guestTicketCard-\' + index'));
+    assert.ok(events.includes('function printEventGuestTicket(index)'));
+    assert.ok(events.includes('data-bm-ticket-qr='));
+    assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
 });
 
 test('unissued, pending and revoked guest orders never receive a visible QR or print action', () => {
     const start = events.indexOf('function renderGuestEventTicketLookupCard(');
     const end = events.indexOf('async function handleEventCheckinLookup(', start);
     const renderer = events.slice(start, end);
-    assert.match(renderer, /if \\(!hasReadyPass\\)/);
-    assert.match(renderer, /Ticket revoked or payment reversed/);
-    assert.match(renderer, /No QR code or admission reference has been issued/);
-    assert.match(renderer, /data-bm-ticket-qr=/);
+    assert.ok(renderer.includes('if (!hasReadyPass)'));
+    assert.ok(renderer.includes('Ticket revoked or payment reversed'));
+    assert.ok(renderer.includes('No QR code or admission reference has been issued'));
     assert.ok(renderer.indexOf('if (!hasReadyPass)') < renderer.indexOf('data-bm-ticket-qr='));
 });
