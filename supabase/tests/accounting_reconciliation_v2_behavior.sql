@@ -1805,7 +1805,6 @@ INSERT INTO public.event_ticket_orders (
 -- Only the trusted service-role processor can capture Pesapal ticket payment
 -- accounting. A second invocation must reuse the same source/snapshot/journal.
 SET LOCAL ROLE service_role;
-SELECT pg_catalog.set_config('request.jwt.claim.role','service_role',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"role":"service_role"}',true);
 DO $event_ticket_payment_capture$
 DECLARE
