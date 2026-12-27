@@ -90,6 +90,8 @@ Confirmed appointments can create generic in-app reminders for the active reques
 
 P2.2 verification after migration showed: four tables present with RLS enabled, twelve new functions, six triggers, active Cron job, worker owned by postgres, worker execution denied to anon/authenticated/service_role, note and appointment table SELECT denied to application roles, zero appointment rows, zero note rows, zero reminder rows, zero enabled Pastoral Care policies, zero P2.1 request rows, and a healthy P2.1 retention heartbeat.
 
+**Read-only runtime check — 27 December 2026 (BelieversMeet-Staging):** the job remained active with schedule `*/15 * * * *` and database owner `postgres`. The five most recent rows in `cron.job_run_details` were all `succeeded` (17:15, 17:30, 17:45, 18:00 and 18:15 UTC). Counts remained at zero for appointments, restricted follow-up notes and appointment reminders, with zero enabled church intake policies. This confirms the scheduler is executing without creating pastoral records; it does not substitute for authenticated browser/mobile acceptance. No writes or test case data were created during this check.
+
 Check the actual automated Cron execution separately from migration registration. Do not claim the reminder job has successfully executed on schedule until `cron.job_run_details` contains a `succeeded` row for this job. No Staging test appointment or case data should be created as a smoke test.
 
 Example verification query:
