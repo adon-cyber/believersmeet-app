@@ -1,4 +1,5 @@
 'use strict';
+// Contract checks for expiry, one-time admission and attendee-facing status.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
