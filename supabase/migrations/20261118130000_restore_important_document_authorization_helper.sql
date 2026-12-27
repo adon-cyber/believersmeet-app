@@ -1,7 +1,8 @@
 -- Restore the document-management authorization helper before the publish RPC migration.
--- At this point the canonical subscription-access helper is
--- public.has_valid_church_subscription(uuid). The newer entitlement helper is
--- introduced later with the subscription checkout migration.
+-- The canonical V4 replay uses the private subscription-entitlement helper
+-- restored later by 20261216185000_restore_subscription_entitlement_helpers.sql.
+-- Keep this SQL-language body aligned with that helper; the retired public
+-- has_valid_church_subscription(uuid) function is not part of the replay.
 
 CREATE OR REPLACE FUNCTION public.can_manage_important_documents(
     p_church_id uuid
@@ -26,7 +27,10 @@ AS $function$
               AND p.status = 'active'
               AND p.is_blocked IS FALSE
               AND c.status = 'approved'
-              AND public.has_valid_church_subscription(c.id)
+              AND private.church_has_subscription_entitlement(
+                  c.id,
+                  pg_catalog.statement_timestamp()
+              )
         );
 $function$;
 

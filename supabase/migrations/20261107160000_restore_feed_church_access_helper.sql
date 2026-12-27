@@ -1,6 +1,6 @@
 -- Restore the scoped feed-access helper required by the prayer-request RLS migration.
--- The helper is intentionally created after the central subscription access helpers
--- and before 20261109090000_secure_prayer_requests_and_responses.sql.
+-- The private subscription-entitlement helper is installed later in the canonical
+-- migration chain. This SQL-language body resolves it when invoked after full replay.
 
 CREATE OR REPLACE FUNCTION public.can_access_feed_church(
     p_church_id text
@@ -22,7 +22,10 @@ AS $function$
           AND p.church_id IS NOT NULL
           AND p.church_id::text = p_church_id
           AND c.status = 'approved'
-          AND public.has_valid_church_subscription(p.church_id)
+          AND private.church_has_subscription_entitlement(
+              p.church_id,
+              pg_catalog.statement_timestamp()
+          )
     );
 $function$;
 

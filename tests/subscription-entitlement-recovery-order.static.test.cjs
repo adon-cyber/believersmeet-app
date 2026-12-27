@@ -43,3 +43,36 @@ test('invoice grace snapshots are nullable and no historical grace period is fab
     assert.match(recovery, /invoices are not backfilled with invented grace dates/i);
     assert.doesNotMatch(recovery, /UPDATE public\.church_invoices/i);
 });
+
+
+const feedAccessName = '20261107160000_restore_feed_church_access_helper.sql';
+const documentAuthorizationName = '20261118130000_restore_important_document_authorization_helper.sql';
+const feedAccess = readMigration(feedAccessName);
+const documentAuthorization = readMigration(documentAuthorizationName);
+const reconciliationBehavior = fs.readFileSync(
+    path.join(process.cwd(), 'supabase/tests/accounting_reconciliation_v2_behavior.sql'),
+    'utf8'
+);
+
+test('restored feed and important-document helpers use the canonical private entitlement function', () => {
+    assert.match(
+        feedAccess,
+        /private\\.church_has_subscription_entitlement\\(\\s*p\\.church_id,\\s*pg_catalog\\.statement_timestamp\\(\\)\\s*\\)/i
+    );
+    assert.doesNotMatch(feedAccess, /public\\.has_valid_church_subscription/i);
+    assert.match(
+        documentAuthorization,
+        /private\\.church_has_subscription_entitlement\\(\\s*c\\.id,\\s*pg_catalog\\.statement_timestamp\\(\\)\\s*\\)/i
+    );
+    assert.doesNotMatch(documentAuthorization, /public\\.has_valid_church_subscription/i);
+});
+
+test('PostgreSQL runtime fixture exercises entitlement, member and no-subscription outcomes', () => {
+    assert.match(reconciliationBehavior, /SET role='church_admin'[\\s\\S]*?000000000101/i);
+    assert.match(reconciliationBehavior, /INSERT INTO public\\.church_subscriptions[\\s\\S]*?'trial'/i);
+    assert.match(reconciliationBehavior, /public\\.can_access_feed_church\\(/);
+    assert.match(reconciliationBehavior, /public\\.can_manage_important_documents\\(/);
+    assert.match(reconciliationBehavior, /Entitled active Church Admin must pass feed and important-document authorization/);
+    assert.match(reconciliationBehavior, /Entitled active member must pass feed access but fail document management/);
+    assert.match(reconciliationBehavior, /Church without a subscription entitlement must fail feed and document authorization/);
+});

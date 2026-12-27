@@ -184,12 +184,77 @@ UPDATE public.profiles
    SET role='super_admin'
  WHERE id='30000000-0000-4000-8000-000000000106'::uuid;
 
+UPDATE public.profiles
+   SET role='church_admin'
+ WHERE id='30000000-0000-4000-8000-000000000101'::uuid;
+
 -- Use the newly allowlisted profile to set the blocked Finance fixture state.
 UPDATE public.profiles
    SET is_blocked=true
  WHERE id='30000000-0000-4000-8000-000000000105'::uuid;
 
 -- Clear the synthetic actor before the subsequent assertions and RPC cases.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
+SELECT pg_catalog.set_config('request.jwt.claims','',true);
+
+
+-- Exercise the restored feed/document subscription guards through their
+-- authenticated entry points. The fixture creates only disposable trial
+-- entitlement data, and the outer transaction rolls every row back.
+INSERT INTO public.church_subscriptions (
+    church_id,status,trial_starts_at,trial_ends_at,currency
+) VALUES (
+    '30000000-0000-4000-8000-000000000201'::uuid,
+    'trial',
+    pg_catalog.clock_timestamp() - INTERVAL '1 day',
+    pg_catalog.clock_timestamp() + INTERVAL '30 days',
+    'UGX'
+);
+
+SET LOCAL ROLE authenticated;
+DO $subscription_access_helper_runtime$
+DECLARE
+    v_feed_access boolean;
+    v_document_management boolean;
+BEGIN
+    -- Church Admin on a currently entitled, approved church.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000101',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
+    SELECT public.can_access_feed_church('30000000-0000-4000-8000-000000000201')
+      INTO v_feed_access;
+    SELECT public.can_manage_important_documents('30000000-0000-4000-8000-000000000201'::uuid)
+      INTO v_document_management;
+    IF v_feed_access IS NOT TRUE OR v_document_management IS NOT TRUE THEN
+        RAISE EXCEPTION 'Entitled active Church Admin must pass feed and important-document authorization (feed %, documents %).',
+            v_feed_access,v_document_management;
+    END IF;
+
+    -- Ordinary active member retains feed access but cannot manage documents.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000102',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000102","role":"authenticated"}',true);
+    SELECT public.can_access_feed_church('30000000-0000-4000-8000-000000000201')
+      INTO v_feed_access;
+    SELECT public.can_manage_important_documents('30000000-0000-4000-8000-000000000201'::uuid)
+      INTO v_document_management;
+    IF v_feed_access IS NOT TRUE OR v_document_management IS NOT FALSE THEN
+        RAISE EXCEPTION 'Entitled active member must pass feed access but fail document management (feed %, documents %).',
+            v_feed_access,v_document_management;
+    END IF;
+
+    -- An approved church without a subscription row has no feed entitlement.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000103',true);
+    PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000103","role":"authenticated"}',true);
+    SELECT public.can_access_feed_church('30000000-0000-4000-8000-000000000202')
+      INTO v_feed_access;
+    SELECT public.can_manage_important_documents('30000000-0000-4000-8000-000000000202'::uuid)
+      INTO v_document_management;
+    IF v_feed_access IS NOT FALSE OR v_document_management IS NOT FALSE THEN
+        RAISE EXCEPTION 'Church without a subscription entitlement must fail feed and document authorization (feed %, documents %).',
+            v_feed_access,v_document_management;
+    END IF;
+END;
+$subscription_access_helper_runtime$;
+RESET ROLE;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
 SELECT pg_catalog.set_config('request.jwt.claims','',true);
 
