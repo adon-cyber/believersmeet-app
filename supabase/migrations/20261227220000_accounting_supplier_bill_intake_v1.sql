@@ -132,6 +132,18 @@ BEGIN
     -- descriptions introduced by the Finance role recovery migration.
     IF EXISTS (
         SELECT 1 FROM public.church_financial_roles
+        WHERE role_code='finance_administrator'
+          AND description NOT IN (
+            'Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings and periods. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.',
+            'Leads the church Accounting function and manages financial configuration and oversight, including the chart of accounts, funds, departments, accounting settings, native account currencies and FX accounts, church-enabled currencies, exchange-rate drafts, FX valuation preparation and submission, fiscal-year configuration and close preparation/finalization, reconciliation management, and reopening eligible closed accounting periods with an audited reason. Does not assign or revoke financial staff roles; that authority belongs to the active Church Admin of the same approved church.',
+            'Leads church Finance operations and oversees supplier records and supplier bills, including independent review where authorized. This V1 release does not authorize, prepare or release supplier payments and does not post journals from bill approval.'
+          )
+    ) THEN
+        RAISE EXCEPTION 'Finance Administrator role description differs from the reviewed release boundaries.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.church_financial_roles
         WHERE role_code='accountant'
           AND description NOT IN (
             'Maintains accounting records, prepares journals, and performs authorized posting. Supplier-bill and expense workspaces are not part of the current Accounting release.',
@@ -1566,6 +1578,10 @@ UPDATE public.church_financial_role_permissions rp
    AND r.role_code IN ('finance_administrator','accountant')
    AND rp.permission_key='accounting.bills.manage'
    AND rp.permission_description='Create and manage supplier bills and bill payments.';
+
+UPDATE public.church_financial_roles
+   SET description='Leads church Finance operations and oversees supplier records and supplier bills, including independent review where authorized. This V1 release does not authorize, prepare or release supplier payments and does not post journals from bill approval.'
+ WHERE role_code='finance_administrator';
 
 UPDATE public.church_financial_roles
    SET description='Maintains accounting records, prepares journals and performs authorized posting. Creates supplier records and prepares supplier bills for independent review. Does not authorize its own bills or prepare/release payments.'
