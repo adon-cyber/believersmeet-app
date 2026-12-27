@@ -1402,7 +1402,7 @@ async function selectEventForRoster(eventId, eventTitle, eventDate, churchName, 
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            showNotification("Event registration CSV exported successfully!", "success");
+            showNotification("Your event registration list has been downloaded.", "success");
         }
 
                 async function removeAdminAttendeeRegistration(registrationId) {
@@ -1642,7 +1642,7 @@ if (prayerContainer) {
 
                 if (error) throw error;
 
-                showNotification(`Join church request status updated to ${newStatus}.`, "success");
+                showNotification(`The join request has been marked as ${({ approved: 'approved', rejected: 'declined', contacted: 'contacted', completed: 'completed' })[newStatus] || 'updated'}.`, "success");
                 await loadJoinChurchRequests(isSuperAdmin ? activeDashboardChurchId : currentUserProfile?.church_id, isSuperAdmin);
             } catch (err) {
                 console.error("Error updating conversion request status:", err);
@@ -2225,8 +2225,8 @@ await loadChurchesDropdown();
                 const churchNameEl = document.getElementById('admin-church-name');
                 if (churchNameEl) churchNameEl.textContent = name;
                 const status = document.getElementById('church-profile-status');
-                if (status) status.textContent = 'Saved successfully.';
-                showNotification('Church details updated successfully.', 'success');
+                if (status) status.textContent = 'Your church details have been saved.';
+                showNotification('Your church details have been saved.', 'success');
             } catch (error) {
                 console.error('Church profile update failed:', error);
                 showNotification('Unable to save church details: ' + (error.message || 'Unknown error'), 'error');
@@ -2451,7 +2451,7 @@ const church = churchDetails?.[0] || null;
             if (error) {
                 alert("Error publishing programme: " + error.message);
             } else {
-                showNotification("Programme added successfully!", "success");
+                showNotification("Your programme has been added.", "success");
                 if (document.getElementById('prog-title')) document.getElementById('prog-title').value = '';
                 if (document.getElementById('p-title')) document.getElementById('p-title').value = '';
                 if (document.getElementById('prog-location')) document.getElementById('prog-location').value = '';
@@ -2681,7 +2681,7 @@ const church = churchDetails?.[0] || null;
 
             try {
                 await saveActiveChurchGpsCoordinates(latitude, longitude);
-                showNotification("Church coordinates updated successfully!", "success");
+                showNotification("Your church location has been updated.", "success");
             } catch (error) {
                 console.error("Church location update failed:", error);
                 alert("Error updating location: " + (error.message || "Please retry."));
@@ -2710,8 +2710,8 @@ const church = churchDetails?.[0] || null;
                     await saveActiveChurchGpsCoordinates(latitude, longitude);
                     document.getElementById('lat').value = latitude;
                     document.getElementById('lng').value = longitude;
-                    status.innerText = `Saved! Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
-                    showNotification("GPS location saved successfully!", "success");
+                    status.innerText = 'Your church location has been saved.';
+                    showNotification("Your church location has been saved.", "success");
                 } catch (error) {
                     console.error("GPS location save failed:", error);
                     status.innerText = "Error saving GPS location.";
@@ -2822,7 +2822,7 @@ function getBulletinChurchId() {
                 
                 if (error) throw error;
                 
-                showNotification("Announcement published successfully!", "success");
+                showNotification("Your announcement is now published.", "success");
                 await loadAnnouncements(bulletinChurchId);
                 e.target.reset();
                 initializeChurchBulletinSchedule();
@@ -2906,7 +2906,7 @@ try {
 
         if (error) throw error;
 
-        showNotification("Bulletin deleted successfully!", "success");
+        showNotification("Your announcement has been removed.", "success");
 
         await loadAnnouncements(bulletinChurchId);
 
@@ -3071,7 +3071,7 @@ try {
                 const { error } = await window.sbClient.rpc(rpcName, rpcArgs);
                 if (error) throw error;
 
-                showNotification("User role updated successfully!", "success");
+                showNotification("The user's role has been updated.", "success");
                 if (isSuperAdmin) {
                     await loadAllMembers(activeDashboardChurchId, true);
                 } else {
@@ -3172,7 +3172,7 @@ try {
                     if (publishError) throw new Error('File uploaded, but publishing failed: ' + publishError.message);
                     published = true;
 
-                    showNotification('Document uploaded and published successfully!', 'success');
+                    showNotification('Your document has been uploaded and is now available to your church.', 'success');
                     form.reset();
                     await loadAdminDocuments();
                 } catch (err) {
@@ -3308,7 +3308,7 @@ try {
 
                 if (dbError) throw dbError;
 
-                showNotification("Media uploaded and published successfully to sermons table!", "success");
+                showNotification("Your media has been added to the Church Sermons library.", "success");
                 e.target.reset();
                 toggleMediaInputType();
             } catch (err) {
@@ -3376,7 +3376,7 @@ try {
 
                 if (dbError) throw dbError;
 
-                showNotification("Photo uploaded successfully!", "success");
+                showNotification("Your photo has been added to the church gallery.", "success");
                 e.target.reset();
             } catch (err) {
                 showNotification("Error: " + err.message, "error");
@@ -3404,7 +3404,7 @@ try {
                 
                 if (error) throw error;
                 
-                showNotification("Event scheduled successfully!", "success");
+                showNotification("Your event has been added to the calendar.", "success");
                 e.target.reset();
             } catch (err) {
                 showNotification("Error: " + err.message, "error");
@@ -3859,7 +3859,7 @@ try {
                     throw new Error('Counseling update confirmation was incomplete.');
                 }
 
-                showNotification(`Appointment status updated to ${newStatus}.`, 'success');
+                showNotification(newStatus === 'Approved' ? 'The counselling appointment has been approved.' : 'The counselling appointment has been declined.', 'success');
                 await loadAdminAppointments();
             } catch (error) {
                 showNotification('Failed to update counseling status: ' + error.message, 'error');
@@ -3980,9 +3980,9 @@ if (!isSuperAdmin && !adminChurchId) {
                 if (error) throw error;
 
                 if (typeof showNotification === 'function') {
-                    showNotification("Volunteer slot deleted successfully!", "success");
+                    showNotification("The volunteer opportunity has been removed.", "success");
                 } else {
-                    alert("Volunteer slot deleted successfully!");
+                    alert("The volunteer opportunity has been removed.");
                 }
                 loadAdminRosterSlots();
             } catch (err) {
@@ -4029,7 +4029,7 @@ if (!isSuperAdmin && !adminChurchId) {
                     return;
                 }
 
-                alert('Volunteer slot created successfully!');
+                alert('Your volunteer opportunity has been created.');
                 if (titleInput) titleInput.value = '';
                 if (dateInput) dateInput.value = '';
                 if (descInput) descInput.value = '';
@@ -4149,7 +4149,7 @@ if (!isSuperAdmin && !adminChurchId) {
                     throw new Error('Storage file was removed, but its database record could not be deleted: ' + dbError.message);
                 }
 
-                showNotification('Document deleted successfully!', 'success');
+                showNotification('The document has been removed.', 'success');
                 await loadAdminDocuments();
             } catch (err) {
                 console.error('Delete document error:', err);
@@ -4538,7 +4538,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (error) {
                 alert('Error updating status via RPC: ' + error.message);
             } else {
-                alert(`Business ${newStatus === 'approved' ? 'approved' : 'declined'} successfully!`);
+                alert(newStatus === 'approved' ? 'This business has been approved.' : 'This business has been declined.');
                 
                 // Owner notification is created atomically by the moderation RPC.
 
