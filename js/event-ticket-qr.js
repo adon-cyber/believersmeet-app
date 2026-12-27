@@ -132,6 +132,7 @@
         reader.classList.remove('hidden');
 
         try {
+            let acceptedReference = false;
             const instance = new window.Html5Qrcode('event-checkin-qr-reader', {
                 formatsToSupport: [window.Html5QrcodeSupportedFormats.QR_CODE],
                 verbose: false
@@ -147,6 +148,8 @@
                         setScannerStatus('That QR code is not a recognised BelieversMeet admission pass. Keep scanning or enter the reference manually.', 'error');
                         return;
                     }
+                    if (acceptedReference) return;
+                    acceptedReference = true;
 
                     const input = document.getElementById('event-checkin-reference');
                     if (input) {
@@ -161,13 +164,15 @@
                 }
             );
 
-            if (startButton) {
-                startButton.hidden = true;
-                startButton.disabled = false;
-                startButton.textContent = 'Scan QR ticket';
+            if (!acceptedReference) {
+                if (startButton) {
+                    startButton.hidden = true;
+                    startButton.disabled = false;
+                    startButton.textContent = 'Scan QR ticket';
+                }
+                if (stopButton) stopButton.hidden = false;
+                setScannerStatus('Point the camera at the QR code on the attendee’s ticket.', 'info');
             }
-            if (stopButton) stopButton.hidden = false;
-            setScannerStatus('Point the camera at the QR code on the attendee’s ticket.', 'info');
         } catch (error) {
             console.error('[events] QR camera could not start:', error);
             await stopQrScanner({ preserveStatus: true });
