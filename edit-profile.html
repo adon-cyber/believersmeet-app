@@ -201,7 +201,7 @@
         if (error) {
             alert('Error updating profile: ' + error.message);
         } else {
-            alert('Profile updated!');
+            alert('Your profile has been updated.');
             await loadProfile();
         }
     }
@@ -219,7 +219,7 @@
                 const result = await window.BelieversMeetChurchProfile.uploadChurchLogo(file);
                 document.getElementById('avatar-preview').src = result.publicUrl;
                 window.BelieversMeetChurchBranding?.refresh?.(result.churchId);
-                alert('Church logo updated successfully.');
+                alert('Your church logo has been updated.');
             } else {
                 const { data: authData, error: authError } = await window.sbClient.auth.getUser();
                 if (authError) throw authError;
@@ -251,7 +251,7 @@
                     throw updateError;
                 }
                 document.getElementById('avatar-preview').src = data.publicUrl;
-                alert('Profile picture updated successfully.');
+                alert('Your profile photo has been updated.');
             }
             document.getElementById('image-upload').value = '';
         } catch (error) {

@@ -458,7 +458,7 @@
 
                 fileInput.value = '';
                 const successBox = document.getElementById('success-message');
-                successBox.textContent = 'The supporting document was uploaded securely.';
+                successBox.textContent = 'Your supporting document has been uploaded.';
                 successBox.classList.remove('hidden');
                 await loadApplicationDocuments(
                     activeChurchClient,
@@ -550,7 +550,7 @@
                 );
 
                 successBox.textContent =
-                    'Your application status was retrieved successfully.';
+                    'Your latest application status is ready.';
                 successBox.classList.remove('hidden');
 
             } catch (error) {

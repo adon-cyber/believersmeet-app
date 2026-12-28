@@ -155,7 +155,7 @@
     <!-- Success Notification Toast -->
     <div id="success-toast" class="hidden fixed top-20 right-5 z-50 bg-blue-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 transition-opacity duration-300">
         <i class="fas fa-check-circle text-xl"></i>
-        <span id="success-toast-msg" class="font-medium text-sm">Giving settings updated successfully!</span>
+        <span id="success-toast-msg" class="font-medium text-sm">Your giving settings have been saved.</span>
     </div>
 
     <!-- Welcoming Header Section -->
@@ -1820,8 +1820,8 @@ if (donorPhoneInput && profile?.phone) {
             closeEditGivingModal();
             showSuccessToast(
                 values.is_published
-                    ? 'Giving instructions saved and published.'
-                    : 'Giving instructions saved privately.'
+                    ? 'Your giving instructions have been saved and are now visible to donors.'
+                    : 'Your giving instructions have been saved privately and are not visible to donors.'
             );
         } catch (err) {
             console.error('Error saving church giving settings:', err);

@@ -532,10 +532,10 @@
                 if (error) throw error;
 
                 if (status) {
-                    status.textContent = "Saved. New approvals use this catalogue; existing subscription fee snapshots remain unchanged.";
+                    status.textContent = "Your pricing settings have been saved. New approvals will use these rates; existing subscriptions will keep their agreed prices.";
                     status.className = "mt-3 text-xs text-green-700";
                 }
-                setPriceCatalogStatus(currency + " settings saved successfully.", "success");
+                setPriceCatalogStatus(currency + " pricing has been updated.", "success");
                 await loadSubscriptionPriceCatalog(client);
             } catch (error) {
                 if (status) {
@@ -1119,7 +1119,7 @@
                 closeTrialExtensionDialog();
 
                 notifyTrialExtension(
-                    `${churchName} trial successfully extended to ${formatDate(result.new_trial_ends_at)}.`,
+                    `The free trial for ${churchName} has been extended until ${formatDate(result.new_trial_ends_at)}.`,
                     "success"
                 );
 
@@ -1268,7 +1268,7 @@
 
             const status = getElement("billing-load-status");
             if (status) {
-                status.textContent = "Billing reports loaded successfully.";
+                status.textContent = "Your billing report is ready.";
                 status.className = "text-xs text-green-700";
             }
 

@@ -717,7 +717,7 @@
                     if (verifiedStatus === 'PENDING') {
                         showNotice('This payment is still pending with Pesapal. Please do not submit another payment for this donation. You can check again later.', 'warning');
                     } else if (verifiedStatus === 'COMPLETED') {
-                        showNotice('Pesapal has confirmed this donation. Your giving history has been refreshed.', 'success');
+                        showNotice('Your donation is confirmed. Your giving history has been updated.', 'success');
                     } else if (verifiedStatus === 'REVERSED') {
                         showNotice('Pesapal reports that this payment was reversed. Please contact your church finance team if you need assistance.', 'warning');
                     } else {

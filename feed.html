@@ -776,9 +776,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             closeBusinessModal();
             if (typeof showNotification === 'function') {
-                showNotification('Business successfully listed in the directory!', 'success');
+                showNotification('Your business is now listed in the directory.', 'success');
             } else {
-                alert('Business successfully listed in the directory!');
+                alert('Your business is now listed in the directory.');
             }
             document.getElementById('addBusinessForm').reset();
             loadMyBusinesses();

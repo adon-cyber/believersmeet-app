@@ -1220,7 +1220,7 @@
             } catch (refreshError) {
                 console.warn('Direct chat attachment was sent, but the conversation view could not refresh:', refreshError?.message || refreshError);
             }
-            setDirectAttachmentStatus('Attachment sent. Refresh the conversation if it does not appear.', 'success');
+            setDirectAttachmentStatus('Your attachment has been sent. Refresh the conversation if it does not appear.', 'success');
             window.setTimeout(() => setDirectAttachmentStatus('', 'info'), 2400);
         } catch (error) {
             if (!messageSaved && uploaded?.path) {
@@ -1228,7 +1228,7 @@
                 setDirectAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
             } else {
                 console.warn('Direct chat attachment was saved; a later UI operation failed:', error?.message || error);
-                setDirectAttachmentStatus('Attachment sent. Refresh the conversation if it does not appear.', 'success');
+                setDirectAttachmentStatus('Your attachment has been sent. Refresh the conversation if it does not appear.', 'success');
             }
         } finally {
             directAttachmentBusy = false;

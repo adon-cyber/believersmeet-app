@@ -182,8 +182,8 @@
             });
             if (error) throw error;
             notice(enabled
-                ? 'Pastoral Care intake is enabled with the saved notice and retention period.'
-                : 'Pastoral Care intake is disabled. Existing cases remain subject to their saved retention policy.',
+                ? 'Pastoral-care requests are now open. Your privacy notice and data-retention settings have been saved.'
+                : 'Pastoral-care requests are turned off. Existing cases will continue to follow their saved retention schedule.',
                 'success');
             await loadWorkspace();
         } catch (error) {
@@ -212,8 +212,8 @@
                 p_pastor_profile_ids: selected
             });
             if (error) throw error;
-            notice('Pastoral Care routes saved. ' + Number(data || 0) + ' Pastor route' +
-                (Number(data || 0) === 1 ? '' : 's') + ' now active.', 'success');
+            notice('Your pastoral-care team assignments have been saved. ' + Number(data || 0) + ' Pastor' +
+                (Number(data || 0) === 1 ? ' is' : 's are') + ' now available to receive requests.', 'success');
             await loadWorkspace();
             if (state.policy?.is_enabled === false) {
                 $('pastoral-care-enabled').checked = false;

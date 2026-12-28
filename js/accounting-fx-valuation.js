@@ -348,41 +348,41 @@
             const count = await rpc('accounting_calculate_fx_valuation', { p_run_id: runId });
             await loadRuns();
             await loadItems(runId);
-            setMessage(`Valuation calculated for ${Number(count)} foreign account/fund position(s). Review every snapshot before submitting.`, 'success');
+            setMessage(`The exchange-rate review is ready for ${Number(count)} foreign-currency account or fund balance${Number(count) === 1 ? '' : 's'}. Check the figures before sending it for approval.`, 'success');
         } else if (action === 'submit') {
             if (!window.confirm('Submit this calculated valuation for independent approval?')) return;
             await rpc('accounting_submit_fx_valuation', { p_run_id: runId });
             await loadRuns();
-            setMessage('Valuation submitted for independent approval.', 'success');
+            setMessage('Your exchange-rate review has been sent to another authorised Finance user for approval.', 'success');
         } else if (action === 'approve') {
             if (!window.confirm('Approve this valuation after reviewing the immutable position and rate snapshots?')) return;
             await rpc('accounting_approve_fx_valuation', { p_run_id: runId });
             await loadRuns();
-            setMessage('Valuation approved. The next step is journal generation or no-adjustment completion.', 'success');
+            setMessage('The exchange-rate review has been approved. You can now prepare the adjustment, or complete the review if no adjustment is needed.', 'success');
         } else if (action === 'generate-journal') {
             const journalId = await rpc('accounting_create_fx_valuation_journal', { p_run_id: runId });
             await loadRuns();
             await loadItems(runId);
-            setMessage(`Approved valuation journal created (${shortId(journalId)}). It is server-approved; authorized journal posting is a separate step.`, 'success');
+            setMessage('The adjustment entry has been prepared. It still needs the required review and posting before the ledger is updated.', 'success');
         } else if (action === 'complete-zero') {
             if (!window.confirm('Complete this approved valuation without a journal because every position adjustment is zero?')) return;
             await rpc('accounting_complete_fx_valuation_no_adjustment', { p_run_id: runId });
             await loadRuns();
-            setMessage('Valuation completed with no adjustment journal.', 'success');
+            setMessage('The exchange-rate review is complete. No adjustment to the accounts was needed.', 'success');
         } else if (action === 'post-journal') {
             if (!run.generated_journal_id) throw new Error('The generated journal identifier is unavailable.');
             if (!window.confirm('Post the approved FX valuation journal? This updates the functional carrying values of the foreign account/fund positions.')) return;
             await rpc('accounting_post_journal', { p_journal_id: run.generated_journal_id });
             await loadRuns();
             await loadItems(runId);
-            setMessage('FX valuation journal posted. The server has updated the position carrying values and run status.', 'success');
+            setMessage('The exchange-rate adjustment has been posted. Your foreign-currency account and fund balances now reflect the approved rates.', 'success');
         } else if (action === 'cancel') {
             const reason = await promptReason('Why is this unposted valuation run being cancelled? (10–500 characters)');
             if (!reason) return;
             if (!window.confirm('Cancel this unposted valuation? Any generated but unposted valuation journal will be voided by the server.')) return;
             await rpc('accounting_cancel_fx_valuation', { p_run_id: runId, p_reason: reason });
             await loadRuns();
-            setMessage('Unposted valuation run cancelled. Its history has been retained.', 'success');
+            setMessage('This exchange-rate review was cancelled before it was posted. Its history is still available.', 'success');
         } else if (action === 'reverse') {
             if (run.status !== 'posted' || !run.generated_journal_id) throw new Error('Only the current posted valuation journal can be reversed.');
             const date = window.prompt('Reversal date (YYYY-MM-DD). Must be on or after the valuation date and inside an open accounting period:');
@@ -398,7 +398,7 @@
                 p_reason: reason
             });
             await loadRuns();
-            setMessage(`Exact-snapshot reversal submitted (${shortId(reversalId)}). The valuation remains posted until the reversal journal is independently approved and posted.`, 'success');
+            setMessage('A correction to this posted exchange-rate adjustment has been sent for independent review. The original entry remains in place until the correction is approved and posted.', 'success');
         }
     }
 
@@ -420,7 +420,7 @@
         form.reset();
         await loadRuns();
         await loadItems(runId);
-        setMessage('Draft valuation prepared. The next step is to calculate and review the immutable snapshots.', 'success');
+        setMessage('Your exchange-rate review draft is ready. Calculate the updated amounts and check the details before sending it for approval.', 'success');
     }
 
     function bindEvents() {

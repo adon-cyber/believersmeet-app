@@ -252,7 +252,7 @@ async function inviteChurchToEvent(eventId, targetChurchId) {
         return false;
     }
 
-    alert('Church successfully invited to event!');
+    alert('The church has been invited to this event.');
     await loadAdminEvents();
     return true;
 }
@@ -277,7 +277,7 @@ async function inviteMember(memberId, eventId) {
         return false;
     }
 
-    alert('Member successfully invited!');
+    alert('The member has been invited to this event.');
     resetAdminEventMemberPicker(eventId);
     await loadAdminEvents();
     return true;
@@ -315,7 +315,7 @@ async function removeAttendeeRegistration(registrationId, eventId) {
         return;
     }
 
-    alert('Attendee successfully removed from event.');
+    alert('The attendee has been removed from this event.');
 
     await openAttendeesModal(eventId);
     await loadAdminEvents();

@@ -893,7 +893,7 @@
                 } catch (renderError) {
                     console.warn('Group attachment was sent, but the chat view could not update:', renderError?.message || renderError);
                 }
-                setGroupAttachmentStatus('Attachment sent. Refresh the group if it does not appear.', 'success');
+                setGroupAttachmentStatus('Your attachment has been sent. Refresh the group if it does not appear.', 'success');
                 window.setTimeout(() => setGroupAttachmentStatus('', 'info'), 2400);
             } catch (error) {
                 if (!messageSaved && uploaded?.path) {
@@ -901,7 +901,7 @@
                     setGroupAttachmentStatus(error?.message || 'The attachment could not be sent.', 'error');
                 } else {
                     console.warn('Group attachment was saved; a later UI operation failed:', error?.message || error);
-                    setGroupAttachmentStatus('Attachment sent. Refresh the group if it does not appear.', 'success');
+                    setGroupAttachmentStatus('Your attachment has been sent. Refresh the group if it does not appear.', 'success');
                 }
             } finally {
                 groupAttachmentBusy = false;

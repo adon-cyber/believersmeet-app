@@ -355,7 +355,7 @@
             } else if (!state.report.trialBalanceBalanced || !state.report.statementBalanced) {
                 setMessage('The Statement of Financial Position does not reconcile. Review the account balances and underlying Trial Balance before relying on this statement.', 'error');
             } else {
-                setMessage('Statement of Financial Position loaded and reconciled successfully.', 'success');
+                setMessage('Your financial position report is ready.', 'success');
             }
         } catch (error) {
             state.rows = [];

@@ -606,7 +606,7 @@
             const createdId = editingId || data;
             state.editingJournal = null;
             showForm(false);
-            setMessage(editingId ? 'Draft journal updated successfully.' : `Draft journal created successfully${createdId ? ` (${createdId})` : ''}.`, 'success');
+            setMessage(editingId ? 'Your draft journal has been updated.' : 'Your draft journal has been created.', 'success');
             await loadJournals();
         } finally {
             setBusy(false);
@@ -707,13 +707,13 @@
             const { data, error } = await state.client.rpc(rpcName, args);
             if (error) throw error;
             const messages = {
-                submit: 'Journal submitted for review.',
-                approve: 'Journal approved. Posting remains a separate action.',
-                return: 'Journal returned to its creator as a draft.',
-                post: 'Journal posted successfully to the accounting ledger.',
-                reverse: `Reversal journal created and submitted for independent approval${data ? ` (${data})` : ''}.`
+                submit: 'Your journal has been sent for review.',
+                approve: 'The journal has been approved. It still needs to be posted before it appears in the ledger.',
+                return: 'The journal has been returned to its creator for changes.',
+                post: 'The journal has been posted. The ledger now reflects this entry.',
+                reverse: 'A reversal entry has been created and sent for independent approval.'
             };
-            setMessage(messages[action] || 'Journal action completed.', 'success');
+            setMessage(messages[action] || 'Your journal has been updated.', 'success');
             await loadJournals();
         } finally {
             setBusy(false);

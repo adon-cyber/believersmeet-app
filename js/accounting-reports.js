@@ -236,7 +236,7 @@
             } else if (totalRow?.is_balanced === false) {
                 setMessage('The Trial Balance is not balanced. Review the returned balances before relying on this report.', 'error');
             } else {
-                setMessage('Trial Balance loaded successfully.', 'success');
+                setMessage('Your Trial Balance report is ready.', 'success');
             }
         } catch (error) {
             state.rows = [];
