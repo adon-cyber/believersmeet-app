@@ -786,7 +786,17 @@
         }
 
     
-        /* Portable paid admission pass: one compact screen card and A6 landscape print. */
+        </style>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+<link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
+<link rel="stylesheet" href="css/events-admin-listing.css?v=20261225-events-table-v1">
+<script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+<script src="js/events-admin-listing.js?v=20261225-events-table-v1"></script>
+<style>
+/* Portable paid admission pass: one compact screen card and A6 landscape print. */
         .bm-events-page .bm-ticket-coupon.is-paid-ticket {
             width:100%; max-width:760px; margin:.7rem auto; border-radius:14px;
         }
@@ -922,15 +932,8 @@
             }
         }
 
-</style>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
-<link rel="stylesheet" href="css/workspace-nav.css?v=20261216-sidebar-only-v1">
-<link rel="stylesheet" href="css/events-admin-listing.css?v=20261225-events-table-v1">
-<script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
-<script src="js/events-admin-listing.js?v=20261225-events-table-v1"></script>
+</style>
 </head>
 <body style="display: none; background-color: #f8f9fa !important;" class="bm-events-page bg-gray-50 min-h-screen flex flex-col">
 
@@ -4018,7 +4021,6 @@ async function handleCreateEvent(e) {
             const registration = order.registration_id ? {
                 id: order.registration_id,
                 attendee_name: order.attendee_name,
-                photo_url: order.photo_url
             } : null;
             const church = {
                 name: order.church_name,
@@ -4028,7 +4030,7 @@ async function handleCreateEvent(e) {
             const eventTitle = String(order.event_title || '').trim() || 'Event admission';
             const eventDate = order.event_date ? formatEventDateTime(event) : '';
             const rawVenue = String(order.event_location || '').trim();
-            const normalizedVenue = rawVenue.toLowerCase().replace(/[\\s-]+/g, '_');
+            const normalizedVenue = rawVenue.toLowerCase().replace(/[\s-]+/g, '_');
             const venue = ['physical', 'in_person', 'online', 'venue_to_be_confirmed', 'to_be_announced', 'tbd']
                 .includes(normalizedVenue)
                 ? (normalizedVenue === 'online' ? 'Online' : '')
