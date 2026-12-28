@@ -35,9 +35,11 @@ CREATE TABLE public.churches (
     name text NOT NULL,
     status text NOT NULL
 );
-CREATE TABLE public.church_directory (
-    id uuid PRIMARY KEY
-);
+-- Match Staging: only approved churches appear in the public directory view.
+CREATE VIEW public.church_directory AS
+SELECT id
+FROM public.churches
+WHERE status = 'approved';
 CREATE TABLE public.profiles (
     id uuid PRIMARY KEY,
     church_id uuid,
@@ -89,10 +91,8 @@ $function$;
 
 INSERT INTO public.churches (id,name,status) VALUES
 ('40000000-0000-4000-8000-000000000001','Church Alpha','approved'),
-('40000000-0000-4000-8000-000000000002','Church Beta','approved');
-INSERT INTO public.church_directory (id) VALUES
-('40000000-0000-4000-8000-000000000001'),
-('40000000-0000-4000-8000-000000000002');
+('40000000-0000-4000-8000-000000000002','Church Beta','approved'),
+('40000000-0000-4000-8000-000000000003','Church Pending','pending');
 INSERT INTO public.profiles (id,church_id,role,status,is_blocked,is_approved) VALUES
 ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','member','active',false,true),
 ('10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','member','active',false,true),
@@ -107,7 +107,8 @@ INSERT INTO public.events (id,title,church_id,host_church_id,invited_church_ids)
 ('20000000-0000-4000-8000-000000000005','Declined-invitation global event',NULL,NULL,ARRAY[]::uuid[]),
 ('20000000-0000-4000-8000-000000000006','Declined-invitation church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
 ('20000000-0000-4000-8000-000000000007','Accepted-invitation church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
-('20000000-0000-4000-8000-000000000008','Invited church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]);
+('20000000-0000-4000-8000-000000000008','Invited church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000009','Pending church event','40000000-0000-4000-8000-000000000003',NULL,ARRAY[]::uuid[]);
 INSERT INTO public.event_invitations (event_id,member_id,status) VALUES
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','invited'),
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited'),
@@ -201,7 +202,15 @@ BEGIN
           ) public_event
          WHERE public_event.id = '20000000-0000-4000-8000-000000000004'::uuid
     ) THEN
-        RAISE EXCEPTION 'Untargeted public church event should remain visible.';
+        RAISE EXCEPTION 'Untargeted approved-church event should remain visible.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_count
+      FROM public.get_public_church_events(
+          '40000000-0000-4000-8000-000000000003'::uuid, 12
+      );
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION 'A pending church must not receive a public church event feed; found %.',v_count;
     END IF;
 
     -- The exact invited member can still view the individual invitation.
