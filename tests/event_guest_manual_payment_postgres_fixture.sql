@@ -36,6 +36,13 @@ CREATE TABLE public.events (
     event_date timestamptz NOT NULL DEFAULT (pg_catalog.now() + interval '1 day'),
     title text NOT NULL DEFAULT 'Test Event'
 );
+-- Minimal public church directory projection used by event coupon display RPCs.
+CREATE TABLE public.church_directory (
+    id uuid PRIMARY KEY REFERENCES public.churches(id),
+    name text,
+    logo_url text
+);
+
 CREATE TABLE public.profiles (
     id uuid PRIMARY KEY REFERENCES auth.users(id),
     church_id uuid,
