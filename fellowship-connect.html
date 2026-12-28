@@ -43,6 +43,14 @@
                 </div>
                 <button type="button" onclick="refreshFellowshipProfiles()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100"><i class="fas fa-rotate"></i> Refresh profiles</button>
             </div>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Choose fellowship directory">
+                <button type="button" id="connect-same-church" onclick="setFellowshipScope('same')" class="rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white">My church</button>
+                <button type="button" id="connect-other-churches" onclick="setFellowshipScope('other')" class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-200">Other churches</button>
+            </div>
+            <div>
+                <label for="fellowship-search" class="mb-1.5 block text-sm font-semibold text-slate-700">Search members or churches</label>
+                <input id="fellowship-search" type="search" oninput="applyFellowshipFilters()" class="bm-form-control" placeholder="Search by name or church..." autocomplete="off">
+            </div>
             <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
                 <div>
                     <label for="discovery-filter-cell" class="mb-1.5 block text-sm font-semibold text-slate-700">Home cell</label>
