@@ -245,14 +245,6 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF TG_TABLE_NAME = 'messages'
-       AND (
-           COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMVOICE1:%'
-           OR COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMATTACH1:%'
-       ) THEN
-        RETURN NEW;
-    END IF;
-
     IF TG_OP = 'UPDATE'
        AND private.community_moderation_payload(TG_TABLE_NAME, pg_catalog.to_jsonb(NEW))
            = private.community_moderation_payload(TG_TABLE_NAME, pg_catalog.to_jsonb(OLD)) THEN
@@ -267,6 +259,16 @@ BEGIN
     IF v_restricted_until IS NOT NULL THEN
         RAISE EXCEPTION 'Messaging and community posting are temporarily paused on this account while a Community Standards review is pending.'
             USING ERRCODE = '42501';
+    END IF;
+
+    -- Structured voice notes and file references are not text content, but
+    -- they still respect any active communication restriction above.
+    IF TG_TABLE_NAME = 'messages'
+       AND (
+           COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMVOICE1:%'
+           OR COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMATTACH1:%'
+       ) THEN
+        RETURN NEW;
     END IF;
 
     v_payload := private.community_moderation_payload(TG_TABLE_NAME, pg_catalog.to_jsonb(NEW));
@@ -348,11 +350,6 @@ CREATE TRIGGER community_moderation_announcements
 DROP TRIGGER IF EXISTS community_moderation_church_leaders ON public.church_leaders;
 CREATE TRIGGER community_moderation_church_leaders
     BEFORE INSERT OR UPDATE OF name, role, bio ON public.church_leaders
-    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
-
-DROP TRIGGER IF EXISTS community_moderation_business_proposals ON public.business_proposals;
-CREATE TRIGGER community_moderation_business_proposals
-    BEFORE INSERT OR UPDATE OF title, description ON public.business_proposals
     FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
 
 DROP TRIGGER IF EXISTS community_moderation_groups ON public.groups;
