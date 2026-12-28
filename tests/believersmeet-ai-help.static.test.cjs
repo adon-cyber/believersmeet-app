@@ -163,12 +163,17 @@ test('BelieversMeet AI uses an authenticated same-origin API without exposing pr
     assert.doesNotMatch(client, /OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|api\.openai\.com/i);
 });
 
-test('Help Preview is reachable from the shared authenticated workspace navigation', () => {
+test('reviewed Help guides are in workspace navigation and AI is launched by the floating avatar', () => {
     const html = read('believersmeet-ai.html');
     const nav = read('js/workspace-nav.js');
+    const globalAssistant = read('js/believersmeet-ai-global.js');
     assert.match(html, /id="navbar"/);
     assert.match(html, /js\/auth-guard\.js/);
-    assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+    assert.match(nav, /href: 'workspace-guide\.html', label: 'My Guide'/);
+    assert.match(nav, /href: 'system-flow\.html', label: 'How It Works & Help'/);
+    assert.doesNotMatch(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+    assert.match(globalAssistant, /id="bm-ai-global-launcher"/);
+    assert.match(globalAssistant, /fa-user-astronaut/);
 });
 
 test('weak generic wording does not trigger an unrelated help answer', async () => {
