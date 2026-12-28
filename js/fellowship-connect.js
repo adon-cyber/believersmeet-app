@@ -121,7 +121,12 @@
             if (sameResult.error) throw sameResult.error;
             if (otherResult.error) throw otherResult.error;
             sameChurchProfiles = Array.isArray(sameResult.data) ? sameResult.data : [];
-            otherChurchProfiles = Array.isArray(otherResult.data) ? otherResult.data : [];
+            // Private incoming requests are intentionally represented by masked
+            // null-ID rows for the Pending Requests widget on My Profile only.
+            // Do not render those placeholders as discovery cards.
+            otherChurchProfiles = Array.isArray(otherResult.data)
+                ? otherResult.data.filter(member => member && member.id)
+                : [];
             approvedChurches = Array.isArray(churchesResult.data) ? churchesResult.data : [];
             const churchMap = new Map(approvedChurches.map(church => [church.id, church]));
             sameChurchProfiles = sameChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Your church'}));
