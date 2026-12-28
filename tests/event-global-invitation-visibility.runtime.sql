@@ -1,4 +1,6 @@
 \set ON_ERROR_STOP on
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 
 DO $roles$
 BEGIN
@@ -68,21 +70,6 @@ AS $function$
     SELECT auth.uid() = '30000000-0000-4000-8000-000000000001'::uuid;
 $function$;
 
--- The actual Staging function's current public and authenticated access contract
--- is preserved by the repair migration below.
-CREATE OR REPLACE FUNCTION public.get_visible_events()
-RETURNS TABLE(event_id uuid, title text)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-    SELECT e.id, e.title
-      FROM public.events AS e
-     WHERE public.can_view_event(e.id)
-     ORDER BY e.id;
-$function$;
-GRANT EXECUTE ON FUNCTION public.get_visible_events() TO anon, authenticated;
 
 INSERT INTO public.churches (id,name,status) VALUES
 ('40000000-0000-4000-8000-000000000001','Church Alpha','approved'),
@@ -106,6 +93,22 @@ INSERT INTO public.event_invitations (event_id,member_id,status) VALUES
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited');
 
 \ir ../supabase/migrations/20261228120000_restrict_public_visibility_of_invited_global_events.sql
+
+-- Mirror the public RPC that exposes events through the same visibility helper.
+CREATE OR REPLACE FUNCTION public.get_visible_events()
+RETURNS TABLE(event_id uuid, title text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT e.id, e.title
+      FROM public.events AS e
+     WHERE public.can_view_event(e.id)
+     ORDER BY e.id;
+$function$;
+GRANT EXECUTE ON FUNCTION public.get_visible_events() TO anon, authenticated;
+
 
 DO $test$
 DECLARE
