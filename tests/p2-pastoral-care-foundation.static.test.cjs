@@ -208,3 +208,12 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
         'direct pastoral-care table privileges'
     ]) assert.ok(runtime.includes(phrase), 'runtime fixture is missing scenario: ' + phrase);
 });
+
+test('Pastoral Care assignment status explicitly rejects NULL before the close branch', () => {
+    const repair = read('supabase/migrations/20261228150000_pastoral_care_assignment_status_null_guard.sql');
+    const update = functionBody(repair, 'update_my_pastoral_care_assignment_status');
+    assert.match(update, /p_new_status IS NULL/);
+    assert.match(update, /p_new_status NOT IN \\('contacted', 'closed'\\)/);
+    assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.update_my_pastoral_care_assignment_status\\(uuid, text\\) TO authenticated/);
+    assert.match(repair, /REVOKE ALL ON FUNCTION public\\.update_my_pastoral_care_assignment_status\\(uuid, text\\)/);
+});
