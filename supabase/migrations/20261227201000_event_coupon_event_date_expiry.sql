@@ -405,6 +405,8 @@ AS $function$
             'id', e.id,
             'title', e.title,
             'event_date', e.event_date,
+            'event_start_time', e.event_start_time,
+            'event_end_time', e.event_end_time,
             'location', e.location,
             'coupon_color', e.coupon_color,
             'pricing_type', e.pricing_type,
