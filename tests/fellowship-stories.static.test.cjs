@@ -31,6 +31,8 @@ test('Stories client supports text/photo posting, viewing, viewers, deletion and
     'list_my_expired_fellowship_stories'
   ]) assert.ok(client.includes(name), 'Missing RPC integration: ' + name);
   assert.match(client, /24 hours/);
+  assert.match(client, /const nextExpiry = stories\.reduce/);
+  assert.match(client, /fellowshipStoryRefreshTimer = setTimeout/);
   assert.match(client, /crypto\.randomUUID\(\)/);
   assert.match(client, /\.download\(story\.media_path\)/);
   assert.equal((client.match(/let fellowshipStoryGroups = new Map\(\);/g) || []).length, 1);
