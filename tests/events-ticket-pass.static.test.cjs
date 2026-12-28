@@ -61,7 +61,9 @@ test('event coupon pass prints only the selected issued record with proper print
     assert.ok(html.includes("addEventListener('afterprint'"));
     assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
     assert.ok(html.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
-    assert.ok(html.includes('@page { size: A4 portrait; margin: 12mm; }'));
+    assert.ok(html.includes('@page { size: A5 portrait; margin: 5mm; }'));
+    assert.ok(html.includes('body.bm-print-coupon > *:not(.bm-print-target)'));
+    assert.ok(html.includes('async function printEventTicketCard(card)'));
     assert.ok(renderer.includes('safeCouponLogoUrl(evt.church_logo_url)'));
     assert.ok(renderer.includes('churchMark'));
     assert.ok(renderer.includes('OFFICIAL CHURCH EVENT'));
