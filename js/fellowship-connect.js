@@ -316,17 +316,11 @@
         const strip = document.getElementById('fellowship-stories-strip');
         if (!strip) return;
         const parts = [];
-        const ownStories = loggedInUser ? fellowshipStoryGroups.get(loggedInUser.id) || [] : [];
-        const ownImage = ownStories.length ? ownStories[ownStories.length - 1].owner_avatar_url : '';
-        const ownAvatar = (typeof ownImage === 'string' && /^https?:\/\//i.test(ownImage))
-            ? ownImage
-            : 'https://ui-avatars.com/api/?name=You&background=2563eb&color=fff';
         parts.push(
             '<button type="button" onclick="openFellowshipStoryComposer()" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-xl p-2 text-center transition hover:bg-blue-50">' +
                 '<span class="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-blue-400 bg-blue-50 text-2xl text-blue-700">' +
-                    (ownStories.length ? '<img src="' + escapeHTML(ownAvatar) + '" alt="" class="h-full w-full rounded-full object-cover">' : '<i class="fas fa-plus"></i>') +
-                    '<span class="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-xs text-white"><i class="fas fa-plus"></i></span>' +
-                '</span><span class="text-xs font-semibold text-slate-700">Your story</span></button>'
+                    '<i class="fas fa-plus"></i>' +
+                '</span><span class="text-xs font-semibold text-slate-700">Add story</span></button>'
         );
         for (const [ownerId, group] of fellowshipStoryGroups.entries()) {
             if (!group.length) continue;
