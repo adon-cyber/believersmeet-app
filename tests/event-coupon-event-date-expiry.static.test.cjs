@@ -36,7 +36,9 @@ test('free coupon redemption is one-use and its state is visible to the attendee
 test('expired and redeemed coupons do not receive a usable QR code or print action', () => {
     const html = read('events.html');
     assert.ok(html.includes('function isEventCouponExpired(eventDateValue)'));
-    assert.ok(html.includes("const timeZone = 'Africa/Kampala'"));
+    assert.ok(html.includes("timeZone: 'Africa/Kampala'"));
+    assert.ok(html.includes('function getKampalaEventExpiry(value)'));
+    assert.ok(html.includes('const expiry = getKampalaEventExpiry(eventDateValue)'));
     assert.ok(html.includes('formatToParts'));
     assert.ok(html.includes('const couponExpired = hasFreeCoupon && isEventCouponExpired(evt.event_date)'));
     assert.ok(html.includes('const couponRedeemed = hasFreeCoupon && evt.coupon_redeemed === true'));
