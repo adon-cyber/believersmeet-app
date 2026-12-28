@@ -60,6 +60,15 @@ CREATE TABLE public.events (
     image_url text,
     coupon_color text
 );
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.events TO anon;
+-- Recreate the broad legacy policy so the migration test proves it is replaced.
+CREATE POLICY events_anon_read_general
+    ON public.events
+    FOR SELECT
+    TO anon
+    USING (church_id IS NULL AND host_church_id IS NULL);
+
 CREATE TABLE public.event_invitations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     event_id uuid,
@@ -123,6 +132,28 @@ AS $function$
      ORDER BY e.id;
 $function$;
 GRANT EXECUTE ON FUNCTION public.get_visible_events() TO anon, authenticated;
+ 
+-- Exercise the direct table RLS policy as the actual anon database role.
+BEGIN;
+SET LOCAL ROLE anon;
+DO $anon_policy_test$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT count(*)::integer INTO v_count FROM public.events;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Direct anonymous events SELECT must return only the genuinely public untargeted event; found %.',v_count;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.events
+        WHERE id <> '20000000-0000-4000-8000-000000000001'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Direct anonymous events SELECT exposed a targeted or church-owned event.';
+    END IF;
+END;
+$anon_policy_test$;
+COMMIT;
+
 
 
 DO $test$
