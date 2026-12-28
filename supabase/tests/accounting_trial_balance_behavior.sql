@@ -919,7 +919,7 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '42501' THEN
         GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
     END;
-    IF v_error <> 'Authentication and church are required' THEN
+    IF v_error <> 'Authentication and church are required.' THEN
         RAISE EXCEPTION 'Null identity failed for an unexpected reason: %', v_error;
     END IF;
 END;
