@@ -123,6 +123,7 @@
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
                     { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
+                    { href: 'community-standards.html', label: 'Community Standards', icon: 'fa-shield-halved' },
                 ]
             }
         ];
@@ -402,6 +403,7 @@
         applySidebarState();
         ensureWorkspaceAppearance();
         ensureWorkspaceNotifications();
+        ensureCommunityModeration();
         if (isActiveProfile(profile)) ensureGlobalAssistant();
 
         // The branding loader may have run before the asynchronous shell rendered.
@@ -409,6 +411,18 @@
         if (window.BelieversMeetChurchBranding?.refresh) {
             void window.BelieversMeetChurchBranding.refresh(profile?.church_id || undefined);
         }
+    }
+
+    function ensureCommunityModeration() {
+        if (window.BMCommunityModeration || document.getElementById('bm-community-moderation-loader')) return;
+        const script = document.createElement('script');
+        script.id = 'bm-community-moderation-loader';
+        script.src = 'js/community-moderation.js?v=20261228-community-standards-v1';
+        script.async = false;
+        script.addEventListener('error', () => {
+            console.error('BelieversMeet Community Standards review helper could not be loaded.');
+        }, { once: true });
+        document.head.appendChild(script);
     }
 
     function ensureGlobalAssistant() {
