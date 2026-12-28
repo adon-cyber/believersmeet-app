@@ -347,6 +347,32 @@
             sources: ['church-dashboard.html', 'js/workspace-nav.js', 'system-flow.html', 'terms-of-use.html']
         },
         {
+            id: 'fellowship-connect',
+            title: 'Discover and connect with church members',
+            questions: ['Where do I find Fellowship Connect?', 'How do I find members from my church?', 'How do I connect with believers from another church?', 'Where do incoming connection requests appear?'],
+            keywords: ['fellowship connect', 'member directory', 'church members', 'connection request', 'other churches', 'member search', 'verified member'],
+            answer: 'Open Fellowship Connect from the Church Community navigation. Use My church to browse members from your own approved church, or Other churches to find members from other approved churches. Search by member or church name and filter by verification status. The directory shows only the approved public member fields and the current connection state. Send a connection request to start a cross-church connection. Incoming requests are reviewed in My Profile under Pending Requests. The same-church directory does not require a separate friend request.',
+            links: [
+                { label: 'Open Fellowship Connect', href: 'fellowship-connect.html' },
+                { label: 'Review incoming requests', href: 'profile.html#pending-requests-section' }
+            ],
+            availability: 'preview',
+            sources: ['fellowship-connect.html', 'profile.html', 'js/fellowship-connect.js']
+        },
+        {
+            id: 'profile-settings-responsibilities',
+            title: 'Manage your profile and account settings',
+            questions: ['Where do I change my profile photo?', 'Where can I update my name and biography?', 'Where are notification preferences?', 'Why is Edit Profile no longer in the menu?'],
+            keywords: ['my profile', 'profile photo', 'avatar', 'edit profile', 'settings', 'notification preferences', 'account settings', 'church logo'],
+            answer: 'My Profile is the single place for personal profile details such as your name, biography, home cell, favourite Scripture and personal photo. It also contains incoming Fellowship Connect requests and your group-chat identity settings. Settings is for notification preferences and, for Church Admins, the official church logo. The old Edit Profile address redirects to My Profile so there is only one personal profile editor.',
+            links: [
+                { label: 'Open My Profile', href: 'profile.html' },
+                { label: 'Open Settings', href: 'settings.html' }
+            ],
+            availability: 'preview',
+            sources: ['profile.html', 'settings.html', 'edit-profile.html']
+        },
+        {
             id: 'ai-guide-status',
             title: 'What is BelieversMeet AI?',
             questions: ['Can BelieversMeet AI answer questions about using the app?', 'Does this assistant see my private church records?', 'Is generative AI enabled?'],
