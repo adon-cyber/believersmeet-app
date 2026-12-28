@@ -286,6 +286,7 @@ BEGIN
     );
 END;
 $function$
+;
 
 ALTER FUNCTION public.event_ticket_process_verified_transaction(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.event_ticket_process_verified_transaction(uuid)
