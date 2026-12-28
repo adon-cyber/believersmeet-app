@@ -8,6 +8,7 @@ on:
     branches:
       - 'work/event-ticket-confirmation-integration-acceptance-*'
       - 'work/events-listing-workspace-*'
+      - 'work/events-ticket-qr-print-polish-*'
 
 permissions:
   contents: read
@@ -33,6 +34,9 @@ jobs:
       - name: Check event administrator listing JavaScript syntax
         run: node --check js/events-admin-listing.js
 
+      - name: Check event ticket QR and camera JavaScript syntax
+        run: node --check js/event-ticket-qr.js
+
       - name: Run event administrator listing and payment regression tests
         run: >
           node --test
@@ -43,6 +47,7 @@ jobs:
           tests/event-ticket-confirmation.static.test.cjs
           tests/event-payment-verification-ux.static.test.cjs
           tests/giving-receipt-and-event-coupon-print.static.test.cjs
+          tests/events-guest-ticket-pass.static.test.cjs
 
       - name: Run full repository Node regression suite
         run: node --test tests/*.test.cjs

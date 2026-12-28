@@ -51,12 +51,15 @@ test('summary reports coupons, member/guest admissions, check-ins, and payment m
   assert.match(page,/Completed payments/);
 });
 
-test('guest tickets appear in attendee lookup and are labelled distinctly at check-in',()=>{
-  assert.match(page,/search_event_guest_tickets/);
-  assert.match(page,/guest\.payment_status === 'COMPLETED' && guest\.ticket_reference/);
+test('guest tickets use the authorised issued-pass lookup and remain distinct at check-in',()=>{
+  assert.match(page,/search_event_guest_ticket_passes/);
+  assert.match(page,/renderGuestEventTicketLookupCard/);
   assert.match(page,/BM-GUEST-TKT/);
   assert.match(page,/Verified guest paid ticket/);
   assert.match(page,/event_ticket_check_in/);
+  assert.match(page,/ticketStatus === 'ISSUED'/);
+  assert.match(page,/ticket_issued_at/);
+  assert.match(page,/ticket_revoked_at/);
 });
 
 test('event payment workspace uses RPCs and does not directly query private payment or guest tables',()=>{
