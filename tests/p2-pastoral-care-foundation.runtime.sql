@@ -85,7 +85,7 @@ AS $function$
 $function$;
 
 \ir ../supabase/migrations/20261217120000_pastoral_care_intake_foundation.sql
-\ir ../supabase/migrations/20261228150000_pastoral_care_assignment_status_null_guard.sql
+\ir ../supabase/migrations/20261228084526_pastoral_care_assignment_status_null_guard.sql
 
 BEGIN;
 
