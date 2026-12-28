@@ -330,14 +330,19 @@
         const strip = document.getElementById('fellowship-stories-strip');
         if (!strip) return;
         const parts = [];
+        const ownStories = loggedInUser ? fellowshipStoryGroups.get(loggedInUser.id) || [] : [];
+        const ownLatest = ownStories.length ? ownStories[ownStories.length - 1] : null;
+        const ownAvatar = ownLatest?.owner_avatar_url && /^https?:\/\//i.test(ownLatest.owner_avatar_url)
+            ? ownLatest.owner_avatar_url
+            : 'https://ui-avatars.com/api/?name=You&background=2563eb&color=fff';
         parts.push(
-            '<button type="button" onclick="openFellowshipStoryComposer()" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-xl p-2 text-center transition hover:bg-blue-50">' +
-                '<span class="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-blue-400 bg-blue-50 text-2xl text-blue-700">' +
-                    '<i class="fas fa-plus"></i>' +
-                '</span><span class="text-xs font-semibold text-slate-700">Add story</span></button>'
+            '<button type="button" onclick="' + (ownStories.length ? 'openFellowshipStoryGroup(\'' + escapeHTML(loggedInUser.id) + '\')' : 'openFellowshipStoryComposer()') + '" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-xl p-2 text-center transition hover:bg-blue-50">' +
+                '<span class="relative flex h-16 w-16 items-center justify-center rounded-full ' + (ownStories.length ? 'bg-gradient-to-br from-blue-600 to-indigo-700 p-[3px]' : 'border-2 border-dashed border-blue-400 bg-blue-50 text-2xl text-blue-700') + '">' +
+                    (ownStories.length ? '<img src="' + escapeHTML(ownAvatar) + '" alt="" class="h-full w-full rounded-full border-2 border-white object-cover">' : '<i class="fas fa-plus"></i>') +
+                '</span><span class="text-xs font-semibold text-slate-700">' + (ownStories.length ? 'Your story' : 'Add story') + '</span></button>'
         );
         for (const [ownerId, group] of fellowshipStoryGroups.entries()) {
-            if (!group.length) continue;
+            if (!group.length || ownerId === loggedInUser?.id) continue;
             const first = group[group.length - 1];
             const name = first.owner_id === loggedInUser.id ? 'Your story' : (first.owner_name || 'BelieversMeet member');
             const avatar = typeof first.owner_avatar_url === 'string' && /^https?:\/\//i.test(first.owner_avatar_url)
@@ -531,7 +536,7 @@
                 } else {
                     closeFellowshipStoryViewer();
                 }
-            }, Math.max(0, remaining) + 25);
+            }, Math.max(0, Date.parse(story.expires_at) - Date.now()) + 25);
         } catch (error) {
             console.error('Story content could not be opened:', error);
             if (token === fellowshipStoryRenderToken) {
