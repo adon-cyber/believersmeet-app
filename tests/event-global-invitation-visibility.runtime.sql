@@ -87,10 +87,12 @@ INSERT INTO public.events (id,title,church_id,host_church_id,invited_church_ids)
 ('20000000-0000-4000-8000-000000000001','Public global event',NULL,NULL,ARRAY[]::uuid[]),
 ('20000000-0000-4000-8000-000000000002','Church-invited global event',NULL,NULL,ARRAY['40000000-0000-4000-8000-000000000002']::uuid[]),
 ('20000000-0000-4000-8000-000000000003','Individually invited global event',NULL,NULL,ARRAY[]::uuid[]),
-('20000000-0000-4000-8000-000000000004','Church-owned event', '40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]);
+('20000000-0000-4000-8000-000000000004','Church-owned event', '40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000005','Declined-invitation global event',NULL,NULL,ARRAY[]::uuid[]);
 INSERT INTO public.event_invitations (event_id,member_id,status) VALUES
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','invited'),
-('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited');
+('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited'),
+('20000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000004','declined');
 
 \ir ../supabase/migrations/20261228120000_restrict_public_visibility_of_invited_global_events.sql
 
@@ -129,6 +131,9 @@ BEGIN
     END IF;
     IF public.can_view_event('20000000-0000-4000-8000-000000000004') IS DISTINCT FROM FALSE THEN
         RAISE EXCEPTION 'Church-owned event must not become anonymously public.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000005') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'A global event with a changed/declined individual invitation must remain private.';
     END IF;
 
     SELECT count(*)::integer INTO v_count FROM public.get_visible_events();
