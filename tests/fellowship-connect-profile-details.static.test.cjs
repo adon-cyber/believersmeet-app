@@ -41,7 +41,7 @@ test('Member profile uses a public-safe RPC rather than selecting another member
 });
 
 test('Member profile inline scripts are syntactically valid', () => {
-    const inlineScripts = [...memberProfile.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+    const inlineScripts = [...memberProfile.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
         .map(match => match[1])
         .filter(source => source.trim());
     assert.ok(inlineScripts.length > 0, 'expected member-profile inline JavaScript');
