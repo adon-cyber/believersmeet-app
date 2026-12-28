@@ -18,6 +18,14 @@ const workflow = fs.readFileSync(
     path.join(root, '.github/workflows/staging-static-checks.yml'),
     'utf8'
 );
+const actionFixtures = [
+    'accounting_trial_balance_behavior.sql',
+    'accounting_budget_creator_checker_behavior.sql',
+    'accounting_expense_requests_behavior.sql'
+].map(file => fs.readFileSync(
+    path.join(root, 'supabase/tests', file),
+    'utf8'
+));
 
 function functionBody(source) {
     const start = source.indexOf('CREATE OR REPLACE FUNCTION public.assert_church_accounting_permission');
@@ -69,6 +77,14 @@ test('Disposable PostgreSQL acceptance covers trials, paid/grace, exemption and 
         assert.ok(runtime.includes(marker), 'missing entitlement runtime marker: ' + marker);
     }
     assert.match(runtime, /ROLLBACK;\s*$/);
+});
+
+test('Existing Accounting action fixtures seed valid trial subscriptions', () => {
+    for (const fixture of actionFixtures) {
+        assert.match(fixture, /INSERT INTO public\\.church_subscriptions/);
+        assert.match(fixture, /status,trial_starts_at,trial_ends_at,currency/);
+        assert.match(fixture, /INTERVAL '30 days'/);
+    }
 });
 
 test('Canonical V4 workflow runs subscription entitlement static and PostgreSQL acceptance', () => {
