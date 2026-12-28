@@ -211,9 +211,12 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
 
 test('Pastoral Care assignment status explicitly rejects NULL before the close branch', () => {
     const repair = read('supabase/migrations/20261228150000_pastoral_care_assignment_status_null_guard.sql');
-    const update = functionBody(repair, 'update_my_pastoral_care_assignment_status');
+    const start = repair.indexOf('CREATE OR REPLACE FUNCTION public.update_my_pastoral_care_assignment_status');
+    const end = repair.indexOf('$function$;', start);
+    const update = repair.slice(start, end);
+    assert.ok(start >= 0 && end > start);
     assert.match(update, /p_new_status IS NULL/);
-    assert.match(update, /p_new_status NOT IN \\('contacted', 'closed'\\)/);
-    assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.update_my_pastoral_care_assignment_status\\(uuid, text\\) TO authenticated/);
-    assert.match(repair, /REVOKE ALL ON FUNCTION public\\.update_my_pastoral_care_assignment_status\\(uuid, text\\)/);
+    assert.ok(update.includes("p_new_status NOT IN ('contacted', 'closed')"));
+    assert.ok(repair.includes('GRANT EXECUTE ON FUNCTION public.update_my_pastoral_care_assignment_status(uuid, text) TO authenticated'));
+    assert.ok(repair.includes('REVOKE ALL ON FUNCTION public.update_my_pastoral_care_assignment_status(uuid, text)'));
 });
