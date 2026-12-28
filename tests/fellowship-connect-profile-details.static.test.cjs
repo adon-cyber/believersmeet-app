@@ -40,6 +40,14 @@ test('Member profile uses a public-safe RPC rather than selecting another member
     assert.doesNotMatch(memberProfile, /from\('profiles'\)\s*\.select\('\*'/);
 });
 
+test('Member profile inline scripts are syntactically valid', () => {
+    const inlineScripts = [...memberProfile.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+        .map(match => match[1])
+        .filter(source => source.trim());
+    assert.ok(inlineScripts.length > 0, 'expected member-profile inline JavaScript');
+    inlineScripts.forEach(source => assert.doesNotThrow(() => new Function(source)));
+});
+
 test('Public profile details RPC is restricted to authenticated directory members', () => {
     assert.match(migration, /SECURITY DEFINER/);
     assert.match(migration, /SET search_path TO ''/);
