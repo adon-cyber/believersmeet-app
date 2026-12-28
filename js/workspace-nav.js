@@ -122,7 +122,6 @@
                     { href: 'system-flow.html', label: 'How It Works & Help', icon: 'fa-book-open' },
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
-                    { href: 'edit-profile.html', label: 'Edit Profile', icon: 'fa-user-pen' },
                     { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
                 ]
             }
@@ -420,7 +419,7 @@
         }
         if (document.querySelector('script[data-bm-ai-global]')) return;
         const script = document.createElement('script');
-        script.src = 'js/believersmeet-ai-global.js?v=20261228-floating-avatar-v4';
+        script.src = 'js/believersmeet-ai-global.js?v=20261228-integrated-v6';
         script.async = true;
         script.dataset.bmAiGlobal = 'true';
         script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });

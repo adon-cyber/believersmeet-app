@@ -104,8 +104,9 @@ test('all help destinations are known local product routes', () => {
         'register-church.html', 'church-status.html', 'giving.html', 'giving-history.html',
         'events.html', 'attendance.html', 'groups.html', 'chat.html', 'profile.html',
         'sermons.html', 'volunteer.html', 'accounting.html', 'admin.html',
-        'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html',
-        'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html'
+        'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html', 'settings.html',
+        'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html',
+        'fellowship-connect.html', 'directory.html', 'gallery.html', 'profile.html#pending-requests-section'
     ]);
 
     for (const entry of entries) {
@@ -163,12 +164,14 @@ test('BelieversMeet AI uses an authenticated same-origin API without exposing pr
     assert.doesNotMatch(client, /OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|api\.openai\.com/i);
 });
 
-test('Help Preview is reachable from the shared authenticated workspace navigation', () => {
+test('BelieversMeet AI remains global but is removed from the workspace sidebar', () => {
     const html = read('believersmeet-ai.html');
     const nav = read('js/workspace-nav.js');
-    assert.match(html, /id="navbar"/);
-    assert.match(html, /js\/auth-guard\.js/);
-    assert.match(nav, /href: 'believersmeet-ai\.html', label: 'Ask BelieversMeet AI'/);
+    assert.ok(html.includes('id="navbar"'));
+    assert.ok(html.includes('js/auth-guard.js'));
+    assert.ok(!nav.includes("href: 'believersmeet-ai.html', label: 'Ask BelieversMeet AI'"));
+    assert.ok(nav.includes('BelieversMeetAIGlobal?.mount'));
+    assert.ok(nav.includes("script.src = 'js/believersmeet-ai-global.js"));
 });
 
 test('weak generic wording does not trigger an unrelated help answer', async () => {

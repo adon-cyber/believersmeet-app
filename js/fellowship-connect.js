@@ -1,17 +1,20 @@
 /**
  * BelieversMeet Fellowship Connect
  * Dedicated workspace for member discovery and secure connection requests.
+ * All member discovery uses the approved get_chat_directory projection.
  */
 (() => {
     let loggedInUser = null;
     let currentUserProfile = null;
     let discoveryProfiles = [];
+    let sameChurchProfiles = [];
+    let otherChurchProfiles = [];
+    let approvedChurches = [];
+    let fellowshipScope = 'same';
     let currentDiscoveryIndex = 0;
     let renderGeneration = 0;
 
     const client = () => window.sbClient || window.supabaseClient || window.supabase;
-    const isLeadershipRole = role =>
-        ['admin', 'super_admin', 'super-admin', 'church_admin', 'leader'].includes(String(role || '').toLowerCase());
 
     function escapeHTML(value) {
         if (value === null || value === undefined) return '';
@@ -108,22 +111,22 @@
         if (container) container.innerHTML = '<p class="text-sm text-slate-500">Loading fellowship profiles...</p>';
 
         try {
-            const { data, error } = await db.from('profiles')
-                .select('id, full_name, role, church_id, home_cell, bio, favorite_scripture, avatar_url, status, is_blocked')
-                .eq('church_id', currentUserProfile.church_id)
-                .eq('status', 'active')
-                .neq('id', loggedInUser.id);
-            if (error) throw error;
-
-            discoveryProfiles = (data || []).filter(profile => profile.is_blocked !== true);
-
-            const cellSelect = document.getElementById('discovery-filter-cell');
-            if (cellSelect) {
-                const cells = [...new Set(discoveryProfiles.map(profile => profile.home_cell).filter(Boolean))]
-                    .sort((a, b) => String(a).localeCompare(String(b)));
-                cellSelect.innerHTML = '<option value="All">All home cells</option>' +
-                    cells.map(cell => `<option value="${escapeHTML(cell)}">${escapeHTML(cell)}</option>`).join('');
-            }
+            // Use the approved directory projection. Do not read other members'
+            // profiles directly; profiles RLS intentionally limits member visibility.
+            const [sameResult, otherResult, churchesResult] = await Promise.all([
+                db.rpc('get_chat_directory', { p_same_church: true }),
+                db.rpc('get_chat_directory', { p_same_church: false }),
+                db.from('church_directory').select('id, name, logo_url').order('name')
+            ]);
+            if (sameResult.error) throw sameResult.error;
+            if (otherResult.error) throw otherResult.error;
+            sameChurchProfiles = Array.isArray(sameResult.data) ? sameResult.data : [];
+            otherChurchProfiles = Array.isArray(otherResult.data) ? otherResult.data : [];
+            approvedChurches = Array.isArray(churchesResult.data) ? churchesResult.data : [];
+            const churchMap = new Map(approvedChurches.map(church => [church.id, church]));
+            sameChurchProfiles = sameChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Your church'}));
+            otherChurchProfiles = otherChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Approved church'}));
+            discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
 
             currentDiscoveryIndex = 0;
             showFeedback('');
@@ -136,15 +139,16 @@
     }
 
     function getFilteredProfiles() {
-        const cellFilter = document.getElementById('discovery-filter-cell')?.value || 'All';
-        const roleFilter = document.getElementById('discovery-filter-role')?.value || 'All';
+        const verificationFilter = document.getElementById('discovery-filter-verification')?.value || 'All';
+        const search = (document.getElementById('fellowship-search')?.value || '').trim().toLowerCase();
+        discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
         return discoveryProfiles.filter(profile => {
-            const matchesCell = cellFilter === 'All' || profile.home_cell === cellFilter;
-            const leader = isLeadershipRole(profile.role);
-            const matchesRole = roleFilter === 'All' ||
-                (roleFilter === 'Leadership' && leader) ||
-                (roleFilter === 'Member' && !leader);
-            return matchesCell && matchesRole;
+            const verified = profile.is_verified === true;
+            const matchesVerification = verificationFilter === 'All' ||
+                (verificationFilter === 'Verified' && verified) ||
+                (verificationFilter === 'Unverified' && !verified);
+            const matchesSearch = !search || String(profile.full_name || '').toLowerCase().includes(search) || String(profile.church_name || '').toLowerCase().includes(search);
+            return matchesVerification && matchesSearch;
         });
     }
 
@@ -170,52 +174,84 @@
         }
 
         const profile = filtered[currentDiscoveryIndex];
-        let connectionState = 'none';
-        try {
-            const { data: connection, error } = await client().from('connections')
-                .select('id, requester_id, recipient_id, status')
-                .or(`and(requester_id.eq.${loggedInUser.id},recipient_id.eq.${profile.id}),and(requester_id.eq.${profile.id},recipient_id.eq.${loggedInUser.id})`)
-                .maybeSingle();
-            if (error) throw error;
-            if (connection?.status === 'accepted') connectionState = 'accepted';
-            else if (connection?.status === 'pending') connectionState = 'pending';
-            else if (connection?.status === 'rejected') {
-                connectionState = connection.requester_id === loggedInUser.id ? 'rejected_sent' : 'rejected_received';
-            }
-        } catch (error) {
-            console.warn('Could not check this connection status:', error);
-        }
+        const rawConnectionState = String(profile.connection_status || 'none').toLowerCase();
+        const requesterId = profile.connection_requester_id || '';
+        const connectionState = rawConnectionState === 'rejected'
+            ? (requesterId === loggedInUser.id ? 'rejected_sent' : 'rejected_received')
+            : rawConnectionState;
+        const sameChurch = profile.church_id === currentUserProfile.church_id;
 
         if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
 
         const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\/\//i.test(profile.avatar_url) ? profile.avatar_url : '';
         const avatarUrl = rawAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
-        let actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-blue-600 px-6 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">Connect</button>`;
-        if (connectionState === 'pending') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl border border-amber-200 bg-amber-50 px-5 py-2 text-xs font-semibold text-amber-800">Request Pending</button>';
-        else if (connectionState === 'accepted') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white">Connected</button>';
-        else if (connectionState === 'rejected_sent') actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700">Resend request</button>`;
-        else if (connectionState === 'rejected_received') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl bg-slate-100 px-5 py-2 text-xs font-semibold text-slate-500">Request declined</button>';
+        const memberId = escapeHTML(profile.id);
+        const memberName = escapeHTML(profile.full_name || 'Believer');
+        const canMessage = sameChurch || connectionState === 'accepted';
+
+        let actionButton = `<button type="button" onclick="event.stopPropagation(); sendFellowshipConnectionRequest('${memberId}', this)" class="rounded-xl bg-blue-600 px-6 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">Connect</button>`;
+        if (sameChurch) actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-people-group"></i> Your church</span>';
+        else if (connectionState === 'pending' && requesterId === loggedInUser.id) actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800"><i class="fas fa-clock"></i> Request sent</span>';
+        else if (connectionState === 'accepted') actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>';
+        else if (connectionState === 'pending') actionButton = '<a href="profile.html#pending-requests-section" onclick="event.stopPropagation()" class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800">Review request <i class="fas fa-arrow-right"></i></a>';
+        else if (connectionState === 'rejected_sent') actionButton = `<button type="button" onclick="event.stopPropagation(); sendFellowshipConnectionRequest('${memberId}', this)" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700">Resend request</button>`;
+        else if (connectionState === 'rejected_received') actionButton = '<span class="rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-500">Request declined</span>';
+
+        const messageButton = canMessage
+            ? `<button type="button" onclick="event.stopPropagation(); openFellowshipChat('${memberId}')" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"><i class="fas fa-comment-dots"></i> Message</button>`
+            : '';
+        const profileUrl = `member-profile.html?id=${encodeURIComponent(profile.id)}`;
 
         container.innerHTML = `
-            <article class="bm-connect-profile w-full max-w-3xl bg-white p-5 sm:p-6">
+            <article
+                class="bm-connect-profile w-full max-w-3xl cursor-pointer bg-white p-5 transition hover:border-blue-200 hover:shadow-md focus-within:ring-2 focus-within:ring-blue-200 sm:p-6"
+                role="link"
+                tabindex="0"
+                aria-label="View full profile for ${memberName}"
+                onclick="if (!event.target.closest('button,a')) openFellowshipMemberProfile('${memberId}')"
+                onkeydown="if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button,a')) { event.preventDefault(); openFellowshipMemberProfile('${memberId}'); }"
+            >
                 <div class="flex flex-col items-center gap-5 sm:flex-row">
-                    <img src="${escapeHTML(avatarUrl)}" alt="Profile photo for ${escapeHTML(profile.full_name || 'Believer')}" class="h-24 w-24 shrink-0 rounded-full border-4 border-blue-50 object-cover sm:h-32 sm:w-32" loading="lazy">
+                    <img src="${escapeHTML(avatarUrl)}" alt="Profile photo for ${memberName}" class="h-24 w-24 shrink-0 rounded-full border-4 border-blue-50 object-cover sm:h-32 sm:w-32" loading="lazy">
                     <div class="min-w-0 flex-1 text-center sm:text-left">
                         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                            <h3 class="text-lg font-extrabold text-slate-900">${escapeHTML(profile.full_name || 'Believer')}</h3>
-                            <span class="inline-flex self-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 sm:self-auto">${isLeadershipRole(profile.role) ? 'Leadership' : 'Fellowship Member'}</span>
+                            <h3 class="text-lg font-extrabold text-slate-900">${memberName}</h3>
+                            ${profile.is_verified === true ? '<span class="inline-flex self-center items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 sm:self-auto"><i class="fas fa-check-circle"></i> Verified</span>' : '<span class="inline-flex self-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 sm:self-auto">Church member</span>'}
                         </div>
-                        ${profile.home_cell ? `<p class="mt-2 text-xs text-slate-600">Home cell: <strong class="text-slate-800">${escapeHTML(profile.home_cell)}</strong></p>` : ''}
-                        <p class="mt-3 text-sm italic leading-6 text-slate-700">${escapeHTML(profile.bio || 'Seeking fellowship and spiritual growth in the body of Christ.')}</p>
-                        ${profile.favorite_scripture ? `<div class="mt-3 rounded-lg border-l-2 border-blue-500 bg-blue-50 p-3 text-left text-xs text-blue-900">📖 ${escapeHTML(profile.favorite_scripture)}</div>` : ''}
+                        <p class="mt-2 text-sm text-slate-600">${escapeHTML(profile.church_name || 'Approved church')}</p>
                         <div class="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
-                            <button type="button" onclick="passFellowshipProfile()" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Pass</button>
+                            <button type="button" onclick="event.stopPropagation(); passFellowshipProfile()" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Pass</button>
                             ${actionButton}
+                            ${messageButton}
+                            <a href="${profileUrl}" onclick="event.stopPropagation()" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:text-blue-700"><i class="fas fa-id-card"></i> View full profile</a>
                         </div>
+                        ${canMessage ? '<p class="mt-3 text-xs text-emerald-700"><i class="fas fa-lock mr-1"></i>Private chat is available for connected members.</p>' : '<p class="mt-3 text-xs text-slate-500">Open this card to see the member’s full shared profile. Chat becomes available after a connection is accepted.</p>'}
                     </div>
                 </div>
                 <p class="mt-5 border-t border-slate-100 pt-3 text-center text-xs text-slate-500">Profile ${currentDiscoveryIndex + 1} of ${filtered.length}</p>
             </article>`;
+
+    }
+
+    function setFellowshipScope(scope) {
+        fellowshipScope = scope === 'other' ? 'other' : 'same';
+        const sameButton = document.getElementById('connect-same-church');
+        const otherButton = document.getElementById('connect-other-churches');
+        if (sameButton) {
+            sameButton.className = fellowshipScope === 'same'
+                ? 'rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white'
+                : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-200';
+            sameButton.setAttribute('aria-pressed', fellowshipScope === 'same' ? 'true' : 'false');
+        }
+        if (otherButton) {
+            otherButton.className = fellowshipScope === 'other'
+                ? 'rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white'
+                : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-200';
+            otherButton.setAttribute('aria-pressed', fellowshipScope === 'other' ? 'true' : 'false');
+        }
+        discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
+        currentDiscoveryIndex = 0;
+        renderCurrentDiscoveryCard();
     }
 
     function applyFellowshipFilters() { currentDiscoveryIndex = 0; renderCurrentDiscoveryCard(); }
@@ -231,19 +267,17 @@
         try {
             const { data, error } = await client().rpc('request_connection', { p_recipient_id: receiverId });
             if (error) throw error;
-            if (!data || !['pending', 'accepted', 'rejected'].includes(data.status)) throw new Error('Request could not be confirmed.');
 
-            if (data.status === 'accepted') {
-                buttonElement.textContent = 'Connected';
-                buttonElement.className = 'cursor-not-allowed rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white';
-            } else if (data.status === 'pending') {
-                buttonElement.textContent = 'Request Pending';
-                buttonElement.className = 'cursor-not-allowed rounded-xl border border-amber-200 bg-amber-50 px-5 py-2 text-xs font-semibold text-amber-800';
-            } else {
-                buttonElement.textContent = 'Request declined';
-                buttonElement.className = 'cursor-not-allowed rounded-xl bg-slate-100 px-5 py-2 text-xs font-semibold text-slate-500';
-            }
-            showFeedback('Your connection request has been processed.', true);
+            const accepted = data?.status === 'accepted' || data?.same_church === true;
+            const pending = data?.status === 'pending' || data?.request_sent === true;
+            if (!accepted && !pending) throw new Error('The connection request could not be confirmed.');
+
+            showFeedback(
+                accepted ? 'You are already connected within your church or across churches.' :
+                    (data?.resent ? 'Your connection request has been sent again.' : 'Your connection request has been sent.'),
+                true
+            );
+            await loadDiscoveryProfiles();
         } catch (error) {
             console.error('Connection request failed:', error);
             buttonElement.disabled = false;
@@ -253,11 +287,38 @@
         }
     }
 
+    function openFellowshipMemberProfile(userId) {
+        if (!userId) return;
+        window.location.href = `member-profile.html?id=${encodeURIComponent(userId)}`;
+    }
+
+    async function openFellowshipChat(userId) {
+        if (!userId || !loggedInUser) return;
+        try {
+            // Re-check authorization before opening the chat. Same-church members
+            // are returned as accepted by the secure chat-contact projection.
+            const { data, error } = await client().rpc('get_chat_contact', { p_user_id: userId });
+            if (error) throw error;
+            const contact = Array.isArray(data) ? data[0] : null;
+            if (!contact || contact.connection_status !== 'accepted') {
+                showFeedback('Chat is available only to members of your church or after a connection is accepted.');
+                return;
+            }
+            window.location.href = `chat.html?user=${encodeURIComponent(userId)}`;
+        } catch (error) {
+            console.error('Unable to open private chat:', error);
+            showFeedback('We could not verify this connection. Please refresh and try again.');
+        }
+    }
+
     window.applyFellowshipFilters = applyFellowshipFilters;
+    window.setFellowshipScope = setFellowshipScope;
     window.refreshFellowshipProfiles = loadDiscoveryProfiles;
     window.passFellowshipProfile = passFellowshipProfile;
     window.restartFellowshipDiscovery = restartFellowshipDiscovery;
     window.sendFellowshipConnectionRequest = sendFellowshipConnectionRequest;
+    window.openFellowshipMemberProfile = openFellowshipMemberProfile;
+    window.openFellowshipChat = openFellowshipChat;
 
     document.addEventListener('DOMContentLoaded', initializeFellowshipConnect);
 })();

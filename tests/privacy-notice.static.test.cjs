@@ -59,5 +59,7 @@ test('Privacy Notice links to the correct legal and support destinations', () =>
   assert.match(notice, /href="terms-of-use\.html"/);
   assert.match(notice, /href="https:\/\/ulii\.org\/en\/akn\/ug\/act\/2019\/9/);
   assert.match(notice, /href="https:\/\/www\.pdpo\.go\.ug\/complaint\//);
-  assert.match(notice, /href="tel:\+256751522766"/);
+  assert.match(notice, /href="tel:\+256774288710"/);
+  assert.match(notice, /href="https:\/\/wa\.me\/256777778843"/);
+  assert.doesNotMatch(notice, /256777778443|256751522766/);
 });
