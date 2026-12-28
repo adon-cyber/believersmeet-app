@@ -20,7 +20,9 @@
         journals: [],
         sourceEvents: [],
         errors: [],
-        permissions: {}
+        permissions: {},
+        subscriptionEntitled: null,
+        subscriptionStatus: null
     };
 
     const $ = (id) => document.getElementById(id);
@@ -375,6 +377,46 @@
         );
 
         state.permissions = Object.fromEntries(permissionResults);
+
+        // The page is a read-only reporting surface when the church has no
+        // current subscription entitlement. The database still enforces this
+        // rule for every action RPC; masking the action permissions here keeps
+        // users from seeing controls that will be rejected.
+        //
+        // A platform administrator selecting another church cannot use
+        // get_my_subscription_entitlement(), because that RPC resolves the
+        // signed-in administrator's own church. In that case the selected
+        // church's action permissions remain presentation-visible, while the
+        // database assertion remains authoritative for the selected context.
+        if (!(state.isSuperAdmin && requestedChurchId)) {
+            const {
+                data: entitlementRows,
+                error: entitlementError
+            } = await state.client.rpc('get_my_subscription_entitlement');
+
+            const entitlement = Array.isArray(entitlementRows)
+                ? entitlementRows[0]
+                : entitlementRows;
+
+            state.subscriptionEntitled = !entitlementError
+                && entitlement?.has_subscription_entitlement === true;
+            state.subscriptionStatus = entitlement?.subscription_status || null;
+
+            if (state.subscriptionEntitled !== true) {
+                for (const permissionKey of FINANCIAL_PERMISSION_KEYS) {
+                    if (!permissionKey.endsWith('.read')) {
+                        state.permissions[permissionKey] = false;
+                    }
+                }
+
+                setAlert(
+                    entitlementError
+                        ? 'We could not verify your church subscription. This workspace is in read-only mode until billing status can be confirmed. Existing financial records and reports remain available.'
+                        : 'Your church subscription does not currently allow new financial actions. This workspace is in read-only mode: you can still view existing financial records and reports. Ask your Church Admin to review billing.',
+                    'warning'
+                );
+            }
+        }
 
         const hasAccountingAccess = Object.values(state.permissions).some(Boolean);
 
