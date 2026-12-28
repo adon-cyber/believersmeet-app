@@ -347,6 +347,7 @@ DECLARE
     v_provider_status text;
     v_events_before integer;
     v_events_after integer;
+    v_missing_reversal_details_rejected boolean := false;
     v_attempt uuid;
     v_invoice_id uuid;
     v_lease uuid := gen_random_uuid();
@@ -461,6 +462,22 @@ BEGIN
       FROM public.subscription_events
      WHERE invoice_id=v_invoice_id
        AND event_type='subscription_payment_review';
+
+    BEGIN
+        PERFORM public.settle_church_subscription_payment(
+            v_result->>'merchant_reference',
+            'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',NULL,NULL
+        );
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM = 'Pesapal amount and currency are required for a terminal payment status.' THEN
+            v_missing_reversal_details_rejected := true;
+        ELSE
+            RAISE;
+        END IF;
+    END;
+    IF v_missing_reversal_details_rejected IS NOT TRUE THEN
+        RAISE EXCEPTION 'A provider reversal without amount and currency must be rejected before changing payment state.';
+    END IF;
 
     v_reversed := public.settle_church_subscription_payment(
         v_result->>'merchant_reference',
