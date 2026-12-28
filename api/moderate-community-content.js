@@ -1,5 +1,5 @@
 import { getSupabaseAdmin, getSupabaseUserContext } from '../lib/supabase-admin.js';
-import { classifyCommunityText } from '../lib/community-moderation-policy.js';
+import { classifyCommunityText, findProfanity } from '../lib/community-moderation-policy.js';
 
 const SCOPES = Object.freeze({
     direct_message: { table: 'messages', fields: ['content'] },
@@ -13,7 +13,9 @@ const SCOPES = Object.freeze({
     announcement: { table: 'announcements', fields: ['title', 'content'] },
     church_leader: { table: 'church_leaders', fields: ['name', 'role', 'bio'] },
     business_proposal: { table: 'business_proposals', fields: ['title', 'description'] },
-    group_details: { table: 'groups', fields: ['name', 'description'] }
+    group_details: { table: 'groups', fields: ['name', 'description'] },
+    prayer_request: { table: 'prayer_requests', fields: ['content', 'title'] },
+    prayer_response: { table: 'prayer_responses', fields: ['response_text'] }
 });
 
 function respond(res, status, payload) {
@@ -104,13 +106,17 @@ export default async function handler(req, res) {
             });
         }
 
+        // Prayer requests, testimonies and their replies can contain sensitive
+        // disclosures. For those channels, block explicit profanity without
+        // sending the disclosure text to an external classifier.
+        const profanityOnlyScope = ['prayer_request', 'prayer_response'].includes(scope);
         const apiKey = process.env.OPENAI_API_KEY;
-        if (!apiKey) {
+        if (!profanityOnlyScope && !apiKey) {
             return respond(res, 503, { error: 'Community Standards review is not configured on this environment. Your content has not been published.' });
         }
 
         let moderationResult = { categories: {} };
-        if (text.length > 0) {
+        if (!profanityOnlyScope && text.length > 0) {
             const moderationResponse = await fetch('https://api.openai.com/v1/moderations', {
                 method: 'POST',
                 headers: {
@@ -135,7 +141,10 @@ export default async function handler(req, res) {
             }
         }
 
-        const decision = classifyCommunityText(text, moderationResult);
+        const profanityDetected = profanityOnlyScope && findProfanity(text);
+        const decision = profanityOnlyScope
+            ? { blocked: profanityDetected, categories: profanityDetected ? ['profanity'] : [] }
+            : classifyCommunityText(text, moderationResult);
         const { data: recorded, error: recordError } = await admin.rpc(
             'record_community_moderation_decision',
             {
