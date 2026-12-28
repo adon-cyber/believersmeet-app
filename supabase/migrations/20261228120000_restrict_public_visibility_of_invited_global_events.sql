@@ -86,6 +86,16 @@ REVOKE ALL ON FUNCTION public.can_view_event(uuid)
 GRANT EXECUTE ON FUNCTION public.can_view_event(uuid)
     TO anon, authenticated;
 
+-- Keep the direct anonymous table policy aligned with the helper. The
+-- anon table SELECT grant is currently absent, but a future grant must not
+-- reactivate the old ownership-only rule.
+DROP POLICY IF EXISTS events_anon_read_general ON public.events;
+CREATE POLICY events_anon_read_general
+    ON public.events
+    FOR SELECT
+    TO anon
+    USING (public.can_view_event(id));
+
 
 -- The public church page labels these cards "Open to All". Invitation history
 -- keeps a church-owned event out of that public list even after an invitee
