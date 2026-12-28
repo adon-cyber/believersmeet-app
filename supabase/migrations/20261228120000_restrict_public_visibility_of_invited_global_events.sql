@@ -35,11 +35,12 @@ AS $function$
                   e.church_id IS NULL
                   AND e.host_church_id IS NULL
                   AND COALESCE(pg_catalog.cardinality(e.invited_church_ids), 0) = 0
+                  -- Any recorded individual invitation keeps this global event
+                  -- private, even after the invitation status changes.
                   AND NOT EXISTS (
                       SELECT 1
                       FROM public.event_invitations AS public_invitation
                       WHERE public_invitation.event_id = e.id
-                        AND public_invitation.status = 'invited'
                   )
               )
 
