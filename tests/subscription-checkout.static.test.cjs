@@ -197,3 +197,25 @@ test('Subscription page uses a fresh cache key for its billing controller', () =
     assert.match(html, /js\/subscriptions\.js\?v=20261221-multimonth-billing-terms-v2/);
     assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
 });
+
+test('completed subscription checkout attempts are rechecked with Pesapal so later reversals can be detected', () => {
+    const verify = read('api/subscription-verify.js');
+    const statusLookup = verify.indexOf('getVerifiedPesapalStatus(config, token, trackingId)');
+    const attemptValidation = verify.indexOf("attempt.merchant_reference !== merchantReference");
+    const settlement = verify.indexOf("settle_church_subscription_payment");
+    assert.ok(attemptValidation >= 0 && statusLookup > attemptValidation);
+    assert.ok(settlement > statusLookup);
+    assert.doesNotMatch(verify, /if \(attempt\.state === 'completed'\)\s*\{\s*return res\.status\(200\)/);
+    assert.match(verify, /A later provider reversal must reach the settlement RPC/);
+});
+
+test('subscription IPN and user verification route both delegate reversals to the same settlement function', () => {
+    const verify = read('api/subscription-verify.js');
+    const ipn = read('api/pesapal-subscription-ipn.js');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
+    assert.match(verify, /settle_church_subscription_payment/);
+    assert.match(ipn, /settle_church_subscription_payment/);
+    assert.match(sql, /IF v_status = 'REVERSED' THEN/);
+    assert.match(sql, /provider_status = 'REVERSED'/);
+    assert.match(sql, /subscription_payment_review/);
+});
