@@ -103,11 +103,8 @@ test('Church registration assigns currencies only to explicitly supported countr
 
 test('Vercel ignores work branches and deploys the General Preview release branch', async () => {
     const config = JSON.parse(await readRepoFile('../vercel.json'));
-    assert.equal(
-        config.ignoreCommand,
-        'case "$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF" in *:work/*) exit 0;; *) exit 1;; esac'
-    );
     assert.match(config.ignoreCommand, /\*:\s*work\/\*\) exit 0/);
+    assert.match(config.ignoreCommand, /preview:work\/accounting-p2-2-base-convergence-20261226\) exit 1/);
     assert.doesNotMatch(config.ignoreCommand, /work\/pesapal-only-gateway-foundation/);
 });
 
