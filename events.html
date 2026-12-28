@@ -1207,9 +1207,17 @@
                     <option value="Outreach">Outreach</option>
                 </select>
             </div>
-            <div>
-                <label class="bm-form-label">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="bm-form-control">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="event-date" class="bm-form-label">Event Date &amp; Start Time (EAT)</label>
+                    <input type="datetime-local" id="event-date" required class="bm-form-control">
+                    <p class="mt-1 text-xs text-gray-500">All event times use East Africa Time (Kampala), wherever the organiser or attendee is located.</p>
+                </div>
+                <div>
+                    <label for="event-end-time" class="bm-form-label">Event End Time (EAT)</label>
+                    <input type="time" id="event-end-time" required class="bm-form-control">
+                    <p class="mt-1 text-xs text-gray-500">Events are scheduled within one Kampala calendar date. Admission passes expire at the following midnight.</p>
+                </div>
             </div>
             <div>
                 <label class="bm-form-label">Location</label>
@@ -1453,6 +1461,7 @@
     let currentUserProfile = null;
     let allEvents = [];
     let currentCategory = 'All';
+    let eventDisplayMode = 'list';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
     let currentEventDraftId = null;
@@ -1477,6 +1486,75 @@
     }
     let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
+
+    function getKampalaDateTimeParts(value) {
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return null;
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+        return Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    }
+
+    function formatEventKampalaDateTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Event schedule unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' }).format(date) + ' EAT';
+    }
+
+    function formatEventKampalaDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Schedule unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium' }).format(date);
+    }
+
+    function formatEventKampalaTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', hour: 'numeric', minute: '2-digit' }).format(date);
+    }
+
+    function formatEventEndTimeKampala(value) {
+        const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})/);
+        if (!match) return '';
+        const hour = Number(match[1]), minute = Number(match[2]);
+        if (hour > 23 || minute > 59) return '';
+        const sample = new Date(Date.UTC(2000, 0, 1, hour, minute));
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(sample);
+    }
+
+    function getEventKampalaExpiry(value) {
+        const parts = getKampalaDateTimeParts(value);
+        if (!parts) return null;
+        return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1, -3, 0, 0, 0));
+    }
+
+    function formatEventCouponExpiry(value) {
+        const expiry = getEventKampalaExpiry(value);
+        if (!expiry) return 'Expiry unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(expiry) + ' EAT';
+    }
+
+    function kampalaDateTimeLocalToIso(value) {
+        const match = String(value || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+        if (!match) return '';
+        const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]), hour = Number(match[4]), minute = Number(match[5]);
+        const dateCheck = new Date(Date.UTC(year, month - 1, day));
+        if (dateCheck.getUTCFullYear() !== year || dateCheck.getUTCMonth() + 1 !== month || dateCheck.getUTCDate() !== day || hour > 23 || minute > 59) return '';
+        return new Date(Date.UTC(year, month - 1, day, hour - 3, minute)).toISOString();
+    }
+
+    function isoToKampalaDateTimeLocal(value) {
+        const parts = getKampalaDateTimeParts(value);
+        return parts ? parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute : '';
+    }
+
+    function setEventDisplayMode(mode) {
+        eventDisplayMode = mode === 'cards' ? 'cards' : 'list';
+        const listButton = document.getElementById('event-list-view-button');
+        const cardButton = document.getElementById('event-card-view-button');
+        if (listButton) listButton.setAttribute('aria-pressed', String(eventDisplayMode === 'list'));
+        if (cardButton) cardButton.setAttribute('aria-pressed', String(eventDisplayMode === 'cards'));
+        renderFilteredEvents();
+    }
 
     async function initApp() {
         let attempts = 0;
