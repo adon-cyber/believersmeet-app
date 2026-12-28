@@ -131,6 +131,26 @@ BEGIN
     END IF;
 
     IF v_status = 'PENDING' THEN
+        -- A pending provider reply cannot clear a payment already classified
+        -- as failed or a checkout that requires manual review.
+        IF v_attempt.state = 'review' THEN
+            RETURN jsonb_build_object(
+                'state', 'review',
+                'payment_status', 'review',
+                'idempotent', true,
+                'message', 'This checkout remains under manual review. A pending provider response does not clear that review. Contact BelieversMeet Support before trying again.'
+            );
+        END IF;
+
+        IF v_attempt.state = 'failed' OR v_payment.status = 'failed' THEN
+            RETURN jsonb_build_object(
+                'state', 'failed',
+                'payment_status', 'failed',
+                'idempotent', true,
+                'message', 'This subscription checkout is already recorded as failed. A later pending response did not reopen it. Return to Subscription History to retry the issued invoice; do not submit another payment for this checkout.'
+            );
+        END IF;
+
         RETURN jsonb_build_object('state', v_attempt.state, 'payment_status', 'pending',
                                   'message', 'Pesapal is still processing this payment.');
     END IF;
