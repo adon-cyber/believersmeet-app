@@ -1,0 +1,38 @@
+name: Fellowship Connect Stories
+on:
+  push:
+    branches:
+      - feature/fellowship-stories-24h-20261228
+  pull_request:
+    branches:
+      - feature/fellowship-member-block-report-20261228
+    paths:
+      - 'fellowship-connect.html'
+      - 'js/fellowship-connect.js'
+      - 'supabase/migrations/*fellowship_stories_24h.sql'
+      - 'tests/fellowship-stories.static.test.cjs'
+      - '.github/workflows/fellowship-stories.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fellowship-stories-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fellowship-stories:
+    name: 24-hour Stories privacy and UI regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Fellowship Connect JavaScript syntax
+        run: node --check js/fellowship-connect.js
+      - name: Run Stories privacy and UI regression tests
+        run: node --test tests/fellowship-stories.static.test.cjs
