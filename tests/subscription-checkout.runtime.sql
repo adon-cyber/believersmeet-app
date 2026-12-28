@@ -256,6 +256,7 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
 \ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
 \ir ../supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql
 \ir ../supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql
+\ir ../supabase/migrations/20261228170000_fix_subscription_stale_pending_response_contract.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;
@@ -546,6 +547,9 @@ DECLARE
     v_claim jsonb;
     v_finalized jsonb;
     v_failed jsonb;
+    v_stale_pending jsonb;
+    v_invalid_review jsonb;
+    v_pending_after_review jsonb;
     v_attempt uuid;
     v_lease uuid := gen_random_uuid();
     v_invoice_id uuid;
@@ -575,6 +579,38 @@ BEGIN
     IF v_failed->>'state' <> 'failed' THEN
         RAISE EXCEPTION 'Expected failed payment state, got %.',v_failed;
     END IF;
+
+    -- A stale PENDING provider reply must not make a saved failed checkout
+    -- appear pending to the signed-in payment-return page.
+    v_stale_pending := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','PENDING',NULL,NULL,NULL
+    );
+    IF v_stale_pending->>'state' <> 'failed'
+       OR v_stale_pending->>'payment_status' <> 'failed' THEN
+        RAISE EXCEPTION 'A stale PENDING response must report the previously saved failed state, got %.',v_stale_pending;
+    END IF;
+
+    -- INVALID moves the attempt to manual review. A later PENDING response
+    -- must preserve that review state rather than showing the member it is pending.
+    v_invalid_review := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','INVALID','TRACK-MONTHLY-000002',v_amount,'UGX'
+    );
+    IF v_invalid_review->>'state' <> 'review'
+       OR v_invalid_review->>'payment_status' <> 'invalid' THEN
+        RAISE EXCEPTION 'INVALID subscription status must enter manual review, got %.',v_invalid_review;
+    END IF;
+
+    v_pending_after_review := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','PENDING',NULL,NULL,NULL
+    );
+    IF v_pending_after_review->>'state' <> 'review'
+       OR v_pending_after_review->>'payment_status' <> 'review' THEN
+        RAISE EXCEPTION 'A stale PENDING response must preserve the saved review state, got %.',v_pending_after_review;
+    END IF;
+
     IF (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'issued'
        OR (SELECT status FROM public.church_payments WHERE invoice_id=v_invoice_id) <> 'failed'
        OR (SELECT status FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') <> 'trial'
