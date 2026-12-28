@@ -40,7 +40,7 @@ CREATE INDEX fellowship_stories_active_expiry
 CREATE TABLE public.fellowship_story_views (
     story_id uuid NOT NULL REFERENCES public.fellowship_stories(id) ON DELETE CASCADE,
     viewer_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-    viewed_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    viewed_at timestamptz NOT NULL DEFAULT pg_catalog.statement_timestamp(),
     PRIMARY KEY (story_id, viewer_id)
 );
 
@@ -239,7 +239,7 @@ AS $function$
     FROM public.fellowship_stories AS story
     INNER JOIN public.profiles AS owner_profile
         ON owner_profile.id = story.user_id
-    WHERE story.expires_at > pg_catalog.clock_timestamp()
+    WHERE story.expires_at > pg_catalog.statement_timestamp()
       AND private.can_access_fellowship_story_owner(story.user_id)
     ORDER BY story.created_at DESC, story.id;
 $function$;
@@ -257,8 +257,8 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_user_id uuid := auth.uid();
-    v_story_id uuid := gen_random_uuid();
-    v_now timestamptz := pg_catalog.clock_timestamp();
+    v_story_id uuid := pg_catalog.gen_random_uuid();
+    v_now timestamptz := pg_catalog.statement_timestamp();
     v_text text := pg_catalog.btrim(COALESCE(p_text_content, ''));
     v_active_count integer;
 BEGIN
@@ -320,7 +320,7 @@ SET search_path TO ''
 AS $function$
 DECLARE
     v_user_id uuid := auth.uid();
-    v_now timestamptz := pg_catalog.clock_timestamp();
+    v_now timestamptz := pg_catalog.statement_timestamp();
     v_caption text := pg_catalog.btrim(COALESCE(p_caption, ''));
     v_active_count integer;
 BEGIN
@@ -444,7 +444,8 @@ BEGIN
         FROM public.fellowship_stories AS story
         WHERE story.id = p_story_id
           AND story.user_id = auth.uid()
-          AND story.expires_at > pg_catalog.clock_timestamp()
+          AND story.expires_at > pg_catalog.statement_timestamp()
+          AND private.can_access_fellowship_story_owner(story.user_id)
     ) THEN
         RAISE EXCEPTION 'Only the story owner can view its audience.' USING ERRCODE = '42501';
     END IF;
