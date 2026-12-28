@@ -6,6 +6,10 @@
     let loggedInUser = null;
     let currentUserProfile = null;
     let discoveryProfiles = [];
+    let sameChurchProfiles = [];
+    let otherChurchProfiles = [];
+    let approvedChurches = [];
+    let fellowshipScope = 'same';
     let currentDiscoveryIndex = 0;
     let renderGeneration = 0;
 
@@ -108,18 +112,26 @@
         if (container) container.innerHTML = '<p class="text-sm text-slate-500">Loading fellowship profiles...</p>';
 
         try {
-            const { data, error } = await db.from('profiles')
-                .select('id, full_name, role, church_id, home_cell, bio, favorite_scripture, avatar_url, status, is_blocked')
-                .eq('church_id', currentUserProfile.church_id)
-                .eq('status', 'active')
-                .neq('id', loggedInUser.id);
-            if (error) throw error;
-
-            discoveryProfiles = (data || []).filter(profile => profile.is_blocked !== true);
+            // Use the approved directory projection. Do not read other members'
+            // profiles directly; profiles RLS intentionally limits member visibility.
+            const [sameResult, otherResult, churchesResult] = await Promise.all([
+                db.rpc('get_chat_directory', { p_same_church: true }),
+                db.rpc('get_chat_directory', { p_same_church: false }),
+                db.from('church_directory').select('id, name, logo_url').order('name')
+            ]);
+            if (sameResult.error) throw sameResult.error;
+            if (otherResult.error) throw otherResult.error;
+            sameChurchProfiles = Array.isArray(sameResult.data) ? sameResult.data : [];
+            otherChurchProfiles = Array.isArray(otherResult.data) ? otherResult.data : [];
+            approvedChurches = Array.isArray(churchesResult.data) ? churchesResult.data : [];
+            const churchMap = new Map(approvedChurches.map(church => [church.id, church]));
+            sameChurchProfiles = sameChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Your church'}));
+            otherChurchProfiles = otherChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Approved church'}));
+            discoveryProfiles = sameChurchProfiles;
 
             const cellSelect = document.getElementById('discovery-filter-cell');
             if (cellSelect) {
-                const cells = [...new Set(discoveryProfiles.map(profile => profile.home_cell).filter(Boolean))]
+                const cells = [...new Set([...sameChurchProfiles, ...otherChurchProfiles].map(profile => profile.home_cell).filter(Boolean))]
                     .sort((a, b) => String(a).localeCompare(String(b)));
                 cellSelect.innerHTML = '<option value="All">All home cells</option>' +
                     cells.map(cell => `<option value="${escapeHTML(cell)}">${escapeHTML(cell)}</option>`).join('');
@@ -138,13 +150,16 @@
     function getFilteredProfiles() {
         const cellFilter = document.getElementById('discovery-filter-cell')?.value || 'All';
         const roleFilter = document.getElementById('discovery-filter-role')?.value || 'All';
+        const search = (document.getElementById('fellowship-search')?.value || '').trim().toLowerCase();
+        discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
         return discoveryProfiles.filter(profile => {
             const matchesCell = cellFilter === 'All' || profile.home_cell === cellFilter;
             const leader = isLeadershipRole(profile.role);
             const matchesRole = roleFilter === 'All' ||
                 (roleFilter === 'Leadership' && leader) ||
                 (roleFilter === 'Member' && !leader);
-            return matchesCell && matchesRole;
+            const matchesSearch = !search || String(profile.full_name || '').toLowerCase().includes(search) || String(profile.church_name || '').toLowerCase().includes(search);
+            return matchesCell && matchesRole && matchesSearch;
         });
     }
 
@@ -170,29 +185,17 @@
         }
 
         const profile = filtered[currentDiscoveryIndex];
-        let connectionState = 'none';
-        try {
-            const { data: connection, error } = await client().from('connections')
-                .select('id, requester_id, recipient_id, status')
-                .or(`and(requester_id.eq.${loggedInUser.id},recipient_id.eq.${profile.id}),and(requester_id.eq.${profile.id},recipient_id.eq.${loggedInUser.id})`)
-                .maybeSingle();
-            if (error) throw error;
-            if (connection?.status === 'accepted') connectionState = 'accepted';
-            else if (connection?.status === 'pending') connectionState = 'pending';
-            else if (connection?.status === 'rejected') {
-                connectionState = connection.requester_id === loggedInUser.id ? 'rejected_sent' : 'rejected_received';
-            }
-        } catch (error) {
-            console.warn('Could not check this connection status:', error);
-        }
+        const connectionState = String(profile.connection_status || 'none').toLowerCase();
+        const requesterId = profile.connection_requester_id || '';
 
         if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
 
         const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\/\//i.test(profile.avatar_url) ? profile.avatar_url : '';
         const avatarUrl = rawAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
         let actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-blue-600 px-6 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">Connect</button>`;
-        if (connectionState === 'pending') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl border border-amber-200 bg-amber-50 px-5 py-2 text-xs font-semibold text-amber-800">Request Pending</button>';
+        if (connectionState === 'pending' && requesterId === loggedInUser.id) actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl border border-amber-200 bg-amber-50 px-5 py-2 text-xs font-semibold text-amber-800">Request Pending</button>';
         else if (connectionState === 'accepted') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white">Connected</button>';
+        else if (connectionState === 'pending') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl border border-blue-200 bg-blue-50 px-5 py-2 text-xs font-semibold text-blue-800">Review request in My Profile</button>';
         else if (connectionState === 'rejected_sent') actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700">Resend request</button>`;
         else if (connectionState === 'rejected_received') actionButton = '<button type="button" disabled class="cursor-not-allowed rounded-xl bg-slate-100 px-5 py-2 text-xs font-semibold text-slate-500">Request declined</button>';
 
@@ -205,6 +208,7 @@
                             <h3 class="text-lg font-extrabold text-slate-900">${escapeHTML(profile.full_name || 'Believer')}</h3>
                             <span class="inline-flex self-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 sm:self-auto">${isLeadershipRole(profile.role) ? 'Leadership' : 'Fellowship Member'}</span>
                         </div>
+                        <p class="mt-2 text-xs text-slate-600">${escapeHTML(profile.church_name || 'Approved church')}</p>
                         ${profile.home_cell ? `<p class="mt-2 text-xs text-slate-600">Home cell: <strong class="text-slate-800">${escapeHTML(profile.home_cell)}</strong></p>` : ''}
                         <p class="mt-3 text-sm italic leading-6 text-slate-700">${escapeHTML(profile.bio || 'Seeking fellowship and spiritual growth in the body of Christ.')}</p>
                         ${profile.favorite_scripture ? `<div class="mt-3 rounded-lg border-l-2 border-blue-500 bg-blue-50 p-3 text-left text-xs text-blue-900">📖 ${escapeHTML(profile.favorite_scripture)}</div>` : ''}
@@ -216,6 +220,18 @@
                 </div>
                 <p class="mt-5 border-t border-slate-100 pt-3 text-center text-xs text-slate-500">Profile ${currentDiscoveryIndex + 1} of ${filtered.length}</p>
             </article>`;
+    }
+
+    function setFellowshipScope(scope) {
+        fellowshipScope = scope === 'other' ? 'other' : 'same';
+        document.getElementById('connect-same-church')?.classList.toggle('bg-blue-600', fellowshipScope === 'same');
+        document.getElementById('connect-same-church')?.classList.toggle('text-white', fellowshipScope === 'same');
+        document.getElementById('connect-same-church')?.classList.toggle('border', fellowshipScope !== 'same');
+        document.getElementById('connect-other-churches')?.classList.toggle('bg-blue-600', fellowshipScope === 'other');
+        document.getElementById('connect-other-churches')?.classList.toggle('text-white', fellowshipScope === 'other');
+        discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
+        currentDiscoveryIndex = 0;
+        renderCurrentDiscoveryCard();
     }
 
     function applyFellowshipFilters() { currentDiscoveryIndex = 0; renderCurrentDiscoveryCard(); }
@@ -254,6 +270,7 @@
     }
 
     window.applyFellowshipFilters = applyFellowshipFilters;
+    window.setFellowshipScope = setFellowshipScope;
     window.refreshFellowshipProfiles = loadDiscoveryProfiles;
     window.passFellowshipProfile = passFellowshipProfile;
     window.restartFellowshipDiscovery = restartFellowshipDiscovery;
