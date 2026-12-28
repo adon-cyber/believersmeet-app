@@ -18,7 +18,7 @@ function functionBody(sql) {
     return sql.slice(start, end);
 }
 
-test('anonymous visibility for unowned events requires no church-wide or active individual invitation', () => {
+test('anonymous visibility for unowned events requires no church-wide or recorded individual invitation', () => {
     const body = functionBody(migration);
     const publicBranch = body.slice(
         body.indexOf('e.church_id IS NULL'),
