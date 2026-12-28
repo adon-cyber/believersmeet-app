@@ -85,7 +85,7 @@
 
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20261228-floating-avatar-v4"></script>
 <script>
 function toggleProfileFeaturesDropdown(event) {
     if (event) event.stopPropagation();
@@ -145,7 +145,6 @@ document.addEventListener('keydown', function (event) {
                     <option value="all">Show All Sections</option>
                     <option value="settings">My Profile Settings & Photo</option>
                     <option value="pending">Pending Requests</option>
-                    <option value="directory">Fellowship Directory</option>
                 </select>
             </div>
         </div>
@@ -250,34 +249,20 @@ document.addEventListener('keydown', function (event) {
                 </div>
             </div>
             
-            <div class="lg:col-span-2" id="fellowship-directory-section">
-                <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                        <i class="fas fa-users text-blue-600"></i> Fellowship Directory
-                    </h2>
-
-                    <!-- Category Tabs Navigation -->
-                    <div class="flex border-b border-gray-200 mb-6">
-                        <button id="tab-fellow" onclick="switchDirectoryTab('fellow')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-church"></i> Fellow Church Members <span id="count-fellow" class="ml-1 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
-                        <button id="tab-other" onclick="switchDirectoryTab('other')" class="flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2">
-                            <i class="fas fa-globe"></i> Other Churches <span id="count-other" class="ml-1 bg-gray-100 text-gray-700 text-xs px-2 py-0.5 rounded-full">0</span>
-                        </button>
+            <div class="lg:col-span-2" id="fellowship-connect-entry">
+                <section class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50 p-8 shadow-sm">
+                    <div class="flex items-start gap-4">
+                        <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-100 text-xl text-blue-700"><i class="fas fa-user-group"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-xl font-extrabold text-slate-900">Meet your fellowship community</h2>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Member discovery, church directories and connection requests now live together in Fellowship Connect. Your incoming requests remain here in My Profile.</p>
+                            <a href="fellowship-connect.html" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700">
+                                Open Fellowship Connect <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
                     </div>
-                    
-                    <div class="mb-6 relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                            <i class="fas fa-search"></i>
-                        </span>
-                        <input type="text" id="directory-search" class="w-full text-sm border border-gray-300 rounded-lg pl-10 pr-4 py-2.5 focus:ring-blue-500 focus:border-blue-500" placeholder="Search by member or church name..." autocomplete="off">
-                    </div>
-                    
-                    <div id="directory-container" class="space-y-4">
-                        <p class="text-center text-gray-500 py-8">Loading member records...</p>
-                    </div>
-                </div>
-            </div>
+                </section>
+            </div>>
         </div>
           </div>
         </div>
@@ -617,7 +602,6 @@ document.addEventListener('keydown', function (event) {
             await fetchDirectoryRecords();
             await fetchPendingRequests();
             
-            document.getElementById('directory-search').addEventListener('input', runDirectoryFilter);
             document.getElementById('profile-edit-form').addEventListener('submit', handleProfileUpdateSubmission);
         }
 
@@ -840,7 +824,6 @@ document.addEventListener('keydown', function (event) {
             approvedChurchesDataset = Array.isArray(churches) ? churches : approvedChurchesDataset;
             document.getElementById('count-fellow').textContent = String(fellowMembersDataset.length);
             document.getElementById('count-other').textContent = String(otherMembersDataset.length);
-            renderActiveDirectoryView();
         }
         function switchDirectoryTab(tabName) {
             currentActiveTab = tabName;
@@ -1137,9 +1120,8 @@ document.addEventListener('keydown', function (event) {
         if (typeof setupPageSwitcher === 'function') {
             setupPageSwitcher('profile-view-switcher', {
                 'settings': 'profile-settings-section',
-                'pending': 'pending-requests-section',
-                'directory': 'fellowship-directory-section'
-            });
+                'pending': 'pending-requests-section'
+                });
         }
     </script>
   <script src="js/notifications.js"></script>
