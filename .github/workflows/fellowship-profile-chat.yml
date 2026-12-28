@@ -3,9 +3,10 @@ name: Fellowship Connect Profile and Chat Guard
 on:
   push:
     branches:
-      - feature/fellowship-profile-privacy-20261228
+      - feature/fellowship-member-block-report-20261228
   pull_request:
     branches:
+      - feature/fellowship-profile-privacy-20261228
       - fix/profile-settings-fellowship-unification-20261228
       - staging
     paths:
@@ -13,6 +14,8 @@ on:
       - 'js/fellowship-connect.js'
       - 'member-profile.html'
       - 'profile.html'
+      - 'supabase/migrations/*member_block_report_controls.sql'
+      - 'tests/member-block-report.static.test.cjs'
       - 'chat.html'
       - 'supabase/migrations/*profile_visibility_privacy_controls.sql'
       - 'tests/profile-privacy-controls.static.test.cjs'
@@ -51,5 +54,6 @@ jobs:
           node --test \
             tests/fellowship-connect-profile-details.static.test.cjs \
             tests/profile-privacy-controls.static.test.cjs \
+            tests/member-block-report.static.test.cjs \
             tests/profile-settings-fellowship-unification.static.test.cjs \
             tests/chat-profile-superadmin-integration.static.test.cjs
