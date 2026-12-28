@@ -9,3 +9,14 @@ entrypoint = "./functions/agora-token/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/agora-token/*.html" ]
+
+# Authentication email: password recovery code
+[auth.email.template.recovery]
+subject = "Your BelieversMeet password reset code"
+content_path = "./supabase/templates/recovery.html"
+
+# Security notification: password changed
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your BelieversMeet password was changed"
+content_path = "./supabase/templates/password_changed_notification.html"
