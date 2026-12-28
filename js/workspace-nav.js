@@ -418,15 +418,38 @@
     }
 
     function ensureCommunityModeration() {
-        if (window.BMCommunityModeration || document.getElementById('bm-community-moderation-loader')) return;
-        const script = document.createElement('script');
+        if (window.BMCommunityModerationReady) return window.BMCommunityModerationReady;
+
+        const script = document.getElementById('bm-community-moderation-loader') ||
+            document.createElement('script');
         script.id = 'bm-community-moderation-loader';
         script.src = 'js/community-moderation.js?v=20261228-community-standards-v1';
         script.async = false;
-        script.addEventListener('error', () => {
-            console.error('BelieversMeet Community Standards review helper could not be loaded.');
-        }, { once: true });
-        document.head.appendChild(script);
+
+        window.BMCommunityModerationReady = new Promise((resolve, reject) => {
+            script.addEventListener('load', () => resolve(window.BMCommunityModeration), { once: true });
+            script.addEventListener('error', () => {
+                console.error('BelieversMeet Community Standards review helper could not be loaded.');
+                reject(new Error('Community Standards review could not be loaded. Your content has not been published.'));
+            }, { once: true });
+        });
+
+        if (!window.BMCommunityModeration) {
+            const placeholder = Object.freeze({
+                review: async (...args) => {
+                    await window.BMCommunityModerationReady;
+                    const helper = window.BMCommunityModeration;
+                    if (!helper || helper === placeholder) {
+                        throw new Error('Community Standards review is unavailable. Your content has not been published.');
+                    }
+                    return helper.review(...args);
+                }
+            });
+            window.BMCommunityModeration = placeholder;
+        }
+
+        if (!script.isConnected) document.head.appendChild(script);
+        return window.BMCommunityModerationReady;
     }
 
     function ensureGlobalAssistant() {
