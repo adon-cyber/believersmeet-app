@@ -46,3 +46,29 @@ test('assistant transcript storage is isolated by verified user and cleared on a
     assert.match(js, /activeRequestController\?\.abort\(\)/);
     assert.match(js, /saveHistory\(history, historyKey\)/);
 });
+
+
+test('guide indexing retries failed guide pages instead of permanently marking a partial index ready', () => {
+    const js = read('js/believersmeet-ai-global.js');
+    assert.match(js, /BM_GUIDE_INDEX_PROMISE/);
+    assert.match(js, /completedRoutes === routes\.length/);
+    assert.match(js, /allow a later retry for this route/);
+    assert.match(js, /slice\(0, 180\)/);
+});
+
+test('guide links include the curated product routes while remaining same-origin allowlisted', () => {
+    const js = read('js/believersmeet-ai-global.js');
+    for (const route of ['register-church.html','church-status.html','attendance.html','chat.html','subscriptions.html','visitors.html','prayer-wall.html']) {
+        assert.ok(js.includes(route), 'missing safe guide route: ' + route);
+    }
+    assert.match(js, /function safeRoute\(value\)/);
+    assert.match(js, /SAFE_ROUTES\.has\(route\)/);
+});
+
+test('event help explains time zone, start/end schedule, next-midnight expiry and single redemption', () => {
+    const knowledge = read('js/believersmeet-ai-knowledge.js');
+    assert.match(knowledge, /event start and end times in Kampala time/);
+    assert.match(knowledge, /00:00 \(midnight\) Africa\/Kampala/);
+    assert.match(knowledge, /not the event start or end hour/);
+    assert.match(knowledge, /Once a coupon is redeemed at check-in, it cannot be used again/);
+});
