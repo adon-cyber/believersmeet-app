@@ -1,7 +1,7 @@
--- Prevent an unowned event from becoming anonymous-public after it is targeted.
--- Preserve public unowned events only while they have no church-wide or individual
--- active invitations. Existing invitees and invited churches keep their access.
--- This function-only repair does not modify event or invitation rows.
+-- Keep targeted global events and individually invited church events out of
+-- anonymous/public event listings, even after an invitation status changes.
+-- Exact active invitees, invited churches and owning-church members keep their
+-- existing authorized access paths. No event or invitation rows are modified.
 
 BEGIN;
 
