@@ -317,16 +317,36 @@ $historical_read_available$;
 RESET ROLE;
 
 -- An issued invoice whose grace window has expired is no longer entitled.
+-- Issued invoice grace snapshots are immutable. Void the prior valid-grace
+-- invoice, set the subscription's grace duration to zero, and issue a second
+-- invoice whose authoritative snapshot expires at issuance time.
+UPDATE public.church_invoices
+   SET status='void'
+ WHERE invoice_number='SUB-GATE-GRACE-001';
 UPDATE public.church_subscriptions
    SET status='past_due',
        trial_starts_at=NULL,
        trial_ends_at=NULL,
        current_period_start=NULL,
-       current_period_end=NULL
+       current_period_end=NULL,
+       grace_period_days=0
  WHERE church_id='80000000-0000-4000-8000-000000000201'::uuid;
-UPDATE public.church_invoices
-   SET grace_expires_at=pg_catalog.clock_timestamp() - INTERVAL '1 day'
- WHERE invoice_number='SUB-GATE-GRACE-001';
+
+INSERT INTO public.church_invoices (
+    church_id,subscription_id,invoice_number,currency,
+    billing_period_start,billing_period_end,member_count,included_members,
+    additional_members,base_fee,additional_member_fee,additional_members_amount,
+    total_amount,status,billing_interval,subtotal_amount,
+    discount_percentage,discount_amount,pricing_version
+)
+SELECT
+    s.church_id,s.id,'SUB-GATE-EXPIRED-GRACE-001',s.currency,
+    pg_catalog.clock_timestamp() - INTERVAL '2 months',
+    pg_catalog.clock_timestamp() - INTERVAL '1 month',
+    1,s.included_members,0,s.base_fee,s.additional_member_fee,0,
+    s.base_fee,'issued','monthly',s.base_fee,0,0,s.pricing_version
+FROM public.church_subscriptions s
+WHERE s.church_id='80000000-0000-4000-8000-000000000201'::uuid;
 
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000101',true);
