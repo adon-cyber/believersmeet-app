@@ -2,5 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": ".",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "work/events-ticket-qr-*": true,
+      "work/event-coupon-*": true,
+      "work/believersmeet-ai-*": true
+    }
+  },
   "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in preview:work/events-ticket-qr-*|preview:work/event-coupon-*|preview:work/believersmeet-ai-*) exit 1;; *:work/*) exit 0;; *) exit 1;; esac"
 }
