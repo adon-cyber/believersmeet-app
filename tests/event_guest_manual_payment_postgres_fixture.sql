@@ -52,6 +52,22 @@ CREATE TABLE public.profiles (
     email text,
     avatar_url text
 );
+-- Minimal active-profile predicate used by the existing coupon-search RPC.
+CREATE OR REPLACE FUNCTION public.is_current_user_active()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+          FROM public.profiles AS profile_row
+         WHERE profile_row.id = (SELECT auth.uid())
+           AND profile_row.status = 'active'
+           AND COALESCE(profile_row.is_blocked, false) = false
+    );
+$function$;
+
 CREATE TABLE public.transactions (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     user_id uuid REFERENCES auth.users(id),
