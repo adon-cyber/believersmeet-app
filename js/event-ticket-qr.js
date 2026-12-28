@@ -47,10 +47,28 @@
                 if (!canvas || typeof canvas.getContext !== 'function') {
                     throw new Error('QR image could not be created.');
                 }
+                const context = canvas.getContext('2d', { willReadFrequently: true });
+                if (!context || !canvas.width || !canvas.height) {
+                    throw new Error('QR image could not be drawn.');
+                }
+                // A canvas width/height assignment clears its bitmap. Keep the
+                // intrinsic dimensions created by QRCanvas; use CSS for sizing.
+                const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+                let darkModules = 0;
+                for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+                    if (pixels[pixel + 3] > 0
+                        && pixels[pixel] < 96
+                        && pixels[pixel + 1] < 96
+                        && pixels[pixel + 2] < 96) {
+                        darkModules += 1;
+                        if (darkModules >= 16) break;
+                    }
+                }
+                if (darkModules < 16) {
+                    throw new Error('QR image was created but contains no visible code modules.');
+                }
                 canvas.setAttribute('role', 'img');
                 canvas.setAttribute('aria-label', 'Scannable event admission QR code');
-                canvas.setAttribute('width', '220');
-                canvas.setAttribute('height', '220');
                 canvas.style.display = 'block';
                 canvas.style.width = '160px';
                 canvas.style.height = '160px';
