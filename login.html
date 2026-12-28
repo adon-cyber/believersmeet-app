@@ -204,12 +204,17 @@ const { data: profile, error: profileError } = await sb
     .maybeSingle();
 
 if (profileError) {
+    // Credentials were accepted, but without a verified profile the session
+    // must not remain active while the account's access state is unknown.
+    await sb.auth.signOut();
     throw new Error(
         'Your account was authenticated, but its profile could not be loaded. Please try again.'
     );
 }
 
 if (!profile) {
+    // An Auth user without a provisioned application profile has no workspace access.
+    await sb.auth.signOut();
     throw new Error(
         'Your account profile could not be found. Please contact support.'
     );
