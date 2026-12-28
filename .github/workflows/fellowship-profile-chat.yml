@@ -6,6 +6,7 @@ on:
       - feature/fellowship-member-block-report-20261228
   pull_request:
     branches:
+      - feature/fellowship-profile-privacy-20261228
       - fix/profile-settings-fellowship-unification-20261228
       - staging
     paths:
