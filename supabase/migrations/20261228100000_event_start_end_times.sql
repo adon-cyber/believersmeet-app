@@ -265,6 +265,68 @@ AS $function$
     ORDER BY event_row.event_date ASC;
 $function$;
 
+
+CREATE OR REPLACE FUNCTION public.get_event_ticket_payment_events_with_schedule()
+RETURNS TABLE (
+    event_id uuid,
+    event_title text,
+    event_date timestamptz,
+    event_start_time time without time zone,
+    event_end_time time without time zone,
+    pricing_type text,
+    ticket_price numeric,
+    currency_code text,
+    church_id uuid,
+    can_manage boolean,
+    can_record_payment boolean,
+    can_approve_payment boolean,
+    can_read_payments boolean
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required to view event payment operations.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        event_row.id,
+        event_row.title,
+        event_row.event_date,
+        event_row.event_start_time,
+        event_row.event_end_time,
+        event_row.pricing_type,
+        event_row.ticket_price,
+        pg_catalog.upper(COALESCE(event_row.currency_code, 'UGX')),
+        event_row.church_id,
+        public.can_manage_event(event_row.id),
+        public.has_church_financial_permission(event_row.church_id, 'events.payments.record'),
+        public.has_church_financial_permission(event_row.church_id, 'events.payments.approve'),
+        public.has_church_financial_permission(event_row.church_id, 'events.payments.read')
+    FROM public.events AS event_row
+    WHERE public.can_manage_event(event_row.id)
+       OR public.has_church_financial_permission(event_row.church_id, 'events.payments.record')
+       OR public.has_church_financial_permission(event_row.church_id, 'events.payments.approve')
+       OR public.has_church_financial_permission(event_row.church_id, 'events.payments.read')
+    ORDER BY event_row.event_date DESC
+    LIMIT 100;
+END;
+$function$;
+
+ALTER FUNCTION public.get_event_ticket_payment_events_with_schedule() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_event_ticket_payment_events_with_schedule()
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_event_ticket_payment_events_with_schedule()
+    TO authenticated;
+
+COMMENT ON FUNCTION public.get_event_ticket_payment_events_with_schedule() IS
+    'Returns only events available to event managers and assigned event Finance roles, including event date and Kampala start/end clock times.';
+
 ALTER FUNCTION public.get_visible_events_with_schedule() OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.get_visible_events_with_schedule()
     FROM PUBLIC, anon, authenticated, service_role;
