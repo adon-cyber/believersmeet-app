@@ -1,0 +1,31 @@
+name: Avatar storage upload limits
+
+on:
+  push:
+    branches:
+      - preview/avatar-storage-upload-limits-20261228
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avatar-storage-upload-limits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  avatar-storage-limits:
+    name: avatar-storage-limits-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+
+      - name: Check avatar storage upload contract
+        run: node --test tests/avatar-storage-upload-limits.static.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
