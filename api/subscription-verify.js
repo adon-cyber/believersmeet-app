@@ -60,9 +60,9 @@ export default async function handler(req, res) {
         if (!attempt || attempt.merchant_reference !== merchantReference) {
             return res.status(409).json({ success: false, error: 'The Pesapal callback does not match this subscription checkout.' });
         }
-        if (attempt.state === 'completed') {
-            return res.status(200).json({ success: true, verified: true, status: 'COMPLETED', already_completed: true });
-        }
+        // Even a locally completed payment must be rechecked with Pesapal.
+        // A later provider reversal must reach the settlement RPC and be flagged
+        // for manual review rather than being hidden by this early response.
 
         const config = getPlatformPesapalConfig();
         const token = await getPlatformPesapalToken(config);
