@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: avatar-storage-upload-limits-\${{ github.ref }}
+  group: avatar-storage-upload-limits-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
