@@ -211,6 +211,7 @@ BEGIN
       INTO v_payload
       FROM private.event_drafts AS draft
      WHERE draft.id = p_draft_id
+       AND draft.created_by = auth.uid()
      FOR UPDATE;
 
     IF NOT FOUND THEN
