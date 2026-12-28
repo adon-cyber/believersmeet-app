@@ -53,7 +53,7 @@ test('guide indexing retries failed guide pages instead of permanently marking a
     assert.match(js, /BM_GUIDE_INDEX_PROMISE/);
     assert.match(js, /completedRoutes === routes\.length/);
     assert.match(js, /allow a later retry for this route/);
-    assert.match(js, /slice\(0, 180\)/);
+    assert.match(js, /additions\.length >= 180/);
 });
 
 test('guide links include the curated product routes while remaining same-origin allowlisted', () => {
@@ -67,7 +67,7 @@ test('guide links include the curated product routes while remaining same-origin
 
 test('event help explains time zone, start/end schedule, next-midnight expiry and single redemption', () => {
     const knowledge = read('js/believersmeet-ai-knowledge.js');
-    assert.match(knowledge, /event start and end times in Kampala time/);
+    assert.match(knowledge, /date, start time and end time in Kampala time/);
     assert.match(knowledge, /00:00 \(midnight\) Africa\/Kampala/);
     assert.match(knowledge, /not the event start or end hour/);
     assert.match(knowledge, /Once a coupon is redeemed at check-in, it cannot be used again/);
