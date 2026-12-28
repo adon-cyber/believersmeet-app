@@ -255,6 +255,7 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
 
 \ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
 \ir ../supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql
+\ir ../supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;
