@@ -51,6 +51,7 @@ jobs:
           tests/giving-receipt-and-event-coupon-print.static.test.cjs
           tests/events-guest-ticket-pass.static.test.cjs
           tests/event-coupon-event-date-expiry.static.test.cjs
+          tests/event-start-end-time.static.test.cjs
 
       - name: Run full repository Node regression suite
         run: node --test tests/*.test.cjs
