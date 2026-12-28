@@ -2423,10 +2423,15 @@ async function startEventCheckinScanner() {
         showEventCheckinScanStatus('Camera scanning requires a secure HTTPS browser context with camera support. Use the manual verification field below.', true);
         return;
     }
-    if (typeof window.Html5Qrcode !== 'function' ||
-        !window.Html5QrcodeSupportedFormats ||
-        typeof window.Html5QrcodeSupportedFormats.CODE_128 !== 'number') {
-        showEventCheckinScanStatus('The barcode scanning library could not be loaded. Use the manual verification field below.', true);
+    if (typeof window.Html5Qrcode !== 'function' || !window.Html5QrcodeSupportedFormats) {
+        showEventCheckinScanStatus('The camera scanner could not be loaded. Use the manual verification field below.', true);
+        return;
+    }
+    const supportedScanFormats = [];
+    if (typeof window.Html5QrcodeSupportedFormats.QR_CODE === 'number') supportedScanFormats.push(window.Html5QrcodeSupportedFormats.QR_CODE);
+    if (typeof window.Html5QrcodeSupportedFormats.CODE_128 === 'number') supportedScanFormats.push(window.Html5QrcodeSupportedFormats.CODE_128);
+    if (!supportedScanFormats.length) {
+        showEventCheckinScanStatus('QR scanning is unavailable in this browser. Use the manual verification field below.', true);
         return;
     }
     if (eventCheckinScanner) return;
@@ -2434,17 +2439,17 @@ async function startEventCheckinScanner() {
     if (startButton) startButton.classList.add('hidden');
     if (stopButton) stopButton.classList.remove('hidden');
     if (reader) reader.classList.remove('hidden');
-    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed barcode.');
+    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed QR code.');
 
     try {
         const scanner = new Html5Qrcode('event-checkin-scan-reader', {
             verbose: false,
-            formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128]
+            formatsToSupport: supportedScanFormats
         });
         eventCheckinScanner = scanner;
         await scanner.start(
             { facingMode: 'environment' },
-            { fps: 10, qrbox: { width: 300, height: 112 }, aspectRatio: 2 },
+            { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
             async decodedText => {
                 if (eventCheckinScanBusy) return;
                 eventCheckinScanBusy = true;
@@ -2452,11 +2457,11 @@ async function startEventCheckinScanner() {
                 const acceptedReference = /^(?:BM-TKT-[0-9A-F-]{36}|BM-GUEST-TKT-[0-9A-F-]{36}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
                 await stopEventCheckinScanner(
                     acceptedReference
-                        ? 'Barcode captured. BelieversMeet is verifying it against the selected event.'
-                        : 'A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
+                        ? 'QR/reference captured. BelieversMeet is verifying it against the selected event.'
+                        : 'A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
                 );
                 if (!acceptedReference) {
-                    showEventCheckinScanStatus('A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
+                    showEventCheckinScanStatus('A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
                     return;
                 }
                 if (!referenceInput || !checkinForm) {
@@ -2469,9 +2474,9 @@ async function startEventCheckinScanner() {
             },
             () => {}
         );
-        showEventCheckinScanStatus('Camera ready. Hold the Code 128 barcode steady inside the frame.');
+        showEventCheckinScanStatus('Camera ready. Hold the admission QR inside the frame. Older printed Code 128 passes are also accepted.');
     } catch (error) {
-        console.error('[events] barcode scanner could not start:', error);
+        console.error('[events] admission scanner could not start:', error);
         await stopEventCheckinScanner();
         const message = String(error?.message || error || 'Camera could not be started.');
         const cameraDenied = /permission|denied|notallowed|not allowed/i.test(message);
