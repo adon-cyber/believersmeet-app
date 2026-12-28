@@ -7,10 +7,12 @@ on:
       - 'work/event-capacity-v1-*'
       - 'work/event-guest-manual-payment-integration-acceptance-*'
       - 'work/event-ticket-confirmation-integration-acceptance-*'
+      - work/events-coupon-qr-member-listing-20261228
   pull_request:
     branches:
       - 'preview/**'
       - staging
+      - fix/profile-settings-fellowship-unification-20261228
 
 permissions:
   contents: read
@@ -47,7 +49,7 @@ jobs:
           node --check api/pesapal-event-ticket-checkout.js
           node --check api/pesapal-event-ticket-verify.js
           node --check js/super-admin.js
-          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs tests/event-capacity-v1.static.test.cjs tests/event-guest-manual-payment.static.test.cjs tests/event-ticket-confirmation.static.test.cjs
+          node --test tests/event-drafts.static.test.cjs tests/events-native-multicurrency.static.test.cjs tests/pesapal-event-ticket-capability.static.test.cjs tests/event-capacity-v1.static.test.cjs tests/event-guest-manual-payment.static.test.cjs tests/event-ticket-confirmation.static.test.cjs tests/events-coupon-qr-member-listing.static.test.cjs
 
       - name: Apply disposable PostgreSQL fixture, migrations and runtime contracts
         env:
@@ -73,4 +75,5 @@ jobs:
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224160000_event_capacity_v1.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file tests/event-capacity-v1-postgres-contract.sql
               psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224170000_event_ticket_provider_confirmation_persistence.sql
+              psql "postgresql://postgres@127.0.0.1:5432/believersmeet_test" --set ON_ERROR_STOP=1 --file supabase/migrations/20261228130000_event_coupon_qr_eat_schedule.sql
             '

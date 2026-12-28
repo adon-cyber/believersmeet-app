@@ -36,6 +36,13 @@ CREATE TABLE public.events (
     event_date timestamptz NOT NULL DEFAULT (pg_catalog.now() + interval '1 day'),
     title text NOT NULL DEFAULT 'Test Event'
 );
+-- Minimal public church directory projection used by event coupon display RPCs.
+CREATE TABLE public.church_directory (
+    id uuid PRIMARY KEY REFERENCES public.churches(id),
+    name text,
+    logo_url text
+);
+
 CREATE TABLE public.profiles (
     id uuid PRIMARY KEY REFERENCES auth.users(id),
     church_id uuid,
@@ -45,6 +52,22 @@ CREATE TABLE public.profiles (
     email text,
     avatar_url text
 );
+-- Minimal active-profile predicate used by the existing coupon-search RPC.
+CREATE OR REPLACE FUNCTION public.is_current_user_active()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+          FROM public.profiles AS profile_row
+         WHERE profile_row.id = (SELECT auth.uid())
+           AND profile_row.status = 'active'
+           AND COALESCE(profile_row.is_blocked, false) = false
+    );
+$function$;
+
 CREATE TABLE public.transactions (
     id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
     user_id uuid REFERENCES auth.users(id),
