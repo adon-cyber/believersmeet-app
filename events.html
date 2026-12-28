@@ -327,6 +327,20 @@
         }
 
         .bm-events-page #free-registration-modal > div { width: min(100%, 30rem); }
+        .bm-events-page .bm-event-feed-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
+        .bm-events-page .bm-event-feed-search { min-width:min(100%,18rem); min-height:2.6rem; border:1px solid #dbe1ea; border-radius:.8rem; background:#fff; padding:.6rem .8rem; color:#1e293b; font-size:.82rem; }
+        .bm-events-page .bm-event-feed-sort { min-height:2.6rem; min-width:10rem; border:1px solid #dbe1ea; border-radius:.8rem; background:#fff; padding:.55rem .7rem; color:#334155; font-size:.8rem; }
+        .bm-events-page .bm-event-view-toggle { display:inline-flex; padding:.2rem; gap:.2rem; border:1px solid #dbe1ea; background:#f8fafc; border-radius:.8rem; }
+        .bm-events-page .bm-event-view-toggle button { min-height:2.2rem; padding:.4rem .7rem; border-radius:.6rem; color:#475569; font-size:.75rem; font-weight:800; }
+        .bm-events-page .bm-event-view-toggle button[aria-pressed="true"] { color:#fff; background:#1e40af; }
+        .bm-events-page .bm-event-list-shell { width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:1rem; background:#fff; }
+        .bm-events-page .bm-event-list-table { width:100%; border-collapse:separate; border-spacing:0; text-align:left; }
+        .bm-events-page .bm-event-list-table th { padding:.8rem .85rem; background:#f8fafc; color:#64748b; font-size:.65rem; font-weight:900; text-transform:uppercase; white-space:nowrap; }
+        .bm-events-page .bm-event-list-table td { padding:.85rem; border-top:1px solid #edf1f6; color:#334155; font-size:.76rem; vertical-align:middle; }
+        .bm-events-page .bm-event-list-title { color:#0f172a; font-size:.86rem; font-weight:850; line-height:1.25; }
+        .bm-events-page .bm-event-list-meta { display:block; margin-top:.2rem; color:#64748b; font-size:.66rem; line-height:1.35; }
+        .bm-events-page .bm-event-list-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.35rem; min-width:8.5rem; }
+        @media(max-width:760px) { .bm-events-page .bm-event-feed-search { flex:1 1 100%; min-width:0; width:100%; } .bm-events-page .bm-event-feed-controls { width:100%; } .bm-events-page .bm-event-list-table thead { display:none; } .bm-events-page .bm-event-list-table,.bm-events-page .bm-event-list-table tbody { display:block; width:100%; } .bm-events-page .bm-event-list-table tr { display:block; padding:.35rem .75rem; border-top:1px solid #e2e8f0; } .bm-events-page .bm-event-list-table td { display:flex; justify-content:space-between; align-items:flex-start; gap:.8rem; padding:.55rem 0; border:0; } .bm-events-page .bm-event-list-table td::before { content:attr(data-label); flex:0 0 5rem; color:#64748b; font-size:.6rem; font-weight:850; text-transform:uppercase; } .bm-events-page .bm-event-list-table td[data-label="Event"] { display:block; } .bm-events-page .bm-event-list-table td[data-label="Event"]::before { display:none; } .bm-events-page .bm-event-list-actions { min-width:0; } }
         .bm-events-page .bm-ticket-coupon { width:100%; max-width:52rem; margin:1.25rem auto; break-inside:avoid; }
         .bm-events-page .bm-ticket-coupon-code { letter-spacing:.12em; overflow-wrap:anywhere; }
         .bm-events-page .bm-ticket-coupon-mark { width:3rem; height:3rem; border-radius:1rem; display:grid; place-items:center; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.26); }
@@ -1132,6 +1146,14 @@
             <button onclick="filterCategory('Conference', this)" data-category="Conference" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Conference</button>
             <button onclick="filterCategory('Outreach', this)" data-category="Outreach" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Outreach</button>
         </div>
+        <div class="bm-event-feed-controls">
+            <input id="event-feed-search" type="search" class="bm-event-feed-search" placeholder="Search events, churches or venues…" aria-label="Search upcoming events" oninput="renderFilteredEvents()">
+            <select id="event-feed-sort" class="bm-event-feed-sort" aria-label="Sort upcoming events" onchange="renderFilteredEvents()"><option value="soonest">Soonest first</option><option value="latest">Latest first</option><option value="title">Event name A–Z</option></select>
+            <div class="bm-event-view-toggle" role="group" aria-label="Event display style">
+                <button id="event-list-view-button" type="button" aria-pressed="true" onclick="setEventDisplayMode('list')"><i class="fas fa-list mr-1" aria-hidden="true"></i> List</button>
+                <button id="event-card-view-button" type="button" aria-pressed="false" onclick="setEventDisplayMode('cards')"><i class="fas fa-th-large mr-1" aria-hidden="true"></i> Cards</button>
+            </div>
+        </div>
         <button onclick="toggleViewMode('events')" id="view-events-btn" class="hidden px-4 py-2 bg-slate-800 text-slate-200 rounded-full text-sm font-semibold border border-slate-700 hover:bg-slate-700 transition">📋 Events View</button>
         <button onclick="toggleViewMode('roster')" id="view-roster-btn" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full text-sm font-semibold shadow hover:from-blue-500 hover:to-indigo-500 transition flex items-center gap-2">
             <span>🤝</span> Volunteer Roster / Serve
@@ -1140,7 +1162,7 @@
 
     <!-- Events Grid Section -->
     <div id="widget-upcoming" class="space-y-6">
-        <div id="events-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div id="events-container" class="space-y-3">
             <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-500">Loading events...</div>
         </div>
     </div>
