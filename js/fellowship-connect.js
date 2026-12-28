@@ -183,7 +183,7 @@
 
         if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
 
-        const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\\/\\//i.test(profile.avatar_url) ? profile.avatar_url : '';
+        const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\/\//i.test(profile.avatar_url) ? profile.avatar_url : '';
         const avatarUrl = rawAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
         const memberId = escapeHTML(profile.id);
         const memberName = escapeHTML(profile.full_name || 'Believer');
