@@ -785,7 +785,144 @@
             .bm-events-page .bm-ticket-print-actions button { width: 100%; }
         }
 
-    </style>
+    
+        /* Portable paid admission pass: one compact screen card and A6 landscape print. */
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket {
+            width:100%; max-width:760px; margin:.7rem auto; border-radius:14px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-header {
+            min-height:0; flex-direction:row; align-items:center; justify-content:space-between;
+            gap:10px; padding:8px 12px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand { gap:8px; }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand img,
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand-fallback {
+            flex:0 0 30px; width:30px; height:30px; font-size:.8rem; border-radius:50%;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand-copy strong {
+            font-size:.76rem; line-height:1.2;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-header-status {
+            display:flex; align-items:center; justify-items:end; gap:6px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-status {
+            padding:4px 8px; font-size:.55rem; letter-spacing:.08em;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band {
+            padding:9px 13px 8px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band h3 {
+            margin:2px 0 0; font-size:1.12rem; line-height:1.2; letter-spacing:-.02em;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-main {
+            grid-template-columns:minmax(0,1fr) 144px; align-items:center; gap:12px; padding:10px 13px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-info { min-width:0; }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-attendee {
+            grid-column:auto; padding:0 0 7px; margin:0 0 7px; border-bottom:1px dashed #d8e0ea;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-attendee-copy { gap:1px; }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-attendee-copy strong {
+            font-size:.9rem; line-height:1.25;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-detail-grid {
+            display:flex; flex-wrap:wrap; align-content:start; gap:5px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-detail {
+            min-width:0; padding:4px 6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-detail .bm-ticket-field-label {
+            font-size:.48rem; letter-spacing:.08em;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-detail strong {
+            margin-top:1px; font-size:.62rem; line-height:1.25;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-code-panel {
+            align-items:center; padding:7px; border-radius:9px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-code-heading {
+            width:100%; font-size:.5rem;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-code-flag {
+            font-size:.5rem;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr-panel {
+            width:100%; margin:5px auto 2px; padding:4px; gap:3px; border:0;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr {
+            width:120px; min-height:120px; padding:3px; border-radius:5px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr canvas {
+            width:112px !important; height:112px !important; max-width:100%;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr-panel > span {
+            font-size:.47rem; letter-spacing:.07em;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-code {
+            width:100%; margin:3px 0 0; padding:4px 3px; font-size:.48rem;
+            line-height:1.2; letter-spacing:.02em; overflow-wrap:anywhere;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-print-actions {
+            justify-content:flex-end; gap:6px; padding:6px 12px 9px;
+        }
+        .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-print-actions button {
+            min-height:32px; padding:5px 9px; border-radius:7px; font-size:.65rem;
+        }
+        @media(max-width:520px) {
+            .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-main {
+                grid-template-columns:minmax(0,1fr) 124px; gap:7px; padding:8px;
+            }
+            .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr {
+                width:106px; min-height:106px;
+            }
+            .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr canvas {
+                width:98px !important; height:98px !important;
+            }
+            .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band { padding:8px 10px; }
+            .bm-events-page .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band h3 { font-size:1rem; }
+        }
+        @media print {
+            @page bm-paid-ticket { size: A6 landscape; margin: 4mm; }
+            body.bm-print-paid-ticket .bm-print-target { page: bm-paid-ticket; }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket {
+                width:100% !important; max-width:138mm !important; margin:0 auto !important;
+                border-radius:3mm !important; overflow:hidden !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-header {
+                padding:2.5mm 3.5mm !important; min-height:0 !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand img,
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-brand-fallback {
+                width:8mm !important; height:8mm !important; flex-basis:8mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band {
+                padding:2.5mm 3.5mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-title-band h3 {
+                font-size:13pt !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-main {
+                grid-template-columns:minmax(0,1fr) 31mm !important; gap:3mm !important;
+                padding:2.5mm 3.5mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-code-panel {
+                padding:1.5mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr {
+                width:27mm !important; min-height:27mm !important; padding:0 !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-qr canvas {
+                width:25mm !important; height:25mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-code {
+                font-size:5.2pt !important; padding:1mm !important;
+            }
+            body.bm-print-paid-ticket .bm-ticket-coupon.is-paid-ticket .bm-ticket-print-actions {
+                display:none !important;
+            }
+        }
+
+</style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3828,12 +3965,10 @@ async function handleCreateEvent(e) {
 
         container.innerHTML = '<div class="text-center py-5 text-gray-500 text-sm">Loading your paid tickets...</div>';
 
-        const { data: orders, error } = await window.sbClient
-            .from('event_ticket_orders')
-            .select('id,event_id,merchant_reference,transaction_id,amount,currency_code,payment_status,ticket_status,payment_completed_at,ticket_issued_at,ticket_revoked_at,created_at')
-            .eq('buyer_user_id', loggedInUser.id)
-            .order('created_at', { ascending: false })
-            .limit(100);
+        // Buyer-scoped RPC returns only this member's own ticket details. It can
+        // read the event attached to a confirmed purchase without relaxing the
+        // normal visibility rules for private, invite-only or draft events.
+        const { data: orders, error } = await window.sbClient.rpc('get_my_event_ticket_passes');
 
         if (error) {
             console.error('[events] paid ticket lookup failed:', error);
@@ -3847,67 +3982,58 @@ async function handleCreateEvent(e) {
             return;
         }
 
-        const orderIds = ticketOrders.map(order => order.id).filter(Boolean);
-        const [eventsResult, registrationsResult] = await Promise.all([
-            window.sbClient.from('events')
-                .select('id,title,event_date,event_start_time,event_end_time,location,coupon_color,church_id')
-                .in('id', [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))]),
-            window.sbClient.from('event_registrations')
-                .select('id,event_ticket_order_id,attendee_name,attendee_email,photo_url')
-                .in('event_ticket_order_id', orderIds)
-                .eq('user_id', loggedInUser.id)
-        ]);
-
-        if (eventsResult.error) console.warn('[events] ticket event details unavailable:', eventsResult.error);
-        if (registrationsResult.error) console.warn('[events] own paid admission references unavailable:', registrationsResult.error);
-
-        const eventMap = new Map((eventsResult.data || []).map(event => [event.id, event]));
-        const registrationMap = new Map((registrationsResult.data || [])
-            .filter(registration => registration?.event_ticket_order_id && registration?.id)
-            .map(registration => [registration.event_ticket_order_id, registration]));
-
-        const churchIds = [...new Set((eventsResult.data || []).map(event => event.church_id).filter(Boolean))];
-        let churchesById = new Map();
-        if (churchIds.length) {
-            const { data: churches, error: churchesError } = await window.sbClient
-                .from('church_directory')
-                .select('id,name,logo_url')
-                .in('id', churchIds);
-            if (churchesError) {
-                console.warn('[events] receiving church branding lookup unavailable:', churchesError);
-            } else {
-                churchesById = new Map((churches || []).map(church => [church.id, church]));
-            }
-        }
-
-        // Transactions remain private. Pending tracking IDs are resolved only by the buyer-scoped RPC.
+        // Transactions remain private. Pending tracking IDs are resolved only
+        // by the buyer-scoped RPC for the exact order's merchant reference.
         const pendingOrders = ticketOrders.filter(order =>
             String(order.payment_status || '').toUpperCase() === 'PENDING'
             && String(order.ticket_status || '').toUpperCase() === 'NOT_ISSUED'
         );
         const pendingTracking = await Promise.all(pendingOrders.map(async order => {
             try {
-                const { data, error } = await window.sbClient.rpc(
+                const { data, error: trackingError } = await window.sbClient.rpc(
                     'get_my_event_ticket_pesapal_tracking_id',
                     { p_merchant_reference: order.merchant_reference }
                 );
-                if (error) throw error;
+                if (trackingError) throw trackingError;
                 const row = Array.isArray(data) ? data[0] : data;
-                return [order.id, String(row?.pesapal_tracking_id || '').trim()];
+                return [order.order_id, String(row?.pesapal_tracking_id || '').trim()];
             } catch (lookupError) {
                 console.warn('[events] own pending ticket tracking lookup unavailable:', lookupError);
-                return [order.id, ''];
+                return [order.order_id, ''];
             }
         }));
         const trackingIdByOrder = new Map(pendingTracking);
 
         container.innerHTML = ticketOrders.map((order, index) => {
-            const event = eventMap.get(order.event_id) || {};
-            const registration = registrationMap.get(order.id) || null;
-            const trackingId = trackingIdByOrder.get(order.id) || '';
-            const eventTitle = event.title || 'Church event';
-            const eventDate = event.event_date ? formatEventDateTime(event) : 'Date to be announced';
-            const venue = event.location || 'Venue to be confirmed';
+            const event = {
+                id: order.event_id,
+                title: order.event_title,
+                event_date: order.event_date,
+                event_start_time: order.event_start_time,
+                event_end_time: order.event_end_time,
+                location: order.event_location,
+                coupon_color: order.coupon_color,
+                church_id: order.church_id
+            };
+            const registration = order.registration_id ? {
+                id: order.registration_id,
+                attendee_name: order.attendee_name,
+                attendee_email: order.attendee_email,
+                photo_url: order.photo_url
+            } : null;
+            const church = {
+                name: order.church_name,
+                logo_url: order.church_logo_url
+            };
+            const trackingId = trackingIdByOrder.get(order.order_id) || '';
+            const eventTitle = String(order.event_title || '').trim() || 'Event admission';
+            const eventDate = order.event_date ? formatEventDateTime(event) : '';
+            const rawVenue = String(order.event_location || '').trim();
+            const normalizedVenue = rawVenue.toLowerCase().replace(/[\\s-]+/g, '_');
+            const venue = ['physical', 'in_person', 'online', 'venue_to_be_confirmed', 'to_be_announced', 'tbd']
+                .includes(normalizedVenue)
+                ? (normalizedVenue === 'online' ? 'Online' : '')
+                : rawVenue;
             const amount = formatEventCurrency(Number(order.amount), order.currency_code || 'UGX');
             const merchantReference = String(order.merchant_reference || '').trim();
             const merchantReferenceIsValid = /^BM-TICKET-[0-9a-f-]{36}$/i.test(merchantReference);
@@ -3960,35 +4086,42 @@ async function handleCreateEvent(e) {
 
             let credential = '';
             if (hasReadyAdmissionPass) {
-                const church = churchesById.get(event.church_id) || {};
-                const churchName = String(church.name || '').trim() || 'Church organiser';
+                const churchName = String(church.name || '').trim() || 'BelieversMeet';
                 const churchLogoUrl = safeCouponLogoUrl(church.logo_url);
                 const churchMark = churchLogoUrl
-                    ? '<img src="' + escapeHtml(churchLogoUrl) + '" alt="' + escapeHtml(churchName) + ' logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">'
-                    : '<span class="bm-ticket-brand-fallback" aria-label="' + escapeHtml(churchName) + '"><i class="fas fa-church" aria-hidden="true"></i></span>';
-                const attendeeName = registration.attendee_name || 'Attendee name not recorded';
-                const attendeeEmail = registration.attendee_email || 'Attendee email not recorded';
+                    ? '<img src="' + escapeHtml(churchLogoUrl) + '" alt="" width="32" height="32" loading="eager" referrerpolicy="no-referrer">'
+                    : '<span class="bm-ticket-brand-fallback" aria-hidden="true"><i class="fas fa-church"></i></span>';
+                const attendeeName = String(registration.attendee_name || '').trim() || 'Attendee';
+                const eventDateDetail = eventDate
+                    ? '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">DATE · EAT</span><strong>' + escapeHtml(eventDate) + '</strong></div>'
+                    : '';
+                const venueDetail = venue
+                    ? '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>'
+                    : '';
+                const ticketDetails = [
+                    eventDateDetail,
+                    venueDetail,
+                    '<div class="bm-ticket-detail bm-ticket-detail-amount"><span class="bm-ticket-field-label">PAID</span><strong>' + escapeHtml(amount) + '</strong></div>'
+                ].filter(Boolean).join('');
 
-                credential = '<article id="paidTicketCard-' + index + '" class="bm-ticket-coupon is-official-pass is-paid-ticket" style="--bm-ticket-accent: ' + safeCouponColor(event.coupon_color) + ';" aria-label="Official paid event admission pass for ' + escapeHtml(eventTitle) + '">' +
+                credential = '<article id="paidTicketCard-' + index + '" class="bm-ticket-coupon is-official-pass is-paid-ticket" style="--bm-ticket-accent: ' + safeCouponColor(event.coupon_color) + ';" aria-label="Paid admission pass for ' + escapeHtml(eventTitle) + '">' +
                     '<header class="bm-ticket-header">' +
-                        '<div class="bm-ticket-brand">' + churchMark + '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong><span>OFFICIAL CHURCH EVENT</span></div></div>' +
-                        '<div class="bm-ticket-header-status"><span class="bm-ticket-status is-valid">OFFICIAL ENTRY PASS</span><span class="bm-ticket-event-type">PAID ADMISSION · VERIFIED</span></div>' +
+                        '<div class="bm-ticket-brand">' + churchMark + '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong></div></div>' +
+                        '<div class="bm-ticket-header-status"><span class="bm-ticket-status is-valid">PAID · VERIFIED</span></div>' +
                     '</header>' +
-                    '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">EVENT ADMISSION</span><h3>' + escapeHtml(eventTitle) + '</h3></div>' +
+                    '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">EVENT</span><h3>' + escapeHtml(eventTitle) + '</h3></div>' +
                     '<div class="bm-ticket-main">' +
-                        '<section class="bm-ticket-attendee" aria-label="Attendee details"><div class="bm-ticket-attendee-photo"><span aria-hidden="true"><i class="fas fa-user"></i></span></div><div class="bm-ticket-attendee-copy"><span class="bm-ticket-field-label">ADMITTED ATTENDEE</span><strong>' + escapeHtml(attendeeName) + '</strong><span>' + escapeHtml(attendeeEmail) + '</span></div></section>' +
-                        '<div class="bm-ticket-detail-grid">' +
-                            '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
-                            '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
-                            '<div class="bm-ticket-detail bm-ticket-detail-wide"><span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> PAYMENT</span><strong>' + escapeHtml(amount) + ' · Payment verified</strong></div>' +
+                        '<div class="bm-ticket-info">' +
+                            '<section class="bm-ticket-attendee" aria-label="Attendee"><div class="bm-ticket-attendee-copy"><span class="bm-ticket-field-label">ATTENDEE</span><strong>' + escapeHtml(attendeeName) + '</strong></div></section>' +
+                            '<div class="bm-ticket-detail-grid">' + ticketDetails + '</div>' +
                         '</div>' +
-                        '<aside class="bm-ticket-code-panel" aria-label="Paid ticket QR code"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">VERIFIED ADMISSION QR</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
-                            '<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="' + escapeHtml(ticketReference) + '">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>' +
-                            '<strong class="bm-ticket-code">' + escapeHtml(ticketReference) + '</strong><p>Present this pass at event check-in. The QR contains only your admission reference, not your personal details.</p>' +
+                        '<aside class="bm-ticket-code-panel" aria-label="Admission QR code">' +
+                            '<div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">ADMISSION QR</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
+                            '<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="' + escapeHtml(ticketReference) + '">Preparing your QR code…</div><span>SCAN AT CHECK-IN</span></div>' +
+                            '<strong class="bm-ticket-code">' + escapeHtml(ticketReference) + '</strong>' +
                         '</aside>' +
                     '</div>' +
-                    '<footer class="bm-ticket-footer"><div><strong>Please present this pass at check-in.</strong><span>Issued after payment verification by ' + escapeHtml(churchName) + '.</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
-                    '<div class="bm-ticket-print-actions no-print"><button type="button" class="bm-ticket-copy-action" onclick="copyEventTicketReference(\'' + escapeHtml(ticketReference) + '\')"><i class="fas fa-copy" aria-hidden="true"></i> Copy admission reference</button><button type="button" onclick="printEventPaidTicket(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Ticket</button></div>' +
+                    '<div class="bm-ticket-print-actions no-print"><button type="button" class="bm-ticket-copy-action" onclick="copyEventTicketReference(\'' + escapeHtml(ticketReference) + '\')"><i class="fas fa-copy" aria-hidden="true"></i> Copy reference</button><button type="button" onclick="printEventPaidTicket(' + index + ')"><i class="fas fa-print" aria-hidden="true"></i> Print pass</button></div>' +
                 '</article>';
             } else if (isIssued) {
                 credential = '<div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your payment is verified, but the admission pass is still being prepared. No further payment is needed. Please contact the receiving church Finance team.</div>';
@@ -4000,9 +4133,11 @@ async function handleCreateEvent(e) {
                 credential = '<p class="mt-3 text-xs text-slate-500">This order does not currently provide a valid admission ticket.</p>';
             }
 
+            const eventDetails = [eventDate, venue].filter(Boolean).join(' · ');
             return '<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">' +
                 '<div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0"><h5 class="font-bold text-slate-900">' + escapeHtml(eventTitle) + '</h5>' +
-                '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(eventDate) + ' · ' + escapeHtml(venue) + '</p><p class="mt-2 text-sm font-semibold text-slate-800">' + escapeHtml(amount) + '</p></div>' +
+                (eventDetails ? '<p class="mt-1 text-xs text-slate-500">' + escapeHtml(eventDetails) + '</p>' : '') +
+                '<p class="mt-2 text-sm font-semibold text-slate-800">' + escapeHtml(amount) + '</p></div>' +
                 '<span class="rounded-full border px-3 py-1 text-xs font-bold ' + statusTone + '">' + escapeHtml(statusLabel) + '</span></div>' +
                 credential +
                 '<div class="mt-3 flex flex-wrap gap-2">' + statusCheckLink + supportLink + '</div></article>';
@@ -4093,6 +4228,7 @@ async function printEventTicketCard(card) {
 
     card.classList.add('bm-print-target');
     document.body.classList.add('bm-print-coupon');
+    if (card.classList.contains('is-paid-ticket')) document.body.classList.add('bm-print-paid-ticket');
     document.body.appendChild(card);
 
     let cleanedUp = false;
@@ -4107,6 +4243,7 @@ async function printEventTicketCard(card) {
             originalParent.appendChild(card);
         }
         document.body.classList.remove('bm-print-coupon');
+        document.body.classList.remove('bm-print-paid-ticket');
     };
 
     window.addEventListener('afterprint', cleanup, { once: true });
@@ -5124,6 +5261,6 @@ async function renderCouponCards(regList) {
 <script src="js/go-back.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcanvas@3.1.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
-<script src="js/event-ticket-qr.js?v=20261228-qr-coupon-print-v2"></script>
+<script src="js/event-ticket-qr.js?v=20261228-portable-paid-pass-v3"></script>
 </body>
 </html>
