@@ -98,7 +98,7 @@ test('event page uses correct HTML escaping before rendering user-supplied coupo
   assert.match(html, /"'": '&#39;'/);
 });
 
-test('event coupon printing targets only the selected real coupon and uses a clean A4 ticket layout', () => {
+test('event coupon printing targets only the selected real coupon and uses a clean one-page A5 ticket layout', () => {
   const html = read('events.html');
   assert.match(html, /function printEventCoupon\(index\)/);
   assert.match(html, /onclick="printEventCoupon\(\$\{index\}\)"/);
@@ -107,7 +107,8 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.match(html, /addEventListener\('afterprint'/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
-  assert.match(html, /size: A4 portrait/);
+  assert.match(html, /size: A5 portrait/);
+  assert.match(html, /body\\.bm-print-coupon > \\*:not\\(\\.bm-print-target\\)/);
   assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
   assert.ok(html.includes('overflow: visible !important;'));
   assert.ok(html.includes('body.bm-print-coupon #coupon-result-container,'));
