@@ -126,7 +126,7 @@
             const churchMap = new Map(approvedChurches.map(church => [church.id, church]));
             sameChurchProfiles = sameChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Your church'}));
             otherChurchProfiles = otherChurchProfiles.map(member => ({...member, church_name: churchMap.get(member.church_id)?.name || 'Approved church'}));
-            discoveryProfiles = sameChurchProfiles;
+            discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
 
             currentDiscoveryIndex = 0;
             showFeedback('');
