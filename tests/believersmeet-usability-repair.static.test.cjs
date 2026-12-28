@@ -24,6 +24,9 @@ test('Coupon printing isolates one ticket and waits for the QR canvas', () => {
   assert.match(events, /async function printEventTicketCard/);
   assert.match(events, /qrNode\.querySelector\('canvas'\)/);
   assert.match(qr, /qrcanvas\.qrcanvas/);
+  assert.match(qr, /getImageData\(0, 0, canvas\.width, canvas\.height\)/);
+  assert.match(qr, /darkModules >= 16/);
+  assert.doesNotMatch(qr, /canvas\.setAttribute\(['"](?:width|height)['"]/);
   assert.match(qr, /A-Z0-9_-\]\{2,63\}/);
 });
 
