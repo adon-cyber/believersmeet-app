@@ -112,6 +112,26 @@ BEGIN
             v_fields := pg_catalog.jsonb_build_object(
                 'response_text', COALESCE(p_row -> 'response_text', 'null'::jsonb)
             );
+        WHEN 'sermons' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
+        WHEN 'programmes' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'schedule_text', COALESCE(p_row -> 'schedule_text', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
+        WHEN 'gallery_images' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'caption', COALESCE(p_row -> 'caption', 'null'::jsonb)
+            );
+        WHEN 'volunteer_roster' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
         ELSE
             RAISE EXCEPTION 'This content area is not configured for moderation.'
                 USING ERRCODE = '22023';
@@ -169,7 +189,7 @@ BEGIN
     IF p_user_id IS NULL OR p_allowed IS NULL OR p_target_table IS NULL OR p_target_table NOT IN (
         'messages','posts','comments','fellowship_stories','profiles','events',
         'community_needs','announcements','church_leaders','business_proposals','groups',
-        'prayer_requests','prayer_responses'
+        'prayer_requests','prayer_responses','sermons','programmes','gallery_images','volunteer_roster'
     ) OR p_payload IS NULL THEN
         RAISE EXCEPTION 'Invalid moderation decision.' USING ERRCODE = '22023';
     END IF;
@@ -377,6 +397,26 @@ CREATE TRIGGER community_moderation_prayer_requests
 DROP TRIGGER IF EXISTS community_moderation_prayer_responses ON public.prayer_responses;
 CREATE TRIGGER community_moderation_prayer_responses
     BEFORE INSERT OR UPDATE OF response_text ON public.prayer_responses
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_sermons ON public.sermons;
+CREATE TRIGGER community_moderation_sermons
+    BEFORE INSERT OR UPDATE OF title, description ON public.sermons
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_programmes ON public.programmes;
+CREATE TRIGGER community_moderation_programmes
+    BEFORE INSERT OR UPDATE OF title, description, schedule_text ON public.programmes
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_gallery_captions ON public.gallery_images;
+CREATE TRIGGER community_moderation_gallery_captions
+    BEFORE INSERT OR UPDATE OF caption ON public.gallery_images
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_volunteer_roster ON public.volunteer_roster;
+CREATE TRIGGER community_moderation_volunteer_roster
+    BEFORE INSERT OR UPDATE OF title, description ON public.volunteer_roster
     FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
 
 COMMIT;
