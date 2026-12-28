@@ -339,6 +339,13 @@ DECLARE
     v_pending jsonb;
     v_completed jsonb;
     v_again jsonb;
+    v_reversed jsonb;
+    v_stale_completed jsonb;
+    v_review_attempt_state text;
+    v_payment_status text;
+    v_provider_status text;
+    v_events_before integer;
+    v_events_after integer;
     v_attempt uuid;
     v_invoice_id uuid;
     v_lease uuid := gen_random_uuid();
@@ -445,6 +452,67 @@ BEGIN
     );
     IF v_again->>'idempotent' <> 'true' THEN
         RAISE EXCEPTION 'Duplicate completed notification must be idempotent.';
+    END IF;
+
+    -- A verified Pesapal reversal after a previously completed renewal must
+    -- not be hidden by the completed-payment idempotency shortcut.
+    SELECT count(*)::integer INTO v_events_before
+      FROM public.subscription_events
+     WHERE invoice_id=v_invoice_id
+       AND event_type='subscription_payment_review';
+
+    v_reversed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_reversed->>'state' <> 'review'
+       OR v_reversed->>'payment_status' <> 'reversed' THEN
+        RAISE EXCEPTION 'A reversal after completion must enter manual review, got %.',v_reversed;
+    END IF;
+
+    SELECT status,provider_status INTO v_payment_status,v_provider_status
+      FROM public.church_payments WHERE invoice_id=v_invoice_id;
+    IF v_payment_status <> 'completed' OR v_provider_status <> 'REVERSED' THEN
+        RAISE EXCEPTION 'Reversal review must preserve the verified receipt while recording the provider reversal; payment status %, provider status %.',
+            v_payment_status,v_provider_status;
+    END IF;
+    SELECT state INTO v_review_attempt_state
+      FROM private.church_subscription_checkout_attempts
+     WHERE id=v_attempt;
+    IF v_review_attempt_state <> 'review' THEN
+        RAISE EXCEPTION 'Reversed completed checkout attempt must move to review, got %.',v_review_attempt_state;
+    END IF;
+
+    SELECT current_period_end INTO v_after_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000001';
+    IF v_after_end IS DISTINCT FROM v_invoice_end THEN
+        RAISE EXCEPTION 'A reversal report must not silently change subscription access before independent review.';
+    END IF;
+
+    v_stale_completed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','COMPLETED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_stale_completed->>'state' <> 'review'
+       OR v_stale_completed->>'payment_status' <> 'reversed' THEN
+        RAISE EXCEPTION 'A stale COMPLETED callback must not clear a previously reported reversal, got %.',v_stale_completed;
+    END IF;
+
+    v_again := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_again->>'state' <> 'review' OR v_again->>'idempotent' <> 'true' THEN
+        RAISE EXCEPTION 'Duplicate reversal notification must remain idempotent, got %.',v_again;
+    END IF;
+
+    SELECT count(*)::integer INTO v_events_after
+      FROM public.subscription_events
+     WHERE invoice_id=v_invoice_id
+       AND event_type='subscription_payment_review';
+    IF v_events_after <> v_events_before + 1 THEN
+        RAISE EXCEPTION 'Repeated reversal callbacks must create one review audit event, found % events.',v_events_after - v_events_before;
     END IF;
 END;
 $settlement$;
