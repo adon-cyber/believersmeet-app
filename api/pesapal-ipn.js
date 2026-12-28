@@ -378,7 +378,8 @@ export default async function handler(req, res) {
             );
         }
 
-        // Preserve a completed payment against stale notifications.
+        // Preserve terminal payment states against delayed provider notifications.
+        // A stale Pending IPN must not reopen a payment already verified as Failed.
         let nextStatus = verifiedStatus;
 
         if (
@@ -386,9 +387,12 @@ export default async function handler(req, res) {
             verifiedStatus !== 'REVERSED'
         ) {
             nextStatus = 'COMPLETED';
-        }
-
-        if (transaction.status === 'REVERSED') {
+        } else if (
+            transaction.status === 'FAILED' &&
+            verifiedStatus === 'PENDING'
+        ) {
+            nextStatus = 'FAILED';
+        } else if (transaction.status === 'REVERSED') {
             nextStatus = 'REVERSED';
         }
 
