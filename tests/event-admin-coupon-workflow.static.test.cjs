@@ -108,7 +108,7 @@ test('event coupon printing targets only the selected real coupon and uses a cle
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
   assert.match(html, /size: A5 portrait/);
-  assert.match(html, /body\\.bm-print-coupon > \\*:not\\(\\.bm-print-target\\)/);
+  assert.ok(html.includes('body.bm-print-coupon > *:not(.bm-print-target)'));
   assert.ok(html.includes('body.bm-print-coupon #coupon-modal > div {'));
   assert.ok(html.includes('overflow: visible !important;'));
   assert.ok(html.includes('body.bm-print-coupon #coupon-result-container,'));
