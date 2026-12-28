@@ -1164,6 +1164,9 @@ BEGIN
     -- Do not let the completed-payment idempotency shortcut hide a later Pesapal
     -- reversal. Keep subscription access unchanged pending independent review.
     IF v_status = 'REVERSED' THEN
+        IF p_amount IS NULL OR p_currency IS NULL THEN
+            RAISE EXCEPTION 'Pesapal amount and currency are required for a terminal payment status.';
+        END IF;
         IF p_amount IS NOT NULL AND
            (v_invoice.total_amount <> p_amount OR v_payment.amount <> p_amount) THEN
             RAISE EXCEPTION 'Pesapal amount does not match the saved subscription invoice.';
