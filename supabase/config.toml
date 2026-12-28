@@ -32,3 +32,9 @@ entrypoint = "./functions/church-registration-otp-challenge/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/church-visitor-intake/index.ts"
+
+# Password recovery uses a one-time email code in hosted and local Auth flows.
+# Hosted projects must also copy this template into Authentication > Email Templates.
+[auth.email.template.recovery]
+subject = "Your BelieversMeet password reset code"
+content_path = "./supabase/templates/recovery.html"

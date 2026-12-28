@@ -85,6 +85,39 @@ Configure the Magic link or OTP template to include `{{ .Token }}` for the six-d
 
 The database checks the signed JWT `amr` claim and requires an email OTP method within 15 minutes, in addition to `auth.users.email_confirmed_at`. The browser's OTP timestamp is only a user-experience hint; the database claim check is authoritative. **Important limitation identified by live Staging review (16 December 2026):** this guard accepts any qualifying email OTP method from the preceding 15 minutes; it does not establish that the OTP was completed after a server-issued challenge for this specific church registration. A direct caller could potentially reuse a recent OTP-authenticated session from an earlier sign-in. The browser now asks for a fresh registration OTP, but this is not yet a complete server-enforced guarantee. Keep P0.1 blocked until a server-only challenge issuer creates a short-lived, single-use challenge immediately before OTP delivery, binds it to the applicant email/identity, and both application RPCs verify that the signed JWT OTP timestamp is at or after challenge issuance and atomically consume the challenge. Test prior-OTP rejection, account/email mismatch, expiry and replay. No challenge migration has been applied.
 
+## 5A. Password recovery — email OTP
+
+The application password-recovery journey is OTP-first. It uses the Supabase **Reset password** email template; it does not use the Magic link or OTP template.
+
+**Browser flow**
+1. `forgot-password.html` normalises the email address and calls `auth.resetPasswordForEmail(email, { redirectTo: reset-password.html })`.
+2. Supabase sends a recovery email. The page always displays a generic response so an unknown email address cannot be used to enumerate accounts.
+3. The user enters the email address, six-digit code and new password on `reset-password.html`.
+4. The browser calls `auth.verifyOtp({ email, token, type: 'recovery' })`. The password is not changed unless Supabase returns a valid recovery session.
+5. Only after successful verification does the browser call `auth.updateUser({ password })`. The user must confirm the new password, and the existing eight-character mixed-character password policy remains in force.
+6. The temporary local recovery session is signed out after a successful password update.
+
+Resending uses `resetPasswordForEmail()` again, has a 60-second page cooldown, and is also subject to Supabase Auth rate limits. Only the most recently issued code should be used. Do not use `signInWithOtp()` or `verifyOtp({ type: 'email' })` for this flow; the recovery verification type must be `recovery`.
+
+**Repository email template**
+- `supabase/templates/recovery.html` displays `{{ .Token }}` and a navigation button using `{{ .RedirectTo }}`.
+- `supabase/config.toml` configures the local Auth recovery template at `[auth.email.template.recovery]`.
+- The recovery template must use `{{ .Token }}`, not `{{ .ConfirmationURL }}`. The reset page link only opens the code-entry UI; it does not verify the email or grant a recovery session.
+- Older recovery links already sent before this change remain accepted by the existing-link compatibility path in `reset-password.html`.
+
+**Hosted project configuration is a separate step.** For each hosted Supabase environment, copy the contents of `supabase/templates/recovery.html` into Authentication → Email Templates → Reset password and set the subject to **Your BelieversMeet password reset code**. Keep the redirect URL allow-list restricted to the correct hosted application origin. The repository config does not automatically alter a hosted project's Auth template. Do not change Production during Staging acceptance.
+
+**Acceptance checks**
+- [ ] Staging Reset password template uses `{{ .Token }}` and `{{ .RedirectTo }}`, not `{{ .ConfirmationURL }}`.
+- [ ] Staging sends a six-digit code to a real controlled test account.
+- [ ] Correct code allows password update; wrong, expired and previously-used codes do not.
+- [ ] A request for an unknown email shows the same generic browser message as a valid account.
+- [ ] Resend obeys both the page cooldown and Supabase Auth rate limits.
+- [ ] A password update cannot occur before `verifyOtp({ type: 'recovery' })` succeeds.
+- [ ] Successful recovery ends the local recovery session and sends the user to Login.
+- [ ] Previously issued reset links continue to work until they expire.
+- [ ] Record the exact Preview commit and Staging test evidence before release.
+
 ## 6. Staging SMTP configuration snapshot
 
 The following values were visible in the BelieversMeet-Staging Supabase dashboard screenshots on 16 December 2026:
