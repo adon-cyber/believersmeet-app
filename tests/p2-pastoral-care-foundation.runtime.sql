@@ -85,6 +85,7 @@ AS $function$
 $function$;
 
 \ir ../supabase/migrations/20261217120000_pastoral_care_intake_foundation.sql
+\ir ../supabase/migrations/20261228150000_pastoral_care_assignment_status_null_guard.sql
 
 BEGIN;
 
@@ -116,6 +117,7 @@ DECLARE
     v_status text;
     v_retention timestamptz;
     v_retention_days integer;
+    v_assignment_status text;
     v_requester uuid;
     v_policy record;
 BEGIN
@@ -401,6 +403,28 @@ BEGIN
       FROM public.get_my_pastoral_care_inbox()
      WHERE request_id = v_request_one;
     IF v_assignment IS NULL THEN RAISE EXCEPTION 'Expected exact assignment id'; END IF;
+
+    -- NULL must be rejected and must not enter the function's default close branch.
+    BEGIN
+        PERFORM public.update_my_pastoral_care_assignment_status(v_assignment, NULL);
+        RAISE EXCEPTION 'Expected NULL pastoral assignment status to be rejected';
+    EXCEPTION WHEN SQLSTATE '22023' THEN
+        NULL;
+    END;
+
+    SELECT r.status, r.retention_expires_at, a.assignment_status
+      INTO v_status, v_retention, v_assignment_status
+      FROM public.pastoral_care_requests AS r
+      JOIN public.pastoral_care_assignments AS a ON a.request_id = r.id
+     WHERE r.id = v_request_one
+       AND a.id = v_assignment;
+    IF v_status IS DISTINCT FROM 'assigned'
+       OR v_retention IS NOT NULL
+       OR v_assignment_status IS DISTINCT FROM 'assigned' THEN
+        RAISE EXCEPTION 'NULL status changed the Pastoral Care request: request %, retention %, assignment %',
+            v_status, v_retention, v_assignment_status;
+    END IF;
+
     PERFORM public.update_my_pastoral_care_assignment_status(v_assignment, 'contacted');
     PERFORM public.update_my_pastoral_care_assignment_status(v_assignment, 'closed');
 
