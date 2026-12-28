@@ -2443,6 +2443,19 @@ const church = churchDetails?.[0] || null;
             btn.disabled = true;
             btn.innerText = "Publishing...";
 
+            try {
+                await window.BMCommunityModeration.review('programme', {
+                    title: payload.title,
+                    description: payload.description,
+                    schedule_text: payload.schedule_text
+                });
+            } catch (reviewError) {
+                btn.disabled = false;
+                btn.innerText = "Publish";
+                alert(reviewError.message || 'This programme could not pass Community Standards review.');
+                return;
+            }
+
             const { error } = await window.sbClient.from('programmes').insert(payload);
 
             btn.disabled = false;
@@ -3310,6 +3323,10 @@ try {
                 };
                 insertPayload.church_id = uploadChurchId;
 
+                await window.BMCommunityModeration.review('sermon', {
+                    title: insertPayload.title,
+                    description: null
+                });
                 const { error: dbError } = await window.sbClient.from('sermons').insert([insertPayload]);
 
                 if (dbError) throw dbError;
@@ -3355,6 +3372,9 @@ try {
                 }
 
                 const file = fileInput.files[0];
+                await window.BMCommunityModeration.review('gallery_caption', {
+                    caption: captionInput.value.trim()
+                });
                 const fileExt = file.name.split('.').pop();
                 const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
                 const filePath = `${fileName}`;
@@ -4030,6 +4050,10 @@ if (!isSuperAdmin && !adminChurchId) {
             }
 
             try {
+                await window.BMCommunityModeration.review('volunteer_roster', {
+                    title,
+                    description
+                });
                 const { data, error } = await window.sbClient
                     .from('volunteer_roster')
                     .insert([payload]);
