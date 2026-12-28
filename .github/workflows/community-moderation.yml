@@ -1,23 +1,9 @@
 name: Community Standards moderation guard
 on:
   pull_request:
-    paths:
-      - 'api/moderate-community-content.js'
-      - 'lib/community-moderation-policy.js'
-      - 'js/community-moderation.js'
-      - 'supabase/migrations/*community*moderation*.sql'
-      - 'tests/community-moderation.test.js'
-      - '.github/workflows/community-moderation.yml'
   push:
     branches:
       - feature/platform-wide-community-moderation-20261228
-    paths:
-      - 'api/moderate-community-content.js'
-      - 'lib/community-moderation-policy.js'
-      - 'js/community-moderation.js'
-      - 'supabase/migrations/*community*moderation*.sql'
-      - 'tests/community-moderation.test.js'
-      - '.github/workflows/community-moderation.yml'
 jobs:
   community-moderation:
     runs-on: ubuntu-latest
