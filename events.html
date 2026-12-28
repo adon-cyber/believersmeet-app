@@ -1901,7 +1901,7 @@ function formatKampalaEventDate(value) {
 }
 
 function formatEventClockTime(value) {
-    const match = String(value || '').match(/^(\\d{2}):(\\d{2})/);
+    const match = String(value || '').match(/^(\d{2}):(\d{2})/);
     if (!match) return '';
     const hour = Number(match[1]);
     const minute = Number(match[2]);
@@ -1927,7 +1927,7 @@ function formatEventDateTime(eventRecord) {
 
 function toKampalaEventDateTimestamp(value) {
     const dateValue = String(value || '').trim();
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) return '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return '';
     const date = new Date(dateValue + 'T00:00:00+03:00');
     return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
@@ -3304,8 +3304,8 @@ async function handleCreateEvent(e) {
         if (!title || !eventDateInput || !startTime || !endTime || !location || !description) {
             throw new Error('Complete the event title, date, start time, end time, location and description before publishing.');
         }
-        if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)
-            || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(endTime)
+        if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime)
+            || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime)
             || endTime <= startTime) {
             throw new Error('Choose valid same-day start and end times. The end time must be later than the start time.');
         }
