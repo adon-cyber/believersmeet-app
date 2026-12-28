@@ -81,7 +81,7 @@ test('Disposable PostgreSQL acceptance covers trials, paid/grace, exemption and 
 
 test('Existing Accounting action fixtures seed valid trial subscriptions', () => {
     for (const fixture of actionFixtures) {
-        assert.match(fixture, /INSERT INTO public\\.church_subscriptions/);
+        assert.ok(fixture.includes('INSERT INTO public.church_subscriptions'));
         assert.match(fixture, /status,trial_starts_at,trial_ends_at,currency/);
         assert.match(fixture, /INTERVAL '30 days'/);
     }
