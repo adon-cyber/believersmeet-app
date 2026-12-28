@@ -27,8 +27,7 @@ CREATE TABLE public.fellowship_stories (
             (story_type = 'image'
                 AND text_content IS NULL
                 AND media_path IS NOT NULL
-                AND caption IS NOT NULL
-                AND pg_catalog.char_length(caption) <= 240)
+                AND (caption IS NULL OR pg_catalog.char_length(caption) <= 240))
         )
 );
 
@@ -137,7 +136,7 @@ AS $function$
         SELECT 1
         FROM public.fellowship_stories AS story
         WHERE story.media_path = p_object_name
-          AND story.expires_at > pg_catalog.clock_timestamp()
+          AND story.expires_at > pg_catalog.statement_timestamp()
           AND private.can_access_fellowship_story_owner(story.user_id)
     );
 $function$;
@@ -404,7 +403,7 @@ BEGIN
       INTO v_owner_id
       FROM public.fellowship_stories AS story
      WHERE story.id = p_story_id
-       AND story.expires_at > pg_catalog.clock_timestamp();
+       AND story.expires_at > pg_catalog.statement_timestamp();
 
     IF NOT FOUND OR NOT private.can_access_fellowship_story_owner(v_owner_id) THEN
         RAISE EXCEPTION 'This story is no longer available.' USING ERRCODE = '42501';
@@ -481,7 +480,7 @@ AS $function$
     SELECT story.id, story.media_path
     FROM public.fellowship_stories AS story
     WHERE story.user_id = (SELECT auth.uid())
-      AND story.expires_at <= pg_catalog.clock_timestamp()
+      AND story.expires_at <= pg_catalog.statement_timestamp()
     ORDER BY story.expires_at, story.id;
 $function$;
 
