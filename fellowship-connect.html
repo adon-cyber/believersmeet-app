@@ -51,17 +51,13 @@
                 <label for="fellowship-search" class="mb-1.5 block text-sm font-semibold text-slate-700">Search members or churches</label>
                 <input id="fellowship-search" type="search" oninput="applyFellowshipFilters()" class="bm-form-control" placeholder="Search by name or church..." autocomplete="off">
             </div>
-            <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-                <div>
-                    <label for="discovery-filter-cell" class="mb-1.5 block text-sm font-semibold text-slate-700">Home cell</label>
-                    <select id="discovery-filter-cell" onchange="applyFellowshipFilters()" class="bm-form-control"><option value="All">All home cells</option></select>
-                </div>
-                <div>
-                    <label for="discovery-filter-role" class="mb-1.5 block text-sm font-semibold text-slate-700">Member type</label>
-                    <select id="discovery-filter-role" onchange="applyFellowshipFilters()" class="bm-form-control">
-                        <option value="All">All members</option><option value="Leadership">Leadership</option><option value="Member">Members</option>
-                    </select>
-                </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <label for="discovery-filter-verification" class="mb-1.5 block text-sm font-semibold text-slate-700">Verification status</label>
+                <select id="discovery-filter-verification" onchange="applyFellowshipFilters()" class="bm-form-control max-w-sm">
+                    <option value="All">All members</option>
+                    <option value="Verified">Verified members</option>
+                    <option value="Unverified">Not yet verified</option>
+                </select>
             </div>
             <div id="fellowship-connect-feedback" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
             <div id="discovery-card-container" class="flex min-h-[300px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 sm:p-6"><p class="text-sm text-slate-500">Loading fellowship profiles...</p></div>
