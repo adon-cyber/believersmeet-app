@@ -3285,6 +3285,10 @@ try {
 
                 const mediaType = mediaTypeInput.value;
                 const category = categoryInput.value;
+                await window.BMCommunityModeration.review('sermon', {
+                    title: titleInput.value.trim(),
+                    description: null
+                });
                 let mediaUrl = '';
 
                 if (mediaType === 'youtube') {
@@ -3323,10 +3327,6 @@ try {
                 };
                 insertPayload.church_id = uploadChurchId;
 
-                await window.BMCommunityModeration.review('sermon', {
-                    title: insertPayload.title,
-                    description: null
-                });
                 const { error: dbError } = await window.sbClient.from('sermons').insert([insertPayload]);
 
                 if (dbError) throw dbError;
