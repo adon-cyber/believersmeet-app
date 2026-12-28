@@ -486,6 +486,23 @@
             }
         }
 
+        /* Member-facing Events use a responsive listing, not a poster grid. */
+        .bm-events-page #events-container, .bm-events-page #events-archive-container {
+            display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:.85rem !important;
+        }
+        .bm-events-page #events-container .event-card, .bm-events-page #events-archive-container .event-card {
+            display:grid !important; grid-template-columns:148px minmax(0,1fr); align-items:stretch; min-width:0;
+        }
+        .bm-events-page #events-container .event-card > img, .bm-events-page #events-archive-container .event-card > img {
+            width:148px !important; height:100% !important; min-height:160px; max-height:none; aspect-ratio:auto; object-fit:cover;
+        }
+        .bm-events-page #events-container .event-card > div, .bm-events-page #events-archive-container .event-card > div { min-width:0; }
+        @media(max-width:640px) {
+            .bm-events-page #events-container .event-card, .bm-events-page #events-archive-container .event-card { grid-template-columns:92px minmax(0,1fr); }
+            .bm-events-page #events-container .event-card > img, .bm-events-page #events-archive-container .event-card > img { width:92px !important; min-height:100%; }
+            .bm-events-page #events-container .event-card > div, .bm-events-page #events-archive-container .event-card > div { padding:.85rem !important; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .bm-events-page .event-card,
             .bm-events-page .bm-events-hero-button,
@@ -496,7 +513,7 @@
 
         /* Only the selected admission pass is moved to the print root and sent to the printer. */
         @media print {
-            @page { size: A4 portrait; margin: 12mm; }
+            @page { size: A5 portrait; margin: 5mm; }
 
             html, body {
                 min-height: 0 !important;
@@ -504,6 +521,8 @@
                 background: #ffffff !important;
             }
 
+            body.bm-print-coupon { display:block !important; width:100% !important; height:auto !important; min-height:0 !important; overflow:visible !important; }
+            body.bm-print-coupon > *:not(.bm-print-target) { display:none !important; }
             body.bm-print-coupon * { visibility: hidden !important; }
 
             /* Uncap the scrollable My Tickets modal and its inner card while printing. */
@@ -566,8 +585,8 @@
                 position: relative !important;
                 inset: auto !important;
                 width: 100% !important;
-                max-width: 185mm !important;
-                margin: 18mm auto !important;
+                max-width: 138mm !important;
+                margin: 0 auto !important;
                 padding: 0 !important;
                 overflow: visible !important;
                 color: #172033 !important;
@@ -600,6 +619,13 @@
             }
 
             body.bm-print-coupon .bm-ticket-coupon * { text-shadow: none !important; }
+            body.bm-print-coupon .bm-ticket-header { padding:5mm 6mm !important; }
+            body.bm-print-coupon .bm-ticket-title-band { padding:4mm 6mm !important; }
+            body.bm-print-coupon .bm-ticket-main { gap:3mm !important; padding:4mm 6mm !important; }
+            body.bm-print-coupon .bm-ticket-attendee { padding-bottom:3mm !important; }
+            body.bm-print-coupon .bm-ticket-qr-panel { margin:2mm auto !important; padding:2mm !important; }
+            body.bm-print-coupon .bm-ticket-qr canvas { width:30mm !important; height:30mm !important; }
+            body.bm-print-coupon .bm-ticket-footer { padding:3mm 6mm !important; }
         }
 
         /* Event coupon pass: a proper branded ticket on screen and on paper. */
@@ -697,6 +723,7 @@
             display: block; width: 160px !important; height: 160px !important;
             max-width: 100%; image-rendering: pixelated;
         }
+        .bm-events-page .bm-ticket-expiry-note { margin:.45rem 0 .65rem; padding:.55rem .7rem; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; border-radius:.65rem; font-size:.68rem; font-weight:800; text-align:center; }
         .bm-events-page .bm-ticket-qr-panel > span {
             color: #1e3a8a; font-size: .58rem; font-weight: 950; letter-spacing: .1em; text-align: center;
         }
@@ -1879,19 +1906,25 @@ function getKampalaEventExpiry(value) {
     if (!parts) return null;
     const nextDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1));
     const utcAnchor = Date.UTC(nextDay.getUTCFullYear(), nextDay.getUTCMonth(), nextDay.getUTCDate(), 0, 0, 0);
-    const localClock = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Africa/Kampala',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23'
+    const localClock = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Kampala', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
     }).formatToParts(new Date(utcAnchor)).map(part => [part.type, Number(part.value)]));
     return new Date(utcAnchor - ((localClock.hour * 60 + localClock.minute) * 60000));
+}
+
+function formatKampalaCouponExpiry(value) {
+    const expiry = getKampalaEventExpiry(value);
+    if (!expiry) return '00:00 EAT after the event date';
+    const date = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Kampala', day: 'numeric', month: 'short', year: 'numeric'
+    }).format(expiry);
+    return '00:00 EAT · ' + date;
 }
 
 function formatKampalaEventDate(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return 'Date to be announced';
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Africa/Kampala',
         weekday: 'short',
         year: 'numeric',
@@ -1906,11 +1939,9 @@ function formatEventClockTime(value) {
     const hour = Number(match[1]);
     const minute = Number(match[2]);
     if (hour > 23 || minute > 59) return '';
-    return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(undefined, {
-        timeZone: 'UTC',
-        hour: 'numeric',
-        minute: '2-digit'
-    });
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
 }
 
 function formatEventTimeRange(eventRecord) {
@@ -4309,6 +4340,7 @@ async function renderCouponCards(regList) {
                             <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
                             <span class="bm-ticket-code-flag">${activeFreeCoupon ? 'ISSUED' : couponExpired ? 'EXPIRED' : couponRedeemed ? 'REDEEMED' : 'NOT ISSUED'}</span>
                         </div>
+                        ${hasFreeCoupon ? `<div class="bm-ticket-expiry-note">Coupon expiry is fixed to East Africa Time: <strong>${escapeHtml(formatKampalaCouponExpiry(evt.event_date))}</strong>.</div>` : ''}
                         ${activeFreeCoupon ? `<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="${escapeHtml(couponCode)}">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>` : ''}
                         <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon code not issued')}</strong>
                         <p>${activeFreeCoupon
