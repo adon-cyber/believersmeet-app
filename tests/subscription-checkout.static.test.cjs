@@ -219,3 +219,17 @@ test('subscription IPN and user verification route both delegate reversals to th
     assert.match(sql, /provider_status = 'REVERSED'/);
     assert.match(sql, /subscription_payment_review/);
 });
+
+test('subscription settlement preserves saved failed/review state when Pesapal later reports pending', () => {
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+    const end = sql.indexOf('$function$;', start);
+    const fn = sql.slice(start, end);
+    const pending = fn.indexOf("IF v_status = 'PENDING' THEN");
+    const reviewGuard = fn.indexOf("IF v_attempt.state = 'review' THEN", pending);
+    const failedGuard = fn.indexOf("IF v_attempt.state = 'failed' OR v_payment.status = 'failed' THEN", pending);
+    const genericPending = fn.indexOf("payment_status', 'pending'", pending);
+    assert.ok(pending >= 0 && reviewGuard > pending && failedGuard > reviewGuard && genericPending > failedGuard);
+    assert.match(fn.slice(reviewGuard, failedGuard), /payment_status', 'review'/);
+    assert.match(fn.slice(failedGuard, genericPending), /payment_status', 'failed'/);
+});
