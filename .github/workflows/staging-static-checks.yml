@@ -6,11 +6,13 @@ on:
       - staging
       - 'preview/**'
       - 'staging-preview/**'
+      - 'security/accounting-subscription-entitlement-20261228'
   pull_request:
     branches:
       - staging
       - 'preview/**'
       - 'staging-preview/**'
+      - 'work/accounting-expense-requests-p2-2-integration-20261227'
 
 permissions:
   contents: read
@@ -164,6 +166,9 @@ jobs:
       - name: Run static Reconciliation V2 source contract
         run: node --test tests/accounting-reconciliation-v2-contract.static.test.cjs
 
+      - name: Run Accounting subscription entitlement action gate static contract
+        run: node --test tests/accounting-subscription-entitlement.static.test.cjs
+
       - name: Run Trial Balance behavior integration test
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -193,6 +198,12 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           PGPASSWORD: postgres
         run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_expense_requests_behavior.sql
+
+      - name: Run Accounting subscription entitlement PostgreSQL 17 runtime contract
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          PGPASSWORD: postgres
+        run: psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/accounting_subscription_entitlement_behavior.sql
 
       - name: Stop local Supabase stack
         if: always()
