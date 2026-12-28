@@ -420,7 +420,7 @@
         }
         if (document.querySelector('script[data-bm-ai-global]')) return;
         const script = document.createElement('script');
-        script.src = 'js/believersmeet-ai-global.js?v=20261228-floating-avatar-v4';
+        script.src = 'js/believersmeet-ai-global.js?v=20261228-floating-avatar-v5';
         script.async = true;
         script.dataset.bmAiGlobal = 'true';
         script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });
