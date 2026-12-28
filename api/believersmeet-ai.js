@@ -102,6 +102,19 @@ export default async function handler(req, res) {
             return respond(res, 403, { error: 'An active BelieversMeet account is required to use the AI assistant.' });
         }
 
+        const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
+        if (!apiKey) {
+            // Keep reviewed, permission-filtered search available when the AI
+            // provider is not configured. A search-only response must not spend
+            // the member's daily AI-generation allowance.
+            searchBundle = await searchBelieversMeetForUser(userClient, question);
+            return respond(res, 503, {
+                error: 'AI-generated answers are not configured on this Preview yet. Accessible search results and reviewed Help guidance remain available.',
+                aiConfigured: false,
+                results: searchBundle.results
+            });
+        }
+
         const { data: quota, error: quotaError } = await userClient.rpc('consume_believersmeet_ai_quota');
         if (quotaError) {
             return respond(res, 403, { error: 'BelieversMeet AI access could not be verified. Please try again later.' });
@@ -115,17 +128,6 @@ export default async function handler(req, res) {
         }
 
         searchBundle = await searchBelieversMeetForUser(userClient, question);
-
-        const apiKey = process.env.OPENAI_API_KEY;
-        if (!apiKey) {
-            return respond(res, 503, {
-                error: 'AI-generated answers are not configured on this Preview yet. Accessible search results and reviewed Help guidance remain available.',
-                aiConfigured: false,
-                results: searchBundle.results,
-                remaining: quota.remaining,
-                dailyLimit: quota.daily_limit || 25
-            });
-        }
 
         const model = String(process.env.BELIEVERSMEET_AI_MODEL || 'gpt-6.2-sol').trim();
         const pageInstruction = '\n\nThe user is currently viewing ' + pageContext.path
