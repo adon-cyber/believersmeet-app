@@ -1,0 +1,42 @@
+name: Pesapal IPN failed-payment state guard
+
+on:
+  push:
+    branches:
+      - work/pesapal-ipn-failed-pending-guard-20261228
+  pull_request:
+    branches:
+      - 'work/event-coupon-event-date-expiry-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pesapal-ipn-failed-pending-guard-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pesapal-ipn-failed-pending:
+    name: pesapal-ipn-payment-state-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check Pesapal payment handler syntax
+        run: |
+          node --check api/pesapal-ipn.js
+          node --check api/pesapal-verify.js
+          node --check api/pesapal-event-ticket-verify.js
+
+      - name: Check failed-payment terminal-state regression
+        run: node --test tests/pesapal-invalid-status-review.static.test.cjs tests/event-payment-verification-ux.static.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
