@@ -88,3 +88,36 @@ test('all applied and repair settlement definitions require amount and currency 
   }
   assert.match(runtime, /provider reversal without amount and currency must be rejected/);
 });
+
+test('stale PENDING subscription responses preserve failed and manual-review checkout states', () => {
+  const alignment = read('supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql');
+  const reversalRepair = read('supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql');
+  const pendingRepair = read('supabase/migrations/20261228170000_fix_subscription_stale_pending_response_contract.sql');
+
+  for (const source of [migration, alignment, reversalRepair, pendingRepair]) {
+    const start = source.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+    const end = source.indexOf('$function$;', start);
+    const fn = source.slice(start, end);
+    const pending = fn.indexOf("IF v_status = 'PENDING' THEN");
+    const reviewGuard = fn.indexOf("IF v_attempt.state = 'review' THEN", pending);
+    const failedGuard = fn.indexOf("IF v_attempt.state = 'failed' OR v_payment.status = 'failed' THEN", pending);
+    const genericPending = fn.indexOf("payment_status', 'pending'", pending);
+    assert.ok(start >= 0 && end > start);
+    assert.ok(pending >= 0 && reviewGuard > pending && failedGuard > reviewGuard && genericPending > failedGuard);
+    assert.ok(fn.slice(reviewGuard, failedGuard).includes("payment_status', 'review'"));
+    assert.ok(fn.slice(failedGuard, genericPending).includes("payment_status', 'failed'"));
+  }
+
+  assert.match(runtime, /A stale PENDING response must report the previously saved failed state/);
+  assert.match(runtime, /A stale PENDING response must preserve the saved review state/);
+});
+
+test('subscription checkout return UI distinguishes failed, pending and manual-review API results', () => {
+  const page = read('payment-checkout.html');
+  assert.match(page, /data\.status === 'pending' \|\| data\.payment_status === 'pending'/);
+  assert.match(page, /data\.status === 'failed' \|\| data\.payment_status === 'failed'/);
+  assert.match(page, /data\.status === 'review' \|\| data\.payment_status === 'review'/);
+  assert.match(page, /Payment was not completed/);
+  assert.match(page, /Payment needs review/);
+  assert.match(page, /Do not pay again/);
+});
