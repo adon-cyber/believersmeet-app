@@ -217,6 +217,26 @@ BEGIN
     )
     RETURNING id INTO v_report_id;
 
+    -- Notify only the allowlisted platform administrators. The notification
+    -- intentionally contains no reporter or reported-member identity; report
+    -- details remain inside the Super Admin-only moderation RPC.
+    INSERT INTO public.notifications (
+        user_id, title, message, is_read, type, actor_id, link
+    )
+    SELECT
+        platform_admin.user_id,
+        'New member safety report',
+        'A member safety report is waiting for review in the moderation workspace.',
+        false,
+        'member_safety_report',
+        v_actor_id,
+        '/super-admin.html#terms-violation-reports-section'
+    FROM private.platform_admins AS platform_admin
+    INNER JOIN public.profiles AS admin_profile
+        ON admin_profile.id = platform_admin.user_id
+       AND admin_profile.status = 'active'
+       AND COALESCE(admin_profile.is_blocked, false) = false;
+
     RETURN v_report_id;
 EXCEPTION
     WHEN SQLSTATE '42501' OR SQLSTATE '22023' OR SQLSTATE 'P0002' OR SQLSTATE 'P4290' THEN
