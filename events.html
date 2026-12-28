@@ -4326,57 +4326,67 @@ async function enrichCouponChurchBranding(registrations) {
         String(record?.events?.id || record?.event_id || '').trim()
     ).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
 
-    const eventChurchIds = new Map();
-    const missingEventIds = eventIds.filter(eventId =>
-        !records.some(record =>
-            String(record?.events?.id || record?.event_id || '').trim() === eventId
-            && record?.events?.church_id
-        )
-    );
+    const eventsById = new Map();
+    if (eventIds.length) {
+        try {
+            const { data, error } = await window.sbClient
+                .from('events')
+                .select('id, title, event_date, location, coupon_color, church_id, pricing_type')
+                .in('id', eventIds);
+            if (error) throw error;
+            (data || []).forEach(eventRow => eventsById.set(eventRow.id, eventRow));
+        } catch (error) {
+            console.warn('[events] complete coupon event details lookup was unavailable:', error?.message || error);
+        }
 
-    if (missingEventIds.length) {
-        const { data: eventRows, error: eventError } = await window.sbClient
-            .from('events')
-            .select('id, church_id')
-            .in('id', missingEventIds);
-        if (eventError) {
-            console.warn('[events] event church identity lookup was unavailable:', eventError);
-        } else {
-            (eventRows || []).forEach(eventRow => {
-                if (eventRow?.id && eventRow?.church_id) eventChurchIds.set(eventRow.id, eventRow.church_id);
+        try {
+            const { data, error } = await window.sbClient
+                .from('events')
+                .select('id, event_end_time')
+                .in('id', eventIds);
+            if (error) throw error;
+            (data || []).forEach(row => {
+                const current = eventsById.get(row.id) || { id: row.id };
+                current.event_end_time = row.event_end_time || null;
+                eventsById.set(row.id, current);
             });
+        } catch (error) {
+            console.info('[events] optional coupon end-time lookup is unavailable until the schedule migration is installed:', error?.message || error);
         }
     }
 
     const churchIds = [...new Set(records.map(record => {
         const event = record?.events || {};
-        return String(event.church_id || eventChurchIds.get(event.id || record.event_id) || '').trim();
+        const eventId = String(event.id || record.event_id || '').trim();
+        return String(event.church_id || eventsById.get(eventId)?.church_id || '').trim();
     }).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
 
     const churchesById = new Map();
     if (churchIds.length) {
-        const { data: churches, error: churchError } = await window.sbClient
-            .from('church_directory')
-            .select('id, name, logo_url')
-            .in('id', churchIds);
-        if (churchError) {
-            console.warn('[events] church logo lookup was unavailable:', churchError);
-        } else {
-            (churches || []).forEach(church => churchesById.set(church.id, church));
+        try {
+            const { data, error } = await window.sbClient
+                .from('church_directory')
+                .select('id, name, logo_url')
+                .in('id', churchIds);
+            if (error) throw error;
+            (data || []).forEach(church => churchesById.set(church.id, church));
+        } catch (error) {
+            console.warn('[events] coupon church branding lookup was unavailable:', error?.message || error);
         }
     }
 
     return records.map(record => {
-        const event = record?.events || {};
-        const churchId = event.church_id || eventChurchIds.get(event.id || record.event_id) || '';
+        const embeddedEvent = record?.events || {};
+        const eventId = String(embeddedEvent.id || record.event_id || '').trim();
+        const canonicalEvent = eventsById.get(eventId) || {};
+        const event = { ...canonicalEvent, ...embeddedEvent };
+        ['title', 'event_date', 'event_end_time', 'location', 'coupon_color', 'church_id', 'pricing_type'].forEach(field => {
+            if (event[field] == null || event[field] === '') event[field] = canonicalEvent[field] ?? null;
+        });
+        const churchId = event.church_id || '';
         const church = churchesById.get(churchId) || {};
         const churchName = String(event.church_name || event.churches?.name || church.name || '').trim();
-        const churchLogoUrl = safeCouponLogoUrl(
-            event.church_logo_url ||
-            event.churches?.logo_url ||
-            church.logo_url
-        );
-
+        const churchLogoUrl = safeCouponLogoUrl(event.church_logo_url || event.churches?.logo_url || church.logo_url);
         return {
             ...record,
             events: {
