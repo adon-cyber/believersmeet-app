@@ -4404,10 +4404,7 @@ async function renderCouponCards(regList) {
     if (!container) return;
 
     const brandedRecords = await enrichCouponChurchBranding(regList);
-    const records = await Promise.all(brandedRecords.map(async reg => ({
-        ...reg,
-        resolvedPhotoUrl: await resolveAttendeePhotoUrl(reg.photo_url)
-    })));
+    const records = brandedRecords;
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
