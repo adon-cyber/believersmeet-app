@@ -245,6 +245,7 @@
     let currentFellowshipStoryIndex = 0;
     let currentFellowshipStoryObjectUrl = null;
     let fellowshipStoryExpiryTimer = null;
+    let fellowshipStoryRefreshTimer = null;
     let fellowshipStoryRenderToken = 0;
 
     function setFellowshipStoryFeedback(message, success = false) {
@@ -306,9 +307,22 @@
                 group.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
             }
             renderFellowshipStories();
+            if (fellowshipStoryRefreshTimer) clearTimeout(fellowshipStoryRefreshTimer);
+            const nextExpiry = stories.reduce((next, story) => {
+                const expiry = Date.parse(story.expires_at);
+                return Number.isFinite(expiry) && expiry > Date.now() ? Math.min(next, expiry) : next;
+            }, Number.POSITIVE_INFINITY);
+            if (Number.isFinite(nextExpiry)) {
+                fellowshipStoryRefreshTimer = setTimeout(
+                    () => loadFellowshipStories(),
+                    Math.max(50, nextExpiry - Date.now() + 50)
+                );
+            }
         } catch (error) {
             console.error('Fellowship stories could not be loaded:', error);
             strip.innerHTML = '<p class="py-8 text-sm text-slate-500">Stories are temporarily unavailable. Please refresh and try again.</p>';
+            if (fellowshipStoryRefreshTimer) clearTimeout(fellowshipStoryRefreshTimer);
+            fellowshipStoryRefreshTimer = setTimeout(() => loadFellowshipStories(), 60000);
         }
     }
 
