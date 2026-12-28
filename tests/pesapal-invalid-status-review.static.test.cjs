@@ -140,10 +140,13 @@ test('all Pesapal status-check routes preserve FAILED against stale PENDING prov
     sharedIpn.indexOf('let nextStatus = verifiedStatus'),
     sharedIpn.indexOf(".eq('status', transaction.status)")
   );
+  const ticketUpdate = ticketVerify.indexOf(".update({ status: nextStatus");
   const ticketDecision = ticketVerify.slice(
     ticketVerify.indexOf('let nextStatus = providerStatus'),
-    ticketVerify.indexOf(".eq('status', transaction.status)")
+    ticketUpdate
   );
+
+  assert.ok(ticketUpdate > ticketVerify.indexOf('let nextStatus = providerStatus'));
 
   for (const [label, decision] of [
     ['donation verification', donationDecision],
