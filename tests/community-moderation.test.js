@@ -31,6 +31,12 @@ test('API only accepts configured scopes and exact text fields', () => {
     assert.equal(parseSubmittedFields('direct_message', { content: 123 }), null);
 });
 
+test('authenticated prayer and testimony scopes are configured for profanity-only review', () => {
+    assert.equal(parseSubmittedFields('prayer_request', { content: 'Please pray for me', title: null }).manifest.table, 'prayer_requests');
+    assert.equal(parseSubmittedFields('prayer_response', { response_text: 'We are praying' }).manifest.table, 'prayer_responses');
+    assert.equal(parseSubmittedFields('prayer_response', { response_text: 'We are praying', status: 'approved' }), null);
+});
+
 test('moderation helper rejects too-long content', () => {
     assert.equal(parseSubmittedFields('feed_post', { content: 'x'.repeat(12001) }), null);
 });
