@@ -86,4 +86,74 @@ REVOKE ALL ON FUNCTION public.can_view_event(uuid)
 GRANT EXECUTE ON FUNCTION public.can_view_event(uuid)
     TO anon, authenticated;
 
+
+-- The public church page labels these cards "Open to All". Invitation history
+-- keeps a church-owned event out of that public list even after an invitee
+-- accepts or declines; invitation state must not silently broaden visibility.
+CREATE OR REPLACE FUNCTION public.get_public_church_events(
+    p_church_id uuid,
+    p_limit integer DEFAULT 6
+)
+RETURNS TABLE(
+    id uuid,
+    title text,
+    description text,
+    event_date timestamp with time zone,
+    location text,
+    bible_link text,
+    category text,
+    image_url text,
+    church_id uuid,
+    host_church_id uuid,
+    coupon_color text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        e.id,
+        e.title,
+        e.description,
+        e.event_date,
+        e.location,
+        e.bible_link,
+        e.category,
+        e.image_url,
+        e.church_id,
+        e.host_church_id,
+        e.coupon_color
+    FROM public.events AS e
+    WHERE p_church_id IS NOT NULL
+      AND EXISTS (
+          SELECT 1
+            FROM public.church_directory AS cd
+           WHERE cd.id = p_church_id
+      )
+      AND (
+          e.church_id = p_church_id
+          OR e.host_church_id = p_church_id
+      )
+      AND (
+          e.event_date AT TIME ZONE 'UTC'
+      )::date >= (
+          pg_catalog.statement_timestamp() AT TIME ZONE 'UTC'
+      )::date
+      AND COALESCE(pg_catalog.cardinality(e.invited_church_ids), 0) = 0
+      AND NOT EXISTS (
+          SELECT 1
+            FROM public.event_invitations AS individual_invitation
+           WHERE individual_invitation.event_id = e.id
+      )
+    ORDER BY e.event_date ASC, e.id ASC
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 6), 12));
+$function$;
+
+ALTER FUNCTION public.get_public_church_events(uuid, integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_public_church_events(uuid, integer)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_public_church_events(uuid, integer)
+    TO anon, authenticated;
+
 COMMIT;
