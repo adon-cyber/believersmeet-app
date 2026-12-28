@@ -68,7 +68,7 @@ test('member feed loads recipient-scoped official broadcasts and hides them outs
   assert.match(feed, /expiresAt > now/);
   assert.match(feed, /Official/);
   assert.match(html, /Official Announcements & Church Bulletins/);
-  assert.match(html, /js\/feed\.js\?v=20261210-announcement-expiry-v1/);
+  assert.match(html, /js\/feed\.js\?v=20261228-feed-datetime-v1/);
 });
 
 test('Super Admin broadcast script parses without syntax errors', () => {
