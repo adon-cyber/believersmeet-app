@@ -69,6 +69,16 @@ test('coupon rendering resolves canonical event title, date, venue and church br
   assert.doesNotMatch(events.slice(events.indexOf('function buildVerifiedAdmissionPassMarkup'), events.indexOf('function printEventCoupon')), /Date to be announced|Venue to be confirmed/);
 });
 
+test('public event schedules continue to use the visibility RPC without direct events-table reads', () => {
+  const start = events.indexOf('async function loadEvents()');
+  const end = events.indexOf('async function loadAdminEventsDropdown()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = events.slice(start, end);
+  assert.match(loader, /rpc\('get_visible_events'/);
+  assert.doesNotMatch(loader, /\.from\('events'\)/);
+  assert.match(events, /formatEventEndTimeKampala\(evt\.event_end_time\)/);
+});
+
 test('paid ticket event display details are fetched only through the buyer-scoped RPC', () => {
   const start = events.indexOf('async function loadUserPaidTickets()');
   const end = events.indexOf('async function searchCoupon()', start);
