@@ -1252,6 +1252,13 @@ BEGIN
         RAISE EXCEPTION 'Supplier bill was not found.'
             USING ERRCODE='P0002';
     END IF;
+
+    -- Serialize the FX revalidation with the same church-level lock used by
+    -- exchange-rate approval. Without this lock, a new approved rate could
+    -- commit after the snapshot check but before this bill approval commits.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(v_church_id::text,0)
+    );
     PERFORM public.assert_church_accounting_permission(v_church_id,'accounting.bills.approve');
 
     SELECT b.* INTO v_bill
