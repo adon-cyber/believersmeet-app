@@ -149,18 +149,34 @@ const isAuthEntryPage =
             console.warn('Platform administrator check failed (failing closed):', err);
         }
 
-        const isAdmin = Boolean(profile) && (
+        const profileIsActive = Boolean(profile)
+            && profile.status === 'active'
+            && profile.is_blocked !== true;
+
+        // A signed-in session is not an authorization grant. Enforce the
+        // canonical account status before routing any non-platform account.
+        // The Super Admin RPC itself checks the allowlist and active/block state.
+        if (!profileIsActive && !isPlatformAdmin) {
+            console.warn('Inactive, blocked or unprovisioned profile cannot enter a BelieversMeet workspace.');
+            try {
+                await window.sbClient.auth.signOut();
+            } catch (signOutError) {
+                console.error('Could not clear the inactive account session:', signOutError);
+            }
+            window.location.replace('login.html?access=inactive');
+            return;
+        }
+
+        const isAdmin = profileIsActive && (
             ['admin', 'church_admin'].includes(profileRole) ||
             isPlatformAdmin
         );
         // Finance is a separate, permission-gated workspace, not a Church Admin role.
-        const isFinanceAccount = Boolean(profile) &&
+        const isFinanceAccount = profileIsActive &&
             profileRole === 'finance' &&
             !isPlatformAdmin;
-        const isLeadershipAccount = Boolean(profile) &&
+        const isLeadershipAccount = profileIsActive &&
             ['pastor', 'deacon'].includes(profileRole) &&
-            profile.status === 'active' &&
-            profile.is_blocked !== true &&
             !isPlatformAdmin;
 
         if (isAuthEntryPage) {

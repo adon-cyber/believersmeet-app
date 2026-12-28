@@ -139,6 +139,15 @@
             return window.sbClient || window.supabaseClient || window.supabase;
         }
     
+        const initialAccessReason = new URLSearchParams(window.location.search).get('access');
+        if (initialAccessReason === 'inactive') {
+            const notice = document.getElementById('error-message');
+            if (notice) {
+                notice.textContent = 'Your account is inactive or blocked. Please contact your Church Admin or BelieversMeet Support.';
+                notice.classList.remove('hidden');
+            }
+        }
+
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
     
@@ -195,15 +204,25 @@ const { data: profile, error: profileError } = await sb
     .maybeSingle();
 
 if (profileError) {
+    // Credentials were accepted, but without a verified profile the session
+    // must not remain active while the account's access state is unknown.
+    await sb.auth.signOut();
     throw new Error(
         'Your account was authenticated, but its profile could not be loaded. Please try again.'
     );
 }
 
 if (!profile) {
+    // An Auth user without a provisioned application profile has no workspace access.
+    await sb.auth.signOut();
     throw new Error(
         'Your account profile could not be found. Please contact support.'
     );
+}
+
+if (profile.status !== 'active' || profile.is_blocked === true) {
+    await sb.auth.signOut();
+    throw new Error('Your account is inactive or blocked. Please contact your Church Admin or BelieversMeet Support.');
 }
 
 const role = String(profile.role || '').toLowerCase();

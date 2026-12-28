@@ -1,0 +1,37 @@
+name: Authentication profile-status routing
+
+on:
+  push:
+    branches:
+      - preview/auth-status-routing-guard-20261228
+  pull_request:
+    branches:
+      - 'work/event-coupon-event-date-expiry-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-profile-status-routing-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auth-profile-status:
+    name: auth-profile-status-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+
+      - name: Check authentication guard JavaScript syntax
+        run: node --check js/auth-guard.js
+
+      - name: Check targeted profile-status routing contracts
+        run: node --test tests/auth-profile-status-routing.static.test.cjs tests/auth-profile-status-routing.runtime.test.cjs tests/auth-password-login.runtime.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
