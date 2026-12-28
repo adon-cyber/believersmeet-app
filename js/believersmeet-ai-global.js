@@ -18,7 +18,7 @@
         if (document.querySelector('link[data-bm-ai-global-styles]')) return;
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'css/believersmeet-ai-global.css?v=20261228-floating-avatar-v5';
+        link.href = 'css/believersmeet-ai-global.css?v=20261228-integrated-v6';
         link.dataset.bmAiGlobalStyles = 'true';
         document.head.appendChild(link);
     }
@@ -33,7 +33,7 @@
         return new Promise(resolve => {
             const script = document.createElement('script');
             script.id = KNOWLEDGE_SCRIPT_ID;
-            script.src = 'js/believersmeet-ai-knowledge.js?v=20261228-guide-retrieval-v3';
+            script.src = 'js/believersmeet-ai-knowledge.js?v=20261228-integrated-v6';
             script.async = true;
             script.addEventListener('load', resolve, { once: true });
             script.addEventListener('error', resolve, { once: true });
