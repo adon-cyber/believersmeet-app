@@ -18,7 +18,7 @@
         if (document.querySelector('link[data-bm-ai-global-styles]')) return;
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'css/believersmeet-ai-global.css?v=20261223-global-ai-v2';
+        link.href = 'css/believersmeet-ai-global.css?v=20261228-guide-retrieval-v3';
         link.dataset.bmAiGlobalStyles = 'true';
         document.head.appendChild(link);
     }
@@ -33,7 +33,7 @@
         return new Promise(resolve => {
             const script = document.createElement('script');
             script.id = KNOWLEDGE_SCRIPT_ID;
-            script.src = 'js/believersmeet-ai-knowledge.js?v=20261223-global-ai-v1';
+            script.src = 'js/believersmeet-ai-knowledge.js?v=20261228-guide-retrieval-v3';
             script.async = true;
             script.addEventListener('load', resolve, { once: true });
             script.addEventListener('error', resolve, { once: true });
@@ -368,7 +368,7 @@
         const root = document.createElement('div');
         root.id = ROOT_ID;
         root.innerHTML =
-            '<button type="button" class="bm-ai-global-launcher" id="bm-ai-global-launcher" aria-label="Ask BelieversMeet AI" title="Ask BelieversMeet AI" aria-haspopup="dialog" aria-expanded="false"><span class="bm-ai-global-launcher-avatar" aria-hidden="true"><i class="fas fa-user-astronaut"></i></span><span class="bm-ai-global-launcher-pulse" aria-hidden="true"></span></button>' +
+            '<button type="button" class="bm-ai-global-launcher" id="bm-ai-global-launcher" aria-label="Ask BelieversMeet AI. Drag to move." title="Ask BelieversMeet AI — drag to move" aria-haspopup="dialog" aria-expanded="false"><span class="bm-ai-global-launcher-avatar" aria-hidden="true"><i class="fas fa-user-astronaut"></i></span><span class="bm-ai-global-launcher-pulse" aria-hidden="true"></span></button>' +
             '<section class="bm-ai-global-panel" id="bm-ai-global-panel" role="dialog" aria-modal="false" aria-labelledby="bm-ai-global-title" hidden>' +
                 '<header class="bm-ai-global-header"><div class="bm-ai-global-brand"><span class="bm-ai-global-brand-icon" aria-hidden="true"><i class="fas fa-user-astronaut"></i></span><div><h2 id="bm-ai-global-title">BelieversMeet AI</h2><p>Your church workspace assistant</p></div></div><button type="button" class="bm-ai-global-close" id="bm-ai-global-close" aria-label="Close assistant"><i class="fas fa-xmark" aria-hidden="true"></i></button></header>' +
                 '<div class="bm-ai-global-page-context" id="bm-ai-global-page-context"></div>' +
