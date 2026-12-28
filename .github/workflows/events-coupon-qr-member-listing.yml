@@ -1,0 +1,33 @@
+name: Events QR Coupons and Member Listing
+
+on:
+  push:
+    branches:
+      - work/events-coupon-qr-member-listing-20261228
+  pull_request:
+    branches:
+      - fix/profile-settings-fellowship-unification-20261228
+
+permissions:
+  contents: read
+
+jobs:
+  events-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run Events QR, coupons, member listing and payment safety regressions
+        run: >
+          node --test
+          tests/events-coupon-qr-member-listing.static.test.cjs
+          tests/event-ticket-checkin.static.test.cjs
+          tests/events-my-tickets.static.test.cjs
+          tests/events-ticket-pass.static.test.cjs
+          tests/giving-receipt-and-event-coupon-print.static.test.cjs
+          tests/event-guest-manual-payment-ui.static.test.cjs
+          tests/event-payment-verification-ux.static.test.cjs
