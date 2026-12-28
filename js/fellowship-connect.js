@@ -400,6 +400,10 @@
             if (type === 'text') {
                 const text = String(document.getElementById('fellowship-story-text')?.value || '').trim();
                 if (!text || text.length > 500) throw new Error('Write an update of up to 500 characters.');
+                await window.BMCommunityModeration.review('fellowship_story', {
+                    text_content: text,
+                    caption: null
+                });
                 const result = await client().rpc('create_fellowship_text_story', { p_text_content: text });
                 if (result.error) throw result.error;
             } else {
@@ -411,6 +415,10 @@
                 const extension = file.type === 'image/jpeg' ? 'jpg' : (file.type === 'image/png' ? 'png' : 'webp');
                 const path = loggedInUser.id + '/' + storyId + '.' + extension;
                 const caption = String(document.getElementById('fellowship-story-caption')?.value || '').trim();
+                await window.BMCommunityModeration.review('fellowship_story', {
+                    text_content: null,
+                    caption
+                });
                 const upload = await client().storage.from('fellowship-stories').upload(path, file, {
                     contentType: file.type, cacheControl: '60', upsert: false
                 });
@@ -429,7 +437,7 @@
         } catch (error) {
             console.error('Fellowship story publishing failed:', error);
             setFellowshipStoryFeedback(
-                error?.message && /500 characters|4 MB|JPG, PNG|240 characters/i.test(error.message)
+                error?.message && /500 characters|4 MB|JPG, PNG|240 characters|Community Standards|temporarily paused|content could not/i.test(error.message)
                     ? error.message
                     : 'We could not share your story. Please check the photo or text and try again.'
             );
