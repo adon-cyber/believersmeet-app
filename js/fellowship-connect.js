@@ -174,8 +174,11 @@
         }
 
         const profile = filtered[currentDiscoveryIndex];
-        const connectionState = String(profile.connection_status || 'none').toLowerCase();
+        const rawConnectionState = String(profile.connection_status || 'none').toLowerCase();
         const requesterId = profile.connection_requester_id || '';
+        const connectionState = rawConnectionState === 'rejected'
+            ? (requesterId === loggedInUser.id ? 'rejected_sent' : 'rejected_received')
+            : rawConnectionState;
         const sameChurch = profile.church_id === currentUserProfile.church_id;
 
         if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
