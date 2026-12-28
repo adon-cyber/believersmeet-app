@@ -18,6 +18,10 @@ const workflow = fs.readFileSync(
     path.join(root, '.github/workflows/staging-static-checks.yml'),
     'utf8'
 );
+const accountingModule = fs.readFileSync(
+    path.join(root, 'js/accounting.js'),
+    'utf8'
+);
 const actionFixtures = [
     'accounting_trial_balance_behavior.sql',
     'accounting_budget_creator_checker_behavior.sql',
@@ -85,6 +89,15 @@ test('Existing Accounting action fixtures seed valid trial subscriptions', () =>
         assert.match(fixture, /status,trial_starts_at,trial_ends_at,currency/);
         assert.match(fixture, /INTERVAL '30 days'/);
     }
+});
+
+test('Accounting dashboard switches to read-only presentation when entitlement is missing', () => {
+    assert.match(accountingModule, /get_my_subscription_entitlement/);
+    assert.match(accountingModule, /entitlement\?\.has_subscription_entitlement === true/);
+    assert.match(accountingModule, /!permissionKey\.endsWith\('\.read'\)/);
+    assert.match(accountingModule, /This workspace is in read-only mode/);
+    assert.match(accountingModule, /Existing financial records and reports remain available/);
+    assert.match(accountingModule, /state\.isSuperAdmin && requestedChurchId/);
 });
 
 test('Canonical V4 workflow runs subscription entitlement static and PostgreSQL acceptance', () => {
