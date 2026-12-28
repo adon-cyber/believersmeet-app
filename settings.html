@@ -27,9 +27,10 @@
 
     <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full">
         <div class="bm-card">
-            <h1 class="bm-page-heading mb-6 text-center justify-center">Account & Profile Settings</h1>
+            <h1 class="bm-page-heading mb-2 text-center justify-center">Settings & Preferences</h1>
+            <p class="mb-6 text-center text-sm text-slate-600">Manage notification preferences and church-owned branding settings for this workspace.</p>
             
-            <div class="flex flex-col items-center mb-6">
+            <div id="settings-identity-preview" class="flex flex-col items-center mb-6">
                 <img id="avatar-preview" src="https://ui-avatars.com/api/?name=User" class="w-32 h-32 rounded-full object-cover mb-4 shadow border-2 border-blue-500" alt="Profile photo">
                 <div id="church-admin-identity-note" class="hidden max-w-md text-center">
                     <p class="text-xs font-extrabold uppercase tracking-widest text-blue-700">Church-owned profile</p>
@@ -176,6 +177,7 @@
             if (profile.role !== 'church_admin') {
                 document.getElementById('settings-form')?.classList.add('hidden');
                 document.getElementById('profile-picture-settings')?.classList.add('hidden');
+                document.getElementById('settings-identity-preview')?.classList.add('hidden');
             } else {
                 document.getElementById('personal-profile-shortcut')?.classList.add('hidden');
             }
