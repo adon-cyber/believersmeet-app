@@ -27,30 +27,56 @@
         })[character]);
     }
 
-    function getEventLocalDateKey(value) {
+    function getKampalaDateParts(value) {
         const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return '';
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return year + '-' + month + '-' + day;
+        if (Number.isNaN(date.getTime())) return null;
+        return Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Africa/Kampala',
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(date).map(part => [part.type, Number(part.value)]));
+    }
+
+    function getKampalaEventExpiry(value) {
+        const parts = getKampalaDateParts(value);
+        if (!parts?.year || !parts?.month || !parts?.day) return null;
+        const nextDayUtc = Date.UTC(parts.year, parts.month - 1, parts.day + 1);
+        return new Date(nextDayUtc - (3 * 60 * 60 * 1000));
+    }
+
+    function getEventLocalDateKey(value) {
+        const parts = getKampalaDateParts(value);
+        if (!parts?.year || !parts?.month || !parts?.day) return '';
+        return String(parts.year).padStart(4, '0') + '-'
+            + String(parts.month).padStart(2, '0') + '-'
+            + String(parts.day).padStart(2, '0');
     }
 
     function eventHasEnded(eventRecord) {
-        const start = new Date(eventRecord?.event_date);
-        if (Number.isNaN(start.getTime())) return false;
-        const registrationDeadline = new Date(Date.UTC(
-            start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + 1, 0, 0, 0, 0
-        ));
-        return Date.now() >= registrationDeadline.getTime();
+        const expiry = getKampalaEventExpiry(eventRecord?.event_date);
+        return Boolean(expiry && Date.now() >= expiry.getTime());
     }
 
-    function formatAdminEventDate(value) {
-        const date = new Date(value);
+    function formatAdminClockTime(value) {
+        const match = String(value || '').match(/^(\d{2}):(\d{2})/);
+        if (!match) return '';
+        const hour = Number(match[1]);
+        const minute = Number(match[2]);
+        if (hour > 23 || minute > 59) return '';
+        return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(undefined, {
+            timeZone: 'UTC', hour: 'numeric', minute: '2-digit'
+        });
+    }
+
+    function formatAdminEventDate(eventRecord) {
+        const date = new Date(eventRecord?.event_date);
         if (Number.isNaN(date.getTime())) return { date: 'Date unavailable', time: '' };
+        const start = formatAdminClockTime(eventRecord?.event_start_time);
+        const end = formatAdminClockTime(eventRecord?.event_end_time);
         return {
-            date: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
-            time: date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+            date: date.toLocaleDateString(undefined, {
+                timeZone: 'Africa/Kampala', month: 'short', day: 'numeric', year: 'numeric'
+            }),
+            time: start && end ? start + ' – ' + end + ' EAT' : 'Time not set'
         };
     }
 
@@ -93,7 +119,7 @@
         }
 
         body.innerHTML = rows.map(eventRecord => {
-            const dateParts = formatAdminEventDate(eventRecord.event_date);
+            const dateParts = formatAdminEventDate(eventRecord);
             const category = eventRecord.category || 'Fellowship';
             const location = eventRecord.location || 'Location not specified';
             const capacity = eventRecord.capacity;

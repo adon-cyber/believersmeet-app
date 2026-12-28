@@ -636,6 +636,8 @@
         .bm-events-page .bm-ticket-brand-copy strong { color: #ffffff; font-size: .98rem; font-weight: 900; letter-spacing: -.02em; }
         .bm-events-page .bm-ticket-brand-copy span { color: #dbeafe; font-size: .65rem; font-weight: 600; letter-spacing: .06em; }
         .bm-events-page .bm-ticket-header-status { display: grid; justify-items: end; gap: .35rem; flex: 0 0 auto; text-align: right; }
+        .bm-events-page .bm-ticket-status.is-expired,.bm-events-page .bm-ticket-status.is-redeemed { color:#991b1b; background:#fee2e2; border-color:#fecaca; }
+        .bm-events-page .bm-ticket-expired-notice { margin:0; padding:.8rem 1.5rem 1rem; color:#991b1b; background:#fff7f7; font-size:.75rem; font-weight:800; text-align:right; }
         .bm-events-page .bm-ticket-status {
             display: inline-flex; align-items: center; min-height: 26px; padding: .35rem .65rem;
             border: 1px solid rgba(255,255,255,.42); border-radius: 999px; color: #ffffff;
@@ -770,7 +772,7 @@
 
 <!-- Navigation Header Container -->
 <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261218-subscription-link-v1sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20261228-guide-integration-v1"></script>
 
 <!-- Main Container -->
 <main class="bg-light max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 flex-grow w-full" style="min-height: calc(100vh - 150px);">
@@ -1197,9 +1199,20 @@
                     <option value="Outreach">Outreach</option>
                 </select>
             </div>
-            <div>
-                <label class="bm-form-label">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="bm-form-control">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label for="event-date" class="bm-form-label">Event Date (EAT)</label>
+                    <input type="date" id="event-date" required class="bm-form-control">
+                </div>
+                <div>
+                    <label for="event-start-time" class="bm-form-label">Start Time (EAT)</label>
+                    <input type="time" id="event-start-time" required class="bm-form-control">
+                </div>
+                <div>
+                    <label for="event-end-time" class="bm-form-label">End Time (EAT)</label>
+                    <input type="time" id="event-end-time" required class="bm-form-control">
+                </div>
+                <p class="sm:col-span-3 text-xs text-slate-600">All event times use Kampala time (East Africa Time). Free coupons remain valid throughout the event date and expire at midnight after that date.</p>
             </div>
             <div>
                 <label class="bm-form-label">Location</label>
@@ -1849,13 +1862,83 @@
     window.addEventListener('focus', refreshVisibleEvents);
 }
 
+function getKampalaDateParts(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Kampala',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(date).map(part => [part.type, Number(part.value)]));
+    return parts.year && parts.month && parts.day ? parts : null;
+}
+
+function getKampalaEventExpiry(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return null;
+    const nextDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1));
+    const utcAnchor = Date.UTC(nextDay.getUTCFullYear(), nextDay.getUTCMonth(), nextDay.getUTCDate(), 0, 0, 0);
+    const localClock = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Kampala',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+    }).formatToParts(new Date(utcAnchor)).map(part => [part.type, Number(part.value)]));
+    return new Date(utcAnchor - ((localClock.hour * 60 + localClock.minute) * 60000));
+}
+
+function formatKampalaEventDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date to be announced';
+    return new Intl.DateTimeFormat(undefined, {
+        timeZone: 'Africa/Kampala',
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    }).format(date);
+}
+
+function formatEventClockTime(value) {
+    const match = String(value || '').match(/^(\d{2}):(\d{2})/);
+    if (!match) return '';
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) return '';
+    return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(undefined, {
+        timeZone: 'UTC',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+}
+
+function formatEventTimeRange(eventRecord) {
+    const start = formatEventClockTime(eventRecord?.event_start_time);
+    const end = formatEventClockTime(eventRecord?.event_end_time);
+    return start && end ? start + ' – ' + end + ' EAT' : '';
+}
+
+function formatEventDateTime(eventRecord) {
+    const date = formatKampalaEventDate(eventRecord?.event_date);
+    const time = formatEventTimeRange(eventRecord);
+    return time ? date + ' · ' + time : date;
+}
+
+function toKampalaEventDateTimestamp(value) {
+    const dateValue = String(value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return '';
+    const date = new Date(dateValue + 'T00:00:00+03:00');
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
 async function loadEvents() {
     const container = document.getElementById('events-container');
     const archiveContainer = document.getElementById('events-archive-container');
 
     try {
         const { data: events, error } =
-            await window.sbClient.rpc('get_visible_events');
+            await window.sbClient.rpc('get_visible_events_with_schedule');
 
         if (error) throw error;
 
@@ -1928,18 +2011,11 @@ async function loadEvents() {
         const past = [];
 
         enriched.forEach(evt => {
-            const start = new Date(evt.event_date);
-            const registrationDeadline = new Date(Date.UTC(
-                start.getUTCFullYear(),
-                start.getUTCMonth(),
-                start.getUTCDate() + 1,
-                0, 0, 0, 0
-            ));
-
+            const registrationDeadline = getKampalaEventExpiry(evt.event_date);
             const item = {
                 ...evt,
-                registration_deadline: registrationDeadline.toISOString(),
-                is_ended: now >= registrationDeadline
+                registration_deadline: registrationDeadline ? registrationDeadline.toISOString() : null,
+                is_ended: registrationDeadline ? now >= registrationDeadline : false
             };
 
             if (item.is_ended) past.push(item);
@@ -1998,7 +2074,7 @@ async function loadAdminEventsDropdown() {
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const pricingLabel = getEventPricingLabel(evt);
-            const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
+            const dateLabel = evt.event_date ? formatEventDateTime(evt) : 'Date TBD';
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
         }).join('');
 
@@ -2081,10 +2157,7 @@ function renderGuestEventTicketLookupCard(guest, index) {
     }
 
     const eventTitle = String(guest.event_title || 'Church event');
-    const eventDateValue = guest.event_date ? new Date(guest.event_date) : null;
-    const eventDate = eventDateValue && !Number.isNaN(eventDateValue.getTime())
-        ? eventDateValue.toLocaleString()
-        : 'Date to be announced';
+    const eventDate = guest.event_date ? formatEventDateTime(guest) : 'Date to be announced';
     const venue = String(guest.event_location || 'Venue to be confirmed');
     const churchName = String(guest.church_name || '').trim() || 'Church organiser';
     const churchLogoUrl = safeCouponLogoUrl(guest.church_logo_url);
@@ -2546,8 +2619,9 @@ async function handleAdminRegister(event) {
             const imageUrl = getEventImageUrl(evt);
             const eventDate = evt.event_date ? new Date(evt.event_date) : null;
             const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
-                ? eventDate.toLocaleString()
+                ? formatKampalaEventDate(evt.event_date)
                 : 'Date to be announced';
+            const timeLabel = formatEventTimeRange(evt);
             const attendeeCount = Array.isArray(evt.event_registrations)
                 ? evt.event_registrations.length
                 : 0;
@@ -2591,6 +2665,7 @@ async function handleAdminRegister(event) {
                         </div>
                         <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
                         <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
+                        ${timeLabel ? `<p class="text-sm text-gray-600"><i class="far fa-clock mr-1"></i> ${escapeHtml(timeLabel)}</p>` : ''}
                         <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${capacityLabel ? `<p class="text-xs font-semibold ${evt.is_capacity_full ? 'text-rose-700' : 'text-slate-500'}">${escapeHtml(capacityLabel)}</p>` : ''}
                         ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
@@ -2642,7 +2717,8 @@ async function handleAdminRegister(event) {
                             <span class="text-xs text-slate-400">${escapeHtml(evt.category || 'Fellowship')}</span>
                         </div>
                         <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
-                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
+                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${escapeHtml(formatKampalaEventDate(evt.event_date))}</p>
+                        ${formatEventTimeRange(evt) ? `<p class="text-slate-400 text-xs"><i class="far fa-clock mr-1"></i> ${escapeHtml(formatEventTimeRange(evt))}</p>` : ''}
                         <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
                         
@@ -2740,8 +2816,9 @@ async function handleAdminRegister(event) {
         }
         selectedFreeRegistrationEvent = eventRecord;
         document.getElementById('free-registration-event-title').textContent = eventRecord.title || 'Church event';
-        const date = eventRecord.event_date ? new Date(eventRecord.event_date) : null;
-        document.getElementById('free-registration-event-date').textContent = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date to be announced';
+        document.getElementById('free-registration-event-date').textContent = eventRecord.event_date
+            ? formatEventDateTime(eventRecord)
+            : 'Date to be announced';
         document.getElementById('free-registration-event-location').textContent = eventRecord.location || 'Venue to be announced';
         document.getElementById('free-registration-error')?.classList.add('hidden');
         const modal = document.getElementById('free-registration-modal');
@@ -2954,16 +3031,14 @@ async function handleAdminRegister(event) {
 function readEventDraftFormPayload() {
     const title = document.getElementById('event-title')?.value?.trim() || '';
     const eventDateInput = document.getElementById('event-date')?.value || '';
-    let eventDate = '';
-    if (eventDateInput) {
-        const parsedDate = new Date(eventDateInput);
-        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
-    }
+    const eventDate = toKampalaEventDateTimestamp(eventDateInput);
 
     return {
         title,
         category: document.getElementById('event-category')?.value || '',
         event_date: eventDate,
+        event_start_time: document.getElementById('event-start-time')?.value || '',
+        event_end_time: document.getElementById('event-end-time')?.value || '',
         location: document.getElementById('event-location')?.value?.trim() || '',
         description: document.getElementById('event-description')?.value?.trim() || '',
         coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
@@ -3008,13 +3083,12 @@ function resetEventFormForNew() {
     updateEventPricingControls();
 }
 
-function toDateTimeLocalInput(value) {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    const pad = number => String(number).padStart(2, '0');
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-        + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+function toKampalaDateInput(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return '';
+    return String(parts.year).padStart(4, '0') + '-'
+        + String(parts.month).padStart(2, '0') + '-'
+        + String(parts.day).padStart(2, '0');
 }
 
 async function loadEventDrafts() {
@@ -3035,8 +3109,9 @@ async function loadEventDrafts() {
         container.innerHTML = eventDraftRecords.map(draft => {
             const payload = draft.payload || {};
             const title = payload.title || 'Untitled event draft';
-            const date = payload.event_date ? new Date(payload.event_date) : null;
-            const dateLabel = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date not set';
+            const dateLabel = payload.event_date
+                ? formatEventDateTime(payload)
+                : 'Date not set';
             const pricing = payload.pricing_type === 'paid' && payload.ticket_price && payload.currency_code
                 ? (String(payload.currency_code).toUpperCase() + ' ' + payload.ticket_price)
                 : (payload.pricing_type === 'free' ? 'Free admission' : 'Pricing not completed');
@@ -3097,7 +3172,9 @@ async function editEventDraft(draftId) {
 
     document.getElementById('event-title').value = payload.title || '';
     document.getElementById('event-category').value = payload.category || 'Fellowship';
-    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-date').value = toKampalaDateInput(payload.event_date);
+    document.getElementById('event-start-time').value = payload.event_start_time || '';
+    document.getElementById('event-end-time').value = payload.event_end_time || '';
     document.getElementById('event-location').value = payload.location || '';
     document.getElementById('event-description').value = payload.description || '';
     document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
@@ -3150,7 +3227,7 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
-        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
             p_draft_id: currentEventDraftId,
             p_payload: payload
         });
@@ -3212,6 +3289,8 @@ async function handleCreateEvent(e) {
         const title = payload.title;
         const category = payload.category;
         const eventDateInput = document.getElementById('event-date').value;
+        const startTime = payload.event_start_time;
+        const endTime = payload.event_end_time;
         const location = payload.location;
         const description = payload.description;
         const pricingType = payload.pricing_type;
@@ -3219,13 +3298,18 @@ async function handleCreateEvent(e) {
         const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
-        if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete the event title, date/time, location and description before publishing.');
+        if (!title || !eventDateInput || !startTime || !endTime || !location || !description) {
+            throw new Error('Complete the event title, date, start time, end time, location and description before publishing.');
+        }
+        if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime)
+            || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime)
+            || endTime <= startTime) {
+            throw new Error('Choose valid same-day start and end times. The end time must be later than the start time.');
         }
 
-        const eventDate = new Date(eventDateInput);
+        const eventDate = new Date(toKampalaEventDateTimestamp(eventDateInput));
         if (Number.isNaN(eventDate.getTime())) {
-            throw new Error('Enter a valid event date and time.');
+            throw new Error('Enter a valid event date.');
         }
         payload.event_date = eventDate.toISOString();
 
@@ -3233,7 +3317,7 @@ async function handleCreateEvent(e) {
 
         let publishedEventId = null;
         if (currentEventDraftId) {
-            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
             });
@@ -3247,7 +3331,7 @@ async function handleCreateEvent(e) {
                 if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
             }
 
-            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_schedule_secure', {
                 p_draft_id: currentEventDraftId
             });
             if (error) throw error;
@@ -3258,7 +3342,7 @@ async function handleCreateEvent(e) {
                 throw new Error('Attendance capacity must be a whole number between 1 and 1,000,000, or left blank for unlimited.');
             }
 
-            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('create_event_with_schedule_secure', {
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
@@ -3269,7 +3353,9 @@ async function handleCreateEvent(e) {
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
-                p_capacity: capacity
+                p_capacity: capacity,
+                p_event_start_time: startTime,
+                p_event_end_time: endTime
             });
             if (error) throw error;
             publishedEventId = data;
@@ -3733,7 +3819,7 @@ async function handleCreateEvent(e) {
         const orderIds = ticketOrders.map(order => order.id).filter(Boolean);
         const [eventsResult, registrationsResult] = await Promise.all([
             window.sbClient.from('events')
-                .select('id,title,event_date,location,coupon_color,church_id')
+                .select('id,title,event_date,event_start_time,event_end_time,location,coupon_color,church_id')
                 .in('id', [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))]),
             window.sbClient.from('event_registrations')
                 .select('id,event_ticket_order_id,attendee_name,attendee_email,photo_url')
@@ -3789,7 +3875,7 @@ async function handleCreateEvent(e) {
             const registration = registrationMap.get(order.id) || null;
             const trackingId = trackingIdByOrder.get(order.id) || '';
             const eventTitle = event.title || 'Church event';
-            const eventDate = event.event_date ? new Date(event.event_date).toLocaleString() : 'Date to be announced';
+            const eventDate = event.event_date ? formatEventDateTime(event) : 'Date to be announced';
             const venue = event.location || 'Venue to be confirmed';
             const amount = formatEventCurrency(Number(order.amount), order.currency_code || 'UGX');
             const merchantReference = String(order.merchant_reference || '').trim();
@@ -4103,6 +4189,12 @@ async function enrichCouponChurchBranding(registrations) {
     });
 }
 
+function isEventCouponExpired(eventDateValue) {
+    if (!eventDateValue) return true;
+    const expiry = getKampalaEventExpiry(eventDateValue);
+    return !expiry || Date.now() >= expiry.getTime();
+}
+
 async function renderCouponCards(regList) {
     const container = document.getElementById('coupon-result-container');
     if (!container) return;
@@ -4115,7 +4207,7 @@ async function renderCouponCards(regList) {
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
-        const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+        const eventDate = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
         const pricingType = String(evt.pricing_type || 'legacy_unpriced').trim().toLowerCase();
         const isFree = pricingType === 'free';
         const amountDisplay = getEventPricingLabel(evt);
@@ -4125,11 +4217,18 @@ async function renderCouponCards(regList) {
         // A registration is not admission. Only an explicitly Free event with
         // a persisted, server-issued coupon receives an official admission pass.
         const hasFreeCoupon = isFree && couponCode.length > 0;
-        const ticketTypeLabel = hasFreeCoupon
+        const couponExpired = hasFreeCoupon && isEventCouponExpired(evt.event_date);
+        const couponRedeemed = hasFreeCoupon && evt.coupon_redeemed === true;
+        const activeFreeCoupon = hasFreeCoupon && !couponExpired && !couponRedeemed;
+        const ticketTypeLabel = activeFreeCoupon
             ? 'Free admission — coupon issued'
-            : pricingType === 'paid'
-                ? 'Paid event — use the separate verified Paid Tickets section'
-                : 'Registration confirmation — coupon not issued';
+            : couponExpired
+                ? 'Free admission — coupon expired'
+                : couponRedeemed
+                    ? 'Free admission — already redeemed'
+                    : pricingType === 'paid'
+                        ? 'Paid event — use the separate verified Paid Tickets section'
+                        : 'Registration confirmation — coupon not issued';
         const attendeeName = reg.attendee_name || 'Attendee name not recorded';
         const attendeeEmail = reg.attendee_email || 'Attendee email not recorded';
         const venue = evt.location || 'Venue to be confirmed';
@@ -4144,7 +4243,7 @@ async function renderCouponCards(regList) {
                 id="couponCard-${index}"
                 class="bm-ticket-coupon ${hasFreeCoupon ? 'is-official-pass' : 'is-registration-confirmation'}"
                 style="--bm-ticket-accent: ${couponBgColor};"
-                aria-label="${hasFreeCoupon ? 'Official event admission pass' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
+                aria-label="${activeFreeCoupon ? 'Official event admission pass' : couponExpired ? 'Expired event admission coupon' : couponRedeemed ? 'Redeemed event admission coupon' : 'Event registration confirmation'} for ${escapeHtml(evt.title || 'Church Event')}"
             >
                 <header class="bm-ticket-header">
                     <div class="bm-ticket-brand">
@@ -4155,10 +4254,10 @@ async function renderCouponCards(regList) {
                         </div>
                     </div>
                     <div class="bm-ticket-header-status">
-                        <span class="bm-ticket-status ${hasFreeCoupon ? 'is-valid' : 'is-confirmation'}">
-                            ${hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'}
+                        <span class="bm-ticket-status ${activeFreeCoupon ? 'is-valid' : couponExpired ? 'is-expired' : couponRedeemed ? 'is-redeemed' : 'is-confirmation'}">
+                            ${activeFreeCoupon ? 'OFFICIAL ENTRY PASS' : couponExpired ? 'EXPIRED COUPON' : couponRedeemed ? 'ALREADY REDEEMED' : 'REGISTRATION ONLY'}
                         </span>
-                        <span class="bm-ticket-event-type">${hasFreeCoupon ? 'FREE ADMISSION' : 'NOT AN ADMISSION PASS'}</span>
+                        <span class="bm-ticket-event-type">${activeFreeCoupon ? 'FREE ADMISSION' : couponExpired ? 'NOT VALID FOR ENTRY' : couponRedeemed ? 'ALREADY CHECKED IN' : 'NOT AN ADMISSION PASS'}</span>
                     </div>
                 </header>
 
@@ -4199,32 +4298,33 @@ async function renderCouponCards(regList) {
                     <aside class="bm-ticket-code-panel" aria-label="Event coupon code">
                         <div class="bm-ticket-code-heading">
                             <span class="bm-ticket-field-label">${hasFreeCoupon ? 'UNIQUE ADMISSION COUPON' : 'ADMISSION COUPON'}</span>
-                            <span class="bm-ticket-code-flag">${hasFreeCoupon ? 'ISSUED' : 'NOT ISSUED'}</span>
+                            <span class="bm-ticket-code-flag">${activeFreeCoupon ? 'ISSUED' : couponExpired ? 'EXPIRED' : couponRedeemed ? 'REDEEMED' : 'NOT ISSUED'}</span>
                         </div>
-                        ${hasFreeCoupon ? `<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="${escapeHtml(couponCode)}">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>` : ''}
+                        ${activeFreeCoupon ? `<div class="bm-ticket-qr-panel"><div class="bm-ticket-qr" data-bm-ticket-qr="${escapeHtml(couponCode)}">Preparing your QR code…</div><span>SCAN AT EVENT CHECK-IN</span></div>` : ''}
                         <strong class="bm-ticket-code">${escapeHtml(hasFreeCoupon ? couponCode : 'Coupon code not issued')}</strong>
-                        <p>${hasFreeCoupon
-                            ? 'Present this exact code to the event check-in team. It will be verified against your registration.'
-                            : pricingType === 'paid'
-                                ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
-                                : 'Your registration is recorded, but this document does not grant entry until a coupon is issued.'}</p>
+                        <p>${activeFreeCoupon
+                            ? 'Present this exact code to the event check-in team. It is valid only through the event date and can be redeemed once.'
+                            : couponExpired
+                                ? 'This coupon expired when the event date ended. It cannot be used for admission.'
+                                : couponRedeemed
+                                    ? 'This coupon has already been redeemed at check-in and cannot be used again.'
+                                    : pricingType === 'paid'
+                                        ? 'Paid admission requires a completed and issued ticket in the Paid Tickets section.'
+                                        : 'Your registration is recorded, but this document does not grant entry until a coupon is issued.'}</p>
                     </aside>
                 </div>
 
                 <footer class="bm-ticket-footer">
                     <div>
-                        <strong>${hasFreeCoupon ? 'Please present this pass at check-in.' : 'Registration confirmation only.'}</strong>
-                        <span>${hasFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : 'This document is not valid for event entry.'}</span>
+                        <strong>${activeFreeCoupon ? 'Please present this pass at check-in.' : couponExpired ? 'This coupon has expired.' : couponRedeemed ? 'This coupon has already been used.' : 'Registration confirmation only.'}</strong>
+                        <span>${activeFreeCoupon ? 'This pass is issued by ' + escapeHtml(churchName) + '.' : couponExpired || couponRedeemed ? 'It cannot be used for another admission.' : 'This document is not valid for event entry.'}</span>
                     </div>
                     <span class="bm-ticket-footer-brand">${escapeHtml(churchName)}</span>
                 </footer>
 
-                <div class="bm-ticket-print-actions no-print">
-                    <button type="button" onclick="printEventCoupon(${index})">
-                        <i class="fas fa-print" aria-hidden="true"></i>
-                        ${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}
-                    </button>
-                </div>
+                ${couponExpired || couponRedeemed
+                    ? `<p class="bm-ticket-expired-notice no-print">${couponExpired ? 'Expired coupons cannot be printed or used for admission.' : 'Redeemed coupons cannot be printed or used again.'}</p>`
+                    : `<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(${index})"><i class="fas fa-print" aria-hidden="true"></i>${hasFreeCoupon ? 'Print / Save Official Pass' : 'Print Registration Confirmation'}</button></div>`}
             </article>
         `;
     }).join('');
@@ -4447,7 +4547,7 @@ async function renderCouponCards(regList) {
         if (!window.sbClient || !viewOption || !section || !select) return;
 
         try {
-            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events');
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events_with_schedule');
             if (error) throw error;
             eventPaymentWorkspaceEvents = Array.isArray(data) ? data : [];
             window.eventPaymentWorkspaceEvents = eventPaymentWorkspaceEvents;
@@ -4460,7 +4560,7 @@ async function renderCouponCards(regList) {
 
             viewOption.classList.remove('hidden');
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
-                const date = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date not set';
+                const date = evt.event_date ? formatEventDateTime({ event_date: evt.event_date, event_start_time: evt.event_start_time, event_end_time: evt.event_end_time }) : 'Date not set';
                 return '<option value="' + escapeHtml(evt.event_id) + '">' +
                     escapeHtml(evt.event_title) + ' (' + escapeHtml(date) + ')</option>';
             }).join('');

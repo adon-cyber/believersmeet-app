@@ -26,7 +26,12 @@ test('only an issued Free-event coupon is rendered as an official admission pass
     const renderer = html.slice(start, end);
 
     assert.ok(renderer.includes('const hasFreeCoupon = isFree && couponCode.length > 0'));
-    assert.ok(renderer.includes("hasFreeCoupon ? 'OFFICIAL ENTRY PASS' : 'REGISTRATION ONLY'"));
+    assert.ok(renderer.includes("activeFreeCoupon ? 'OFFICIAL ENTRY PASS' : couponExpired ? 'EXPIRED COUPON'"));
+    assert.ok(renderer.includes("couponRedeemed ? 'ALREADY REDEEMED'"));
+    assert.ok(renderer.includes('isEventCouponExpired(evt.event_date)'));
+    assert.ok(renderer.includes('couponRedeemed'));
+    assert.ok(renderer.includes('activeFreeCoupon ? `<div class=\"bm-ticket-qr-panel\"'));
+    assert.ok(renderer.includes('couponExpired || couponRedeemed'));
     assert.ok(renderer.includes('Print / Save Official Pass'));
     assert.ok(renderer.includes('Print Registration Confirmation'));
     assert.ok(renderer.includes('this document does not grant entry until a coupon is issued'));

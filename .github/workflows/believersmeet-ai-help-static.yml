@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - preview/full-feature-acceptance-20261218
+      - work/events-ticket-qr-print-polish-20261227
     paths:
       - 'believersmeet-ai.html'
       - 'js/believersmeet-ai-*.js'
@@ -18,6 +19,12 @@ on:
       - 'public-church.html'
       - 'subscription-expired.html'
       - 'js/workspace-nav.js'
+      - 'workspace-guide.html'
+      - 'js/workspace-guide.js'
+      - 'system-flow.html'
+      - 'privacy-notice.html'
+      - 'terms-of-use.html'
+      - 'tests/believersmeet-ai-guide-discovery.static.test.cjs'
       - 'tests/believersmeet-ai-help.static.test.cjs'
       - '.github/workflows/believersmeet-ai-help-static.yml'
 
@@ -46,4 +53,4 @@ jobs:
           node --check api/believersmeet-ai.js
 
       - name: Run BelieversMeet AI Help regression tests
-        run: node --test tests/believersmeet-ai-help.static.test.cjs
+        run: node --test tests/believersmeet-ai-help.static.test.cjs tests/believersmeet-ai-guide-discovery.static.test.cjs
