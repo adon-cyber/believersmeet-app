@@ -54,6 +54,9 @@ jobs:
 
   accounting-reconciliation-v2:
     name: V4 baseline replay + Accounting and Reconciliation V2 behavior
+    concurrency:
+      group: believersmeet-canonical-v4-accounting-replay
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
