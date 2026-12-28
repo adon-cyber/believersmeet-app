@@ -35,7 +35,7 @@ test('Every active application page loads the current shared BelieversMeet desig
         'about-developer.html', 'accounting-team.html', 'accounting.html', 'activate-trial.html',
         'admin.html', 'change-password.html', 'chat.html', 'church-dashboard.html',
         'church-status.html', 'counseling.html', 'directory.html', 'documents.html',
-        'edit-profile.html', 'event-payment-success.html', 'events.html', 'feed.html',
+        'event-payment-success.html', 'events.html', 'feed.html',
         'forgot-password.html', 'gallery.html', 'giving-history.html', 'giving.html',
         'group-chat.html', 'group-video-call.html', 'groups.html', 'index.html',
         'join-church.html', 'leadership-inbox.html', 'leadership-routing.html', 'login.html',
@@ -57,6 +57,9 @@ test('Every active application page loads the current shared BelieversMeet desig
             `${file} must use a current shared-brand cache key`
         );
     }
+
+    // The legacy Edit Profile address intentionally redirects to the canonical My Profile editor.
+    assert.match(read('edit-profile.html'), /window\.location\.replace\('profile\.html'\)/);
 
     // These legacy routes intentionally redirect into the Admin Console.
     for (const file of ['admin-bulletins.html', 'admin-counseling.html', 'admin-events.html']) {
