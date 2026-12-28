@@ -33,6 +33,8 @@ test('Stories client supports text/photo posting, viewing, viewers, deletion and
   assert.match(client, /24 hours/);
   assert.match(client, /const nextExpiry = stories\.reduce/);
   assert.match(client, /fellowshipStoryRefreshTimer = setTimeout/);
+  assert.match(client, /ownerId === loggedInUser\?\.id/);
+  assert.match(client, /Date\.parse\(story\.expires_at\) - Date\.now\(\)\) \+ 25/);
   assert.match(client, /crypto\.randomUUID\(\)/);
   assert.match(client, /\.download\(story\.media_path\)/);
   assert.equal((client.match(/let fellowshipStoryGroups = new Map\(\);/g) || []).length, 1);
