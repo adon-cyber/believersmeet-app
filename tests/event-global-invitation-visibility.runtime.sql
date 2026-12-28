@@ -150,7 +150,9 @@ BEGIN
     END IF;
 
     SELECT count(*)::integer INTO v_count FROM public.get_visible_events();
-
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Anonymous public event list should contain only the untargeted event; found %.',v_count;
+    END IF;
 
     -- The public church card RPC must not call invitation history "Open to All"
     -- again after the invitation is accepted or declined.
@@ -169,8 +171,6 @@ BEGIN
          WHERE public_event.id = '20000000-0000-4000-8000-000000000004'::uuid
     ) THEN
         RAISE EXCEPTION 'Untargeted public church event should remain visible.';
-    END IF;    IF v_count <> 1 THEN
-        RAISE EXCEPTION 'Anonymous public event list should contain only the untargeted event; found %.',v_count;
     END IF;
 
     -- The exact invited member can still view the individual invitation.
