@@ -370,6 +370,10 @@
                     </a>
                 </div>
             </header>
+            <div class="bm-community-standards-banner" role="note" aria-label="Community Standards">
+                <span><strong>BelieversMeet Community Standard:</strong> Keep every interaction respectful. Vulgar, sexually explicit, abusive and threatening communication is not permitted and may be automatically blocked.</span>
+                <a href="community-standards.html">Read the policy</a>
+            </div>
 
             <button type="button" id="bm-workspace-sidebar-overlay" class="bm-workspace-sidebar-overlay" aria-label="Close navigation" tabindex="-1"></button>
             <aside class="bm-workspace-sidebar" id="bm-workspace-sidebar" aria-label="Main navigation">
