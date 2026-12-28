@@ -419,7 +419,7 @@
         }
         if (document.querySelector('script[data-bm-ai-global]')) return;
         const script = document.createElement('script');
-        script.src = 'js/believersmeet-ai-global.js?v=20261223-global-ai-v1';
+        script.src = 'js/believersmeet-ai-global.js?v=20261228-guide-retrieval-v3';
         script.async = true;
         script.dataset.bmAiGlobal = 'true';
         script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });
