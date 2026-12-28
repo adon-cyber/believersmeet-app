@@ -4059,15 +4059,10 @@ async function handleCreateEvent(e) {
 
             let credential = '';
             if (isIssued && admissionReference) {
-                const photoUrl = registration.photo_url
-                    ? await resolveAttendeePhotoUrl(registration.photo_url)
-                    : '';
                 credential = buildVerifiedAdmissionPassMarkup({
                     cardId: 'paidTicketCard-' + index,
                     event,
                     attendeeName: registration.attendee_name || 'Attendee name not recorded',
-                    attendeeEmail: registration.attendee_email || 'Attendee email not recorded',
-                    attendeePhotoUrl: photoUrl || '',
                     reference: admissionReference,
                     admissionType: 'Paid member ticket',
                     amountDisplay: amount,
