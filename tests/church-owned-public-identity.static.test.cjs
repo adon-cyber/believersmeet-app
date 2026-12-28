@@ -57,18 +57,18 @@ test('Church registration identity preview keeps its church name readable on the
     assert.match(page, /\.bm-registration-church-identity #admin-church-name-preview\s*\{\s*color:\s*#0f172a\s*!important;/);
 });
 
-test('Settings and Edit Profile show church identity rather than personal name and photo for Church Admin', () => {
-    for (const file of ['settings.html', 'edit-profile.html']) {
-        const page = read(file);
-        assert.match(page, /nameInput\.readOnly = isChurchAdmin/);
-        assert.match(page, /Church Profile Name/);
-        assert.match(page, /uploadChurchLogo\(file\)/);
-        assert.match(page, /Church logo updated/);
-        assert.match(page, /profile-bio-field/);
-        assert.match(page, /profile-picture-label|profile-picture-heading/);
-    }
-});
+test('Settings manages Church Admin identity and legacy Edit Profile redirects to My Profile', () => {
+    const settings = read('settings.html');
+    const legacy = read('edit-profile.html');
 
+    assert.match(settings, /nameInput\.readOnly = isChurchAdmin/);
+    assert.match(settings, /Church Profile Name/);
+    assert.match(settings, /uploadChurchLogo\(file\)/);
+    assert.match(settings, /Church logo updated/);
+    assert.match(settings, /profile-bio-field/);
+    assert.match(settings, /profile-picture-label|profile-picture-heading/);
+    assert.match(legacy, /window\.location\.replace\('profile\.html'\)/);
+});
 test('My Profile workspace uses the church-owned identity and church logo upload flow', () => {
     const page = read('profile.html');
     assert.match(page, /loggedInUserProfile\?\.role === 'church_admin'/);
