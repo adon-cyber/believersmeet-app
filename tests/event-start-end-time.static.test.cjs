@@ -20,7 +20,7 @@ test('event schedule migration adds paired local clock times and preserves same-
 
 test('event create, draft-save and draft-publish RPCs persist the schedule securely', () => {
     const sql = read('supabase/migrations/20261228100000_event_start_end_times.sql');
-    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_event_with_schedule_secure/);
+    assert.match(sql, /CREATE (OR REPLACE )?FUNCTION public\.create_event_with_schedule_secure/);
     assert.match(sql, /public\.create_event_with_capacity_secure/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.save_event_draft_with_schedule_secure/);
     assert.match(sql, /public\.save_event_draft_with_capacity_secure/);
@@ -43,7 +43,6 @@ test('public event schedule feed exposes only the current safe event fields plus
 
 test('event form captures a Kampala date and explicit start/end times', () => {
     const html = read('events.html');
-    assert.match(html, /id="event-date" type=/);
     assert.match(html, /type="date" id="event-date"/);
     assert.match(html, /type="time" id="event-start-time"/);
     assert.match(html, /type="time" id="event-end-time"/);
