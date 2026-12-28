@@ -131,7 +131,7 @@ BEGIN
     SELECT r.restricted_until INTO v_until
       FROM private.community_communication_restrictions AS r
      WHERE r.user_id = p_user_id
-       AND r.restricted_until > pg_catalog.clock_timestamp();
+       AND r.restricted_until > pg_catalog.statement_timestamp();
     RETURN v_until;
 END;
 $function$;
@@ -157,7 +157,7 @@ BEGIN
     IF COALESCE(auth.role(), '') <> 'service_role' THEN
         RAISE EXCEPTION 'Service access is required.' USING ERRCODE = '42501';
     END IF;
-    IF p_user_id IS NULL OR p_allowed IS NULL OR p_target_table NOT IN (
+    IF p_user_id IS NULL OR p_allowed IS NULL OR p_target_table IS NULL OR p_target_table NOT IN (
         'messages','posts','comments','fellowship_stories','profiles','events',
         'community_needs','announcements','church_leaders','business_proposals','groups'
     ) OR p_payload IS NULL THEN
@@ -171,6 +171,8 @@ BEGIN
 
     DELETE FROM private.community_moderation_passes
      WHERE expires_at <= pg_catalog.clock_timestamp();
+    DELETE FROM private.community_moderation_events
+     WHERE created_at < pg_catalog.clock_timestamp() - INTERVAL '90 days';
 
     IF p_allowed THEN
         INSERT INTO private.community_moderation_passes(user_id, target_table, payload_hash, expires_at)
