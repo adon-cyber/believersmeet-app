@@ -119,6 +119,20 @@ INSERT INTO public.churches (
      'UG', 'UGX', 'approved', 'Test City', 'Test Address', NULL),
     ('10000000-0000-4000-8000-000000000202', 'TB Disposable Church B', 'TBJOINB2026',
      'UG', 'UGX', 'approved', 'Test City', 'Test Address', NULL);
+ 
+-- New Accounting actions require the canonical church subscription entitlement.
+-- Give both disposable churches active trial windows so positive action cases
+-- reach the role/maker-checker assertions instead of failing for missing billing.
+INSERT INTO public.church_subscriptions (
+    church_id,status,trial_starts_at,trial_ends_at,currency
+) VALUES
+    ('10000000-0000-4000-8000-000000000201'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX'),
+    ('10000000-0000-4000-8000-000000000202'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX');
+
 
 -- Link each synthetic member through the canonical guarded membership RPC.
 -- handle_new_user() created active member profiles; join_church_by_code writes
