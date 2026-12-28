@@ -126,3 +126,42 @@ test('a stale Pending IPN for a failed transaction does not reach fulfillment as
   assert.match(decisionBlock, /transaction\.status === 'FAILED'[\s\S]*?verifiedStatus === 'PENDING'[\s\S]*?nextStatus = 'FAILED'/);
   assert.ok(ticketFulfillment > update, 'event-ticket fulfillment must happen only after the guarded status update');
 });
+
+test('all Pesapal status-check routes preserve FAILED against stale PENDING provider replies', () => {
+  const donationVerify = read('api/pesapal-verify.js');
+  const sharedIpn = read('api/pesapal-ipn.js');
+  const ticketVerify = read('api/pesapal-event-ticket-verify.js');
+
+  const donationDecision = donationVerify.slice(
+    donationVerify.indexOf('let nextStatus = verifiedStatus'),
+    donationVerify.indexOf(".eq('status', transaction.status)")
+  );
+  const ipnDecision = sharedIpn.slice(
+    sharedIpn.indexOf('let nextStatus = verifiedStatus'),
+    sharedIpn.indexOf(".eq('status', transaction.status)")
+  );
+  const ticketDecision = ticketVerify.slice(
+    ticketVerify.indexOf('let nextStatus = providerStatus'),
+    ticketVerify.indexOf(".eq('status', transaction.status)")
+  );
+
+  for (const [label, decision] of [
+    ['donation verification', donationDecision],
+    ['shared Pesapal IPN', ipnDecision],
+    ['event-ticket verification', ticketDecision]
+  ]) {
+    assert.ok(decision.length > 0, label + ' must expose its state transition before the update');
+    assert.match(
+      decision,
+      /transaction\.status === 'FAILED'[\s\S]*?(?:verifiedStatus|providerStatus) === 'PENDING'[\s\S]*?nextStatus = 'FAILED'/
+    );
+    assert.match(
+      decision,
+      /transaction\.status === 'COMPLETED'[\s\S]*?nextStatus = 'COMPLETED'/
+    );
+    assert.match(
+      decision,
+      /transaction\.status === 'REVERSED'[\s\S]*?nextStatus = 'REVERSED'/
+    );
+  }
+});
