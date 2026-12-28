@@ -71,7 +71,12 @@ test('published event cards, attendee tickets and admin listings display the sch
 
     assert.match(html, /function formatEventTimeRange\(eventRecord\)/);
     assert.match(html, /get_visible_events_with_schedule/);
-    assert.match(html, /event_start_time,event_end_time/);
+    const paidWalletStart = html.indexOf('async function loadUserPaidTickets()');
+    const paidWalletEnd = html.indexOf('async function searchCoupon()', paidWalletStart);
+    const paidWallet = html.slice(paidWalletStart, paidWalletEnd);
+    assert.match(paidWallet, /get_my_event_ticket_passes/);
+    assert.match(paidWallet, /event_start_time/);
+    assert.match(paidWallet, /event_end_time/);
     assert.match(couponMigration, /'event_start_time', e\.event_start_time/);
     assert.match(couponMigration, /'event_end_time', e\.event_end_time/);
     assert.match(guestMigration, /event_start_time time without time zone/);
