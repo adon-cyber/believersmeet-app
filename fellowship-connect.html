@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100 scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fellowship Connect | BelieversMeet</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/auth-guard.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    <link rel="stylesheet" href="css/believersmeet-brand.css?v=20261211-church-owned-brand-v2">
+    <link rel="stylesheet" href="css/workspace-nav.css?v=20261228-fellowship-connect-v1">
+    <script src="js/church-branding.js?v=20261211-church-owned-brand-v1"></script>
+    <style>
+        .bm-connect-page { color: #0f172a; background: #f3f4f6 !important; }
+        .bm-connect-banner { border: 1px solid rgba(147,197,253,.28); background: linear-gradient(118deg,#0f172a 0%,#1e3a8a 56%,#1d4ed8 100%); box-shadow: 0 12px 28px rgba(15,23,42,.12); }
+        .bm-connect-profile { border: 1px solid #e2e8f0; border-radius: 1.1rem; box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+    </style>
+    <script src="js/fellowship-connect.js?v=20261228-v1" defer></script>
+</head>
+<body style="display:none;background-color:#f3f4f6 !important;" class="bm-connect-page min-h-screen flex flex-col font-sans text-slate-800 antialiased">
+    <div id="navbar"></div>
+    <script src="js/workspace-nav.js?v=20261228-fellowship-connect-v1"></script>
+    <main class="mx-auto w-full max-w-7xl flex-grow px-4 py-8 sm:px-6 lg:px-8" style="min-height:calc(100vh - 150px);">
+        <section class="bm-connect-banner mb-6 rounded-2xl p-6 text-white sm:p-8" aria-labelledby="fellowship-connect-heading">
+            <div class="flex items-start gap-4">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-xl" aria-hidden="true"><i class="fas fa-user-group"></i></div>
+                <div class="min-w-0">
+                    <p class="text-xs font-bold uppercase tracking-[.18em] text-blue-100">Church community</p>
+                    <h1 id="fellowship-connect-heading" class="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Believer Fellowship Connect</h1>
+                    <p class="mt-2 max-w-3xl text-sm leading-6 text-blue-50">Discover believers in your congregation, learn about their fellowship interests, and send a connection request.</p>
+                </div>
+            </div>
+        </section>
+        <section class="bm-card space-y-5" aria-labelledby="discover-believers-heading">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Meet your church community</p>
+                    <h2 id="discover-believers-heading" class="mt-1 text-xl font-extrabold tracking-tight text-slate-900">Discover believers</h2>
+                    <p class="mt-1 text-sm text-slate-600">Profiles are limited to your church community when your account is linked to a church.</p>
+                </div>
+                <button type="button" onclick="refreshFellowshipProfiles()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 transition hover:bg-blue-100"><i class="fas fa-rotate"></i> Refresh profiles</button>
+            </div>
+            <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+                <div>
+                    <label for="discovery-filter-cell" class="mb-1.5 block text-sm font-semibold text-slate-700">Home cell</label>
+                    <select id="discovery-filter-cell" onchange="applyFellowshipFilters()" class="bm-form-control"><option value="All">All home cells</option></select>
+                </div>
+                <div>
+                    <label for="discovery-filter-role" class="mb-1.5 block text-sm font-semibold text-slate-700">Member type</label>
+                    <select id="discovery-filter-role" onchange="applyFellowshipFilters()" class="bm-form-control">
+                        <option value="All">All members</option><option value="Leadership">Leadership</option><option value="Member">Members</option>
+                    </select>
+                </div>
+            </div>
+            <div id="fellowship-connect-feedback" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+            <div id="discovery-card-container" class="flex min-h-[300px] items-center justify-center rounded-xl border border-slate-100 bg-white p-4 sm:p-6"><p class="text-sm text-slate-500">Loading fellowship profiles...</p></div>
+        </section>
+    </main>
+    <footer class="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">&copy; 2026 BelieversMeet. Building and strengthening faith communities together.</footer>
+    <script src="js/notifications.js"></script>
+</body>
+</html>
