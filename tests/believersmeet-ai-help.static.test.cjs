@@ -245,9 +245,12 @@ test('AI search connector uses only a bounded module allowlist and request-scope
     assert.ok(search.includes('STOP_WORDS'));
     assert.ok(search.includes('module.hints.some'));
     assert.ok(search.includes("replace(/[^\\p{L}\\p{N}\\s-]/gu, ' ')"));
+    const apiKeyCheck = api.indexOf("String(process.env.OPENAI_API_KEY || '').trim()");
     const quotaCall = api.indexOf("userClient.rpc('consume_believersmeet_ai_quota')");
-    const searchCall = api.indexOf('searchBundle = await searchBelieversMeetForUser(');
-    assert.ok(quotaCall >= 0 && searchCall > quotaCall);
+    const missingKeySearch = api.indexOf('searchBundle = await searchBelieversMeetForUser(userClient, question);');
+    assert.ok(apiKeyCheck >= 0 && quotaCall > apiKeyCheck);
+    assert.ok(missingKeySearch > apiKeyCheck && missingKeySearch < quotaCall);
+    assert.match(api, /A search-only response must not spend/);
     assert.ok(search.includes('modelSafe: false'));
     assert.ok(api.includes('searchBelieversMeetForUser(userClient, question)'));
     assert.ok(api.includes('results: searchBundle.results'));
