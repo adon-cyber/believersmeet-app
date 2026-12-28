@@ -2157,10 +2157,7 @@ function renderGuestEventTicketLookupCard(guest, index) {
     }
 
     const eventTitle = String(guest.event_title || 'Church event');
-    const eventDateValue = guest.event_date ? new Date(guest.event_date) : null;
-    const eventDate = eventDateValue && !Number.isNaN(eventDateValue.getTime())
-        ? eventDateValue.toLocaleString()
-        : 'Date to be announced';
+    const eventDate = guest.event_date ? formatEventDateTime(guest) : 'Date to be announced';
     const venue = String(guest.event_location || 'Venue to be confirmed');
     const churchName = String(guest.church_name || '').trim() || 'Church organiser';
     const churchLogoUrl = safeCouponLogoUrl(guest.church_logo_url);
@@ -3822,7 +3819,7 @@ async function handleCreateEvent(e) {
         const orderIds = ticketOrders.map(order => order.id).filter(Boolean);
         const [eventsResult, registrationsResult] = await Promise.all([
             window.sbClient.from('events')
-                .select('id,title,event_date,location,coupon_color,church_id')
+                .select('id,title,event_date,event_start_time,event_end_time,location,coupon_color,church_id')
                 .in('id', [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))]),
             window.sbClient.from('event_registrations')
                 .select('id,event_ticket_order_id,attendee_name,attendee_email,photo_url')
@@ -4194,30 +4191,8 @@ async function enrichCouponChurchBranding(registrations) {
 
 function isEventCouponExpired(eventDateValue) {
     if (!eventDateValue) return true;
-    const eventDate = new Date(eventDateValue);
-    if (!Number.isFinite(eventDate.getTime())) return true;
-
-    // BelieversMeet's currently enabled event market is Uganda (Africa/Kampala).
-    // Match the database expiry boundary so attendee UI and QR check-in agree.
-    const timeZone = 'Africa/Kampala';
-    const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23'
-    });
-    const eventParts = Object.fromEntries(formatter.formatToParts(eventDate).map(part => [part.type, Number(part.value)]));
-    const nextLocalMidnightAsUtc = new Date(Date.UTC(eventParts.year, eventParts.month - 1, eventParts.day + 1));
-    const expiryParts = Object.fromEntries(formatter.formatToParts(nextLocalMidnightAsUtc).map(part => [part.type, Number(part.value)]));
-    const offsetAtExpiry = Date.UTC(
-        expiryParts.year, expiryParts.month - 1, expiryParts.day,
-        expiryParts.hour, expiryParts.minute, expiryParts.second
-    ) - nextLocalMidnightAsUtc.getTime();
-    return Date.now() >= nextLocalMidnightAsUtc.getTime() - offsetAtExpiry;
+    const expiry = getKampalaEventExpiry(eventDateValue);
+    return !expiry || Date.now() >= expiry.getTime();
 }
 
 async function renderCouponCards(regList) {
