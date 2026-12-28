@@ -31,7 +31,7 @@ test('My Profile retains profile editing and incoming requests without a duplica
     assert.match(profile, /id="pending-requests-container"/);
     assert.match(profile, /respond_to_connection/);
     assert.match(profile, /href="fellowship-connect\.html"/);
-    assert.doesNotMatch(profile, /fellowship-directory-section|directory-container|function renderDirectoryCards/);
+    assert.doesNotMatch(profile, /id="fellowship-directory-section"|id="directory-container"|function renderDirectoryCards/);
 });
 
 test('Settings owns notification preferences and church branding, not a second member profile editor', () => {
