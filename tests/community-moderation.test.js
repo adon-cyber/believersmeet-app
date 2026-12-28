@@ -1,5 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const readProjectFile = relativePath => readFileSync(join(projectRoot, relativePath), 'utf8');
 import { classifyCommunityText, findProfanity, getBlockedCategories } from '../lib/community-moderation-policy.js';
 import { parseSubmittedFields } from '../api/moderate-community-content.js';
 
@@ -35,6 +41,61 @@ test('authenticated prayer and testimony scopes are configured for profanity-onl
     assert.equal(parseSubmittedFields('prayer_request', { content: 'Please pray for me', title: null }).manifest.table, 'prayer_requests');
     assert.equal(parseSubmittedFields('prayer_response', { response_text: 'We are praying' }).manifest.table, 'prayer_responses');
     assert.equal(parseSubmittedFields('prayer_response', { response_text: 'We are praying', status: 'approved' }), null);
+});
+
+test('public publishing scopes are all mapped to the intended text fields', () => {
+    assert.equal(parseSubmittedFields('sermon', { title: 'Sunday message', description: null }).manifest.table, 'sermons');
+    assert.equal(parseSubmittedFields('programme', { title: 'Service', description: '', schedule_text: 'Every Sunday' }).manifest.table, 'programmes');
+    assert.equal(parseSubmittedFields('gallery_caption', { caption: '' }).manifest.table, 'gallery_images');
+    assert.equal(parseSubmittedFields('volunteer_roster', { title: 'Welcome team', description: 'Serve together' }).manifest.table, 'volunteer_roster');
+});
+
+test('main publishing forms invoke the shared pre-publication moderation check', () => {
+    const checks = [
+        ['chat.html', "BMCommunityModeration.review('direct_message'"],
+        ['group-chat.html', "BMCommunityModeration.review('group_message'"],
+        ['js/feed.js', "BMCommunityModeration.review('feed_post'"],
+        ['js/feed.js', "BMCommunityModeration.review('feed_comment'"],
+        ['js/fellowship-connect.js', "BMCommunityModeration.review('fellowship_story'"],
+        ['profile.html', "BMCommunityModeration.review('profile_bio'"],
+        ['events.html', "BMCommunityModeration.review('event'"],
+        ['prayer-wall.html', "BMCommunityModeration.review('prayer_request'"],
+        ['prayer-wall.html', "BMCommunityModeration.review('prayer_response'"],
+        ['testimonies.html', "BMCommunityModeration.review('prayer_request'"],
+        ['testimonies.html', "BMCommunityModeration.review('prayer_response'"],
+        ['admin.html', "BMCommunityModeration.review('programme'"],
+        ['admin.html', "BMCommunityModeration.review('sermon'"],
+        ['admin.html', "BMCommunityModeration.review('gallery_caption'"],
+        ['admin.html', "BMCommunityModeration.review('volunteer_roster'"]
+    ];
+
+    for (const [file, snippet] of checks) {
+        assert.ok(readProjectFile(file).includes(snippet), `${file} must use ${snippet}`);
+    }
+});
+
+test('database migration installs server-side write gates for the protected content tables', () => {
+    const migration = readProjectFile('supabase/migrations/20261228210000_platform_community_standards_moderation.sql');
+    for (const trigger of [
+        'community_moderation_messages',
+        'community_moderation_posts',
+        'community_moderation_comments',
+        'community_moderation_stories',
+        'community_moderation_profile_bio',
+        'community_moderation_events',
+        'community_moderation_community_needs',
+        'community_moderation_announcements',
+        'community_moderation_church_leaders',
+        'community_moderation_groups',
+        'community_moderation_prayer_requests',
+        'community_moderation_prayer_responses',
+        'community_moderation_sermons',
+        'community_moderation_programmes',
+        'community_moderation_gallery_captions',
+        'community_moderation_volunteer_roster'
+    ]) {
+        assert.ok(migration.includes(trigger), `missing database write gate: ${trigger}`);
+    }
 });
 
 test('moderation helper rejects too-long content', () => {
