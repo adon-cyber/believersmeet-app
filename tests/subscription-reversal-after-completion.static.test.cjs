@@ -54,3 +54,15 @@ test('runtime settlement fixture verifies post-completion reversal and stale rep
   assert.match(runtime, /Duplicate reversal notification must remain idempotent/);
   assert.match(runtime, /Reversal review must preserve the verified receipt while recording the provider reversal/);
 });
+
+test('additive Staging repair migration preserves reversal review and statement timestamp semantics', () => {
+  const repair = read('supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql');
+  assert.match(repair, /CREATE OR REPLACE FUNCTION public\\.settle_church_subscription_payment/);
+  assert.match(repair, /IF v_status = 'REVERSED' THEN/);
+  assert.match(repair, /provider_status = 'REVERSED'/);
+  assert.match(repair, /last_error = 'Pesapal returned REVERSED; subscription access was not changed.'/);
+  assert.match(repair, /verified_at = statement_timestamp\\(\\)/);
+  assert.match(repair, /OWNER TO postgres/);
+  assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.settle_church_subscription_payment[\\s\\S]*TO service_role/);
+  assert.doesNotMatch(repair, /GRANT EXECUTE ON FUNCTION public\\.settle_church_subscription_payment[\\s\\S]*TO authenticated/);
+});
