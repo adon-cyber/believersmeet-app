@@ -3196,16 +3196,13 @@ async function handleAdminRegister(event) {
 function readEventDraftFormPayload() {
     const title = document.getElementById('event-title')?.value?.trim() || '';
     const eventDateInput = document.getElementById('event-date')?.value || '';
-    let eventDate = '';
-    if (eventDateInput) {
-        const parsedDate = new Date(eventDateInput);
-        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
-    }
+    const eventDate = eventDateInput ? kampalaDateTimeLocalToIso(eventDateInput) : '';
 
     return {
         title,
         category: document.getElementById('event-category')?.value || '',
         event_date: eventDate,
+        event_end_time: document.getElementById('event-end-time')?.value || '',
         location: document.getElementById('event-location')?.value?.trim() || '',
         description: document.getElementById('event-description')?.value?.trim() || '',
         coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
@@ -3339,7 +3336,8 @@ async function editEventDraft(draftId) {
 
     document.getElementById('event-title').value = payload.title || '';
     document.getElementById('event-category').value = payload.category || 'Fellowship';
-    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-date').value = isoToKampalaDateTimeLocal(payload.event_date);
+    document.getElementById('event-end-time').value = payload.event_end_time || '';
     document.getElementById('event-location').value = payload.location || '';
     document.getElementById('event-description').value = payload.description || '';
     document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
@@ -3454,6 +3452,7 @@ async function handleCreateEvent(e) {
         const title = payload.title;
         const category = payload.category;
         const eventDateInput = document.getElementById('event-date').value;
+        const eventEndTime = document.getElementById('event-end-time').value;
         const location = payload.location;
         const description = payload.description;
         const pricingType = payload.pricing_type;
@@ -3461,15 +3460,15 @@ async function handleCreateEvent(e) {
         const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
-        if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete the event title, date/time, location and description before publishing.');
+        if (!title || !eventDateInput || !eventEndTime || !location || !description) {
+            throw new Error('Complete the event title, start date/time, end time, location and description before publishing.');
         }
-
-        const eventDate = new Date(eventDateInput);
-        if (Number.isNaN(eventDate.getTime())) {
-            throw new Error('Enter a valid event date and time.');
-        }
-        payload.event_date = eventDate.toISOString();
+        const eventDateIso = kampalaDateTimeLocalToIso(eventDateInput);
+        if (!eventDateIso) throw new Error('Enter a valid event start date and time in EAT.');
+        const startTime = eventDateInput.split('T')[1] || '';
+        if (eventEndTime <= startTime) throw new Error('The event end time must be later than its start time on the same Kampala calendar date.');
+        payload.event_date = eventDateIso;
+        payload.event_end_time = eventEndTime;
 
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
@@ -3503,7 +3502,7 @@ async function handleCreateEvent(e) {
             const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
                 p_title: title,
                 p_category: category,
-                p_event_date: eventDate.toISOString(),
+                p_event_date: eventDateIso,
                 p_location: location,
                 p_description: description,
                 p_coupon_color: payload.coupon_color,
@@ -3511,7 +3510,8 @@ async function handleCreateEvent(e) {
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
-                p_capacity: capacity
+                p_capacity: capacity,
+                p_event_end_time: eventEndTime
             });
             if (error) throw error;
             publishedEventId = data;
