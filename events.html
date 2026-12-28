@@ -3946,7 +3946,7 @@ async function handleCreateEvent(e) {
 
         const eventIds = [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))];
         const eventsResult = eventIds.length
-            ? await window.sbClient.from('events').select('id,title,event_date,location,coupon_color,church_id').in('id', eventIds)
+            ? await window.sbClient.rpc('get_my_event_ticket_event_details', { p_event_ids: eventIds })
             : { data: [], error: null };
 
         if (eventsResult.error) console.warn('[events] ticket event details unavailable:', eventsResult.error);
