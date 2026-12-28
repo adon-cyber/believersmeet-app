@@ -31,7 +31,7 @@ jobs:
         run: node --check js/auth-guard.js
 
       - name: Check targeted profile-status routing contracts
-        run: node --test tests/auth-profile-status-routing.static.test.cjs
+        run: node --test tests/auth-profile-status-routing.static.test.cjs tests/auth-profile-status-routing.runtime.test.cjs
 
       - name: Run full repository Node regression suite
         run: node --test tests/*.test.cjs
