@@ -102,6 +102,19 @@ INSERT INTO public.churches(
     ('40000000-0000-4000-8000-000000000202','Disposable AP V1 Church B',
      'APV1CHURCHB','UG','UGX','approved','Test City','Test Address',NULL);
 
+-- Supplier registry and bill-review actions require a currently entitled
+-- church; the disposable churches use valid trial windows for positive paths.
+INSERT INTO public.church_subscriptions (
+    church_id,status,trial_starts_at,trial_ends_at,currency
+) VALUES
+    ('40000000-0000-4000-8000-000000000201'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX'),
+    ('40000000-0000-4000-8000-000000000202'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX');
+
+
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000101',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
