@@ -13,6 +13,13 @@
     let fellowshipScope = 'same';
     let currentDiscoveryIndex = 0;
     let renderGeneration = 0;
+    let fellowshipStoryGroups = new Map();
+    let currentFellowshipStoryOwner = null;
+    let currentFellowshipStoryList = [];
+    let currentFellowshipStoryIndex = 0;
+    let currentFellowshipStoryObjectUrl = null;
+    let fellowshipStoryExpiryTimer = null;
+    let fellowshipStoryRenderToken = 0;
 
     const client = () => window.sbClient || window.supabaseClient || window.supabase;
 
@@ -79,7 +86,7 @@
 
             currentUserProfile = profile;
             document.body.style.display = 'flex';
-            await loadDiscoveryProfiles();
+            await Promise.all([loadDiscoveryProfiles(), loadFellowshipStories()]);
         } catch (error) {
             console.error('Fellowship Connect initialization failed:', error);
             showFeedback('We could not load Fellowship Connect. Please refresh and try again.');
@@ -238,6 +245,383 @@
 
     }
 
+
+    let fellowshipStoryGroups = new Map();
+    let currentFellowshipStoryOwner = null;
+    let currentFellowshipStoryList = [];
+    let currentFellowshipStoryIndex = 0;
+    let currentFellowshipStoryObjectUrl = null;
+    let fellowshipStoryExpiryTimer = null;
+    let fellowshipStoryRenderToken = 0;
+
+    function setFellowshipStoryFeedback(message, success = false) {
+        const node = document.getElementById('fellowship-stories-feedback');
+        if (!node) return;
+        if (!message) {
+            node.className = 'hidden';
+            node.textContent = '';
+            return;
+        }
+        node.textContent = message;
+        node.className = success
+            ? 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800'
+            : 'rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900';
+    }
+
+    async function cleanupExpiredFellowshipStories() {
+        try {
+            const db = client();
+            const result = await db.rpc('list_my_expired_fellowship_stories');
+            if (result.error) throw result.error;
+            for (const expired of (Array.isArray(result.data) ? result.data : [])) {
+                if (expired.media_path) {
+                    const removal = await db.storage.from('fellowship-stories').remove([expired.media_path]);
+                    if (removal.error) {
+                        console.warn('Expired story photo cleanup will retry later.', removal.error);
+                        continue;
+                    }
+                }
+                const deleted = await db.rpc('delete_fellowship_story', { p_story_id: expired.story_id });
+                if (deleted.error) console.warn('Expired story metadata cleanup will retry later.', deleted.error);
+            }
+        } catch (error) {
+            console.warn('Expired story cleanup was deferred.', error);
+        }
+    }
+
+    async function loadFellowshipStories() {
+        const strip = document.getElementById('fellowship-stories-strip');
+        if (!strip || !loggedInUser || !currentUserProfile) return;
+        if (!currentUserProfile.church_id || currentUserProfile.church_id === 'global-fellowship') {
+            strip.innerHTML = '<p class="py-8 text-sm text-slate-500">Join an approved church to share and view connected stories.</p>';
+            return;
+        }
+        try {
+            await cleanupExpiredFellowshipStories();
+            const result = await client().rpc('get_fellowship_stories');
+            if (result.error) throw result.error;
+            const stories = Array.isArray(result.data) ? result.data : [];
+            fellowshipStoryGroups = new Map();
+            for (const story of stories) {
+                if (!story || !story.owner_id || !story.story_id) continue;
+                const expiry = Date.parse(story.expires_at);
+                if (!Number.isFinite(expiry) || expiry <= Date.now()) continue;
+                if (!fellowshipStoryGroups.has(story.owner_id)) fellowshipStoryGroups.set(story.owner_id, []);
+                fellowshipStoryGroups.get(story.owner_id).push(story);
+            }
+            for (const group of fellowshipStoryGroups.values()) {
+                group.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+            }
+            renderFellowshipStories();
+        } catch (error) {
+            console.error('Fellowship stories could not be loaded:', error);
+            strip.innerHTML = '<p class="py-8 text-sm text-slate-500">Stories are temporarily unavailable. Please refresh and try again.</p>';
+        }
+    }
+
+    function renderFellowshipStories() {
+        const strip = document.getElementById('fellowship-stories-strip');
+        if (!strip) return;
+        const parts = [];
+        const ownStories = loggedInUser ? fellowshipStoryGroups.get(loggedInUser.id) || [] : [];
+        const ownImage = ownStories.length ? ownStories[ownStories.length - 1].owner_avatar_url : '';
+        const ownAvatar = (typeof ownImage === 'string' && /^https?:\/\//i.test(ownImage))
+            ? ownImage
+            : 'https://ui-avatars.com/api/?name=You&background=2563eb&color=fff';
+        parts.push(
+            '<button type="button" onclick="openFellowshipStoryComposer()" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-xl p-2 text-center transition hover:bg-blue-50">' +
+                '<span class="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-blue-400 bg-blue-50 text-2xl text-blue-700">' +
+                    (ownStories.length ? '<img src="' + escapeHTML(ownAvatar) + '" alt="" class="h-full w-full rounded-full object-cover">' : '<i class="fas fa-plus"></i>') +
+                    '<span class="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-xs text-white"><i class="fas fa-plus"></i></span>' +
+                '</span><span class="text-xs font-semibold text-slate-700">Your story</span></button>'
+        );
+        for (const [ownerId, group] of fellowshipStoryGroups.entries()) {
+            if (!group.length) continue;
+            const first = group[group.length - 1];
+            const name = first.owner_id === loggedInUser.id ? 'Your story' : (first.owner_name || 'BelieversMeet member');
+            const avatar = typeof first.owner_avatar_url === 'string' && /^https?:\/\//i.test(first.owner_avatar_url)
+                ? first.owner_avatar_url
+                : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=2563eb&color=fff';
+            const countLabel = group.length > 1 ? '<span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-700 px-1 text-[10px] font-bold text-white">' + group.length + '</span>' : '';
+            parts.push(
+                '<button type="button" onclick="openFellowshipStoryGroup(\'' + escapeHTML(ownerId) + '\')" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-xl p-2 text-center transition hover:bg-blue-50">' +
+                    '<span class="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 p-[3px]">' +
+                        '<img src="' + escapeHTML(avatar) + '" alt="" class="h-full w-full rounded-full border-2 border-white object-cover">' + countLabel +
+                    '</span><span class="w-full truncate text-xs font-semibold text-slate-700">' + escapeHTML(name) + '</span></button>'
+            );
+        }
+        strip.innerHTML = parts.join('');
+        if (fellowshipStoryGroups.size === 0) {
+            strip.insertAdjacentHTML('beforeend', '<p class="self-center px-2 text-sm text-slate-500">No connected stories yet. Share the first update with your church community.</p>');
+        }
+    }
+
+    function openFellowshipStoryComposer() {
+        const modal = document.getElementById('fellowship-story-compose-dialog');
+        if (!modal) return;
+        const form = modal.querySelector('form');
+        if (form) form.reset();
+        updateFellowshipStoryComposerFields();
+        modal.hidden = false;
+        modal.style.display = 'flex';
+        document.getElementById('fellowship-story-type')?.focus();
+    }
+
+    function closeFellowshipStoryComposer() {
+        const modal = document.getElementById('fellowship-story-compose-dialog');
+        if (modal) { modal.hidden = true; modal.style.display = 'none'; }
+    }
+
+    function updateFellowshipStoryComposerFields() {
+        const type = document.getElementById('fellowship-story-type')?.value || 'text';
+        const textField = document.getElementById('fellowship-story-text-field');
+        const photoField = document.getElementById('fellowship-story-photo-field');
+        const textInput = document.getElementById('fellowship-story-text');
+        const photoInput = document.getElementById('fellowship-story-photo');
+        if (textField) textField.hidden = type !== 'text';
+        if (photoField) photoField.hidden = type !== 'image';
+        if (textInput) textInput.required = type === 'text';
+        if (photoInput) photoInput.required = type === 'image';
+    }
+
+    async function submitFellowshipStory() {
+        if (!loggedInUser || !currentUserProfile) return;
+        const button = document.getElementById('fellowship-story-submit');
+        const type = document.getElementById('fellowship-story-type')?.value || 'text';
+        const oldText = button?.textContent || 'Share story';
+        if (button) { button.disabled = true; button.textContent = 'Sharing...'; }
+        try {
+            if (type === 'text') {
+                const text = String(document.getElementById('fellowship-story-text')?.value || '').trim();
+                if (!text || text.length > 500) throw new Error('Write an update of up to 500 characters.');
+                const result = await client().rpc('create_fellowship_text_story', { p_text_content: text });
+                if (result.error) throw result.error;
+            } else {
+                const file = document.getElementById('fellowship-story-photo')?.files?.[0];
+                const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+                if (!file || !allowedTypes.includes(file.type)) throw new Error('Choose a JPG, PNG or WebP photo.');
+                if (file.size > 4 * 1024 * 1024) throw new Error('Choose a photo that is 4 MB or smaller.');
+                const storyId = crypto.randomUUID();
+                const extension = file.type === 'image/jpeg' ? 'jpg' : (file.type === 'image/png' ? 'png' : 'webp');
+                const path = loggedInUser.id + '/' + storyId + '.' + extension;
+                const caption = String(document.getElementById('fellowship-story-caption')?.value || '').trim();
+                const upload = await client().storage.from('fellowship-stories').upload(path, file, {
+                    contentType: file.type, cacheControl: '60', upsert: false
+                });
+                if (upload.error) throw upload.error;
+                const result = await client().rpc('create_fellowship_image_story', {
+                    p_story_id: storyId, p_media_path: path, p_caption: caption
+                });
+                if (result.error) {
+                    await client().storage.from('fellowship-stories').remove([path]);
+                    throw result.error;
+                }
+            }
+            closeFellowshipStoryComposer();
+            setFellowshipStoryFeedback('Your story has been shared. It will disappear automatically after 24 hours.', true);
+            await loadFellowshipStories();
+        } catch (error) {
+            console.error('Fellowship story publishing failed:', error);
+            setFellowshipStoryFeedback(
+                error?.message && /500 characters|4 MB|JPG, PNG|240 characters/i.test(error.message)
+                    ? error.message
+                    : 'We could not share your story. Please check the photo or text and try again.'
+            );
+        } finally {
+            if (button) { button.disabled = false; button.textContent = oldText; }
+        }
+    }
+
+    function openFellowshipStoryGroup(ownerId) {
+        const group = fellowshipStoryGroups.get(ownerId) || [];
+        if (!group.length) return;
+        currentFellowshipStoryOwner = ownerId;
+        currentFellowshipStoryList = group.slice();
+        currentFellowshipStoryIndex = 0;
+        const modal = document.getElementById('fellowship-story-viewer-dialog');
+        if (modal) { modal.hidden = false; modal.style.display = 'flex'; }
+        openCurrentFellowshipStory();
+    }
+
+    async function openCurrentFellowshipStory() {
+        const story = currentFellowshipStoryList[currentFellowshipStoryIndex];
+        if (!story) { closeFellowshipStoryViewer(); return; }
+        const token = ++fellowshipStoryRenderToken;
+        if (currentFellowshipStoryObjectUrl) URL.revokeObjectURL(currentFellowshipStoryObjectUrl);
+        currentFellowshipStoryObjectUrl = null;
+        if (fellowshipStoryExpiryTimer) clearTimeout(fellowshipStoryExpiryTimer);
+        const remaining = Date.parse(story.expires_at) - Date.now();
+        if (!Number.isFinite(remaining) || remaining <= 0) {
+            await loadFellowshipStories();
+            closeFellowshipStoryViewer();
+            return;
+        }
+        const ownerIsMe = story.owner_id === loggedInUser?.id;
+        const title = document.getElementById('fellowship-story-viewer-title');
+        const avatar = document.getElementById('fellowship-story-owner-avatar');
+        const expiry = document.getElementById('fellowship-story-viewer-expiry');
+        const textNode = document.getElementById('fellowship-story-viewer-text');
+        const imageNode = document.getElementById('fellowship-story-viewer-image');
+        const captionNode = document.getElementById('fellowship-story-viewer-caption');
+        const viewersButton = document.getElementById('fellowship-story-viewers-button');
+        const deleteButton = document.getElementById('fellowship-story-delete-button');
+        const viewersList = document.getElementById('fellowship-story-viewers-list');
+        if (title) title.textContent = ownerIsMe ? 'Your story' : (story.owner_name || 'BelieversMeet member');
+        if (avatar) {
+            avatar.src = story.owner_avatar_url && /^https?:\/\//i.test(story.owner_avatar_url)
+                ? story.owner_avatar_url
+                : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(story.owner_name || 'Believer') + '&background=2563eb&color=fff';
+            avatar.alt = story.owner_name || 'Story author';
+        }
+        if (expiry) expiry.textContent = 'Expires ' + new Date(story.expires_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (textNode) { textNode.hidden = true; textNode.textContent = ''; }
+        if (imageNode) { imageNode.hidden = true; imageNode.removeAttribute('src'); }
+        if (captionNode) { captionNode.hidden = !story.caption; captionNode.textContent = story.caption || ''; }
+        if (viewersButton) {
+            viewersButton.hidden = !ownerIsMe;
+            viewersButton.textContent = 'Viewers (' + String(story.viewer_count || 0) + ')';
+        }
+        if (deleteButton) deleteButton.hidden = !ownerIsMe;
+        if (viewersList) { viewersList.hidden = true; viewersList.innerHTML = ''; }
+        const previous = document.getElementById('fellowship-story-previous');
+        const next = document.getElementById('fellowship-story-next');
+        if (previous) previous.disabled = currentFellowshipStoryIndex <= 0;
+        if (next) next.disabled = currentFellowshipStoryIndex >= currentFellowshipStoryList.length - 1;
+        const progress = document.getElementById('fellowship-story-progress');
+        if (progress) {
+            progress.innerHTML = currentFellowshipStoryList.map((item, index) =>
+                '<span class="h-1.5 flex-1 rounded-full ' + (index <= currentFellowshipStoryIndex ? 'bg-blue-500' : 'bg-slate-200') + '"></span>'
+            ).join('');
+        }
+
+        if (!ownerIsMe) {
+            const marked = await client().rpc('mark_fellowship_story_viewed', { p_story_id: story.story_id });
+            if (marked.error) {
+                console.warn('Story view was not recorded:', marked.error);
+                if (token === fellowshipStoryRenderToken) closeFellowshipStoryViewer();
+                return;
+            }
+        }
+
+        try {
+            if (story.story_type === 'image') {
+                const download = await client().storage.from('fellowship-stories').download(story.media_path);
+                if (download.error) throw download.error;
+                if (token !== fellowshipStoryRenderToken || Date.now() >= Date.parse(story.expires_at)) return;
+                currentFellowshipStoryObjectUrl = URL.createObjectURL(download.data);
+                if (imageNode) {
+                    imageNode.src = currentFellowshipStoryObjectUrl;
+                    imageNode.hidden = false;
+                }
+            } else if (textNode) {
+                textNode.textContent = story.text_content || '';
+                textNode.hidden = false;
+            }
+            if (token !== fellowshipStoryRenderToken) return;
+            if (fellowshipStoryExpiryTimer) clearTimeout(fellowshipStoryExpiryTimer);
+            fellowshipStoryExpiryTimer = setTimeout(async () => {
+                const nextIndex = currentFellowshipStoryIndex + 1;
+                await loadFellowshipStories();
+                const freshGroup = fellowshipStoryGroups.get(currentFellowshipStoryOwner) || [];
+                currentFellowshipStoryList = freshGroup;
+                if (nextIndex < freshGroup.length) {
+                    currentFellowshipStoryIndex = Math.min(nextIndex, freshGroup.length - 1);
+                    openCurrentFellowshipStory();
+                } else {
+                    closeFellowshipStoryViewer();
+                }
+            }, Math.max(0, remaining) + 25);
+        } catch (error) {
+            console.error('Story content could not be opened:', error);
+            if (token === fellowshipStoryRenderToken) {
+                setFellowshipStoryFeedback('This story is no longer available. Refresh the stories list and try again.');
+                closeFellowshipStoryViewer();
+            }
+        }
+    }
+
+    function moveFellowshipStory(direction) {
+        const nextIndex = currentFellowshipStoryIndex + Number(direction || 0);
+        if (nextIndex < 0 || nextIndex >= currentFellowshipStoryList.length) return;
+        currentFellowshipStoryIndex = nextIndex;
+        openCurrentFellowshipStory();
+    }
+
+    function closeFellowshipStoryViewer() {
+        fellowshipStoryRenderToken++;
+        if (fellowshipStoryExpiryTimer) clearTimeout(fellowshipStoryExpiryTimer);
+        fellowshipStoryExpiryTimer = null;
+        if (currentFellowshipStoryObjectUrl) URL.revokeObjectURL(currentFellowshipStoryObjectUrl);
+        currentFellowshipStoryObjectUrl = null;
+        const modal = document.getElementById('fellowship-story-viewer-dialog');
+        if (modal) { modal.hidden = true; modal.style.display = 'none'; }
+        currentFellowshipStoryList = [];
+        currentFellowshipStoryOwner = null;
+    }
+
+    async function toggleFellowshipStoryViewers() {
+        const story = currentFellowshipStoryList[currentFellowshipStoryIndex];
+        const list = document.getElementById('fellowship-story-viewers-list');
+        if (!story || story.owner_id !== loggedInUser?.id || !list) return;
+        if (!list.hidden) { list.hidden = true; return; }
+        list.hidden = false;
+        list.textContent = 'Loading viewers...';
+        try {
+            const result = await client().rpc('get_fellowship_story_viewers', { p_story_id: story.story_id });
+            if (result.error) throw result.error;
+            const viewers = Array.isArray(result.data) ? result.data : [];
+            if (!viewers.length) {
+                list.textContent = 'No one has viewed this story yet.';
+                return;
+            }
+            list.innerHTML = viewers.map(viewer => {
+                const name = escapeHTML(viewer.viewer_name || 'BelieversMeet member');
+                const avatar = viewer.viewer_avatar_url && /^https?:\/\//i.test(viewer.viewer_avatar_url)
+                    ? viewer.viewer_avatar_url
+                    : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(viewer.viewer_name || 'Believer') + '&background=2563eb&color=fff';
+                return '<div class="flex items-center gap-3 py-2"><img src="' + escapeHTML(avatar) + '" alt="" class="h-8 w-8 rounded-full object-cover"><span class="min-w-0 flex-1 truncate font-semibold text-slate-700">' + name + '</span><span class="text-xs text-slate-500">' + new Date(viewer.viewed_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</span></div>';
+            }).join('');
+        } catch (error) {
+            console.error('Story viewers could not be loaded:', error);
+            list.textContent = 'The viewer list is temporarily unavailable.';
+        }
+    }
+
+    async function deleteCurrentFellowshipStory() {
+        const story = currentFellowshipStoryList[currentFellowshipStoryIndex];
+        if (!story || story.owner_id !== loggedInUser?.id) return;
+        if (!window.confirm('Delete this story? Members will no longer be able to view it.')) return;
+        try {
+            const result = await client().rpc('delete_fellowship_story', { p_story_id: story.story_id });
+            if (result.error) throw result.error;
+            const mediaPath = typeof result.data === 'string' ? result.data : '';
+            let cleanupFailed = false;
+            if (mediaPath) {
+                const removal = await client().storage.from('fellowship-stories').remove([mediaPath]);
+                cleanupFailed = Boolean(removal.error);
+                if (removal.error) console.warn('Story was removed but its private file cleanup will need a retry.', removal.error);
+            }
+            const ownerId = currentFellowshipStoryOwner;
+            await loadFellowshipStories();
+            const updated = fellowshipStoryGroups.get(ownerId) || [];
+            if (updated.length) {
+                currentFellowshipStoryOwner = ownerId;
+                currentFellowshipStoryList = updated;
+                currentFellowshipStoryIndex = Math.min(currentFellowshipStoryIndex, updated.length - 1);
+                openCurrentFellowshipStory();
+            } else {
+                closeFellowshipStoryViewer();
+            }
+            setFellowshipStoryFeedback(
+                cleanupFailed ? 'Your story was deleted. Its photo is no longer available and file cleanup will be retried.' : 'Your story has been deleted.',
+                true
+            );
+        } catch (error) {
+            console.error('Story deletion failed:', error);
+            setFellowshipStoryFeedback('We could not delete this story. Please try again.');
+        }
+    }
+
     function setFellowshipScope(scope) {
         fellowshipScope = scope === 'other' ? 'other' : 'same';
         const sameButton = document.getElementById('connect-same-church');
@@ -315,6 +699,16 @@
             showFeedback('We could not verify this connection. Please refresh and try again.');
         }
     }
+
+    window.openFellowshipStoryComposer = openFellowshipStoryComposer;
+    window.closeFellowshipStoryComposer = closeFellowshipStoryComposer;
+    window.updateFellowshipStoryComposerFields = updateFellowshipStoryComposerFields;
+    window.submitFellowshipStory = submitFellowshipStory;
+    window.openFellowshipStoryGroup = openFellowshipStoryGroup;
+    window.moveFellowshipStory = moveFellowshipStory;
+    window.closeFellowshipStoryViewer = closeFellowshipStoryViewer;
+    window.toggleFellowshipStoryViewers = toggleFellowshipStoryViewers;
+    window.deleteCurrentFellowshipStory = deleteCurrentFellowshipStory;
 
     window.applyFellowshipFilters = applyFellowshipFilters;
     window.setFellowshipScope = setFellowshipScope;
