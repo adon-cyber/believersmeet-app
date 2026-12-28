@@ -4049,7 +4049,7 @@ async function resolveAttendeePhotoUrl(photoValue) {
     }
 }
 
-function printEventTicketCard(card) {
+async function printEventTicketCard(card) {
     if (!card || !card.classList.contains('bm-ticket-coupon') || !card.parentNode) return;
 
     document.querySelectorAll('.bm-ticket-coupon.bm-print-target').forEach(item => {
@@ -4068,7 +4068,6 @@ function printEventTicketCard(card) {
     const cleanup = () => {
         if (cleanedUp) return;
         cleanedUp = true;
-
         card.classList.remove('bm-print-target');
         if (placeholder.parentNode) {
             placeholder.parentNode.insertBefore(card, placeholder);
@@ -4081,12 +4080,22 @@ function printEventTicketCard(card) {
 
     window.addEventListener('afterprint', cleanup, { once: true });
     try {
+        window.BelieversMeetEventTicketQR?.render(card);
+        const qrNode = card.querySelector('[data-bm-ticket-qr]');
+        if (qrNode && !qrNode.querySelector('canvas')) {
+            throw new Error('The admission QR code is not ready yet. Wait for it to appear, then print again.');
+        }
+        if (document.fonts?.ready) await document.fonts.ready;
+        await Promise.all(Array.from(card.querySelectorAll('img')).map(image =>
+            typeof image.decode === 'function' ? image.decode().catch(() => undefined) : Promise.resolve()
+        ));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         window.print();
     } catch (error) {
         window.removeEventListener('afterprint', cleanup);
         cleanup();
         console.error('Unable to print event ticket:', error);
-        showSuccessToast('Unable to open the print dialog. Please try again.', true);
+        showSuccessToast(error?.message || 'Unable to prepare this ticket for printing. Please try again.', true);
     }
 }
 

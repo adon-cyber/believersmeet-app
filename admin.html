@@ -123,6 +123,15 @@
 <link rel="stylesheet" href="css/admin-console-visual.css?v=20261211-admin-console-v5">
     <link rel="stylesheet" href="css/admin-accounting-design-v2.css?v=20261216-evergreen-v1">
 <link rel="stylesheet" href="css/operations-suite-visual-v3.css?v=20261216-ocean-mint-v3">
+    <style>
+        .bm-admin-event-list-row { display:flex !important; align-items:center; justify-content:space-between; gap:1rem; }
+        .bm-admin-event-list-row .bm-admin-event-card-main { flex:1 1 auto; min-width:0; }
+        .bm-admin-event-list-row .bm-admin-event-card-footer { flex:0 0 auto; }
+        @media(max-width:640px) {
+            .bm-admin-event-list-row { align-items:stretch; flex-direction:column; }
+            .bm-admin-event-list-row .bm-admin-event-card-footer { width:100%; }
+        }
+    </style>
 </head>
 <body class="bm-admin-workspace-page bm-admin-console bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
@@ -769,10 +778,15 @@ document.addEventListener('keydown', function (event) {
                                 <label class="block text-sm font-medium text-slate-300 mb-2">Event Title</label>
                                 <input type="text" id="evt-title" placeholder="e.g. Sunday Service, Bible Study" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-300 mb-2">Date & Time</label>
-                                <input type="datetime-local" id="evt-date" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div><label for="evt-date" class="block text-sm font-medium text-slate-300 mb-2">Event Date (EAT)</label><input type="date" id="evt-date" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"></div>
+                                <div><label for="evt-start-time" class="block text-sm font-medium text-slate-300 mb-2">Start Time (EAT)</label><input type="time" id="evt-start-time" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"></div>
+                                <div><label for="evt-end-time" class="block text-sm font-medium text-slate-300 mb-2">End Time (EAT)</label><input type="time" id="evt-end-time" required class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"></div>
                             </div>
+                            <div><label for="evt-category" class="block text-sm font-medium text-slate-300 mb-2">Event Category</label><select id="evt-category" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"><option value="Fellowship">Fellowship</option><option value="Worship">Worship</option><option value="Conference">Conference</option><option value="Outreach">Outreach</option><option value="Training">Training</option></select></div>
+                            <div><label for="evt-location" class="block text-sm font-medium text-slate-300 mb-2">Location</label><input type="text" id="evt-location" maxlength="180" placeholder="Venue or online location" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"></div>
+                            <div><label for="evt-description" class="block text-sm font-medium text-slate-300 mb-2">Description (optional)</label><textarea id="evt-description" rows="2" maxlength="2000" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-slate-100 text-sm"></textarea></div>
+                            <p class="text-xs text-slate-400">All event dates and times use East Africa Time (Africa/Kampala), wherever the user is located.</p>
                             <div class="pt-6">
                                 <button id="schedule-event-btn" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2 text-sm">
                                     <span><i class="fas fa-calendar-plus mr-1"></i> Schedule Event</span>
@@ -1093,7 +1107,7 @@ document.addEventListener('keydown', function (event) {
                 );
 
                 let eventsHtml =
-                    '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">';
+                    '<div class="grid grid-cols-1 gap-3">';
 
                 for (const evt of events) {
                     const attendeeCount = Number(
@@ -1101,8 +1115,11 @@ document.addEventListener('keydown', function (event) {
                     );
 
                     const eventDate = evt.event_date
-                        ? new Date(evt.event_date).toLocaleString()
-                        : 'TBD';
+                        ? new Intl.DateTimeFormat('en-GB', { timeZone:'Africa/Kampala', dateStyle:'medium', timeStyle:'short', hourCycle:'h23' }).format(new Date(evt.event_date)) + ' EAT'
+                        : 'Date to be announced';
+                    const eventTime = evt.event_start_time && evt.event_end_time
+                        ? String(evt.event_start_time).slice(0,5) + ' – ' + String(evt.event_end_time).slice(0,5) + ' EAT'
+                        : '';
 
                     const churchName =
                         churchesMapCache[evt.church_id || evt.host_church_id] ||
@@ -1117,7 +1134,7 @@ document.addEventListener('keydown', function (event) {
 
                     eventsHtml += `
                         <div onclick="selectEventForRoster('${evt.id}', '${escapeHTML(evt.title)}', '${escapeHTML(eventDate)}', '${escapeHTML(churchName)}', ${attendeeCount})"
-                             class="bm-admin-event-card ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" aria-label="View roster for ${escapeHTML(evt.title)}">
+                             class="bm-admin-event-card bm-admin-event-list-row ${currentSelectedEventId === evt.id ? 'is-selected' : ''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" aria-label="View roster for ${escapeHTML(evt.title)}">
                             <div class="bm-admin-event-card-main">
                                 <div class="bm-admin-event-card-heading">
                                     <h4 class="bm-admin-event-card-title">${escapeHTML(evt.title)}</h4>
@@ -1127,6 +1144,7 @@ document.addEventListener('keydown', function (event) {
                                     <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                                     <span>${escapeHTML(eventDate)}</span>
                                 </p>
+                                ${eventTime ? `<p class="bm-admin-event-card-meta"><i class="fas fa-clock" aria-hidden="true"></i><span>${escapeHTML(eventTime)}</span></p>` : ''}
                                 <p class="bm-admin-event-card-meta">
                                     <i class="fas fa-church" aria-hidden="true"></i>
                                     <span>${escapeHTML(churchName)}</span>
@@ -3297,17 +3315,32 @@ try {
             btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Scheduling...`;
 
             try {
-                const { error } = await window.sbClient.from('events').insert([{
-                    title: document.getElementById('evt-title').value,
-                    event_date: document.getElementById('evt-date').value,
-                    church_id: currentUserProfile.church_id,
-                    created_by: currentUserProfile.id
-                }]);
-                
+                const eventDate = document.getElementById('evt-date').value;
+                const startTime = document.getElementById('evt-start-time').value;
+                const endTime = document.getElementById('evt-end-time').value;
+                if (!eventDate || !startTime || !endTime || endTime <= startTime) {
+                    throw new Error('Enter an event date, a start time and an end time later than the start time. All times use EAT.');
+                }
+                const { data: createdEventId, error } = await window.sbClient.rpc('create_event_with_schedule_secure', {
+                    p_title: document.getElementById('evt-title').value.trim(),
+                    p_category: document.getElementById('evt-category').value || 'Fellowship',
+                    p_event_date: eventDate + 'T00:00:00+03:00',
+                    p_location: document.getElementById('evt-location').value.trim() || 'To be announced',
+                    p_description: document.getElementById('evt-description').value.trim(),
+                    p_coupon_color: '#2563eb',
+                    p_image_url: null,
+                    p_pricing_type: 'free',
+                    p_ticket_price: 0,
+                    p_currency_code: 'UGX',
+                    p_capacity: null,
+                    p_event_start_time: startTime,
+                    p_event_end_time: endTime
+                });
                 if (error) throw error;
-                
-                showNotification("Event scheduled successfully!", "success");
+                if (!createdEventId) throw new Error('The event could not be confirmed as created.');
+                showNotification('Your event has been scheduled successfully in Kampala time.', 'success');
                 e.target.reset();
+                if (typeof loadAdminEventRegistrationsSection === 'function') await loadAdminEventRegistrationsSection();
             } catch (err) {
                 showNotification("Error: " + err.message, "error");
             } finally {

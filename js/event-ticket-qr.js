@@ -3,7 +3,7 @@
 
     const MEMBER_TICKET = /^BM-TKT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const GUEST_TICKET = /^BM-GUEST-TKT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const FREE_COUPON = /^[A-Z0-9][A-Z0-9-]{3,31}$/i;
+    const FREE_COUPON = /^[A-Z0-9][A-Z0-9_-]{2,63}$/i;
     let scanner = null;
     let scannerStarting = false;
     let scannerStopping = false;
@@ -16,22 +16,25 @@
     }
 
     function renderTicketQrs(root) {
-        if (!root || typeof root.querySelectorAll !== 'function') return;
+        if (!root || typeof root.querySelectorAll !== 'function') return false;
         const nodes = [];
         if (root.matches?.('[data-bm-ticket-qr]')) nodes.push(root);
         nodes.push(...root.querySelectorAll('[data-bm-ticket-qr]'));
 
+        let allRendered = true;
         nodes.forEach(node => {
             if (node.dataset.bmTicketQrRendered === 'true') return;
             const reference = String(node.getAttribute('data-bm-ticket-qr') || '').trim();
             if (!isAdmissionReference(reference)) {
-                node.textContent = 'QR unavailable';
+                node.textContent = 'QR unavailable. Check the admission reference with the organiser.';
                 node.dataset.bmTicketQrRendered = 'true';
+                allRendered = false;
                 return;
             }
 
             if (!window.qrcanvas || typeof window.qrcanvas.qrcanvas !== 'function') {
-                node.textContent = 'QR could not be displayed. Use the printed ticket reference.';
+                node.textContent = 'QR is loading. Please wait a moment before printing.';
+                allRendered = false;
                 return;
             }
 
@@ -48,13 +51,18 @@
                 canvas.setAttribute('aria-label', 'Scannable event admission QR code');
                 canvas.setAttribute('width', '220');
                 canvas.setAttribute('height', '220');
+                canvas.style.display = 'block';
+                canvas.style.width = '160px';
+                canvas.style.height = '160px';
                 node.replaceChildren(canvas);
                 node.dataset.bmTicketQrRendered = 'true';
             } catch (error) {
                 console.warn('[events] ticket QR rendering failed:', error);
-                node.textContent = 'QR could not be displayed. Use the printed ticket reference.';
+                node.textContent = 'QR could not be displayed. Please refresh the pass before printing.';
+                allRendered = false;
             }
         });
+        return allRendered;
     }
 
     function setScannerStatus(message, tone) {
@@ -188,6 +196,7 @@
 
     function initTicketQrTools() {
         renderTicketQrs(document);
+        window.addEventListener('load', () => renderTicketQrs(document), { once: true });
         const observer = new MutationObserver(records => {
             records.forEach(record => {
                 record.addedNodes.forEach(node => {

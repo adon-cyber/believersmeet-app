@@ -257,6 +257,23 @@
                     </p>
                 </div>
 
+<div id="referral-source-field" class="space-y-1.5">
+                    <label for="referral-source" class="mb-1.5 block text-sm font-semibold text-slate-700">How did you hear about BelieversMeet? <span class="font-normal text-slate-500">(Optional)</span></label>
+                    <select id="referral-source" name="referralSource" class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10">
+                        <option value="">Choose an answer (optional)</option>
+                        <option value="social_media">Social media</option>
+<option value="friend_family">Friend or family</option>
+<option value="church_or_ministry">My church or a ministry leader</option>
+<option value="search_engine">Google or another search engine</option>
+<option value="event_conference">A church event or conference</option>
+<option value="online_advertisement">An online advertisement</option>
+<option value="website_article">A website, blog or online article</option>
+<option value="other">Other</option>
+<option value="prefer_not_to_say">Prefer not to say</option>
+                    </select>
+                    <p class="text-xs leading-5 text-slate-500">We use this broad category to understand which channels help believers find BelieversMeet.</p>
+                </div>
+
                 <label for="terms-acceptance" class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-700">
                     <input id="terms-acceptance" type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                     <span>I have read and agree to the <a href="terms-of-use.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline">BelieversMeet Terms of Use</a>. Read the <a href="privacy-notice.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-700 underline">Privacy Notice</a> for details about member information.</span>
@@ -369,6 +386,15 @@
         const existingSessionFeedLink = document.getElementById('existing-session-feed-link');
         const churchCodeField = document.getElementById('church-code-field');
         const churchCodeInput = document.getElementById('church-id-input');
+        const referralSourceField = document.getElementById('referral-source-field');
+        const referralSourceInput = document.getElementById('referral-source');
+        const VALID_REFERRAL_SOURCES = new Set(['social_media','friend_family','church_or_ministry','search_engine','event_conference','online_advertisement','website_article','other','prefer_not_to_say']);
+        try {
+            const carriedSource = sessionStorage.getItem('bm_referral_source');
+            if (referralSourceInput && VALID_REFERRAL_SOURCES.has(carriedSource)) referralSourceInput.value = carriedSource;
+        } catch (error) {
+            console.warn('Saved referral selection is unavailable:', error);
+        }
         const memberEmailVerificationPanel = document.getElementById('member-email-verification-panel');
         const memberVerifyEmailInput = document.getElementById('member-verify-email');
         const memberVerifyCodeInput = document.getElementById('member-verify-code');
@@ -459,6 +485,7 @@
 
             const accountInputs = accountFields.querySelectorAll('input');
             accountFields.classList.toggle('hidden', hasExistingSession);
+            referralSourceField?.classList.toggle('hidden', hasExistingSession);
             accountInputs.forEach(input => {
                 input.required = !hasExistingSession;
                 input.disabled = hasExistingSession;
@@ -750,6 +777,10 @@ form.addEventListener('submit', async event => {
                 const email = document.getElementById('email').value.trim().toLowerCase();
                 const password = document.getElementById('password').value;
                 const confirmPassword = document.getElementById('confirm-password').value;
+                const referralSource = referralSourceInput?.value || '';
+                if (referralSource && !VALID_REFERRAL_SOURCES.has(referralSource)) {
+                    throw new Error('Choose a valid answer for how you heard about BelieversMeet.');
+                }
 
                 if (fullName.length < 2 || fullName.length > 100) {
                     throw new Error('Please enter your full name (2–100 characters).');
@@ -803,7 +834,8 @@ form.addEventListener('submit', async event => {
                         data: {
                             full_name: fullName,
                             display_name: fullName,
-                            account_identity_type: 'member'
+                            account_identity_type: 'member',
+                            ...(VALID_REFERRAL_SOURCES.has(referralSource) ? { referral_source: referralSource } : {})
                         },
                         emailRedirectTo: redirectUrl
                     }
@@ -826,6 +858,8 @@ form.addEventListener('submit', async event => {
                 if (Array.isArray(authSignupData.user.identities) && authSignupData.user.identities.length === 0) {
                     throw new Error('This email may already have a BelieversMeet account. Please sign in instead.');
                 }
+
+                try { sessionStorage.removeItem('bm_referral_source'); } catch (_) { /* optional browser storage */ }
 
                 // Do not accept a session for an email that Auth reports as unconfirmed.
                 // This also protects projects that allow unverified email sign-in.
