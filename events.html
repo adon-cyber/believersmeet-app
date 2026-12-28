@@ -1199,9 +1199,20 @@
                     <option value="Outreach">Outreach</option>
                 </select>
             </div>
-            <div>
-                <label class="bm-form-label">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="bm-form-control">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label for="event-date" class="bm-form-label">Event Date (EAT)</label>
+                    <input type="date" id="event-date" required class="bm-form-control">
+                </div>
+                <div>
+                    <label for="event-start-time" class="bm-form-label">Start Time (EAT)</label>
+                    <input type="time" id="event-start-time" required class="bm-form-control">
+                </div>
+                <div>
+                    <label for="event-end-time" class="bm-form-label">End Time (EAT)</label>
+                    <input type="time" id="event-end-time" required class="bm-form-control">
+                </div>
+                <p class="sm:col-span-3 text-xs text-slate-600">All event times use Kampala time (East Africa Time). Free coupons remain valid throughout the event date and expire at midnight after that date.</p>
             </div>
             <div>
                 <label class="bm-form-label">Location</label>
@@ -1851,13 +1862,83 @@
     window.addEventListener('focus', refreshVisibleEvents);
 }
 
+function getKampalaDateParts(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Kampala',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(date).map(part => [part.type, Number(part.value)]));
+    return parts.year && parts.month && parts.day ? parts : null;
+}
+
+function getKampalaEventExpiry(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return null;
+    const nextDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1));
+    const utcAnchor = Date.UTC(nextDay.getUTCFullYear(), nextDay.getUTCMonth(), nextDay.getUTCDate(), 0, 0, 0);
+    const localClock = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Kampala',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+    }).formatToParts(new Date(utcAnchor)).map(part => [part.type, Number(part.value)]));
+    return new Date(utcAnchor - ((localClock.hour * 60 + localClock.minute) * 60000));
+}
+
+function formatKampalaEventDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date to be announced';
+    return new Intl.DateTimeFormat(undefined, {
+        timeZone: 'Africa/Kampala',
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    }).format(date);
+}
+
+function formatEventClockTime(value) {
+    const match = String(value || '').match(/^(\\d{2}):(\\d{2})/);
+    if (!match) return '';
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) return '';
+    return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(undefined, {
+        timeZone: 'UTC',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+}
+
+function formatEventTimeRange(eventRecord) {
+    const start = formatEventClockTime(eventRecord?.event_start_time);
+    const end = formatEventClockTime(eventRecord?.event_end_time);
+    return start && end ? start + ' – ' + end + ' EAT' : '';
+}
+
+function formatEventDateTime(eventRecord) {
+    const date = formatKampalaEventDate(eventRecord?.event_date);
+    const time = formatEventTimeRange(eventRecord);
+    return time ? date + ' · ' + time : date;
+}
+
+function toKampalaEventDateTimestamp(value) {
+    const dateValue = String(value || '').trim();
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) return '';
+    const date = new Date(dateValue + 'T00:00:00+03:00');
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
 async function loadEvents() {
     const container = document.getElementById('events-container');
     const archiveContainer = document.getElementById('events-archive-container');
 
     try {
         const { data: events, error } =
-            await window.sbClient.rpc('get_visible_events');
+            await window.sbClient.rpc('get_visible_events_with_schedule');
 
         if (error) throw error;
 
@@ -1930,18 +2011,11 @@ async function loadEvents() {
         const past = [];
 
         enriched.forEach(evt => {
-            const start = new Date(evt.event_date);
-            const registrationDeadline = new Date(Date.UTC(
-                start.getUTCFullYear(),
-                start.getUTCMonth(),
-                start.getUTCDate() + 1,
-                0, 0, 0, 0
-            ));
-
+            const registrationDeadline = getKampalaEventExpiry(evt.event_date);
             const item = {
                 ...evt,
-                registration_deadline: registrationDeadline.toISOString(),
-                is_ended: now >= registrationDeadline
+                registration_deadline: registrationDeadline ? registrationDeadline.toISOString() : null,
+                is_ended: registrationDeadline ? now >= registrationDeadline : false
             };
 
             if (item.is_ended) past.push(item);
@@ -2548,8 +2622,9 @@ async function handleAdminRegister(event) {
             const imageUrl = getEventImageUrl(evt);
             const eventDate = evt.event_date ? new Date(evt.event_date) : null;
             const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
-                ? eventDate.toLocaleString()
+                ? formatKampalaEventDate(evt.event_date)
                 : 'Date to be announced';
+            const timeLabel = formatEventTimeRange(evt);
             const attendeeCount = Array.isArray(evt.event_registrations)
                 ? evt.event_registrations.length
                 : 0;
@@ -2593,6 +2668,7 @@ async function handleAdminRegister(event) {
                         </div>
                         <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
                         <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
+                        ${timeLabel ? `<p class="text-sm text-gray-600"><i class="far fa-clock mr-1"></i> ${escapeHtml(timeLabel)}</p>` : ''}
                         <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${capacityLabel ? `<p class="text-xs font-semibold ${evt.is_capacity_full ? 'text-rose-700' : 'text-slate-500'}">${escapeHtml(capacityLabel)}</p>` : ''}
                         ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
@@ -2644,7 +2720,8 @@ async function handleAdminRegister(event) {
                             <span class="text-xs text-slate-400">${escapeHtml(evt.category || 'Fellowship')}</span>
                         </div>
                         <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
-                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
+                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${escapeHtml(formatKampalaEventDate(evt.event_date))}</p>
+                        ${formatEventTimeRange(evt) ? `<p class="text-slate-400 text-xs"><i class="far fa-clock mr-1"></i> ${escapeHtml(formatEventTimeRange(evt))}</p>` : ''}
                         <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
                         
@@ -2742,8 +2819,9 @@ async function handleAdminRegister(event) {
         }
         selectedFreeRegistrationEvent = eventRecord;
         document.getElementById('free-registration-event-title').textContent = eventRecord.title || 'Church event';
-        const date = eventRecord.event_date ? new Date(eventRecord.event_date) : null;
-        document.getElementById('free-registration-event-date').textContent = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date to be announced';
+        document.getElementById('free-registration-event-date').textContent = eventRecord.event_date
+            ? formatEventDateTime(eventRecord)
+            : 'Date to be announced';
         document.getElementById('free-registration-event-location').textContent = eventRecord.location || 'Venue to be announced';
         document.getElementById('free-registration-error')?.classList.add('hidden');
         const modal = document.getElementById('free-registration-modal');
@@ -2956,16 +3034,14 @@ async function handleAdminRegister(event) {
 function readEventDraftFormPayload() {
     const title = document.getElementById('event-title')?.value?.trim() || '';
     const eventDateInput = document.getElementById('event-date')?.value || '';
-    let eventDate = '';
-    if (eventDateInput) {
-        const parsedDate = new Date(eventDateInput);
-        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
-    }
+    const eventDate = toKampalaEventDateTimestamp(eventDateInput);
 
     return {
         title,
         category: document.getElementById('event-category')?.value || '',
         event_date: eventDate,
+        event_start_time: document.getElementById('event-start-time')?.value || '',
+        event_end_time: document.getElementById('event-end-time')?.value || '',
         location: document.getElementById('event-location')?.value?.trim() || '',
         description: document.getElementById('event-description')?.value?.trim() || '',
         coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
@@ -3010,13 +3086,12 @@ function resetEventFormForNew() {
     updateEventPricingControls();
 }
 
-function toDateTimeLocalInput(value) {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    const pad = number => String(number).padStart(2, '0');
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-        + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+function toKampalaDateInput(value) {
+    const parts = getKampalaDateParts(value);
+    if (!parts) return '';
+    return String(parts.year).padStart(4, '0') + '-'
+        + String(parts.month).padStart(2, '0') + '-'
+        + String(parts.day).padStart(2, '0');
 }
 
 async function loadEventDrafts() {
@@ -3037,8 +3112,9 @@ async function loadEventDrafts() {
         container.innerHTML = eventDraftRecords.map(draft => {
             const payload = draft.payload || {};
             const title = payload.title || 'Untitled event draft';
-            const date = payload.event_date ? new Date(payload.event_date) : null;
-            const dateLabel = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Date not set';
+            const dateLabel = payload.event_date
+                ? formatEventDateTime(payload)
+                : 'Date not set';
             const pricing = payload.pricing_type === 'paid' && payload.ticket_price && payload.currency_code
                 ? (String(payload.currency_code).toUpperCase() + ' ' + payload.ticket_price)
                 : (payload.pricing_type === 'free' ? 'Free admission' : 'Pricing not completed');
@@ -3099,7 +3175,9 @@ async function editEventDraft(draftId) {
 
     document.getElementById('event-title').value = payload.title || '';
     document.getElementById('event-category').value = payload.category || 'Fellowship';
-    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-date').value = toKampalaDateInput(payload.event_date);
+    document.getElementById('event-start-time').value = payload.event_start_time || '';
+    document.getElementById('event-end-time').value = payload.event_end_time || '';
     document.getElementById('event-location').value = payload.location || '';
     document.getElementById('event-description').value = payload.description || '';
     document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
@@ -3152,7 +3230,7 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
-        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
             p_draft_id: currentEventDraftId,
             p_payload: payload
         });
@@ -3214,6 +3292,8 @@ async function handleCreateEvent(e) {
         const title = payload.title;
         const category = payload.category;
         const eventDateInput = document.getElementById('event-date').value;
+        const startTime = payload.event_start_time;
+        const endTime = payload.event_end_time;
         const location = payload.location;
         const description = payload.description;
         const pricingType = payload.pricing_type;
@@ -3221,13 +3301,18 @@ async function handleCreateEvent(e) {
         const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
-        if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete the event title, date/time, location and description before publishing.');
+        if (!title || !eventDateInput || !startTime || !endTime || !location || !description) {
+            throw new Error('Complete the event title, date, start time, end time, location and description before publishing.');
+        }
+        if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)
+            || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(endTime)
+            || endTime <= startTime) {
+            throw new Error('Choose valid same-day start and end times. The end time must be later than the start time.');
         }
 
-        const eventDate = new Date(eventDateInput);
+        const eventDate = new Date(toKampalaEventDateTimestamp(eventDateInput));
         if (Number.isNaN(eventDate.getTime())) {
-            throw new Error('Enter a valid event date and time.');
+            throw new Error('Enter a valid event date.');
         }
         payload.event_date = eventDate.toISOString();
 
@@ -3235,7 +3320,7 @@ async function handleCreateEvent(e) {
 
         let publishedEventId = null;
         if (currentEventDraftId) {
-            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_schedule_secure', {
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
             });
@@ -3249,7 +3334,7 @@ async function handleCreateEvent(e) {
                 if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
             }
 
-            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_schedule_secure', {
                 p_draft_id: currentEventDraftId
             });
             if (error) throw error;
@@ -3260,7 +3345,7 @@ async function handleCreateEvent(e) {
                 throw new Error('Attendance capacity must be a whole number between 1 and 1,000,000, or left blank for unlimited.');
             }
 
-            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('create_event_with_schedule_secure', {
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
@@ -3271,7 +3356,9 @@ async function handleCreateEvent(e) {
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
-                p_capacity: capacity
+                p_capacity: capacity,
+                p_event_start_time: startTime,
+                p_event_end_time: endTime
             });
             if (error) throw error;
             publishedEventId = data;
@@ -3791,7 +3878,7 @@ async function handleCreateEvent(e) {
             const registration = registrationMap.get(order.id) || null;
             const trackingId = trackingIdByOrder.get(order.id) || '';
             const eventTitle = event.title || 'Church event';
-            const eventDate = event.event_date ? new Date(event.event_date).toLocaleString() : 'Date to be announced';
+            const eventDate = event.event_date ? formatEventDateTime(event) : 'Date to be announced';
             const venue = event.location || 'Venue to be confirmed';
             const amount = formatEventCurrency(Number(order.amount), order.currency_code || 'UGX');
             const merchantReference = String(order.merchant_reference || '').trim();
@@ -4145,7 +4232,7 @@ async function renderCouponCards(regList) {
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
-        const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
+        const eventDate = evt.event_date ? formatEventDateTime(evt) : 'Date to be announced';
         const pricingType = String(evt.pricing_type || 'legacy_unpriced').trim().toLowerCase();
         const isFree = pricingType === 'free';
         const amountDisplay = getEventPricingLabel(evt);
