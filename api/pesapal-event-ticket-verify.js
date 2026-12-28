@@ -316,11 +316,25 @@ export default async function handler(req, res) {
         if (transaction.status === 'FAILED' && providerStatus === 'PENDING') nextStatus = 'FAILED';
 
         stage = 'transaction_status_update';
-        const { error: updateError } = await admin
+        const { data: updatedTransaction, error: updateError } = await admin
             .from('transactions')
             .update({ status: nextStatus, pesapal_tracking_id: trackingId, updated_at: new Date().toISOString() })
-            .eq('id', transaction.id);
+            .eq('id', transaction.id)
+            // Compare-and-set against the status read before the Pesapal call.
+            // A concurrent IPN / verification must win over this stale response.
+            .eq('status', transaction.status)
+            .select('id')
+            .maybeSingle();
         if (updateError) throw new Error('Verified payment status could not be saved.');
+        if (!updatedTransaction) {
+            return res.status(409).json({
+                success: false,
+                verified: false,
+                retryable: true,
+                payment_state_unchanged: true,
+                error: 'The payment status changed during verification. Check this same payment again; do not start another checkout.'
+            });
+        }
 
         // Pesapal's confirmation_code is required for a future RefundRequest.
         // Save it through a service-role-only RPC before any ticket fulfillment.

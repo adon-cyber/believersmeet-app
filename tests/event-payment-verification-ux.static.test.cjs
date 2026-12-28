@@ -82,3 +82,21 @@ test('a timed-out Pesapal response happens before any transaction update or fulf
   assert.ok(transactionUpdate > statusRequest, 'transaction update must happen only after a provider response');
   assert.ok(fulfillment > statusRequest, 'ticket fulfilment must happen only after a provider response');
 });
+
+test('event-ticket verification uses compare-and-set so a stale provider response cannot overwrite a concurrent status', () => {
+  const api = read('api/pesapal-event-ticket-verify.js');
+  const statusUpdate = api.indexOf(".update({ status: nextStatus");
+  const statusCompare = api.indexOf(".eq('status', transaction.status)", statusUpdate);
+  const returnedRow = api.indexOf(".select('id')", statusCompare);
+  const noMatch = api.indexOf("if (!updatedTransaction)", returnedRow);
+  const providerConfirmation = api.indexOf('provider_confirmation_persistence', noMatch);
+
+  assert.ok(statusUpdate >= 0);
+  assert.ok(statusCompare > statusUpdate, 'update must compare against the status originally read');
+  assert.ok(returnedRow > statusCompare, 'update must return the row only when the compare-and-set succeeds');
+  assert.ok(noMatch > returnedRow && providerConfirmation > noMatch);
+  const conflict = api.slice(noMatch, providerConfirmation);
+  assert.match(conflict, /res\.status\(409\)/);
+  assert.match(conflict, /payment_state_unchanged: true/);
+  assert.match(conflict, /do not start another checkout/i);
+});

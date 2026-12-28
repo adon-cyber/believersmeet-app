@@ -1,0 +1,37 @@
+name: Event-ticket payment status concurrency
+
+on:
+  push:
+    branches:
+      - preview/event-ticket-verification-cas-20261228
+  pull_request:
+    branches:
+      - 'work/event-coupon-event-date-expiry-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-ticket-status-cas-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event-ticket-status-cas:
+    name: event-ticket-status-cas-and-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+
+      - name: Check event-ticket verification JavaScript syntax
+        run: node --check api/pesapal-event-ticket-verify.js
+
+      - name: Check stale payment status regression
+        run: node --test tests/event-payment-verification-ux.static.test.cjs tests/pesapal-invalid-status-review.static.test.cjs
+
+      - name: Run full repository Node regression suite
+        run: node --test tests/*.test.cjs
