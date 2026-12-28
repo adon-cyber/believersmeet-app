@@ -215,11 +215,20 @@
 
     function setFellowshipScope(scope) {
         fellowshipScope = scope === 'other' ? 'other' : 'same';
-        document.getElementById('connect-same-church')?.classList.toggle('bg-blue-600', fellowshipScope === 'same');
-        document.getElementById('connect-same-church')?.classList.toggle('text-white', fellowshipScope === 'same');
-        document.getElementById('connect-same-church')?.classList.toggle('border', fellowshipScope !== 'same');
-        document.getElementById('connect-other-churches')?.classList.toggle('bg-blue-600', fellowshipScope === 'other');
-        document.getElementById('connect-other-churches')?.classList.toggle('text-white', fellowshipScope === 'other');
+        const sameButton = document.getElementById('connect-same-church');
+        const otherButton = document.getElementById('connect-other-churches');
+        if (sameButton) {
+            sameButton.className = fellowshipScope === 'same'
+                ? 'rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white'
+                : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-200';
+            sameButton.setAttribute('aria-pressed', fellowshipScope === 'same' ? 'true' : 'false');
+        }
+        if (otherButton) {
+            otherButton.className = fellowshipScope === 'other'
+                ? 'rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white'
+                : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-200';
+            otherButton.setAttribute('aria-pressed', fellowshipScope === 'other' ? 'true' : 'false');
+        }
         discoveryProfiles = fellowshipScope === 'same' ? sameChurchProfiles : otherChurchProfiles;
         currentDiscoveryIndex = 0;
         renderCurrentDiscoveryCard();
