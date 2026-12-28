@@ -28,14 +28,24 @@ test('completed subscription payments process verified reversals before the comp
   assert.match(fn, /subscription_payment_review/);
 });
 
-test('stale completion callbacks cannot clear an already recorded reversal review', () => {
-  const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
-  const end = migration.indexOf('$function$;', start);
-  const fn = migration.slice(start, end);
-  const reviewGuard = fn.indexOf("IF v_attempt.state = 'review'");
-  const completionShortcut = fn.indexOf("IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN");
-  assert.ok(reviewGuard >= 0 && completionShortcut > reviewGuard);
-  assert.ok(fn.includes("last_error = 'Pesapal returned REVERSED; subscription access was not changed.'"));
+test('stale completion callbacks cannot clear an already recorded reversal review in both subscription migrations', () => {
+  const alignment = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql'),
+    'utf8'
+  );
+  for (const source of [migration, alignment]) {
+    const start = source.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+    const end = source.indexOf('$function$;', start);
+    const fn = source.slice(start, end);
+    const reviewGuard = fn.indexOf("IF v_attempt.state = 'review'");
+    const completionShortcut = fn.indexOf("IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN");
+    assert.ok(start >= 0 && end > start);
+    assert.ok(reviewGuard >= 0 && completionShortcut > reviewGuard);
+    assert.ok(fn.includes("last_error = 'Pesapal returned REVERSED; subscription access was not changed.'"));
+  }
+  const alignedFunctionStart = alignment.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+  const alignedFunctionEnd = alignment.indexOf('$function$;', alignedFunctionStart);
+  assert.match(alignment.slice(alignedFunctionStart, alignedFunctionEnd), /verified_at = statement_timestamp\(\)/);
 });
 
 test('runtime settlement fixture verifies post-completion reversal and stale replay behavior', () => {
