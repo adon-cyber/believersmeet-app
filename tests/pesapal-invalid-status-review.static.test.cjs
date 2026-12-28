@@ -91,3 +91,38 @@ test('provider diagnostic logs capture only the status, code and reference suffi
   assert.doesNotMatch(verify, /console\.(?:info|warn|error)\([^)]*(?:card_number|cvv|consumer_secret)/i);
   assert.doesNotMatch(ipn, /console\.(?:info|warn|error)\([^)]*(?:card_number|cvv|consumer_secret)/i);
 });
+
+test('donation verifier and shared Pesapal IPN both preserve FAILED against a stale PENDING response', () => {
+  const verify = read('api/pesapal-verify.js');
+  const ipn = read('api/pesapal-ipn.js');
+
+  for (const [label, source] of [['manual verifier', verify], ['shared IPN', ipn]]) {
+    const statusDecision = source.indexOf('let nextStatus = verifiedStatus');
+    const compare = source.indexOf(".eq('status', transaction.status)", statusDecision);
+    assert.ok(statusDecision >= 0, label + ' must calculate the next payment state');
+    assert.ok(compare > statusDecision, label + ' must retain its compare-and-set update');
+
+    const decisionBlock = source.slice(statusDecision, compare);
+    assert.match(
+      decisionBlock,
+      /transaction\.status === 'FAILED'[\s\S]*?verifiedStatus === 'PENDING'[\s\S]*?nextStatus = 'FAILED'/
+    );
+    assert.match(
+      decisionBlock,
+      /transaction\.status === 'COMPLETED'[\s\S]*?nextStatus = 'COMPLETED'/
+    );
+    assert.match(decisionBlock, /transaction\.status === 'REVERSED'[\s\S]*?nextStatus = 'REVERSED'/);
+  }
+});
+
+test('a stale Pending IPN for a failed transaction does not reach fulfillment as Pending', () => {
+  const ipn = read('api/pesapal-ipn.js');
+  const statusDecision = ipn.indexOf('let nextStatus = verifiedStatus');
+  const update = ipn.indexOf(".update({", statusDecision);
+  const ticketFulfillment = ipn.indexOf("event_ticket_process_verified_transaction", update);
+
+  assert.ok(statusDecision >= 0 && update > statusDecision);
+  const decisionBlock = ipn.slice(statusDecision, update);
+  assert.match(decisionBlock, /transaction\.status === 'FAILED'[\s\S]*?verifiedStatus === 'PENDING'[\s\S]*?nextStatus = 'FAILED'/);
+  assert.ok(ticketFulfillment > update, 'event-ticket fulfillment must happen only after the guarded status update');
+});
