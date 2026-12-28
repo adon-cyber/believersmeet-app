@@ -51,7 +51,14 @@ CREATE TABLE public.events (
     title text NOT NULL,
     church_id uuid,
     host_church_id uuid,
-    invited_church_ids uuid[] NOT NULL DEFAULT ARRAY[]::uuid[]
+    invited_church_ids uuid[] NOT NULL DEFAULT ARRAY[]::uuid[],
+    description text,
+    event_date timestamp with time zone NOT NULL DEFAULT (pg_catalog.statement_timestamp() + INTERVAL '1 day'),
+    location text,
+    bible_link text,
+    category text,
+    image_url text,
+    coupon_color text
 );
 CREATE TABLE public.event_invitations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -88,11 +95,17 @@ INSERT INTO public.events (id,title,church_id,host_church_id,invited_church_ids)
 ('20000000-0000-4000-8000-000000000002','Church-invited global event',NULL,NULL,ARRAY['40000000-0000-4000-8000-000000000002']::uuid[]),
 ('20000000-0000-4000-8000-000000000003','Individually invited global event',NULL,NULL,ARRAY[]::uuid[]),
 ('20000000-0000-4000-8000-000000000004','Church-owned event', '40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
-('20000000-0000-4000-8000-000000000005','Declined-invitation global event',NULL,NULL,ARRAY[]::uuid[]);
+('20000000-0000-4000-8000-000000000005','Declined-invitation global event',NULL,NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000006','Declined-invitation church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000007','Accepted-invitation church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000008','Invited church event','40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]);
 INSERT INTO public.event_invitations (event_id,member_id,status) VALUES
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','invited'),
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited'),
-('20000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000004','declined');
+('20000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000004','declined'),
+('20000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000004','declined'),
+('20000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000003','accepted'),
+('20000000-0000-4000-8000-000000000008','10000000-0000-4000-8000-000000000003','invited');
 
 \ir ../supabase/migrations/20261228120000_restrict_public_visibility_of_invited_global_events.sql
 
@@ -137,7 +150,26 @@ BEGIN
     END IF;
 
     SELECT count(*)::integer INTO v_count FROM public.get_visible_events();
+
+
+    -- The public church card RPC must not call invitation history "Open to All"
+    -- again after the invitation is accepted or declined.
+    SELECT count(*)::integer INTO v_count
+      FROM public.get_public_church_events(
+          '40000000-0000-4000-8000-000000000001'::uuid, 12
+      );
     IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Public church cards must exclude invited/accepted/declined event history; found %.',v_count;
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.get_public_church_events(
+              '40000000-0000-4000-8000-000000000001'::uuid, 12
+          ) public_event
+         WHERE public_event.id = '20000000-0000-4000-8000-000000000004'::uuid
+    ) THEN
+        RAISE EXCEPTION 'Untargeted public church event should remain visible.';
+    END IF;    IF v_count <> 1 THEN
         RAISE EXCEPTION 'Anonymous public event list should contain only the untargeted event; found %.',v_count;
     END IF;
 
