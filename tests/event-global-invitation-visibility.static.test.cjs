@@ -50,7 +50,26 @@ test('repair preserves the SECURITY DEFINER hardening and exact intended executi
     assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.can_view_event\(uuid\)[\s\S]*TO service_role/);
 });
 
-test('migration replaces only the visibility function and does not change existing event data', () => {
+function publicChurchEventsBody(sql) {
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.get_public_church_events');
+    const end = sql.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start, 'missing public church events replacement');
+    return sql.slice(start, end);
+}
+
+test('public church event cards exclude every event with individual invitation history', () => {
+    const body = publicChurchEventsBody(migration);
+    assert.match(body, /e\.church_id = p_church_id/);
+    assert.match(body, /e\.host_church_id = p_church_id/);
+    assert.match(body, /COALESCE\(pg_catalog\.cardinality\(e\.invited_church_ids\), 0\) = 0/);
+    assert.match(body, /NOT EXISTS[\s\S]*?public\.event_invitations/);
+    assert.match(body, /individual_invitation\.event_id = e\.id/);
+    assert.doesNotMatch(body, /individual_invitation[.]status/);
+    assert.match(migration, /ALTER FUNCTION public\.get_public_church_events\(uuid, integer\) OWNER TO postgres/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_public_church_events\(uuid, integer\)[\s\S]*TO anon, authenticated/);
+});
+
+test('migration replaces only the visibility functions and does not change existing event data', () => {
     assert.match(migration, /CREATE OR REPLACE FUNCTION public\.can_view_event/);
     assert.doesNotMatch(migration, /\b(DROP TABLE|TRUNCATE|DELETE FROM|UPDATE public\.events|INSERT INTO public\.events)\b/i);
 });
