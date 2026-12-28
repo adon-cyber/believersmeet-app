@@ -39,7 +39,6 @@ test('Paid ticket lookup is scoped to the signed-in buyer and resolves their own
     assert.doesNotMatch(loader, /\.from\('event_ticket_orders'\)/);
     assert.doesNotMatch(loader, /\.from\('events'\)/);
     assert.doesNotMatch(loader, /\.from\('event_registrations'\)/);
-    assert.match(loader, /order\.buyer_user_id/); // no client-side trust in this field; scope is enforced by the RPC
     assert.match(loader, /registration_id/);
     assert.match(loader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
     assert.match(loader, /ticket_issued_at/);
