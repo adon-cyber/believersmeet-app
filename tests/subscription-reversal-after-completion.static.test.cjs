@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const migration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql'),
+  'utf8'
+);
+const runtime = fs.readFileSync(
+  path.join(root, 'tests/subscription-checkout.runtime.sql'),
+  'utf8'
+);
+
+test('completed subscription payments process verified reversals before the completed shortcut', () => {
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+  const end = migration.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start);
+  const fn = migration.slice(start, end);
+
+  const reversal = fn.indexOf("IF v_status = 'REVERSED' THEN");
+  const completedShortcut = fn.indexOf("IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN");
+  assert.ok(reversal >= 0 && completedShortcut > reversal);
+  assert.match(fn, /SET provider_status = 'REVERSED'/);
+  assert.match(fn, /SET state = 'review'/);
+  assert.match(fn, /subscription access was not changed/);
+  assert.match(fn, /subscription_payment_review/);
+});
+
+test('stale completion callbacks cannot clear an already recorded reversal review', () => {
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+  const end = migration.indexOf('$function$;', start);
+  const fn = migration.slice(start, end);
+  const reviewGuard = fn.indexOf("IF v_attempt.state = 'review'");
+  const completionShortcut = fn.indexOf("IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN");
+  assert.ok(reviewGuard >= 0 && completionShortcut > reviewGuard);
+  assert.match(fn, /IF v_attempt\.state = 'review'[\\s\\S]*?Pesapal returned REVERSED/);
+});
+
+test('runtime settlement fixture verifies post-completion reversal and stale replay behavior', () => {
+  assert.match(runtime, /A reversal after completion must enter manual review/);
+  assert.match(runtime, /A stale COMPLETED callback must not clear a previously reported reversal/);
+  assert.match(runtime, /Duplicate reversal notification must remain idempotent/);
+  assert.match(runtime, /Reversal review must preserve the verified receipt while recording the provider reversal/);
+});
