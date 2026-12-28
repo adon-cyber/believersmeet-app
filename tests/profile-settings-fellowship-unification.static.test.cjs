@@ -19,6 +19,10 @@ test('Fellowship Connect is the single member discovery destination', () => {
     assert.match(navigation, /href: 'fellowship-connect\.html', label: 'Fellowship Connect'/);
     assert.match(fellowshipHtml, /id="connect-same-church"/);
     assert.match(fellowshipHtml, /id="connect-other-churches"/);
+    assert.match(fellowshipHtml, /id="connect-same-church" aria-pressed="true"/);
+    assert.match(fellowshipHtml, /id="connect-other-churches" aria-pressed="false"/);
+    assert.match(fellowshipJs, /sameButton\.setAttribute\('aria-pressed'/);
+    assert.match(fellowshipJs, /otherButton\.setAttribute\('aria-pressed'/);
     assert.match(fellowshipHtml, /id="fellowship-search"/);
     assert.match(fellowshipHtml, /id="discovery-filter-verification"/);
     assert.match(fellowshipJs, /get_chat_directory/);
