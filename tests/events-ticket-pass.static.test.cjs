@@ -40,7 +40,7 @@ test('Free coupons and Paid member tickets both render official admission passes
   assert.match(paidLoader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
   assert.match(paidLoader, /cardId: 'paidTicketCard-' \+ index/);
   assert.match(paidLoader, /verified: true/);
-  assert.match(html, /VERIFIED ENTRY PASS/);
+  assert.match(html, /VERIFIED PASS/);
 });
 
 test('the printed pass uses the same QR reference that the check-in RPC validates', () => {
