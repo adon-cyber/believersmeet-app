@@ -29,7 +29,7 @@ test('anonymous visibility for unowned events requires no church-wide or recorde
     assert.match(publicBranch, /COALESCE\(pg_catalog\.cardinality\(e\.invited_church_ids\), 0\) = 0/);
     assert.match(publicBranch, /NOT EXISTS[\s\S]*?public\.event_invitations/);
     assert.match(publicBranch, /public_invitation\.event_id = e\.id/);
-    assert.doesNotMatch(publicBranch, /public_invitation\\.status/);
+    assert.doesNotMatch(publicBranch, /public_invitation[.]status/);
 });
 
 test('existing church-wide and individual invitee access paths are preserved', () => {
