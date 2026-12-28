@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'fellowship-connect.html'), 'utf8');
 const client = fs.readFileSync(path.join(root, 'js/fellowship-connect.js'), 'utf8');
 const migration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261228200325_fellowship_stories_24h.sql'),
+  path.join(root, 'supabase/migrations/20261228201615_fellowship_stories_24h.sql'),
   'utf8'
 );
 
