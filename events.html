@@ -2074,7 +2074,7 @@ async function loadAdminEventsDropdown() {
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const pricingLabel = getEventPricingLabel(evt);
-            const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
+            const dateLabel = evt.event_date ? formatEventDateTime(evt) : 'Date TBD';
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
         }).join('');
 
@@ -4547,7 +4547,7 @@ async function renderCouponCards(regList) {
         if (!window.sbClient || !viewOption || !section || !select) return;
 
         try {
-            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events');
+            const { data, error } = await window.sbClient.rpc('get_event_ticket_payment_events_with_schedule');
             if (error) throw error;
             eventPaymentWorkspaceEvents = Array.isArray(data) ? data : [];
             window.eventPaymentWorkspaceEvents = eventPaymentWorkspaceEvents;
@@ -4560,7 +4560,7 @@ async function renderCouponCards(regList) {
 
             viewOption.classList.remove('hidden');
             select.innerHTML = '<option value="">Choose an event...</option>' + eventPaymentWorkspaceEvents.map(evt => {
-                const date = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date not set';
+                const date = evt.event_date ? formatEventDateTime({ event_date: evt.event_date, event_start_time: evt.event_start_time, event_end_time: evt.event_end_time }) : 'Date not set';
                 return '<option value="' + escapeHtml(evt.event_id) + '">' +
                     escapeHtml(evt.event_title) + ' (' + escapeHtml(date) + ')</option>';
             }).join('');
