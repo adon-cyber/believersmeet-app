@@ -13,13 +13,6 @@
     let fellowshipScope = 'same';
     let currentDiscoveryIndex = 0;
     let renderGeneration = 0;
-    let fellowshipStoryGroups = new Map();
-    let currentFellowshipStoryOwner = null;
-    let currentFellowshipStoryList = [];
-    let currentFellowshipStoryIndex = 0;
-    let currentFellowshipStoryObjectUrl = null;
-    let fellowshipStoryExpiryTimer = null;
-    let fellowshipStoryRenderToken = 0;
 
     const client = () => window.sbClient || window.supabaseClient || window.supabase;
 
