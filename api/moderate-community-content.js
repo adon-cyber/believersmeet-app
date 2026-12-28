@@ -15,7 +15,11 @@ const SCOPES = Object.freeze({
     business_proposal: { table: 'business_proposals', fields: ['title', 'description'] },
     group_details: { table: 'groups', fields: ['name', 'description'] },
     prayer_request: { table: 'prayer_requests', fields: ['content', 'title'] },
-    prayer_response: { table: 'prayer_responses', fields: ['response_text'] }
+    prayer_response: { table: 'prayer_responses', fields: ['response_text'] },
+    sermon: { table: 'sermons', fields: ['title', 'description'] },
+    programme: { table: 'programmes', fields: ['title', 'description', 'schedule_text'] },
+    gallery_caption: { table: 'gallery_images', fields: ['caption'] },
+    volunteer_roster: { table: 'volunteer_roster', fields: ['title', 'description'] }
 });
 
 function respond(res, status, payload) {
@@ -48,7 +52,7 @@ function parseSubmittedFields(scope, value) {
             fields[field] = null;
         }
     }
-    if ((totalLength < 1 && !['fellowship_stories', 'profiles'].includes(manifest.table)) || totalLength > 20000) return null;
+    if ((totalLength < 1 && !['fellowship_stories', 'profiles', 'gallery_images'].includes(manifest.table)) || totalLength > 20000) return null;
 
     return { manifest, fields };
 }
