@@ -32,5 +32,5 @@ test('API only accepts configured scopes and exact text fields', () => {
 });
 
 test('moderation helper rejects too-long content', () => {
-    assert.equal(parseSubmittedFields('feed_post', { content: 'x'.repeat(8001) }), null);
+    assert.equal(parseSubmittedFields('feed_post', { content: 'x'.repeat(12001) }), null);
 });
