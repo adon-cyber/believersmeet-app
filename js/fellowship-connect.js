@@ -183,34 +183,54 @@
 
         if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
 
-        const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\/\//i.test(profile.avatar_url) ? profile.avatar_url : '';
+        const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\\/\\//i.test(profile.avatar_url) ? profile.avatar_url : '';
         const avatarUrl = rawAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
-        let actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-blue-600 px-6 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">Connect</button>`;
+        const memberId = escapeHTML(profile.id);
+        const memberName = escapeHTML(profile.full_name || 'Believer');
+        const canMessage = sameChurch || connectionState === 'accepted';
+
+        let actionButton = `<button type="button" onclick="event.stopPropagation(); sendFellowshipConnectionRequest('${memberId}', this)" class="rounded-xl bg-blue-600 px-6 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">Connect</button>`;
         if (sameChurch) actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-people-group"></i> Your church</span>';
         else if (connectionState === 'pending' && requesterId === loggedInUser.id) actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800"><i class="fas fa-clock"></i> Request sent</span>';
         else if (connectionState === 'accepted') actionButton = '<span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>';
-        else if (connectionState === 'pending') actionButton = '<a href="profile.html#pending-requests-section" class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800">Review request <i class="fas fa-arrow-right"></i></a>';
-        else if (connectionState === 'rejected_sent') actionButton = `<button type="button" onclick="sendFellowshipConnectionRequest('${escapeHTML(profile.id)}', this)" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700">Resend request</button>`;
+        else if (connectionState === 'pending') actionButton = '<a href="profile.html#pending-requests-section" onclick="event.stopPropagation()" class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800">Review request <i class="fas fa-arrow-right"></i></a>';
+        else if (connectionState === 'rejected_sent') actionButton = `<button type="button" onclick="event.stopPropagation(); sendFellowshipConnectionRequest('${memberId}', this)" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700">Resend request</button>`;
         else if (connectionState === 'rejected_received') actionButton = '<span class="rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-500">Request declined</span>';
 
+        const messageButton = canMessage
+            ? `<button type="button" onclick="event.stopPropagation(); openFellowshipChat('${memberId}')" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"><i class="fas fa-comment-dots"></i> Message</button>`
+            : '';
+        const profileUrl = `member-profile.html?id=${encodeURIComponent(profile.id)}`;
+
         container.innerHTML = `
-            <article class="bm-connect-profile w-full max-w-3xl bg-white p-5 sm:p-6">
+            <article
+                class="bm-connect-profile w-full max-w-3xl cursor-pointer bg-white p-5 transition hover:border-blue-200 hover:shadow-md focus-within:ring-2 focus-within:ring-blue-200 sm:p-6"
+                role="link"
+                tabindex="0"
+                aria-label="View full profile for ${memberName}"
+                onclick="if (!event.target.closest('button,a')) openFellowshipMemberProfile('${memberId}')"
+                onkeydown="if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button,a')) { event.preventDefault(); openFellowshipMemberProfile('${memberId}'); }"
+            >
                 <div class="flex flex-col items-center gap-5 sm:flex-row">
-                    <img src="${escapeHTML(avatarUrl)}" alt="Profile photo for ${escapeHTML(profile.full_name || 'Believer')}" class="h-24 w-24 shrink-0 rounded-full border-4 border-blue-50 object-cover sm:h-32 sm:w-32" loading="lazy">
+                    <img src="${escapeHTML(avatarUrl)}" alt="Profile photo for ${memberName}" class="h-24 w-24 shrink-0 rounded-full border-4 border-blue-50 object-cover sm:h-32 sm:w-32" loading="lazy">
                     <div class="min-w-0 flex-1 text-center sm:text-left">
                         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                            <h3 class="text-lg font-extrabold text-slate-900">${escapeHTML(profile.full_name || 'Believer')}</h3>
+                            <h3 class="text-lg font-extrabold text-slate-900">${memberName}</h3>
                             ${profile.is_verified === true ? '<span class="inline-flex self-center items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 sm:self-auto"><i class="fas fa-check-circle"></i> Verified</span>' : '<span class="inline-flex self-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 sm:self-auto">Church member</span>'}
                         </div>
                         <p class="mt-2 text-sm text-slate-600">${escapeHTML(profile.church_name || 'Approved church')}</p>
                         <div class="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
-                            <button type="button" onclick="passFellowshipProfile()" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Pass</button>
+                            <button type="button" onclick="event.stopPropagation(); passFellowshipProfile()" class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">Pass</button>
                             ${actionButton}
+                            ${messageButton}
+                            <a href="${profileUrl}" onclick="event.stopPropagation()" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:text-blue-700"><i class="fas fa-id-card"></i> View full profile</a>
                         </div>
+                        ${canMessage ? '<p class="mt-3 text-xs text-emerald-700"><i class="fas fa-lock mr-1"></i>Private chat is available for connected members.</p>' : '<p class="mt-3 text-xs text-slate-500">Open this card to see the member’s full shared profile. Chat becomes available after a connection is accepted.</p>'}
                     </div>
                 </div>
                 <p class="mt-5 border-t border-slate-100 pt-3 text-center text-xs text-slate-500">Profile ${currentDiscoveryIndex + 1} of ${filtered.length}</p>
             </article>`;
+
     }
 
     function setFellowshipScope(scope) {
@@ -267,12 +287,38 @@
         }
     }
 
+    function openFellowshipMemberProfile(userId) {
+        if (!userId) return;
+        window.location.href = `member-profile.html?id=${encodeURIComponent(userId)}`;
+    }
+
+    async function openFellowshipChat(userId) {
+        if (!userId || !loggedInUser) return;
+        try {
+            // Re-check authorization before opening the chat. Same-church members
+            // are returned as accepted by the secure chat-contact projection.
+            const { data, error } = await client().rpc('get_chat_contact', { p_user_id: userId });
+            if (error) throw error;
+            const contact = Array.isArray(data) ? data[0] : null;
+            if (!contact || contact.connection_status !== 'accepted') {
+                showFeedback('Chat is available only to members of your church or after a connection is accepted.');
+                return;
+            }
+            window.location.href = `chat.html?user=${encodeURIComponent(userId)}`;
+        } catch (error) {
+            console.error('Unable to open private chat:', error);
+            showFeedback('We could not verify this connection. Please refresh and try again.');
+        }
+    }
+
     window.applyFellowshipFilters = applyFellowshipFilters;
     window.setFellowshipScope = setFellowshipScope;
     window.refreshFellowshipProfiles = loadDiscoveryProfiles;
     window.passFellowshipProfile = passFellowshipProfile;
     window.restartFellowshipDiscovery = restartFellowshipDiscovery;
     window.sendFellowshipConnectionRequest = sendFellowshipConnectionRequest;
+    window.openFellowshipMemberProfile = openFellowshipMemberProfile;
+    window.openFellowshipChat = openFellowshipChat;
 
     document.addEventListener('DOMContentLoaded', initializeFellowshipConnect);
 })();
