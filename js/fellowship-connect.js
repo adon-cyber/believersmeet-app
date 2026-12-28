@@ -7,6 +7,7 @@
     let currentUserProfile = null;
     let discoveryProfiles = [];
     let currentDiscoveryIndex = 0;
+    let renderGeneration = 0;
 
     const client = () => window.sbClient || window.supabaseClient || window.supabase;
     const isLeadershipRole = role =>
@@ -57,12 +58,18 @@
             }
 
             const { data: profile, error: profileError } = await db.from('profiles')
-                .select('id, full_name, role, church_id')
+                .select('id, full_name, role, church_id, status, is_blocked')
                 .eq('id', loggedInUser.id)
                 .maybeSingle();
             if (profileError) throw profileError;
             if (!profile) {
                 showFeedback('Your member profile could not be loaded. Please contact your church administrator.');
+                document.body.style.display = 'flex';
+                return;
+            }
+
+            if (profile.status !== 'active' || profile.is_blocked === true) {
+                showFeedback('Your account must be active to use Fellowship Connect.');
                 document.body.style.display = 'flex';
                 return;
             }
@@ -80,20 +87,35 @@
     async function loadDiscoveryProfiles() {
         const db = client();
         if (!db || !currentUserProfile || !loggedInUser) return;
+
         const container = document.getElementById('discovery-card-container');
+        renderGeneration++;
+
+        if (!currentUserProfile.church_id || currentUserProfile.church_id === 'global-fellowship') {
+            if (container) {
+                container.innerHTML = `
+                    <div class="max-w-lg py-8 text-center">
+                        <div class="mb-3 text-3xl" aria-hidden="true">⛪</div>
+                        <h3 class="text-base font-bold text-slate-900">Join a church to discover members</h3>
+                        <p class="mt-1 text-sm text-slate-500">Fellowship Connect shows active members from your own church community.</p>
+                        <a href="join-church.html" class="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">Find or join a church</a>
+                    </div>`;
+            }
+            showFeedback('Link your account to a church before discovering members.');
+            return;
+        }
+
         if (container) container.innerHTML = '<p class="text-sm text-slate-500">Loading fellowship profiles...</p>';
 
         try {
-            let query = db.from('profiles')
-                .select('id, full_name, role, home_cell, bio, favorite_scripture, avatar_url')
+            const { data, error } = await db.from('profiles')
+                .select('id, full_name, role, church_id, home_cell, bio, favorite_scripture, avatar_url, status, is_blocked')
+                .eq('church_id', currentUserProfile.church_id)
+                .eq('status', 'active')
                 .neq('id', loggedInUser.id);
-            if (currentUserProfile.church_id && currentUserProfile.church_id !== 'global-fellowship') {
-                query = query.eq('church_id', currentUserProfile.church_id);
-            }
-
-            const { data, error } = await query;
             if (error) throw error;
-            discoveryProfiles = data || [];
+
+            discoveryProfiles = (data || []).filter(profile => profile.is_blocked !== true);
 
             const cellSelect = document.getElementById('discovery-filter-cell');
             if (cellSelect) {
@@ -129,10 +151,17 @@
     async function renderCurrentDiscoveryCard() {
         const container = document.getElementById('discovery-card-container');
         if (!container) return;
+        const renderId = ++renderGeneration;
         const filtered = getFilteredProfiles();
 
         if (filtered.length === 0) {
-            container.innerHTML = `<div class="max-w-lg py-8 text-center"><div class="mb-3 text-3xl" aria-hidden="true">🌿</div><h3 class="text-base font-bold text-slate-900">No profiles match these filters</h3><p class="mt-1 text-sm text-slate-500">Try another home cell or member type.</p></div>`;
+            const emptyHeading = discoveryProfiles.length === 0
+                ? 'No other active members are available yet'
+                : 'No profiles match these filters';
+            const emptyDescription = discoveryProfiles.length === 0
+                ? 'When other active members join your church community, they will appear here.'
+                : 'Try another home cell or member type.';
+            container.innerHTML = `<div class="max-w-lg py-8 text-center"><div class="mb-3 text-3xl" aria-hidden="true">🌿</div><h3 class="text-base font-bold text-slate-900">${emptyHeading}</h3><p class="mt-1 text-sm text-slate-500">${emptyDescription}</p></div>`;
             return;
         }
         if (currentDiscoveryIndex >= filtered.length) {
@@ -156,6 +185,8 @@
         } catch (error) {
             console.warn('Could not check this connection status:', error);
         }
+
+        if (renderId !== renderGeneration || getFilteredProfiles()[currentDiscoveryIndex]?.id !== profile.id) return;
 
         const rawAvatar = typeof profile.avatar_url === 'string' && /^https?:\/\//i.test(profile.avatar_url) ? profile.avatar_url : '';
         const avatarUrl = rawAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
