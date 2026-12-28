@@ -472,14 +472,14 @@ BEGIN
 
     SELECT status,provider_status INTO v_payment_status,v_provider_status
       FROM public.church_payments WHERE invoice_id=v_invoice_id;
-    IF v_payment_status <> 'completed' OR v_provider_status <> 'REVERSED' THEN
+    IF v_payment_status IS DISTINCT FROM 'completed' OR v_provider_status IS DISTINCT FROM 'REVERSED' THEN
         RAISE EXCEPTION 'Reversal review must preserve the verified receipt while recording the provider reversal; payment status %, provider status %.',
             v_payment_status,v_provider_status;
     END IF;
     SELECT state INTO v_review_attempt_state
       FROM private.church_subscription_checkout_attempts
      WHERE id=v_attempt;
-    IF v_review_attempt_state <> 'review' THEN
+    IF v_review_attempt_state IS DISTINCT FROM 'review' THEN
         RAISE EXCEPTION 'Reversed completed checkout attempt must move to review, got %.',v_review_attempt_state;
     END IF;
 
