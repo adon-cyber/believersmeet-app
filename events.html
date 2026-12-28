@@ -3354,6 +3354,11 @@ async function handleCreateEvent(e) {
         }
         payload.event_date = eventDate.toISOString();
 
+        await window.BMCommunityModeration.review('event', {
+            title,
+            description
+        });
+
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
         let publishedEventId = null;
