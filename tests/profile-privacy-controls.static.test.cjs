@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const page = read('profile.html');
 const fellowship = read('js/fellowship-connect.js');
 const memberProfile = read('member-profile.html');
-const migration = read('supabase/migrations/20261228201500_profile_visibility_privacy_controls.sql');
+const migration = read('supabase/migrations/20261228194758_20261228201500_profile_visibility_privacy_controls.sql');
 
 test('Members can choose everyone or connected-members-only profile visibility', () => {
     assert.match(page, /id="profile-privacy-settings"/);
