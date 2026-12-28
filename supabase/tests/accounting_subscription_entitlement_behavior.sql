@@ -352,6 +352,5 @@ END;
 $expired_grace_denied$;
 RESET ROLE;
 
-ROLLBACK;
-
 SELECT 'Subscription entitlement action gate PostgreSQL contract passed' AS result;
+ROLLBACK;
