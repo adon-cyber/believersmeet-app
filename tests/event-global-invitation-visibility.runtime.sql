@@ -1,0 +1,182 @@
+\set ON_ERROR_STOP on
+
+DO $roles$
+BEGIN
+    CREATE ROLE anon NOLOGIN;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$roles$;
+DO $roles$
+BEGIN
+    CREATE ROLE authenticated NOLOGIN;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$roles$;
+DO $roles$
+BEGIN
+    CREATE ROLE service_role NOLOGIN;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$roles$;
+
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+    SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+CREATE TABLE public.churches (
+    id uuid PRIMARY KEY,
+    name text NOT NULL,
+    status text NOT NULL
+);
+CREATE TABLE public.church_directory (
+    id uuid PRIMARY KEY
+);
+CREATE TABLE public.profiles (
+    id uuid PRIMARY KEY,
+    church_id uuid,
+    role text NOT NULL,
+    status text NOT NULL,
+    is_blocked boolean NOT NULL DEFAULT false,
+    is_approved boolean NOT NULL DEFAULT false
+);
+CREATE TABLE public.events (
+    id uuid PRIMARY KEY,
+    title text NOT NULL,
+    church_id uuid,
+    host_church_id uuid,
+    invited_church_ids uuid[] NOT NULL DEFAULT ARRAY[]::uuid[]
+);
+CREATE TABLE public.event_invitations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id uuid,
+    member_id uuid,
+    status text DEFAULT 'invited'
+);
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT auth.uid() = '30000000-0000-4000-8000-000000000001'::uuid;
+$function$;
+
+-- The actual Staging function's current public and authenticated access contract
+-- is preserved by the repair migration below.
+CREATE OR REPLACE FUNCTION public.get_visible_events()
+RETURNS TABLE(event_id uuid, title text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT e.id, e.title
+      FROM public.events AS e
+     WHERE public.can_view_event(e.id)
+     ORDER BY e.id;
+$function$;
+GRANT EXECUTE ON FUNCTION public.get_visible_events() TO anon, authenticated;
+
+INSERT INTO public.churches (id,name,status) VALUES
+('40000000-0000-4000-8000-000000000001','Church Alpha','approved'),
+('40000000-0000-4000-8000-000000000002','Church Beta','approved');
+INSERT INTO public.church_directory (id) VALUES
+('40000000-0000-4000-8000-000000000001'),
+('40000000-0000-4000-8000-000000000002');
+INSERT INTO public.profiles (id,church_id,role,status,is_blocked,is_approved) VALUES
+('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','member','active',false,true),
+('10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','member','active',false,true),
+('10000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','member','active',false,false),
+('10000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001','member','inactive',false,false),
+('30000000-0000-4000-8000-000000000001',NULL,'super_admin','active',false,true);
+INSERT INTO public.events (id,title,church_id,host_church_id,invited_church_ids) VALUES
+('20000000-0000-4000-8000-000000000001','Public global event',NULL,NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000002','Church-invited global event',NULL,NULL,ARRAY['40000000-0000-4000-8000-000000000002']::uuid[]),
+('20000000-0000-4000-8000-000000000003','Individually invited global event',NULL,NULL,ARRAY[]::uuid[]),
+('20000000-0000-4000-8000-000000000004','Church-owned event', '40000000-0000-4000-8000-000000000001',NULL,ARRAY[]::uuid[]);
+INSERT INTO public.event_invitations (event_id,member_id,status) VALUES
+('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003','invited'),
+('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000004','invited');
+
+\ir ../supabase/migrations/20261228120000_restrict_public_visibility_of_invited_global_events.sql
+
+DO $test$
+DECLARE
+    v_count integer;
+BEGIN
+    -- A genuinely public, untargeted global event remains visible anonymously.
+    PERFORM pg_catalog.set_config('request.jwt.claim.role','anon',false);
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','',false);
+
+    IF public.can_view_event('20000000-0000-4000-8000-000000000001') IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Untargeted global event should remain public.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000002') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Church-targeted global event must not be visible anonymously.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000003') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Individually invited global event must not be visible anonymously.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000004') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Church-owned event must not become anonymously public.';
+    END IF;
+
+    SELECT count(*)::integer INTO v_count FROM public.get_visible_events();
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Anonymous public event list should contain only the untargeted event; found %.',v_count;
+    END IF;
+
+    -- The exact invited member can still view the individual invitation.
+    PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',false);
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
+    IF public.can_view_event('20000000-0000-4000-8000-000000000003') IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Active individually invited member lost access to their event.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000002') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Member from another church must not see a church-targeted global event.';
+    END IF;
+
+    -- A member from the invited church retains the church-wide invitation path.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+    IF public.can_view_event('20000000-0000-4000-8000-000000000002') IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Active member of the invited church lost access.';
+    END IF;
+    IF public.can_view_event('20000000-0000-4000-8000-000000000003') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Uninvited member must not see an individually invited global event.';
+    END IF;
+
+    -- Ordinary members of the owning church retain the existing church-owned path.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+    IF public.can_view_event('20000000-0000-4000-8000-000000000004') IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Active member of the event-owning church lost access.';
+    END IF;
+
+    -- An invitation does not grant access to an inactive or blocked account.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
+    IF public.can_view_event('20000000-0000-4000-8000-000000000003') IS DISTINCT FROM FALSE THEN
+        RAISE EXCEPTION 'Inactive individually invited account must not see the event.';
+    END IF;
+
+    -- Platform administrators retain their allowlisted global visibility.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',false);
+    IF public.can_view_event('20000000-0000-4000-8000-000000000002') IS DISTINCT FROM TRUE
+       OR public.can_view_event('20000000-0000-4000-8000-000000000003') IS DISTINCT FROM TRUE THEN
+        RAISE EXCEPTION 'Super Admin global visibility must remain unchanged.';
+    END IF;
+
+    IF NOT has_function_privilege('anon','public.can_view_event(uuid)','EXECUTE')
+       OR NOT has_function_privilege('authenticated','public.can_view_event(uuid)','EXECUTE')
+       OR has_function_privilege('service_role','public.can_view_event(uuid)','EXECUTE') THEN
+        RAISE EXCEPTION 'can_view_event execution grants changed unexpectedly.';
+    END IF;
+END;
+$test$;
+
+SELECT 'GLOBAL EVENT INVITATION VISIBILITY POSTGRESQL CONTRACT PASSED' AS result;
