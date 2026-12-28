@@ -181,6 +181,24 @@ test('Supplier Bills browser workspace is permission-gated and uses RPC lifecycl
   assert.match(ui, /BelieversMeetAccountingCurrency/);
 });
 
+test('Supplier Bill FX revalidation serializes against church exchange-rate approvals', () => {
+  const start = migration.indexOf('CREATE FUNCTION public.accounting_supplier_bill_review_decision(');
+  const end = migration.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start, 'Missing Supplier Bill review decision function');
+  const review = migration.slice(start, end);
+
+  const lock = review.indexOf('pg_advisory_xact_lock');
+  const permission = review.indexOf("assert_church_accounting_permission(v_church_id,'accounting.bills.approve')");
+  const billRowLock = review.indexOf('FOR UPDATE');
+  const fxRevalidation = review.indexOf('accounting_supplier_bill_resolve_snapshot(');
+
+  assert.ok(lock >= 0, 'Supplier Bill review must take the per-church FX coordination lock');
+  assert.ok(lock < permission, 'The coordination lock must be taken before permission/profile locks');
+  assert.ok(lock < billRowLock, 'The coordination lock must precede the bill row lock');
+  assert.ok(lock < fxRevalidation, 'The coordination lock must precede the latest FX snapshot recheck');
+  assert.match(review, /hashtextextended\(v_church_id::text,0\)/);
+});
+
 test('PostgreSQL 17 acceptance covers tenant isolation, duplicate invoices, maker-checker, FX staleness and rollback', () => {
   for (const marker of [
     'join_church_by_code',
