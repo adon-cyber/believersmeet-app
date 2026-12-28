@@ -417,7 +417,7 @@
                 const caption = String(document.getElementById('fellowship-story-caption')?.value || '').trim();
                 await window.BMCommunityModeration.review('fellowship_story', {
                     text_content: null,
-                    caption
+                    caption: caption || null
                 });
                 const upload = await client().storage.from('fellowship-stories').upload(path, file, {
                     contentType: file.type, cacheControl: '60', upsert: false
