@@ -87,9 +87,28 @@
         {
             id: 'events-and-tickets',
             title: 'Find events, tickets and coupons',
-            questions: ['Where do I find church events?', 'How do I buy an event ticket?', 'Where is my event coupon or ticket?', 'How do I save an event as a draft?', 'Where do I find my event drafts?', 'Can attendees see an unpublished event draft?'],
-            keywords: ['events', 'event ticket', 'tickets', 'coupon', 'admission pass', 'free event', 'paid event', 'event registration', 'event currency', 'ticket currency', 'multi currency', 'pesapal merchant', 'manual ticket payment', 'event draft', 'save draft', 'my drafts', 'unpublished event', 'coupon expiry', 'coupon expiration', 'event expiry', 'expired coupon', 'coupon validity', 'single use coupon', 'coupon already used', 'reuse coupon', 'redeem coupon', 'qr admission pass', 'event check in'],
-            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Your event page includes the My Tickets & Coupons area. Free-event coupons are valid only through the the scheduled event date and cannot be reused after redemption or after the event expires. Each event may use its own ticket currency; event currency is independent of the church subscription currency. The chosen currency must be enabled in the church Accounting settings. Online Pesapal checkout is available only when that receiving church’s own merchant has been verified for the currency. If it has not, the organiser may offer the recorded manual/offline payment workflow. Paid admission must use verified checkout or the approved manual-payment process; a manually entered amount or pending/unverified message is not proof of payment. Do not pay again while an attempt is pending or under review. For a free event, an authorised church administrator can issue a coupon to an active approved account. Church administrators can also choose Save Draft while preparing an event, then open My Drafts to continue editing, delete it or publish it when all required details are ready. Drafts are private and are not visible to attendees; they cannot accept registrations or payments before publication.',
+            questions: [
+                'Where do I find church events?',
+                'How do I buy an event ticket?',
+                'Where is my event coupon or ticket?',
+                'How do I save an event as a draft?',
+                'Where do I find my event drafts?',
+                'Can attendees see an unpublished event draft?',
+                'How do I set event start and end times?',
+                'When do free coupons expire?',
+                'Can I use a coupon after the event date?',
+                'How do I print an event QR ticket?'
+            ],
+            keywords: [
+                'events','event ticket','tickets','coupon','admission pass','free event','paid event',
+                'event registration','event currency','ticket currency','multi currency','pesapal merchant',
+                'manual ticket payment','event draft','save draft','my drafts','unpublished event',
+                'coupon expiry','coupon expiration','event expiry','expired coupon','coupon validity',
+                'single use coupon','coupon already used','reuse coupon','redeem coupon','qr admission pass',
+                'event check in','event start','event end','start time','end time','event schedule',
+                'event date','kampala time','east africa time','eat','midnight'
+            ],
+            answer: 'Open Events to browse published church events and follow the registration or ticket options displayed for the event. Each event displays its date, start time and end time in Kampala time (EAT). Your event page includes the My Tickets & Coupons area. A free-event coupon remains valid throughout the event calendar date and expires at 00:00 (midnight) Africa/Kampala on the next calendar day. The expiry is based on the event date, not the event start or end hour. Once a coupon is redeemed at check-in, it cannot be used again. Expired or redeemed coupons cannot be used for admission and do not show a usable QR code or print action. Each event may use its own ticket currency; event currency is independent of the church subscription currency. The chosen currency must be enabled in the church Accounting settings. Online Pesapal checkout is available only when that receiving church’s own merchant has been verified for the currency. If it has not, the organiser may offer the recorded manual/offline payment workflow. Paid admission must use verified checkout or the approved manual-payment process; a manually entered amount or pending/unverified message is not proof of payment. Do not pay again while an attempt is pending or under review. For a free event, an authorised church administrator can issue a coupon to an active approved account. Church administrators can choose Save Draft while preparing an event, then open My Drafts to continue editing, delete it or publish it when all required details are ready. Drafts are private and are not visible to attendees; they cannot accept registrations or payments before publication.',
             links: [
                 { label: 'Open Events', href: 'events.html' }
             ],
