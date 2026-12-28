@@ -1,6 +1,8 @@
 -- Fellowship Connect profile privacy preferences.
 -- The setting is owner-controlled through a column-level grant and the
--- existing profiles owner-only SELECT/UPDATE RLS policies.
+-- Existing profiles owner-only SELECT/UPDATE RLS policies. The UPDATE grant
+-- is column-scoped and reuses profiles_update_own_avatar, whose predicate
+-- still requires auth.uid() = profiles.id.
 ALTER TABLE public.profiles
     ADD COLUMN profile_visibility text NOT NULL DEFAULT 'everyone';
 
@@ -157,7 +159,7 @@ AS $function$
               OR
               (b.blocker_id = target.id AND b.blocked_id = actor.id)
       )
-    ORDER BY full_name NULLS LAST, id;
+    ORDER BY target.full_name NULLS LAST, target.id;
 $function$;
 
 ALTER FUNCTION public.get_chat_directory(boolean) OWNER TO postgres;
