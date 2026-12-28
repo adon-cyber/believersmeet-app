@@ -123,7 +123,6 @@
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
                     { href: 'edit-profile.html', label: 'Edit Profile', icon: 'fa-user-pen' },
                     { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
-                    { href: 'believersmeet-ai.html', label: 'Ask BelieversMeet AI', icon: 'fa-robot' }
                 ]
             }
         ];
@@ -420,7 +419,7 @@
         }
         if (document.querySelector('script[data-bm-ai-global]')) return;
         const script = document.createElement('script');
-        script.src = 'js/believersmeet-ai-global.js?v=20261223-global-ai-v1';
+        script.src = 'js/believersmeet-ai-global.js?v=20261228-guide-retrieval-v3';
         script.async = true;
         script.dataset.bmAiGlobal = 'true';
         script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });

@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - preview/full-feature-acceptance-20261218
+      - preview/workspace-guide-support-enhancements-20261226
     paths:
       - 'believersmeet-ai.html'
       - 'js/believersmeet-ai-*.js'
@@ -16,9 +17,12 @@ on:
       - 'video-call.html'
       - 'join-church.html'
       - 'public-church.html'
+      - 'system-flow.html'
+      - 'workspace-guide.html'
       - 'subscription-expired.html'
       - 'js/workspace-nav.js'
       - 'tests/believersmeet-ai-help.static.test.cjs'
+      - 'tests/believersmeet-ai-guide-discovery.static.test.cjs'
       - '.github/workflows/believersmeet-ai-help-static.yml'
 
 permissions:
@@ -46,4 +50,4 @@ jobs:
           node --check api/believersmeet-ai.js
 
       - name: Run BelieversMeet AI Help regression tests
-        run: node --test tests/believersmeet-ai-help.static.test.cjs
+        run: node --test tests/believersmeet-ai-help.static.test.cjs tests/believersmeet-ai-guide-discovery.static.test.cjs
