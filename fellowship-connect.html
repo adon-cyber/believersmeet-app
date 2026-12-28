@@ -126,18 +126,18 @@
             </div>
             <div class="flex items-center gap-1 px-4 pt-3" id="fellowship-story-progress"></div>
             <div class="flex min-h-[250px] flex-1 items-center justify-center overflow-auto bg-slate-950 p-4">
-                <p id="fellowship-story-viewer-text" class="hidden max-w-lg whitespace-pre-wrap break-words text-center text-xl font-semibold leading-relaxed text-white"></p>
-                <img id="fellowship-story-viewer-image" src="" alt="Shared story photo" class="hidden max-h-[58vh] max-w-full rounded-lg object-contain">
+                <p id="fellowship-story-viewer-text" hidden class="max-w-lg whitespace-pre-wrap break-words text-center text-xl font-semibold leading-relaxed text-white"></p>
+                <img id="fellowship-story-viewer-image" src="" alt="Shared story photo" hidden class="max-h-[58vh] max-w-full rounded-lg object-contain">
             </div>
-            <p id="fellowship-story-viewer-caption" class="hidden px-5 pt-3 text-sm text-slate-700"></p>
+            <p id="fellowship-story-viewer-caption" hidden class="px-5 pt-3 text-sm text-slate-700"></p>
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3">
                 <div class="flex gap-2">
                     <button id="fellowship-story-previous" type="button" onclick="moveFellowshipStory(-1)" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40">Previous</button>
                     <button id="fellowship-story-next" type="button" onclick="moveFellowshipStory(1)" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40">Next</button>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button id="fellowship-story-viewers-button" type="button" onclick="toggleFellowshipStoryViewers()" class="hidden rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800"><i class="fas fa-eye mr-1"></i> Viewers</button>
-                    <button id="fellowship-story-delete-button" type="button" onclick="deleteCurrentFellowshipStory()" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700"><i class="fas fa-trash mr-1"></i> Delete</button>
+                    <button id="fellowship-story-viewers-button" type="button" onclick="toggleFellowshipStoryViewers()" hidden class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800"><i class="fas fa-eye mr-1"></i> Viewers</button>
+                    <button id="fellowship-story-delete-button" type="button" onclick="deleteCurrentFellowshipStory()" hidden class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700"><i class="fas fa-trash mr-1"></i> Delete</button>
                 </div>
             </div>
             <div id="fellowship-story-viewers-list" hidden class="max-h-48 overflow-y-auto border-t border-slate-100 px-4 py-3 text-sm"></div>
