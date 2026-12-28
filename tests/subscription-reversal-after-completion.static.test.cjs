@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql'),
   'utf8'
