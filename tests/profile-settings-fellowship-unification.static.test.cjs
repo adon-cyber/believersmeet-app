@@ -24,6 +24,8 @@ test('Fellowship Connect is the single member discovery destination', () => {
     assert.match(fellowshipJs, /get_chat_directory/);
     assert.doesNotMatch(fellowshipJs, /profile\.(?:home_cell|favorite_scripture|bio|role)\b/);
     assert.match(fellowshipJs, /discoveryProfiles = fellowshipScope === 'same' \? sameChurchProfiles : otherChurchProfiles/);
+    assert.match(fellowshipJs, /rawConnectionState === 'rejected'/);
+    assert.match(fellowshipJs, /requesterId === loggedInUser\.id \? 'rejected_sent' : 'rejected_received'/);
 });
 
 test('My Profile retains profile editing and incoming requests without a duplicate directory', () => {
