@@ -1014,6 +1014,7 @@
         }
         if (clean === message.content) return;
         try {
+            await window.BMCommunityModeration.review('direct_message', { content: clean });
             const { error } = await window.sbClient.rpc('edit_my_message', {
                 p_message_id: messageId,
                 p_new_content: clean
@@ -1037,6 +1038,7 @@
         const dept = activeDepartment;
 
         try {
+            await window.BMCommunityModeration.review('direct_message', { content });
             const insertPayload = {
                 sender_id: currentUser.id,
                 receiver_id: targetUser.id,
