@@ -10,6 +10,9 @@ BEGIN
         RAISE EXCEPTION 'Event EAT schedule migration must be installed by postgres.';
     END IF;
     IF to_regclass('public.events') IS NULL
+       OR to_regclass('public.event_ticket_orders') IS NULL
+       OR to_regclass('public.event_registrations') IS NULL
+       OR to_regclass('public.church_directory') IS NULL
        OR to_regclass('private.event_drafts') IS NULL
        OR to_regclass('private.event_checkins') IS NULL THEN
         RAISE EXCEPTION 'Event EAT schedule prerequisites are missing.';
@@ -257,6 +260,145 @@ ALTER FUNCTION public.publish_event_draft_with_capacity_secure(uuid) OWNER TO po
 REVOKE ALL ON FUNCTION public.publish_event_draft_with_capacity_secure(uuid)
     FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.publish_event_draft_with_capacity_secure(uuid)
+    TO authenticated;
+
+-- Coupon search already restricts results to the member's own registrations or
+-- events they manage. Add only public event/church display fields to its event JSON.
+CREATE OR REPLACE FUNCTION public.search_event_coupons(p_search text DEFAULT NULL::text)
+RETURNS TABLE(
+    id uuid,
+    event_id uuid,
+    profile_id uuid,
+    registered_at timestamptz,
+    amount_paid numeric,
+    coupon_number text,
+    is_free boolean,
+    attendee_name text,
+    attendee_email text,
+    photo_url text,
+    user_id uuid,
+    events jsonb
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        registration.id,
+        registration.event_id,
+        registration.profile_id,
+        registration.registered_at,
+        registration.amount_paid,
+        registration.coupon_number,
+        registration.is_free,
+        registration.attendee_name,
+        registration.attendee_email,
+        registration.photo_url,
+        registration.user_id,
+        pg_catalog.jsonb_build_object(
+            'id', event_row.id,
+            'title', event_row.title,
+            'event_date', event_row.event_date,
+            'event_end_time', event_row.event_end_time,
+            'location', event_row.location,
+            'coupon_color', event_row.coupon_color,
+            'pricing_type', event_row.pricing_type,
+            'ticket_price', event_row.ticket_price,
+            'currency_code', event_row.currency_code,
+            'church_id', COALESCE(event_row.church_id, event_row.host_church_id),
+            'church_name', church_row.name,
+            'church_logo_url', church_row.logo_url
+        )
+    FROM public.event_registrations AS registration
+    JOIN public.events AS event_row ON event_row.id = registration.event_id
+    LEFT JOIN public.church_directory AS church_row
+      ON church_row.id = COALESCE(event_row.church_id, event_row.host_church_id)
+    WHERE (
+        (registration.profile_id = (SELECT auth.uid()) AND public.is_current_user_active())
+        OR public.can_manage_event(registration.event_id)
+    )
+      AND (
+          NULLIF(pg_catalog.btrim(p_search), '') IS NULL
+          OR registration.attendee_name ILIKE '%' || pg_catalog.btrim(p_search) || '%'
+          OR registration.attendee_email ILIKE '%' || pg_catalog.btrim(p_search) || '%'
+          OR registration.coupon_number ILIKE '%' || pg_catalog.btrim(p_search) || '%'
+          OR registration.id::text ILIKE '%' || pg_catalog.btrim(p_search) || '%'
+          OR ('BM-TKT-' || pg_catalog.upper(registration.id::text))
+                ILIKE '%' || pg_catalog.upper(pg_catalog.btrim(p_search)) || '%'
+      )
+    ORDER BY registration.registered_at DESC;
+$function$;
+
+ALTER FUNCTION public.search_event_coupons(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.search_event_coupons(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.search_event_coupons(text) TO authenticated;
+
+-- Read-only buyer-scoped event metadata for the signed-in member's own paid orders.
+-- The RPC intentionally returns no order, payment, attendee or other-member data.
+CREATE OR REPLACE FUNCTION public.get_my_event_ticket_event_details(p_event_ids uuid[])
+RETURNS TABLE(
+    id uuid,
+    title text,
+    event_date timestamptz,
+    event_end_time time without time zone,
+    location text,
+    coupon_color text,
+    pricing_type text,
+    ticket_price numeric,
+    currency_code text,
+    church_id uuid,
+    church_name text,
+    church_logo_url text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF (SELECT auth.uid()) IS NULL THEN
+        RAISE EXCEPTION 'Sign in to view your event ticket details.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF COALESCE(pg_catalog.cardinality(p_event_ids), 0) > 100 THEN
+        RAISE EXCEPTION 'Request no more than 100 event details at a time.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        event_row.id,
+        event_row.title,
+        event_row.event_date,
+        event_row.event_end_time,
+        event_row.location,
+        event_row.coupon_color,
+        event_row.pricing_type,
+        event_row.ticket_price,
+        event_row.currency_code,
+        COALESCE(event_row.church_id, event_row.host_church_id),
+        church_row.name,
+        church_row.logo_url
+    FROM public.events AS event_row
+    LEFT JOIN public.church_directory AS church_row
+      ON church_row.id = COALESCE(event_row.church_id, event_row.host_church_id)
+    WHERE event_row.id = ANY(COALESCE(p_event_ids, ARRAY[]::uuid[]))
+      AND EXISTS (
+          SELECT 1
+          FROM public.event_ticket_orders AS ticket_order
+          WHERE ticket_order.event_id = event_row.id
+            AND ticket_order.buyer_user_id = (SELECT auth.uid())
+      )
+    ORDER BY event_row.event_date, event_row.id;
+END;
+$function$;
+
+ALTER FUNCTION public.get_my_event_ticket_event_details(uuid[]) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_my_event_ticket_event_details(uuid[])
+    FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_event_ticket_event_details(uuid[])
     TO authenticated;
 
 -- Use the Kampala calendar day consistently for registration closure.
