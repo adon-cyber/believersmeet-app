@@ -53,6 +53,10 @@ test('Pending requests from private members are masked but can still be accepted
     assert.match(page, /declineRequest\('\$\{sender\.connection_id\}'\)/);
 });
 
+test('Masked pending requests are not rendered as Fellowship Connect discovery cards', () => {
+    assert.match(fellowship, /otherChurchProfiles = Array\.isArray\(otherResult\.data\)[\s\S]*?filter\(member => member && member\.id\)/);
+});
+
 test('Full-profile details remain behind the approved directory projection', () => {
     assert.match(memberProfile, /get_fellowship_profile_details/);
     assert.match(fellowship, /get_chat_directory/);
