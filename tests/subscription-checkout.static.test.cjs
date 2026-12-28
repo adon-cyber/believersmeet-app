@@ -197,3 +197,39 @@ test('Subscription page uses a fresh cache key for its billing controller', () =
     assert.match(html, /js\/subscriptions\.js\?v=20261221-multimonth-billing-terms-v2/);
     assert.doesNotMatch(html, /js\/subscriptions\.js\?v=20261219-billing-identity-cache-refresh-v1/);
 });
+
+test('completed subscription checkout attempts are rechecked with Pesapal so later reversals can be detected', () => {
+    const verify = read('api/subscription-verify.js');
+    const statusLookup = verify.indexOf('getVerifiedPesapalStatus(config, token, trackingId)');
+    const attemptValidation = verify.indexOf("attempt.merchant_reference !== merchantReference");
+    const settlement = verify.indexOf("settle_church_subscription_payment");
+    assert.ok(attemptValidation >= 0 && statusLookup > attemptValidation);
+    assert.ok(settlement > statusLookup);
+    assert.doesNotMatch(verify, /if \(attempt\.state === 'completed'\)\s*\{\s*return res\.status\(200\)/);
+    assert.match(verify, /A later provider reversal must reach the settlement RPC/);
+});
+
+test('subscription IPN and user verification route both delegate reversals to the same settlement function', () => {
+    const verify = read('api/subscription-verify.js');
+    const ipn = read('api/pesapal-subscription-ipn.js');
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
+    assert.match(verify, /settle_church_subscription_payment/);
+    assert.match(ipn, /settle_church_subscription_payment/);
+    assert.match(sql, /IF v_status = 'REVERSED' THEN/);
+    assert.match(sql, /provider_status = 'REVERSED'/);
+    assert.match(sql, /subscription_payment_review/);
+});
+
+test('subscription settlement preserves saved failed/review state when Pesapal later reports pending', () => {
+    const sql = read('supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql');
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+    const end = sql.indexOf('$function$;', start);
+    const fn = sql.slice(start, end);
+    const pending = fn.indexOf("IF v_status = 'PENDING' THEN");
+    const reviewGuard = fn.indexOf("IF v_attempt.state = 'review' THEN", pending);
+    const failedGuard = fn.indexOf("IF v_attempt.state = 'failed' OR v_payment.status = 'failed' THEN", pending);
+    const genericPending = fn.indexOf("payment_status', 'pending'", pending);
+    assert.ok(pending >= 0 && reviewGuard > pending && failedGuard > reviewGuard && genericPending > failedGuard);
+    assert.match(fn.slice(reviewGuard, failedGuard), /payment_status', 'review'/);
+    assert.match(fn.slice(failedGuard, genericPending), /payment_status', 'failed'/);
+});

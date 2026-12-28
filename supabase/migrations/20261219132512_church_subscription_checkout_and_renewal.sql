@@ -1160,6 +1160,74 @@ BEGIN
            AND provider_order_id IS NULL;
     END IF;
 
+    -- A verified reversal is more important than the local completed state.
+    -- Do not let the completed-payment idempotency shortcut hide a later Pesapal
+    -- reversal. Keep subscription access unchanged pending independent review.
+    IF v_status = 'REVERSED' THEN
+        IF p_amount IS NULL OR p_currency IS NULL THEN
+            RAISE EXCEPTION 'Pesapal amount and currency are required for a terminal payment status.';
+        END IF;
+        IF p_amount IS NOT NULL AND
+           (v_invoice.total_amount <> p_amount OR v_payment.amount <> p_amount) THEN
+            RAISE EXCEPTION 'Pesapal amount does not match the saved subscription invoice.';
+        END IF;
+        IF p_currency IS NOT NULL AND
+           (upper(v_invoice.currency) <> upper(p_currency) OR upper(v_payment.currency) <> upper(p_currency)) THEN
+            RAISE EXCEPTION 'Pesapal currency does not match the saved subscription invoice.';
+        END IF;
+
+        IF v_attempt.state = 'review'
+           AND v_attempt.last_error = 'Pesapal returned REVERSED; subscription access was not changed.' THEN
+            RETURN jsonb_build_object('state', 'review', 'idempotent', true,
+                                      'payment_status', 'reversed',
+                                      'message', 'The provider reversal is recorded for manual review. Subscription access has not been changed.');
+        END IF;
+
+        UPDATE public.church_payments
+           SET provider_status = 'REVERSED',
+               updated_at = clock_timestamp()
+         WHERE id = v_payment.id;
+
+        UPDATE private.church_subscription_checkout_attempts
+           SET state = 'review',
+               last_error = 'Pesapal returned REVERSED; subscription access was not changed.',
+               updated_at = clock_timestamp()
+         WHERE id = v_attempt.id;
+
+        INSERT INTO public.subscription_events (
+            church_id, subscription_id, invoice_id, event_type,
+            description, actor_user_id, metadata
+        ) VALUES (
+            v_attempt.church_id, v_attempt.subscription_id, v_attempt.invoice_id,
+            'subscription_payment_review',
+            'Pesapal reported a reversal for a previously completed subscription payment. Access was left unchanged pending independent review.',
+            NULL,
+            jsonb_build_object(
+                'merchant_reference', p_merchant_reference,
+                'provider_tracking_id', p_tracking_id,
+                'provider_transaction_id', COALESCE(v_transaction_id, p_tracking_id),
+                'provider_status', 'REVERSED',
+                'payment_record_status', v_payment.status,
+                'subscription_access_changed', false
+            )
+        );
+
+        RETURN jsonb_build_object(
+            'state', 'review',
+            'payment_status', 'reversed',
+            'message', 'Pesapal reported a reversal. The payment is flagged for manual review; subscription access has not been changed.'
+        );
+    END IF;
+
+    -- A previously flagged reversal must stay in review if a stale completion
+    -- notification arrives after it. Only a separate review workflow may resolve it.
+    IF v_attempt.state = 'review'
+       AND v_attempt.last_error = 'Pesapal returned REVERSED; subscription access was not changed.' THEN
+        RETURN jsonb_build_object('state', 'review', 'idempotent', true,
+                                  'payment_status', 'reversed',
+                                  'message', 'The provider reversal remains under manual review.');
+    END IF;
+
     IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN
         RETURN jsonb_build_object('state', 'completed', 'idempotent', true,
                                   'invoice_id', v_invoice.id,
@@ -1167,6 +1235,26 @@ BEGIN
     END IF;
 
     IF v_status = 'PENDING' THEN
+        -- A pending provider reply cannot clear a payment already classified
+        -- as failed or a checkout that requires manual review.
+        IF v_attempt.state = 'review' THEN
+            RETURN jsonb_build_object(
+                'state', 'review',
+                'payment_status', 'review',
+                'idempotent', true,
+                'message', 'This checkout remains under manual review. A pending provider response does not clear that review. Contact BelieversMeet Support before trying again.'
+            );
+        END IF;
+
+        IF v_attempt.state = 'failed' OR v_payment.status = 'failed' THEN
+            RETURN jsonb_build_object(
+                'state', 'failed',
+                'payment_status', 'failed',
+                'idempotent', true,
+                'message', 'This subscription checkout is already recorded as failed. A later pending response did not reopen it. Return to Subscription History to retry the issued invoice; do not submit another payment for this checkout.'
+            );
+        END IF;
+
         RETURN jsonb_build_object('state', v_attempt.state, 'payment_status', 'pending',
                                   'message', 'Pesapal is still processing this payment.');
     END IF;
@@ -1183,15 +1271,15 @@ BEGIN
         RAISE EXCEPTION 'Pesapal amount and currency are required for a terminal payment status.';
     END IF;
 
-    IF v_status IN ('INVALID', 'REVERSED') THEN
+    IF v_status = 'INVALID' THEN
         IF v_attempt.state = 'review'
-           AND v_attempt.last_error = 'Pesapal returned ' || v_status || '; subscription access was not changed.' THEN
+           AND v_attempt.last_error = 'Pesapal returned INVALID; subscription access was not changed.' THEN
             RETURN jsonb_build_object('state', 'review', 'idempotent', true,
-                                      'payment_status', lower(v_status));
+                                      'payment_status', 'invalid');
         END IF;
         UPDATE private.church_subscription_checkout_attempts
            SET state = 'review',
-               last_error = 'Pesapal returned ' || v_status || '; subscription access was not changed.',
+               last_error = 'Pesapal returned INVALID; subscription access was not changed.',
                updated_at = clock_timestamp()
          WHERE id = v_attempt.id;
         INSERT INTO public.subscription_events (
@@ -1206,7 +1294,7 @@ BEGIN
                                'provider_tracking_id', p_tracking_id,
                                'provider_status', v_status)
         );
-        RETURN jsonb_build_object('state', 'review', 'payment_status', lower(v_status),
+        RETURN jsonb_build_object('state', 'review', 'payment_status', 'invalid',
                                   'message', 'Payment requires review. Subscription access has not been changed.');
     ELSIF v_status = 'FAILED' THEN
         IF v_attempt.state = 'failed' AND v_payment.status = 'failed' THEN

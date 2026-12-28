@@ -255,6 +255,8 @@ SELECT id,'10000000-0000-4000-8000-000000000001','member','active',false,
 
 \ir ../supabase/migrations/20261219132512_church_subscription_checkout_and_renewal.sql
 \ir ../supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql
+\ir ../supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql
+\ir ../supabase/migrations/20261228170000_fix_subscription_stale_pending_response_contract.sql
 
 -- Church Admin can read pricing and checkout even while the current plan is active.
 BEGIN;
@@ -339,6 +341,14 @@ DECLARE
     v_pending jsonb;
     v_completed jsonb;
     v_again jsonb;
+    v_reversed jsonb;
+    v_stale_completed jsonb;
+    v_review_attempt_state text;
+    v_payment_status text;
+    v_provider_status text;
+    v_events_before integer;
+    v_events_after integer;
+    v_missing_reversal_details_rejected boolean := false;
     v_attempt uuid;
     v_invoice_id uuid;
     v_lease uuid := gen_random_uuid();
@@ -446,6 +456,83 @@ BEGIN
     IF v_again->>'idempotent' <> 'true' THEN
         RAISE EXCEPTION 'Duplicate completed notification must be idempotent.';
     END IF;
+
+    -- A verified Pesapal reversal after a previously completed renewal must
+    -- not be hidden by the completed-payment idempotency shortcut.
+    SELECT count(*)::integer INTO v_events_before
+      FROM public.subscription_events
+     WHERE invoice_id=v_invoice_id
+       AND event_type='subscription_payment_review';
+
+    BEGIN
+        PERFORM public.settle_church_subscription_payment(
+            v_result->>'merchant_reference',
+            'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',NULL,NULL
+        );
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM = 'Pesapal amount and currency are required for a terminal payment status.' THEN
+            v_missing_reversal_details_rejected := true;
+        ELSE
+            RAISE;
+        END IF;
+    END;
+    IF v_missing_reversal_details_rejected IS NOT TRUE THEN
+        RAISE EXCEPTION 'A provider reversal without amount and currency must be rejected before changing payment state.';
+    END IF;
+
+    v_reversed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_reversed->>'state' <> 'review'
+       OR v_reversed->>'payment_status' <> 'reversed' THEN
+        RAISE EXCEPTION 'A reversal after completion must enter manual review, got %.',v_reversed;
+    END IF;
+
+    SELECT status,provider_status INTO v_payment_status,v_provider_status
+      FROM public.church_payments WHERE invoice_id=v_invoice_id;
+    IF v_payment_status IS DISTINCT FROM 'completed' OR v_provider_status IS DISTINCT FROM 'REVERSED' THEN
+        RAISE EXCEPTION 'Reversal review must preserve the verified receipt while recording the provider reversal; payment status %, provider status %.',
+            v_payment_status,v_provider_status;
+    END IF;
+    SELECT state INTO v_review_attempt_state
+      FROM private.church_subscription_checkout_attempts
+     WHERE id=v_attempt;
+    IF v_review_attempt_state IS DISTINCT FROM 'review' THEN
+        RAISE EXCEPTION 'Reversed completed checkout attempt must move to review, got %.',v_review_attempt_state;
+    END IF;
+
+    SELECT current_period_end INTO v_after_end
+      FROM public.church_subscriptions
+     WHERE church_id='10000000-0000-4000-8000-000000000001';
+    IF v_after_end IS DISTINCT FROM v_invoice_end THEN
+        RAISE EXCEPTION 'A reversal report must not silently change subscription access before independent review.';
+    END IF;
+
+    v_stale_completed := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','COMPLETED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_stale_completed->>'state' <> 'review'
+       OR v_stale_completed->>'payment_status' <> 'reversed' THEN
+        RAISE EXCEPTION 'A stale COMPLETED callback must not clear a previously reported reversal, got %.',v_stale_completed;
+    END IF;
+
+    v_again := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-ANNUAL-000001','REVERSED','CONFIRM-ANNUAL-000001',v_amount,'UGX'
+    );
+    IF v_again->>'state' <> 'review' OR v_again->>'idempotent' <> 'true' THEN
+        RAISE EXCEPTION 'Duplicate reversal notification must remain idempotent, got %.',v_again;
+    END IF;
+
+    SELECT count(*)::integer INTO v_events_after
+      FROM public.subscription_events
+     WHERE invoice_id=v_invoice_id
+       AND event_type='subscription_payment_review';
+    IF v_events_after <> v_events_before + 1 THEN
+        RAISE EXCEPTION 'Repeated reversal callbacks must create one review audit event, found % events.',v_events_after - v_events_before;
+    END IF;
 END;
 $settlement$;
 ROLLBACK;
@@ -460,6 +547,9 @@ DECLARE
     v_claim jsonb;
     v_finalized jsonb;
     v_failed jsonb;
+    v_stale_pending jsonb;
+    v_invalid_review jsonb;
+    v_pending_after_review jsonb;
     v_attempt uuid;
     v_lease uuid := gen_random_uuid();
     v_invoice_id uuid;
@@ -489,6 +579,38 @@ BEGIN
     IF v_failed->>'state' <> 'failed' THEN
         RAISE EXCEPTION 'Expected failed payment state, got %.',v_failed;
     END IF;
+
+    -- A stale PENDING provider reply must not make a saved failed checkout
+    -- appear pending to the signed-in payment-return page.
+    v_stale_pending := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','PENDING',NULL,NULL,NULL
+    );
+    IF v_stale_pending->>'state' <> 'failed'
+       OR v_stale_pending->>'payment_status' <> 'failed' THEN
+        RAISE EXCEPTION 'A stale PENDING response must report the previously saved failed state, got %.',v_stale_pending;
+    END IF;
+
+    -- INVALID moves the attempt to manual review. A later PENDING response
+    -- must preserve that review state rather than showing the member it is pending.
+    v_invalid_review := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','INVALID','TRACK-MONTHLY-000002',v_amount,'UGX'
+    );
+    IF v_invalid_review->>'state' <> 'review'
+       OR v_invalid_review->>'payment_status' <> 'invalid' THEN
+        RAISE EXCEPTION 'INVALID subscription status must enter manual review, got %.',v_invalid_review;
+    END IF;
+
+    v_pending_after_review := public.settle_church_subscription_payment(
+        v_result->>'merchant_reference',
+        'TRACK-MONTHLY-000002','PENDING',NULL,NULL,NULL
+    );
+    IF v_pending_after_review->>'state' <> 'review'
+       OR v_pending_after_review->>'payment_status' <> 'review' THEN
+        RAISE EXCEPTION 'A stale PENDING response must preserve the saved review state, got %.',v_pending_after_review;
+    END IF;
+
     IF (SELECT status FROM public.church_invoices WHERE id=v_invoice_id) <> 'issued'
        OR (SELECT status FROM public.church_payments WHERE invoice_id=v_invoice_id) <> 'failed'
        OR (SELECT status FROM public.church_subscriptions WHERE church_id='10000000-0000-4000-8000-000000000002') <> 'trial'
