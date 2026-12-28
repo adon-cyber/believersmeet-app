@@ -3,10 +3,10 @@ name: Fellowship Connect Profile and Chat Guard
 on:
   push:
     branches:
-      - fix/profile-settings-fellowship-unification-20261228
+      - feature/fellowship-profile-privacy-20261228
   pull_request:
     branches:
-      - fix/feed-layout-datetime-connect-20261228
+      - fix/profile-settings-fellowship-unification-20261228
       - staging
     paths:
       - 'fellowship-connect.html'
