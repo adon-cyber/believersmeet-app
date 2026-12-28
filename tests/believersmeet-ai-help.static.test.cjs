@@ -104,7 +104,7 @@ test('all help destinations are known local product routes', () => {
         'register-church.html', 'church-status.html', 'giving.html', 'giving-history.html',
         'events.html', 'attendance.html', 'groups.html', 'chat.html', 'profile.html',
         'sermons.html', 'volunteer.html', 'accounting.html', 'admin.html',
-        'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html',
+        'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html', 'settings.html',
         'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html',
         'fellowship-connect.html', 'directory.html', 'gallery.html', 'profile.html#pending-requests-section'
     ]);
