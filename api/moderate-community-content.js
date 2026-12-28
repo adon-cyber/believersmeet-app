@@ -39,14 +39,14 @@ function parseSubmittedFields(scope, value) {
         const entry = value[field];
         if (entry !== undefined && entry !== null && typeof entry !== 'string') return null;
         if (typeof entry === 'string') {
-            if (entry.length > 8000) return null;
+            if (entry.length > 12000) return null;
             totalLength += entry.length;
             fields[field] = entry;
         } else {
             fields[field] = null;
         }
     }
-    if (totalLength < 1 || totalLength > 10000) return null;
+    if ((totalLength < 1 && !['fellowship_stories', 'profiles'].includes(manifest.table)) || totalLength > 20000) return null;
 
     return { manifest, fields };
 }
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         .map(field => submitted.fields[field])
         .filter(value => typeof value === 'string' && value.trim())
         .join('\n')
-        .slice(0, 10000);
+        .slice(0, 20000);
 
     try {
         const userClient = getSupabaseUserContext(token);
@@ -109,27 +109,30 @@ export default async function handler(req, res) {
             return respond(res, 503, { error: 'Community Standards review is not configured on this environment. Your content has not been published.' });
         }
 
-        const moderationResponse = await fetch('https://api.openai.com/v1/moderations', {
-            method: 'POST',
-            headers: {
-                Authorization: 'Bearer ' + apiKey,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                model: 'omni-moderation-latest',
-                input: text
-            }),
-            signal: AbortSignal.timeout(15000)
-        });
-        const moderationPayload = await moderationResponse.json().catch(() => ({}));
-        if (!moderationResponse.ok) {
-            console.error('Community moderation provider rejected a request:', moderationResponse.status);
-            return respond(res, 503, { error: 'Community Standards review is temporarily unavailable. Your content has not been published.' });
-        }
+        let moderationResult = { categories: {} };
+        if (text.length > 0) {
+            const moderationResponse = await fetch('https://api.openai.com/v1/moderations', {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + apiKey,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: 'omni-moderation-latest',
+                    input: text
+                }),
+                signal: AbortSignal.timeout(15000)
+            });
+            const moderationPayload = await moderationResponse.json().catch(() => ({}));
+            if (!moderationResponse.ok) {
+                console.error('Community moderation provider rejected a request:', moderationResponse.status);
+                return respond(res, 503, { error: 'Community Standards review is temporarily unavailable. Your content has not been published.' });
+            }
 
-        const moderationResult = moderationPayload?.results?.[0];
-        if (!moderationResult || typeof moderationResult.categories !== 'object') {
-            return respond(res, 503, { error: 'Community Standards review returned an incomplete result. Your content has not been published.' });
+            moderationResult = moderationPayload?.results?.[0];
+            if (!moderationResult || typeof moderationResult.categories !== 'object') {
+                return respond(res, 503, { error: 'Community Standards review returned an incomplete result. Your content has not been published.' });
+            }
         }
 
         const decision = classifyCommunityText(text, moderationResult);
