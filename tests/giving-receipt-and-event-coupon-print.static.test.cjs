@@ -101,8 +101,8 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     const builder = events.slice(builderStart, builderEnd);
     assert.ok(builder.includes('safeCouponLogoUrl(evt.church_logo_url'));
     assert.ok(builder.includes('churchMark'));
-    assert.ok(builder.includes('VERIFIED ENTRY PASS'));
-    assert.ok(builder.includes('ADMISSION QR'));
+    assert.ok(builder.includes('VERIFIED PASS'));
+    assert.ok(builder.includes('bm-ticket-qr-panel'));
     assert.ok(builder.includes('data-event-ticket-qr'));
 
     const paidStart = events.indexOf('async function loadUserPaidTickets()');
