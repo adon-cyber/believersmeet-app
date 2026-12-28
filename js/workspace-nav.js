@@ -117,11 +117,12 @@
             {
                 label: 'Resources', icon: 'fa-folder-open', open: false,
                 items: [
+                    { href: 'workspace-guide.html', label: 'My Guide', icon: 'fa-compass' },
+                    { href: 'system-flow.html', label: 'How It Works & Help', icon: 'fa-book-open' },
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
                     { href: 'edit-profile.html', label: 'Edit Profile', icon: 'fa-user-pen' },
-                    { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
-                    { href: 'believersmeet-ai.html', label: 'Ask BelieversMeet AI', icon: 'fa-robot' }
+                    { href: 'settings.html', label: 'Settings', icon: 'fa-gear' }
                 ]
             }
         ];
@@ -418,7 +419,7 @@
         }
         if (document.querySelector('script[data-bm-ai-global]')) return;
         const script = document.createElement('script');
-        script.src = 'js/believersmeet-ai-global.js?v=20261223-global-ai-v1';
+        script.src = 'js/believersmeet-ai-global.js?v=20261228-guide-retrieval-v3';
         script.async = true;
         script.dataset.bmAiGlobal = 'true';
         script.addEventListener('load', () => window.BelieversMeetAIGlobal?.mount(), { once: true });
@@ -549,9 +550,21 @@
                                 const { error } = await client.rpc('get_my_pastoral_care_inbox');
                                 canAccessPastoralCare = !error;
                             } else if (role === 'member') {
-                                const { data, error } = await client.rpc('get_pastoral_care_intake_policy');
-                                const policy = Array.isArray(data) ? data[0] : data;
-                                canAccessPastoralCare = !error && policy?.is_enabled === true;
+                                // Keep the member's Pastoral Care entry point available for
+                                // their own existing requests even after new intake is disabled.
+                                // Both RPCs enforce requester ownership and current membership.
+                                const [policyResult, requestsResult] = await Promise.all([
+                                    client.rpc('get_pastoral_care_intake_policy'),
+                                    client.rpc('get_my_pastoral_care_requests')
+                                ]);
+                                const policy = Array.isArray(policyResult.data)
+                                    ? policyResult.data[0]
+                                    : policyResult.data;
+                                const intakeEnabled = !policyResult.error && policy?.is_enabled === true;
+                                const hasOwnRequests = !requestsResult.error
+                                    && Array.isArray(requestsResult.data)
+                                    && requestsResult.data.length > 0;
+                                canAccessPastoralCare = intakeEnabled || hasOwnRequests;
                             }
                         } catch (pastoralCareError) {
                             console.warn('Pastoral Care navigation check failed closed:', pastoralCareError);
