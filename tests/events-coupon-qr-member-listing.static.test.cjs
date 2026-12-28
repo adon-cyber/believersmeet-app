@@ -69,6 +69,18 @@ test('coupon rendering resolves canonical event title, date, venue and church br
   assert.doesNotMatch(events.slice(events.indexOf('function buildVerifiedAdmissionPassMarkup'), events.indexOf('function printEventCoupon')), /Date to be announced|Venue to be confirmed/);
 });
 
+test('paid ticket event display details are fetched only through the buyer-scoped RPC', () => {
+  const start = events.indexOf('async function loadUserPaidTickets()');
+  const end = events.indexOf('async function searchCoupon()', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = events.slice(start, end);
+  assert.match(loader, /rpc\('get_my_event_ticket_event_details'/);
+  assert.doesNotMatch(loader, /\.from\('events'\)/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.get_my_event_ticket_event_details\(p_event_ids uuid\[\]\)/);
+  assert.match(migration, /ticket_order\.buyer_user_id = \(SELECT auth\.uid\(\)\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_event_ticket_event_details\(uuid\[\]\)[\s\S]*TO authenticated/);
+});
+
 test('EAT date and expiry helpers convert Kampala wall time and expire at the next Kampala midnight', () => {
   const start = events.indexOf('    function getKampalaDateTimeParts(value)');
   const end = events.indexOf('    function setEventDisplayMode(mode)', start);
