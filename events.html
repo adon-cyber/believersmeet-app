@@ -698,32 +698,6 @@
         }
         .bm-events-page .bm-ticket-code-panel p { margin: 0; color: #64748b; font-size: .7rem; line-height: 1.5; text-align: center; }
 
-        /* Verified admission barcode: real reference, print-safe and scanner-readable. */
-        .bm-events-page .bm-ticket-barcode-wrap {
-            display: grid;
-            justify-items: center;
-            gap: .35rem;
-            margin: .6rem auto .35rem;
-            padding: .5rem .65rem;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: .65rem;
-            max-width: 100%;
-        }
-        .bm-events-page .bm-ticket-barcode {
-            display: block;
-            width: 100%;
-            max-width: 360px;
-            min-height: 58px;
-            background: #ffffff;
-        }
-        .bm-events-page .bm-ticket-barcode-caption {
-            color: #475569;
-            font-size: .62rem;
-            font-weight: 750;
-            letter-spacing: .04em;
-            text-align: center;
-        }
         .bm-events-page #event-checkin-scan-reader {
             width: 100%;
             max-width: 34rem;
@@ -738,20 +712,6 @@
             border-radius: .75rem;
         }
         @media print {
-            body.bm-print-coupon .bm-ticket-barcode-wrap {
-                border: 0 !important;
-                padding: 2mm !important;
-                margin: 3mm auto !important;
-                background: #ffffff !important;
-                break-inside: avoid !important;
-            }
-            body.bm-print-coupon .bm-ticket-barcode {
-                max-width: 100% !important;
-                min-height: 18mm !important;
-                background: #ffffff !important;
-                print-color-adjust: exact !important;
-                -webkit-print-color-adjust: exact !important;
-            }
         }
 
         .bm-events-page .bm-ticket-footer {
@@ -1033,15 +993,15 @@
             <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3" aria-labelledby="event-checkin-scan-title">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission barcode</h4>
-                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the Code 128 barcode on a verified BelieversMeet pass. The scan fills the verification field and sends it to the secure check-in service.</p>
+                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission QR code</h4>
+                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the QR code on a verified BelieversMeet pass. Older Code 128 passes remain accepted. The scan fills the verification field and sends it to the secure check-in service.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="event-checkin-scan-start" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-lg text-xs"> <i class="fas fa-camera mr-1" aria-hidden="true"></i> Scan &amp; Verify</button>
                         <button type="button" id="event-checkin-scan-stop" class="hidden px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-lg text-xs">Stop camera</button>
                     </div>
                 </div>
-                <div id="event-checkin-scan-reader" class="hidden" aria-label="Camera barcode scanner"></div>
+                <div id="event-checkin-scan-reader" class="hidden" aria-label="Admission QR camera scanner"></div>
                 <p id="event-checkin-scan-status" class="text-xs text-sky-800" role="status" aria-live="polite">Camera access is requested only when you press Scan &amp; Verify. Manual verification remains available below.</p>
             </div>
 
@@ -2419,12 +2379,12 @@ async function stopEventCheckinScanner(statusMessage = '') {
         try {
             if (scanner.isScanning) await scanner.stop();
         } catch (error) {
-            console.warn('[events] barcode scanner stop warning:', error);
+            console.warn('[events] admission scanner stop warning:', error);
         }
         try {
             await scanner.clear();
         } catch (error) {
-            console.warn('[events] barcode scanner cleanup warning:', error);
+            console.warn('[events] admission scanner cleanup warning:', error);
         }
     }
     if (reader) {
@@ -3997,7 +3957,7 @@ async function handleCreateEvent(e) {
 
         // The printable admission ID is not the Pesapal merchant reference.
         // Resolve a member's own issued registration row under event_registrations RLS,
-        // then encode BM-TKT-<registration UUID> in the barcode.
+        // then encode BM-TKT-<registration UUID> in the admission QR.
         const issuedOrderIds = ticketOrders.filter(order =>
             String(order.payment_status || '').toUpperCase() === 'COMPLETED'
             && String(order.ticket_status || '').toUpperCase() === 'ISSUED'
@@ -4114,7 +4074,7 @@ async function handleCreateEvent(e) {
                     verified: true
                 });
             } else if (isIssued) {
-                credential = '<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Payment is verified, but this account could not retrieve its linked admission registration. No barcode has been generated. Contact the receiving church before attending.</p>';
+                credential = '<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Payment is verified, but this account could not retrieve its linked admission registration. No admission QR has been generated. Contact the receiving church before attending.</p>';
             } else if (isFulfillmentFailed) {
                 credential = '<p class="mt-3 text-xs text-amber-900">Your payment is recorded, but no valid admission ticket is available yet. Do not pay again while the church Finance team reviews fulfilment.</p>';
             } else if (isPending) {
