@@ -1183,8 +1183,7 @@ BEGIN
         UPDATE public.church_payments
            SET provider_status = 'REVERSED',
                updated_at = clock_timestamp()
-         WHERE id = v_payment.id
-           AND status = 'completed';
+         WHERE id = v_payment.id;
 
         UPDATE private.church_subscription_checkout_attempts
            SET state = 'review',
