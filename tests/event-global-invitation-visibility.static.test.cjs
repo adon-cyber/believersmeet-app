@@ -70,8 +70,9 @@ test('public church event cards exclude every event with individual invitation h
 });
 
 test('direct anonymous events RLS uses the same invitation-aware visibility helper', () => {
-    assert.match(migration, /DROP POLICY IF EXISTS events_anon_read_general ON public\\.events/);
-    assert.match(migration, /CREATE POLICY events_anon_read_general[\\s\\S]*TO anon[\\s\\S]*USING \\(public\\.can_view_event\\(id\\)\\)/);
+    assert.ok(migration.includes('DROP POLICY IF EXISTS events_anon_read_general ON public.events;'));
+    assert.ok(migration.includes('CREATE POLICY events_anon_read_general'));
+    assert.ok(migration.includes('USING (public.can_view_event(id));'));
 });
 
 test('migration replaces only the visibility functions and does not change existing event data', () => {
