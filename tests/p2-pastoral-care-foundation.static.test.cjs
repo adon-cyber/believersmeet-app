@@ -210,7 +210,7 @@ test('PostgreSQL runtime fixture covers two-church isolation, role denials, with
 });
 
 test('Pastoral Care assignment status explicitly rejects NULL before the close branch', () => {
-    const repair = read('supabase/migrations/20261228150000_pastoral_care_assignment_status_null_guard.sql');
+    const repair = read('supabase/migrations/20261228084526_pastoral_care_assignment_status_null_guard.sql');
     const start = repair.indexOf('CREATE OR REPLACE FUNCTION public.update_my_pastoral_care_assignment_status');
     const end = repair.indexOf('$function$;', start);
     const update = repair.slice(start, end);
