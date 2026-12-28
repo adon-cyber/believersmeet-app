@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const fellowship = read('js/fellowship-connect.js');
 const memberProfile = read('member-profile.html');
 const chat = read('chat.html');
-const migration = read('supabase/migrations/20261228100000_fellowship_profile_details_rpc.sql');
+const migration = read('supabase/migrations/20261228193145_20261228100000_fellowship_profile_details_rpc.sql');
 
 test('Fellowship Connect cards open the full public member profile', () => {
     assert.match(fellowship, /role="link"/);
