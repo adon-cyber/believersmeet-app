@@ -61,7 +61,7 @@ test('Super Admin moderation queue remains the privileged report reader and reso
     assert.match(admin, /super_admin_list_moderation_audit_log/);
     assert.match(admin, /super_admin_set_profile_blocked/);
     assert.match(migration, /COMMENT ON FUNCTION public\.report_fellowship_member/);
-    assert.match(migration, /FROM private\\.platform_admins/);
+    assert.match(migration, /FROM private\.platform_admins/);
     assert.match(migration, /member_safety_report/);
-    assert.match(migration, /super-admin\\.html#terms-violation-reports-section/);
+    assert.match(migration, /super-admin\.html#terms-violation-reports-section/);
 });
