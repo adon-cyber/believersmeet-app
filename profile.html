@@ -587,6 +587,7 @@ document.addEventListener('keydown', function (event) {
                     document.getElementById('profile-bio-field')?.classList.add('hidden');
                     document.getElementById('profile-edit-form')?.querySelector('button[type="submit"]')?.classList.add('hidden');
                     document.getElementById('profile-avatar-caption').textContent = 'Official church logo';
+                    document.getElementById('profile-avatar-upload-section')?.classList.add('hidden');
                     document.getElementById('profile-avatar-upload-label').textContent = 'Choose Church Logo:';
                     document.getElementById('profile-avatar-upload-button').innerHTML = '<i class="fas fa-image mr-2"></i> Update Church Logo';
                     document.getElementById('profile-avatar-placeholder-icon')?.classList.replace('fa-user', 'fa-church');
