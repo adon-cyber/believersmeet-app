@@ -1982,23 +1982,6 @@ async function loadEvents() {
             return;
         }
 
-        const visibleEventIds = (events || []).map(eventRow => eventRow.id).filter(Boolean);
-        const eventEndTimes = new Map();
-        if (visibleEventIds.length) {
-            try {
-                const { data: endTimeRows, error: endTimeError } = await window.sbClient
-                    .from('events')
-                    .select('id, event_end_time')
-                    .in('id', visibleEventIds);
-                if (endTimeError) throw endTimeError;
-                (endTimeRows || []).forEach(row => {
-                    if (row?.id && row?.event_end_time) eventEndTimes.set(row.id, row.event_end_time);
-                });
-            } catch (endTimeError) {
-                console.info('[events] optional event end-time lookup is unavailable until the schedule migration is installed:', endTimeError?.message || endTimeError);
-            }
-        }
-
         const { data: stats, error: statsError } =
             await window.sbClient.rpc('get_event_registration_stats', {
                 p_event_ids: events.map(e => e.id)
@@ -2036,7 +2019,6 @@ async function loadEvents() {
 
             return {
                 ...evt,
-                event_end_time: evt.event_end_time || eventEndTimes.get(evt.id) || null,
                 capacity: capacity?.capacity ?? null,
                 capacity_occupied_count: Number(capacity?.occupied_count || 0),
                 capacity_remaining_count: capacity?.remaining_count == null ? null : Number(capacity.remaining_count),
