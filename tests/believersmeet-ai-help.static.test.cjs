@@ -105,7 +105,8 @@ test('all help destinations are known local product routes', () => {
         'events.html', 'attendance.html', 'groups.html', 'chat.html', 'profile.html',
         'sermons.html', 'volunteer.html', 'accounting.html', 'admin.html',
         'privacy-notice.html', 'subscriptions.html', 'church-dashboard.html',
-        'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html'
+        'visitors.html', 'group-chat.html', 'prayer-wall.html', 'programmes.html', 'feed.html',
+        'fellowship-connect.html', 'directory.html', 'gallery.html'
     ]);
 
     for (const entry of entries) {
