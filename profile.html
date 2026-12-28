@@ -775,7 +775,7 @@ document.addEventListener('keydown', function (event) {
 
         async function fetchDirectoryRecords() {
             const target = document.getElementById('directory-container');
-            target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
+            if (target) target.innerHTML = `<div class="py-10 text-center text-sm text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading approved church members…</div>`;
             try {
                 // This RPC is the approved, limited directory projection. Do not
                 // query public.profiles directly: its RLS intentionally exposes only
@@ -808,7 +808,7 @@ document.addEventListener('keydown', function (event) {
                 processDirectoryRecords(decorate(sameChurchResult.data), decorate(otherChurchResult.data), approvedChurchesDataset);
             } catch (error) {
                 console.error('Fellowship directory could not be loaded:', error);
-                target.innerHTML = `
+                if (target) target.innerHTML = `
                     <div class="rounded-2xl border border-red-100 bg-red-50 p-5 text-center">
                         <i class="fas fa-exclamation-circle text-xl text-red-500"></i>
                         <p class="mt-2 text-sm font-bold text-slate-900">Directory unavailable</p>
@@ -819,148 +819,13 @@ document.addEventListener('keydown', function (event) {
         }
 
         function processDirectoryRecords(sameChurchMembers, otherChurchMembers, churches = approvedChurchesDataset) {
+            // Retain the approved directory projection only to populate incoming
+            // connection requests. Member discovery is owned by Fellowship Connect.
             fellowMembersDataset = Array.isArray(sameChurchMembers) ? sameChurchMembers : [];
             otherMembersDataset = Array.isArray(otherChurchMembers) ? otherChurchMembers : [];
             approvedChurchesDataset = Array.isArray(churches) ? churches : approvedChurchesDataset;
-            document.getElementById('count-fellow').textContent = String(fellowMembersDataset.length);
-            document.getElementById('count-other').textContent = String(otherMembersDataset.length);
-        }
-        function switchDirectoryTab(tabName) {
-            currentActiveTab = tabName;
-            const btnFellow = document.getElementById('tab-fellow');
-            const btnOther = document.getElementById('tab-other');
-
-            if (tabName === 'fellow') {
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            } else {
-                btnOther.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-blue-600 text-blue-600 focus:outline-none transition-colors flex items-center justify-center gap-2";
-                btnFellow.className = "flex-1 py-3 px-4 text-center font-semibold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none transition-colors flex items-center justify-center gap-2";
-            }
-
-            activeDirectoryChurchFilter = '';
-            document.getElementById('directory-search').value = '';
-            renderActiveDirectoryView();
         }
 
-        function renderActiveDirectoryView() {
-            const activeDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            renderDirectoryCards(activeDataset);
-        }
-
-        function connectionActionMarkup(member) {
-            const status = String(member.connection_status || '').toLowerCase();
-            const requesterId = member.connection_requester_id || '';
-            if (status === 'accepted') {
-                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><i class="fas fa-check-circle"></i> Connected</span>`;
-            }
-            if (status === 'pending' && requesterId === loggedInUser.id) {
-                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700"><i class="fas fa-clock"></i> Request sent</span>`;
-            }
-            if (status === 'pending') {
-                return `<button type="button" onclick="event.stopPropagation(); document.getElementById('pending-requests-section').scrollIntoView({behavior:'smooth',block:'start'});" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">Review request</button>`;
-            }
-            if (status === 'rejected' && requesterId !== loggedInUser.id) {
-                return `<span class="text-xs font-semibold text-slate-500">Request declined</span>`;
-            }
-            const label = status === 'rejected' ? 'Send again' : 'Connect';
-            return `<button type="button" data-connect-user="${member.id}" onclick="event.stopPropagation(); sendConnectionRequest('${member.id}')" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-                <i class="fas fa-user-plus mr-1"></i> ${label}
-            </button>`;
-        }
-
-        function renderOtherChurchesPicker(dataset) {
-            const ownChurchId = loggedInUserProfile?.church_id || '';
-            const churches = approvedChurchesDataset.filter(church => church.id && church.id !== ownChurchId);
-            if (!churches.length) return '';
-
-            const memberCounts = new Map();
-            for (const member of otherMembersDataset) {
-                memberCounts.set(member.church_id, (memberCounts.get(member.church_id) || 0) + 1);
-            }
-            const allActive = !activeDirectoryChurchFilter;
-            return `
-                <section class="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Church communities</p>
-                            <p class="mt-1 text-xs text-slate-500">Browse members from any approved church.</p>
-                        </div>
-                        <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-600">${churches.length} churches</span>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="filterDirectoryByChurch('')" class="rounded-full border px-3 py-2 text-xs font-bold transition ${allActive ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
-                            All churches
-                        </button>
-                        ${churches.map(church => {
-                            const count = memberCounts.get(church.id) || 0;
-                            const selected = activeDirectoryChurchFilter === church.id;
-                            const logo = safeDirectoryImageUrl(church.logo_url);
-                            return `
-                                <button type="button" data-directory-church="${escapeHTML(church.id)}" onclick="filterDirectoryByChurch('${escapeHTML(church.id)}')" class="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-xs font-bold transition ${selected ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-700'}">
-                                    ${logo ? `<img src="${escapeHTML(logo)}" alt="" class="h-6 w-6 rounded-full border border-slate-100 bg-white object-cover">` : '<span class="grid h-6 w-6 place-items-center rounded-full bg-blue-50 text-blue-600"><i class="fas fa-church"></i></span>'}
-                                    <span class="max-w-[180px] truncate">${escapeHTML(church.name || 'Approved church')}</span>
-                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">${count}</span>
-                                </button>`;
-                        }).join('')}
-                    </div>
-                </section>`;
-        }
-
-        function filterDirectoryByChurch(churchId) {
-            activeDirectoryChurchFilter = String(churchId || '');
-            runDirectoryFilter();
-        }
-
-        function renderDirectoryCards(dataset) {
-            const targetContainer = document.getElementById('directory-container');
-            const churchPicker = currentActiveTab === 'other' ? renderOtherChurchesPicker(dataset) : '';
-            const empty = currentActiveTab === 'fellow'
-                ? 'No other active members from your approved church are available in the directory yet.'
-                : 'No active members from the selected approved church are available right now.';
-            if (!dataset.length) {
-                targetContainer.innerHTML = churchPicker + `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center"><i class="fas fa-users text-2xl text-slate-300"></i><p class="mt-3 text-sm font-semibold text-slate-600">${empty}</p></div>`;
-                return;
-            }
-
-            targetContainer.innerHTML = churchPicker + dataset.map(member => {
-                const name = escapeHTML(member.full_name || 'Believer');
-                const churchName = escapeHTML(member.churches?.name || 'Approved church');
-                const avatar = safeDirectoryImageUrl(member.avatar_url) || 'images/BELIEVERS.LOGO.png';
-                const verified = member.is_verified === true
-                    ? `<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700"><i class="fas fa-check-circle mr-1"></i>Verified</span>`
-                    : '';
-                const connectionAction = connectionActionMarkup(member);
-                return `
-                    <article class="member-card flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:flex-row sm:items-center">
-                        <div class="flex min-w-0 flex-1 items-center gap-3">
-                            <img src="${escapeHTML(avatar)}" alt="${name}" loading="lazy" class="h-14 w-14 shrink-0 rounded-full border border-slate-200 bg-white object-cover">
-                            <span class="min-w-0">
-                                <strong class="block truncate text-sm font-extrabold text-slate-900">${name}</strong>
-                                <span class="mt-1 block truncate text-xs text-slate-500"><i class="fas fa-church mr-1 text-blue-600"></i>${churchName}</span>
-                                <span class="mt-1 flex flex-wrap items-center gap-2">${verified}</span>
-                            </span>
-                        </div>
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                            ${connectionAction}
-                            <button type="button" onclick="event.stopPropagation(); openDirectoryReportModal('${member.id}', '${name.replace(/'/g, "&#39;")}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700" title="Report this profile"><i class="fas fa-flag"></i></button>
-                        </div>
-                    </article>`;
-            }).join('');
-        }
-        function runDirectoryFilter(e) {
-            const searchInput = document.getElementById('directory-search');
-            const query = String(e?.target?.value ?? searchInput?.value ?? '').toLowerCase().trim();
-            const baseDataset = currentActiveTab === 'fellow' ? fellowMembersDataset : otherMembersDataset;
-            const filtered = baseDataset.filter(member =>
-                (!activeDirectoryChurchFilter || member.church_id === activeDirectoryChurchFilter) &&
-                (
-                    String(member.full_name || '').toLowerCase().includes(query) ||
-                    String(member.churches?.name || '').toLowerCase().includes(query)
-                )
-            );
-            renderDirectoryCards(filtered);
-        }
         async function handleProfileUpdateSubmission(e) {
             e.preventDefault();
 
