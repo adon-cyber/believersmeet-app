@@ -83,10 +83,10 @@ test('event admission pass print action targets one selected official pass and c
     assert.ok(events.includes('onclick="printEventCoupon('));
     assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
     assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
-    assert.ok(events.includes('@page { size: A4 portrait; margin: 12mm; }'));
+    assert.ok(events.includes('@page { size: A6 portrait; margin: 5mm; }'));
 });
 
-test('Free coupons, paid member tickets and approved guest tickets share the same verified barcode pass renderer', () => {
+test('Free coupons, paid member tickets and approved guest tickets share the same verified QR pass renderer', () => {
     const events = read('events.html');
     const couponStart = events.indexOf('async function renderCouponCards(regList)');
     const couponEnd = events.indexOf('function escapeHtml(value)', couponStart);
@@ -102,8 +102,8 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     assert.ok(builder.includes('safeCouponLogoUrl(evt.church_logo_url'));
     assert.ok(builder.includes('churchMark'));
     assert.ok(builder.includes('VERIFIED ENTRY PASS'));
-    assert.ok(builder.includes('UNIQUE ADMISSION REFERENCE'));
-    assert.ok(builder.includes('data-event-ticket-barcode'));
+    assert.ok(builder.includes('ADMISSION QR'));
+    assert.ok(builder.includes('data-event-ticket-qr'));
 
     const paidStart = events.indexOf('async function loadUserPaidTickets()');
     const paidEnd = events.indexOf('async function searchCoupon()', paidStart);
@@ -117,7 +117,7 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     assert.ok(events.includes("admissionType: 'Approved guest paid ticket'"));
     assert.ok(events.includes("order?.ticket_status === 'ISSUED'"));
     assert.ok(events.includes('BM-GUEST-TKT-'));
-    assert.ok(events.includes("format: 'CODE128'"));
-    assert.ok(events.includes("lineColor: '#111827'"));
-    assert.ok(events.includes("background: '#ffffff'"));
+    assert.ok(events.includes('new window.QRCode(node'));
+    assert.ok(events.includes('Html5QrcodeSupportedFormats.QR_CODE'));
+    assert.ok(events.includes('Html5QrcodeSupportedFormats.CODE_128'));
 });
