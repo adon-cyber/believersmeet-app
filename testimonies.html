@@ -365,6 +365,13 @@
                 return;
             }
 
+            try {
+                await window.BMCommunityModeration.review('prayer_request', { content: textVal, title: titleVal });
+            } catch (reviewError) {
+                alert(reviewError.message || 'This testimony could not pass Community Standards review.');
+                return;
+            }
+
             const { error } = await window.sbClient
                 .from('prayer_requests')
                 .insert([{
@@ -400,6 +407,7 @@
 
             let error;
             try {
+                await window.BMCommunityModeration.review('prayer_response', { response_text: text });
                 const res = await window.sbClient
                     .from('prayer_responses')
                     .insert({
