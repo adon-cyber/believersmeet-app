@@ -6,8 +6,6 @@ let loggedInUser = null;
 let currentUserProfile = null; 
 let cachedPosts = []; 
 let activeFilter = 'All';
-let discoveryProfiles = [];
-let currentDiscoveryIndex = 0;
 
 // Helper guard function for image URLs
 const isValidImageUrl = (url) => typeof url === 'string' && url.trim().startsWith('http') && !url.includes('@');
@@ -27,221 +25,6 @@ document.addEventListener('DOMContentLoaded', () => {
     enforceLoginAndLoad().catch(err => console.error("Initialization error:", err));
     setTimeout(loadChurchProgrammes, 300); // Slight delay ensures DB client is ready
 });
-
-async function loadDiscoveryProfiles() {
-    if (!currentUserProfile) return;
-    
-    try {
-        let query = window.sbClient
-            .from('profiles')
-            .select('*')
-            .neq('id', loggedInUser.id);
-
-        if (currentUserProfile.church_id && currentUserProfile.church_id !== 'global-fellowship') {
-            query = query.eq('church_id', currentUserProfile.church_id);
-        }
-
-        const { data, error } = await query;
-        if (error) {
-            console.error("Error loading discovery profiles:", error.message);
-            const container = document.getElementById('discovery-card-container');
-            if (container) {
-                container.innerHTML = '<p class="text-red-500 text-sm py-4">Unable to load fellowship profiles.</p>';
-            }
-            return;
-        }
-
-        discoveryProfiles = data || [];
-        
-        // Populate home cell dropdown dynamically
-        const cellSelect = document.getElementById('discovery-filter-cell');
-        if (cellSelect) {
-            const uniqueCells = [...new Set(discoveryProfiles.map(p => p.home_cell).filter(Boolean))];
-            cellSelect.innerHTML = '<option value="All">🏡 All Home Cells</option>' + uniqueCells.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
-        }
-
-        currentDiscoveryIndex = 0;
-        renderCurrentDiscoveryCard();
-    } catch (err) {
-        console.error("Exception in loadDiscoveryProfiles:", err);
-        const container = document.getElementById('discovery-card-container');
-        if (container) {
-            container.innerHTML = '<p class="text-red-500 text-sm py-4">Unable to load fellowship profiles.</p>';
-        }
-    }
-}
-
-function applyDiscoveryFilters() {
-    currentDiscoveryIndex = 0;
-    renderCurrentDiscoveryCard();
-}
-
-function getFilteredDiscoveryProfiles() {
-    const cellFilterEl = document.getElementById('discovery-filter-cell');
-    const roleFilterEl = document.getElementById('discovery-filter-role');
-    const cellFilter = cellFilterEl ? cellFilterEl.value : 'All';
-    const roleFilter = roleFilterEl ? roleFilterEl.value : 'All';
-
-    return discoveryProfiles.filter(p => {
-        const matchCell = cellFilter === 'All' || p.home_cell === cellFilter;
-        const matchRole = roleFilter === 'All' || p.role === roleFilter;
-        return matchCell && matchRole;
-    });
-}
-
-async function renderCurrentDiscoveryCard() {
-    const container = document.getElementById('discovery-card-container');
-    if (!container) return;
-
-    try {
-        const filtered = getFilteredDiscoveryProfiles();
-
-        if (filtered.length === 0 || currentDiscoveryIndex >= filtered.length) {
-            container.innerHTML = `
-                <div class="text-center py-10 px-4">
-                    <div class="text-3xl mb-2">🌿</div>
-                    <h4 class="text-base font-bold text-gray-800">No More Profiles to Discover</h4>
-                    <p class="text-xs text-gray-500 mt-1 mb-4">You have viewed all available believers matching your filters.</p>
-                    <button onclick="currentDiscoveryIndex=0; renderCurrentDiscoveryCard();" class="px-4 py-2 bg-blue-50 text-blue-700 text-xs font-bold rounded-lg hover:bg-blue-100 transition">Restart Discovery</button>
-                </div>
-            `;
-            return;
-        }
-
-        const profile = filtered[currentDiscoveryIndex];
-        const rawAvatarUrl = profile.avatar_url || '';
-        const avatarUrl = isValidImageUrl(rawAvatarUrl) ? rawAvatarUrl : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'Believer')}&background=2563eb&color=fff`;
-
-        // Check the single connection record shared by both participants.
-        let connectionState = 'none';
-        try {
-            const { data: connData, error: connError } = await window.sbClient
-                .from('connections')
-                .select('id, requester_id, recipient_id, status')
-                .or(`and(requester_id.eq.${loggedInUser.id},recipient_id.eq.${profile.id}),and(requester_id.eq.${profile.id},recipient_id.eq.${loggedInUser.id})`)
-                .maybeSingle();
-
-            if (connError) throw connError;
-
-            if (connData) {
-                if (connData.status === 'accepted') {
-                    connectionState = 'accepted';
-                } else if (connData.status === 'pending') {
-                    connectionState = 'pending';
-                } else if (connData.status === 'rejected') {
-                    connectionState = connData.requester_id === loggedInUser.id
-                        ? 'rejected_sent'
-                        : 'rejected_received';
-                }
-            }
-        } catch (e) {
-            console.error("Error checking connection status for card:", e);
-        }
-        let buttonHTML = `<button onclick="sendFriendRequest('${profile.id}', this)" class="flex-1 sm:flex-initial px-6 py-2 bg-blue-600 text-white hover:bg-blue-700 font-bold rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5">Connect</button>`;
-
-        if (connectionState === 'pending') {
-            buttonHTML = `<button disabled class="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl bg-slate-800/80 text-amber-400/90 border border-amber-500/30 text-xs font-semibold cursor-not-allowed opacity-90">Request Pending</button>`;
-        } else if (connectionState === 'accepted') {
-            buttonHTML = `<button disabled class="flex-1 sm:flex-initial px-6 py-2 bg-green-600 text-white font-bold rounded-lg text-xs cursor-not-allowed">Connected</button>`;
-        } else if (connectionState === 'rejected_sent') {
-            buttonHTML = `<button onclick="sendFriendRequest('${profile.id}', this)" class="flex-1 sm:flex-initial px-5 py-2 bg-amber-600 text-white hover:bg-amber-700 font-bold rounded-xl text-xs transition shadow-sm">Resend Request</button>`;
-        } else if (connectionState === 'rejected_received') {
-            buttonHTML = `<button disabled class="flex-1 sm:flex-initial px-5 py-2 bg-slate-200 text-slate-600 font-semibold rounded-xl text-xs cursor-not-allowed">Request Declined</button>`;
-        }
-        container.innerHTML = `
-            <div class="w-full bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col sm:flex-row gap-5 items-center">
-                <img src="${avatarUrl}" alt="Profile Photo" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-blue-50 shadow-inner flex-shrink-0">
-                <div class="flex-1 text-center sm:text-left">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
-                        <h4 class="text-lg font-bold text-gray-900">${escapeHTML(profile.full_name || 'Believer')}</h4>
-                        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${profile.role === 'admin' ? 'bg-blue-100 text-blue-800' : 'bg-blue-100 text-blue-800'}">${profile.role === 'admin' ? 'Leadership' : 'Fellowship Member'}</span>
-                    </div>
-
-                    ${profile.home_cell ? `<p class="text-xs text-gray-600 mb-2 flex items-center justify-center sm:justify-start gap-1">🏡 Cell: <strong class="text-gray-800">${escapeHTML(profile.home_cell)}</strong></p>` : ''}
-                    
-                    <p class="text-xs text-gray-700 mb-3 italic line-clamp-2">"${escapeHTML(profile.bio || 'Seeking fellowship and spiritual growth in the body of Christ.')}"</p>
-
-                    ${profile.favorite_scripture ? `<div class="p-2 bg-blue-50 rounded-lg border-l-2 border-blue-500 text-xs text-blue-900 mb-4 text-left">📖 "${escapeHTML(profile.favorite_scripture)}"</div>` : ''}
-
-                    <div class="flex items-center justify-center sm:justify-start gap-3">
-                        <button onclick="handlePassProfile('${profile.id}')" class="flex-1 sm:flex-initial px-5 py-2 bg-gray-100 text-gray-700 hover:bg-gray-200 font-bold rounded-lg text-xs transition shadow-sm">
-                            ✕ Pass
-                        </button>
-                        ${buttonHTML}
-                    </div>
-                </div>
-            </div>
-        `;
-    } catch (err) {
-        console.error("Error rendering discovery card:", err);
-        container.innerHTML = '<p class="text-red-500 text-sm py-4">Unable to render profile.</p>';
-    }
-}
-
-async function handlePassProfile(targetUserId) {
-    currentDiscoveryIndex++;
-    renderCurrentDiscoveryCard();
-}
-
-async function sendFriendRequest(receiverId, buttonElement) {
-    if (!buttonElement) {
-        console.error("Button element not passed to sendFriendRequest");
-        return;
-    }
-
-    const originalHtml = buttonElement.innerHTML;
-    const originalClass = buttonElement.className;
-    const client = window.sbClient || window.supabaseClient;
-
-    buttonElement.disabled = true;
-    buttonElement.innerHTML = 'Sending...';
-
-    try {
-        const { data: authData, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
-
-        const user = authData?.user;
-        if (!user) {
-            buttonElement.disabled = false;
-            buttonElement.innerHTML = originalHtml;
-            buttonElement.className = originalClass;
-            alert('Please log in to send connection requests.');
-            return;
-        }
-
-        const { data: requestResult, error } = await client.rpc(
-            'request_connection',
-            { p_recipient_id: receiverId }
-        );
-
-        if (error) throw error;
-
-        if (!requestResult || !['pending', 'accepted', 'rejected'].includes(requestResult.status)) {
-            throw new Error('The server returned an unexpected connection status.');
-        }
-
-        if (requestResult.status === 'accepted') {
-            buttonElement.innerHTML = 'Connected';
-            buttonElement.className = 'flex-1 sm:flex-initial px-6 py-2 bg-green-600 text-white font-bold rounded-lg text-xs cursor-not-allowed';
-            buttonElement.disabled = true;
-        } else if (requestResult.status === 'pending') {
-            buttonElement.innerHTML = 'Request Pending';
-            buttonElement.className = 'flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl bg-slate-800/80 text-amber-400/90 border border-amber-500/30 text-xs font-semibold cursor-not-allowed';
-            buttonElement.disabled = true;
-        } else {
-            buttonElement.innerHTML = 'Request Declined';
-            buttonElement.className = 'flex-1 sm:flex-initial px-5 py-2 bg-slate-200 text-slate-600 font-semibold rounded-xl text-xs cursor-not-allowed';
-            buttonElement.disabled = true;
-        }
-
-    } catch (err) {
-        console.error('Connection request failed:', err);
-        buttonElement.disabled = false;
-        buttonElement.innerHTML = originalHtml;
-        buttonElement.className = originalClass;
-        alert('Error sending request: ' + (err.message || err));
-    }
-}
 
 async function enforceLoginAndLoad() {
     let attempts = 0;
@@ -295,15 +78,6 @@ async function enforceLoginAndLoad() {
             shareProfileBtn.classList.remove('hidden');
         }
 
-        // Show Admin Upload form within the gallery section if user is admin / super_admin / leader
-        const adminGalleryUploadWrapper = document.getElementById('admin-gallery-upload-wrapper');
-        if (adminGalleryUploadWrapper && (profile.role === 'admin' || profile.role === 'super_admin' || profile.role === 'super-admin' || profile.role === 'leader')) {
-            adminGalleryUploadWrapper.classList.remove('hidden');
-            const uploadForm = document.getElementById('admin-gallery-upload-form');
-            if (uploadForm) {
-                uploadForm.addEventListener('submit', handleAdminGalleryUpload);
-            }
-        }
     } else {
         console.error("Public profile row missing. Feed initialization stopped.");
 
@@ -319,9 +93,7 @@ async function enforceLoginAndLoad() {
     // Decouple all widget initializations using Promise.allSettled and independent try...catch blocks
     await Promise.allSettled([
         loadAnnouncements().catch(err => console.error("Bulletins error:", err)),
-        // loadFeedGallery removed per user pivot to dedicated gallery directory
         fetchAndRenderWallTimeline().catch(err => console.error("Feed error:", err)),
-        loadDiscoveryProfiles().catch(err => console.error("Fellowship error:", err)),
         loadMusicPlaylist().catch(err => console.error("Music error:", err)),
         fetchAndRenderWidgetVerse('John 3:16').catch(err => console.error("Bible error:", err)),
         // 4. Load Daily Scripture & Personal Reflections (VOTD)
@@ -409,154 +181,6 @@ function initTimelineRealtimeSync() {
     }
 }
 
-// --- FEED GALLERY MEMORIES ---
-async function loadFeedGallery() {
-    const container = document.getElementById('feed-gallery-container');
-    if (!container) return;
-
-    if (!currentUserProfile || !currentUserProfile.church_id) {
-        container.innerHTML = '<p class="col-span-full text-center text-xs text-gray-500 py-4">Account pending church assignment...</p>';
-        return;
-    }
-
-    try {
-        let query = window.sbClient
-            .from('gallery_images')
-            .select('created_at, image_url, caption, church_id, uploader_name');
-
-        if (currentUserProfile.church_id !== 'global-fellowship') {
-            query = query.eq('church_id', currentUserProfile.church_id);
-        }
-
-        const { data: photos, error } = await query
-            .order('created_at', { ascending: false })
-            .limit(10);
-
-        if (!error && photos) {
-            renderFeedGallerySection(photos);
-        } else {
-            console.error("Error loading feed gallery:", error?.message);
-            container.innerHTML = '<p class="col-span-full text-center text-xs text-red-500 py-4">Unable to load gallery memories</p>';
-        }
-    } catch (err) {
-        console.error("Exception loading feed gallery:", err);
-        container.innerHTML = '<p class="col-span-full text-center text-xs text-red-500 py-4">Unable to load gallery memories</p>';
-    }
-}
-
-function renderFeedGallerySection(photos) {
-    const container = document.getElementById('feed-gallery-container');
-    if (!container) return;
-
-    if (!photos || photos.length === 0) {
-        container.innerHTML = '<p class="col-span-full text-center text-xs text-gray-500 py-4">No gallery photos uploaded yet.</p>';
-        return;
-    }
-
-    container.innerHTML = photos.map(photo => {
-        const rawImageUrl = photo.image_url || '';
-        const safeImageUrl = isValidImageUrl(rawImageUrl) ? rawImageUrl : 'assets/images/default-placeholder.png';
-        const isVideo = safeImageUrl && (safeImageUrl.endsWith('.mp4') || safeImageUrl.endsWith('.webm') || safeImageUrl.includes('video'));
-        return `
-        <div class="gallery-item-hide group block relative aspect-square bg-gray-100 rounded-xl overflow-hidden shadow-sm border border-gray-200 hover:scale-105 hover:shadow-lg hover:shadow-blue-100 transition-all duration-300">
-            ${isVideo ? `
-                <video src="${escapeHTML(safeImageUrl)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" preload="metadata"></video>
-                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div class="w-10 h-10 bg-black/60 rounded-full flex items-center justify-center text-white shadow-lg">
-                        <svg class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                    </div>
-                </div>
-            ` : `
-                <img src="${escapeHTML(safeImageUrl)}" alt="${escapeHTML(photo.caption || 'Church Memory')}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-            `}
-            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition flex items-end p-2 justify-between">
-                <p class="text-white text-xs opacity-0 group-hover:opacity-100 transition truncate">${escapeHTML(photo.caption || '')}</p>
-                <button onclick="handleSecureDownload('${escapeHTML(safeImageUrl)}', 'gallery-memory.jpg', true)" class="absolute bottom-2 right-2 w-7 h-7 bg-white/90 hover:bg-white text-blue-600 rounded-full shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" title="Download Item">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                </button>
-            </div>
-        </div>
-    `;
-    }).join('');
-
-    // Trigger animation strictly after injecting DOM elements
-    setTimeout(() => {
-        if (typeof window.initAnimatedGallery === 'function') {
-            window.initAnimatedGallery('gallery-section');
-        }
-    }, 50);
-}
-
-async function handleAdminGalleryUpload(e) {
-    e.preventDefault();
-    if (!currentUserProfile || !currentUserProfile.church_id) {
-        alert("Admin profile or church ID missing.");
-        return;
-    }
-
-    const fileInput = document.getElementById('gallery-file-input');
-    const captionInput = document.getElementById('gallery-caption-input');
-    const submitBtn = document.getElementById('gallery-upload-submit-btn');
-
-    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-        alert("Please select a file to upload.");
-        return;
-    }
-
-    const file = fileInput.files[0];
-    const caption = captionInput ? captionInput.value : 'Church Memory';
-    const originalBtnText = submitBtn.innerHTML;
-
-    try {
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
-        }
-
-        const fileExt = file.name.split('.').pop();
-        const randStr = Math.random().toString(36).substring(2, 8);
-        const fileName = `${currentUserProfile.church_id}/${Date.now()}_${randStr}.${fileExt}`;
-        const bucketName = 'music-uploads'; // Approved public bucket used across the app
-
-        const { data: uploadData, error: uploadError } = await window.sbClient.storage
-            .from(bucketName)
-            .upload(fileName, file, { upsert: true });
-
-        if (uploadError) throw uploadError;
-
-        const { data: { publicUrl } } = window.sbClient.storage
-            .from(bucketName)
-            .getPublicUrl(fileName);
-
-        if (!publicUrl) throw new Error("Could not retrieve public URL for uploaded file.");
-
-        const { error: insertError } = await window.sbClient
-            .from('gallery_images')
-            .insert([{
-                image_url: publicUrl,
-                caption: caption,
-                church_id: currentUserProfile.church_id,
-                uploader_name: currentUserProfile.full_name || 'Church Admin'
-            }]);
-
-        if (insertError) throw insertError;
-
-        alert("Gallery media successfully uploaded and published!");
-        if (fileInput) fileInput.value = '';
-        if (captionInput) captionInput.value = '';
-
-    } catch (err) {
-        console.error("Gallery upload error:", err);
-        alert("Error uploading media: " + (err.message || err));
-    } finally {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-        }
-    }
-}
-
-// --- TIMELINE FEED & BULLETIN HANDLERS ---
 async function loadAnnouncements() {
     const container = document.getElementById('announcements-container');
     if (!container) return;
@@ -696,6 +320,25 @@ async function fetchAndRenderWallTimeline() {
     }
 }
 
+function formatFeedPostDateTime(value) {
+    if (!value) return '';
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '';
+
+    try {
+        return new Intl.DateTimeFormat(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short'
+        }).format(parsed);
+    } catch (err) {
+        return parsed.toLocaleString();
+    }
+}
+
 function renderDataToStream() {
     const stream = document.getElementById('feed-wall-stream');
     if (!stream) return;
@@ -727,8 +370,9 @@ function renderDataToStream() {
 
         return `
             <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm relative">
-                <div class="flex justify-between items-center text-sm text-gray-500 mb-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm text-gray-500 mb-3">
                     <strong class="text-gray-900 font-semibold">${escapeHTML(post.profiles?.full_name || 'A Believer')}</strong>
+                    ${formatFeedPostDateTime(post.created_at) ? `<time class="text-xs text-gray-500" datetime="${escapeHTML(post.created_at)}" title="Post date and time">${escapeHTML(formatFeedPostDateTime(post.created_at))}</time>` : ''}
                 </div>
                 
                 <span class="inline-block px-3 py-1 rounded-full text-xs font-bold border mb-3 ${badgeClass}">${escapeHTML(rawCategory)}</span>
@@ -2148,11 +1792,7 @@ window.switchPageView = function(selected) {
   const sectionMapping = {
     votd: 'section-votd',
     needs: 'section-needs',
-    programmes: 'section-programmes',
-    directory: 'section-directory',
-    posts: 'section-posts',
-    gallery: 'section-gallery',
-    discovery: 'section-discovery'
+    programmes: 'section-programmes'
   };
 
   Object.keys(sectionMapping).forEach(key => {
