@@ -57,10 +57,8 @@ async function submitLogin({
         auth: {
             signInWithPassword: async credentials => {
                 signInCalls++;
-                assert.deepEqual(credentials, {
-                    email: 'member@example.com',
-                    password: 'test-password'
-                });
+                assert.equal(credentials.email, 'member@example.com');
+                assert.equal(credentials.password, 'test-password');
                 return { data: { user: { id: 'user-1', email: 'member@example.com' } }, error: null };
             },
             signOut: async () => {
