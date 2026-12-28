@@ -2,6 +2,12 @@
 -- private guest records through direct table access or issuing credentials
 -- for orders that cannot pass the existing guest check-in validation.
 
+-- The guest pass lookup exposes the event schedule; add these fields before
+-- the lookup is installed so this migration remains replay-order safe.
+ALTER TABLE public.events
+    ADD COLUMN IF NOT EXISTS event_start_time time without time zone,
+    ADD COLUMN IF NOT EXISTS event_end_time time without time zone;
+
 CREATE OR REPLACE FUNCTION public.search_event_guest_ticket_passes(
     p_event_id uuid,
     p_search text DEFAULT NULL
