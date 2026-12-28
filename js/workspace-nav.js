@@ -87,6 +87,7 @@
                     { href: 'directory.html', label: 'Business Listings', icon: 'fa-store' },
                     { href: 'chat.html', label: 'Inbox', icon: 'fa-envelope' },
                     { href: 'groups.html', label: 'Groups', icon: 'fa-people-group' },
+                    { href: 'fellowship-connect.html', label: 'Fellowship Connect', icon: 'fa-user-group' },
                     { href: 'events.html', label: 'Events', icon: 'fa-calendar-days' }
                 ]
             },
