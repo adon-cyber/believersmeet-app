@@ -31,7 +31,7 @@ test('Accounting action permissions require the canonical church subscription en
     assert.match(body, /v_requires_subscription\s*:=\s*pg_catalog\.right\(v_permission_key,\s*5\)\s*<>\s*'\.read'/);
     assert.match(body, /private\.church_has_subscription_entitlement\(\s*p_church_id,\s*pg_catalog\.statement_timestamp\(\)\s*\)/);
     assert.match(body, /does not currently permit new financial actions/i);
-    assert.match(body, /ALTER FUNCTION public\.assert_church_accounting_permission\(uuid,text\)\s+OWNER TO postgres/);
+    assert.match(migration, /ALTER FUNCTION public\.assert_church_accounting_permission\(uuid,text\)\s+OWNER TO postgres/);
     assert.match(migration, /SECURITY DEFINER\s+SET search_path TO ''/);
 });
 
