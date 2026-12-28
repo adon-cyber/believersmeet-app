@@ -246,6 +246,7 @@ document.addEventListener('keydown', function (event) {
                     <div id="blocked-members-list" class="space-y-3" aria-live="polite">
                         <p class="text-xs text-slate-400">Loading your blocked members…</p>
                     </div>
+                    <div id="blocked-members-feedback" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
                     <p class="mt-4 border-t border-rose-100 pt-3 text-xs leading-5 text-slate-500">
                         Unblocking does not automatically restore a previous cross-church connection; either member may send a new request.
                         Need help with a safety concern? <a href="mailto:adoniakasango@gmail.com?subject=BelieversMeet%20member%20safety%20support" class="font-semibold text-blue-700 underline">Contact BelieversMeet Support</a>.
@@ -736,6 +737,15 @@ document.addEventListener('keydown', function (event) {
             }
         }
 
+        function showBlockedMembersFeedback(message, tone = 'success') {
+            const box = document.getElementById('blocked-members-feedback');
+            if (!box) return;
+            box.textContent = String(message || '');
+            box.className = tone === 'error'
+                ? 'mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800'
+                : 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800';
+        }
+
         async function loadBlockedMembers() {
             const container = document.getElementById('blocked-members-list');
             if (!container || !window.sbClient || !loggedInUser?.id) return;
@@ -791,11 +801,11 @@ document.addEventListener('keydown', function (event) {
                     p_target_user_id: targetUserId
                 });
                 if (error) throw error;
-                showSuccessToast('The member has been unblocked.');
+                showBlockedMembersFeedback('The member has been unblocked.');
                 await loadBlockedMembers();
             } catch (error) {
                 console.error('Member unblock failed:', error);
-                showSuccessToast('We could not unblock this member. Please try again.', 'error');
+                showBlockedMembersFeedback('We could not unblock this member. Please try again.', 'error');
                 if (button) {
                     button.disabled = false;
                     button.innerHTML = originalHtml;
