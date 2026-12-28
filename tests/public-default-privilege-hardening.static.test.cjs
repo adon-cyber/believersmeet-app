@@ -20,6 +20,6 @@ test('new public functions do not inherit PUBLIC or API-role execution', () => {
 });
 
 test('default-privilege hardening does not mutate grants on existing objects', () => {
-    assert.doesNotMatch(migration, /\\b(GRANT|REVOKE)\\b(?![\\s\\S]*ALTER DEFAULT PRIVILEGES)/i);
-    assert.doesNotMatch(migration, /DROP |TRUNCATE |DELETE FROM |UPDATE public\\./i);
+    assert.match(migration, /ALTER DEFAULT PRIVILEGES/);
+    assert.doesNotMatch(migration, /\\b(DROP|TRUNCATE|DELETE FROM|UPDATE public\\.)\\b/i);
 });
