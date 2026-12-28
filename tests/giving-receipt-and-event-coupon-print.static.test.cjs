@@ -82,7 +82,9 @@ test('event coupon print action targets a single selected coupon and cleans up a
     assert.ok(events.includes('onclick="printEventCoupon('));
     assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon.bm-print-target'));
     assert.ok(events.includes('body.bm-print-coupon .bm-ticket-coupon:not(.bm-print-target)'));
-    assert.ok(events.includes('@page { size: A4 portrait; margin: 12mm; }'));
+    assert.ok(events.includes('@page { size: A5 portrait; margin: 5mm; }'));
+    assert.ok(events.includes('body.bm-print-coupon > *:not(.bm-print-target)'));
+    assert.ok(events.includes('async function printEventTicketCard'));
 });
 
 test('printed coupon uses BelieversMeet branding and only real event and admission details', () => {
