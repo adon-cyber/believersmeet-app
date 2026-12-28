@@ -38,7 +38,7 @@ test('paid pass is portable and omits unknown event details and unnecessary pers
 
   assert.match(wallet, /const eventTitle = String\(order\.event_title \|\| ''\)\.trim\(\) \|\| 'Event admission'/);
   assert.match(wallet, /const eventDateDetail = eventDate\s*\?/);
-  assert.match(wallet, /venue \? '<div class="bm-ticket-detail"/);
+  assert.match(wallet, /const venueDetail = venue\s*\?/);
   assert.doesNotMatch(wallet, /Date to be announced|Venue to be confirmed|Church organiser|OFFICIAL CHURCH EVENT/);
   assert.doesNotMatch(wallet, /attendee_email/);
   assert.doesNotMatch(wallet, /Present this pass at event check-in/);
