@@ -10,7 +10,7 @@
     const STORAGE_KEY = 'bmAiGlobalConversationV1';
     const POSITION_KEY = 'bmAiGlobalLauncherPositionV1';
     let mountInFlight = false;
-    const SAFE_ROUTES = new Set(['events.html','groups.html','sermons.html','programmes.html','volunteer.html','accounting.html','feed.html','workspace-guide.html','system-flow.html','giving.html','giving-history.html','public-church.html','join-church.html','church-dashboard.html','documents.html','settings.html','profile.html']);
+    const SAFE_ROUTES = new Set(['events.html','groups.html','sermons.html','programmes.html','volunteer.html','accounting.html','feed.html','workspace-guide.html','system-flow.html','giving.html','giving-history.html','public-church.html','join-church.html','church-dashboard.html','documents.html','settings.html','profile.html','login.html','register-church.html','church-status.html','attendance.html','chat.html','admin.html','subscriptions.html','visitors.html','prayer-wall.html','privacy-notice.html']);
 
     function getClient() { return window.sbClient || window.supabaseClient || null; }
 
@@ -44,30 +44,98 @@
     async function ensureGuideIndex() {
         await ensureKnowledge();
         if (window.BM_GUIDE_INDEX_READY === true) return;
-        window.BM_GUIDE_INDEX_READY = true;
-        const routes = ['system-flow.html', 'workspace-guide.html'];
-        const additions = [];
-        await Promise.all(routes.map(async route => {
-            try {
-                const response = await fetch(route, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-                if (!response.ok) return;
-                const html = await response.text();
-                const parsed = new DOMParser().parseFromString(html, 'text/html');
-                parsed.querySelectorAll('script,style,nav,footer,form,button,header').forEach(node => node.remove());
-                parsed.querySelectorAll('h1,h2,h3,h4').forEach((heading, index) => {
-                    if (additions.length >= 100) return;
-                    const title = String(heading.textContent || '').replace(/\s+/g, ' ').trim();
-                    if (title.length < 4 || title.length > 140) return;
-                    const section = heading.closest('section,article') || heading.parentElement;
-                    const answer = String(section?.textContent || heading.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
-                    if (answer.length < 24) return;
-                    const links = Array.from(section?.querySelectorAll('a[href]') || []).slice(0, 3).map(link => ({ label: String(link.textContent || 'Open guide').trim().slice(0, 80), href: link.getAttribute('href') })).filter(link => safeRoute(link.href));
-                    if (!links.length) links.push({ label: 'Open full guide', href: route });
-                    additions.push({ id: 'guide-doc-' + route.replace(/[^a-z0-9]/gi, '-') + '-' + index, title, questions: ['How do I use ' + title + '?', 'Where can I find the guide for ' + title + '?'], keywords: normalizeHelpText(title).split(/\s+/), answer, links, availability: 'available' });
-                });
-            } catch (error) { /* A missing guide page must not disable the curated help catalogue. */ }
-        }));
-        if (additions.length) { const curated = Array.isArray(window.BELIEVERSMEET_HELP_CONTENT) ? window.BELIEVERSMEET_HELP_CONTENT : []; window.BELIEVERSMEET_HELP_CONTENT = [...curated, ...additions]; }
+        if (window.BM_GUIDE_INDEX_PROMISE) return window.BM_GUIDE_INDEX_PROMISE;
+
+        window.BM_GUIDE_INDEX_PROMISE = (async () => {
+            const routes = ['system-flow.html', 'workspace-guide.html'];
+            const additions = [];
+            let completedRoutes = 0;
+
+            await Promise.all(routes.map(async route => {
+                try {
+                    const response = await fetch(route, {
+                        credentials: 'same-origin',
+                        headers: { Accept: 'text/html' }
+                    });
+                    if (!response.ok) return;
+                    const html = await response.text();
+                    const parsed = new DOMParser().parseFromString(html, 'text/html');
+                    parsed.querySelectorAll('script,style,nav,footer,form,button,header,template').forEach(node => node.remove());
+
+                    parsed.querySelectorAll('h1,h2,h3,h4').forEach((heading, index) => {
+                        if (additions.length >= 180) return;
+                        const title = String(heading.textContent || '').replace(/\s+/g, ' ').trim();
+                        if (title.length < 4 || title.length > 160) return;
+
+                        const contextParts = [];
+                        let sibling = heading.nextElementSibling;
+                        let siblingCount = 0;
+                        while (sibling && !/^H[1-4]$/i.test(sibling.tagName) && siblingCount < 6) {
+                            const text = String(sibling.textContent || '').replace(/\s+/g, ' ').trim();
+                            if (text) contextParts.push(text);
+                            sibling = sibling.nextElementSibling;
+                            siblingCount += 1;
+                        }
+
+                        const section = heading.closest('section,article');
+                        const parentContext = section
+                            ? String(section.textContent || '')
+                            : String(heading.parentElement?.parentElement?.textContent || heading.parentElement?.textContent || '');
+                        const context = contextParts.join(' ') || parentContext.replace(/\s+/g, ' ').trim();
+                        const answer = (title + (context ? '. ' + context : '')).slice(0, 1500);
+                        if (answer.length < 28) return;
+
+                        const linkScope = section || heading.parentElement?.parentElement || heading.parentElement;
+                        const links = Array.from(linkScope?.querySelectorAll('a[href]') || [])
+                            .map(link => ({
+                                label: String(link.textContent || 'Open guide').replace(/\s+/g, ' ').trim().slice(0, 80),
+                                href: link.getAttribute('href')
+                            }))
+                            .filter(link => safeRoute(link.href))
+                            .slice(0, 3);
+                        if (!links.length) links.push({ label: 'Open full guide', href: route });
+
+                        const normalizedTitle = normalizeHelpText(title);
+                        const keywords = new Set(normalizedTitle.split(/\s+/).filter(Boolean));
+                        normalizeHelpText(answer).split(/\s+/).filter(word => word.length > 3).forEach(word => keywords.add(word));
+                        additions.push({
+                            id: 'guide-doc-' + route.replace(/[^a-z0-9]/gi, '-') + '-' + index,
+                            title,
+                            questions: [
+                                'How do I use ' + title + '?',
+                                'Where can I find the guide for ' + title + '?',
+                                'Show me the instructions for ' + title
+                            ],
+                            keywords: Array.from(keywords).slice(0, 80),
+                            answer,
+                            links,
+                            availability: 'available'
+                        });
+                    });
+                    completedRoutes += 1;
+                } catch (error) {
+                    // Keep curated guidance available and allow a later retry for this route.
+                }
+            }));
+
+            if (additions.length) {
+                const curated = Array.isArray(window.BELIEVERSMEET_HELP_CONTENT)
+                    ? window.BELIEVERSMEET_HELP_CONTENT
+                    : [];
+                const byId = new Map(curated.map(entry => [entry?.id, entry]));
+                additions.forEach(entry => byId.set(entry.id, entry));
+                window.BELIEVERSMEET_HELP_CONTENT = Array.from(byId.values());
+            }
+
+            // Do not mark the catalogue ready after a partial/network failure.
+            window.BM_GUIDE_INDEX_READY = completedRoutes === routes.length;
+        })();
+
+        try {
+            await window.BM_GUIDE_INDEX_PROMISE;
+        } finally {
+            window.BM_GUIDE_INDEX_PROMISE = null;
+        }
     }
 
     function currentPageContext() {
@@ -150,31 +218,80 @@
     function rankLocalHelp(question) {
         const entries = window.BELIEVERSMEET_HELP_CONTENT;
         if (!Array.isArray(entries)) return [];
-        const stop = new Set(['the','and','for','with','from','what','where','when','how','can','does','this','that','your','you','are','is','to','of','in','on','my','a','an','do','i','it','be','or','if','me','please','help']);
-        const aliases = { pass:['ticket','admission','entry','coupon'], ticket:['pass','admission','coupon'], coupon:['ticket','pass','admission','redeem'], expired:['expiry','validity','event date'], redeem:['use','check in','admission'], used:['redeemed','checked in','reuse'], budget:['accounting','finance'], pastor:['pastoral care'], offering:['giving','donation','tithe'], tithe:['giving','donation','offering'], otp:['verification','code'], qr:['ticket','coupon','check in'] };
-        const terms = normalizeHelpText(question).split(/\s+/).filter(term => term.length > 1 && !stop.has(term));
+        const stop = new Set([
+            'the','and','for','with','from','what','where','when','how','can','does','this','that',
+            'your','you','are','is','to','of','in','on','my','a','an','do','i','it','be','or','if',
+            'me','please','help','show','find','tell','about','give','want','need','please'
+        ]);
+        const aliases = {
+            pass:['ticket','admission','entry','coupon','qr'],
+            ticket:['pass','admission','coupon','guest','paid'],
+            coupon:['ticket','pass','admission','redeem','expiry','validity'],
+            expired:['expiry','validity','event','date','midnight'],
+            redeem:['use','check in','admission','scan'],
+            used:['redeemed','checked in','reuse','already'],
+            budget:['accounting','finance','expenses','planning'],
+            finance:['accounting','budget','expenses','payments','reconciliation'],
+            pastor:['pastoral care','appointment','follow up'],
+            appointment:['pastoral care','booking','reminder'],
+            offering:['giving','donation','tithe'],
+            tithe:['giving','donation','offering'],
+            otp:['verification','code','email'],
+            qr:['ticket','coupon','check in','scan'],
+            manual:['guide','handbook','instructions','walkthrough'],
+            tutorial:['guide','instructions','steps','walkthrough'],
+            walkthrough:['guide','tutorial','instructions'],
+            instructions:['guide','steps','walkthrough','manual'],
+            schedule:['event','date','start','end','time','calendar'],
+            start:['event','time','schedule','begin'],
+            end:['event','time','schedule','finish'],
+            calendar:['event','schedule','date'],
+            member:['membership','profile','church','account'],
+            members:['membership','profile','church','account'],
+            church:['membership','profile','dashboard','directory'],
+            signup:['register','join','account','membership'],
+            login:['sign in','account','password'],
+            signin:['login','sign in','account'],
+            groups:['small group','fellowship','members'],
+            sermon:['sermons','preaching','media'],
+            visitor:['visitors','guest','follow up'],
+            prayer:['prayer wall','pastoral care','support']
+        };
+        const normalizedQuery = normalizeHelpText(question);
+        const terms = normalizedQuery.split(/\s+/).filter(term => term.length > 1 && !stop.has(term));
         if (!terms.length) return [];
         const expanded = new Set(terms);
-        terms.forEach(term => (aliases[term] || []).forEach(alias => normalizeHelpText(alias).split(/\s+/).forEach(word => expanded.add(word))));
-        const query = normalizeHelpText(question);
+        terms.forEach(term => (aliases[term] || []).forEach(alias =>
+            normalizeHelpText(alias).split(/\s+/).forEach(word => expanded.add(word))
+        ));
+
         return entries.map(entry => {
             const title = normalizeHelpText(entry.title);
-            const questions = (entry.questions || []).map(normalizeHelpText);
-            const keywords = (entry.keywords || []).map(normalizeHelpText);
+            const questions = (Array.isArray(entry.questions) ? entry.questions : []).map(normalizeHelpText);
+            const keywords = (Array.isArray(entry.keywords) ? entry.keywords : []).map(normalizeHelpText);
             const answer = normalizeHelpText(entry.answer);
             const haystack = [title, ...questions, ...keywords, answer].join(' ');
             let score = 0;
+
             expanded.forEach(term => {
-                if (title.split(' ').includes(term)) score += 5; else if (title.includes(term)) score += 3;
-                if (questions.some(item => item.includes(term))) score += 4;
-                if (keywords.some(item => item.split(' ').includes(term))) score += 3; else if (keywords.some(item => item.includes(term))) score += 2;
+                if (title.split(' ').includes(term)) score += 7;
+                else if (title.includes(term)) score += 4;
+                if (questions.some(item => item.includes(term))) score += 5;
+                if (keywords.some(item => item.split(' ').includes(term))) score += 4;
+                else if (keywords.some(item => item.includes(term))) score += 2;
                 if (answer.includes(term)) score += 0.5;
             });
-            if (questions.some(item => item === query)) score += 12;
-            const coverage = terms.filter(term => haystack.includes(term)).length;
-            if (terms.length > 1) score += coverage / terms.length;
+
+            if (normalizedQuery.length >= 5 && title.includes(normalizedQuery)) score += 10;
+            if (questions.some(item => item === normalizedQuery)) score += 15;
+            const covered = terms.filter(term => haystack.includes(term));
+            const coverage = covered.length;
+            if (terms.length > 1) score += (coverage / terms.length) * 3;
             return { entry, score, coverage };
-        }).filter(item => item.score > 0 && item.coverage > 0).sort((a,b) => b.score-a.score || b.coverage-a.coverage).slice(0,5);
+        })
+            .filter(item => item.score >= 1 && item.coverage > 0)
+            .sort((a, b) => b.score - a.score || b.coverage - a.coverage)
+            .slice(0, 5);
     }
 
     function findLocalHelp(question) {
