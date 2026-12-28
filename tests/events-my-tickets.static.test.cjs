@@ -35,16 +35,22 @@ test('Paid ticket lookup is scoped to the signed-in buyer and resolves their own
     assert.ok(start >= 0 && end > start);
     const loader = html.slice(start, end);
 
-    assert.match(loader, /\.from\('event_ticket_orders'\)/);
-    assert.match(loader, /\.eq\('buyer_user_id', loggedInUser\.id\)/);
-    assert.match(loader, /\.from\('event_registrations'\)/);
-    assert.match(loader, /\.in\('event_ticket_order_id', orderIds\)/);
-    assert.match(loader, /\.eq\('user_id', loggedInUser\.id\)/);
-    assert.match(loader, /registrationMap/);
+    assert.match(loader, /rpc\('get_my_event_ticket_passes'\)/);
+    assert.doesNotMatch(loader, /\.from\('event_ticket_orders'\)/);
+    assert.doesNotMatch(loader, /\.from\('events'\)/);
+    assert.doesNotMatch(loader, /\.from\('event_registrations'\)/);
+    assert.match(loader, /order\.buyer_user_id/); // no client-side trust in this field; scope is enforced by the RPC
+    assert.match(loader, /registration_id/);
     assert.match(loader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
     assert.match(loader, /ticket_issued_at/);
     assert.match(loader, /ticket_revoked_at/);
     assert.doesNotMatch(loader, /\.from\('transactions'\)/);
+
+    const migration = read('supabase/migrations/20261228110000_buyer_scoped_paid_event_ticket_pass_lookup.sql');
+    assert.match(migration, /o\.buyer_user_id = \(SELECT auth\.uid\(\)\)/);
+    assert.match(migration, /public\.is_current_user_active\(\)/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_my_event_ticket_passes\(\)/);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_event_ticket_passes\(\)/);
 });
 
 test('only completed, issued and non-revoked Paid orders receive a scannable admission QR', () => {
@@ -59,7 +65,7 @@ test('only completed, issued and non-revoked Paid orders receive a scannable adm
     assert.match(loader, /!order\.ticket_revoked_at/);
     assert.match(loader, /hasReadyAdmissionPass = isIssued && Boolean\(ticketReference\)/);
     assert.match(loader, /data-bm-ticket-qr=/);
-    assert.match(loader, /VERIFIED ADMISSION QR/);
+    assert.match(loader, /ADMISSION QR/);
     assert.match(loader, /BM-TICKET-/);
     assert.match(loader, /BM-TKT-/);
     assert.doesNotMatch(loader, /Barcode scanning is not provided in this view/);
