@@ -247,8 +247,8 @@ BEGIN
 
     IF TG_TABLE_NAME = 'messages'
        AND (
-           COALESCE(NEW.content, '') LIKE 'BMVOICE1:%'
-           OR COALESCE(NEW.content, '') LIKE 'BMATTACH1:%'
+           COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMVOICE1:%'
+           OR COALESCE(pg_catalog.to_jsonb(NEW) ->> 'content', '') LIKE 'BMATTACH1:%'
        ) THEN
         RETURN NEW;
     END IF;
