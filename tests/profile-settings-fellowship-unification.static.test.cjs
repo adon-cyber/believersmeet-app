@@ -38,7 +38,7 @@ test('Settings owns notification preferences and church branding, not a second m
     assert.match(settings, /id="notification-preferences-form"/);
     assert.match(settings, /id="personal-profile-shortcut"/);
     assert.match(settings, /profile-picture-settings/);
-    assert.match(settings, /settings-form\?\.classList\.add\('hidden'\)/);
+    assert.match(settings, /getElementById\('settings-form'\)\?\.classList\.add\('hidden'\)/);
     assert.match(settings, /BelieversMeetChurchProfile\.uploadChurchLogo/);
 });
 
