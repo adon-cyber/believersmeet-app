@@ -103,6 +103,15 @@ BEGIN
                 'description', COALESCE(p_row -> 'description', 'null'::jsonb),
                 'name', COALESCE(p_row -> 'name', 'null'::jsonb)
             );
+        WHEN 'prayer_requests' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'content', COALESCE(p_row -> 'content', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
+        WHEN 'prayer_responses' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'response_text', COALESCE(p_row -> 'response_text', 'null'::jsonb)
+            );
         ELSE
             RAISE EXCEPTION 'This content area is not configured for moderation.'
                 USING ERRCODE = '22023';
@@ -159,7 +168,8 @@ BEGIN
     END IF;
     IF p_user_id IS NULL OR p_allowed IS NULL OR p_target_table IS NULL OR p_target_table NOT IN (
         'messages','posts','comments','fellowship_stories','profiles','events',
-        'community_needs','announcements','church_leaders','business_proposals','groups'
+        'community_needs','announcements','church_leaders','business_proposals','groups',
+        'prayer_requests','prayer_responses'
     ) OR p_payload IS NULL THEN
         RAISE EXCEPTION 'Invalid moderation decision.' USING ERRCODE = '22023';
     END IF;
@@ -357,6 +367,16 @@ CREATE TRIGGER community_moderation_church_leaders
 DROP TRIGGER IF EXISTS community_moderation_groups ON public.groups;
 CREATE TRIGGER community_moderation_groups
     BEFORE INSERT OR UPDATE OF name, description ON public.groups
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_prayer_requests ON public.prayer_requests;
+CREATE TRIGGER community_moderation_prayer_requests
+    BEFORE INSERT OR UPDATE OF content, title ON public.prayer_requests
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_prayer_responses ON public.prayer_responses;
+CREATE TRIGGER community_moderation_prayer_responses
+    BEFORE INSERT OR UPDATE OF response_text ON public.prayer_responses
     FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
 
 COMMIT;
