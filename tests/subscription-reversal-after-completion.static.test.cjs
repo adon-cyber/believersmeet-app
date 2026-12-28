@@ -66,3 +66,24 @@ test('additive Staging repair migration preserves reversal review and statement 
   assert.match(repair, /GRANT EXECUTE ON FUNCTION public\\.settle_church_subscription_payment[\\s\\S]*TO service_role/);
   assert.doesNotMatch(repair, /GRANT EXECUTE ON FUNCTION public\\.settle_church_subscription_payment[\\s\\S]*TO authenticated/);
 });
+
+test('all applied and repair settlement definitions require amount and currency for reversals', () => {
+  const alignment = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261220184350_subscription_verified_at_statement_timestamp_alignment.sql'),
+    'utf8'
+  );
+  const repair = fs.readFileSync(
+    path.join(root, 'supabase/migrations/20261228140000_fix_completed_subscription_reversal_review.sql'),
+    'utf8'
+  );
+  for (const source of [migration, alignment, repair]) {
+    const start = source.indexOf('CREATE OR REPLACE FUNCTION public.settle_church_subscription_payment');
+    const end = source.indexOf('$function$;', start);
+    const fn = source.slice(start, end);
+    const reversal = fn.indexOf("IF v_status = 'REVERSED' THEN");
+    const requiredDetails = fn.indexOf("IF p_amount IS NULL OR p_currency IS NULL THEN");
+    assert.ok(reversal >= 0 && requiredDetails > reversal);
+    assert.ok(fn.slice(requiredDetails, requiredDetails + 250).includes('Pesapal amount and currency are required'));
+  }
+  assert.match(runtime, /provider reversal without amount and currency must be rejected/);
+});
