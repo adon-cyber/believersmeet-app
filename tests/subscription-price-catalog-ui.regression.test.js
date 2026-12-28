@@ -105,8 +105,9 @@ test('Vercel ignores work branches and deploys the General Preview release branc
     const config = JSON.parse(await readRepoFile('../vercel.json'));
     assert.equal(
         config.ignoreCommand,
-        'case "$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF" in *:work/*) exit 0;; *) exit 1;; esac'
+        'case "$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF" in preview:work/events-ticket-qr-*|preview:work/event-coupon-*|preview:work/believersmeet-ai-*) exit 1;; *:work/*) exit 0;; *) exit 1;; esac'
     );
+    assert.match(config.ignoreCommand, /preview:work\/events-ticket-qr-\*\|preview:work\/event-coupon-\*\|preview:work\/believersmeet-ai-\*\) exit 1/);
     assert.match(config.ignoreCommand, /\*:\s*work\/\*\) exit 0/);
     assert.doesNotMatch(config.ignoreCommand, /work\/pesapal-only-gateway-foundation/);
 });
