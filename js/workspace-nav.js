@@ -430,7 +430,7 @@
             script.addEventListener('load', () => resolve(window.BMCommunityModeration), { once: true });
             script.addEventListener('error', () => {
                 console.error('BelieversMeet Community Standards review helper could not be loaded.');
-                reject(new Error('Community Standards review could not be loaded. Your content has not been published.'));
+                resolve(null);
             }, { once: true });
         });
 
