@@ -1006,7 +1006,7 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '42501' THEN
         GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
     END;
-    IF v_error <> 'Required church financial permission is not active' THEN
+    IF v_error <> 'Required church financial permission is not active.' THEN
         RAISE EXCEPTION 'Cross-church access failed for an unexpected reason: %', v_error;
     END IF;
 END;
