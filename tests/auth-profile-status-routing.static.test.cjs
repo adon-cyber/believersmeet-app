@@ -28,7 +28,7 @@ test('Church Admin, Finance and Leadership routing all require an active unblock
 
 test('password sign-in rejects inactive or blocked profiles before role-based routing', () => {
     const login = read('login.html');
-    const profileStart = login.indexOf('// Load the signed-in user\\'s profile.');
+    const profileStart = login.indexOf("// Load the signed-in user's profile.");
     const statusCheck = login.indexOf("if (profile.status !== 'active' || profile.is_blocked === true)");
     const roleRouting = login.indexOf("const role = String(profile.role || '').toLowerCase()");
     assert.ok(profileStart >= 0 && statusCheck > profileStart && roleRouting > statusCheck);
