@@ -1,6 +1,7 @@
 /**
  * BelieversMeet Fellowship Connect
  * Dedicated workspace for member discovery and secure connection requests.
+ * All member discovery uses the approved get_chat_directory projection.
  */
 (() => {
     let loggedInUser = null;
