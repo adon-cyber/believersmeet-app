@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const member = read('member-profile.html');
 const profile = read('profile.html');
 const admin = read('js/super-admin.js');
-const migration = read('supabase/migrations/20261228195430_member_block_report_controls.sql');
+const migration = read('supabase/migrations/20261228200324_20261228195430_member_block_report_controls.sql');
 const chatMigration = read('supabase/migrations/20261212141308_same_church_auto_connection_and_cross_church_message_gate.sql');
 const privacyMigration = read('supabase/migrations/20261228194758_20261228201500_profile_visibility_privacy_controls.sql');
 
