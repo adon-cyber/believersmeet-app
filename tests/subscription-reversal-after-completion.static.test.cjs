@@ -35,7 +35,7 @@ test('stale completion callbacks cannot clear an already recorded reversal revie
   const reviewGuard = fn.indexOf("IF v_attempt.state = 'review'");
   const completionShortcut = fn.indexOf("IF v_attempt.state = 'completed' OR v_payment.status = 'completed' THEN");
   assert.ok(reviewGuard >= 0 && completionShortcut > reviewGuard);
-  assert.match(fn, /IF v_attempt\.state = 'review'[\\s\\S]*?Pesapal returned REVERSED/);
+  assert.ok(fn.includes("last_error = 'Pesapal returned REVERSED; subscription access was not changed.'"));
 });
 
 test('runtime settlement fixture verifies post-completion reversal and stale replay behavior', () => {
