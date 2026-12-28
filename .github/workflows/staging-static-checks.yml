@@ -6,6 +6,7 @@ on:
       - staging
       - 'preview/**'
       - 'staging-preview/**'
+      - 'work/accounting-supplier-bill-intake-v1-*'
   pull_request:
     branches:
       - staging
