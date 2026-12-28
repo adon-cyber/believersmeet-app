@@ -126,6 +126,19 @@ INSERT INTO public.churches (
      'RCNV2CHURCHA','UG','UGX','approved','Test City','Test Address',NULL),
     ('30000000-0000-4000-8000-000000000202','Disposable Reconciliation Church B',
      'RCNV2CHURCHB','UG','UGX','approved','Test City','Test Address',NULL);
+ 
+-- Expense-request creation and review are gated by each synthetic church's
+-- current subscription entitlement, independently of its role permissions.
+INSERT INTO public.church_subscriptions (
+    church_id,status,trial_starts_at,trial_ends_at,currency
+) VALUES
+    ('30000000-0000-4000-8000-000000000201'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX'),
+    ('30000000-0000-4000-8000-000000000202'::uuid,'trial',
+     pg_catalog.clock_timestamp() - INTERVAL '1 day',
+     pg_catalog.clock_timestamp() + INTERVAL '30 days','UGX');
+
 
 -- Link the fixture members through the actual guarded church-join RPC.
 SET LOCAL ROLE authenticated;

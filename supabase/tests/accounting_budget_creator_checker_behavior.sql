@@ -92,6 +92,18 @@ INSERT INTO public.churches (
     'CI fixture',
     'Disposable PostgreSQL 17 only'
 );
+ 
+-- Budget create/submit/review actions run under the real entitlement gate.
+INSERT INTO public.church_subscriptions (
+    church_id,status,trial_starts_at,trial_ends_at,currency
+) VALUES (
+    '10000000-0000-4000-8000-000000000904'::uuid,
+    'trial',
+    pg_catalog.clock_timestamp() - INTERVAL '1 day',
+    pg_catalog.clock_timestamp() + INTERVAL '30 days',
+    'UGX'
+);
+
 
 INSERT INTO public.accounting_budgets (
     id, church_id, budget_code, budget_name,
