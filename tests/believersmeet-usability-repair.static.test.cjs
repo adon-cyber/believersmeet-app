@@ -13,7 +13,7 @@ test('Events use Kampala time for visible dates and coupon expiry', () => {
 });
 
 test('Member and admin event views are rendered as responsive listings', () => {
-  assert.match(read('events.html'), /#events-container[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(read('events.html'), /#events-container[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(read('admin.html'), /bm-admin-event-list-row/);
 });
 
