@@ -1213,7 +1213,7 @@ async function leaveGroup(groupId) {
             }
             await window.BMCommunityModeration.review('group_details', {
                 name: updatedData.name,
-                description: existingGroup.description || null
+                description: existingGroup.description ?? null
             });
 
             const { error } = await window.sbClient
