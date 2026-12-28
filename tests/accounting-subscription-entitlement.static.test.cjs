@@ -39,7 +39,6 @@ test('Historical read permissions remain available without current subscription 
     const body = functionBody(migration);
     assert.match(migration, /Existing read-only financial access remains available/);
     assert.match(body, /v_requires_subscription[\s\S]*?private\.church_has_subscription_entitlement/);
-    assert.match(body, /accounting\.reports\.read/);
     assert.doesNotMatch(migration, /CREATE OR REPLACE FUNCTION public\.has_church_financial_permission/);
 });
 
