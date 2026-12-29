@@ -3408,7 +3408,7 @@ function closeEventDraftsModal() {
     }
 }
 
-async async function editEventDraft(draftId) {
+async function editEventDraft(draftId) {
     const draft = eventDraftRecords.find(item => item.id === draftId);
     if (!draft) {
         await loadEventDrafts();
