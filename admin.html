@@ -3154,6 +3154,11 @@ try {
 
                     // Create the unpublished metadata row first. Storage INSERT policy
                     // verifies this row and its church-scoped file_path.
+                    await window.BMCommunityModeration.review('important_document', {
+                        title,
+                        description: descInput?.value?.trim() || null
+                    });
+
                     const insertPayload = {
                         id: documentId,
                         church_id: churchId.trim(),
