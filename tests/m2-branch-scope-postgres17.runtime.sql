@@ -410,9 +410,9 @@ BEGIN
  PERFORM public.set_pastoral_care_routes(alpha,ARRAY[global_pastor]);
  PERFORM public.set_pastoral_care_routes(beta,ARRAY[global_pastor]);
  PERFORM public.set_pastoral_care_intake_policy(alpha,true,'m2-global-v1',
-  'Alpha branch consent wording for global block acceptance.',30);
+  'This consent notice explains how Alpha branch requests are handled confidentially and retained according to the published pastoral care schedule.',30);
  PERFORM public.set_pastoral_care_intake_policy(beta,true,'m2-global-v1',
-  'Beta branch consent wording for global block acceptance.',30);
+  'This consent notice explains how Beta branch requests are handled confidentially and retained according to the published pastoral care schedule.',30);
  PERFORM set_config('request.jwt.claim.sub',alpha_member::text,false);
  request_alpha:=public.submit_pastoral_care_request(alpha,'home_visit','m2-global-v1');
  PERFORM set_config('request.jwt.claim.sub',beta_member::text,false);
