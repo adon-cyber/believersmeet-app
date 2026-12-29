@@ -50,6 +50,8 @@ test('Inbox, scheduling, appointment actions and confidential notes require curr
   assert.match(body('public',name),/m2_pastoral_care_user_has_branch_role/);
  }
  assert.match(body('public','get_my_pastoral_care_inbox'),/can_view_assigned_pastoral_care_request/);
+ const inbox=body('public','get_my_pastoral_care_inbox');
+ assert.match(inbox,/m2_pastoral_care_user_has_branch_role\(\s*v_actor_id,\s*r\.church_id,\s*'pastor'\s*\)/);
 });
 test('Requester appointment responses and reminders require branch membership, not primary profile church',()=>{
  assert.match(body('public','respond_to_my_pastoral_care_appointment'),/member_branch\.church_id=a\.church_id/);

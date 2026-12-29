@@ -897,6 +897,11 @@ BEGIN
         ON requester.id = r.requester_profile_id
      WHERE a.recipient_profile_id = v_actor_id
        AND a.assignment_status IN ('assigned', 'contacted')
+       AND private.m2_pastoral_care_user_has_branch_role(
+           v_actor_id,
+           r.church_id,
+           'pastor'
+       )
        AND public.can_view_assigned_pastoral_care_request(r.id)
      ORDER BY r.submitted_at DESC, a.id;
 END;
