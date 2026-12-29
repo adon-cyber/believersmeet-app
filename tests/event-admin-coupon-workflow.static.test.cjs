@@ -65,14 +65,14 @@ test('attendee photos are private and restricted by event manager or registratio
   assert.doesNotMatch(sql, /TO anon/);
 });
 
-test('coupon pass encodes only a real issued Free coupon in a Code 128 barcode', () => {
+test('coupon pass encodes only a real issued Free coupon in a QR admission pass', () => {
   const html = read('events.html');
-  assert.match(html, /Scan this Code 128 barcode at event check-in/);
+  assert.match(html, /data-event-ticket-qr/);
   assert.match(html, /Attendee name not recorded/);
   assert.match(html, /Attendee email not recorded/);
-  assert.match(html, /Venue to be confirmed/);
-  assert.match(html, /data-event-ticket-barcode/);
-  assert.match(html, /format: 'CODE128'/);
+  assert.match(html, /Event venue unavailable/);
+  assert.match(html, /data-event-ticket-qr/);
+  assert.match(html, /new window\.QRCode\(node/);
   assert.match(html, /isEventAdmissionReference\(reference\)/);
   assert.match(html, /verified !== true/);
   assert.doesNotMatch(html, /CPN-SINGING-001|Kasango Adonia|Jinja Main Hall/);
@@ -114,8 +114,8 @@ test('event admission pass printing targets the selected verified Free, Paid mem
   assert.match(html, /addEventListener\('afterprint'/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
-  assert.match(html, /size: A4 portrait/);
-  assert.match(html, /Print \/ Save Verified Pass/);
+  assert.match(html, /size: A6 portrait/);
+  assert.match(html, /Print Coupon/);
 });
 
 test('shared admission pass builder uses church branding and a real admission reference barcode', () => {
@@ -127,7 +127,7 @@ test('shared admission pass builder uses church branding and a real admission re
   assert.match(builder, /safeCouponLogoUrl\(evt\.church_logo_url/);
   assert.match(builder, /churchMark/);
   assert.match(builder, /OFFICIAL CHURCH EVENT/);
-  assert.match(builder, /VERIFIED ENTRY PASS/);
+  assert.match(builder, /VERIFIED PASS/);
   assert.match(builder, /UNIQUE ADMISSION REFERENCE/);
   assert.match(builder, /data-event-ticket-barcode/);
   assert.match(builder, /verified !== true/);
