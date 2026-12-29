@@ -3492,11 +3492,6 @@ async function saveEventDraft() {
 
     try {
         const payload = readEventDraftFormPayload();
-        await window.BMCommunityModeration.review('event', {
-            title,
-            description
-        });
-
         uploadedFilePath = await uploadEventDraftBanner(payload);
         const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
             p_church_id: branchId,
@@ -3586,6 +3581,11 @@ async function handleCreateEvent(e) {
         if (eventEndTime <= startTime) throw new Error('The event end time must be later than its start time on the same Kampala calendar date.');
         payload.event_date = eventDateIso;
         payload.event_end_time = eventEndTime;
+
+        await window.BMCommunityModeration.review('event', {
+            title: payload.title,
+            description: payload.description
+        });
 
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
