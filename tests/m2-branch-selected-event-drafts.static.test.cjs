@@ -3,6 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
+const eventPage=fs.readFileSync(path.join(__dirname,'../events.html'),'utf8');
 const migration=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261229280000_m2_branch_selected_event_creation_and_drafts.sql'),'utf8');
 
 function body(name){
@@ -92,5 +94,18 @@ test('Branch-specific RPCs are owned by postgres and executable only by authenti
  ]){
   assert.ok(migration.includes('ALTER FUNCTION '+sig+' OWNER TO postgres'),sig);
   assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION '+sig+' TO authenticated'),sig);
+ }
+});
+
+
+test('Events page inline JavaScript blocks compile without syntax errors',()=>{
+ const scripts=[...eventPage.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(match=>match[2].trim() && !/\btype\s*=\s*["']application\/(?:ld\+json|json)["']/i.test(match[1]));
+ assert.ok(scripts.length>0,'Expected inline Events page scripts to validate.');
+ for(let i=0;i<scripts.length;i++){
+  assert.doesNotThrow(
+   ()=>new vm.Script(scripts[i][2],{filename:'events-inline-script-'+i+'.js'}),
+   'Events inline script '+i+' must parse.'
+  );
  }
 });
