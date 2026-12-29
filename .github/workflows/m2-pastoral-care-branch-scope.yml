@@ -1,0 +1,22 @@
+name: M2 Pastoral Care branch-scope security contract
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: m2-pastoral-care-branch-scope
+  cancel-in-progress: true
+jobs:
+  pastoral-care-branch-scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify Pastoral Care branch-scope security contract
+        run: node --test tests/m2-pastoral-care-branch-scope.static.test.cjs
