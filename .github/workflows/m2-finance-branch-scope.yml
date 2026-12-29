@@ -1,0 +1,29 @@
+name: M2 Finance branch-scope security contract
+
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-finance-branch-scope
+  cancel-in-progress: true
+
+jobs:
+  finance-branch-scope:
+    name: finance-branch-scope-static-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify M2.4-E1 Finance branch-scope contract
+        run: node --test tests/m2-finance-branch-scope.static.test.cjs
