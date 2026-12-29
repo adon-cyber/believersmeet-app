@@ -943,10 +943,92 @@ BEGIN
 END;
 $function$;
 
+-- Keep legacy church.subscription_status display fields aligned with the
+-- organization subscription after invoice issuance, Pesapal settlement, trial
+-- extension, or administrative status changes. This never changes churches.status
+-- (approval) and never changes invoice/payment bill-to relationships.
+CREATE OR REPLACE FUNCTION private.m2_sync_organization_subscription_legacy_status()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    UPDATE public.churches AS c
+       SET subscription_status = NEW.status,
+           trial_ends_at = NEW.trial_ends_at
+      FROM public.church_organization_branches AS b
+     WHERE b.organization_id = NEW.organization_id
+       AND b.church_id = c.id;
+
+    RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER m2_sync_organization_subscription_status_after_write
+AFTER INSERT OR UPDATE OF status, trial_ends_at
+ON public.church_subscriptions
+FOR EACH ROW
+EXECUTE FUNCTION private.m2_sync_organization_subscription_legacy_status();
+
+-- Return the current branch identity but the organization's shared subscription
+-- status/trial dates, rather than the branch's potentially stale legacy snapshot.
+CREATE OR REPLACE FUNCTION public.get_my_church_subscription()
+RETURNS TABLE(
+    id uuid,
+    name text,
+    subscription_status text,
+    trial_ends_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_church_id uuid;
+    v_organization_id uuid;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT p.church_id
+      INTO v_church_id
+      FROM public.profiles AS p
+     WHERE p.id = v_user_id
+       AND p.status = 'active'
+       AND COALESCE(p.is_blocked, false) IS FALSE;
+
+    IF v_church_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT b.organization_id
+      INTO v_organization_id
+      FROM public.church_organization_branches AS b
+     WHERE b.church_id = v_church_id;
+
+    IF v_organization_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT c.id, c.name, s.status, s.trial_ends_at
+    FROM public.churches AS c
+    JOIN public.church_subscriptions AS s
+      ON s.organization_id = v_organization_id
+    WHERE c.id = v_church_id;
+END;
+$function$;
+
 -- Private helper functions are not public RPC endpoints.
 REVOKE ALL ON FUNCTION private.m2_can_manage_organization_billing(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.m2_resolve_my_billing_organization(uuid)
+    FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.m2_sync_organization_subscription_legacy_status()
     FROM PUBLIC, anon, authenticated;
 
 -- New organization-scoped billing RPCs are authenticated-only. Existing
@@ -968,6 +1050,8 @@ GRANT EXECUTE ON FUNCTION public.begin_organization_subscription_checkout(uuid, 
 
 COMMENT ON FUNCTION private.m2_can_manage_organization_billing(uuid, uuid) IS
     'M2.4-D2 permits organization subscription billing only to the configured billing contact or an active Organization Owner with an active eligible organization membership.';
+COMMENT ON FUNCTION private.m2_sync_organization_subscription_legacy_status() IS
+    'M2.4-D2 synchronizes legacy per-church subscription display fields from the one organization subscription without changing church approval state.';
 COMMENT ON FUNCTION private.m2_resolve_my_billing_organization(uuid) IS
     'M2.4-D2 resolves the legacy billing page context without guessing when a user manages multiple organizations.';
 COMMENT ON FUNCTION public.get_my_organization_subscription_overview(uuid) IS
