@@ -19,7 +19,10 @@ const SCOPES = Object.freeze({
     sermon: { table: 'sermons', fields: ['title', 'description'] },
     programme: { table: 'programmes', fields: ['title', 'description', 'schedule_text'] },
     gallery_caption: { table: 'gallery_images', fields: ['caption'] },
-    volunteer_roster: { table: 'volunteer_roster', fields: ['title', 'description'] }
+    volunteer_roster: { table: 'volunteer_roster', fields: ['title', 'description'] },
+    business_listing: { table: 'business_directory', fields: ['business_name', 'description'] },
+    important_document: { table: 'important_documents', fields: ['title', 'description'] },
+    church_application: { table: 'churches', fields: ['name', 'description'] }
 });
 
 function respond(res, status, payload) {
