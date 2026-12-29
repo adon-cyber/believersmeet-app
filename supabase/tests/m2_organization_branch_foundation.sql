@@ -202,7 +202,7 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM public.branch_role_assignments
-        WHERE assignment_source = 'migration_backfill'
+        WHERE assignment_source = 'legacy_profile_role'
           AND grant_reason NOT LIKE 'M2.3 compatibility backfill from profiles.role%'
     ) THEN
         RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled branch role is missing its provenance reason.';
@@ -211,7 +211,7 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM public.organization_role_assignments
-        WHERE assignment_source = 'migration_backfill'
+        WHERE assignment_source = 'legacy_applicant_owner'
           AND role_code = 'owner'
           AND grant_reason NOT LIKE 'Initial owner mapped from churches.applicant_user_id%'
     ) THEN
