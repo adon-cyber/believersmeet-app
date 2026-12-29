@@ -207,7 +207,21 @@ INSERT INTO private.chat_identities(user_id,display_name,avatar_path) VALUES
  ('10000000-0000-0000-0000-000000000003','Beta Group Admin',NULL),
  ('10000000-0000-0000-0000-000000000004','Beta Pastor',NULL);
 
-\ir ../supabase/migrations/20261229260000_m2_branch_scoped_groups_attendance.sql
+ \ir ../supabase/migrations/20261229260000_m2_branch_scoped_groups_attendance.sql
+
+INSERT INTO private.church_attendance_sessions(
+ id,church_id,group_id,session_type,title,location,starts_at,ends_at,status,
+ checkin_code_hash,checkin_code_expires_at,checkin_opens_at,checkin_closes_at
+) VALUES
+ ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002',NULL,
+  'church_service','Beta Sunday Service','Beta Hall',now(),now()+interval '2 hours','open',
+  encode(extensions.digest('abcdef0123456789abcdef01','sha256'),'hex'),
+  now()+interval '2 hours',now()-interval '1 hour',now()+interval '1 hour'),
+ ('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002',
+  '20000000-0000-0000-0000-000000000001','small_group','Beta Prayer Meeting','Beta Room',
+  now(),now()+interval '2 hours','open',
+  encode(extensions.digest('abcdef0123456789abcdef01','sha256'),'hex'),
+  now()+interval '2 hours',now()-interval '1 hour',now()+interval '1 hour');
 
 -- Ensure the replaced group assignment trigger validates members of the target branch.
 UPDATE public.groups SET leader_user_id=leader_user_id WHERE id='20000000-0000-0000-0000-000000000001';
@@ -285,7 +299,7 @@ BEGIN
 
  PERFORM set_config('request.jwt.claim.sub',v_cross::text,false);
  SELECT pg_catalog.count(*) INTO v_count FROM public.get_group_member_roster_v2(v_group_beta);
- IF v_count<>4 THEN RAISE EXCEPTION 'Group chat roster did not include active branch members and designated leaders; got %.',v_count; END IF;
+ IF v_count<>5 THEN RAISE EXCEPTION 'Group chat roster did not include active branch members and designated leaders; got %.',v_count; END IF;
  v_call:=public.create_group_video_call(v_group_beta);
  IF v_call IS NULL OR NOT public.can_end_group_video_call(v_call) THEN
   RAISE EXCEPTION 'Cross-primary-branch member could not start or end an authorized Beta group call.';
@@ -319,7 +333,7 @@ BEGIN
  IF v_count<>2 THEN RAISE EXCEPTION 'Pastor did not see the two authorized Beta attendance sessions.'; END IF;
 
  SELECT pg_catalog.count(*) INTO v_count FROM public.attendance_get_session_roster(v_group_session);
- IF v_count<>4 THEN RAISE EXCEPTION 'Group attendance roster omitted branch members or designated leaders; got %.',v_count; END IF;
+ IF v_count<>5 THEN RAISE EXCEPTION 'Group attendance roster omitted branch members or designated leaders; got %.',v_count; END IF;
 
  -- Check-in is accepted for an approved Beta group participant whose profile points at Alpha.
  PERFORM set_config('request.jwt.claim.sub',v_cross::text,false);
