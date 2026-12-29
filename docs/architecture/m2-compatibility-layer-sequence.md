@@ -82,11 +82,11 @@ Add a protected `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscrip
 - Rejects a supplied `organization_id` that does not own the `church_id` bill-to branch.
 - Does not change currency, pricing snapshots, billing interval, historic invoices or payment references.
 
-The `approve_church_application` function must also be updated or tested with the guard. PostgreSQL runs BEFORE row triggers before NOT NULL checks, but the approval path still needs an explicit regression test for both the first insert and its existing `ON CONFLICT (church_id) DO UPDATE` behavior.
+The `approve_church_application` function must also be updated or tested with the guard. PostgreSQL runs BEFORE row triggers before NOT NULL checks, but the approval path still needs an explicit regression test for both the first insert and its existing `ON CONFLICT (church_id) DO UPDATE` behavior. Confirm trigger ordering alongside the existing `trg_snapshot_church_subscription_pricing_version` trigger.
 
 ### Entitlement
 
-Update `private.church_has_subscription_entitlement(p_church_id,p_as_of)` so a branch resolves its owning organization and then the unique organization subscription. For `past_due`, grace-period invoices must still match the unchanged bill-to `church_id`, subscription ID and currency. A branch must not inherit entitlement from an unrelated organization.
+Update `private.church_has_subscription_entitlement(p_church_id,p_as_of)` so a branch resolves its owning organization and then the unique organization subscription. For `past_due`, grace-period invoices must still match the unchanged bill-to `church_id` stored on the organization subscription, subscription ID and currency—not the requesting secondary branch ID. A branch must not inherit entitlement from an unrelated organization.
 
 Keep entitlement separate from authorization:
 - An active subscription does not make a user a branch member.
@@ -95,7 +95,11 @@ Keep entitlement separate from authorization:
 
 ### Billing count
 
-Keep the current invoice rule initially: eligible `member` profiles only, active and unblocked. M2.4 must maintain `branch_memberships.is_billable_member` and compute `count(DISTINCT user_id)` across all active billable branch memberships in the organization. Do not enable consolidated network invoices until the new count and membership lifecycle are transactionally synchronized.
+Keep the current invoice rule initially: eligible `member` profiles only, active and unblocked. M2.4 must maintain `branch_memberships.is_billable_member` and compute `count(DISTINCT user_id)` across all active billable branch memberships in the organization. The automated scheduler must invoice once per organization, preserve the primary-branch bill-to anchor, and notify the configured billing contact/authorized organization billing roles. Checkout and billing-interval changes must authorize the organization billing contact/Owner, not assume that every branch Church Admin may pay the organization's invoice. Do not enable consolidated network invoices until the new count and membership lifecycle are transactionally synchronized.
+
+### Organization vs branch lifecycle
+
+The organization and each branch have separate lifecycle states. In a multi-branch organization, resubmitting or suspending one branch must not automatically suspend other approved branches or the organization-wide subscription. Organization-level billing entitlement is resolved once per organization; operational authorization always checks the selected branch's own approval state, explicit membership and permission. An owner can still manage the organization and resolve a branch application while that branch is blocked from operational features.
 
 ## M2.4-E — Preserve branch-specific financial and pastoral cleanup
 
