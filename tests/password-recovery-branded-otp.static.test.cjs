@@ -8,37 +8,40 @@ const read = relativePath => readFileSync(path.join(root, relativePath), 'utf8')
 
 test('password recovery uses a six-digit recovery OTP and non-enumerating reset request', () => {
   const page = read('forgot-password.html');
-  assert.match(page, /resetPasswordForEmail\\(email\\)/);
-  assert.match(page, /verifyOtp\\(\\{/);
-  assert.match(page, /type:\\s*'recovery'/);
-  assert.match(page, /updateUser\\(\\{\\s*password\\s*\\}\\)/);
-  assert.match(page, /resend-code-button/);
-  assert.match(page, /60/);
-  assert.match(page, /sessionStorage/);
-  assert.match(page, /signOut\\(\\{\\s*scope:\\s*'local'/);
+  assert.ok(page.includes('resetPasswordForEmail(email)'));
+  assert.ok(page.includes('verifyOtp({'));
+  assert.ok(page.includes("type: 'recovery'"));
+  assert.ok(page.includes('authClient.auth.updateUser({ password })'));
+  assert.ok(page.includes('resend-code-button'));
+  assert.ok(page.includes('60'));
+  assert.ok(page.includes('sessionStorage'));
+  assert.ok(page.includes("signOut({ scope: 'local' })"));
 });
 
 test('branded recovery email uses the one-time Supabase token safely', () => {
   const template = read('supabase/templates/recovery.html');
-  assert.match(template, /\\{\\{\\s*\\.Token\\s*\\}\\}/);
-  assert.match(template, /\\{\\{\\s*\\.SiteURL\\s*\\}\\}\\/images\\/BELIEVERS\\.LOGO\\.png/);
-  assert.match(template, /do not share this code/i);
+  assert.ok(template.includes('{{ .Token }}'));
+  assert.ok(template.includes('{{ .SiteURL }}/images/BELIEVERS.LOGO.png'));
+  assert.ok(template.toLowerCase().includes('do not share this code'));
 });
 
 test('password-changed notification is enabled and offers an account recovery route', () => {
   const config = read('supabase/config.toml');
   const template = read('supabase/templates/password_changed_notification.html');
-  assert.match(config, /\\[auth\\.email\\.template\\.recovery\\]/);
-  assert.match(config, /\\[auth\\.email\\.notification\\.password_changed\\]/);
-  assert.match(config, /enabled\\s*=\\s*true/);
-  assert.match(template, /Your password was changed/i);
-  assert.match(template, /forgot-password\\.html/);
-  assert.match(template, /\\{\\{\\s*\\.SiteURL\\s*\\}\\}/);
+  assert.ok(config.includes('[auth.email.template.recovery]'));
+  assert.ok(config.includes('[auth.email.notification.password_changed]'));
+  assert.ok(config.includes('enabled = true'));
+  assert.ok(template.toLowerCase().includes('your password was changed'));
+  assert.ok(template.includes('forgot-password.html'));
+  assert.ok(template.includes('{{ .SiteURL }}'));
 });
 
 test('auth integration preserves the existing private Agora token function JWT requirement', () => {
   const config = read('supabase/config.toml');
-  const section = config.match(/\\[functions\\.agora-token\\]([\\s\\S]*?)(?=\\n\\[|$)/);
-  assert.ok(section, 'Agora token function configuration must remain present');
-  assert.match(section[1], /verify_jwt\\s*=\\s*true/);
+  const start = config.indexOf('[functions.agora-token]');
+  assert.notEqual(start, -1);
+  const rest = config.slice(start);
+  const nextSection = rest.indexOf('\n[' , 1);
+  const section = nextSection === -1 ? rest : rest.slice(0, nextSection);
+  assert.ok(section.includes('verify_jwt = true'));
 });
