@@ -1,0 +1,55 @@
+name: M2 branch-scoped Events and Volunteer administration
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: m2-branch-events-volunteers
+  cancel-in-progress: true
+jobs:
+  static-contracts:
+    name: M2.4-F2A event and volunteer security contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify branch-scoped event and volunteer contracts
+        run: node --test tests/m2-branch-events-volunteers.static.test.cjs
+  postgres17-runtime:
+    name: Event and Volunteer two-branch runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_f2a_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_f2a_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply F2A migration and run two-branch assertions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --workdir /workspace \
+            --env PGPASSWORD \
+            postgres:17 \
+            psql "postgresql://postgres@127.0.0.1:5432/believersmeet_m2_f2a_test" \
+              --set ON_ERROR_STOP=1 \
+              --file tests/m2-branch-events-volunteers.runtime.sql
