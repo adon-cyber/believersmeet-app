@@ -1190,6 +1190,11 @@
             <button onclick="closeEventModal()" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
         </div>
         <form id="create-event-form" class="space-y-4">
+            <div class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+                <label for="event-branch-select" class="bm-form-label">Hosting church / branch</label>
+                <select id="event-branch-select" class="bm-select"><option value="">Loading your event branches...</option></select>
+                <p class="mt-1 text-xs text-slate-600">Choose the branch responsible for this event. The event, ticket revenue and draft will stay linked to this branch.</p>
+            </div>
             <div>
                 <label class="bm-form-label">Event Title</label>
                 <input type="text" id="event-title" required placeholder="e.g. Friday Night Worship & Prayer" class="bm-form-control">
@@ -1282,7 +1287,11 @@
             </div>
             <button type="button" onclick="closeEventDraftsModal()" aria-label="Close drafts" class="text-gray-400 hover:text-gray-700 text-2xl font-bold">&times;</button>
         </div>
-        <p class="text-sm text-gray-600 mb-4">Drafts are private to authorised event administrators. They are not listed publicly and cannot accept registrations or payments until published.</p>
+        <p class="text-sm text-gray-600 mb-4">Drafts are private to authorised event managers. They are not listed publicly and cannot accept registrations or payments until published.</p>
+        <div class="mb-4">
+            <label for="event-drafts-branch-select" class="block text-xs font-bold text-slate-600 mb-1">Show drafts for</label>
+            <select id="event-drafts-branch-select" class="bm-select"><option value="">Choose a branch...</option></select>
+        </div>
         <div id="event-drafts-container" class="space-y-3">
             <div class="text-center py-8 text-gray-400 text-sm">Loading drafts...</div>
         </div>
@@ -1456,7 +1465,83 @@
     let currentEventDraftImageUrl = null;
     let currentEventDraftImagePath = null;
     let eventDraftRecords = [];
+    let eventManagementBranches = [];
+    let activeEventBranchId = null;
+    let currentEventDraftBranchId = null;
+    const PLATFORM_EVENT_BRANCH_VALUE = '__platform__';
     let EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+
+
+    function eventBranchSelectValue(churchId) {
+        return churchId ? String(churchId) : PLATFORM_EVENT_BRANCH_VALUE;
+    }
+
+    function eventBranchIdFromSelect(select) {
+        if (!select || !select.value) return null;
+        return select.value === PLATFORM_EVENT_BRANCH_VALUE ? null : select.value;
+    }
+
+    function hasEventManagementBranch(churchId) {
+        return eventManagementBranches.some(branch =>
+            (branch.church_id || null) === (churchId || null)
+        );
+    }
+
+    function populateEventBranchSelectors() {
+        const options = eventManagementBranches.map(branch => {
+            const value = eventBranchSelectValue(branch.church_id);
+            const label = branch.church_id
+                ? (branch.church_name || 'Church branch') + (branch.is_primary ? ' · Primary' : '')
+                : 'Platform-wide event (no church)';
+            return '<option value="' + escapeHtml(value) + '">' + escapeHtml(label) + '</option>';
+        }).join('');
+        const eventSelect = document.getElementById('event-branch-select');
+        const draftsSelect = document.getElementById('event-drafts-branch-select');
+        if (eventSelect) {
+            eventSelect.innerHTML = options || '<option value="">No event branch access</option>';
+            eventSelect.value = eventManagementBranches.length ? eventBranchSelectValue(activeEventBranchId) : '';
+            eventSelect.disabled = eventManagementBranches.length === 0;
+        }
+        if (draftsSelect) {
+            draftsSelect.innerHTML = options || '<option value="">No event branch access</option>';
+            draftsSelect.value = eventManagementBranches.length ? eventBranchSelectValue(activeEventBranchId) : '';
+            draftsSelect.disabled = eventManagementBranches.length === 0;
+        }
+    }
+
+    async function loadEventManagementBranches() {
+        const { data, error } = await window.sbClient.rpc('list_my_event_management_branches');
+        if (error) throw error;
+        eventManagementBranches = Array.isArray(data) ? data.slice() : [];
+        if (currentUserProfile?.role === 'super_admin'
+            && !eventManagementBranches.some(branch => branch.church_id == null)) {
+            eventManagementBranches.unshift({
+                church_id: null,
+                church_name: 'Platform-wide event (no church)',
+                is_primary: false,
+                role_codes: ['super_admin']
+            });
+        }
+        const preferred = eventManagementBranches.find(branch =>
+            branch.church_id && branch.church_id === currentUserProfile?.church_id
+        ) || eventManagementBranches.find(branch => branch.church_id)
+          || eventManagementBranches[0]
+          || null;
+        activeEventBranchId = preferred ? (preferred.church_id || null) : null;
+        populateEventBranchSelectors();
+    }
+
+    async function selectEventManagementBranch(churchId) {
+        if (!hasEventManagementBranch(churchId)) {
+            throw new Error('You do not have event-management access to the selected branch.');
+        }
+        activeEventBranchId = churchId || null;
+        const eventSelect = document.getElementById('event-branch-select');
+        if (eventSelect && !currentEventDraftId) {
+            eventSelect.value = eventBranchSelectValue(activeEventBranchId);
+        }
+        await loadEventPricingOptions(activeEventBranchId);
+    }
 
     async function loadEventTicketCheckoutCapability() {
         EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
@@ -1498,46 +1583,57 @@
             .maybeSingle();
         
         currentUserProfile = profile;
+        try {
+            await loadEventManagementBranches();
+        } catch (branchError) {
+            console.error('[events] branch event permissions could not be loaded:', branchError);
+            eventManagementBranches = currentUserProfile?.role === 'super_admin'
+                ? [{ church_id: null, church_name: 'Platform-wide event (no church)', is_primary: false, role_codes: ['super_admin'] }]
+                : [];
+            activeEventBranchId = null;
+            populateEventBranchSelectors();
+        }
         await loadEventTicketCheckoutCapability();
 
         if (profile) {
             const createEventBtn = document.getElementById('createEventBtn');
-            const couponSearchLabel = document.getElementById('coupon-search-label');
-            const couponSearchInput = document.getElementById('coupon-search-input');
-            const couponSearchHelp = document.getElementById('coupon-search-help');
-            if (['admin', 'church_admin', 'super_admin'].includes(profile.role)) {
+            const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
+            const isLegacyPlatformAdmin = ['admin', 'church_admin', 'super_admin'].includes(profile.role);
+            const canManageEvents = eventManagementBranches.length > 0;
+
+            if (isLegacyPlatformAdmin) {
+                const couponSearchLabel = document.getElementById('coupon-search-label');
+                const couponSearchInput = document.getElementById('coupon-search-input');
+                const couponSearchHelp = document.getElementById('coupon-search-help');
                 if (couponSearchLabel) couponSearchLabel.textContent = 'Admin Search (attendee email or coupon number)';
                 if (couponSearchInput) couponSearchInput.placeholder = 'Search any attendee by email or coupon number';
-                if (couponSearchHelp) couponSearchHelp.textContent = 'Administrators can search all coupon records.';
+                if (couponSearchHelp) couponSearchHelp.textContent = 'Administrators can search event coupons they are authorised to manage.';
                 const adminLink = document.getElementById('admin-nav-link');
                 const adminLinkMobile = document.getElementById('admin-nav-link-mobile');
                 if (adminLink) adminLink.classList.remove('hidden');
                 if (adminLinkMobile) adminLinkMobile.classList.remove('hidden');
+            }
 
-                const adminSection = document.getElementById('section-admin');
-                const adminViewOption = document.querySelector('#events-view-switcher option[value="admin"]');
+            const adminSection = document.getElementById('section-admin');
+            const adminViewOption = document.querySelector('#events-view-switcher option[value="admin"]');
+            if (canManageEvents) {
+                if (createEventBtn) createEventBtn.style.display = 'flex';
+                if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'inline-flex';
                 if (adminSection) {
                     adminSection.classList.remove('hidden');
                     adminSection.style.display = '';
                 }
                 if (adminViewOption) adminViewOption.hidden = false;
-
-                if (createEventBtn) createEventBtn.style.display = 'flex';
-                const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
-                if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'inline-flex';
                 document.body.classList.add('bm-events-admin-workspace');
                 if (typeof window.initAdminEventsListing === 'function') window.initAdminEventsListing();
             } else {
                 if (createEventBtn) createEventBtn.style.display = 'none';
-                const createEventDraftsBtn = document.getElementById('createEventDraftsBtn');
                 if (createEventDraftsBtn) createEventDraftsBtn.style.display = 'none';
-                const adminSection = document.getElementById('section-admin');
-                const adminViewOption = document.querySelector('#events-view-switcher option[value="admin"]');
                 if (adminSection) {
                     adminSection.classList.add('hidden');
                     adminSection.style.display = 'none';
                 }
-                if (adminViewOption) adminViewOption.remove();
+                if (adminViewOption) adminViewOption.hidden = true;
             }
         }
 
@@ -1553,6 +1649,24 @@
         if (eventCheckinScanStop) eventCheckinScanStop.addEventListener('click', () => stopEventCheckinScanner('Camera stopped. You can scan again or enter the reference manually.'));
         window.addEventListener('pagehide', () => { void stopEventCheckinScanner(); });
 
+        const eventBranchSelect = document.getElementById('event-branch-select');
+        if (eventBranchSelect) {
+            eventBranchSelect.addEventListener('change', async () => {
+                if (currentEventDraftId) {
+                    eventBranchSelect.value = eventBranchSelectValue(currentEventDraftBranchId);
+                    return;
+                }
+                try {
+                    await selectEventManagementBranch(eventBranchIdFromSelect(eventBranchSelect));
+                } catch (branchError) {
+                    alert(branchError?.message || 'Could not select that event branch.');
+                    eventBranchSelect.value = eventBranchSelectValue(activeEventBranchId);
+                }
+            });
+        }
+        const draftsBranchSelect = document.getElementById('event-drafts-branch-select');
+        if (draftsBranchSelect) draftsBranchSelect.addEventListener('change', () => loadEventDrafts());
+
         const pricingTypeSelect = document.getElementById('event-pricing-type');
         const pricingCurrencySelect = document.getElementById('event-currency-code');
         if (pricingTypeSelect) pricingTypeSelect.addEventListener('change', updateEventPricingControls);
@@ -1566,8 +1680,8 @@
             adminEventSelect.addEventListener('change', clearEventCheckinLookup);
         }
 
-        if (['admin', 'church_admin', 'super_admin'].includes(profile?.role)) {
-            await loadEventPricingOptions();
+        if (eventManagementBranches.length > 0) {
+            await loadEventPricingOptions(activeEventBranchId);
         }
         updateAdminCouponPricingControls();
 
@@ -1586,44 +1700,41 @@
         initRealtimeSync();
     }
 
-    async function loadEventPricingOptions() {
+    async function loadEventPricingOptions(churchId = activeEventBranchId) {
         const select = document.getElementById('event-currency-code');
         const help = document.getElementById('event-pricing-help');
         if (!select || !window.sbClient) return;
-
         select.disabled = true;
         select.innerHTML = '<option value="">Loading enabled currencies...</option>';
         eventPricingOptionsError = null;
-
         try {
-            const { data, error } = await window.sbClient.rpc('get_event_pricing_options');
+            const { data, error } = await window.sbClient.rpc('get_event_pricing_options_for_branch', {
+                p_church_id: churchId || null
+            });
             if (error) throw error;
-
             eventPricingCurrencies = Array.isArray(data) ? data : [];
             select.innerHTML = '<option value="">Choose currency...</option>' +
                 eventPricingCurrencies.map(currency => {
                     const code = String(currency.currency_code || '').toUpperCase();
                     const name = String(currency.currency_name || code);
                     const functional = currency.is_functional_currency === true;
-                    return `<option value="${escapeHtml(code)}">${escapeHtml(name)} (${escapeHtml(code)})${functional ? ' — Functional' : ''}</option>`;
+                    return '<option value="' + escapeHtml(code) + '">' + escapeHtml(name) + ' (' + escapeHtml(code) + ')' +
+                        (functional ? ' — Functional' : '') + '</option>';
                 }).join('');
-
             const functionalCurrency = eventPricingCurrencies.find(item => item.is_functional_currency === true);
             if (functionalCurrency) select.value = functionalCurrency.currency_code;
-
             select.disabled = eventPricingCurrencies.length === 0;
             if (eventPricingCurrencies.length === 0 && help) {
-                help.textContent = 'No eligible event-pricing currencies were returned for this account. Ask an authorised church administrator to check currency enablement and event permissions.';
+                help.textContent = 'No eligible event-pricing currencies are enabled for this branch. Ask an authorised administrator to check its currency settings.';
             }
         } catch (error) {
             eventPricingOptionsError = error;
             eventPricingCurrencies = [];
             select.innerHTML = '<option value="">Currencies unavailable</option>';
             select.disabled = true;
-            if (help) help.textContent = 'Could not load event-pricing currencies. Refresh the page or contact an administrator.';
+            if (help) help.textContent = 'Could not load event-pricing currencies for this branch. Refresh the page or contact an administrator.';
             console.error('Event pricing currency lookup failed:', error);
         }
-
         updateEventPricingControls();
     }
 
@@ -3118,8 +3229,14 @@ function resetEventFormForNew() {
     const form = document.getElementById('create-event-form');
     if (form) form.reset();
     currentEventDraftId = null;
+    currentEventDraftBranchId = null;
     currentEventDraftImageUrl = null;
     currentEventDraftImagePath = null;
+    const branchSelect = document.getElementById('event-branch-select');
+    if (branchSelect) {
+        branchSelect.disabled = false;
+        branchSelect.value = eventBranchSelectValue(activeEventBranchId);
+    }
     const title = document.querySelector('#event-modal h3');
     if (title) title.textContent = 'Host a Community Event';
     const pricingTypeSelect = document.getElementById('event-pricing-type');
@@ -3145,7 +3262,10 @@ async function loadEventDrafts() {
 
     container.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm">Loading drafts...</div>';
     try {
-        const { data, error } = await window.sbClient.rpc('list_my_event_drafts_secure');
+        const draftBranchId = eventBranchIdFromSelect(document.getElementById('event-drafts-branch-select'));
+        const { data, error } = await window.sbClient.rpc('list_event_drafts_for_branch_secure', {
+            p_church_id: draftBranchId
+        });
         if (error) throw error;
         eventDraftRecords = Array.isArray(data) ? data : [];
 
@@ -3184,10 +3304,12 @@ async function loadEventDrafts() {
 }
 
 function openEventDraftsModal() {
-    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
-        alert('You are not authorised to manage event drafts.');
+    if (eventManagementBranches.length === 0) {
+        alert('You do not have permission to manage event drafts in a church branch.');
         return;
     }
+    const draftsBranchSelect = document.getElementById('event-drafts-branch-select');
+    if (draftsBranchSelect) draftsBranchSelect.value = eventBranchSelectValue(activeEventBranchId);
     const modal = document.getElementById('event-drafts-modal');
     if (modal) {
         modal.classList.remove('hidden');
@@ -3214,6 +3336,14 @@ async function editEventDraft(draftId) {
 
     const payload = draft.payload || {};
     currentEventDraftId = draft.id;
+    currentEventDraftBranchId = draft.church_id || null;
+    activeEventBranchId = currentEventDraftBranchId;
+    const branchSelect = document.getElementById('event-branch-select');
+    if (branchSelect) {
+        branchSelect.value = eventBranchSelectValue(activeEventBranchId);
+        branchSelect.disabled = true;
+    }
+    await loadEventPricingOptions(activeEventBranchId);
     currentEventDraftImageUrl = payload.image_url || null;
     currentEventDraftImagePath = payload.image_path || null;
 
@@ -3240,7 +3370,10 @@ async function editEventDraft(draftId) {
 async function deleteEventDraft(draftId) {
     if (!window.confirm('Delete this event draft permanently?')) return;
     try {
-        const { data: imagePath, error } = await window.sbClient.rpc('delete_event_draft_secure', {
+        const draft = eventDraftRecords.find(item => item.id === draftId);
+        if (!draft) throw new Error('Refresh the draft list and try again.');
+        const { data: imagePath, error } = await window.sbClient.rpc('delete_event_draft_for_branch_secure', {
+            p_church_id: draft.church_id || null,
             p_draft_id: draftId
         });
         if (error) throw error;
@@ -3258,8 +3391,13 @@ async function deleteEventDraft(draftId) {
 }
 
 async function saveEventDraft() {
-    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
-        alert('You are not authorised to save event drafts.');
+    if (eventManagementBranches.length === 0) {
+        alert('You do not have permission to save event drafts in a church branch.');
+        return;
+    }
+    const branchId = currentEventDraftId ? currentEventDraftBranchId : activeEventBranchId;
+    if (!hasEventManagementBranch(branchId)) {
+        alert('Choose a branch where you have permission to manage events.');
         return;
     }
 
@@ -3272,7 +3410,8 @@ async function saveEventDraft() {
     try {
         const payload = readEventDraftFormPayload();
         uploadedFilePath = await uploadEventDraftBanner(payload);
-        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+        const { data: savedDraftId, error } = await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+            p_church_id: branchId,
             p_draft_id: currentEventDraftId,
             p_payload: payload
         });
@@ -3280,6 +3419,7 @@ async function saveEventDraft() {
         if (!savedDraftId) throw new Error('The server did not confirm that the draft was saved.');
 
         currentEventDraftId = savedDraftId;
+        currentEventDraftBranchId = branchId;
         currentEventDraftImageUrl = payload.image_url || null;
         currentEventDraftImagePath = payload.image_path || null;
 
@@ -3312,8 +3452,13 @@ async function handleCreateEvent(e) {
         return;
     }
 
-    if (!['admin', 'church_admin', 'super_admin'].includes(currentUserProfile?.role)) {
-        alert('You are not authorised to host events.');
+    if (eventManagementBranches.length === 0) {
+        alert('You do not have permission to publish events in a church branch.');
+        return;
+    }
+    const branchId = currentEventDraftId ? currentEventDraftBranchId : activeEventBranchId;
+    if (!hasEventManagementBranch(branchId)) {
+        alert('Choose a branch where you have permission to manage events.');
         return;
     }
 
@@ -3355,7 +3500,8 @@ async function handleCreateEvent(e) {
 
         let publishedEventId = null;
         if (currentEventDraftId) {
-            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_secure', {
+            const { error: saveError } = await window.sbClient.rpc('save_event_draft_with_capacity_for_branch_secure', {
+                p_church_id: branchId,
                 p_draft_id: currentEventDraftId,
                 p_payload: payload
             });
@@ -3369,7 +3515,8 @@ async function handleCreateEvent(e) {
                 if (removeError) console.warn('[events] replaced draft banner could not be removed:', removeError);
             }
 
-            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('publish_event_draft_with_capacity_for_branch_secure', {
+                p_church_id: branchId,
                 p_draft_id: currentEventDraftId
             });
             if (error) throw error;
@@ -3380,7 +3527,8 @@ async function handleCreateEvent(e) {
                 throw new Error('Attendance capacity must be a whole number between 1 and 1,000,000, or left blank for unlimited.');
             }
 
-            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
+            const { data, error } = await window.sbClient.rpc('create_event_with_capacity_for_branch_secure', {
+                p_church_id: branchId,
                 p_title: title,
                 p_category: category,
                 p_event_date: eventDate.toISOString(),
@@ -3421,8 +3569,13 @@ async function handleCreateEvent(e) {
     }
 }
 
-    function openEventModal() {
+    async function openEventModal() {
         resetEventFormForNew();
+        if (!hasEventManagementBranch(activeEventBranchId)) {
+            alert('Choose a branch where you have permission to manage events.');
+            return;
+        }
+        await loadEventPricingOptions(activeEventBranchId);
         document.getElementById('event-modal').classList.remove('hidden');
     }
 
