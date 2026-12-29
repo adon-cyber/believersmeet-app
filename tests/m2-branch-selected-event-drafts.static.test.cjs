@@ -47,7 +47,7 @@ test('Draft save, list, edit and delete are locked to the selected branch',()=>{
   assert.match(text,/public\.can_create_event/);
   assert.doesNotMatch(text,/profile\.church_id/);
  }
- assert.match(list,/RETURNS TABLE\(id uuid, church_id uuid, payload jsonb/);
+ assert.match(migration,/RETURNS TABLE\(id uuid, church_id uuid, payload jsonb/);
  assert.match(list,/draft\.church_id, draft\.payload/);
  assert.match(save,/draft\.church_id = v_church_id/);
  assert.match(del,/v_existing_church_id = v_church_id/);
