@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: M2.4-A and M2.4-B candidate migrations and read-only acceptance scripts committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-C onward remains pending.
+Status: M2.4-A, M2.4-B and M2.4-C candidate migrations and read-only acceptance scripts committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-D onward remains pending.
 
 ## Goal
 
@@ -52,6 +52,22 @@ The private `AFTER INSERT OR UPDATE OF church_id, role, status, is_blocked, is_a
 - Retires a branch-derived organization membership only when the user has no remaining non-retired branch memberships and no active organization role assignment.
 
 The trigger does not change `profiles.church_id` or any profile field. It runs after the existing profile-link authorization guard. It does not yet change branch role assignments, financial roles, Pastoral Care routes, or feature authorization helpers.
+
+## M2.4-C — Synchronize legacy profile-role mirrors
+
+**Candidate implemented; not applied.** Migration: `20261229200000_m2_profile_branch_role_mirror.sql`. Read-only acceptance script: `supabase/tests/m2_profile_branch_role_mirror.sql`.
+
+The private profile-role synchronizer runs after the M2.4-B membership trigger (the trigger names are intentionally ordered alphabetically). It mirrors only:
+- `profiles.role='church_admin'` → `branch_admin`;
+- `profiles.role='pastor'` → `pastor`;
+- `profiles.role='deacon'` → `deacon`.
+
+It only writes `branch_role_assignments` rows with provenance `legacy_profile_role`. A change to the primary `church_id` retires only the prior legacy role mirror. A profile role change retires the old mirror and creates the new role mirror. Non-active/blocked accounts or non-active branch membership suspend the mirror; reactivation may restore a suspended legacy mirror, but it will not restore a revoked role grant. A fresh grant after a previous revocation requires a profile-role change event.
+
+Explicit `branch_invitation` / `administrator_assignment` roles are not updated or revoked by this trigger. Finance remains exclusively in `church_financial_user_roles`; the global `finance` profile role never maps into the branch-role catalogue. Organization Owner is a separate organization role provisioned by the approved-applicant lifecycle, not by this profile role mirror.
+
+Branch-role assignments may remain active while a church is pending, matching the M2.3 separation between role assignment and operational authorization. Feature helpers must still enforce that the specific branch is approved, entitled, and explicitly accessible before allowing an operation. This candidate does not replace the existing branch finance or Pastoral Care cleanup triggers; those remain M2.4-E work.
+
 
 **Important:** a second-branch invitation workflow must insert its explicit branch membership without changing the user's legacy primary `profiles.church_id`. All branch feature helpers must later check the account snapshots as well as branch membership, approval, branch status, entitlement and permission.
 
