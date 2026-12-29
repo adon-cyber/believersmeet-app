@@ -40,6 +40,8 @@ The existing church application status-history, moderation, currency and identit
 
 The candidate adds global account-eligibility snapshots to both organization and branch memberships: `profile_status_snapshot` and `profile_is_blocked_snapshot`. These are deliberately distinct from organization/branch `membership_status`, so a global account block can deny access without overwriting a separate invitation's branch state. It backfills the snapshots from existing profiles before installing the profile lifecycle trigger.
 
+All future authorization and billing queries must require an eligible account snapshot (`profile_status_snapshot='active'` and `profile_is_blocked_snapshot=false`) in addition to the branch/organization membership state. The trigger does not automatically change explicit branch membership status to suspended, and it must not re-enable `revoked` or `removed` memberships. `is_billable_member` remains the profile-role marker; account eligibility and an active/non-retired branch membership are separate billing filters.
+
 The private `AFTER INSERT OR UPDATE OF church_id, role, status, is_blocked, is_approved` trigger:
 
 - Ensures a profile's non-null legacy `church_id` has its organization and branch membership rows, using `legacy_profile_link` provenance.
