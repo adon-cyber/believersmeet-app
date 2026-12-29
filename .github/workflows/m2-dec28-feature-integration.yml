@@ -1,0 +1,104 @@
+name: M2 and December 28 Unified Preview Acceptance
+
+on:
+  push:
+    branches:
+      - work/m2-dec28-feature-integration-20261229
+  pull_request:
+    branches:
+      - work/m2-dec28-feature-integration-20261229
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m2-dec28-feature-integration
+  cancel-in-progress: true
+
+jobs:
+  static-contracts:
+    name: UI, branch security, QR and OTP contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check syntax of tracked JavaScript files
+        shell: bash
+        run: |
+          mapfile -d '' js_files < <(git ls-files -z -- '*.js')
+          if [[ ${#js_files[@]} -eq 0 ]]; then
+            echo "::error::No tracked JavaScript files were found."
+            exit 1
+          fi
+          for file in "${js_files[@]}"; do
+            node --check "$file"
+          done
+      - name: Run unified feature regression contracts
+        run: >
+          node --test
+          tests/m2-branch-selected-event-drafts.static.test.cjs
+          tests/m2-unified-events-qr-eat.static.test.cjs
+          tests/password-recovery-branded-otp.static.test.cjs
+          tests/workspace-guide-enhancements.static.test.cjs
+          tests/believersmeet-ai-guide-discovery.static.test.cjs
+          tests/believersmeet-ai-help.static.test.cjs
+
+  postgres17-branch-events:
+    name: PostgreSQL 17 selected-branch Events and banner acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_m2_branch_events_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_m2_branch_events_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Apply M2 branch event, Storage and EAT migrations and run role-isolation assertions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host             --volume "$GITHUB_WORKSPACE:/workspace:ro"             --workdir /workspace             --env PGPASSWORD             postgres:17             psql "postgresql://postgres@127.0.0.1:5432/believersmeet_m2_branch_events_test"               --set ON_ERROR_STOP=1               --file tests/m2-branch-selected-event-drafts.runtime.sql
+
+  postgres17-qr-eat:
+    name: PostgreSQL 17 QR ticket privacy and EAT expiry acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: believersmeet_qr_eat_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d believersmeet_qr_eat_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Apply QR/EAT forward migration and verify server-side safeguards
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host             --volume "$GITHUB_WORKSPACE:/workspace:ro"             --workdir /workspace             --env PGPASSWORD             postgres:17             psql "postgresql://postgres@127.0.0.1:5432/believersmeet_qr_eat_test"               --set ON_ERROR_STOP=1               --file tests/event-coupon-qr-eat-forward.runtime.sql
