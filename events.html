@@ -45,7 +45,7 @@
         }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
@@ -327,6 +327,20 @@
         }
 
         .bm-events-page #free-registration-modal > div { width: min(100%, 30rem); }
+        .bm-events-page .bm-event-feed-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
+        .bm-events-page .bm-event-feed-search { min-width:min(100%,18rem); min-height:2.6rem; border:1px solid #dbe1ea; border-radius:.8rem; background:#fff; padding:.6rem .8rem; color:#1e293b; font-size:.82rem; }
+        .bm-events-page .bm-event-feed-sort { min-height:2.6rem; min-width:10rem; border:1px solid #dbe1ea; border-radius:.8rem; background:#fff; padding:.55rem .7rem; color:#334155; font-size:.8rem; }
+        .bm-events-page .bm-event-view-toggle { display:inline-flex; padding:.2rem; gap:.2rem; border:1px solid #dbe1ea; background:#f8fafc; border-radius:.8rem; }
+        .bm-events-page .bm-event-view-toggle button { min-height:2.2rem; padding:.4rem .7rem; border-radius:.6rem; color:#475569; font-size:.75rem; font-weight:800; }
+        .bm-events-page .bm-event-view-toggle button[aria-pressed="true"] { color:#fff; background:#1e40af; }
+        .bm-events-page .bm-event-list-shell { width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:1rem; background:#fff; }
+        .bm-events-page .bm-event-list-table { width:100%; border-collapse:separate; border-spacing:0; text-align:left; }
+        .bm-events-page .bm-event-list-table th { padding:.8rem .85rem; background:#f8fafc; color:#64748b; font-size:.65rem; font-weight:900; text-transform:uppercase; white-space:nowrap; }
+        .bm-events-page .bm-event-list-table td { padding:.85rem; border-top:1px solid #edf1f6; color:#334155; font-size:.76rem; vertical-align:middle; }
+        .bm-events-page .bm-event-list-title { color:#0f172a; font-size:.86rem; font-weight:850; line-height:1.25; }
+        .bm-events-page .bm-event-list-meta { display:block; margin-top:.2rem; color:#64748b; font-size:.66rem; line-height:1.35; }
+        .bm-events-page .bm-event-list-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.35rem; min-width:8.5rem; }
+        @media(max-width:760px) { .bm-events-page .bm-event-feed-search { flex:1 1 100%; min-width:0; width:100%; } .bm-events-page .bm-event-feed-controls { width:100%; } .bm-events-page .bm-event-list-table thead { display:none; } .bm-events-page .bm-event-list-table,.bm-events-page .bm-event-list-table tbody { display:block; width:100%; } .bm-events-page .bm-event-list-table tr { display:block; padding:.35rem .75rem; border-top:1px solid #e2e8f0; } .bm-events-page .bm-event-list-table td { display:flex; justify-content:space-between; align-items:flex-start; gap:.8rem; padding:.55rem 0; border:0; } .bm-events-page .bm-event-list-table td::before { content:attr(data-label); flex:0 0 5rem; color:#64748b; font-size:.6rem; font-weight:850; text-transform:uppercase; } .bm-events-page .bm-event-list-table td[data-label="Event"] { display:block; } .bm-events-page .bm-event-list-table td[data-label="Event"]::before { display:none; } .bm-events-page .bm-event-list-actions { min-width:0; } }
         .bm-events-page .bm-ticket-coupon { width:100%; max-width:52rem; margin:1.25rem auto; break-inside:avoid; }
         .bm-events-page .bm-ticket-coupon-code { letter-spacing:.12em; overflow-wrap:anywhere; }
         .bm-events-page .bm-ticket-coupon-mark { width:3rem; height:3rem; border-radius:1rem; display:grid; place-items:center; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.26); }
@@ -498,7 +512,7 @@
 
         /* Only the coupon whose Print button was pressed is sent to the printer. */
         @media print {
-            @page { size: A4 portrait; margin: 12mm; }
+            @page { size: A6 portrait; margin: 5mm; }
 
             html, body {
                 min-height: 0 !important;
@@ -684,32 +698,6 @@
         }
         .bm-events-page .bm-ticket-code-panel p { margin: 0; color: #64748b; font-size: .7rem; line-height: 1.5; text-align: center; }
 
-        /* Verified admission barcode: real reference, print-safe and scanner-readable. */
-        .bm-events-page .bm-ticket-barcode-wrap {
-            display: grid;
-            justify-items: center;
-            gap: .35rem;
-            margin: .6rem auto .35rem;
-            padding: .5rem .65rem;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: .65rem;
-            max-width: 100%;
-        }
-        .bm-events-page .bm-ticket-barcode {
-            display: block;
-            width: 100%;
-            max-width: 360px;
-            min-height: 58px;
-            background: #ffffff;
-        }
-        .bm-events-page .bm-ticket-barcode-caption {
-            color: #475569;
-            font-size: .62rem;
-            font-weight: 750;
-            letter-spacing: .04em;
-            text-align: center;
-        }
         .bm-events-page #event-checkin-scan-reader {
             width: 100%;
             max-width: 34rem;
@@ -724,20 +712,6 @@
             border-radius: .75rem;
         }
         @media print {
-            body.bm-print-coupon .bm-ticket-barcode-wrap {
-                border: 0 !important;
-                padding: 2mm !important;
-                margin: 3mm auto !important;
-                background: #ffffff !important;
-                break-inside: avoid !important;
-            }
-            body.bm-print-coupon .bm-ticket-barcode {
-                max-width: 100% !important;
-                min-height: 18mm !important;
-                background: #ffffff !important;
-                print-color-adjust: exact !important;
-                -webkit-print-color-adjust: exact !important;
-            }
         }
 
         .bm-events-page .bm-ticket-footer {
@@ -1019,15 +993,15 @@
             <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3" aria-labelledby="event-checkin-scan-title">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission barcode</h4>
-                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the Code 128 barcode on a verified BelieversMeet pass. The scan fills the verification field and sends it to the secure check-in service.</p>
+                        <h4 id="event-checkin-scan-title" class="text-sm font-bold text-sky-950">Scan an admission QR code</h4>
+                        <p class="mt-1 text-xs text-sky-800">Use the phone's rear camera or a webcam to scan the QR code on a verified BelieversMeet pass. Older Code 128 passes remain accepted. The scan fills the verification field and sends it to the secure check-in service.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="event-checkin-scan-start" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-lg text-xs"> <i class="fas fa-camera mr-1" aria-hidden="true"></i> Scan &amp; Verify</button>
                         <button type="button" id="event-checkin-scan-stop" class="hidden px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-lg text-xs">Stop camera</button>
                     </div>
                 </div>
-                <div id="event-checkin-scan-reader" class="hidden" aria-label="Camera barcode scanner"></div>
+                <div id="event-checkin-scan-reader" class="hidden" aria-label="Admission QR camera scanner"></div>
                 <p id="event-checkin-scan-status" class="text-xs text-sky-800" role="status" aria-live="polite">Camera access is requested only when you press Scan &amp; Verify. Manual verification remains available below.</p>
             </div>
 
@@ -1132,6 +1106,14 @@
             <button onclick="filterCategory('Conference', this)" data-category="Conference" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Conference</button>
             <button onclick="filterCategory('Outreach', this)" data-category="Outreach" class="category-btn px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 transition">Outreach</button>
         </div>
+        <div class="bm-event-feed-controls">
+            <input id="event-feed-search" type="search" class="bm-event-feed-search" placeholder="Search events, churches or venues…" aria-label="Search upcoming events" oninput="renderFilteredEvents()">
+            <select id="event-feed-sort" class="bm-event-feed-sort" aria-label="Sort upcoming events" onchange="renderFilteredEvents()"><option value="soonest">Soonest first</option><option value="latest">Latest first</option><option value="title">Event name A–Z</option></select>
+            <div class="bm-event-view-toggle" role="group" aria-label="Event display style">
+                <button id="event-list-view-button" type="button" aria-pressed="true" onclick="setEventDisplayMode('list')"><i class="fas fa-list mr-1" aria-hidden="true"></i> List</button>
+                <button id="event-card-view-button" type="button" aria-pressed="false" onclick="setEventDisplayMode('cards')"><i class="fas fa-th-large mr-1" aria-hidden="true"></i> Cards</button>
+            </div>
+        </div>
         <button onclick="toggleViewMode('events')" id="view-events-btn" class="hidden px-4 py-2 bg-slate-800 text-slate-200 rounded-full text-sm font-semibold border border-slate-700 hover:bg-slate-700 transition">📋 Events View</button>
         <button onclick="toggleViewMode('roster')" id="view-roster-btn" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full text-sm font-semibold shadow hover:from-blue-500 hover:to-indigo-500 transition flex items-center gap-2">
             <span>🤝</span> Volunteer Roster / Serve
@@ -1140,7 +1122,7 @@
 
     <!-- Events Grid Section -->
     <div id="widget-upcoming" class="space-y-6">
-        <div id="events-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div id="events-container" class="space-y-3">
             <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center text-gray-500">Loading events...</div>
         </div>
     </div>
@@ -1207,9 +1189,17 @@
                     <option value="Outreach">Outreach</option>
                 </select>
             </div>
-            <div>
-                <label class="bm-form-label">Date & Time</label>
-                <input type="datetime-local" id="event-date" required class="bm-form-control">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="event-date" class="bm-form-label">Event Date &amp; Start Time (EAT)</label>
+                    <input type="datetime-local" id="event-date" required class="bm-form-control">
+                    <p class="mt-1 text-xs text-gray-500">All event times use East Africa Time (Kampala), wherever the organiser or attendee is located.</p>
+                </div>
+                <div>
+                    <label for="event-end-time" class="bm-form-label">Event End Time (EAT)</label>
+                    <input type="time" id="event-end-time" required class="bm-form-control">
+                    <p class="mt-1 text-xs text-gray-500">Events are scheduled within one Kampala calendar date. Admission passes expire at the following midnight.</p>
+                </div>
             </div>
             <div>
                 <label class="bm-form-label">Location</label>
@@ -1453,6 +1443,7 @@
     let currentUserProfile = null;
     let allEvents = [];
     let currentCategory = 'All';
+    let eventDisplayMode = 'list';
     let eventPricingCurrencies = [];
     let eventPricingOptionsError = null;
     let currentEventDraftId = null;
@@ -1477,6 +1468,75 @@
     }
     let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
+
+    function getKampalaDateTimeParts(value) {
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return null;
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+        return Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+    }
+
+    function formatEventKampalaDateTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Event schedule unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' }).format(date) + ' EAT';
+    }
+
+    function formatEventKampalaDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Schedule unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', dateStyle: 'medium' }).format(date);
+    }
+
+    function formatEventKampalaTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', hour: 'numeric', minute: '2-digit' }).format(date);
+    }
+
+    function formatEventEndTimeKampala(value) {
+        const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})/);
+        if (!match) return '';
+        const hour = Number(match[1]), minute = Number(match[2]);
+        if (hour > 23 || minute > 59) return '';
+        const sample = new Date(Date.UTC(2000, 0, 1, hour, minute));
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(sample);
+    }
+
+    function getEventKampalaExpiry(value) {
+        const parts = getKampalaDateTimeParts(value);
+        if (!parts) return null;
+        return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1, -3, 0, 0, 0));
+    }
+
+    function formatEventCouponExpiry(value) {
+        const expiry = getEventKampalaExpiry(value);
+        if (!expiry) return 'Expiry unavailable';
+        return new Intl.DateTimeFormat('en-UG', { timeZone: 'Africa/Kampala', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(expiry) + ' EAT';
+    }
+
+    function kampalaDateTimeLocalToIso(value) {
+        const match = String(value || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+        if (!match) return '';
+        const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]), hour = Number(match[4]), minute = Number(match[5]);
+        const dateCheck = new Date(Date.UTC(year, month - 1, day));
+        if (dateCheck.getUTCFullYear() !== year || dateCheck.getUTCMonth() + 1 !== month || dateCheck.getUTCDate() !== day || hour > 23 || minute > 59) return '';
+        return new Date(Date.UTC(year, month - 1, day, hour - 3, minute)).toISOString();
+    }
+
+    function isoToKampalaDateTimeLocal(value) {
+        const parts = getKampalaDateTimeParts(value);
+        return parts ? parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute : '';
+    }
+
+    function setEventDisplayMode(mode) {
+        eventDisplayMode = mode === 'cards' ? 'cards' : 'list';
+        const listButton = document.getElementById('event-list-view-button');
+        const cardButton = document.getElementById('event-card-view-button');
+        if (listButton) listButton.setAttribute('aria-pressed', String(eventDisplayMode === 'list'));
+        if (cardButton) cardButton.setAttribute('aria-pressed', String(eventDisplayMode === 'cards'));
+        renderFilteredEvents();
+    }
 
     async function initApp() {
         let attempts = 0;
@@ -1977,13 +2037,7 @@ async function loadEvents() {
         const past = [];
 
         enriched.forEach(evt => {
-            const start = new Date(evt.event_date);
-            const registrationDeadline = new Date(Date.UTC(
-                start.getUTCFullYear(),
-                start.getUTCMonth(),
-                start.getUTCDate() + 1,
-                0, 0, 0, 0
-            ));
+            const registrationDeadline = getEventKampalaExpiry(evt.event_date) || new Date(evt.event_date);
 
             const item = {
                 ...evt,
@@ -2047,7 +2101,7 @@ async function loadAdminEventsDropdown() {
         (events || []).map(evt => {
             const pricingType = evt.pricing_type || 'legacy_unpriced';
             const pricingLabel = getEventPricingLabel(evt);
-            const dateLabel = evt.event_date ? new Date(evt.event_date).toLocaleDateString() : 'Date TBD';
+            const dateLabel = evt.event_date ? formatEventKampalaDate(evt.event_date) : 'Date TBD';
             return `<option value="${escapeHtml(evt.id)}" data-pricing-type="${escapeHtml(pricingType)}">${escapeHtml(evt.title)} (${escapeHtml(dateLabel)}) — ${escapeHtml(pricingLabel)}</option>`;
         }).join('');
 
@@ -2248,7 +2302,7 @@ async function handleEventCheckinLookup(e) {
             `).join('') + (matches.length > 10
                 ? '<p class="text-xs text-gray-500">Showing the first 10 matches. Refine your search to narrow the list.</p>'
                 : '');
-            renderEventAdmissionBarcodes(lookupResults);
+            renderEventAdmissionQRCodes(lookupResults);
 
             lookupResults.querySelectorAll('[data-use-event-checkin-reference]').forEach(button => {
                 button.addEventListener('click', () => {
@@ -2307,12 +2361,12 @@ async function stopEventCheckinScanner(statusMessage = '') {
         try {
             if (scanner.isScanning) await scanner.stop();
         } catch (error) {
-            console.warn('[events] barcode scanner stop warning:', error);
+            console.warn('[events] admission scanner stop warning:', error);
         }
         try {
             await scanner.clear();
         } catch (error) {
-            console.warn('[events] barcode scanner cleanup warning:', error);
+            console.warn('[events] admission scanner cleanup warning:', error);
         }
     }
     if (reader) {
@@ -2345,10 +2399,15 @@ async function startEventCheckinScanner() {
         showEventCheckinScanStatus('Camera scanning requires a secure HTTPS browser context with camera support. Use the manual verification field below.', true);
         return;
     }
-    if (typeof window.Html5Qrcode !== 'function' ||
-        !window.Html5QrcodeSupportedFormats ||
-        typeof window.Html5QrcodeSupportedFormats.CODE_128 !== 'number') {
-        showEventCheckinScanStatus('The barcode scanning library could not be loaded. Use the manual verification field below.', true);
+    if (typeof window.Html5Qrcode !== 'function' || !window.Html5QrcodeSupportedFormats) {
+        showEventCheckinScanStatus('The camera scanner could not be loaded. Use the manual verification field below.', true);
+        return;
+    }
+    const supportedScanFormats = [];
+    if (typeof window.Html5QrcodeSupportedFormats.QR_CODE === 'number') supportedScanFormats.push(window.Html5QrcodeSupportedFormats.QR_CODE);
+    if (typeof window.Html5QrcodeSupportedFormats.CODE_128 === 'number') supportedScanFormats.push(window.Html5QrcodeSupportedFormats.CODE_128);
+    if (!supportedScanFormats.length) {
+        showEventCheckinScanStatus('QR scanning is unavailable in this browser. Use the manual verification field below.', true);
         return;
     }
     if (eventCheckinScanner) return;
@@ -2356,17 +2415,17 @@ async function startEventCheckinScanner() {
     if (startButton) startButton.classList.add('hidden');
     if (stopButton) stopButton.classList.remove('hidden');
     if (reader) reader.classList.remove('hidden');
-    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed barcode.');
+    showEventCheckinScanStatus('Requesting camera access. Allow the browser to use the camera, then point it at the printed QR code.');
 
     try {
         const scanner = new Html5Qrcode('event-checkin-scan-reader', {
             verbose: false,
-            formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128]
+            formatsToSupport: supportedScanFormats
         });
         eventCheckinScanner = scanner;
         await scanner.start(
             { facingMode: 'environment' },
-            { fps: 10, qrbox: { width: 300, height: 112 }, aspectRatio: 2 },
+            { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
             async decodedText => {
                 if (eventCheckinScanBusy) return;
                 eventCheckinScanBusy = true;
@@ -2374,11 +2433,11 @@ async function startEventCheckinScanner() {
                 const acceptedReference = /^(?:BM-TKT-[0-9A-F-]{36}|BM-GUEST-TKT-[0-9A-F-]{36}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
                 await stopEventCheckinScanner(
                     acceptedReference
-                        ? 'Barcode captured. BelieversMeet is verifying it against the selected event.'
-                        : 'A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
+                        ? 'QR/reference captured. BelieversMeet is verifying it against the selected event.'
+                        : 'A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.'
                 );
                 if (!acceptedReference) {
-                    showEventCheckinScanStatus('A barcode was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
+                    showEventCheckinScanStatus('A code was detected, but it is not a recognised BelieversMeet admission reference. Scan an issued pass or use manual entry.', true);
                     return;
                 }
                 if (!referenceInput || !checkinForm) {
@@ -2391,9 +2450,9 @@ async function startEventCheckinScanner() {
             },
             () => {}
         );
-        showEventCheckinScanStatus('Camera ready. Hold the Code 128 barcode steady inside the frame.');
+        showEventCheckinScanStatus('Camera ready. Hold the admission QR inside the frame. Older printed Code 128 passes are also accepted.');
     } catch (error) {
-        console.error('[events] barcode scanner could not start:', error);
+        console.error('[events] admission scanner could not start:', error);
         await stopEventCheckinScanner();
         const message = String(error?.message || error || 'Camera could not be started.');
         const cameraDenied = /permission|denied|notallowed|not allowed/i.test(message);
@@ -2648,88 +2707,100 @@ async function handleAdminRegister(event) {
         }
     }
 
+    function buildEventRegistrationAction(evt) {
+        const registered = Boolean(evt.is_user_registered);
+        const pricingType = evt.pricing_type || 'legacy_unpriced';
+        const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
+        const handlerId = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        if (registered && pricingType === 'free') return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="toggleRsvp(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">Opt Out</button>';
+        if (registered) return '<span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 border border-emerald-200">Registered</span>';
+        if (evt.is_capacity_full) return '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">Sold Out</button>';
+        if (pricingType === 'free') return '<button id="rsvp-btn-' + safeId + '" type="button" onclick="openFreeEventRegistration(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white">Register</button>';
+        if (pricingType === 'paid') {
+            return EVENT_TICKET_CHECKOUT_UI_ENABLED
+                ? '<button type="button" onclick="openEventTicketCheckout(\'' + handlerId + '\')" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-700 text-white">Buy Ticket</button>'
+                : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout not enabled</button>';
+        }
+        return '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
+    }
+
+    function renderEventListMarkup(eventsToRender) {
+        const rows = eventsToRender.map(evt => {
+            const churchName = evt.church_name || evt.churches?.name || 'Church organiser';
+            const dateLabel = formatEventKampalaDate(evt.event_date);
+            const startTime = formatEventKampalaTime(evt.event_date);
+            const endTime = formatEventEndTimeKampala(evt.event_end_time);
+            const schedule = startTime ? startTime + (endTime ? ' – ' + endTime : '') + ' EAT' : 'Time unavailable';
+            const pricingType = evt.pricing_type || 'legacy_unpriced';
+            const capacityLabel = evt.capacity == null ? 'No capacity limit' : evt.is_capacity_full ? 'Sold out' : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' places left';
+            const action = buildEventRegistrationAction(evt);
+            const finance = pricingType === 'paid' && evt.church_id
+                ? '<a href="' + escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment')) + '" class="inline-flex items-center px-2.5 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-bold">Finance</a>'
+                : '';
+            const image = getEventImageUrl(evt);
+            const registered = evt.is_user_registered ? '<span class="inline-flex mt-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800">You are registered</span>' : '';
+            return '<tr data-event-id="' + escapeHtml(evt.id) + '">' +
+                '<td data-label="Event"><div class="flex items-center gap-3 min-w-0"><img src="' + escapeHtml(image) + '" alt="" loading="lazy" class="w-14 h-14 rounded-xl object-cover border border-slate-100 flex-shrink-0"><div class="min-w-0"><strong class="bm-event-list-title">' + escapeHtml(evt.title || 'Untitled event') + '</strong><span class="bm-event-list-meta">' + escapeHtml(evt.category || 'Fellowship') + ' · ' + escapeHtml(churchName) + '</span>' + registered + '</div></div></td>' +
+                '<td data-label="Date & time"><strong class="block text-slate-800">' + escapeHtml(dateLabel) + '</strong><span class="bm-event-list-meta">' + escapeHtml(schedule) + '</span></td>' +
+                '<td data-label="Venue">' + escapeHtml(evt.location || 'Venue to be confirmed') + '</td>' +
+                '<td data-label="Admission"><strong class="text-slate-800">' + escapeHtml(getEventPricingLabel(evt)) + '</strong></td>' +
+                '<td data-label="Availability"><span>' + escapeHtml(capacityLabel) + '</span><span class="bm-event-list-meta">' + Number(evt.registration_count || 0).toLocaleString() + ' registered</span></td>' +
+                '<td data-label="Action"><div class="bm-event-list-actions">' + finance + action + '</div></td></tr>';
+        }).join('');
+        return '<div class="bm-event-list-shell"><table class="bm-event-list-table"><thead><tr><th>Event</th><th>Date &amp; time</th><th>Venue</th><th>Admission</th><th>Availability</th><th class="text-right">Action</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
     function renderFilteredEvents() {
         const container = document.getElementById('events-container');
         if (!container) return;
-
+        const searchValue = String(document.getElementById('event-feed-search')?.value || '').trim().toLocaleLowerCase();
+        const sortValue = document.getElementById('event-feed-sort')?.value || 'soonest';
         const eventsToRender = (Array.isArray(allEvents) ? allEvents : []).filter(evt => {
-            if (currentCategory === 'All') return true;
-            return (evt.category || 'Fellowship') === currentCategory;
+            if (currentCategory !== 'All' && (evt.category || 'Fellowship') !== currentCategory) return false;
+            if (!searchValue) return true;
+            const haystack = [evt.title, evt.description, evt.location, evt.category, evt.church_name, evt.churches?.name].map(value => String(value || '').toLocaleLowerCase()).join(' ');
+            return haystack.includes(searchValue);
+        }).slice().sort((a, b) => {
+            if (sortValue === 'title') return String(a.title || '').localeCompare(String(b.title || ''));
+            const delta = new Date(a.event_date).getTime() - new Date(b.event_date).getTime();
+            return sortValue === 'latest' ? -delta : delta;
         });
 
-        if (eventsToRender.length === 0) {
-            const message = currentCategory === 'All'
-                ? 'No upcoming events at the moment.'
-                : `No upcoming ${escapeHtml(currentCategory)} events at the moment.`;
-            container.innerHTML = `
-                <div class="col-span-full bg-white p-8 rounded-xl border border-gray-200 text-center">
-                    <p class="text-gray-500">${message}</p>
-                </div>`;
+        if (!eventsToRender.length) {
+            container.className = 'space-y-3';
+            const message = searchValue ? 'No upcoming events match your search and filters.' : currentCategory === 'All' ? 'No upcoming events at the moment.' : 'No upcoming ' + escapeHtml(currentCategory) + ' events at the moment.';
+            container.innerHTML = '<div class="bg-white p-8 rounded-xl border border-gray-200 text-center"><p class="text-gray-500">' + message + '</p></div>';
+            return;
+        }
+        if (eventDisplayMode === 'list') {
+            container.className = 'space-y-3';
+            container.innerHTML = renderEventListMarkup(eventsToRender);
             return;
         }
 
+        container.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
         container.innerHTML = eventsToRender.map(evt => {
             const imageUrl = getEventImageUrl(evt);
-            const eventDate = evt.event_date ? new Date(evt.event_date) : null;
-            const dateLabel = eventDate && !Number.isNaN(eventDate.getTime())
-                ? eventDate.toLocaleString()
-                : 'Date to be announced';
-            const attendeeCount = Array.isArray(evt.event_registrations)
-                ? evt.event_registrations.length
-                : 0;
-            const registered = Boolean(evt.is_user_registered);
+            const dateLabel = formatEventKampalaDateTime(evt.event_date);
+            const endTime = formatEventEndTimeKampala(evt.event_end_time);
             const pricingType = evt.pricing_type || 'legacy_unpriced';
-            // Keep the contact flag local to this event-card render. A paid event
-            // needs a receiving church before its Finance contact route is valid.
-            const canContactChurchFinance = pricingType === 'paid' && Boolean(evt.id && evt.church_id);
-            const pricingLabel = getEventPricingLabel(evt);
-            const capacityLabel = evt.capacity == null
-                ? ''
-                : (evt.is_capacity_full
-                    ? 'Sold out · ' + Number(evt.capacity).toLocaleString() + ' places'
-                    : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' places remaining · limit ' + Number(evt.capacity).toLocaleString());
+            const capacityLabel = evt.capacity == null ? '' : (evt.is_capacity_full ? 'Sold out · ' + Number(evt.capacity).toLocaleString() + ' places' : Number(evt.capacity_remaining_count || 0).toLocaleString() + ' places remaining · limit ' + Number(evt.capacity).toLocaleString());
             const safeId = String(evt.id).replace(/[^a-zA-Z0-9_-]/g, '');
-            const eventIdForHandler = String(evt.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            let registrationButton;
-            if (registered && pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" onclick="toggleRsvp('${eventIdForHandler}')" class="optout-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-red-600 text-white hover:bg-red-700">Opt Out</button>`;
-            } else if (registered) {
-                registrationButton = '<span class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">Registration recorded — contact organiser</span>';
-            } else if (evt.is_capacity_full) {
-                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed">Sold Out</button>';
-            } else if (pricingType === 'free') {
-                registrationButton = `<button id="rsvp-btn-${safeId}" type="button" onclick="openFreeEventRegistration('${eventIdForHandler}')" class="register-btn px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-blue-600 text-white hover:bg-blue-700">Register</button>`;
-            } else if (pricingType === 'paid') {
-                registrationButton = EVENT_TICKET_CHECKOUT_UI_ENABLED
-                    ? `<button type="button" onclick="openEventTicketCheckout('${eventIdForHandler}')" class="px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-700 text-white hover:bg-indigo-800">Buy Ticket</button>`
-                    : '<button type="button" disabled title="Paid-ticket checkout is not enabled yet." class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">Paid — checkout not enabled</button>';
-            } else {
-                registrationButton = '<button type="button" disabled class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">Pricing not configured</button>';
-            }
-
-            return `
-                <article class="event-card bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col" data-event-id="${escapeHtml(evt.id)}">
-                    <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(evt.title || 'Church event')}" class="w-full h-48 object-cover" loading="lazy">
-                    <div class="p-5 flex flex-col flex-1 gap-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full">${escapeHtml(evt.category || 'Fellowship')}</span>
-                            ${registered ? '<span class="text-xs font-semibold text-emerald-700">Registered</span>' : ''}
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-900">${escapeHtml(evt.title || 'Untitled event')}</h3>
-                        <p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(dateLabel)}</p>
-                        <p class="text-sm font-semibold ${pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700'}"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
-                        ${capacityLabel ? `<p class="text-xs font-semibold ${evt.is_capacity_full ? 'text-rose-700' : 'text-slate-500'}">${escapeHtml(capacityLabel)}</p>` : ''}
-                        ${evt.location ? `<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ${escapeHtml(evt.location)}</p>` : ''}
-                        ${evt.description ? `<p class="text-sm text-gray-600 whitespace-pre-line">${escapeHtml(evt.description)}</p>` : ''}
-                        <div class="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
-                            <span id="attendee-count-${safeId}" class="text-xs text-gray-500">👥 ${attendeeCount} ${attendeeCount === 1 ? 'Attendee' : 'Attendees'}</span>
-                            <div class="flex flex-wrap items-center justify-end gap-2">
-                                ${pricingType === 'paid' && canContactChurchFinance ? `<a href="${escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment'))}" class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>` : ''}
-                                ${registrationButton}
-                            </div>
-                        </div>
-                    </div>
-                </article>`;
+            const registrationButton = buildEventRegistrationAction(evt);
+            const finance = pricingType === 'paid' && evt.church_id
+                ? '<a href="' + escapeHtml(buildFinanceContactUrl(evt, 'a question about the ticket price or payment')) + '" class="inline-flex items-center px-3 py-2 rounded-xl text-xs font-bold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">Contact Finance</a>'
+                : '';
+            return '<article class="event-card bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col" data-event-id="' + escapeHtml(evt.id) + '">' +
+                '<img src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(evt.title || 'Church event') + '" class="w-full h-48 object-cover" loading="lazy">' +
+                '<div class="p-5 flex flex-col flex-1 gap-3"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full">' + escapeHtml(evt.category || 'Fellowship') + '</span>' +
+                (evt.is_user_registered ? '<span class="text-xs font-semibold text-emerald-700">Registered</span>' : '') + '</div>' +
+                '<h3 class="text-lg font-bold text-gray-900">' + escapeHtml(evt.title || 'Untitled event') + '</h3>' +
+                '<p class="text-sm text-gray-600"><i class="far fa-calendar-alt mr-1"></i> ' + escapeHtml(dateLabel) + (endTime ? ' · Ends ' + escapeHtml(endTime) + ' EAT' : '') + '</p>' +
+                '<p class="text-sm font-semibold ' + (pricingType === 'free' ? 'text-emerald-700' : pricingType === 'paid' ? 'text-blue-800' : 'text-amber-700') + '"><i class="fas fa-ticket-alt mr-1"></i> ' + escapeHtml(getEventPricingLabel(evt)) + '</p>' +
+                (capacityLabel ? '<p class="text-xs font-semibold">' + escapeHtml(capacityLabel) + '</p>' : '') +
+                (evt.location ? '<p class="text-sm text-gray-600"><i class="fas fa-map-marker-alt mr-1"></i> ' + escapeHtml(evt.location) + '</p>' : '') +
+                (evt.description ? '<p class="text-sm text-gray-600 whitespace-pre-line">' + escapeHtml(evt.description) + '</p>' : '') +
+                '<div class="mt-auto pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3"><span id="attendee-count-' + safeId + '" class="text-xs text-gray-500">👥 ' + Number(evt.registration_count || 0) + ' registered</span><div class="flex flex-wrap items-center justify-end gap-2">' + finance + registrationButton + '</div></div></div></article>';
         }).join('');
     }
 
@@ -2756,7 +2827,7 @@ async function handleAdminRegister(event) {
 
         container.innerHTML = pastList.map(evt => {
             const imageUrl = getEventImageUrl(evt);
-            const eventDate = new Date(evt.event_date);
+            const eventDateLabel = formatEventKampalaDateTime(evt.event_date);
             const pricingLabel = getEventPricingLabel(evt);
 
             return `
@@ -2768,7 +2839,7 @@ async function handleAdminRegister(event) {
                             <span class="text-xs text-slate-400">${escapeHtml(evt.category || 'Fellowship')}</span>
                         </div>
                         <h3 class="text-lg font-bold text-white">${escapeHtml(evt.title)}</h3>
-                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${eventDate.toLocaleString()}</p>
+                        <p class="text-slate-400 text-sm"><i class="far fa-calendar-alt mr-1 text-slate-500"></i> Ended: ${escapeHtml(eventDateLabel)}</p>
                         <p class="text-sm font-semibold text-slate-200"><i class="fas fa-ticket-alt mr-1"></i> ${escapeHtml(pricingLabel)}</p>
                         ${evt.description ? `<p class="text-slate-300 text-xs line-clamp-2">${escapeHtml(evt.description)}</p>` : ''}
                         
@@ -3079,16 +3150,13 @@ async function handleAdminRegister(event) {
 function readEventDraftFormPayload() {
     const title = document.getElementById('event-title')?.value?.trim() || '';
     const eventDateInput = document.getElementById('event-date')?.value || '';
-    let eventDate = '';
-    if (eventDateInput) {
-        const parsedDate = new Date(eventDateInput);
-        eventDate = Number.isNaN(parsedDate.getTime()) ? eventDateInput : parsedDate.toISOString();
-    }
+    const eventDate = eventDateInput ? kampalaDateTimeLocalToIso(eventDateInput) : '';
 
     return {
         title,
         category: document.getElementById('event-category')?.value || '',
         event_date: eventDate,
+        event_end_time: document.getElementById('event-end-time')?.value || '',
         location: document.getElementById('event-location')?.value?.trim() || '',
         description: document.getElementById('event-description')?.value?.trim() || '',
         coupon_color: document.getElementById('couponColor')?.value || '#2563eb',
@@ -3222,7 +3290,8 @@ async function editEventDraft(draftId) {
 
     document.getElementById('event-title').value = payload.title || '';
     document.getElementById('event-category').value = payload.category || 'Fellowship';
-    document.getElementById('event-date').value = toDateTimeLocalInput(payload.event_date);
+    document.getElementById('event-date').value = isoToKampalaDateTimeLocal(payload.event_date);
+    document.getElementById('event-end-time').value = payload.event_end_time || '';
     document.getElementById('event-location').value = payload.location || '';
     document.getElementById('event-description').value = payload.description || '';
     document.getElementById('couponColor').value = safeCouponColor(payload.coupon_color);
@@ -3337,6 +3406,7 @@ async function handleCreateEvent(e) {
         const title = payload.title;
         const category = payload.category;
         const eventDateInput = document.getElementById('event-date').value;
+        const eventEndTime = document.getElementById('event-end-time').value;
         const location = payload.location;
         const description = payload.description;
         const pricingType = payload.pricing_type;
@@ -3344,15 +3414,15 @@ async function handleCreateEvent(e) {
         const ticketPrice = validateEventPricing(pricingType, payload.ticket_price, currencyCode);
         const imageFile = document.getElementById('eventImageFile').files[0];
 
-        if (!title || !eventDateInput || !location || !description) {
-            throw new Error('Complete the event title, date/time, location and description before publishing.');
+        if (!title || !eventDateInput || !eventEndTime || !location || !description) {
+            throw new Error('Complete the event title, start date/time, end time, location and description before publishing.');
         }
-
-        const eventDate = new Date(eventDateInput);
-        if (Number.isNaN(eventDate.getTime())) {
-            throw new Error('Enter a valid event date and time.');
-        }
-        payload.event_date = eventDate.toISOString();
+        const eventDateIso = kampalaDateTimeLocalToIso(eventDateInput);
+        if (!eventDateIso) throw new Error('Enter a valid event start date and time in EAT.');
+        const startTime = eventDateInput.split('T')[1] || '';
+        if (eventEndTime <= startTime) throw new Error('The event end time must be later than its start time on the same Kampala calendar date.');
+        payload.event_date = eventDateIso;
+        payload.event_end_time = eventEndTime;
 
         uploadedFilePath = await uploadEventDraftBanner(payload);
 
@@ -3386,7 +3456,7 @@ async function handleCreateEvent(e) {
             const { data, error } = await window.sbClient.rpc('create_event_with_capacity_secure', {
                 p_title: title,
                 p_category: category,
-                p_event_date: eventDate.toISOString(),
+                p_event_date: eventDateIso,
                 p_location: location,
                 p_description: description,
                 p_coupon_color: payload.coupon_color,
@@ -3394,7 +3464,8 @@ async function handleCreateEvent(e) {
                 p_pricing_type: pricingType,
                 p_ticket_price: ticketPrice,
                 p_currency_code: currencyCode,
-                p_capacity: capacity
+                p_capacity: capacity,
+                p_event_end_time: eventEndTime
             });
             if (error) throw error;
             publishedEventId = data;
@@ -3857,7 +3928,7 @@ async function handleCreateEvent(e) {
 
         const eventIds = [...new Set(ticketOrders.map(order => order.event_id).filter(Boolean))];
         const eventsResult = eventIds.length
-            ? await window.sbClient.from('events').select('id,title,event_date,location,coupon_color,church_id').in('id', eventIds)
+            ? await window.sbClient.rpc('get_my_event_ticket_event_details', { p_event_ids: eventIds })
             : { data: [], error: null };
 
         if (eventsResult.error) console.warn('[events] ticket event details unavailable:', eventsResult.error);
@@ -3868,7 +3939,7 @@ async function handleCreateEvent(e) {
 
         // The printable admission ID is not the Pesapal merchant reference.
         // Resolve a member's own issued registration row under event_registrations RLS,
-        // then encode BM-TKT-<registration UUID> in the barcode.
+        // then encode BM-TKT-<registration UUID> in the admission QR.
         const issuedOrderIds = ticketOrders.filter(order =>
             String(order.payment_status || '').toUpperCase() === 'COMPLETED'
             && String(order.ticket_status || '').toUpperCase() === 'ISSUED'
@@ -3970,22 +4041,17 @@ async function handleCreateEvent(e) {
 
             let credential = '';
             if (isIssued && admissionReference) {
-                const photoUrl = registration.photo_url
-                    ? await resolveAttendeePhotoUrl(registration.photo_url)
-                    : '';
                 credential = buildVerifiedAdmissionPassMarkup({
                     cardId: 'paidTicketCard-' + index,
                     event,
                     attendeeName: registration.attendee_name || 'Attendee name not recorded',
-                    attendeeEmail: registration.attendee_email || 'Attendee email not recorded',
-                    attendeePhotoUrl: photoUrl || '',
                     reference: admissionReference,
                     admissionType: 'Paid member ticket',
                     amountDisplay: amount,
                     verified: true
                 });
             } else if (isIssued) {
-                credential = '<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Payment is verified, but this account could not retrieve its linked admission registration. No barcode has been generated. Contact the receiving church before attending.</p>';
+                credential = '<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Payment is verified, but this account could not retrieve its linked admission registration. No admission QR has been generated. Contact the receiving church before attending.</p>';
             } else if (isFulfillmentFailed) {
                 credential = '<p class="mt-3 text-xs text-amber-900">Your payment is recorded, but no valid admission ticket is available yet. Do not pay again while the church Finance team reviews fulfilment.</p>';
             } else if (isPending) {
@@ -4009,7 +4075,7 @@ async function handleCreateEvent(e) {
         }));
 
         container.innerHTML = cards.join('');
-        renderEventAdmissionBarcodes(container);
+        renderEventAdmissionQRCodes(container);
     }
     async function searchCoupon() {
     const queryVal =
@@ -4086,84 +4152,63 @@ function isEventAdmissionReference(value) {
     return /^(?:BM-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|BM-GUEST-TKT-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|[A-Z0-9][A-Z0-9-]{3,31})$/i.test(reference);
 }
 
-function renderEventAdmissionBarcodes(root = document) {
+function renderEventAdmissionQRCodes(root = document) {
     if (!root || typeof root.querySelectorAll !== 'function') return;
-    root.querySelectorAll('svg[data-event-ticket-barcode]').forEach(svg => {
-        const reference = String(svg.dataset.eventTicketBarcode || '').trim();
-        if (!isEventAdmissionReference(reference)) {
-            svg.remove();
-            return;
-        }
-        if (svg.dataset.barcodeRendered === 'true') return;
-        if (typeof window.JsBarcode !== 'function') {
-            const fallback = document.createElement('p');
-            fallback.className = 'bm-ticket-barcode-caption';
-            fallback.textContent = 'Barcode generator unavailable. Use the printed reference above for manual verification.';
-            svg.replaceWith(fallback);
+    root.querySelectorAll('[data-event-ticket-qr]').forEach(node => {
+        const reference = String(node.dataset.eventTicketQr || '').trim().toUpperCase();
+        if (!isEventAdmissionReference(reference)) { node.remove(); return; }
+        if (node.dataset.qrRendered === 'true') return;
+        if (typeof window.QRCode !== 'function') {
+            node.textContent = 'QR unavailable. Use the admission reference for manual verification.';
             return;
         }
         try {
-            window.JsBarcode(svg, reference, {
-                format: 'CODE128',
-                lineColor: '#111827',
-                background: '#ffffff',
-                width: 2,
-                height: 62,
-                displayValue: false,
-                margin: 8
-            });
-            svg.dataset.barcodeRendered = 'true';
-            svg.setAttribute('role', 'img');
-            svg.setAttribute('aria-label', 'Code 128 admission barcode for ' + reference);
+            node.replaceChildren();
+            new window.QRCode(node, { text: reference, width: 140, height: 140, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+            node.dataset.qrRendered = 'true';
+            node.setAttribute('role', 'img');
+            node.setAttribute('aria-label', 'Admission QR code for ' + reference);
         } catch (error) {
-            console.warn('[events] admission barcode rendering failed:', error);
-            const fallback = document.createElement('p');
-            fallback.className = 'bm-ticket-barcode-caption';
-            fallback.textContent = 'Barcode could not be rendered. Use the printed reference above for manual verification.';
-            svg.replaceWith(fallback);
+            console.warn('[events] QR rendering failed:', error);
+            node.textContent = 'QR unavailable. Use the admission reference for manual verification.';
         }
     });
 }
 
 function buildVerifiedAdmissionPassMarkup(options = {}) {
-    const {
-        cardId, event, attendeeName, attendeeEmail, attendeePhotoUrl = '',
-        reference, admissionType, amountDisplay, verified = false
-    } = options;
+    const { cardId, event, attendeeName, reference, admissionType, amountDisplay, verified = false } = options;
     const code = String(reference || '').trim().toUpperCase();
     const safeCardId = String(cardId || '').trim();
-    if (verified !== true || !/^[A-Za-z0-9_-]{4,120}$/.test(safeCardId) || !isEventAdmissionReference(code)) {
-        return '';
-    }
+    if (verified !== true || !/^[A-Za-z0-9_-]{4,120}$/.test(safeCardId) || !isEventAdmissionReference(code)) return '';
     const evt = event || {};
-    const eventTitle = evt.title || 'Church Event';
-    const eventDate = evt.event_date ? new Date(evt.event_date).toLocaleString() : 'Date to be announced';
-    const venue = evt.location || 'Venue to be confirmed';
+    const eventTitle = String(evt.title || '').trim() || 'Church event title unavailable';
+    const eventDate = evt.event_date ? formatEventKampalaDate(evt.event_date) : 'Event date unavailable';
+    const startTime = evt.event_date ? formatEventKampalaTime(evt.event_date) : '';
+    const endTime = formatEventEndTimeKampala(evt.event_end_time);
+    const schedule = startTime ? startTime + (endTime ? ' – ' + endTime : '') + ' EAT' : 'Event time unavailable';
+    const venue = String(evt.location || '').trim() || 'Event venue unavailable';
+    const expiry = formatEventCouponExpiry(evt.event_date);
     const churchName = String(evt.church_name || evt.churches?.name || 'Church organiser').trim();
-    const churchLogoUrl = safeCouponLogoUrl(evt.church_logo_url || evt.churches?.logo_url);
-    const churchMark = churchLogoUrl
-        ? '<img src="' + escapeHtml(churchLogoUrl) + '" alt="' + escapeHtml(churchName) + ' logo" width="48" height="48" loading="eager" referrerpolicy="no-referrer">'
-        : '<span class="bm-ticket-brand-fallback" aria-label="' + escapeHtml(churchName) + '"><i class="fas fa-church" aria-hidden="true"></i></span>';
-    const safePhotoUrl = safeCouponLogoUrl(attendeePhotoUrl);
-    const photo = safePhotoUrl
-        ? '<img src="' + escapeHtml(safePhotoUrl) + '" alt="' + escapeHtml(attendeeName || 'Attendee') + '">'
-        : '<span aria-hidden="true"><i class="fas fa-user"></i></span>';
+    const logoUrl = safeCouponLogoUrl(evt.church_logo_url || evt.churches?.logo_url);
+    const churchMark = logoUrl
+        ? '<img src="' + escapeHtml(logoUrl) + '" alt="" width="32" height="32" loading="eager" referrerpolicy="no-referrer">'
+        : '<span class="bm-ticket-brand-fallback" aria-hidden="true"><i class="fas fa-church"></i></span>';
     const label = String(admissionType || 'Verified admission').trim();
-    return '<article id="' + escapeHtml(safeCardId) + '" class="bm-ticket-coupon is-official-pass" style="--bm-ticket-accent: ' + safeCouponColor(evt.coupon_color) + ';" aria-label="Verified ' + escapeHtml(label) + ' for ' + escapeHtml(eventTitle) + '">' +
+    return '<article id="' + escapeHtml(safeCardId) + '" class="bm-ticket-coupon bm-ticket-coupon--compact is-official-pass" style="--bm-ticket-accent:' + safeCouponColor(evt.coupon_color) + ';" aria-label="Verified ' + escapeHtml(label) + ' for ' + escapeHtml(eventTitle) + '">' +
         '<header class="bm-ticket-header"><div class="bm-ticket-brand">' + churchMark +
-            '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong><span>OFFICIAL CHURCH EVENT</span></div></div>' +
-            '<div class="bm-ticket-header-status"><span class="bm-ticket-status is-valid">VERIFIED ENTRY PASS</span><span class="bm-ticket-event-type">' + escapeHtml(label.toUpperCase()) + '</span></div></header>' +
+        '<div class="bm-ticket-brand-copy"><strong>' + escapeHtml(churchName) + '</strong><span>OFFICIAL CHURCH EVENT</span></div></div><span class="bm-ticket-status">VERIFIED PASS</span></header>' +
         '<div class="bm-ticket-title-band"><span class="bm-ticket-eyebrow">EVENT ADMISSION</span><h3>' + escapeHtml(eventTitle) + '</h3></div>' +
-        '<div class="bm-ticket-main"><section class="bm-ticket-attendee" aria-label="Attendee details"><div class="bm-ticket-attendee-photo">' + photo + '</div>' +
-            '<div class="bm-ticket-attendee-copy"><span class="bm-ticket-field-label">ADMITTED ATTENDEE</span><strong>' + escapeHtml(attendeeName || 'Attendee name not recorded') + '</strong><span>' + escapeHtml(attendeeEmail || 'Attendee email not recorded') + '</span></div></section>' +
-            '<div class="bm-ticket-detail-grid"><div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-calendar-alt" aria-hidden="true"></i> DATE &amp; TIME</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
-            '<div class="bm-ticket-detail"><span class="bm-ticket-field-label"><i class="fas fa-location-dot" aria-hidden="true"></i> VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
-            '<div class="bm-ticket-detail bm-ticket-detail-wide"><span class="bm-ticket-field-label"><i class="fas fa-ticket-alt" aria-hidden="true"></i> ADMISSION TYPE</span><strong>' + escapeHtml(label) + ' · ' + escapeHtml(amountDisplay || 'Verified admission') + '</strong></div></div>' +
-            '<aside class="bm-ticket-code-panel" aria-label="Verified admission barcode"><div class="bm-ticket-code-heading"><span class="bm-ticket-field-label">UNIQUE ADMISSION REFERENCE</span><span class="bm-ticket-code-flag">ISSUED</span></div>' +
-            '<strong class="bm-ticket-code">' + escapeHtml(code) + '</strong><div class="bm-ticket-barcode-wrap"><svg class="bm-ticket-barcode" data-event-ticket-barcode="' + escapeHtml(code) + '"></svg><span class="bm-ticket-barcode-caption">Scan this Code 128 barcode at event check-in</span></div>' +
-            '<p>This pass is checked against the selected event. A previously used pass cannot be admitted again.</p></aside></div>' +
-        '<footer class="bm-ticket-footer"><div><strong>Please present this pass at the event entrance.</strong><span>Payment and admission status are verified by BelieversMeet when scanned.</span></div><span class="bm-ticket-footer-brand">' + escapeHtml(churchName) + '</span></footer>' +
-        '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(\'' + escapeHtml(safeCardId) + '\')"><i class="fas fa-print" aria-hidden="true"></i> Print / Save Verified Pass</button></div></article>';
+        '<div class="bm-ticket-main"><section class="min-w-0">' +
+        '<div class="bm-ticket-attendee"><span class="bm-ticket-field-label">ADMITTED ATTENDEE</span><strong>' + escapeHtml(attendeeName || 'Attendee name not recorded') + '</strong></div>' +
+        '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">EVENT DATE</span><strong>' + escapeHtml(eventDate) + '</strong></div>' +
+        '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">START – END TIME</span><strong>' + escapeHtml(schedule) + '</strong></div>' +
+        '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">VENUE</span><strong>' + escapeHtml(venue) + '</strong></div>' +
+        '<div class="bm-ticket-detail"><span class="bm-ticket-field-label">ADMISSION</span><strong>' + escapeHtml(label) + (amountDisplay ? ' · ' + escapeHtml(amountDisplay) : '') + '</strong></div>' +
+        '<span class="bm-ticket-expiry">EXPIRES: ' + escapeHtml(expiry) + '</span></section>' +
+        '<aside class="bm-ticket-qr-panel" aria-label="QR admission code"><div class="bm-ticket-qr" data-event-ticket-qr="' + escapeHtml(code) + '"></div>' +
+        '<strong class="bm-ticket-code">' + escapeHtml(code) + '</strong><span class="bm-ticket-qr-caption">Scan this QR at event check-in</span></aside></div>' +
+        '<footer class="bm-ticket-footer"><span>One-time entry · verified by BelieversMeet</span><span>' + escapeHtml(churchName) + '</span></footer>' +
+        '<div class="bm-ticket-print-actions no-print"><button type="button" onclick="printEventCoupon(\'' + escapeHtml(safeCardId) + '\')"><i class="fas fa-print" aria-hidden="true"></i> Print Coupon</button></div></article>';
 }
 
 function printEventCoupon(index) {
@@ -4218,57 +4263,67 @@ async function enrichCouponChurchBranding(registrations) {
         String(record?.events?.id || record?.event_id || '').trim()
     ).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
 
-    const eventChurchIds = new Map();
-    const missingEventIds = eventIds.filter(eventId =>
-        !records.some(record =>
-            String(record?.events?.id || record?.event_id || '').trim() === eventId
-            && record?.events?.church_id
-        )
-    );
+    const eventsById = new Map();
+    if (eventIds.length) {
+        try {
+            const { data, error } = await window.sbClient
+                .from('events')
+                .select('id, title, event_date, location, coupon_color, church_id, pricing_type')
+                .in('id', eventIds);
+            if (error) throw error;
+            (data || []).forEach(eventRow => eventsById.set(eventRow.id, eventRow));
+        } catch (error) {
+            console.warn('[events] complete coupon event details lookup was unavailable:', error?.message || error);
+        }
 
-    if (missingEventIds.length) {
-        const { data: eventRows, error: eventError } = await window.sbClient
-            .from('events')
-            .select('id, church_id')
-            .in('id', missingEventIds);
-        if (eventError) {
-            console.warn('[events] event church identity lookup was unavailable:', eventError);
-        } else {
-            (eventRows || []).forEach(eventRow => {
-                if (eventRow?.id && eventRow?.church_id) eventChurchIds.set(eventRow.id, eventRow.church_id);
+        try {
+            const { data, error } = await window.sbClient
+                .from('events')
+                .select('id, event_end_time')
+                .in('id', eventIds);
+            if (error) throw error;
+            (data || []).forEach(row => {
+                const current = eventsById.get(row.id) || { id: row.id };
+                current.event_end_time = row.event_end_time || null;
+                eventsById.set(row.id, current);
             });
+        } catch (error) {
+            console.info('[events] optional coupon end-time lookup is unavailable until the schedule migration is installed:', error?.message || error);
         }
     }
 
     const churchIds = [...new Set(records.map(record => {
         const event = record?.events || {};
-        return String(event.church_id || eventChurchIds.get(event.id || record.event_id) || '').trim();
+        const eventId = String(event.id || record.event_id || '').trim();
+        return String(event.church_id || eventsById.get(eventId)?.church_id || '').trim();
     }).filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)))];
 
     const churchesById = new Map();
     if (churchIds.length) {
-        const { data: churches, error: churchError } = await window.sbClient
-            .from('church_directory')
-            .select('id, name, logo_url')
-            .in('id', churchIds);
-        if (churchError) {
-            console.warn('[events] church logo lookup was unavailable:', churchError);
-        } else {
-            (churches || []).forEach(church => churchesById.set(church.id, church));
+        try {
+            const { data, error } = await window.sbClient
+                .from('church_directory')
+                .select('id, name, logo_url')
+                .in('id', churchIds);
+            if (error) throw error;
+            (data || []).forEach(church => churchesById.set(church.id, church));
+        } catch (error) {
+            console.warn('[events] coupon church branding lookup was unavailable:', error?.message || error);
         }
     }
 
     return records.map(record => {
-        const event = record?.events || {};
-        const churchId = event.church_id || eventChurchIds.get(event.id || record.event_id) || '';
+        const embeddedEvent = record?.events || {};
+        const eventId = String(embeddedEvent.id || record.event_id || '').trim();
+        const canonicalEvent = eventsById.get(eventId) || {};
+        const event = { ...canonicalEvent, ...embeddedEvent };
+        ['title', 'event_date', 'event_end_time', 'location', 'coupon_color', 'church_id', 'pricing_type'].forEach(field => {
+            if (event[field] == null || event[field] === '') event[field] = canonicalEvent[field] ?? null;
+        });
+        const churchId = event.church_id || '';
         const church = churchesById.get(churchId) || {};
         const churchName = String(event.church_name || event.churches?.name || church.name || '').trim();
-        const churchLogoUrl = safeCouponLogoUrl(
-            event.church_logo_url ||
-            event.churches?.logo_url ||
-            church.logo_url
-        );
-
+        const churchLogoUrl = safeCouponLogoUrl(event.church_logo_url || event.churches?.logo_url || church.logo_url);
         return {
             ...record,
             events: {
@@ -4286,10 +4341,7 @@ async function renderCouponCards(regList) {
     if (!container) return;
 
     const brandedRecords = await enrichCouponChurchBranding(regList);
-    const records = await Promise.all(brandedRecords.map(async reg => ({
-        ...reg,
-        resolvedPhotoUrl: await resolveAttendeePhotoUrl(reg.photo_url)
-    })));
+    const records = brandedRecords;
 
     container.innerHTML = records.map((reg, index) => {
         const evt = reg.events || {};
@@ -4328,7 +4380,7 @@ async function renderCouponCards(regList) {
             '</p></aside></div></article>';
     }).join('');
 
-    renderEventAdmissionBarcodes(container);
+    renderEventAdmissionQRCodes(container);
 }
 
     function escapeHtml(value) {
