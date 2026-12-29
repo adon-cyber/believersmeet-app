@@ -6,9 +6,11 @@
 -- No organization/branch authorization helpers are enabled in this migration;
 -- new tables are RLS-protected and have no direct anon/authenticated grants.
 --
--- IMPORTANT: apply only after the canonical Staging migration-source manifest
--- and the migration replay preflight are accepted. This file has NOT been applied
--- to Staging or Production.
+-- IMPORTANT: this migration is NOT safe to apply by itself. M2.4 must first
+-- add organization/branch creation for new churches and update approve_church_application
+-- (or provide an equivalent trusted trigger) to populate organization_id on new
+-- subscriptions. Apply only after the canonical Staging migration-source manifest
+-- and migration replay preflight are accepted. Not applied to Staging or Production.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
