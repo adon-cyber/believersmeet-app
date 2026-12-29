@@ -702,10 +702,9 @@ BEGIN
       FROM public.pastoral_care_routes AS route
       JOIN public.profiles AS pastor
         ON pastor.id = route.pastor_profile_id
-       AND pastor.church_id = v_church_id
-       AND pastor.role = 'pastor'
        AND pastor.status = 'active'
        AND COALESCE(pastor.is_blocked, false) IS FALSE
+       AND private.m2_pastoral_care_user_has_branch_role(pastor.id,v_church_id,'pastor')
      WHERE route.church_id = v_church_id
        AND route.is_active IS TRUE
     ON CONFLICT (church_id, request_id, recipient_profile_id) DO NOTHING;

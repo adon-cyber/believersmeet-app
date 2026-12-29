@@ -65,4 +65,7 @@ test('Branch-aware route roster, intake policy and request submission overloads 
  assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.get_pastoral_care_route_roster\(uuid\) TO authenticated/);
  assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.get_pastoral_care_intake_policy\(uuid\) TO authenticated/);
  assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.submit_pastoral_care_request\(uuid,text,text\) TO authenticated/);
+ const submit=body('public','submit_pastoral_care_request');
+ assert.match(submit,/m2_pastoral_care_user_has_branch_role\(pastor\.id,v_church_id,'pastor'\)/);
+ assert.doesNotMatch(submit,/pastor\.church_id|pastor\.role\s*=/);
 });
