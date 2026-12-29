@@ -2,7 +2,7 @@ name: M2 branch-selected Event creation and drafts
 on:
   push:
     branches:
-      - 'work/m2-organization-branch-foundation-20261229'
+      - 'work/m2-dec28-feature-integration-20261229'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 24
       - name: Verify branch-selected event and draft contracts
-        run: node --test tests/m2-branch-selected-event-drafts.static.test.cjs tests/m2-branch-banner-storage.static.test.cjs
+        run: node --test tests/m2-branch-selected-event-drafts.static.test.cjs tests/m2-branch-banner-storage.static.test.cjs tests/m2-dec28-events-integration.static.test.cjs
   postgres17-runtime:
     name: Branch-selected event and draft lifecycle
     runs-on: ubuntu-latest
