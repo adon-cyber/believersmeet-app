@@ -132,6 +132,21 @@ BEGIN
                 'description', COALESCE(p_row -> 'description', 'null'::jsonb),
                 'title', COALESCE(p_row -> 'title', 'null'::jsonb)
             );
+        WHEN 'business_directory' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'business_name', COALESCE(p_row -> 'business_name', 'null'::jsonb),
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb)
+            );
+        WHEN 'important_documents' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
+        WHEN 'churches' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'name', COALESCE(p_row -> 'name', 'null'::jsonb)
+            );
         ELSE
             RAISE EXCEPTION 'This content area is not configured for moderation.'
                 USING ERRCODE = '22023';
@@ -189,7 +204,8 @@ BEGIN
     IF p_user_id IS NULL OR p_allowed IS NULL OR p_target_table IS NULL OR p_target_table NOT IN (
         'messages','posts','comments','fellowship_stories','profiles','events',
         'community_needs','announcements','church_leaders','business_proposals','groups',
-        'prayer_requests','prayer_responses','sermons','programmes','gallery_images','volunteer_roster'
+        'prayer_requests','prayer_responses','sermons','programmes','gallery_images','volunteer_roster',
+        'business_directory','important_documents','churches'
     ) OR p_payload IS NULL THEN
         RAISE EXCEPTION 'Invalid moderation decision.' USING ERRCODE = '22023';
     END IF;
@@ -417,6 +433,21 @@ CREATE TRIGGER community_moderation_gallery_captions
 DROP TRIGGER IF EXISTS community_moderation_volunteer_roster ON public.volunteer_roster;
 CREATE TRIGGER community_moderation_volunteer_roster
     BEFORE INSERT OR UPDATE OF title, description ON public.volunteer_roster
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_business_directory ON public.business_directory;
+CREATE TRIGGER community_moderation_business_directory
+    BEFORE INSERT OR UPDATE OF business_name, description ON public.business_directory
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_important_documents ON public.important_documents;
+CREATE TRIGGER community_moderation_important_documents
+    BEFORE INSERT OR UPDATE OF title, description ON public.important_documents
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_churches ON public.churches;
+CREATE TRIGGER community_moderation_churches
+    BEFORE INSERT OR UPDATE OF name, description ON public.churches
     FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
 
 COMMIT;
