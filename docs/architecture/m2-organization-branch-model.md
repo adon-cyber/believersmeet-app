@@ -103,15 +103,15 @@ The historical `20261209104148_optimize_rls_initplans_and_remove_duplicate_journ
 
 No M2.3 DDL has been applied to Staging or Production.
 
-## M2.4-A / M2.4-B candidate status — December 29, 2026
+## M2.4 candidate status — December 29, 2026
 
 - M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
 - M2.4-B backfills and synchronizes global profile account-eligibility snapshots across organization/branch memberships. It retires only the old legacy primary-branch mirror and preserves explicit invitations and revoked/removed branch membership states.
+- M2.4-C mirrors only legacy `church_admin`, `pastor` and `deacon` profile roles to the user's current primary branch. It never copies finance roles and does not alter explicit invitation/administrator branch-role grants. A suspended legacy role may resume after account reactivation; a revoked grant is not silently restored.
 - M2.4-D1 makes subscription entitlement and invoice generation organization-aware, deduplicates active billable member users across branches, and preserves the original bill-to branch/currency for all invoices and payments.
 - M2.4-D2 adds billing-contact/Owner authorization, organization-scoped billing overview/interval/checkout endpoints, compatibility wrappers for the existing RPC names, audited billing-contact transfer, and shared legacy subscription-status display synchronization.
-- M2.4-C mirrors only legacy `church_admin`, `pastor` and `deacon` profile roles to the user's current primary branch. It never copies finance roles and does not alter explicit invitation/administrator branch-role grants. A suspended legacy role may resume after account reactivation; a revoked grant is not silently restored.
-- Read-only acceptance scripts are present for M2.4-A and M2.4-B. Neither script has been executed against PostgreSQL.
-- M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates. M2.4-D1/D2 acceptance scripts are committed but have not been run against PostgreSQL.
+- Read-only acceptance scripts are committed for M2.3 and M2.4-A through M2.4-D2. None has been executed against PostgreSQL.
+- M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
 - The selected branch still uses the Preview integration base. Complete the exact 146-entry Staging migration-source manifest before migration replay or Staging application.
 
 
