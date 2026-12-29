@@ -190,6 +190,17 @@ SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
 INSERT INTO storage.objects(bucket_id,name)
 VALUES('events','00000000-0000-0000-0000-000000000002_10000000-0000-0000-0000-000000000001_1735500000004_rls-banner.jpg');
+
+DO $manager_wrong_branch$
+BEGIN
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name)
+  VALUES('events','00000000-0000-0000-0000-000000000001_10000000-0000-0000-0000-000000000001_1735500000006_wrong-branch.jpg');
+  RAISE EXCEPTION 'Storage RLS allowed a Beta Event Manager to upload an Alpha banner.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END;
+$manager_wrong_branch$;
 RESET ROLE;
 COMMIT;
 
@@ -209,6 +220,14 @@ $banner_rls_denial$;
 RESET ROLE;
 ROLLBACK;
 
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',true);
+INSERT INTO storage.objects(bucket_id,name)
+VALUES('events','platform_10000000-0000-0000-0000-000000000004_1735500000007_platform-banner.jpg');
+RESET ROLE;
+ROLLBACK;
+
 
 DO $banner_storage_tests$
 DECLARE
@@ -222,26 +241,6 @@ BEGIN
    AND file_size_limit=5242880 AND allowed_mime_types @> ARRAY['image/jpeg','image/png','image/webp']) THEN
   RAISE EXCEPTION 'Public event banner bucket did not receive the expected image-only configuration.';
  END IF;
- PERFORM set_config('request.jwt.claim.sub',v_manager::text,false);
- BEGIN
-  INSERT INTO storage.objects(bucket_id,name)
-  VALUES('events',v_beta::text||'_'||v_manager::text||'_1735500000000_beta-banner.jpg');
- EXCEPTION WHEN OTHERS THEN
-  RAISE EXCEPTION 'Beta Event Manager could not upload a banner into their assigned branch: %',SQLERRM;
- END;
- BEGIN
-  INSERT INTO storage.objects(bucket_id,name)
-  VALUES('events',v_alpha::text||'_'||v_manager::text||'_1735500000001_wrong-branch.jpg');
-  RAISE EXCEPTION 'Beta Event Manager uploaded an event banner into Alpha.';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
- PERFORM set_config('request.jwt.claim.sub',v_pointer::text,false);
- BEGIN
-  INSERT INTO storage.objects(bucket_id,name)
-  VALUES('events',v_beta::text||'_'||v_pointer::text||'_1735500000002_pointer-only.jpg');
-  RAISE EXCEPTION 'Primary profile pointer without branch role allowed Beta banner upload.';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
  PERFORM set_config('request.jwt.claim.sub',v_super::text,false);
  INSERT INTO storage.objects(bucket_id,name)
  VALUES('events','platform_'||v_super::text||'_1735500000003_platform-banner.jpg');
