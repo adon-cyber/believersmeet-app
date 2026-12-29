@@ -1538,7 +1538,21 @@
         await loadEventPricingOptions(activeEventBranchId);
     }
 
-    async function loadEventTicketCheckoutCapability()    let selectedTicketEvent = null;
+    async function loadEventTicketCheckoutCapability() {
+        EVENT_TICKET_CHECKOUT_UI_ENABLED = false;
+        try {
+            const response = await fetch('/api/pesapal-event-ticket-capabilities', {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store'
+            });
+            const result = await response.json().catch(() => ({}));
+            EVENT_TICKET_CHECKOUT_UI_ENABLED = response.ok && result?.enabled === true;
+        } catch (error) {
+            console.warn('[events] paid ticket checkout capability is unavailable:', error);
+        }
+    }
+    let selectedTicketEvent = null;
     let selectedFreeRegistrationEvent = null;
 
     function getKampalaDateTimeParts(value) {
