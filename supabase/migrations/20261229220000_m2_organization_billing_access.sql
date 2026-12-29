@@ -1023,6 +1023,125 @@ BEGIN
 END;
 $function$;
 
+-- Permit only an active Organization Owner to transfer billing-contact
+-- responsibility to another active member of the same organization.
+-- The original bill-to branch, subscription ID, currency and payment history
+-- are not changed by a billing-contact update.
+CREATE OR REPLACE FUNCTION public.set_my_organization_billing_contact(
+    p_organization_id uuid,
+    p_billing_contact_user_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_user_id uuid := auth.uid();
+    v_previous_contact_user_id uuid;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication is required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_organization_id IS NULL OR p_billing_contact_user_id IS NULL THEN
+        RAISE EXCEPTION 'Choose an active organization member as the billing contact.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS p
+        JOIN public.organization_memberships AS om
+          ON om.user_id = p.id
+         AND om.organization_id = p_organization_id
+        JOIN public.organization_role_assignments AS ora
+          ON ora.organization_id = om.organization_id
+         AND ora.user_id = om.user_id
+        WHERE p.id = v_user_id
+          AND p.status = 'active'
+          AND COALESCE(p.is_blocked, false) IS FALSE
+          AND om.membership_status = 'active'
+          AND om.profile_status_snapshot = 'active'
+          AND om.profile_is_blocked_snapshot IS FALSE
+          AND ora.role_code = 'owner'
+          AND ora.assignment_status = 'active'
+          AND ora.revoked_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Only an active Organization Owner can change the billing contact.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.profiles AS p
+        JOIN public.organization_memberships AS om
+          ON om.user_id = p.id
+         AND om.organization_id = p_organization_id
+        WHERE p.id = p_billing_contact_user_id
+          AND p.status = 'active'
+          AND COALESCE(p.is_blocked, false) IS FALSE
+          AND om.membership_status = 'active'
+          AND om.profile_status_snapshot = 'active'
+          AND om.profile_is_blocked_snapshot IS FALSE
+    ) THEN
+        RAISE EXCEPTION 'The new billing contact must be an active, unblocked member of this organization.'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT ba.billing_contact_user_id
+      INTO v_previous_contact_user_id
+      FROM public.organization_billing_accounts AS ba
+     WHERE ba.organization_id = p_organization_id
+     FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The organization billing account is not available.';
+    END IF;
+
+    IF v_previous_contact_user_id IS NOT DISTINCT FROM p_billing_contact_user_id THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'success', true,
+            'changed', false,
+            'billing_contact_user_id', p_billing_contact_user_id,
+            'message', 'This member is already the organization billing contact.'
+        );
+    END IF;
+
+    UPDATE public.organization_billing_accounts
+       SET billing_contact_user_id = p_billing_contact_user_id,
+           updated_at = pg_catalog.statement_timestamp()
+     WHERE organization_id = p_organization_id;
+
+    INSERT INTO private.organization_audit_log (
+        organization_id,
+        branch_church_id,
+        actor_user_id,
+        target_user_id,
+        action,
+        details
+    ) VALUES (
+        p_organization_id,
+        NULL,
+        v_user_id,
+        p_billing_contact_user_id,
+        'organization_billing_contact_changed',
+        pg_catalog.jsonb_build_object(
+            'previous_billing_contact_user_id', v_previous_contact_user_id,
+            'new_billing_contact_user_id', p_billing_contact_user_id
+        )
+    );
+
+    RETURN pg_catalog.jsonb_build_object(
+        'success', true,
+        'changed', true,
+        'billing_contact_user_id', p_billing_contact_user_id,
+        'message', 'Organization billing contact updated.'
+    );
+END;
+$function$;
+
 -- Private helper functions are not public RPC endpoints.
 REVOKE ALL ON FUNCTION private.m2_can_manage_organization_billing(uuid, uuid)
     FROM PUBLIC, anon, authenticated;
@@ -1047,6 +1166,10 @@ REVOKE ALL ON FUNCTION public.begin_organization_subscription_checkout(uuid, uui
     FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.begin_organization_subscription_checkout(uuid, uuid, text, uuid)
     TO authenticated;
+REVOKE ALL ON FUNCTION public.set_my_organization_billing_contact(uuid, uuid)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_my_organization_billing_contact(uuid, uuid)
+    TO authenticated;
 
 COMMENT ON FUNCTION private.m2_can_manage_organization_billing(uuid, uuid) IS
     'M2.4-D2 permits organization subscription billing only to the configured billing contact or an active Organization Owner with an active eligible organization membership.';
@@ -1058,6 +1181,8 @@ COMMENT ON FUNCTION public.get_my_organization_subscription_overview(uuid) IS
     'M2.4-D2 organization-scoped billing overview. Returns original bill-to invoices and payments only to the configured billing contact or active Organization Owner.';
 COMMENT ON FUNCTION public.set_my_organization_subscription_billing_interval(uuid, text) IS
     'M2.4-D2 changes the next billing frequency only for the configured organization billing contact or active Organization Owner.';
+COMMENT ON FUNCTION public.set_my_organization_billing_contact(uuid, uuid) IS
+    'M2.4-D2 permits an active Organization Owner to assign the billing contact to another active eligible organization member and writes a private audit entry.';
 COMMENT ON FUNCTION public.begin_organization_subscription_checkout(uuid, uuid, text, uuid) IS
     'M2.4-D2 starts an idempotent Pesapal checkout for the original bill-to invoice, authorized only for the configured billing contact or active Organization Owner.';
 
