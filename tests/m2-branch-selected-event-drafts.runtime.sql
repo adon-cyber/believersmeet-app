@@ -4,9 +4,18 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
+CREATE SCHEMA storage;
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE
-AS $$ SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+AS $ SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid $;
+CREATE TABLE storage.buckets(
+ id text PRIMARY KEY,name text NOT NULL,public boolean NOT NULL DEFAULT false,
+ file_size_limit bigint,allowed_mime_types text[]
+);
+CREATE TABLE storage.objects(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text NOT NULL,name text NOT NULL
+);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
 
 CREATE TABLE public.churches(id uuid PRIMARY KEY,name text NOT NULL,status text NOT NULL);
@@ -170,6 +179,74 @@ INSERT INTO public.accounting_settings(church_id,functional_currency) VALUES
  ('00000000-0000-0000-0000-000000000001','USD');
 
 \ir ../supabase/migrations/20261229280000_m2_branch_selected_event_creation_and_drafts.sql
+\ir ../supabase/migrations/20261229290000_m2_branch_scoped_event_banner_storage.sql
+
+GRANT USAGE ON SCHEMA storage TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+GRANT INSERT,DELETE,SELECT ON storage.objects TO authenticated;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
+INSERT INTO storage.objects(bucket_id,name)
+VALUES('events','00000000-0000-0000-0000-000000000002_10000000-0000-0000-0000-000000000001_1735500000004_rls-banner.jpg');
+RESET ROLE;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',true);
+DO $banner_rls_denial$
+BEGIN
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name)
+  VALUES('events','00000000-0000-0000-0000-000000000002_10000000-0000-0000-0000-000000000002_1735500000005_unauthorized.jpg');
+  RAISE EXCEPTION 'Storage RLS allowed a primary-pointer-only user to upload a branch banner.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END;
+$banner_rls_denial$;
+RESET ROLE;
+ROLLBACK;
+
+
+DO $banner_storage_tests$
+DECLARE
+ v_beta uuid:='00000000-0000-0000-0000-000000000002';
+ v_alpha uuid:='00000000-0000-0000-0000-000000000001';
+ v_manager uuid:='10000000-0000-0000-0000-000000000001';
+ v_pointer uuid:='10000000-0000-0000-0000-000000000002';
+ v_super uuid:='10000000-0000-0000-0000-000000000004';
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM storage.buckets WHERE id='events' AND public IS TRUE
+   AND file_size_limit=5242880 AND allowed_mime_types @> ARRAY['image/jpeg','image/png','image/webp']) THEN
+  RAISE EXCEPTION 'Public event banner bucket did not receive the expected image-only configuration.';
+ END IF;
+ PERFORM set_config('request.jwt.claim.sub',v_manager::text,false);
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name)
+  VALUES('events',v_beta::text||'_'||v_manager::text||'_1735500000000_beta-banner.jpg');
+ EXCEPTION WHEN OTHERS THEN
+  RAISE EXCEPTION 'Beta Event Manager could not upload a banner into their assigned branch: %',SQLERRM;
+ END;
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name)
+  VALUES('events',v_alpha::text||'_'||v_manager::text||'_1735500000001_wrong-branch.jpg');
+  RAISE EXCEPTION 'Beta Event Manager uploaded an event banner into Alpha.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',v_pointer::text,false);
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name)
+  VALUES('events',v_beta::text||'_'||v_pointer::text||'_1735500000002_pointer-only.jpg');
+  RAISE EXCEPTION 'Primary profile pointer without branch role allowed Beta banner upload.';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',v_super::text,false);
+ INSERT INTO storage.objects(bucket_id,name)
+ VALUES('events','platform_'||v_super::text||'_1735500000003_platform-banner.jpg');
+END;
+$banner_storage_tests$;
 
 DO $f2b_tests$
 DECLARE

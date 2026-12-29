@@ -3214,8 +3214,13 @@ async function uploadEventDraftBanner(payload) {
     const imageFile = imageInput?.files?.[0];
     if (!imageFile) return null;
 
-    const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const uploadedPath = 'events/' + Date.now() + '_' + safeFileName;
+    const branchId = currentEventDraftId ? currentEventDraftBranchId : activeEventBranchId;
+    if (!hasEventManagementBranch(branchId)) {
+        throw new Error('Choose a branch where you have permission to upload an event banner.');
+    }
+    const safeFileName = (imageFile.name || 'event-banner.jpg').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'event-banner.jpg';
+    const branchPath = branchId || 'platform';
+    const uploadedPath = 'events/' + branchPath + '_' + loggedInUser.id + '_' + Date.now() + '_' + safeFileName;
     const { error } = await window.sbClient.storage.from('events').upload(uploadedPath, imageFile);
     if (error) throw error;
 
