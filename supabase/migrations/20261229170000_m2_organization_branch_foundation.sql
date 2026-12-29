@@ -328,7 +328,9 @@ SELECT
         WHEN 'deacon' THEN 'deacon'
     END,
     CASE
-        WHEN p.status = 'active' AND COALESCE(p.is_blocked, false) IS FALSE
+        WHEN c.status = 'approved'
+         AND p.status = 'active'
+         AND COALESCE(p.is_blocked, false) IS FALSE
             THEN 'active'
         ELSE 'suspended'
     END,
@@ -366,7 +368,8 @@ JOIN public.profiles AS p
    AND p.role = 'church_admin'
    AND p.status = 'active'
    AND COALESCE(p.is_blocked, false) IS FALSE
-WHERE c.applicant_user_id IS NOT NULL;
+WHERE c.status = 'approved'
+  AND c.applicant_user_id IS NOT NULL;
 
 INSERT INTO public.organization_billing_accounts (
     organization_id,
