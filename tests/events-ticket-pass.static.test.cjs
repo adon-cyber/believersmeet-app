@@ -40,25 +40,25 @@ test('Free coupons and Paid member tickets both render official admission passes
   assert.match(paidLoader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
   assert.match(paidLoader, /cardId: 'paidTicketCard-' \+ index/);
   assert.match(paidLoader, /verified: true/);
-  assert.match(html, /VERIFIED ENTRY PASS/);
+  assert.match(html, /VERIFIED PASS/);
 });
 
-test('the printed pass uses the same Code 128 reference that the check-in RPC validates', () => {
+test('the printed pass uses the same QR reference that the check-in RPC validates', () => {
   const html = read('events.html');
-  assert.match(html, /jsbarcode@3\.12\.3\/dist\/JsBarcode\.all\.min\.js/);
-  assert.match(html, /format: 'CODE128'/);
-  assert.match(html, /data-event-ticket-barcode/);
+  assert.match(html, /qrcodejs\/1\.0\.0\/qrcode\.min\.js/);
+  assert.match(html, /data-event-ticket-qr/);
+  assert.match(html, /new window\.QRCode\(node/);
+  assert.match(html, /text: reference/);
   assert.match(html, /function isEventAdmissionReference\(value\)/);
   assert.match(html, /BM-TKT-/);
   assert.match(html, /BM-GUEST-TKT-/);
-  assert.match(html, /window\.JsBarcode\(svg, reference/);
-  assert.match(html, /lineColor: '#111827'/);
-  assert.match(html, /background: '#ffffff'/);
-  assert.match(html, /renderEventAdmissionBarcodes\(container\)/);
-  assert.match(html, /Scan this Code 128 barcode at event check-in/);
+  assert.match(html, /renderEventAdmissionQRCodes\(container\)/);
+  assert.match(html, /Scan this QR at event check-in/);
+  assert.match(html, /Html5QrcodeSupportedFormats\.QR_CODE/);
+  assert.match(html, /Html5QrcodeSupportedFormats\.CODE_128/);
 });
 
-test('paid ticket barcode is built from the linked event registration ID, not the Pesapal merchant reference', () => {
+test('paid ticket QR is built from the linked event registration ID, not the Pesapal merchant reference', () => {
   const html = read('events.html');
   const start = html.indexOf('async function loadUserPaidTickets()');
   const end = html.indexOf('async function searchCoupon()', start);
@@ -84,7 +84,7 @@ test('event coupon and paid ticket printing targets only the selected issued pas
   assert.match(html, /addEventListener\('afterprint'/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon\.bm-print-target/);
   assert.match(html, /body\.bm-print-coupon \.bm-ticket-coupon:not\(\.bm-print-target\)/);
-  assert.match(html, /@page \{ size: A4 portrait; margin: 12mm; \}/);
+  assert.match(html, /@page \{ size: A6 portrait; margin: 5mm; \}/);
   assert.match(html, /classList\.contains\('is-official-pass'\)/);
 });
 
@@ -97,20 +97,20 @@ test('verified pass includes actual event, attendee, venue, date, church brandin
   for (const field of [
     'evt.title',
     'attendeeName',
-    'attendeeEmail',
     'evt.event_date',
     'evt.location',
     'churchName',
-    'churchLogoUrl',
-    'UNIQUE ADMISSION REFERENCE',
-    'data-event-ticket-barcode',
+    'logoUrl',
+    'data-event-ticket-qr',
+    'formatEventCouponExpiry',
+    'START – END TIME',
     'verified !== true'
   ]) {
     assert.ok(builder.includes(field), 'pass builder should use ' + field);
   }
   assert.match(builder, /Attendee name not recorded/);
-  assert.match(builder, /Attendee email not recorded/);
-  assert.match(builder, /Venue to be confirmed/);
+  assert.match(builder, /Event venue unavailable/);
+  assert.match(builder, /Church event title unavailable/);
   assert.doesNotMatch(builder, /CPN-SINGING-001|Kasango Adonia|Jinja Main Hall/);
   assert.match(html, /safeCouponLogoUrl/);
 });
