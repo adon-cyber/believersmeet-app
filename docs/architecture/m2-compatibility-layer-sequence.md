@@ -41,7 +41,7 @@ Add an `AFTER INSERT OR UPDATE` profile lifecycle synchronizer for the relevant 
 
 Rules:
 
-- A profile's non-null legacy `church_id` represents its legacy primary-branch membership.
+- A profile's non-null legacy `church_id` represents its legacy primary-branch membership. M2.3 labels both backfilled membership rows `legacy_profile_link`; a second-branch invitation uses separate provenance.
 - When that pointer changes, close or retire only a membership whose provenance is `legacy_profile_link`. Do not remove a separately invited or administrator-granted branch membership.
 - Create or update the target primary-branch membership only after the existing guarded profile-link operation has passed its `prevent_admin_role_change` trigger.
 - Preserve separate snapshots for `membership_status`, `is_approved`, and `is_billable_member`; do not equate them.
