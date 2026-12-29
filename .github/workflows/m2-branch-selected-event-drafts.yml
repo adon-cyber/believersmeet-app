@@ -1,14 +1,11 @@
 name: Unified M2 + December 28 Preview acceptance
 on:
-  push:
-    branches:
-      - 'work/m2-dec28-feature-integration-20261229'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: m2-branch-event-drafts
-  cancel-in-progress: true
+  group: m2-branch-event-drafts-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   static-contracts:
     name: M2.4-F2B branch event and draft contracts
