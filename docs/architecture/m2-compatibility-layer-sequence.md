@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: design and read-only Staging audit. No M2.4 SQL has been committed or applied.
+Status: M2.4-A candidate migration and read-only acceptance script committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-B onward remains pending.
 
 ## Goal
 
@@ -22,18 +22,17 @@ M2.4 is not a global schema rewrite. It is a sequence of narrowly scoped databas
 
 ## M2.4-A — Provision organizations for new churches
 
-Add a narrowly scoped, security-definer provisioning function and an `AFTER INSERT ON public.churches` trigger.
+**Candidate implemented; not applied.** Migration: `20261229180000_m2_organization_provisioning_compatibility.sql`. Read-only acceptance script: `supabase/tests/m2_organization_provisioning_compatibility.sql`.
 
-Within the same transaction as church creation:
+The candidate adds a private security-definer provisioning function and an `AFTER INSERT ON public.churches` trigger. Within the church-insert transaction it creates the organization, primary branch and initial billing account, then pre-provisions the applicant's organization and branch memberships with `legacy_profile_link` provenance. It does not change `profiles.church_id` or any profile field; the existing transaction-bound profile-link authorization remains responsible for that later update.
 
-1. Create exactly one `church_organizations` row using the new church as its primary branch.
-2. Create exactly one `church_organization_branches` row for that church.
-3. Create one `organization_billing_accounts` row with the same church as the initial bill-to branch and the church's billing currency.
-4. Set organization lifecycle state from the church application state. A pending application must not create an active organization.
-5. Do not create an Organization Owner at application submission. The applicant is still a member awaiting review.
-6. Make provisioning idempotent for retries and fail closed if an existing church maps to a different organization.
+An `AFTER UPDATE OF churches.status` trigger keeps the affected branch status synchronized and derives organization status from all branches. Any approved branch keeps a branch-derived organization active. An explicit organization-wide status override is protected by `church_organizations.status_control='administrator'`; future organization-management RPCs must set that mode when intentionally suspending or closing the entire organization.
 
-The existing church application status-history, moderation, currency and identity triggers must remain in place. The new provisioning trigger must not mutate `profiles` or change the application flow's transaction-bound authorization controls.
+The same lifecycle trigger assigns the initial Organization Owner only when the existing approval sequence has already promoted the applicant to an active, unblocked `church_admin` on that exact branch, and both organization and branch membership rows exist. A pending application does not receive an Owner role.
+
+The candidate also installs a private `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscription mapper. It fills the new `organization_id` for the existing approval RPC's old insert shape and rejects a bill-to branch/organization mismatch. Its trigger name is ordered before `trg_snapshot_church_subscription_pricing_version`, so the existing pricing snapshot runs after the organization ID is resolved. The approval RPC and its 60-day trial calculation are not rewritten in this phase.
+
+The existing church application status-history, moderation, currency and identity triggers remain in place. Candidate review has only been static; PostgreSQL execution and the full application flow are not yet verified. M2.4-B is still required to synchronize the applicant's membership approval and billable snapshots after the approval function updates the profile.
 
 ## M2.4-B — Synchronize legacy profile membership
 
@@ -83,6 +82,9 @@ Add a protected `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscrip
 - Does not change currency, pricing snapshots, billing interval, historic invoices or payment references.
 
 The `approve_church_application` function must also be updated or tested with the guard. PostgreSQL runs BEFORE row triggers before NOT NULL checks, but the approval path still needs an explicit regression test for both the first insert and its existing `ON CONFLICT (church_id) DO UPDATE` behavior. Confirm trigger ordering alongside the existing `trg_snapshot_church_subscription_pricing_version` trigger.
+
+
+**M2.4-A candidate dependency:** the subscription mapping guard described above is already included in the M2.4-A candidate migration. It has not been applied or PostgreSQL-executed. Keep the approval-path regression in the release gate, including the existing `ON CONFLICT (church_id) DO UPDATE` behavior.
 
 ### Entitlement
 
