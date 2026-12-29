@@ -1,6 +1,6 @@
 # M2 organization and branch model
 
-Status: M2.3 and M2.4-A additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **Neither has been applied to Staging or Production.**
+Status: M2.3, M2.4-A and M2.4-B additive migration candidates are committed on `work/m2-organization-branch-foundation-20261229`. **None has been applied to Staging or Production.**
 
 ## Non-negotiable identity rules
 
@@ -39,6 +39,8 @@ M2.3 creates the structures and backfills the existing one-branch model. It deli
 ## Billing policy
 
 The automated invoice scheduler currently bills active, unblocked profiles whose legacy role is `member`. M2.3 preserves that rule in the initial `is_billable_member` snapshot. M2.4 must add synchronization when a member is approved, deactivated, blocked, unblocked or changes role.
+The M2.4-B candidate also adds `profile_status_snapshot` and `profile_is_blocked_snapshot` to organization and branch memberships. These capture global account eligibility separately from each organization's or branch's own membership state. Future authorization and billing queries must require an eligible account snapshot and the relevant non-revoked branch membership; a block must not overwrite an invitation's independent approval state.
+
 
 For a multi-branch organization, the authoritative count must be the number of distinct users with an eligible active billable branch membership across all of the organization's branches. A person in multiple branches is counted once. Do not switch invoice generation to this new count until the synchronization trigger/RPC and acceptance tests are in place.
 
@@ -95,6 +97,14 @@ The live Staging ledger contains 146 migration records through `20261229072418`.
 The historical `20261209104148_optimize_rls_initplans_and_remove_duplicate_journal_line_key` discrepancy was resolved against the original December 9 source commit `a16aef56ec93d73ebdc29959e7f65fec85b1d5c2`: the applied SQL and original source have the same 930 SQL tokens. The later December 23 replay-safety edit is a subsequent source change and must not be substituted into the historical migration.
 
 No M2.3 DDL has been applied to Staging or Production.
+
+## M2.4-A / M2.4-B candidate status — December 29, 2026
+
+- M2.4-A provisions new church organization/primary-branch identity, initial billing account and applicant membership in the church-insert transaction; it derives organization lifecycle from all branches and maps legacy subscription writes to the correct organization.
+- M2.4-B backfills and synchronizes global profile account-eligibility snapshots across organization/branch memberships. It retires only the old legacy primary-branch mirror and preserves explicit invitations and revoked/removed branch membership states.
+- Read-only acceptance scripts are present for M2.4-A and M2.4-B. Neither script has been executed against PostgreSQL.
+- M2.4-C role mirrors, M2.4-D consolidated entitlement/billing count, M2.4-E finance/Pastoral Care cleanup and M2.4-F feature helper updates remain release gates.
+- The selected branch still uses the Preview integration base. Complete the exact 146-entry Staging migration-source manifest before migration replay or Staging application.
 
 
 ## M2.4-A candidate implementation — December 29, 2026
