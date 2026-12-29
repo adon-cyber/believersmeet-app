@@ -266,11 +266,11 @@ BEGIN
   WHERE currency_code='UGX' AND is_functional_currency
  ) THEN RAISE EXCEPTION 'Beta event manager did not receive Beta-only event currency options.'; END IF;
 
- BEGIN
-  PERFORM * FROM public.get_event_pricing_options_for_branch(v_alpha);
-  RAISE EXCEPTION 'Beta Event Manager read Alpha currency options.';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
+ SELECT pg_catalog.count(*) INTO v_rows
+   FROM public.get_event_pricing_options_for_branch(v_alpha);
+ IF v_rows<>0 THEN
+  RAISE EXCEPTION 'Beta Event Manager received Alpha currency options; got % rows.',v_rows;
+ END IF;
 
  v_event:=public.create_event_with_capacity_for_branch_secure(
   v_beta,'Beta Published Event','Conference',now()+interval '7 days','Beta Hall',
