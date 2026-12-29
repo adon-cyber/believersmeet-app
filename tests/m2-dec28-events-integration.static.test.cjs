@@ -89,7 +89,7 @@ test('branch event EAT migration keeps the selected branch and validates create 
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.publish_event_draft_with_capacity_for_branch_secure/);
   assert.match(migration, /v_draft_church_id IS DISTINCT FROM p_church_id/);
   assert.match(migration, /event_end_time=v_end_time/);
-  assert.match(migration, /AFRICA\/Kampala/);
+  assert.match(migration, /Africa\/Kampala/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.create_event_with_capacity_for_branch_secure\([\s\S]*?TO authenticated/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.save_event_draft_with_capacity_for_branch_secure\(uuid,uuid,jsonb\)[\s\S]*?TO authenticated/);
 });
