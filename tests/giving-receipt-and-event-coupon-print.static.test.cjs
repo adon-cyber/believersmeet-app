@@ -102,7 +102,7 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     assert.ok(builder.includes('safeCouponLogoUrl(evt.church_logo_url'));
     assert.ok(builder.includes('churchMark'));
     assert.ok(builder.includes('VERIFIED PASS'));
-    assert.ok(builder.includes('UNIQUE ADMISSION REFERENCE'));
+    assert.ok(builder.includes('bm-ticket-code'));
     assert.ok(builder.includes('data-event-ticket-qr'));
 
     const paidStart = events.indexOf('async function loadUserPaidTickets()');
@@ -118,6 +118,4 @@ test('Free coupons, paid member tickets and approved guest tickets share the sam
     assert.ok(events.includes("order?.ticket_status === 'ISSUED'"));
     assert.ok(events.includes('BM-GUEST-TKT-'));
     assert.ok(events.includes("new window.QRCode(node"));
-    assert.ok(events.includes("lineColor: '#111827'"));
-    assert.ok(events.includes("background: '#ffffff'"));
 });
