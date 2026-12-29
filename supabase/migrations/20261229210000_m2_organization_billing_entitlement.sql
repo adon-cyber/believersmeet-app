@@ -201,6 +201,57 @@ BEGIN
 END;
 $function$;
 
+-- Tighten the M2.4-A subscription mapper: a subscription must remain anchored
+-- to the organization's original billing-account bill-to branch, not merely
+-- any branch in the same organization. Historical invoices/payments reference
+-- this exact church_id and currency through composite foreign keys.
+CREATE OR REPLACE FUNCTION private.m2_map_church_subscription_organization()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_expected_organization_id uuid;
+    v_expected_bill_to_church_id uuid;
+BEGIN
+    IF NEW.church_id IS NULL THEN
+        RAISE EXCEPTION 'A subscription must have its original bill-to church branch.'
+            USING ERRCODE = '23502';
+    END IF;
+
+    SELECT b.organization_id, ba.bill_to_church_id
+      INTO v_expected_organization_id, v_expected_bill_to_church_id
+      FROM public.church_organization_branches AS b
+      JOIN public.organization_billing_accounts AS ba
+        ON ba.organization_id = b.organization_id
+     WHERE b.church_id = NEW.church_id;
+
+    IF v_expected_organization_id IS NULL
+       OR v_expected_bill_to_church_id IS NULL THEN
+        RAISE EXCEPTION 'Church % has no organization billing-account mapping; a subscription cannot be created or changed.',
+            NEW.church_id
+            USING ERRCODE = '23503';
+    END IF;
+
+    IF NEW.church_id IS DISTINCT FROM v_expected_bill_to_church_id THEN
+        RAISE EXCEPTION 'Subscription bill-to branch must remain the organization billing account anchor (%).',
+            v_expected_bill_to_church_id
+            USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.organization_id IS NULL THEN
+        NEW.organization_id := v_expected_organization_id;
+    ELSIF NEW.organization_id IS DISTINCT FROM v_expected_organization_id THEN
+        RAISE EXCEPTION 'Subscription organization does not match its original bill-to branch %.',
+            NEW.church_id
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
 -- Preserve the helper's existing semantics (all active, unblocked user
 -- profiles), but count distinct people across every branch in the organization.
 -- The invoice scheduler below applies the stricter member-role billable snapshot.
@@ -514,6 +565,8 @@ BEGIN
 END;
 $function$;
 
+COMMENT ON FUNCTION private.m2_map_church_subscription_organization() IS
+    'M2.4-D1 enforces the immutable organization billing-account bill-to branch anchor for subscription writes.';
 COMMENT ON FUNCTION private.church_has_subscription_entitlement(uuid, timestamptz) IS
     'M2.4-D1 organization-aware entitlement. Resolves a branch to its organization subscription and checks past-due grace against the subscription original bill-to branch.';
 COMMENT ON FUNCTION public.get_billable_member_count(uuid) IS
