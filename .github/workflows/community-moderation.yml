@@ -1,0 +1,20 @@
+name: Community Standards moderation guard
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/platform-wide-community-moderation-20261228
+jobs:
+  community-moderation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node --check api/believersmeet-ai.js
+      - run: node --check lib/community-moderation-handler.js
+      - run: node --check lib/community-moderation-policy.js
+      - run: node --check js/community-moderation.js
+      - run: node --test tests/community-moderation.test.js
