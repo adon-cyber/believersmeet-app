@@ -80,6 +80,12 @@ test('main publishing forms invoke the shared pre-publication moderation check',
     }
 });
 
+test('Community Standards is linked from the public, login, signup and church registration pages', () => {
+    for (const file of ['index.html', 'login.html', 'signup.html', 'register-church.html', 'terms-of-use.html', 'privacy-notice.html']) {
+        assert.ok(readProjectFile(file).includes('community-standards.html'), `${file} must link to the Community Standards policy`);
+    }
+});
+
 test('database migration installs server-side write gates for the protected content tables', () => {
     const migration = readProjectFile('supabase/migrations/20261228210000_platform_community_standards_moderation.sql');
     for (const trigger of [
