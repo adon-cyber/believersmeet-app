@@ -274,10 +274,11 @@ BEGIN
   RAISE EXCEPTION 'Beta Event Manager received Alpha currency options; got % rows.',v_rows;
  END IF;
 
+ v_event_start := (((pg_catalog.now() AT TIME ZONE 'Africa/Kampala')::date + 7 + time '10:00') AT TIME ZONE 'Africa/Kampala');
  v_event:=public.create_event_with_capacity_for_branch_secure(
-  v_beta,'Beta Published Event','Conference',now()+interval '7 days','Beta Hall',
+  v_beta,'Beta Published Event','Conference',v_event_start,'Beta Hall',
   'An event managed in Beta, even though profile church is Alpha.','#2563eb',NULL,
-  'paid',2000,'UGX',125
+  'paid',2000,'UGX',125,time '18:30'
  );
  IF NOT EXISTS(SELECT 1 FROM public.events e WHERE e.id=v_event AND e.church_id=v_beta
   AND e.created_by=v_manager AND e.capacity=125 AND e.currency_code='UGX'
