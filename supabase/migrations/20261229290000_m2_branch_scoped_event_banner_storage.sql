@@ -6,10 +6,9 @@ BEGIN;
 DO $preflight$
 BEGIN
  IF to_regprocedure('public.can_create_event(uuid,uuid,uuid,uuid)') IS NULL
-    OR to_regprocedure('public.save_event_draft_for_branch_secure(uuid,uuid,jsonb)') IS NOT NULL THEN
-   NULL;
- ELSE
-   RAISE EXCEPTION 'M2.4-F2C requires the branch-aware event draft workflow.';
+    OR to_regprocedure('public.save_event_draft_for_branch_secure(uuid,uuid,jsonb)') IS NULL
+    OR to_regprocedure('public.is_super_admin()') IS NULL THEN
+  RAISE EXCEPTION 'M2.4-F2C requires the branch-aware event draft and authorization functions.';
  END IF;
  IF to_regclass('storage.buckets') IS NULL OR to_regclass('storage.objects') IS NULL THEN
   RAISE EXCEPTION 'Supabase Storage tables are not available.';
@@ -95,8 +94,10 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF v_image_path IS NOT NULL
-       AND v_image_path !~* '^events/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|platform)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]{1,16}_[A-Za-z0-9._-]{1,180}
+    IF v_image_path IS NOT NULL AND v_image_path !~* '^events/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|platform)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]{1,16}_[A-Za-z0-9._-]{1,180}$' THEN
+        RAISE EXCEPTION 'Event banner storage path is invalid.'
+            USING ERRCODE = '22023';
+    END IF;
 
     IF v_pricing_type IS NOT NULL AND v_pricing_type NOT IN ('free', 'paid') THEN
         RAISE EXCEPTION 'Choose whether this event is Free or Paid.'
@@ -490,46 +491,35 @@ GRANT EXECUTE ON FUNCTION public.save_event_draft_for_branch_secure(uuid,uuid,js
  TO authenticated;
 
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-VALUES(
- 'events','events',true,5242880,
- ARRAY['image/jpeg','image/png','image/webp','image/gif']::text[]
-)
+VALUES('events','events',true,5242880,ARRAY['image/jpeg','image/png','image/webp','image/gif']::text[])
 ON CONFLICT(id) DO UPDATE
-SET name=EXCLUDED.name,
-    public=true,
-    file_size_limit=EXCLUDED.file_size_limit,
+SET name=EXCLUDED.name,public=true,file_size_limit=EXCLUDED.file_size_limit,
     allowed_mime_types=EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS event_banners_authorized_upload ON storage.objects;
 CREATE POLICY event_banners_authorized_upload
-ON storage.objects
-FOR INSERT TO authenticated
+ON storage.objects FOR INSERT TO authenticated
 WITH CHECK (
  bucket_id='events'
  AND name ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|platform)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]{1,16}_[A-Za-z0-9._-]{1,180}$'
  AND split_part(name,'_',2)=auth.uid()::text
  AND (
-   (split_part(name,'_',1)='platform' AND public.is_super_admin())
-   OR (
-     split_part(name,'_',1)<>'platform'
-     AND public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid())
-   )
+  (split_part(name,'_',1)='platform' AND public.is_super_admin())
+  OR (split_part(name,'_',1)<>'platform'
+      AND public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid()))
  )
 );
 
 DROP POLICY IF EXISTS event_banners_authorized_delete ON storage.objects;
 CREATE POLICY event_banners_authorized_delete
-ON storage.objects
-FOR DELETE TO authenticated
+ON storage.objects FOR DELETE TO authenticated
 USING (
  bucket_id='events'
  AND name ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|platform)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]{1,16}_[A-Za-z0-9._-]{1,180}$'
  AND (
-   (split_part(name,'_',1)='platform' AND public.is_super_admin())
-   OR (
-     split_part(name,'_',1)<>'platform'
-     AND public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid())
-   )
+  (split_part(name,'_',1)='platform' AND public.is_super_admin())
+  OR (split_part(name,'_',1)<>'platform'
+      AND public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid()))
  )
 );
 
