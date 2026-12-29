@@ -88,7 +88,7 @@ test('Community Standards is linked from the public, login, signup and church re
 });
 
 test('database migration installs server-side write gates for the protected content tables', () => {
-    const migration = readProjectFile('supabase/migrations/20261228210000_platform_community_standards_moderation.sql');
+    const migration = readProjectFile('supabase/migrations/20261229072418_20261228210000_platform_community_standards_moderation.sql');
     for (const trigger of [
         'community_moderation_messages',
         'community_moderation_posts',
