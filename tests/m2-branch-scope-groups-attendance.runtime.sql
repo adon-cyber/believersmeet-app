@@ -228,7 +228,7 @@ UPDATE public.groups SET leader_user_id=leader_user_id WHERE id='20000000-0000-0
 
 DO $f1_tests$
 DECLARE
- v_count bigint; v_call uuid; v_pending text; v_json jsonb;
+ v_count bigint; v_call uuid; v_json jsonb;
  v_beta uuid:='00000000-0000-0000-0000-000000000002';
  v_alpha uuid:='00000000-0000-0000-0000-000000000001';
  v_admin uuid:='10000000-0000-0000-0000-000000000001';
