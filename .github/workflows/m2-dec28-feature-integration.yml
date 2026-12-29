@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: m2-dec28-feature-integration
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   static-contracts:
@@ -43,6 +43,8 @@ jobs:
         run: >
           node --test
           tests/m2-branch-selected-event-drafts.static.test.cjs
+          tests/m2-branch-banner-storage.static.test.cjs
+          tests/m2-dec28-events-integration.static.test.cjs
           tests/m2-unified-events-qr-eat.static.test.cjs
           tests/password-recovery-branded-otp.static.test.cjs
           tests/workspace-guide-enhancements.static.test.cjs
