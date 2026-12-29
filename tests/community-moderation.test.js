@@ -50,6 +50,7 @@ test('public publishing scopes are all mapped to the intended text fields', () =
     assert.equal(parseSubmittedFields('volunteer_roster', { title: 'Welcome team', description: 'Serve together' }).manifest.table, 'volunteer_roster');
     assert.equal(parseSubmittedFields('business_listing', { business_name: 'Community Bakery', description: 'Local bakery' }).manifest.table, 'business_directory');
     assert.equal(parseSubmittedFields('important_document', { title: 'Member handbook', description: 'Church guide' }).manifest.table, 'important_documents');
+    assert.equal(parseSubmittedFields('business_proposal', { title: 'Local service', description: 'A community offer' }).manifest.table, 'business_proposals');
     assert.equal(parseSubmittedFields('church_application', { name: 'Grace Church', description: null }).manifest.table, 'churches');
 });
 
@@ -97,6 +98,7 @@ test('database migration installs server-side write gates for the protected cont
         'community_moderation_events',
         'community_moderation_community_needs',
         'community_moderation_announcements',
+        'community_moderation_business_proposals',
         'community_moderation_church_leaders',
         'community_moderation_groups',
         'community_moderation_prayer_requests',
