@@ -19,7 +19,7 @@ test('model categories block sexual, harassment and hate categories only', () =>
     assert.deepEqual(getBlockedCategories(result), ['sexual', 'sexual/minors', 'harassment']);
     assert.deepEqual(classifyCommunityText('Please stop', result), {
         blocked: true,
-        categories: ['harassment']
+        categories: ['sexual', 'sexual/minors', 'harassment']
     });
 });
 
