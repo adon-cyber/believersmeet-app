@@ -43,11 +43,33 @@ AS $function$
              AND bm.is_approved IS TRUE
         )
         AND (
-          private.m2_finance_user_has_branch_role(auth.uid(),p_church_id,'branch_admin')
-          OR private.m2_finance_user_has_branch_role(auth.uid(),p_church_id,'event_manager')
-        )
-        AND private.church_has_subscription_entitlement(
-          p_church_id,pg_catalog.statement_timestamp()
+          (
+            (
+              private.m2_finance_user_has_branch_role(auth.uid(),p_church_id,'branch_admin')
+              OR private.m2_finance_user_has_branch_role(auth.uid(),p_church_id,'event_manager')
+            )
+            AND private.church_has_subscription_entitlement(
+              p_church_id,pg_catalog.statement_timestamp()
+            )
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.profiles actor
+             WHERE actor.id=auth.uid()
+               AND actor.church_id=p_church_id
+               AND actor.role='admin'
+               AND actor.status='active'
+               AND COALESCE(actor.is_blocked,false) IS FALSE
+               AND actor.is_approved IS TRUE
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.profiles actor
+             WHERE actor.id=auth.uid()
+               AND actor.church_id=p_church_id
+               AND actor.role='church_admin'
+               AND actor.status='active'
+               AND COALESCE(actor.is_blocked,false) IS FALSE
+               AND public.can_manage_church_content(p_church_id)
+          )
         )
       )
     );

@@ -26,6 +26,8 @@ test('Event management is available only to Branch Admin/Event Manager in an exa
  assert.match(helper,/m2_finance_branch_member_is_active/);
  assert.match(helper,/bm\.is_approved IS TRUE/);
  assert.match(helper,/church_has_subscription_entitlement/);
+ assert.match(helper,/actor\.role='admin'/);
+ assert.match(helper,/actor\.role='church_admin'/);
  assert.doesNotMatch(helper,/organization_role_assignments/);
  const canManage=body('public.can_manage_event');
  assert.match(canManage,/can_manage_branch_events/);
