@@ -37,18 +37,22 @@ test('Group chat separates personal group identity from church branding', () => 
     assert.match(profile, /chat-identity-settings/);
 });
 
-test('Profile directory and connection actions use secured server RPCs', () => {
+test('Profile privacy and Fellowship Connect keep member discovery on approved server projections', () => {
     const profile = read('profile.html');
+    const connectPage = read('fellowship-connect.html');
+    const connectScript = read('js/fellowship-connect.js');
 
-    assert.match(profile, /get_chat_directory/);
-    assert.match(profile, /async function sendConnectionRequest/);
-    assert.match(profile, /rpc\('request_connection'/);
-    assert.match(profile, /respond_to_connection/);
-    assert.match(profile, /Request sent/);
-    assert.match(profile, /Connected/);
-    assert.match(profile, /Other Churches/);
+    assert.match(profile, /id="profile-visibility-select"/);
+    assert.match(profile, /profile_visibility/);
+    assert.match(profile, /href="fellowship-connect\.html"/);
+    assert.match(profile, /async function fetchPendingRequests/);
+    assert.match(profile, /rpc\('respond_to_connection'/);
+    assert.match(connectPage, /fellowship-connect-feedback/);
+    assert.match(connectScript, /rpc\('get_chat_directory'/);
+    assert.match(connectScript, /rpc\('request_connection'/);
+    assert.match(connectScript, /Your connection request has been sent/);
+    assert.doesNotMatch(connectScript, /from\('profiles'\)\.select\('\*'\)/);
 });
-
 test('Settings does not allow direct editing of church membership', () => {
     const settings = read('settings.html');
 
