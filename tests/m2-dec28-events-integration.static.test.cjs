@@ -82,7 +82,7 @@ test('event schedules use Kampala wall time and coupon expiry at the following K
 
 test('branch event EAT migration keeps the selected branch and validates create and draft schedules', () => {
   assert.match(migration, /CREATE FUNCTION public\.create_event_with_capacity_for_branch_secure\([\s\S]*?p_event_end_time time without time zone/);
-  assert.match(migration, /public\.create_event_with_capacity_for_branch_secure\([\s\S]*?p_capacity\)/);
+  assert.match(migration, /v_event_id := public\.create_event_with_capacity_for_branch_secure\([\s\S]*?p_currency_code,p_capacity\s*\)/);
   assert.match(migration, /p_event_end_time <= v_start_time/);
   assert.match(migration, /SET event_end_time=p_event_end_time/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.save_event_draft_with_capacity_for_branch_secure/);
