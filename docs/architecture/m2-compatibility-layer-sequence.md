@@ -1,6 +1,6 @@
 # M2.4 compatibility layer — implementation sequence
 
-Status: M2.4-A candidate migration and read-only acceptance script committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-B onward remains pending.
+Status: M2.4-A and M2.4-B candidate migrations and read-only acceptance scripts committed on `work/m2-organization-branch-foundation-20261229`. No M2.4 SQL has been applied to Staging or Production; M2.4-C onward remains pending.
 
 ## Goal
 
