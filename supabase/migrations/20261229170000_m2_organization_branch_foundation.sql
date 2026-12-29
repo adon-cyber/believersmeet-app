@@ -250,6 +250,8 @@ CREATE TABLE public.organization_role_assignments (
         CHECK (role_code IN ('owner', 'administrator', 'auditor', 'finance_viewer')),
     assignment_status text NOT NULL DEFAULT 'active'
         CHECK (assignment_status IN ('active', 'suspended', 'revoked')),
+    assignment_source text NOT NULL DEFAULT 'administrator_assignment'
+        CHECK (assignment_source IN ('migration_backfill', 'legacy_applicant_owner', 'organization_invitation', 'administrator_assignment')),
     granted_by uuid
         REFERENCES public.profiles(id) ON DELETE SET NULL,
     grant_reason text NOT NULL,
@@ -279,6 +281,8 @@ CREATE TABLE public.branch_role_assignments (
         CHECK (role_code IN ('branch_admin', 'pastor', 'deacon', 'group_leader', 'event_manager')),
     assignment_status text NOT NULL DEFAULT 'active'
         CHECK (assignment_status IN ('active', 'suspended', 'revoked')),
+    assignment_source text NOT NULL DEFAULT 'administrator_assignment'
+        CHECK (assignment_source IN ('migration_backfill', 'legacy_profile_role', 'branch_invitation', 'administrator_assignment')),
     granted_by uuid
         REFERENCES public.profiles(id) ON DELETE SET NULL,
     grant_reason text NOT NULL,
@@ -429,6 +433,7 @@ INSERT INTO public.branch_role_assignments (
     user_id,
     role_code,
     assignment_status,
+    assignment_source,
     grant_reason,
     granted_at
 )
@@ -447,6 +452,7 @@ SELECT
             THEN 'active'
         ELSE 'suspended'
     END,
+    'migration_backfill',
     'M2.3 compatibility backfill from profiles.role; legacy profile role remains unchanged.',
     COALESCE(p.created_at, pg_catalog.statement_timestamp())
 FROM public.profiles AS p
@@ -462,6 +468,7 @@ INSERT INTO public.organization_role_assignments (
     user_id,
     role_code,
     assignment_status,
+    assignment_source,
     grant_reason,
     granted_at
 )
@@ -470,6 +477,7 @@ SELECT
     c.applicant_user_id,
     'owner',
     'active',
+    'migration_backfill',
     'Initial owner mapped from churches.applicant_user_id after same-branch active Church Admin verification.',
     pg_catalog.statement_timestamp()
 FROM public.churches AS c
