@@ -62,8 +62,8 @@ test('only completed, issued and non-revoked member orders generate a printable 
   assert.match(loader, /registration\?\.id/);
   assert.match(loader, /'BM-TKT-' \+ String\(registration\.id\)\.toUpperCase\(\)/);
   assert.match(loader, /buildVerifiedAdmissionPassMarkup/);
-  assert.match(loader, /renderEventAdmissionBarcodes\(container\)/);
-  assert.doesNotMatch(loader, /data-event-ticket-barcode=.*paymentReference/);
+  assert.match(loader, /renderEventAdmissionQRCodes\(container\)/);
+  assert.doesNotMatch(loader, /data-event-ticket-qr=.*paymentReference/);
 });
 
 test('pending Paid orders offer only a status check for the same existing Pesapal transaction', () => {
