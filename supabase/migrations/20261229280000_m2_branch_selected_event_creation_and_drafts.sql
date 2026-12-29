@@ -360,7 +360,7 @@ $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.list_event_drafts_for_branch_secure(p_church_id uuid)
- RETURNS TABLE(id uuid, payload jsonb, created_at timestamp with time zone, updated_at timestamp with time zone)
+ RETURNS TABLE(id uuid, church_id uuid, payload jsonb, created_at timestamp with time zone, updated_at timestamp with time zone)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
