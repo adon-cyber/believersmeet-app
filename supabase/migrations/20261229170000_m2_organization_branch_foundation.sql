@@ -452,7 +452,7 @@ SELECT
             THEN 'active'
         ELSE 'suspended'
     END,
-    'migration_backfill',
+    'legacy_profile_role',
     'M2.3 compatibility backfill from profiles.role; legacy profile role remains unchanged.',
     COALESCE(p.created_at, pg_catalog.statement_timestamp())
 FROM public.profiles AS p
@@ -477,7 +477,7 @@ SELECT
     c.applicant_user_id,
     'owner',
     'active',
-    'migration_backfill',
+    'legacy_applicant_owner',
     'Initial owner mapped from churches.applicant_user_id after same-branch active Church Admin verification.',
     pg_catalog.statement_timestamp()
 FROM public.churches AS c
