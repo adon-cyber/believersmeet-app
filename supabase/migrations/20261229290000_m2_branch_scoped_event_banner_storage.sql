@@ -503,11 +503,10 @@ WITH CHECK (
  bucket_id='events'
  AND name ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|platform)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]{1,16}_[A-Za-z0-9._-]{1,180}$'
  AND split_part(name,'_',2)=auth.uid()::text
- AND (
-  (split_part(name,'_',1)='platform' AND public.is_super_admin())
-  OR (split_part(name,'_',1)<>'platform'
-      AND public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid()))
- )
+ AND CASE
+  WHEN split_part(name,'_',1)='platform' THEN public.is_super_admin()
+  ELSE public.can_create_event(split_part(name,'_',1)::uuid,NULL,auth.uid(),auth.uid())
+ END
 );
 
 DROP POLICY IF EXISTS event_banners_authorized_delete ON storage.objects;
