@@ -1,0 +1,172 @@
+# M2.4 compatibility layer — implementation sequence
+
+Status: design and read-only Staging audit. No M2.4 SQL has been committed or applied.
+
+## Goal
+
+Move authorization from the assumption that `profiles.church_id` is the user's only church to explicit organization and branch membership, while keeping the existing application working throughout the transition.
+
+M2.4 is not a global schema rewrite. It is a sequence of narrowly scoped database changes, with a feature-specific acceptance suite for each set of helpers.
+
+## Existing application flows verified on Staging
+
+| Flow | Current database behavior | M2.4 requirement |
+|---|---|---|
+| Submit new church application | `submit_church_application` inserts a pending `churches` row, then updates applicant `profiles.church_id` and `is_approved=false` | Provision one pending organization and primary branch after church insert; profile lifecycle sync creates the legacy branch/org membership |
+| Approve application | `approve_church_application` calls `assign_profile_role(...,'church_admin')`, approves the church/profile, then inserts `church_subscriptions` without `organization_id` | Create the organization owner from the approved applicant and populate subscription `organization_id` transactionally |
+| Join by church code | `join_church_by_code` changes `profiles.church_id` and `is_approved=true` through a transaction-bound authorization row | Continue to support the current primary-branch join while synchronizing explicit membership |
+| Join a second branch | No current explicit second-branch join flow; legacy profile join rejects users who already have `church_id` | Add a separate branch invitation/acceptance RPC which inserts explicit membership and does **not** change `profiles.church_id` |
+| Resubmit application | Church status returns to pending and applicant `is_approved=false` | Update organization/branch lifecycle state; keep assignments as history but deny operations until approved/entitled |
+| Change profile role | `assign_profile_role` updates `profiles.role` through a one-use transaction authorization | Synchronize only the legacy-primary-branch mirror role; do not change explicit assignments in other branches |
+| Delete profile | Existing finance/pastoral cleanup triggers run before foreign-key cascades | Revoke all account-dependent privileges, preserve the existing pastoral retention/audit behavior, and allow membership/role rows to cascade or be tombstoned safely |
+
+## M2.4-A — Provision organizations for new churches
+
+Add a narrowly scoped, security-definer provisioning function and an `AFTER INSERT ON public.churches` trigger.
+
+Within the same transaction as church creation:
+
+1. Create exactly one `church_organizations` row using the new church as its primary branch.
+2. Create exactly one `church_organization_branches` row for that church.
+3. Create one `organization_billing_accounts` row with the same church as the initial bill-to branch and the church's billing currency.
+4. Set organization lifecycle state from the church application state. A pending application must not create an active organization.
+5. Do not create an Organization Owner at application submission. The applicant is still a member awaiting review.
+6. Make provisioning idempotent for retries and fail closed if an existing church maps to a different organization.
+
+The existing church application status-history, moderation, currency and identity triggers must remain in place. The new provisioning trigger must not mutate `profiles` or change the application flow's transaction-bound authorization controls.
+
+## M2.4-B — Synchronize legacy profile membership
+
+Add an `AFTER INSERT OR UPDATE` profile lifecycle synchronizer for the relevant columns: `church_id`, `role`, `status`, `is_blocked`, and `is_approved`.
+
+Rules:
+
+- A profile's non-null legacy `church_id` represents its legacy primary-branch membership.
+- When that pointer changes, close or retire only a membership whose provenance is `legacy_profile_link`. Do not remove a separately invited or administrator-granted branch membership.
+- Create or update the target primary-branch membership only after the existing guarded profile-link operation has passed its `prevent_admin_role_change` trigger.
+- Preserve separate snapshots for `membership_status`, `is_approved`, and `is_billable_member`; do not equate them.
+- Ensure the matching organization membership exists. If it is only a branch-derived membership, mark it inactive only when the user has no remaining active branch memberships. Do not disable an independent organization invitation/assignment.
+- A status/block transition to ineligible suspends membership and billable status across the user's branches. Re-enabling the profile must not silently restore revoked role grants.
+- A profile with `church_id IS NULL` may still have explicit second-branch memberships.
+
+**Important:** this synchronizer must not set the profile's `church_id` when a user accepts a second-branch invitation.
+
+## M2.4-C — Synchronize only legacy role mirrors
+
+The M2.3 migration now distinguishes assignment provenance:
+
+- `legacy_profile_role`: non-financial branch role mirrored from the legacy profile role.
+- `legacy_applicant_owner`: initial organization owner mapped from the approved same-branch applicant.
+- `branch_invitation` / `organization_invitation`: explicit invitation grants.
+- `administrator_assignment`: explicit administrator grants.
+
+The profile-role synchronizer may revoke or replace only `legacy_profile_role` rows for the legacy primary branch. It must not delete or revoke role assignments whose provenance is an invitation or explicit administrator action.
+
+Mapping:
+- `profiles.role='church_admin'` → `branch_admin` only in the profile's legacy primary branch.
+- `profiles.role='pastor'` → `pastor` only in the legacy primary branch.
+- `profiles.role='deacon'` → `deacon` only in the legacy primary branch.
+- `profiles.role='member'` does not create a management role.
+- `profiles.role='finance'` remains excluded from non-financial role assignments. Financial access continues through `church_financial_user_roles`.
+
+Multi-branch role changes must use explicit branch-role assignment RPCs. Do not set a user's global `profiles.role='church_admin'` to grant branch admin in multiple branches.
+
+## M2.4-D — Make subscription and entitlement paths organization-aware
+
+### Subscription creation
+
+Add a protected `BEFORE INSERT OR UPDATE OF church_id, organization_id` subscription guard that:
+
+- Resolves the church's existing organization/branch mapping.
+- Populates `organization_id` when an old caller inserts a subscription without that column.
+- Rejects a supplied `organization_id` that does not own the `church_id` bill-to branch.
+- Does not change currency, pricing snapshots, billing interval, historic invoices or payment references.
+
+The `approve_church_application` function must also be updated or tested with the guard. PostgreSQL runs BEFORE row triggers before NOT NULL checks, but the approval path still needs an explicit regression test for both the first insert and its existing `ON CONFLICT (church_id) DO UPDATE` behavior.
+
+### Entitlement
+
+Update `private.church_has_subscription_entitlement(p_church_id,p_as_of)` so a branch resolves its owning organization and then the unique organization subscription. For `past_due`, grace-period invoices must still match the unchanged bill-to `church_id`, subscription ID and currency. A branch must not inherit entitlement from an unrelated organization.
+
+Keep entitlement separate from authorization:
+- An active subscription does not make a user a branch member.
+- Branch membership does not make an organization subscription active.
+- Organization-wide reports must still apply an explicit report permission and aggregation boundary.
+
+### Billing count
+
+Keep the current invoice rule initially: eligible `member` profiles only, active and unblocked. M2.4 must maintain `branch_memberships.is_billable_member` and compute `count(DISTINCT user_id)` across all active billable branch memberships in the organization. Do not enable consolidated network invoices until the new count and membership lifecycle are transactionally synchronized.
+
+## M2.4-E — Preserve branch-specific financial and pastoral cleanup
+
+### Financial roles
+
+The current trigger `accounting_revoke_financial_roles_on_eligibility_change` revokes a user's financial roles when `profiles.church_id` changes. That is incompatible with explicit multi-branch memberships.
+
+Replace the primary-pointer behavior:
+- A change to `profiles.church_id` alone must not revoke all of the user's financial roles.
+- An explicit branch membership leave/revocation must revoke financial roles in that branch only, through a dedicated branch membership workflow.
+- A global profile deactivation or block may revoke the user's active financial roles across all branches.
+- A church leaving approved status may revoke financial roles for that church branch.
+- The existing financial role audit rows and maker-checker permissions must be preserved.
+
+Update `assign_church_financial_role`, `revoke_church_financial_role`, `can_manage_church_financial_roles`, and `has_church_financial_permission` to require explicit active branch membership and branch authorization while leaving the finance role catalogue separate from organization roles.
+
+### Pastoral Care
+
+The current `sync_pastoral_care_profile_eligibility` and route/assignment checks treat a primary `church_id` change as loss of every pastoral relationship. M2.4 must retire only the affected branch/caregiver relationship when branch membership or the required branch role is revoked.
+
+Preserve:
+- requester consent and retention snapshots;
+- active caregiver assignment scope;
+- route and assignment audit rows;
+- the existing deletion cleanup that closes/anonymizes affected requests and preserves retention controls.
+
+Organization Owner, Administrator, Auditor or Finance Viewer must not gain pastoral-care note access through organization membership.
+
+## M2.4-F — Feature-by-feature branch authorization helpers
+
+M2.4 should update helpers in small, testable groups, not one global rewrite.
+
+| Feature group | Existing helpers/paths | Required branch authorization |
+|---|---|---|
+| Church content and roster | `can_manage_church_content`, `get_church_members_for_admin` | Explicit branch membership + `branch_admin` assignment + approved branch + entitlement |
+| Events and tickets | `can_create_event`, `can_manage_event`, `can_view_event` | Branch membership/role or explicit event invitation; host/receiving branch settlement unchanged |
+| Groups | `is_approved_group_member`, group leader/admin RPCs | Approved group membership plus explicit membership in the group's branch |
+| Attendance | `can_manage_attendance`, `attendance_profile_in_session` | Branch-scoped membership or authorized branch role; preserve group-specific membership checks |
+| Visitors | `can_manage_church_visitors`, `can_access_assigned_church_visitor` | Explicit branch admin or assigned visitor worker in that branch |
+| Finance | Financial helper set and `church_financial_user_roles` | Branch membership plus branch financial permission; no organization-role bypass |
+| Pastoral Care | Request, route, appointment and assignment functions | Assigned caregiver + explicit branch eligibility; confidential content remains branch-scoped |
+
+The public event directory must preserve the current exclusion of invite-only events. Organization-wide invitation access must not expose event registration/payment data or other branches' ticket settlement.
+
+## M2.4-G — UI and API compatibility
+
+- Single-branch organizations continue to use the existing dashboard and church-specific navigation.
+- New organization navigation appears only when the user belongs to a multi-branch organization and has the relevant organization role.
+- A branch selector changes the active branch context but does not silently change the user's underlying branch memberships.
+- Branch-specific admin workspaces list only rows from the active branch unless an explicitly authorized organization aggregate endpoint is used.
+- Organization Auditor and Finance Viewer endpoints return aggregate results only, never raw branch transaction or pastoral rows.
+- Keep Super Admin authorization in `private.platform_admins`; organization roles never imply platform privileges.
+
+## M2.4 acceptance gates
+
+1. Submit a new church application: exactly one pending organization, primary branch and billing account are created; profile remains on the guarded legacy application path.
+2. Approve it: the application succeeds, the same organization remains, initial owner is assigned, subscription receives the correct organization ID and the 60-day trial remains unchanged.
+3. Resubmit: branch/organization lifecycle is pending, `is_approved=false` is preserved, and previous audit history remains.
+4. Join by existing code: legacy primary branch membership is synchronized and the existing join-code flow remains functional.
+5. Accept a second-branch invitation: explicit branch membership is created while `profiles.church_id` remains unchanged.
+6. Change the legacy profile role: only legacy-mirrored role assignment changes; explicit branch/organization role grants remain.
+7. Transfer the legacy primary pointer: only the legacy membership mirror is retired; explicitly invited memberships remain; financial roles in other branches are not revoked.
+8. Deactivate/block a user: all active branch authorization is suspended and security-sensitive roles are revoked according to policy.
+9. Remove a user from one branch: only that branch's financial, visitor, event and pastoral assignments are revoked; other branch memberships remain.
+10. Test two branches with distinct finance and pastoral users: no cross-branch access, no raw record leakage, no cross-branch settlement.
+11. Test organization aggregate billing with one person in two branches: the user is counted once.
+12. Confirm a single-branch church sees no new organization-management UI.
+
+## Release gates
+
+- Do not apply M2.3 before M2.4-A and M2.4-D make new-church approval and subscription insertion compatible.
+- Do not enable multi-branch operations until the relevant M2.4-F helper group is deployed and passes cross-branch tests.
+- Complete the 146-entry Staging migration-source manifest before any migration replay.
+- Keep Production untouched throughout the Staging/Preview acceptance cycle.
