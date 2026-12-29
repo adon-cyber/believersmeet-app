@@ -660,7 +660,7 @@ CREATE OR REPLACE FUNCTION public.get_event_pricing_options_for_branch(p_church_
 RETURNS TABLE(currency_code text,currency_name text,minor_unit_exponent smallint,is_functional_currency boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
- SELECT c.currency_code,c.currency_name,c.minor_unit_exponent,COALESCE(s.functional_currency=c.currency_code,false)
+ SELECT c.currency_code,c.currency_name,c.minor_unit_exponent,COALESCE(s.functional_currency=c.currency_code,false) AS is_functional_currency
  FROM public.accounting_church_currencies enabled
  JOIN public.accounting_currency_catalog c ON c.currency_code=enabled.currency_code
  LEFT JOIN public.accounting_settings s ON s.church_id=enabled.church_id
