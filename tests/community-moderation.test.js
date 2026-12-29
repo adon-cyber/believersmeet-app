@@ -48,6 +48,9 @@ test('public publishing scopes are all mapped to the intended text fields', () =
     assert.equal(parseSubmittedFields('programme', { title: 'Service', description: '', schedule_text: 'Every Sunday' }).manifest.table, 'programmes');
     assert.equal(parseSubmittedFields('gallery_caption', { caption: '' }).manifest.table, 'gallery_images');
     assert.equal(parseSubmittedFields('volunteer_roster', { title: 'Welcome team', description: 'Serve together' }).manifest.table, 'volunteer_roster');
+    assert.equal(parseSubmittedFields('business_listing', { business_name: 'Community Bakery', description: 'Local bakery' }).manifest.table, 'business_directory');
+    assert.equal(parseSubmittedFields('important_document', { title: 'Member handbook', description: 'Church guide' }).manifest.table, 'important_documents');
+    assert.equal(parseSubmittedFields('church_application', { name: 'Grace Church', description: null }).manifest.table, 'churches');
 });
 
 test('main publishing forms invoke the shared pre-publication moderation check', () => {
@@ -66,7 +69,10 @@ test('main publishing forms invoke the shared pre-publication moderation check',
         ['admin.html', "BMCommunityModeration.review('programme'"],
         ['admin.html', "BMCommunityModeration.review('sermon'"],
         ['admin.html', "BMCommunityModeration.review('gallery_caption'"],
-        ['admin.html', "BMCommunityModeration.review('volunteer_roster'"]
+        ['admin.html', "BMCommunityModeration.review('volunteer_roster'"],
+        ['directory.html', "BMCommunityModeration.review('business_listing'"],
+        ['admin.html', "BMCommunityModeration.review('important_document'"],
+        ['register-church.html', "BMCommunityModeration.review('church_application'"]
     ];
 
     for (const [file, snippet] of checks) {
@@ -92,7 +98,10 @@ test('database migration installs server-side write gates for the protected cont
         'community_moderation_sermons',
         'community_moderation_programmes',
         'community_moderation_gallery_captions',
-        'community_moderation_volunteer_roster'
+        'community_moderation_volunteer_roster',
+        'community_moderation_business_directory',
+        'community_moderation_important_documents',
+        'community_moderation_churches'
     ]) {
         assert.ok(migration.includes(trigger), `missing database write gate: ${trigger}`);
     }
