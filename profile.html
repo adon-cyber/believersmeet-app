@@ -1057,6 +1057,9 @@ document.addEventListener('keydown', function (event) {
             submitBtn.disabled = true;
 
             try {
+                await window.BMCommunityModeration.review('profile_bio', {
+                    bio: updatePayload.p_bio
+                });
                 // profiles intentionally has no general authenticated UPDATE grant.
                 // The owner-only RPC can edit only these four member fields.
                 const { data, error } = await window.sbClient.rpc('update_my_profile', updatePayload);

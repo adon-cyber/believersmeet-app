@@ -123,6 +123,7 @@
                     { href: 'documents.html', label: 'File Manager', icon: 'fa-folder' },
                     { href: 'profile.html', label: 'My Profile', icon: 'fa-user-circle' },
                     { href: 'settings.html', label: 'Settings', icon: 'fa-gear' },
+                    { href: 'community-standards.html', label: 'Community Standards', icon: 'fa-shield-halved' },
                 ]
             }
         ];
@@ -369,6 +370,10 @@
                     </a>
                 </div>
             </header>
+            <div class="bm-community-standards-banner" role="note" aria-label="Community Standards">
+                <span><strong>BelieversMeet Community Standard:</strong> Keep every interaction respectful. Vulgar, sexually explicit, abusive and threatening communication is not permitted and may be automatically blocked.</span>
+                <a href="community-standards.html">Read the policy</a>
+            </div>
 
             <button type="button" id="bm-workspace-sidebar-overlay" class="bm-workspace-sidebar-overlay" aria-label="Close navigation" tabindex="-1"></button>
             <aside class="bm-workspace-sidebar" id="bm-workspace-sidebar" aria-label="Main navigation">
@@ -402,6 +407,7 @@
         applySidebarState();
         ensureWorkspaceAppearance();
         ensureWorkspaceNotifications();
+        ensureCommunityModeration();
         if (isActiveProfile(profile)) ensureGlobalAssistant();
 
         // The branding loader may have run before the asynchronous shell rendered.
@@ -409,6 +415,41 @@
         if (window.BelieversMeetChurchBranding?.refresh) {
             void window.BelieversMeetChurchBranding.refresh(profile?.church_id || undefined);
         }
+    }
+
+    function ensureCommunityModeration() {
+        if (window.BMCommunityModerationReady) return window.BMCommunityModerationReady;
+
+        const script = document.getElementById('bm-community-moderation-loader') ||
+            document.createElement('script');
+        script.id = 'bm-community-moderation-loader';
+        script.src = 'js/community-moderation.js?v=20261228-community-standards-v1';
+        script.async = false;
+
+        window.BMCommunityModerationReady = new Promise((resolve, reject) => {
+            script.addEventListener('load', () => resolve(window.BMCommunityModeration), { once: true });
+            script.addEventListener('error', () => {
+                console.error('BelieversMeet Community Standards review helper could not be loaded.');
+                resolve(null);
+            }, { once: true });
+        });
+
+        if (!window.BMCommunityModeration) {
+            const placeholder = Object.freeze({
+                review: async (...args) => {
+                    await window.BMCommunityModerationReady;
+                    const helper = window.BMCommunityModeration;
+                    if (!helper || helper === placeholder) {
+                        throw new Error('Community Standards review is unavailable. Your content has not been published.');
+                    }
+                    return helper.review(...args);
+                }
+            });
+            window.BMCommunityModeration = placeholder;
+        }
+
+        if (!script.isConnected) document.head.appendChild(script);
+        return window.BMCommunityModerationReady;
     }
 
     function ensureGlobalAssistant() {

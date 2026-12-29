@@ -1061,6 +1061,12 @@ async function leaveGroup(groupId) {
 
         let createdGroupId = null;
         try {
+            // The name is moderated before the group record is created. New groups
+            // begin without a description, matching the exact database payload.
+            await window.BMCommunityModeration.review('group_details', {
+                name: groupName,
+                description: null
+            });
             // INSERT is kept within the existing least-privilege grant: name, church_id and location.
             // The database supplies created_by from auth.uid().
             const newGroup = { name: groupName, church_id: churchId, location: location || null };
@@ -1196,6 +1202,19 @@ async function leaveGroup(groupId) {
             if (!updatedData.leader_user_id || !updatedData.group_admin_user_id) {
                 throw new Error('Choose both a Group Leader and a Group Admin from the active church members.');
             }
+
+            const { data: existingGroup, error: existingGroupError } = await window.sbClient
+                .from('groups')
+                .select('description')
+                .eq('id', editingGroupId)
+                .maybeSingle();
+            if (existingGroupError || !existingGroup) {
+                throw existingGroupError || new Error('The group could not be loaded for review.');
+            }
+            await window.BMCommunityModeration.review('group_details', {
+                name: updatedData.name,
+                description: existingGroup.description ?? null
+            });
 
             const { error } = await window.sbClient
                 .from('groups')

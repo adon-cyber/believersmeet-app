@@ -297,6 +297,13 @@
         const content = document.getElementById('prayer-content').value.trim();
         const isPrivate = document.getElementById('isPrivate').checked;
 
+        try {
+            await window.BMCommunityModeration.review('prayer_request', { content, title: null });
+        } catch (reviewError) {
+            alert(reviewError.message || 'This prayer request could not pass Community Standards review.');
+            return;
+        }
+
         const { error } = await window.sbClient
             .from('prayer_requests')
             .insert([{
@@ -354,6 +361,7 @@
 
         let error;
         try {
+            await window.BMCommunityModeration.review('prayer_response', { response_text: text });
             const res = await window.sbClient
                 .from('prayer_responses')
                 .insert({

@@ -1186,6 +1186,15 @@
                 created_at: new Date().toISOString()
             };
 
+            try {
+                await window.BMCommunityModeration.review('sermon', {
+                    title: payload.title,
+                    description: payload.description
+                });
+            } catch (reviewError) {
+                alert(reviewError.message || 'This sermon entry could not pass Community Standards review.');
+                return;
+            }
             const { data, error } = await window.sbClient.from('sermons').insert([payload]);
 
             if (error) {
@@ -1325,6 +1334,10 @@
                     created_at: new Date().toISOString()
                 };
 
+                await window.BMCommunityModeration.review('sermon', {
+                    title: record.title,
+                    description: record.description
+                });
                 const { data, error } = await window.sbClient
                     .from('sermons')
                     .insert([record]);

@@ -1,4 +1,5 @@
 import { getSupabaseUserContext } from '../lib/supabase-admin.js';
+import handleCommunityModeration from '../lib/community-moderation-handler.js';
 import { searchBelieversMeetForUser } from '../lib/believersmeet-ai-search.js';
 import {
     BELIEVERSMEET_AI_INSTRUCTIONS,
@@ -66,6 +67,10 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST');
         return respond(res, 405, { error: 'Method not allowed.' });
+    }
+
+    if (req.body?.action === 'moderate-community-content') {
+        return handleCommunityModeration(req, res);
     }
 
     const token = getBearerToken(req);
