@@ -87,6 +87,11 @@ BEGIN
                 'content', COALESCE(p_row -> 'content', 'null'::jsonb),
                 'title', COALESCE(p_row -> 'title', 'null'::jsonb)
             );
+        WHEN 'business_proposals' THEN
+            v_fields := pg_catalog.jsonb_build_object(
+                'description', COALESCE(p_row -> 'description', 'null'::jsonb),
+                'title', COALESCE(p_row -> 'title', 'null'::jsonb)
+            );
         WHEN 'church_leaders' THEN
             v_fields := pg_catalog.jsonb_build_object(
                 'bio', COALESCE(p_row -> 'bio', 'null'::jsonb),
@@ -393,6 +398,11 @@ CREATE TRIGGER community_moderation_community_needs
 DROP TRIGGER IF EXISTS community_moderation_announcements ON public.announcements;
 CREATE TRIGGER community_moderation_announcements
     BEFORE INSERT OR UPDATE OF title, content ON public.announcements
+    FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
+
+DROP TRIGGER IF EXISTS community_moderation_business_proposals ON public.business_proposals;
+CREATE TRIGGER community_moderation_business_proposals
+    BEFORE INSERT OR UPDATE OF title, description ON public.business_proposals
     FOR EACH ROW EXECUTE FUNCTION private.enforce_community_content_moderation();
 
 DROP TRIGGER IF EXISTS community_moderation_church_leaders ON public.church_leaders;
