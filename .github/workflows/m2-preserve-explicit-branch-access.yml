@@ -1,0 +1,21 @@
+name: M2 preserve explicit branch access static contract
+on:
+  push:
+    branches:
+      - 'work/m2-organization-branch-foundation-20261229'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: m2-preserve-explicit-branch-access
+  cancel-in-progress: true
+jobs:
+  preserve-explicit-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/m2-preserve-explicit-branch-access.static.test.cjs
