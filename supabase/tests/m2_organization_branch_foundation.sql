@@ -199,6 +199,25 @@ BEGIN
         RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled organization membership does not preserve the legacy profile status.';
     END IF;
 
+    IF EXISTS (
+        SELECT 1
+        FROM public.branch_role_assignments
+        WHERE assignment_source = 'migration_backfill'
+          AND grant_reason NOT LIKE 'M2.3 compatibility backfill from profiles.role%'
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled branch role is missing its provenance reason.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.organization_role_assignments
+        WHERE assignment_source = 'migration_backfill'
+          AND role_code = 'owner'
+          AND grant_reason NOT LIKE 'Initial owner mapped from churches.applicant_user_id%'
+    ) THEN
+        RAISE EXCEPTION 'M2.3 acceptance failed: a migration-backfilled owner assignment is missing its provenance reason.';
+    END IF;
+
     -- Initial Organization Owners must come only from approved churches
     -- and the same-branch active, unblocked Church Admin applicant.
     IF EXISTS (
