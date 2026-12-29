@@ -56,18 +56,22 @@ test('Events UI calls the protected RPC and handles already-used tickets', () =>
   assert.match(eventsHtml, /Do not admit this ticket a second time/);
 });
 
-test('event check-in scanner reads Code 128 barcodes and submits them to the same secure verifier', () => {
+test('event check-in scanner reads QR passes and legacy Code 128 barcodes through the same secure verifier', () => {
   assert.match(eventsHtml, /html5-qrcode@2\.3\.9\/html5-qrcode\.min\.js/);
   assert.match(eventsHtml, /id="event-checkin-scan-start"/);
   assert.match(eventsHtml, /id="event-checkin-scan-stop"/);
   assert.match(eventsHtml, /id="event-checkin-scan-reader"/);
   assert.match(eventsHtml, /id="event-checkin-scan-status"/);
+  assert.match(eventsHtml, /Html5QrcodeSupportedFormats\.QR_CODE/);
   assert.match(eventsHtml, /Html5QrcodeSupportedFormats\.CODE_128/);
+  assert.match(eventsHtml, /formatsToSupport: supportedScanFormats/);
   assert.match(eventsHtml, /facingMode: 'environment'/);
   assert.match(eventsHtml, /referenceInput\.value = reference/);
   assert.match(eventsHtml, /checkinForm\.requestSubmit\(\)/);
   assert.match(eventsHtml, /rpc\('event_ticket_check_in'/);
   assert.match(eventsHtml, /id="event-checkin-reference"/);
+  assert.match(eventsHtml, /qrbox: \{ width: 240, height: 240 \}/);
+  assert.match(eventsHtml, /printed QR code/);
   assert.match(eventsHtml, /manual verification field below/);
 });
 
