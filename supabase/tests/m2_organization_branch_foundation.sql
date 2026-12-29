@@ -194,8 +194,9 @@ BEGIN
         RAISE EXCEPTION 'M2.3 acceptance failed: an active Organization Owner does not meet the initial approved-applicant gate.';
     END IF;
 
-    -- Active branch-role assignments require an approved branch and an
-    -- active, unblocked profile; legacy is_approved remains independent.
+    -- Role assignment and branch authorization are separate. The role may
+    -- remain assigned while a church is pending; the authorization helpers
+    -- added in M2.4 must also require an approved branch and entitlement.
     IF EXISTS (
         SELECT 1
         FROM public.branch_role_assignments AS bra
@@ -203,12 +204,11 @@ BEGIN
         JOIN public.profiles AS p ON p.id = bra.user_id
         WHERE bra.assignment_status = 'active'
           AND (
-              c.status IS DISTINCT FROM 'approved'
-              OR p.status IS DISTINCT FROM 'active'
+              p.status IS DISTINCT FROM 'active'
               OR COALESCE(p.is_blocked, false) IS TRUE
           )
     ) THEN
-        RAISE EXCEPTION 'M2.3 acceptance failed: an active branch role is attached to an unapproved branch or ineligible profile.';
+        RAISE EXCEPTION 'M2.3 acceptance failed: an active branch role is attached to an inactive or blocked profile.';
     END IF;
 
     -- Branch-role assignments must stay inside the branch-role catalogue.
