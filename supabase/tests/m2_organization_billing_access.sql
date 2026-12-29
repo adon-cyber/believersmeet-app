@@ -13,6 +13,7 @@ DECLARE
     v_entitlement_definition text;
     v_legacy_subscription_definition text;
     v_status_sync_definition text;
+    v_billing_contact_setter_definition text;
     v_trigger_exists boolean;
 BEGIN
     IF to_regclass('public.church_organizations') IS NULL
@@ -116,6 +117,18 @@ BEGIN
     END IF;
 
     SELECT pg_catalog.pg_get_functiondef(
+        'public.set_my_organization_billing_contact(uuid,uuid)'::regprocedure
+    ) INTO v_billing_contact_setter_definition;
+
+    IF v_billing_contact_setter_definition NOT LIKE '%ora.role_code = ''owner''%'
+       OR v_billing_contact_setter_definition NOT LIKE '%p_billing_contact_user_id%'
+       OR v_billing_contact_setter_definition NOT LIKE '%organization_billing_contact_changed%'
+       OR v_billing_contact_setter_definition NOT LIKE '%organization_audit_log%'
+       OR v_billing_contact_setter_definition LIKE '%bill_to_church_id =%' THEN
+        RAISE EXCEPTION 'M2.4-D2 acceptance failed: billing-contact transfer is not Owner-only, organization-scoped, audited, or it attempts to change the original bill-to anchor.';
+    END IF;
+
+    SELECT pg_catalog.pg_get_functiondef(
         'private.m2_sync_organization_subscription_legacy_status()'::regprocedure
     ) INTO v_status_sync_definition;
 
@@ -157,7 +170,9 @@ BEGIN
        OR has_function_privilege('anon', 'public.set_my_organization_subscription_billing_interval(uuid,text)', 'EXECUTE')
        OR NOT has_function_privilege('authenticated', 'public.set_my_organization_subscription_billing_interval(uuid,text)', 'EXECUTE')
        OR has_function_privilege('anon', 'public.begin_organization_subscription_checkout(uuid,uuid,text,uuid)', 'EXECUTE')
-       OR NOT has_function_privilege('authenticated', 'public.begin_organization_subscription_checkout(uuid,uuid,text,uuid)', 'EXECUTE') THEN
+       OR NOT has_function_privilege('authenticated', 'public.begin_organization_subscription_checkout(uuid,uuid,text,uuid)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.set_my_organization_billing_contact(uuid,uuid)', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.set_my_organization_billing_contact(uuid,uuid)', 'EXECUTE') THEN
         RAISE EXCEPTION 'M2.4-D2 acceptance failed: new organization billing RPC grants are too broad or authenticated access is missing.';
     END IF;
 END;
