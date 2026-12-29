@@ -1,4 +1,4 @@
-name: M2 branch-selected Event creation and drafts
+name: Unified M2 + December 28 Preview acceptance
 on:
   push:
     branches:
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 24
       - name: Verify branch-selected event and draft contracts
-        run: node --test tests/m2-branch-selected-event-drafts.static.test.cjs tests/m2-branch-banner-storage.static.test.cjs tests/m2-dec28-events-integration.static.test.cjs
+        run: node --test tests/m2-branch-selected-event-drafts.static.test.cjs tests/m2-branch-banner-storage.static.test.cjs tests/m2-dec28-events-integration.static.test.cjs tests/password-recovery-branded-otp.static.test.cjs tests/workspace-guide-enhancements.static.test.cjs tests/believersmeet-ai-guide-discovery.static.test.cjs
   postgres17-runtime:
     name: Branch-selected event and draft lifecycle
     runs-on: ubuntu-latest
