@@ -50,6 +50,10 @@ jobs:
           tests/workspace-guide-enhancements.static.test.cjs
           tests/believersmeet-ai-guide-discovery.static.test.cjs
           tests/believersmeet-ai-help.static.test.cjs
+          tests/fellowship-connect-profile-details.static.test.cjs
+          tests/fellowship-stories.static.test.cjs
+          tests/member-block-report.static.test.cjs
+          tests/profile-privacy-controls.static.test.cjs
 
   postgres17-branch-events:
     name: PostgreSQL 17 selected-branch Events and banner acceptance
