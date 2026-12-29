@@ -128,7 +128,7 @@
 <body class="bm-admin-workspace-page bm-admin-console bg-slate-900 min-h-screen text-slate-100 flex flex-col" style="display: block !important;">
     <!-- Navigation Header -->
     <div id="navbar"></div>
-<script src="js/workspace-nav.js?v=20261216-sidebar-only-v1"></script>
+<script src="js/workspace-nav.js?v=20261228-integrated-v6"></script>
 <script>
 function toggleAdminFeaturesDropdown(event) {
     if (event) event.stopPropagation();
@@ -2443,6 +2443,19 @@ const church = churchDetails?.[0] || null;
             btn.disabled = true;
             btn.innerText = "Publishing...";
 
+            try {
+                await window.BMCommunityModeration.review('programme', {
+                    title: payload.title,
+                    description: payload.description,
+                    schedule_text: payload.schedule_text
+                });
+            } catch (reviewError) {
+                btn.disabled = false;
+                btn.innerText = "Publish";
+                alert(reviewError.message || 'This programme could not pass Community Standards review.');
+                return;
+            }
+
             const { error } = await window.sbClient.from('programmes').insert(payload);
 
             btn.disabled = false;
@@ -2811,9 +2824,15 @@ function getBulletinChurchId() {
             btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Publishing...`;
 
             try {
+                const announcementTitle = document.getElementById('ann-title').value;
+                const announcementContent = document.getElementById('ann-content').value;
+                await window.BMCommunityModeration.review('announcement', {
+                    title: announcementTitle,
+                    content: announcementContent
+                });
                 const { error } = await window.sbClient.from('announcements').insert([{
-                    title: document.getElementById('ann-title').value,
-                    content: document.getElementById('ann-content').value,
+                    title: announcementTitle,
+                    content: announcementContent,
                     pinned: document.getElementById('ann-pinned').checked,
                     church_id: bulletinChurchId,
                     starts_at: schedule.starts_at,
@@ -3135,6 +3154,11 @@ try {
 
                     // Create the unpublished metadata row first. Storage INSERT policy
                     // verifies this row and its church-scoped file_path.
+                    await window.BMCommunityModeration.review('important_document', {
+                        title,
+                        description: descInput?.value?.trim() || null
+                    });
+
                     const insertPayload = {
                         id: documentId,
                         church_id: churchId.trim(),
@@ -3266,6 +3290,10 @@ try {
 
                 const mediaType = mediaTypeInput.value;
                 const category = categoryInput.value;
+                await window.BMCommunityModeration.review('sermon', {
+                    title: titleInput.value.trim(),
+                    description: null
+                });
                 let mediaUrl = '';
 
                 if (mediaType === 'youtube') {
@@ -3349,6 +3377,9 @@ try {
                 }
 
                 const file = fileInput.files[0];
+                await window.BMCommunityModeration.review('gallery_caption', {
+                    caption: captionInput.value.trim()
+                });
                 const fileExt = file.name.split('.').pop();
                 const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
                 const filePath = `${fileName}`;
@@ -3395,8 +3426,13 @@ try {
             btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Scheduling...`;
 
             try {
+                const eventTitle = document.getElementById('evt-title').value;
+                await window.BMCommunityModeration.review('event', {
+                    title: eventTitle,
+                    description: null
+                });
                 const { error } = await window.sbClient.from('events').insert([{
-                    title: document.getElementById('evt-title').value,
+                    title: eventTitle,
                     event_date: document.getElementById('evt-date').value,
                     church_id: currentUserProfile.church_id,
                     created_by: currentUserProfile.id
@@ -4019,6 +4055,10 @@ if (!isSuperAdmin && !adminChurchId) {
             }
 
             try {
+                await window.BMCommunityModeration.review('volunteer_roster', {
+                    title,
+                    description
+                });
                 const { data, error } = await window.sbClient
                     .from('volunteer_roster')
                     .insert([payload]);
