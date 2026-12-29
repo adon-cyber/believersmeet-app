@@ -42,7 +42,7 @@ test('Free coupons and Paid tickets render only after server-issued credentials 
 
 test('New admission passes use QR and the scanner still accepts legacy Code 128 references', () => {
   const html = read('events.html');
-  assert.ok(html.includes('qrcodejs@1.0.0/qrcode.min.js'));
+  assert.ok(html.includes('cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'));
   assert.ok(html.includes('data-event-ticket-qr'));
   assert.ok(html.includes('new window.QRCode(node'));
   assert.ok(html.includes('function renderEventAdmissionQRCodes(root = document)'));
