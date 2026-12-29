@@ -31,8 +31,8 @@ M2.3 creates the structures and backfills the existing one-branch model. It deli
 1. Each existing church creates one organization and one primary branch, including non-approved church applications. Church names, IDs and approval status remain on their original records.
 2. Each profile with a non-null `profiles.church_id` receives one organization membership and one explicit branch membership for that existing church.
 3. The branch membership copies `profiles.status` and `profiles.is_approved`; it records `is_billable_member = (profiles.role = 'member')`.
-4. A Church Admin profile role is backfilled as `branch_admin`; Pastor and Deacon are mapped to their equivalent branch roles. Suspended/blocked profiles receive suspended role assignments.
-5. An Organization Owner is assigned only when `churches.applicant_user_id` resolves to an active, unblocked `church_admin` profile belonging to that same church. The profile's `is_approved` value is not changed or treated as interchangeable with `status`.
+4. A Church Admin profile role is backfilled as `branch_admin`; Pastor and Deacon are mapped to their equivalent branch roles. Profiles at pending/unapproved branches and suspended/blocked profiles receive suspended branch-role assignments.
+5. An Organization Owner is assigned only for an approved church when `churches.applicant_user_id` resolves to an active, unblocked `church_admin` profile belonging to that same church. The profile's `is_approved` value is not changed or treated as interchangeable with `status`.
 6. Existing financial role assignments remain solely in `church_financial_user_roles`. Finance is not copied into organization or branch roles.
 7. Existing subscriptions receive an `organization_id`, but retain their original `church_id` as the bill-to/primary branch. A unique organization index enforces one subscription per organization. Existing invoices, payments, provider references, pricing snapshots and settlement relationships remain unchanged.
 
