@@ -15,8 +15,8 @@ test('common explicit profanity is detected after punctuation normalization', ()
 });
 
 test('model categories block sexual, harassment and hate categories only', () => {
-    const result = { categories: { sexual: false, harassment: true, violence: true } };
-    assert.deepEqual(getBlockedCategories(result), ['harassment']);
+    const result = { categories: { sexual: true, 'sexual/minors': true, harassment: true, violence: true } };
+    assert.deepEqual(getBlockedCategories(result), ['sexual', 'sexual/minors', 'harassment']);
     assert.deepEqual(classifyCommunityText('Please stop', result), {
         blocked: true,
         categories: ['harassment']
@@ -81,7 +81,7 @@ test('main publishing forms invoke the shared pre-publication moderation check',
 });
 
 test('Community Standards is linked from the public, login, signup and church registration pages', () => {
-    for (const file of ['index.html', 'login.html', 'signup.html', 'register-church.html', 'terms-of-use.html', 'privacy-notice.html']) {
+    for (const file of ['index.html', 'login.html', 'signup.html', 'register-church.html', 'terms-of-use.html', 'privacy-notice.html', 'super-admin.html']) {
         assert.ok(readProjectFile(file).includes('community-standards.html'), `${file} must link to the Community Standards policy`);
     }
 });
