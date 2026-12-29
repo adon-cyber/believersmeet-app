@@ -185,17 +185,12 @@ INSERT INTO public.event_registrations(event_id,profile_id,amount_paid,coupon_nu
  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',25000,'BM-OWN-0001',false,'Own Attendee','own@example.test','10000000-0000-0000-0000-000000000001'),
  ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',10000,'BM-OTHER-0002',false,'Other Attendee','other@example.test','10000000-0000-0000-0000-000000000002');
 
--- Registration trigger is part of the event workflow; the forward migration
--- refreshes its function body with the authoritative Kampala-midnight rule.
+\ir ../supabase/migrations/20261229301000_event_coupon_qr_eat_schedule_forward.sql
+
+-- Bind the migrated registration guard to the test fixture's existing workflow trigger.
 CREATE TRIGGER trg_test_event_registration_eat_guard
 BEFORE INSERT ON public.event_registrations
 FOR EACH ROW EXECUTE FUNCTION public.check_event_active_before_registration();
-
-\ir ../supabase/migrations/20261229301000_event_coupon_qr_eat_schedule_forward.sql
-
--- The function was created by the migration; bind it to the existing registration
--- trigger as the deployed prerequisite migration does in the live schema.
-DROP TRIGGER trg_test_event_registration_eat_guard ON public.event_registrations;
 CREATE TRIGGER trg_test_event_registration_eat_guard
 BEFORE INSERT ON public.event_registrations
 FOR EACH ROW EXECUTE FUNCTION public.check_event_active_before_registration();
