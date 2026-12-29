@@ -19,13 +19,13 @@
 
         let response;
         try {
-            response = await fetch('/api/moderate-community-content', {
+            response = await fetch('/api/believersmeet-ai', {
                 method: 'POST',
                 headers: {
                     Authorization: 'Bearer ' + token,
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ scope, fields })
+                body: JSON.stringify({ action: 'moderate-community-content', scope, fields })
             });
         } catch (_) {
             throw new Error('Community Standards review could not be reached. Your content has not been published.');
