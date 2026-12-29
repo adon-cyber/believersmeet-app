@@ -26,10 +26,12 @@
                                 <a href="mailto:adoniakasango@gmail.com" class="text-slate-400 hover:text-white transition text-xs sm:text-sm">Support</a>
                             </div>
                             <div class="flex items-center space-x-3 text-slate-400 pt-1">
-                                <a href="tel:+256777778843" class="hover:text-blue-400 transition" title="Call"> target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition" title="WhatsApp">
+                                <a href="tel:+256777778843" class="hover:text-blue-400 transition" title="Call">Call +256 777 778 843</a>
+                                <a href="https://wa.me/256777778843" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition" title="WhatsApp">WhatsApp +256 777 778 843</a>
+                                <a href="tel:+256774288710" class="hover:text-blue-400 transition" title="Call">Call +256 774 288 710</a>
+                                <a href="https://wa.me/256774288710" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition" title="WhatsApp">WhatsApp +256 774 288 710</a>
                                     <i class="fab fa-whatsapp text-lg text-emerald-500"></i>
                                 </a>
-                                <a href="https://wa.me/256774288710" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition" title="WhatsApp"> class="hover:text-blue-400 transition" title="Call">
                                     <i class="fas fa-phone-alt text-sm text-blue-400"></i>
                                 </a>
                             </div>
