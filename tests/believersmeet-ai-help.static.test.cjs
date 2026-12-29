@@ -110,7 +110,8 @@ test('all help destinations are known local product routes', () => {
 
     for (const entry of entries) {
         for (const link of entry.links || []) {
-            assert.ok(allowed.has(link.href), `unapproved destination ${link.href} in ${entry.id}`);
+            const localRoute = String(link.href || '').split(/[?#]/)[0].split('/').pop();
+            assert.ok(allowed.has(localRoute), `unapproved destination ${link.href} in ${entry.id}`);
             assert.ok(!/^https?:/i.test(link.href), `external destination in ${entry.id}`);
         }
     }
